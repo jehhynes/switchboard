@@ -47,15 +47,27 @@ export function localTabName(tab: LocalTab): string {
  * A file's tab, the same for a file tab and an artifact's (header.tsx): its file's icon, with the unread dot on its corner while `unread`, its
  * label and a close mark beside it in one cell, so each takes the keyboard on its own.
  */
-export function FileTab({ attrs = {}, open, close, path, label, title, selected, unread = false, className = '' }: { attrs?: Record<string, string>; open: Record<string, string>; close: Record<string, string>; path: string; label: string; title: string; selected: boolean; unread?: boolean; className?: string }) {
+export function FileTab({ attrs = {}, open, close, onOpen, onClose, path, label, title, selected, unread = false, className = '' }: { attrs?: Record<string, string>; open: Record<string, string>; close: Record<string, string>; onOpen: () => void; onClose: () => void; path: string; label: string; title: string; selected: boolean; unread?: boolean; className?: string }) {
   return (
-    <span class={`tab file-tab ${className}${selected ? ' selected' : ''}`} role="presentation" {...attrs}>
+    <span class={`tab file-tab ${className}${selected ? ' selected' : ''}`} role="presentation" {...attrs} onClick={onOpen}>
       <button class="tab-open" type="button" role="tab" {...open} aria-selected={selected} tabindex={selected ? 0 : -1} title={title} aria-label={unread ? `${label}, unread` : label}>
         <FileIcon path={path} />
         {unread ? <span class="unread-dot" aria-hidden="true"></span> : null}
         <span class="tab-label">{label}</span>
       </button>
-      <button class="tab-close" type="button" {...close} aria-label={`Close ${label}`} title="Close" tabindex={selected ? 0 : -1}>
+      <button
+        class="tab-close"
+        type="button"
+        {...close}
+        aria-label={`Close ${label}`}
+        title="Close"
+        tabindex={selected ? 0 : -1}
+        onClick={(event) => {
+          // The close mark is in the tab's cell, whose click opens it.
+          event.stopPropagation();
+          onClose();
+        }}
+      >
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </span>
@@ -63,11 +75,11 @@ export function FileTab({ attrs = {}, open, close, path, label, title, selected,
 }
 
 /** A file tab, after the artifact tabs (tabs.ts). */
-export function LocalTabButton({ tab, selected }: { tab: LocalTab; selected: boolean }) {
+export function LocalTabButton({ tab, selected, open, close }: { tab: LocalTab; selected: boolean; open: () => void; close: () => void }) {
   const name = localTabName(tab);
   const title = tab.entry.state === 'ok' ? tab.entry.data.path : tab.target;
 
-  return FileTab({ open: { 'data-action': 'local-tab', 'data-local': String(tab.id) }, close: { 'data-action': 'local-close', 'data-local': String(tab.id) }, path: name, label: name, title: tab.line === null ? title : `${title}:${tab.line}`, selected, className: 'diff-tab local-tab' });
+  return FileTab({ open: { 'data-action': 'local-tab', 'data-local': String(tab.id) }, close: { 'data-action': 'local-close', 'data-local': String(tab.id) }, onOpen: open, onClose: close, path: name, label: name, title: tab.line === null ? title : `${title}:${tab.line}`, selected, className: 'diff-tab local-tab' });
 }
 
 /** What the file tab says in place of the file: a read on its way, why it failed, a binary file or one too large. */
@@ -338,26 +350,14 @@ export class LocalFilesController {
     this.deps.draw();
   }
 
-  /** Handles a click on a file tab; false for any other click. */
-  click(target: HTMLElement): boolean {
-    const button = target.closest<HTMLElement>('[data-action]');
-    const action = button?.dataset['action'];
-    const tab = this.view.tabs.find((one) => one.id === Number(button?.dataset['local']));
+  /** A file tab chosen: shows its file. */
+  openTab(tab: LocalTab): void {
+    this.deps.openFile(filePath(tab), null);
+  }
 
-    if (action === 'local-tab' && tab !== undefined) {
-      this.deps.openFile(filePath(tab), null);
-      return true;
-    }
-
-    if (action === 'local-close') {
-      if (tab !== undefined) {
-        this.deps.closeDoc(`file:${filePath(tab)}`);
-      }
-
-      return true;
-    }
-
-    return this.deps.views.click(target);
+  /** A file tab's close mark. */
+  closeTab(tab: LocalTab): void {
+    this.deps.closeDoc(`file:${filePath(tab)}`);
   }
 
   /** Draws the tab shown into a pane through the file viewer. */

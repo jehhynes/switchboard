@@ -76,7 +76,7 @@ describe('the file viewer', () => {
     expect(pane.querySelector('.file-viewer .file-body[data-mode="markdown"] .artifact-doc h1')!.textContent).toBe('Plan');
     expect(deps.drawDiagrams).toHaveBeenCalledTimes(1);
 
-    expect(views.click(pane.querySelector('[data-action="viewer-source"]')!)).toBe(true);
+    pane.querySelector<HTMLElement>('[data-action="viewer-source"]')!.click();
     expect(views.code('file:D:/w/docs/plan.md', 'markdown')).toBe(true);
     expect(deps.draw).toHaveBeenCalledTimes(1);
     views.draw(pane, spec());
@@ -88,7 +88,7 @@ describe('the file viewer', () => {
     // Open in new window opens the preview as drawn, so the source offers none.
     expect(pane.querySelector('[data-action="artifact-window"]')).toBeNull();
 
-    views.click(pane.querySelector('[data-action="viewer-source"]')!);
+    pane.querySelector<HTMLElement>('[data-action="viewer-source"]')!.click();
     views.draw(pane, spec());
     expect(pane.querySelector('.file-body[data-mode="markdown"] h1')!.textContent).toBe('Plan');
     expect(pane.querySelector('[data-action="viewer-wrap"]')).toBeNull();
@@ -125,12 +125,12 @@ describe('the file viewer', () => {
     mounted.at(-1)!.options.onSelect!({ start: 2, end: 3 } as LineRange);
     expect(deps.draw).toHaveBeenCalledTimes(1);
     views.draw(pane, code);
-    views.click(pane.querySelector<HTMLElement>('[data-action="viewer-quote"]')!);
+    pane.querySelector<HTMLElement>('[data-action="viewer-quote"]')!.click();
     expect(deps.quote).toHaveBeenCalledWith('D:/w/a.ts', 2, 3, ['two', 'three']);
 
     // A new version drawn in place is quoted as it is now, not as it was when the lines were selected.
     views.draw(pane, { ...code, version: 'v2', contents: 'one\nTWO\nTHREE\nfour' });
-    views.click(pane.querySelector<HTMLElement>('[data-action="viewer-quote"]')!);
+    pane.querySelector<HTMLElement>('[data-action="viewer-quote"]')!.click();
     expect(deps.quote).toHaveBeenLastCalledWith('D:/w/a.ts', 2, 3, ['TWO', 'THREE']);
 
     // The selection belongs to its view: another file shown offers no Quote.
@@ -161,7 +161,7 @@ describe('the file viewer', () => {
     const { views } = viewer();
 
     views.draw(pane, spec());
-    expect(views.click(pane.querySelector<HTMLElement>('[data-action="viewer-copy-path"] .codicon')!)).toBe(true);
+    pane.querySelector<HTMLElement>('[data-action="viewer-copy-path"] .codicon')!.click();
     expect(writeText).toHaveBeenCalledWith('D:/w/docs/plan.md');
   });
 });

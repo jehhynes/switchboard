@@ -30,6 +30,8 @@ export interface ArtifactReaderInputs {
   now(): number;
   /** The artifact whose tab is chosen, by path: its read draws the page again. */
   chosen(): string | null;
+  /** Opens an artifact's tab, from the Artifacts tab's list. */
+  open(path: string): void;
   draw(): void;
 }
 
@@ -141,7 +143,7 @@ export function artifactReader(inputs: ArtifactReaderInputs): ArtifactReader {
       const { key, artifactsDir } = inputs.page();
 
       if (artifact === undefined || key === null) {
-        inputs.drawPane(pane, renderArtifacts(inputs.page(), inputs.now()));
+        inputs.drawPane(pane, renderArtifacts(inputs.page(), inputs.now(), inputs.open));
         return;
       }
 

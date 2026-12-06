@@ -130,7 +130,7 @@ export const changesUnviewed = (changes: ChangesView): boolean => changes.list?.
  * The Changes tab, the strip's one Changes item, first after Chat (tabs.ts): once the list was read, the unread dot on its icon's corner while a
  * changed file is not ticked viewed, and how many are in its name and tooltip. Choosing it opens the diffs; it has no close mark, as the other fixed tabs have none.
  */
-export function changesTab(changes: ChangesView, shown: boolean): VNode {
+export function changesTab(changes: ChangesView, shown: boolean, open: () => void): VNode {
   const list = changes.list;
   const viewed = list === null ? 0 : totals(list).viewed;
   const kind = rangeKind(changes.range, list?.commits ?? [], list?.base ?? null);
@@ -141,7 +141,7 @@ export function changesTab(changes: ChangesView, shown: boolean): VNode {
   const title = counts === null ? compared : `${compared}\n${counts[0]!.toUpperCase()}${counts.slice(1)}`;
 
   return (
-    <button class={`tab changes-tab${shown ? ' selected' : ''}`} type="button" role="tab" data-action="diff-tab" aria-selected={shown} tabindex={shown ? 0 : -1} title={title} aria-label={counts === null ? 'Changes' : `Changes, ${counts}`}>
+    <button class={`tab changes-tab${shown ? ' selected' : ''}`} type="button" role="tab" data-action="diff-tab" onClick={open} aria-selected={shown} tabindex={shown ? 0 : -1} title={title} aria-label={counts === null ? 'Changes' : `Changes, ${counts}`}>
       <span class="codicon codicon-diff-multiple" aria-hidden="true"></span>
       {changesUnviewed(changes) ? <span class="unread-dot" aria-hidden="true"></span> : null}
       <span class="tab-label">Changes</span>
@@ -1008,9 +1008,6 @@ export class ChangesController extends RepositoryView {
         }
 
         this.openChanges(path);
-        return true;
-      case 'diff-tab':
-        this.openChanges(null);
         return true;
       case 'diff-file':
         if (path === undefined) {

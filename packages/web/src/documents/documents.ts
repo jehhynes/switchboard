@@ -107,8 +107,6 @@ export interface Documents extends PageFeature {
   openArtifact(path: string): void;
   /** On each draw: the artifact shown counts as shown on this device at its version. */
   follow(shown: string | null): void;
-  /** A press on an artifact's row, card, tab or link, its tab's close mark, a local file link, a file tab or the file viewer's tools. */
-  click(target: HTMLElement, event: MouseEvent): boolean;
 }
 
 export function documents(inputs: DocumentsInputs): Documents {
@@ -295,6 +293,7 @@ export function documents(inputs: DocumentsInputs): Documents {
     scrollPlaces: () => inputs.scrollPlaces(),
     now: () => inputs.now(),
     chosen: () => chosen,
+    open: (path) => openArtifactTab(path),
     draw: () => inputs.draw(),
   });
   const places = filePlaces({
@@ -315,6 +314,9 @@ export function documents(inputs: DocumentsInputs): Documents {
     closed: () => closedNow(),
     unread: () => unreadArtifacts(inputs.page().artifacts, currentItem(), seen),
     now: () => inputs.now(),
+    show: (path) => openArtifactTab(path),
+    // Closing an artifact's tab hides it for the work item on every device, until a newer version; the More menu still lists it.
+    closeTab: (path) => inputs.closeTab(`artifact:${path}`),
     chosen: () => chosenArtifact(),
     code: (artifact) => reader.code(artifact),
     draw: (host) => reader.draw(host, chosenArtifact()),
@@ -436,31 +438,6 @@ export function documents(inputs: DocumentsInputs): Documents {
       // Shown only while it shows: not under the phone's list. A new version that comes while it shows is shown too.
       if (path !== null && shown === artifacts.id) {
         opened(inputs.page().artifacts.filter((one) => one.path === path));
-      }
-    },
-    click: (target) => {
-      const button = target.closest<HTMLElement>('[data-action]');
-
-      switch (button?.dataset['action']) {
-        case 'artifact':
-          // A link to another artifact in a Markdown artifact is the Markdown's (`MarkdownBody`).
-          if (button.tagName !== 'A' && button.dataset['path'] !== undefined) {
-            openArtifactTab(button.dataset['path']);
-          }
-
-          return true;
-        case 'close-artifact': {
-          // Closing an artifact's tab hides it for the work item on every device, until a newer version; the More menu still lists it.
-          const path = button.dataset['path'] ?? openArtifact();
-
-          if (path !== null) {
-            inputs.closeTab(`artifact:${path}`);
-          }
-
-          return true;
-        }
-        default:
-          return files.click(target);
       }
     },
   };

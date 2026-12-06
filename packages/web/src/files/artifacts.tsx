@@ -10,7 +10,7 @@ import type { FileSpec } from './fileView.js';
 import type { ArtifactView } from '@switchboard/protocol';
 
 /** The Artifacts tab: the work item's artifacts newest first, each by its type's icon, its title and when it changed; a click opens one in the page. */
-export function renderArtifacts(state: Pick<PageState, 'artifacts'>, now: number): VNode {
+export function renderArtifacts(state: Pick<PageState, 'artifacts'>, now: number, open: (path: string) => void): VNode {
   if (state.artifacts.length === 0) {
     return <p class="empty">No artifacts yet. They appear here when the session writes one.</p>;
   }
@@ -19,7 +19,7 @@ export function renderArtifacts(state: Pick<PageState, 'artifacts'>, now: number
     <ul class="artifact-list">
       {state.artifacts.map((artifact) => (
         <li key={artifact.path}>
-          <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path}>
+          <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path} onClick={() => open(artifact.path)}>
             <ArtifactIcon artifact={artifact} named />
             <span class="artifact-title">{artifact.title}</span>
             <span class="artifact-age">{ago(artifact.updatedAt, now)}</span>

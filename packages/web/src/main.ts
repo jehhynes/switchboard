@@ -403,7 +403,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   });
   // The page's features (feature.ts), whose hooks the page runs in the order registered.
   const features = pageFeatures();
-  // The Changes and Files tabs (repositoryFeature.tsx), first, so their presses and keys come before the other features'.
+  // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = features.add(repositoryFeature({
     requests: timers,
     page: () => state,
@@ -1875,6 +1875,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
+    openArtifact: (path) => documents.openArtifact(path),
   };
 
   // ---- Clicks ----
@@ -1930,11 +1931,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       features.chosen();
       draw();
       saveTab();
-      return;
-    }
-
-    // The features' controls (`PageFeature.click`), after the page's own tabs, as History's States dialog shows web links.
-    if (features.click(target, event)) {
       return;
     }
 
@@ -2007,11 +2003,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       tabs[next]!.focus();
       event.preventDefault();
-      return;
-    }
-
-    // The features' keys (`PageFeature.key`), as the States dialog's.
-    if (features.key(event)) {
       return;
     }
 

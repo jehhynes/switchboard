@@ -143,16 +143,6 @@ export function repositoryFeature(inputs: RepositoryInputs) {
       followItem();
       files.refreshFile(poll);
     },
-    click: (target) => (inFiles(target) ? files.click(target) : changes.click(target)),
-    key: (event) => {
-      const taken = inFiles(event.target) ? files.key(event) : changes.key(event);
-
-      if (taken) {
-        event.preventDefault();
-      }
-
-      return taken;
-    },
     event: (_type, _before, data) => {
       // Another device ticked a changed file viewed, or cleared its tick.
       if (data.type === 'viewed') {

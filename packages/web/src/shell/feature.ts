@@ -13,10 +13,6 @@ export interface PageFeature {
    * no work item's tab shows, as under the phone's list. `turnEnded` when the session left `running` since the last draw.
    */
   follow?(shown: string | null, turnEnded: boolean): void;
-  /** A press the page's own controls, links and tabs did not take, which the page offers last; true when it was one of the feature's. */
-  click?(target: HTMLElement, event: MouseEvent): boolean;
-  /** A key the page's tab strips did not take; true when the feature handled it. */
-  key?(event: KeyboardEvent): boolean;
   /** A stream event the page applied (`data`), after all else it does for the event but draw, with the pinned state before it. */
   event?(type: string, before: StateView | null, data: PageEvent): void;
   /** A `hello` showed the work item `shownItem`, after the work item's kept tabs and the route's tab are back. */
@@ -37,7 +33,7 @@ export interface PageFeature {
   pageDrawn?(): void;
 }
 
-/** The features the page registers, each hook run feature by feature in the order registered; a press or a key stops at the first that takes it. */
+/** The features the page registers, each hook run feature by feature in the order registered. */
 export function pageFeatures() {
   const features: PageFeature[] = [];
 
@@ -45,8 +41,6 @@ export function pageFeatures() {
     /** Registers a feature after those registered before it, and gives it back. */
     add: <F extends PageFeature>(feature: F): F => (features.push(feature), feature),
     follow: (shown: string | null, turnEnded = false): void => features.forEach((one) => one.follow?.(shown, turnEnded)),
-    click: (target: HTMLElement, event: MouseEvent): boolean => features.some((one) => one.click?.(target, event) === true),
-    key: (event: KeyboardEvent): boolean => features.some((one) => one.key?.(event) === true),
     event: (type: string, before: StateView | null, data: PageEvent): void => features.forEach((one) => one.event?.(type, before, data)),
     hello: (shownItem: number | null): void => features.forEach((one) => one.hello?.(shownItem)),
     chosen: (): void => features.forEach((one) => one.chosen?.()),

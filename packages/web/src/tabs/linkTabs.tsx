@@ -23,11 +23,11 @@ function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Record<str
 }
 
 /** An embedded link's tab, a tab of the strip itself, so the strip counts and sizes it as any other (tabs.css); its tooltip is its full name and URL. */
-function LinkTab({ link, selected, icons }: { link: FrameLink; selected: boolean; icons: Readonly<Record<string, SourceIcon>> }) {
+function LinkTab({ link, selected, icons, input }: { link: FrameLink; selected: boolean; icons: Readonly<Record<string, SourceIcon>>; input: LinksStripInput }) {
   return (
     <span class={`tab artifact-tab link-tab${selected ? ' selected' : ''}`} role="presentation">
-      <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} title={`${link.name} · ${link.url}`} aria-selected={selected} tabindex={selected ? 0 : -1}><LinkIcon link={link} icons={icons} /><span class="tab-label">{link.label}</span></button>
-      <button class="tab-close" type="button" data-action="iframe-close" data-url={link.url} aria-label={`Close ${link.name}`} title="Close" tabindex={selected ? 0 : -1}><span class="codicon codicon-close" aria-hidden="true" /></button>
+      <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} title={`${link.name} · ${link.url}`} aria-selected={selected} tabindex={selected ? 0 : -1} onClick={() => input.open(link.url)}><LinkIcon link={link} icons={icons} /><span class="tab-label">{link.label}</span></button>
+      <button class="tab-close" type="button" data-action="iframe-close" data-url={link.url} aria-label={`Close ${link.name}`} title="Close" tabindex={selected ? 0 : -1} onClick={() => input.close(link.url)}><span class="codicon codicon-close" aria-hidden="true" /></button>
     </span>
   );
 }
@@ -39,6 +39,9 @@ export interface LinksStripInput {
   browser(): boolean;
   /** The source kinds' declared logos by kind (list.tsx `sourceIcons`). */
   icons(): Readonly<Record<string, SourceIcon>>;
+  /** A link's tab or More row chosen, and its close mark. */
+  open(url: string): void;
+  close(url: string): void;
 }
 
 /** The embedded link tabs while the page has them, each with a close mark; else the Browser tab while the strip shows it. */
@@ -61,8 +64,8 @@ export function linksStrip(input: LinksStripInput): StripKind {
           unread: false,
           closable: true,
           subject: link.url,
-          tab: () => LinkTab({ link, selected, icons: input.icons() }),
-          row: () => <MenuRow attrs={{ 'data-action': 'iframe-open', 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type="link" title={`${link.name} · ${link.url}`} />,
+          tab: () => LinkTab({ link, selected, icons: input.icons(), input }),
+          row: () => <MenuRow attrs={{ 'data-action': 'iframe-open', 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type="link" title={`${link.name} · ${link.url}`} onClick={() => input.open(link.url)} />,
         };
       });
     },

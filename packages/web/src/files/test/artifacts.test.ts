@@ -29,7 +29,7 @@ const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined
 describe('artifacts', () => {
 
   it('shows an artifact\'s type, icon, title and age instead of its kind in the Artifacts tab', () => {
-    const root = parse(html(renderArtifacts({ ...EMPTY, artifacts: [artifact('chat/plan.pdf', 'file')] }, 1_000 + 4 * 60_000)));
+    const root = parse(html(renderArtifacts({ ...EMPTY, artifacts: [artifact('chat/plan.pdf', 'file')] }, 1_000 + 4 * 60_000, () => {})));
     const open = root.querySelector('.artifact-open')!;
 
     expect(open.querySelector('.artifact-type.codicon-file-pdf')!.getAttribute('aria-label')).toBe('PDF');

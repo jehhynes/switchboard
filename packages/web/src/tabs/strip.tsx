@@ -39,11 +39,11 @@ export interface TabStripOptions {
 }
 
 /** A row of the More menu: its icon, its label, with the unread dot while `unread`, and its age in a column; `type`, what it opens, names it for screen readers only. */
-export function MenuRow({ attrs, icon, label, type = '', note = '', unread = false, title }: { attrs: Record<string, string>; icon: ComponentChildren; label: string; type?: string; note?: string; unread?: boolean; title?: string | undefined }) {
+export function MenuRow({ attrs, icon, label, type = '', note = '', unread = false, title, onClick }: { attrs: Record<string, string>; icon: ComponentChildren; label: string; type?: string; note?: string; unread?: boolean; title?: string | undefined; onClick?: () => void }) {
   const named = [label, ...(unread ? ['unread'] : []), ...(type === '' ? [] : [type]), ...(note === '' ? [] : [note])].join(', ');
 
   return (
-    <button class="menu-row" type="button" role="menuitem" {...attrs} title={title} aria-label={named}>
+    <button class="menu-row" type="button" role="menuitem" {...attrs} title={title} aria-label={named} onClick={onClick}>
       <span class="menu-gutter">{icon}</span>
       <span class="title">
         <span class="title-text">{label}</span>

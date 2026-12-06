@@ -31,6 +31,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
       drawPane,
       scrollPlaces: () => ({ '1 artifact:chat/plan.md': { id: null, offset: 0, pinned: false, top: 120 } }),
       now: () => 2_000,
+      open: () => {},
       chosen: () => now.chosen,
       draw,
     });

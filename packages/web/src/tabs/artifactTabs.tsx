@@ -14,12 +14,14 @@ import type { ScrollPlace } from '../shell/route.js';
  * An artifact's tab: its file type icon, its title, and a close mark beside it in one cell, so each takes the keyboard on its own; with the unread
  * dot on its icon's corner while this device has not shown its version (`unreadArtifacts`). Its tooltip names its title, its type and when it changed.
  */
-function ArtifactTab({ artifact, selected, unread, now }: { artifact: ArtifactView; selected: boolean; unread: boolean; now: number }) {
+function ArtifactTab({ artifact, selected, unread, now, input }: { artifact: ArtifactView; selected: boolean; unread: boolean; now: number; input: ArtifactsStripInput }) {
   // Called rather than drawn as a component, so the strip's `data-id` lands on the tab's own element.
   return FileTab({
     attrs: { 'data-action': 'artifact', 'data-path': artifact.path },
     open: {},
     close: { 'data-action': 'close-artifact', 'data-path': artifact.path },
+    onOpen: () => input.show(artifact.path),
+    onClose: () => input.closeTab(artifact.path),
     path: artifact.path,
     label: artifact.title,
     title: `${artifact.title} · ${artifactType(artifact).name} · ${ago(artifact.updatedAt, now)}`,
@@ -30,8 +32,8 @@ function ArtifactTab({ artifact, selected, unread, now }: { artifact: ArtifactVi
 }
 
 /** The row of More for an artifact, whose tab is hidden or closed. */
-function artifactRow(artifact: ArtifactView, unread: boolean, now: number): VNode {
-  return <MenuRow attrs={{ 'data-action': 'artifact', 'data-path': artifact.path }} icon={<FileIcon path={artifact.path} />} label={artifact.title} type={artifactType(artifact).name} note={ago(artifact.updatedAt, now)} unread={unread} title={artifact.file ?? artifact.path} />;
+function artifactRow(artifact: ArtifactView, unread: boolean, now: number, input: ArtifactsStripInput): VNode {
+  return <MenuRow attrs={{ 'data-action': 'artifact', 'data-path': artifact.path }} onClick={() => input.show(artifact.path)} icon={<FileIcon path={artifact.path} />} label={artifact.title} type={artifactType(artifact).name} note={ago(artifact.updatedAt, now)} unread={unread} title={artifact.file ?? artifact.path} />;
 }
 
 /**
@@ -44,6 +46,10 @@ export interface ArtifactsStripInput {
   closed(): ReadonlySet<string>;
   unread(): ReadonlySet<string>;
   now(): number;
+  /** An artifact's tab or More row chosen: opens its tab. */
+  show(path: string): void;
+  /** An artifact's close mark: closes its tab as the strip does (`closeDoc`). */
+  closeTab(path: string): void;
 }
 
 /**
@@ -72,7 +78,7 @@ export function artifactsStrip(input: ArtifactsStripInput): StripKind {
         .map(({ artifact, unread }): TabView => {
           const selected = context.shown === 'artifacts' && artifact.path === open;
 
-          return { id: `artifact:${artifact.path}`, fit: FIT_REST, selected, unread, closable: true, subject: artifact.path, tab: () => ArtifactTab({ artifact, selected, unread, now }), row: () => artifactRow(artifact, unread, now) };
+          return { id: `artifact:${artifact.path}`, fit: FIT_REST, selected, unread, closable: true, subject: artifact.path, tab: () => ArtifactTab({ artifact, selected, unread, now, input }), row: () => artifactRow(artifact, unread, now, input) };
         });
     },
     more: (context) => {
@@ -80,7 +86,7 @@ export function artifactsStrip(input: ArtifactsStripInput): StripKind {
 
       return artifacts(context)
         .filter((one) => !one.tabbed)
-        .map(({ artifact, unread }) => ({ unread, row: () => artifactRow(artifact, unread, now) }));
+        .map(({ artifact, unread }) => ({ unread, row: () => artifactRow(artifact, unread, now, input) }));
     },
   };
 }

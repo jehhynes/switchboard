@@ -318,7 +318,37 @@ export function linksFeature(inputs: LinksInputs): Links {
   };
   /** Whether the work item's links can show in embedded tabs. */
   const browserUseful = (): boolean => browserTab() && iframe.ready && inputs.row() !== null && itemLinks();
+  /** A link's tab or its More row chosen: a pool ticket's link tab is its own, not the work item's the server has the page on. */
+  const showTab = (url: string): void => {
+    if (poolRow() !== null) {
+      // Without the extension, as after it stopped answering, the tab selects all the same, and its pane offers the link in a browser tab.
+      if (!iframe.open(url)) {
+        iframe.select(url);
+      }
+
+      inputs.closeMore();
+      inputs.draw();
+    } else {
+      openLink(url);
+    }
+  };
+  /** A link tab's close mark. */
+  const closeTab = (url: string): void => {
+    if (poolRow() !== null) {
+      iframe.close(url);
+
+      // With its last tab closed the pool ticket has nothing to show, so the work item shows again.
+      if (iframe.tabs.length === 0) {
+        poolKey = null;
+        inputs.draw();
+      }
+    } else {
+      inputs.closeTab(`link:${url}`);
+    }
+  };
   const kind: TabKind = linksKind({
+    open: showTab,
+    close: closeTab,
     links: () => (browserTab() ? iframe.tabs : undefined),
     link: () => iframe.selected,
     browser: () => showBrowser(),
@@ -442,7 +472,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     end: () => {
       poolKey = null;
     },
-    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: inputs.icons }),
+    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: inputs.icons, open: showTab, close: closeTab }),
     draw: (pane, row) => {
       inputs.takePane(pane);
       iframe.draw(pane, row, false);
@@ -509,46 +539,6 @@ export function linksFeature(inputs: LinksInputs): Links {
 
       openWebLink(url, name);
       return true;
-    },
-    click: (target) => {
-      const button = target.closest<HTMLElement>('[data-action]');
-      const action = button?.dataset['action'];
-      const url = button?.dataset['url'] ?? '';
-
-      if (action === 'iframe-open') {
-        // A pool ticket's link tab is its own, not the work item's the server has the page on.
-        if (poolRow() !== null) {
-          // Without the extension, as after it stopped answering, the tab selects all the same, and its pane offers the link in a browser tab.
-          if (!iframe.open(url)) {
-            iframe.select(url);
-          }
-
-          inputs.closeMore();
-          inputs.draw();
-        } else {
-          openLink(url);
-        }
-
-        return true;
-      }
-
-      if (action === 'iframe-close') {
-        if (poolRow() !== null) {
-          iframe.close(url);
-
-          // With its last tab closed the pool ticket has nothing to show, so the work item shows again.
-          if (iframe.tabs.length === 0) {
-            poolKey = null;
-            inputs.draw();
-          }
-        } else {
-          inputs.closeTab(`link:${url}`);
-        }
-
-        return true;
-      }
-
-      return false;
     },
     event: (type) => {
       if (type === 'hello' && atLoad === null) atLoad = inputs.enabled();

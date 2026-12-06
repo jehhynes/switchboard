@@ -272,6 +272,22 @@ describe('the Changes file view', () => {
     expect(overlay()).toBeNull();
   });
 
+  it("copies the full path of the file the Changes tab shows by Copy path", async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      start();
+      await openTab();
+      await openLine('src/new.ts', 'new', 1);
+      root.querySelector<HTMLElement>('.changes-bar [data-action="viewer-copy-path"]')!.click();
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText.mock.calls[0]![0]).toMatch(/src\/new\.ts$/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('says why a file does not show, with the way back', async () => {
     fileAnswers['src/old.ts'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done.' } };
     start();

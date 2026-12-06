@@ -8,6 +8,7 @@ import { FileViews } from '../../files/fileView.js';
 import { deviceStorage } from '../../shell/deviceStorage.js';
 import type { TabKind, TabView } from '../../tabs/tabs.js';
 import { markdownHandlers } from '../../test/pageFixtures.js';
+import { mount } from '../../shell/island.js';
 
 const SEEN = 'switchboard.artifactsSeen';
 const artifact = (path: string, updatedAt: number): ArtifactView => ({ path, owner: 'chat', kind: 'note', title: path, ext: 'md', type: 'markdown', updatedAt });
@@ -79,14 +80,16 @@ describe('the documents (documents.ts)', () => {
     /** The artifact tabs the strip shows, by path, with the kind shown under it. */
     const tabs = (): TabView[] => [...feature.artifactsKind.tabs({ shown: now.shown.id, layout: 'wide' })];
 
-    /** Presses an artifact's row, as the operator's choice. */
-    const pressArtifact = (path: string): boolean => {
-      const button = document.createElement('button');
+    /** The artifacts' tabs and More rows the strip draws, drawn into a host of their own. */
+    const strip = (): HTMLElement => {
+      const context = { shown: now.shown.id, layout: 'wide' as const };
+      const host = document.createElement('div');
 
-      button.dataset['action'] = 'artifact';
-      button.dataset['path'] = path;
-      return feature.click(button, new MouseEvent('click', { button: 0 }));
+      mount(host, [...feature.artifactsKind.tabs(context).flatMap((one) => [one.tab(), one.row()]), ...(feature.artifactsKind.more?.(context) ?? []).map((one) => one.row())]);
+      return host;
     };
+    /** Presses an artifact's More row, as the operator's choice. */
+    const pressArtifact = (path: string): void => strip().querySelector<HTMLElement>(`.menu-row[data-path="${path}"]`)!.click();
 
     /** The server's closed tabs for a work item as the page state holds them after a `hello` or a `tabs` event, then the event. */
     const server = (type: 'hello' | 'tabs', workItemId: number, closed: Closed[], opId?: string): void => {
@@ -97,7 +100,7 @@ describe('the documents (documents.ts)', () => {
     /** The artifact chosen, as the work item's kept tabs keep it. */
     const shownArtifact = (): unknown => feature.tabs.keep()['artifact'];
 
-    return { feature, page, posts, chosen, closedTabs, now, reads, tabs, server, shownArtifact, choose: pressArtifact };
+    return { feature, page, posts, chosen, closedTabs, now, reads, tabs, server, shownArtifact, choose: pressArtifact, strip };
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -220,24 +223,16 @@ describe('the documents (documents.ts)', () => {
     expect([{ artifact: null, files: [], file: null }, { artifact: 1, files: [], file: null }, { artifact: null, files: [{ target: 'x', line: 0 }], file: null }, { artifact: null, files: [], file: 0 }, { artifact: null }].map((one) => feature.tabs.valid(one))).toEqual([true, false, false, false, false]);
   });
 
-  it("opens an artifact from its row, leaves a link in its Markdown to the Markdown's handler, and closes one by its tab's close mark", () => {
-    const { feature, shownArtifact, chosen, closedTabs } = build();
-    const element = (markup: string): HTMLElement => {
-      const host = document.createElement('div');
+  it("opens an artifact from its tab, and closes one by its tab's close mark without opening it", () => {
+    const { shownArtifact, chosen, closedTabs, strip } = build();
 
-      host.innerHTML = markup;
-      return host.firstElementChild as HTMLElement;
-    };
-    const press = (modifiers: MouseEventInit = {}) => new MouseEvent('click', { cancelable: true, button: 0, ...modifiers });
-
-    expect(feature.click(element('<a href="/a" data-action="artifact" data-path="chat/b.md">b</a>'), press())).toBe(true);
-    expect(shownArtifact()).toBeNull();
-    expect(feature.click(element('<button data-action="artifact" data-path="chat/b.md">b</button>'), press())).toBe(true);
+    strip().querySelector<HTMLElement>('.artifact-tab[data-path="chat/b.md"]')!.click();
     expect(shownArtifact()).toBe('chat/b.md');
     expect(chosen).toEqual(['artifacts']);
 
-    expect(feature.click(element('<button data-action="close-artifact" data-path="chat/a.md"></button>'), press())).toBe(true);
+    strip().querySelector<HTMLElement>('.artifact-tab[data-path="chat/a.md"] .tab-close')!.click();
     expect(closedTabs).toEqual(['artifact:chat/a.md']);
-    expect(feature.click(element('<button data-action="resume"></button>'), press())).toBe(false);
+    expect(shownArtifact()).toBe('chat/b.md');
+    expect(chosen).toEqual(['artifacts']);
   });
 });

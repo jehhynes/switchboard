@@ -244,7 +244,7 @@ export function FileHead(input: HeadInput): VNode {
         {input.extra}
         {input.source == null ? null : <HeadButton action={input.source.action} icon="code" label={input.source.on ? 'Show the preview' : 'Show the source'} pressed={input.source.on} data={view(input.source)} />}
         {input.wrap == null ? null : <WrapButton wrapped={input.wrap.on} action={input.wrap.action} className={input.wrap.className ?? 'icon'} />}
-        {input.copy === false ? null : <HeadButton action="viewer-copy-path" icon="copy" label="Copy path" data={{ 'data-path': full }} />}
+        {input.copy === false ? null : <HeadButton action="viewer-copy-path" icon="copy" label="Copy path" data={{ 'data-path': full }} onClick={() => copyPath(full)} />}
         {input.open == null ? null : input.open !== 'window' ? (
           <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" title="Open in new window" aria-label="Open in new window">
             <span class="codicon codicon-link-external" aria-hidden="true"></span>
@@ -257,8 +257,8 @@ export function FileHead(input: HeadInput): VNode {
   );
 }
 
-/** Copies a file's path (`viewer-copy-path`), saying in the toast whether it was copied. */
-export function copyPath(path: string): void {
+/** Copies a file's path (Copy path), saying in the toast whether it was copied. */
+function copyPath(path: string): void {
   void (navigator.clipboard?.writeText(path) ?? Promise.reject(new Error('no clipboard'))).then(
     () => showToast('Copied the path.', 'info'),
     () => showToast('The path could not be copied.'),
@@ -343,6 +343,7 @@ export class FileViews {
       const body = document.createElement('div');
 
       head.className = 'artifact-head';
+      head.addEventListener('click', (event) => this.#click(event.target as HTMLElement));
       body.className = 'file-body';
       view.append(head, body);
       pane.replaceChildren(view);
@@ -441,8 +442,8 @@ export class FileViews {
     }
   }
 
-  /** Handles a click on a viewer's tools: Source, Wrap, Quote and Copy path; false for any other click. */
-  click(target: HTMLElement): boolean {
+  /** Runs a click on a viewer's head: Source, Wrap and Quote. */
+  #click(target: HTMLElement): boolean {
     const button = target.closest<HTMLElement>('[data-action]');
     const action = button?.dataset['action'];
 
@@ -471,11 +472,6 @@ export class FileViews {
         this.deps.quote(selection.path, start, end, (this.#texts.get(selection.id) ?? '').split('\n').slice(start - 1, end));
       }
 
-      return true;
-    }
-
-    if (action === 'viewer-copy-path') {
-      copyPath(button!.dataset['path'] ?? '');
       return true;
     }
 

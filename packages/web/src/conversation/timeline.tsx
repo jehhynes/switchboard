@@ -37,6 +37,8 @@ export interface TimelineActions {
   requestValue(field: string, value: string, draw: boolean): void;
   /** Answers a request: a permission with its decision, questions (null) with every answer given. */
   answerRequest(requestId: string, decision: string | null): void;
+  /** An artifact's card: opens its tab. */
+  openArtifact(path: string): void;
 }
 
 /** The timeline actions of the conversation that draws the timeline. */
@@ -204,9 +206,11 @@ function foldsOf(open: ReadonlySet<string>, id: string, card: boolean): string {
 
 /** An artifact's card in the conversation: its type's icon, its title and when it changed. */
 function ArtifactRow({ artifact, now }: { artifact: ArtifactView; now: number }) {
+  const actions = TimelineActionsContext.use();
+
   return (
     <li class="artifact">
-      <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path}>
+      <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path} onClick={() => actions.openArtifact(artifact.path)}>
         <ArtifactIcon artifact={artifact} named />
         <span class="artifact-title">{artifact.title}</span>
         <span class="artifact-age">{ago(artifact.updatedAt, now)}</span>

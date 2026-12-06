@@ -4,11 +4,9 @@ import { pageFeatures } from '../feature.js';
 import type { PageFeature } from '../feature.js';
 
 describe('the page features (feature.ts)', () => {
-  /** A feature that records each hook it is run with, and takes the presses and keys `takes` names. */
-  const recording = (name: string, calls: string[], takes: string[] = []): PageFeature => ({
+  /** A feature that records each hook it is run with. */
+  const recording = (name: string, calls: string[]): PageFeature => ({
     follow: (shown) => void calls.push(`${name} follow ${String(shown)}`),
-    click: (target) => (calls.push(`${name} click ${target.id}`), takes.includes(target.id)),
-    key: (event) => (calls.push(`${name} key ${event.key}`), takes.includes(event.key)),
     event: (type, before) => void calls.push(`${name} event ${type} ${String(before?.id)}`),
     hello: (shownItem) => void calls.push(`${name} hello ${String(shownItem)}`),
     chosen: () => void calls.push(`${name} chosen`),
@@ -16,7 +14,6 @@ describe('the page features (feature.ts)', () => {
     drawn: () => void calls.push(`${name} drawn`),
     pageDrawn: () => void calls.push(`${name} pageDrawn`),
   });
-  const button = (id: string): HTMLElement => Object.assign(document.createElement('button'), { id });
 
   it('runs each hook of the features in the order they were registered', () => {
     const calls: string[] = [];
@@ -48,21 +45,6 @@ describe('the page features (feature.ts)', () => {
       ['diff', true],
       [null, false],
     ]);
-  });
-
-  it('offers a press or a key to the features in order, stopping at the first that takes it, and says when none did', () => {
-    const calls: string[] = [];
-    const features = pageFeatures();
-
-    features.add(recording('b', calls, ['mine', 'Escape']));
-    features.add(recording('a', calls, ['theirs']));
-
-    expect(features.click(button('theirs'), new MouseEvent('click'))).toBe(true);
-    expect(features.click(button('mine'), new MouseEvent('click'))).toBe(true);
-    expect(features.click(button('other'), new MouseEvent('click'))).toBe(false);
-    expect(features.key(new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(true);
-    expect(features.key(new KeyboardEvent('keydown', { key: 'Enter' }))).toBe(false);
-    expect(calls).toEqual(['b click theirs', 'a click theirs', 'b click mine', 'b click other', 'a click other', 'b key Escape', 'b key Enter', 'a key Enter']);
   });
 
   it("keeps each feature's fields of a work item's tabs, none for a feature that keeps nothing now, and gives each the set as kept", () => {

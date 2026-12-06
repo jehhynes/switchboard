@@ -1,6 +1,6 @@
 // The History feature (architecture.md § Web page): its tab, its open state, the server reads that keep it current while it shows, and the States
 // dialog. It owns the `history` slice; the page composes it from the inputs below and reaches it only through what it returns.
-import { h } from 'preact';
+import { cloneElement, h } from 'preact';
 import type { ComponentChild } from 'preact';
 import type { PageRow, ScopeView, StateView } from '@switchboard/protocol';
 import type { SourceIcon } from '@switchboard/core';
@@ -90,10 +90,6 @@ export interface History extends PageFeature {
   openForRow(row: string): void;
   /** The header's History for a work item open without a row in the list. */
   openHere(): void;
-  /** Handles a press on a History control; true when it was one. */
-  click(target: HTMLElement): boolean;
-  /** The States dialog's keys: Escape closes it, and Left and Right step older and newer except in its picker. True when handled. */
-  key(event: KeyboardEvent): boolean;
 }
 
 export function historyFeature(inputs: HistoryInputs): History {
@@ -213,7 +209,8 @@ export function historyFeature(inputs: HistoryInputs): History {
     open: () => open(),
     unread: () => inputs.state()?.unread === true,
     draw: (pane) => {
-      inputs.drawPane(pane, renderHistory(offered() ? shown : null, inputs.state(), inputs.now(), head(), inputs.local()));
+      // The view's controls run on the view itself.
+      inputs.drawPane(pane, cloneElement(renderHistory(offered() ? shown : null, inputs.state(), inputs.now(), head(), inputs.local()), { onClick: (event: MouseEvent) => void press(event.target as HTMLElement) }));
       inputs.drawDiagrams(pane);
       place(pane);
     },
@@ -221,6 +218,7 @@ export function historyFeature(inputs: HistoryInputs): History {
     keep,
     openFor: (workItemId) => setFor(workItemId),
     close: () => setFor(null),
+    closeTab: (focused) => inputs.closeTab(kind.id, focused),
     choose: () => inputs.choose(kind),
   });
 
@@ -313,6 +311,120 @@ export function historyFeature(inputs: HistoryInputs): History {
     { capture: true, signal: inputs.signal },
   );
 
+  /** Runs a press on a History control, in its view or its States dialog; true when it was one. */
+  const press = (target: HTMLElement): boolean => {
+    const button = target.closest<HTMLElement>('[data-action]');
+    const now = shown;
+
+    switch (button?.dataset['action']) {
+      case 'history-chip':
+        if (now !== null) {
+          const category = button.dataset['category'] ?? '';
+          const hidden = now.ui.hidden.includes(category) ? now.ui.hidden.filter((one) => one !== category) : [...now.ui.hidden, category];
+
+          setUi({ ...now.ui, hidden });
+          inputs.draw();
+        }
+
+        return true;
+      case 'history-chips':
+        if (now !== null) {
+          setUi({ ...now.ui, chips: !now.ui.chips });
+          inputs.draw();
+        }
+
+        return true;
+      case 'history-section':
+        if (now?.view != null) {
+          const section = button.dataset['section'] ?? '';
+
+          setUi({ ...now.ui, sections: { ...now.ui.sections, [section]: button.getAttribute('aria-expanded') !== 'true' } });
+          inputs.draw();
+        }
+
+        return true;
+      case 'history-all':
+        if (now?.view != null) {
+          // Expand all opens the groups and the runs; Collapse all closes them.
+          setUi(
+            button.dataset['all'] === 'open'
+              ? expandable(now.view, now.ui, head(), inputs.state()?.id ?? null, inputs.now())
+              : { ...now.ui, sections: Object.fromEntries(now.view.sections.map((section) => [section.key, false])), runs: [] },
+          );
+          inputs.draw();
+        }
+
+        return true;
+      case 'history-state':
+        if (now?.view != null) {
+          const entryKey = button.closest<HTMLElement>('[data-entry]')?.dataset['entry'];
+
+          // Closing the dialog gives the focus back to the button that opened it.
+          stateOpener = entryKey === undefined ? '.hist-now [data-action="history-state"]' : `.hist-entry[data-entry=${JSON.stringify(entryKey)}] [data-action="history-state"]`;
+          setUi({ ...now.ui, state: { section: button.dataset['section'] ?? '', id: button.dataset['state'] ?? '' } });
+          inputs.draw();
+          inputs.root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
+        }
+
+        return true;
+      case 'history-state-step':
+        stepState(Number(button.dataset['step']));
+        return true;
+      case 'history-state-latest':
+        stepState(Infinity);
+        inputs.root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
+        return true;
+      case 'history-state-close':
+        // A press on the dialog itself is not one on its backdrop.
+        if (!button.classList.contains('dialog-backdrop') || target === button) {
+          closeStates();
+        }
+
+        return true;
+      case 'history-open': {
+        const url = tabUrl(button.dataset['url'] ?? '');
+
+        if (url !== null) {
+          inputs.openLink(url, button.dataset['label'] ?? '');
+        }
+
+        return true;
+      }
+      case 'history-file':
+        inputs.openFile(button.dataset['path'] ?? '');
+        return true;
+      case 'history-folder':
+        inputs.openFolder();
+        return true;
+      case 'history-session':
+        inputs.openSession(Number(button.dataset['workItem']), button.dataset['session'] ?? '');
+        return true;
+      default:
+        return false;
+    }
+  };
+  /** The States dialog's keys: Escape closes it, and Left and Right step older and newer except in its picker. */
+  const statesKey = (event: KeyboardEvent): void => {
+    if (shown?.ui.state == null || inputs.root.querySelector('.hist-state-dialog') === null || event.defaultPrevented) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      closeStates();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(event.target instanceof HTMLSelectElement) && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      stepState(event.key === 'ArrowLeft' ? -1 : 1);
+      event.preventDefault();
+    }
+  };
+
+  inputs.statesHost.addEventListener('click', (event) => void press(event.target as HTMLElement), { signal: inputs.signal });
+  inputs.statesHost.addEventListener('keydown', statesKey, { signal: inputs.signal });
+
   return {
     kind,
     tabs: {
@@ -388,120 +500,6 @@ export function historyFeature(inputs: HistoryInputs): History {
     openHere: () => {
       inputs.closeMenus();
       openTab();
-    },
-    click: (target) => {
-      const button = target.closest<HTMLElement>('[data-action]');
-      const now = shown;
-
-      switch (button?.dataset['action']) {
-        case 'close-history':
-          inputs.closeTab(kind.id, button.closest('.history-tab')?.contains(document.activeElement) === true);
-          return true;
-        case 'history-chip':
-          if (now !== null) {
-            const category = button.dataset['category'] ?? '';
-            const hidden = now.ui.hidden.includes(category) ? now.ui.hidden.filter((one) => one !== category) : [...now.ui.hidden, category];
-
-            setUi({ ...now.ui, hidden });
-            inputs.draw();
-          }
-
-          return true;
-        case 'history-chips':
-          if (now !== null) {
-            setUi({ ...now.ui, chips: !now.ui.chips });
-            inputs.draw();
-          }
-
-          return true;
-        case 'history-section':
-          if (now?.view != null) {
-            const section = button.dataset['section'] ?? '';
-
-            setUi({ ...now.ui, sections: { ...now.ui.sections, [section]: button.getAttribute('aria-expanded') !== 'true' } });
-            inputs.draw();
-          }
-
-          return true;
-        case 'history-all':
-          if (now?.view != null) {
-            // Expand all opens the groups and the runs; Collapse all closes them.
-            setUi(
-              button.dataset['all'] === 'open'
-                ? expandable(now.view, now.ui, head(), inputs.state()?.id ?? null, inputs.now())
-                : { ...now.ui, sections: Object.fromEntries(now.view.sections.map((section) => [section.key, false])), runs: [] },
-            );
-            inputs.draw();
-          }
-
-          return true;
-        case 'history-state':
-          if (now?.view != null) {
-            const entryKey = button.closest<HTMLElement>('[data-entry]')?.dataset['entry'];
-
-            // Closing the dialog gives the focus back to the button that opened it.
-            stateOpener = entryKey === undefined ? '.hist-now [data-action="history-state"]' : `.hist-entry[data-entry=${JSON.stringify(entryKey)}] [data-action="history-state"]`;
-            setUi({ ...now.ui, state: { section: button.dataset['section'] ?? '', id: button.dataset['state'] ?? '' } });
-            inputs.draw();
-            inputs.root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
-          }
-
-          return true;
-        case 'history-state-step':
-          stepState(Number(button.dataset['step']));
-          return true;
-        case 'history-state-latest':
-          stepState(Infinity);
-          inputs.root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
-          return true;
-        case 'history-state-close':
-          // A press on the dialog itself is not one on its backdrop.
-          if (!button.classList.contains('dialog-backdrop') || target === button) {
-            closeStates();
-          }
-
-          return true;
-        case 'history-open': {
-          const url = tabUrl(button.dataset['url'] ?? '');
-
-          if (url !== null) {
-            inputs.openLink(url, button.dataset['label'] ?? '');
-          }
-
-          return true;
-        }
-        case 'history-file':
-          inputs.openFile(button.dataset['path'] ?? '');
-          return true;
-        case 'history-folder':
-          inputs.openFolder();
-          return true;
-        case 'history-session':
-          inputs.openSession(Number(button.dataset['workItem']), button.dataset['session'] ?? '');
-          return true;
-        default:
-          return false;
-      }
-    },
-    key: (event) => {
-      if (shown?.ui.state == null || inputs.root.querySelector('.hist-state-dialog') === null || event.defaultPrevented) {
-        return false;
-      }
-
-      if (event.key === 'Escape') {
-        closeStates();
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return true;
-      }
-
-      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(event.target instanceof HTMLSelectElement) && !event.altKey && !event.ctrlKey && !event.metaKey) {
-        stepState(event.key === 'ArrowLeft' ? -1 : 1);
-        event.preventDefault();
-        return true;
-      }
-
-      return false;
     },
   };
 }

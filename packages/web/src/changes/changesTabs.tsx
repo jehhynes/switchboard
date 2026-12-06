@@ -6,7 +6,7 @@ import { MenuRow } from '../tabs/strip.js';
 import { routeWith } from '../shell/route.js';
 
 /** Changes: drawn by changes.tsx from its view, with the unread dot while a changed file is not ticked viewed. */
-export function changesStrip(view: () => ChangesView): StripKind {
+export function changesStrip(view: () => ChangesView, open: () => void): StripKind {
   return {
     tabs: (context) => {
       const shown = view();
@@ -21,8 +21,8 @@ export function changesStrip(view: () => ChangesView): StripKind {
           unread,
           closable: false,
           subject: '',
-          tab: () => changesTab(shown, selected),
-          row: () => <MenuRow attrs={{ 'data-action': 'diff-tab' }} icon={<span class="codicon codicon-diff-multiple" />} label="Changes" unread={unread} />,
+          tab: () => changesTab(shown, selected, open),
+          row: () => <MenuRow attrs={{ 'data-action': 'diff-tab' }} onClick={open} icon={<span class="codicon codicon-diff-multiple" />} label="Changes" unread={unread} />,
         },
       ];
     },
@@ -35,7 +35,7 @@ type ChangesPart = Pick<ChangesController, 'view' | 'draw' | 'openChanges' | 'fo
 /** The Changes kind: its file in the address (`f`); `follow` runs before it opens or answers whether it shows, so both are of the work item the page shows. */
 export function changesKind(changes: ChangesPart, follow: () => void, openAsFallback: () => void): TabKind {
   return {
-    ...changesStrip(() => changes.view),
+    ...changesStrip(() => changes.view, () => changes.openChanges(null)),
     id: 'diff',
     shows: () => {
       follow();

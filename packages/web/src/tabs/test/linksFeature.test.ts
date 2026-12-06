@@ -8,6 +8,7 @@ import { parseTabSets } from '../../shell/route.js';
 import { Store } from '../../shell/store.js';
 import type { TabKind } from '../tabs.js';
 import { listRow } from '../../test/pageFixtures.js';
+import { mount } from '../../shell/island.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
@@ -189,17 +190,17 @@ describe('the link tabs (linksFeature.ts)', () => {
     expect(second.feature.kind.shows()).toBe(true);
   });
 
-  it("closes a work item's link tab through the page's close, and takes no press that is not its own", () => {
+  it("closes a work item's link tab by its close mark through the page's close", async () => {
     const { feature, calls } = build();
-    const button = document.createElement('button');
+    const host = document.createElement('div');
 
-    button.dataset['action'] = 'iframe-close';
-    button.dataset['url'] = issue;
-    expect(feature.click!(button, new MouseEvent('click'))).toBe(true);
+    feature.follow!('browser', false);
+    feature.event!('hello', null, { type: 'hello' } as PageEvent);
+    await tick();
+    mount(host, feature.kind.tabs({ shown: 'browser', layout: 'wide' }).map((tab) => tab.tab()));
+    calls.length = 0;
+    host.querySelector<HTMLElement>(`.link-tab .tab-close[data-url="${issue}"]`)!.click();
     expect(calls).toEqual([`close link:${issue}`]);
-
-    button.dataset['action'] = 'tab-menu';
-    expect(feature.click!(button, new MouseEvent('click'))).toBe(false);
   });
 
   it("opens a row's link in the extension's tab group, else as the page says, and shows no pool ticket outside the extension's host", async () => {

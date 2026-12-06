@@ -221,19 +221,19 @@ describe('the tab strip on a narrow screen', () => {
 
     expect(html(drawTabs('conversation', state, false, { history: true, openArtifactPath: null, fit: room(3), menu: false, now: 0 }))).toContain('aria-label="8 more tabs"');
     expect(html(drawTabs('conversation', state, false, { history: true, openArtifactPath: null, fit: room(3), menu: false, now: 0 }))).not.toContain('unread-dot');
-    expect(html(changesTab(newChanges(), false))).toContain('aria-label="Changes"');
+    expect(html(changesTab(newChanges(), false, () => {}))).toContain('aria-label="Changes"');
     const list = (total: number, ...viewed: boolean[]) => ({ ...newChanges(), list: { total, rows: viewed.map((one) => ({ viewed: one })) } as never });
 
-    expect(html(changesTab(list(3, true, false, false), true))).toContain('aria-label="Changes, 1 of 3 files viewed"');
-    expect(html(changesTab(newChanges(), false))).not.toContain('unread-dot');
-    expect(html(changesTab(list(3, true, false, false), true))).toContain('<span class="codicon codicon-diff-multiple" aria-hidden="true"></span><span class="unread-dot" aria-hidden="true"></span><span class="tab-label">Changes</span>');
+    expect(html(changesTab(list(3, true, false, false), true, () => {}))).toContain('aria-label="Changes, 1 of 3 files viewed"');
+    expect(html(changesTab(newChanges(), false, () => {}))).not.toContain('unread-dot');
+    expect(html(changesTab(list(3, true, false, false), true, () => {}))).toContain('<span class="codicon codicon-diff-multiple" aria-hidden="true"></span><span class="unread-dot" aria-hidden="true"></span><span class="tab-label">Changes</span>');
     // With every file viewed, or none changed, no dot.
-    expect(html(changesTab(list(2, true, true), true))).not.toContain('unread-dot');
-    expect(html(changesTab(list(0), true))).not.toContain('unread-dot');
+    expect(html(changesTab(list(2, true, true), true, () => {}))).not.toContain('unread-dot');
+    expect(html(changesTab(list(0), true, () => {}))).not.toContain('unread-dot');
     // A list cut short: the rows left out are not known, so only its own rows decide, and its counts say they are the first.
-    expect(html(changesTab(list(3, true, true), true))).not.toContain('unread-dot');
-    expect(html(changesTab(list(3, true, true), true))).toContain('aria-label="Changes, 2 of the first 2 of 3 files viewed"');
-    expect(html(changesTab(list(3, true, false), true))).toContain('unread-dot');
+    expect(html(changesTab(list(3, true, true), true, () => {}))).not.toContain('unread-dot');
+    expect(html(changesTab(list(3, true, true), true, () => {}))).toContain('aria-label="Changes, 2 of the first 2 of 3 files viewed"');
+    expect(html(changesTab(list(3, true, false), true, () => {}))).toContain('unread-dot');
     // Changes held in More marks More, and its row, while a file is not viewed.
     const held = (changes: ReturnType<typeof list>): HTMLElement => Object.assign(document.createElement('div'), { innerHTML: html(drawTabs('conversation', state, false, { history: true, openArtifactPath: null, fit: { ...room(1), width: 140 }, menu: true, now: 0, changes })) });
     const unviewed = held(list(2, true, false));

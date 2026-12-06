@@ -1,14 +1,20 @@
 // The file tabs' kind (architecture.md § Web page, Tabs): a tab per local file a link opened, in the order they were opened (localFiles.tsx).
 import { FileIcon } from './fileIcons.js';
 import { LocalTabButton, localTabName } from './localFiles.js';
-import type { LocalFilesController, LocalFilesView } from './localFiles.js';
+import type { LocalFilesController, LocalFilesView, LocalTab } from './localFiles.js';
 import { MenuRow } from '../tabs/strip.js';
 import { filePath, FIT_REST } from '../tabs/tabs.js';
 import type { StripKind, TabKind, TabView } from '../tabs/tabs.js';
 import { routeWith, whole } from '../shell/route.js';
 
+/** What a file tab does: shows its file, or closes. */
+export interface FileTabActions {
+  open(tab: LocalTab): void;
+  close(tab: LocalTab): void;
+}
+
 /** The file tabs in the order they were opened, each with a close mark. */
-export function fileStrip(files: () => LocalFilesView): StripKind {
+export function fileStrip(files: () => LocalFilesView, actions: FileTabActions): StripKind {
   return {
     tabs: (context) => {
       const view = files();
@@ -24,12 +30,12 @@ export function fileStrip(files: () => LocalFilesView): StripKind {
           unread: false,
           closable: true,
           subject: path,
-          tab: () => LocalTabButton({ tab: file, selected }),
+          tab: () => LocalTabButton({ tab: file, selected, open: () => actions.open(file), close: () => actions.close(file) }),
           row: () => {
             const name = localTabName(file);
             const dir = file.entry.state === 'ok' && file.entry.data.kind === 'dir';
 
-            return <MenuRow attrs={{ 'data-action': 'local-tab', 'data-local': String(file.id) }} icon={dir ? <span class="codicon codicon-folder" /> : <FileIcon path={name} />} label={name} type={dir ? 'folder' : 'file'} title={path} />;
+            return <MenuRow attrs={{ 'data-action': 'local-tab', 'data-local': String(file.id) }} icon={dir ? <span class="codicon codicon-folder" /> : <FileIcon path={name} />} label={name} type={dir ? 'folder' : 'file'} title={path} onClick={() => actions.open(file)} />;
           },
         };
       });
@@ -39,7 +45,7 @@ export function fileStrip(files: () => LocalFilesView): StripKind {
 
 /** What the file tabs' kind does beyond its tabs: the file tabs, bringing a file back to its place, opening a file's tab, and choosing it. */
 export interface FileTabInput {
-  files: Pick<LocalFilesController, 'view' | 'shown' | 'codeShown' | 'draw' | 'select' | 'remove'>;
+  files: Pick<LocalFilesController, 'view' | 'shown' | 'codeShown' | 'draw' | 'select' | 'remove' | 'openTab' | 'closeTab'>;
   /** Brings a file tab drawn anew in a pane host back to where it was left. */
   place(host: HTMLElement): void;
   leave(host: HTMLElement): void;
@@ -53,7 +59,7 @@ export function fileKind(input: FileTabInput): TabKind {
   const { files } = input;
 
   return {
-    ...fileStrip(() => files.view),
+    ...fileStrip(() => files.view, { open: (tab) => files.openTab(tab), close: (tab) => files.closeTab(tab) }),
     id: 'file',
     shows: () => files.shown() !== null,
     pane: {

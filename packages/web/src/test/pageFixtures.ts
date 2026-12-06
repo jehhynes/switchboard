@@ -61,7 +61,7 @@ export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup
 /** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
 export const timelineOf = (state: PageState, view: PageUiState, now = Date.now()) => h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline(state, view, now, timelineHandlers(), cardHandlers()));
 /** Timeline handlers that do nothing. */
-export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), earlier: vi.fn(), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() });
+export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), earlier: vi.fn(), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), openArtifact: vi.fn() });
 /** Markdown link handlers that open nothing, leaving web links to the browser. */
 export const markdownHandlers = (): MarkdownLinks => ({ openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => false) });
 /** Question card handlers that do nothing. */

@@ -115,6 +115,8 @@ export abstract class RepositoryView {
   protected abstract treeView(pinned: boolean, canPin: boolean): VNode;
   /** Draws what the tab shows under its bar, with no file view open over it. */
   protected abstract drawHost(host: HTMLElement, view: HTMLElement): void;
+  /** Runs a click in the view: its tree, its bar and what its host shows; false for any other click. */
+  abstract click(target: HTMLElement): boolean;
 
   /** The conversation changed: the tree's choices, the flyout, the file shown, its view and the selection go. */
   reset(): void {
@@ -590,6 +592,9 @@ export abstract class RepositoryView {
       view.dataset['diff'] = drawn;
       // Focusable, so a click in the view gives it the focus its keys need.
       view.tabIndex = 0;
+      // The view's controls and keys run on the view itself.
+      view.addEventListener('click', (event) => void this.click(event.target as HTMLElement));
+      view.addEventListener('keydown', (event) => this.key(event) && event.preventDefault());
 
       const tree = document.createElement('aside');
       const splitter = document.createElement('div');
