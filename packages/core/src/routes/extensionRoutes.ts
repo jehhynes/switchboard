@@ -38,12 +38,11 @@ const boardTicket = objectOf<BoardTicket>({
   url: stringSchema,
   playbook: nullOr(stringSchema),
   group: oneOf<Group>('blocked', 'review', 'progress', 'unstarted', 'done'),
-  // A server older than the mark, the stripe, R69's links or R121's work item sends none of them.
-  mark: absentOr(nullOr(oneOf<Mark>(...(Object.keys(MARK_TITLES) as Mark[])))),
+  mark: nullOr(oneOf<Mark>(...(Object.keys(MARK_TITLES) as Mark[]))),
   snoozed: booleanSchema,
-  stripe: absentOr(nullOr(oneOf('error', 'warning', 'turn'))),
-  links: absentOr(arrayOf(stringSchema)),
-  workItemId: absentOr(nullOr({ parse: (value) => (Number.isSafeInteger(value) ? { value: value as number } : { error: 'Expected a whole number.' }) })),
+  stripe: nullOr(oneOf('error', 'warning', 'turn')),
+  links: arrayOf(stringSchema),
+  workItemId: nullOr({ parse: (value) => (Number.isSafeInteger(value) ? { value: value as number } : { error: 'Expected a whole number.' }) }),
 });
 
 /** Each polled ticket's card on a GitHub board or table: playbook, group, mark, stripe, links and work item (PRD R67, R69, R121). */

@@ -200,7 +200,7 @@ describe('the web page routes', () => {
       windowClosed: (key) => closed.push(key),
       extensionRoutes: [
         handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: ['https://github.com/o/r/issues/1'] } })),
-        handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress' as const, snoozed: false, workItemId: 7 }] } })),
+        handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress' as const, snoozed: false, mark: null, stripe: null, links: [], workItemId: 7 }] } })),
         handleExtensionRoute(IFRAME, async (_input, { loopback }) => ({ status: 200, body: loopback ? { enabled: iframe.enabled, origins: [] } : { enabled: iframe.enabled } })),
       ],
       conversation: (key, write) => {
@@ -955,7 +955,7 @@ describe('the web page routes', () => {
     expect((await send(http.port, 'GET', '/v1/browser/cards', ts)).status).toBe(401);
     expect((await send(http.port, 'GET', '/v1/browser/cards', { Cookie: phone })).status).toBe(401);
     expect((await send(http.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
-    expect(await read(http.port, BOARD_TICKETS, { ...ts, Cookie: phone })).toEqual({ cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, workItemId: 7 }] });
+    expect(await read(http.port, BOARD_TICKETS, { ...ts, Cookie: phone })).toEqual({ cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, mark: null, stripe: null, links: [], workItemId: 7 }] });
     expect((await send(http.port, 'GET', '/v1/browser/snoozed', ts)).status).toBe(401);
     expect((await send(http.port, 'GET', '/v1/browser/snoozed', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
     expect(await read(http.port, SNOOZED, { ...ts, Cookie: phone })).toEqual({ urls: ['https://github.com/o/r/issues/1'] });

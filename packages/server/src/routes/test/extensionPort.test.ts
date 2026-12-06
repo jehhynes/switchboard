@@ -71,8 +71,8 @@ describe('listenExtension', () => {
 
   it('lists the cards on each request, with no CORS header', async () => {
     let cards: BoardTicket[] = [
-      { url: 'https://github.com/o/r/issues/1', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, links: ['https://github.com/o/r/pull/3'] },
-      { url: 'https://github.com/o/r/issues/2', playbook: null, group: 'unstarted', snoozed: true, links: [] },
+      { url: 'https://github.com/o/r/issues/1', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, links: ['https://github.com/o/r/pull/3'], mark: null, stripe: null, workItemId: null },
+      { url: 'https://github.com/o/r/issues/2', playbook: null, group: 'unstarted', snoozed: true, links: [], mark: null, stripe: null, workItemId: null },
     ];
 
     httpServer = await listenExtension(0, routes({ cards: () => cards }));
@@ -82,8 +82,8 @@ describe('listenExtension', () => {
     expect(first.status).toBe(200);
     expect(JSON.parse(first.body)).toEqual({
       cards: [
-        { url: 'https://github.com/o/r/issues/1', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, links: ['https://github.com/o/r/pull/3'] },
-        { url: 'https://github.com/o/r/issues/2', playbook: null, group: 'unstarted', snoozed: true, links: [] },
+        { url: 'https://github.com/o/r/issues/1', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, links: ['https://github.com/o/r/pull/3'], mark: null, stripe: null, workItemId: null },
+        { url: 'https://github.com/o/r/issues/2', playbook: null, group: 'unstarted', snoozed: true, links: [], mark: null, stripe: null, workItemId: null },
       ],
     });
     expect(first.headers['access-control-allow-origin']).toBeUndefined();

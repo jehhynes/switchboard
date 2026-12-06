@@ -23,20 +23,20 @@ const pills = () =>
     title: pill.title,
   }));
 
-const needs: BoardTicket = { url: 'https://github.com/GitHub/Roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false };
-const working: BoardTicket = { url: 'https://github.com/github/roadmap/issues/1090', playbook: 'dev:new-dev', group: 'progress', snoozed: false };
+const needs: BoardTicket = { url: 'https://github.com/GitHub/Roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null };
+const working: BoardTicket = { url: 'https://github.com/github/roadmap/issues/1090', playbook: 'dev:new-dev', group: 'progress', snoozed: false, mark: null, stripe: null, links: [], workItemId: null };
 
 describe('readBoardTickets', () => {
-  const body = JSON.stringify({ cards: [needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }] });
+  const body = JSON.stringify({ cards: [needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true, mark: null, stripe: null, links: [], workItemId: null }] });
 
   it('reads the cards from the server\'s extension port', async () => {
     const fetchUrl = vi.fn(reply(200, body));
 
-    expect(await readBoardTickets(fetchUrl)).toEqual([needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }]);
+    expect(await readBoardTickets(fetchUrl)).toEqual([needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true, mark: null, stripe: null, links: [], workItemId: null }]);
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/cards', expect.any(AbortSignal));
   });
 
-  it('returns null for a failed request, an older server\'s 404 or another body, warning of a body its declaration refuses', async () => {
+  it('returns null for a failed request, a 404 or another body, warning of a body its declaration refuses', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     expect(await readBoardTickets(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
@@ -54,9 +54,14 @@ describe('readBoardTickets', () => {
     expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, stripe: 'agent' }] })))).toBeNull();
     expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, workItemId: '7' }] })))).toBeNull();
     expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, workItemId: 1.5 }] })))).toBeNull();
+    // A card without one of its fields.
+    for (const field of ['mark', 'stripe', 'links', 'workItemId'] as const) {
+      const { [field]: _left, ...without } = needs;
+      expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [without] })))).toBeNull();
+    }
     expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, links: 'https://github.com/o/r/pull/3' }] })))).toBeNull();
     // Every 200 body but the one that is not JSON.
-    expect(warn).toHaveBeenCalledTimes(13);
+    expect(warn).toHaveBeenCalledTimes(17);
     expect(warn).toHaveBeenLastCalledWith('Switchboard: /v1/browser/cards answered in another form: cards: [0] links: Expected a list.');
     warn.mockRestore();
   });
@@ -129,7 +134,7 @@ describe('applyPills', () => {
   });
 
   it('puts a pill after the issue reference of each matching card, with its group', () => {
-    applyPills(document, boardTicketsByIssue([needs, working, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', snoozed: true }]));
+    applyPills(document, boardTicketsByIssue([needs, working, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', snoozed: true, mark: null, stripe: null, links: [], workItemId: null }]));
 
     expect(pills()).toEqual([
       { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr', group: 'blocked', title: 'Switchboard: Blocked on you. Click to open in Switchboard.' },
@@ -140,7 +145,7 @@ describe('applyPills', () => {
 
   it("keeps pill text, namespaces and marks neutral gray on pale light-theme fills", () => {
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
-    const ready: BoardTicket = { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:review-pr', group: 'review', mark: 'send', snoozed: false, stripe: 'turn' };
+    const ready: BoardTicket = { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:review-pr', group: 'review', mark: 'send', snoozed: false, stripe: 'turn', links: [], workItemId: null };
     applyPills(document, boardTicketsByIssue([{ ...needs, stripe: 'warning' }, working, ready]));
 
     const colour = (id: string) => getComputedStyle(card(id).querySelector('.switchboard-pill')!).color;
@@ -211,7 +216,7 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([
       { ...needs, playbook: 'dev:develop', mark: 'failed', stripe: 'error' },
       working,
-      { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: true },
+      { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: true, stripe: null, links: [], workItemId: null },
     ]));
 
     expect([...document.querySelectorAll('.switchboard-pill')].map((pill) => pill.getAttribute('aria-label'))).toEqual([
@@ -255,7 +260,7 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([
       { ...needs, mark: 'question' },
       { ...working, group: 'unstarted', mark: 'queued' },
-      { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:sb-plan', group: 'blocked', mark: 'blocked', snoozed: true },
+      { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:sb-plan', group: 'blocked', mark: 'blocked', snoozed: true, stripe: null, links: [], workItemId: null },
     ]));
 
     const marks = [...document.querySelectorAll('.switchboard-pill')].map((pill) => {
@@ -280,7 +285,7 @@ describe('applyPills', () => {
 
   it('colours a Failed mark with content.css and spins Running and Triaging', () => {
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
-    applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed' }, { ...working, mark: 'running' }, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: false }]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed' }, { ...working, mark: 'running' }, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: false, stripe: null, links: [], workItemId: null }]));
 
     const style = (id: string) => getComputedStyle(card(id).querySelector('.switchboard-mark')!);
 

@@ -69,7 +69,7 @@ describe('watchPage', () => {
 
   it("keeps a board's snoozed cards, pills, card menus and layout with one observer and one read each", async () => {
     const observe = vi.spyOn(MutationObserver.prototype, 'observe');
-    const ticket: BoardTicket = { url: 'https://github.com/GitHub/roadmap/issues/1090', playbook: 'dev:review', group: 'blocked', snoozed: false };
+    const ticket: BoardTicket = { url: 'https://github.com/GitHub/roadmap/issues/1090', playbook: 'dev:review', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null };
     let tickets = new Map<string, BoardTicket>();
     const snoozedRead = vi.fn(async () => [] as string[]);
     const cardsRead = vi.fn(async () => [ticket]);

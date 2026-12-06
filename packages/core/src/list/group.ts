@@ -406,13 +406,13 @@ export interface BoardTicket {
   /** The playbook the list row shows, `<namespace>:triage` during triage, or null before triage chooses one. */
   playbook: string | null;
   group: Group;
-  /** The row's mark (PRD R27), or null when the row shows none. A server older than this field sends none. */
-  mark?: Mark | null;
+  /** The row's mark (PRD R27), or null when the row shows none. */
+  mark: Mark | null;
   snoozed: boolean;
-  /** The list row's stripe (PRD R27), which colours the pill: null when the row has none. A server older than this field sends none. */
-  stripe?: 'error' | 'warning' | 'turn' | null;
-  /** The URLs of the ticket's links (PRD R52), so a pull request page finds its ticket (PRD R69). A server older than R69 sends none. */
-  links?: string[];
-  /** The work item the card shows, which the web page opens on another device (PRD R121); null for a pool ticket. A server older than R121 sends none. */
-  workItemId?: number | null;
+  /** The list row's stripe (PRD R27), which colours the pill: null when the row has none. */
+  stripe: 'error' | 'warning' | 'turn' | null;
+  /** The URLs of the ticket's links (PRD R52), so a pull request page finds its ticket (PRD R69). */
+  links: string[];
+  /** The work item the card shows, which the web page opens on another device (PRD R121); null for a pool ticket. */
+  workItemId: number | null;
 }

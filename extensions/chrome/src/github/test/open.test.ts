@@ -7,11 +7,10 @@ import { applyPills, boardTicketsByIssue } from '../pills.js';
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 
 describe('pageOpenUrl (PRD R69, R121)', () => {
-  it("opens the card's work item on the web page, or the page for a pool ticket, an unknown card or an older server", () => {
+  it("opens the card's work item on the web page, or the page for a pool ticket or an unknown card", () => {
     expect(pageOpenUrl('http://127.0.0.1:47616', { workItemId: 7 })).toBe('http://127.0.0.1:47616/page/#w=7');
     expect(pageOpenUrl('https://pc.tail.ts.net', { workItemId: 42 })).toBe('https://pc.tail.ts.net/page/#w=42');
     expect(pageOpenUrl('https://pc.tail.ts.net', { workItemId: null })).toBe('https://pc.tail.ts.net/page/');
-    expect(pageOpenUrl('https://pc.tail.ts.net', {})).toBe('https://pc.tail.ts.net/page/');
     expect(pageOpenUrl('https://pc.tail.ts.net', undefined)).toBe('https://pc.tail.ts.net/page/');
   });
 });
@@ -30,7 +29,7 @@ describe('watchPillClicks', () => {
     const reachedGitHub = vi.fn();
 
     document.body.innerHTML = COLUMN;
-    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
+    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null }]));
     watch = watchPillClicks(document, (uri) => opened.push(uri));
     document.body.addEventListener('click', reachedGitHub);
 
@@ -51,7 +50,7 @@ describe('watchPillClicks', () => {
     const opened: string[] = [];
 
     document.body.innerHTML = readFileSync(join(import.meta.dirname, 'fixtures', 'table.html'), 'utf8');
-    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1040', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
+    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1040', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null }]));
     watch = watchPillClicks(document, (uri) => opened.push(uri));
     document.querySelector('[role="rowheader"] .switchboard-pill')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
@@ -63,7 +62,7 @@ describe('watchPillClicks', () => {
     const reachedGitHub = vi.fn();
 
     document.body.innerHTML = COLUMN;
-    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
+    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null }]));
     watch = watchPillClicks(document, (uri) => opened.push(uri));
     document.body.addEventListener('keydown', reachedGitHub);
 

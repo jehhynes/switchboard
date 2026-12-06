@@ -8,7 +8,7 @@ import { watchPage } from '../observer.js';
 
 const FIXTURE = readFileSync(join(import.meta.dirname, 'fixtures', 'card-menu.html'), 'utf8');
 const ISSUE = 'https://github.com/github/roadmap/issues/1090';
-const card = (group: BoardTicket['group'], snoozed = false): BoardTicket => ({ url: 'https://github.com/GitHub/roadmap/issues/1090', playbook: 'dev:review', group, snoozed });
+const card = (group: BoardTicket['group'], snoozed = false): BoardTicket => ({ url: 'https://github.com/GitHub/roadmap/issues/1090', playbook: 'dev:review', group, snoozed, mark: null, stripe: null, links: [], workItemId: null });
 
 describe('updateCardMenus in the page\'s pass', () => {
   let watch: { stop(): void } | null = null;

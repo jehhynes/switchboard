@@ -276,7 +276,7 @@ describe('runServer', () => {
   });
 
   describe('extension port', () => {
-    const cards: BoardTicket[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }];
+    const cards: BoardTicket[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null }];
     const app = (urls: string[]): ServerApp => ({
       extensionRoutes: [
         handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls } })),
@@ -344,7 +344,7 @@ describe('runServer', () => {
       expect(reply?.status).toBe(200);
       expect(JSON.parse(reply!.body)).toEqual({ urls: ['https://github.com/o/r/issues/1'] });
       expect(JSON.parse((await call(extensionPort, 'GET', '/cards', null))!.body)).toEqual({
-        cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }],
+        cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null }],
       });
 
       await server.stop('test');
