@@ -595,17 +595,17 @@ describe("the page's History tab in use", () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     let { page, source } = start();
-    const kept = () => JSON.parse(localStorage.getItem('switchboard.tabs') ?? '{}') as Record<string, { history?: boolean; tab?: string }>;
+    const kept = () => JSON.parse(localStorage.getItem('switchboard.tabs') ?? '{}') as Record<string, { parts: { history?: unknown }; tab?: string }>;
 
     hello(source);
     openTab();
     await flush();
-    expect(kept()['w1']).toMatchObject({ history: true, tab: 'history' });
+    expect(kept()['w1']).toMatchObject({ parts: { history: { history: true } }, tab: 'history' });
 
     // Opened for one work item only: another has none, and the first has it again, the strip on the conversation (PRD R109).
     openItem(source, 2);
     expect(historyTab()).toBeNull();
-    expect(kept()['w2']).not.toHaveProperty('history');
+    expect(kept()['w2']!.parts).not.toHaveProperty('history');
     openTab();
     openItem(source, 1);
     expect(historyTab()?.getAttribute('aria-selected')).toBe('false');
@@ -617,8 +617,8 @@ describe("the page's History tab in use", () => {
     expect(historyTab()).toBeNull();
     expect(root.querySelector('[data-tab="conversation"]')?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(root.querySelector('[data-tab="conversation"]'));
-    expect(kept()['w1']).not.toHaveProperty('history');
-    expect(kept()['w2']).toMatchObject({ history: true });
+    expect(kept()['w1']!.parts).not.toHaveProperty('history');
+    expect(kept()['w2']).toMatchObject({ parts: { history: { history: true } } });
     // No read while it is closed.
     const reads = histories().length;
 
@@ -690,7 +690,7 @@ describe("the page's History tab in use", () => {
     await flush();
     // Back on work item 1, History shows again, and Changes, open only as the fallback before, is neither kept open nor read.
     expect(root.querySelector('#detail [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
-    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)['w1']).toMatchObject({ changes: false, history: true });
+    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)['w1']).toMatchObject({ parts: { repository: { changes: false }, history: { history: true } } });
     expect(changesReads()).toBe(reads);
     page.close();
   });

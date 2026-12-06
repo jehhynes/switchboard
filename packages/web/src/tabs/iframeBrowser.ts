@@ -150,7 +150,7 @@ export function frameCover(slot: DOMRect, layers: Iterable<Element>, backdrops: 
 
 /**
  * A work item's link tabs as the operator left them: those open, with the name each was opened by, the closed ones and the one selected, so
- * another work item and back, a reload (`TabSet` in route.ts) or the host's reconnect brings them back.
+ * another work item and back, a reload (`TabSet` in tabSets.ts) or the host's reconnect brings them back.
  */
 export interface LinkSet {
   open: Array<{ url: string; name: string }>;

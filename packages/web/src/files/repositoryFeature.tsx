@@ -10,8 +10,8 @@ import { ALL_CHANGES } from './repositoryModel.js';
 import type { PanePorts } from './repositoryPane.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageState } from '../shell/pageState.js';
-import type { TabSetPart } from '../shell/route.js';
 import type { TabKind } from '../tabs/tabs.js';
+import type { TabSetPart } from '../tabs/tabSets.js';
 import type { DiffModule } from '../diff/types.js';
 
 export interface RepositoryInputs extends Pick<ChangesDeps, 'requests' | 'draw' | 'markViewed' | 'local' | 'quote'>, Pick<PanePorts, 'drawDiagrams' | 'links' | 'loadDiff'> {

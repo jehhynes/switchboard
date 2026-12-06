@@ -18,11 +18,12 @@ import type { FileViews } from '../files/fileView.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 import type { PageState } from '../shell/pageState.js';
-import type { ScrollPlace, TabSetPart } from '../shell/route.js';
+import type { ScrollPlace } from '../shell/route.js';
 import { artifactsKind } from '../tabs/artifactTabs.js';
 import { ARTIFACTS_SEEN, closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../files/artifactState.js';
 import type { ArtifactsSeen } from '../files/artifactState.js';
 import type { TabKind } from '../tabs/tabs.js';
+import type { TabSetPart } from '../tabs/tabSets.js';
 
 /** An artifact's tab closed at a version (`page-tabs`). */
 type Closed = { path: string; updatedAt: number };

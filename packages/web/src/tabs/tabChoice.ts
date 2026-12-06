@@ -1,6 +1,6 @@
 // Which tab each pane of the shown work item shows (architecture.md § Web page): the conversation's pane and the column's, by the operator's
 // choice, the opening rules and the fallbacks for a kind with nothing to show.
-import type { TabSet } from '../shell/route.js';
+import type { ChosenTabs } from './tabSets.js';
 import type { TabKind } from './tabs.js';
 
 export interface TabChoiceInputs {
@@ -50,9 +50,9 @@ export interface TabChoice {
   /** The conversation's pane shows the home kind, as no choice of the operator's. */
   showHome(): void;
   /** Puts back the tabs a work item showed (`TabSet`), as the operator's choice. */
-  restore(set: Pick<TabSet, 'side' | 'tab'>): void;
+  restore(set: ChosenTabs): void;
   /** The tabs as chosen, by name, for a work item's kept tabs. */
-  kept(): Pick<TabSet, 'side' | 'tab'>;
+  kept(): ChosenTabs;
   /** The column shows `to` in place of `from` when it shows `from`; true when it did. */
   replaceColumn(from: TabKind, to: TabKind): boolean;
   /**

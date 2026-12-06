@@ -72,8 +72,9 @@ import { documents as documentsFeature } from './documents/documents.js';
 import { consoleFeature } from './console/consoleFeature.js';
 import type { ConsoleModule } from './console/consoleFeature.js';
 import type { Opening, OpeningActions } from './shell/opening.js';
-import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './shell/route.js';
-import type { Route, ScrollPlace, TabSet } from './shell/route.js';
+import { LIST_HASH, parseRoute, parseScrolls, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, withScroll } from './shell/route.js';
+import type { Route, ScrollPlace } from './shell/route.js';
+import { tabSets } from './tabs/tabSets.js';
 
 import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
 import { FileViews, quoteText } from './files/fileView.js';
@@ -571,12 +572,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     fallback: () => historyKind,
     moments,
   }).kind;
-  /** The features' parts of a work item's kept tabs. */
-  const tabParts = [repository.tabs, historyTab.tabs, links.tabs, documents.tabs];
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
   // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
   // (`TabKind.openAsFallback`), Changes.
   const choice = tabChoice({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)], wide });
+  // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
+  const keptTabs = tabSets({ storage: device, choice, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
 
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
   opened.subscribe((item, left) => {
@@ -591,18 +592,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     choice.chosen = false;
     openTabs();
-    tabSets = readTabSets() ?? tabSets;
+    restoringTabs = true;
 
-    const kept = item === null ? undefined : tabSets[tabSetKey(item)];
-
-    if (kept !== undefined) {
-      restoringTabs = true;
-
-      try {
-        restoreTabs(kept);
-      } finally {
-        restoringTabs = false;
-      }
+    try {
+      keptTabs.restore(item);
+    } finally {
+      restoringTabs = false;
     }
   });
   /** What the server shows the page: its scope's work item and the earlier session shown, null for the current one. */
@@ -623,18 +618,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const wanted = (): number | null => selection.wanted();
   /** The scroll places this tab kept, by `<work item> <tab>` (route.ts). */
   const scrollPlaces = (): Record<string, ScrollPlace> => parseScrolls(tabStorage.read(SCROLL_KEY));
-  /** Whether local storage refused the page's last write of its tab sets. */
-  let tabSetsUnkept = false;
-  /**
-   * Each work item's tabs as this device left them (route.ts), kept in local storage for a reload; null when none are kept and local storage
-   * refused the last write, as without local storage, so the page keeps them for itself.
-   */
-  const readTabSets = (): Record<string, TabSet> | null => {
-    const kept = device.read(TABS_KEY);
-
-    return kept === null && tabSetsUnkept ? null : parseTabSets(kept, tabParts);
-  };
-  let tabSets: Record<string, TabSet> = readTabSets() ?? {};
   /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no scroll place or tab set is kept meanwhile. */
   let restoringTabs = false;
   /** The work items whose conversation took its kept place in this page's life; later the page's own memory of it (`left`) serves. */
@@ -1448,7 +1431,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     tabStorage.writeJson(SCROLL_KEY, places);
   };
 
-  /** Keeps the shown work item's tabs (`TabSet`) once its own are drawn, on this device, the latest `TAB_SETS_KEPT`. */
+  /** Keeps the shown work item's tabs (tabSets.ts) once its own are drawn. */
   const rememberTabs = (): void => {
     const w = state.scope?.workItemId;
 
@@ -1457,23 +1440,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const set: TabSet = { ...choice.kept(), ...Object.assign({}, ...tabParts.map((part) => part.keep())) };
-    const key = tabSetKey(w);
-
-    if (Object.keys(tabSets).at(-1) === key && JSON.stringify(tabSets[key]) === JSON.stringify(set)) {
-      return;
-    }
-
-    // Added to what this device's other pages kept since, so a page showing another work item does not drop theirs.
-    tabSets = withTabSet(readTabSets() ?? tabSets, w, set);
-
-    tabSetsUnkept = !device.writeJson(TABS_KEY, tabSets);
-  };
-  /** Puts back a work item's kept tabs: the features' parts, as its Changes, file and link tabs, then the tabs it showed. */
-  const restoreTabs = (set: TabSet): void => {
-    tabParts.forEach((part) => part.restore(set, state.scope?.workItemId ?? null));
-
-    choice.restore(set);
+    keptTabs.keep(w);
   };
 
   window.addEventListener('pagehide', () => (keepScroll(), rememberTabs()), { signal: listening.signal });

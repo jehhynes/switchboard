@@ -8,7 +8,7 @@ import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { SourceIcon } from '@switchboard/core';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageLayers } from '../shell/layers.js';
-import type { TabSetPart } from '../shell/route.js';
+import type { TabSetPart } from './tabSets.js';
 import type { Store } from '../shell/store.js';
 import { canInstallExtension, frameCover, frameLinks, frameUrl, IframeBrowser, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS, isLinkSet, postToHost } from './iframeBrowser.js';
 import { hostMessage } from '@switchboard/core/embedding';

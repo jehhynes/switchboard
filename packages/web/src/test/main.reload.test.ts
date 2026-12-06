@@ -951,7 +951,7 @@ describe('the page in use', () => {
     helloFor(source, 1);
     await flush();
     expect(fileTabs()).toEqual(['src/b.ts']);
-    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)).toMatchObject({ w1: { files: [{ target: 'src/b.ts', line: null }], changes: true } });
+    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)).toMatchObject({ w1: { parts: { documents: { files: [{ target: 'src/b.ts', line: null }] }, repository: { changes: true } } } });
     page.close();
   });
 
@@ -1002,7 +1002,7 @@ describe('the page in use', () => {
     // Another page of this device keeps work item 2's tabs meanwhile; this page's next change keeps them.
     const other = JSON.parse(localStorage.getItem('switchboard.tabs')!) as Record<string, unknown>;
 
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ ...other, w2: { side: 'console', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null } }));
+    localStorage.setItem('switchboard.tabs', JSON.stringify({ ...other, w2: { side: 'console', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
     click('#detail [data-side="console"]');
     expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)).toMatchObject({ w2: { side: 'console' }, w1: { side: 'console' } });
     page.close();
