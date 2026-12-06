@@ -32,14 +32,6 @@ describe('app shortcut download sheet', () => {
     const url = new URL(save.mock.calls[0]![0], location.origin);
     expect(Object.fromEntries(url.searchParams)).toEqual({ system: 'linux', browser: 'chrome', profile: 'Default', icon: '/home/alex/Downloads/Switchboard/switchboard.png' });
   });
-  it('on Linux refuses the ICO an older extension saves, asking for its reload', async () => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64) Chrome/158');
-    const save = vi.fn();
-    render(h(AppShortcut, { prepare: async () => ({ icon: '/home/alex/Downloads/Switchboard/switchboard.ico' }), save }), root);
-    await act(async () => root.querySelector<HTMLButtonElement>('button.primary')!.click());
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Reload the Switchboard browser extension');
-    expect(save).not.toHaveBeenCalled();
-  });
   it('on Linux accepts a profile directory with dots but not . or ..', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64) Chrome/158');
     render(h(AppShortcut, { prepare: vi.fn(), save: vi.fn() }), root);

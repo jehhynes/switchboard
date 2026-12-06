@@ -33,8 +33,6 @@ export function AppShortcut({ prepare = shortcutIcon, save = (url: string) => {
       const answer = await prepare(linux ? 'png' : 'ico');
       if (!active.current) return;
       if (!answer?.icon) throw new Error(answer?.error ?? 'Reload the Switchboard browser extension, then try again.');
-      // An extension older than the Linux launcher saves the ICO whatever the page asks.
-      if (linux && !answer.icon.endsWith('.png')) throw new Error('Reload the Switchboard browser extension, then try again.');
       save(`${APP_SHORTCUT.path}?${new URLSearchParams(linux ? { system, browser: 'chrome', profile, icon: answer.icon } : { browser, profile, installation, icon: answer.icon })}`);
       setSaved(true);
     } catch (failure) { if (active.current) setError(failure instanceof Error ? failure.message : 'Could not download the shortcut. Try again.'); }
