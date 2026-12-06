@@ -88,7 +88,12 @@ export class SessionStarts {
       }
 
       this.#unsettled.delete(result.sessionId);
-      this.deps.send('failed' in result ? { type: 'session-start-failed', sessionId: result.sessionId, message: result.failed } : { type: 'session-started', sessionId: result.sessionId, ...result.started });
+
+      if ('failed' in result) {
+        this.#failed(result.sessionId, result.failed);
+      } else {
+        this.deps.send({ type: 'session-started', sessionId: result.sessionId, ...result.started });
+      }
     }
   }
 
@@ -97,7 +102,7 @@ export class SessionStarts {
    * could not confirm, for the roster reads to settle (PRD R43).
    */
   async start(action: StartAction): Promise<void> {
-    const failed = (message: string) => this.deps.send({ type: 'session-start-failed', sessionId: action.sessionId, message });
+    const failed = (message: string) => this.#failed(action.sessionId, message);
 
     // Switchboard never clones: a folder a pattern names must already hold the repository's clone.
     if (action.clone !== undefined && !existsSync(join(action.cwd, '.git'))) {
@@ -153,7 +158,7 @@ export class SessionStarts {
     }
 
     if ('error' in result) {
-      return this.deps.send({ type: 'session-start-failed', sessionId: action.sessionId, message: result.error });
+      return this.#failed(action.sessionId, result.error);
     }
 
     if (result.pending !== undefined && now !== null) {
@@ -176,6 +181,12 @@ export class SessionStarts {
       ...(result.startPrompt === undefined ? {} : { startPrompt: result.startPrompt }),
       ...(result.launchId === undefined ? {} : { launchId: result.launchId }),
     });
+  }
+
+  /** Fails a start and logs why, as an error, since its work item fails and needs the operator. */
+  #failed(sessionId: string, message: string): void {
+    this.deps.log(`session ${sessionId} did not start: ${message}`, 'error');
+    this.deps.send({ type: 'session-start-failed', sessionId, message });
   }
 
   /** Ends what a start started for a session that no longer wants it, by the stop target read before the start. */

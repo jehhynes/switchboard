@@ -68,7 +68,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     const root = mkdtempSync(join(tmpdir(), 'switchboard-starts-'));
     const throwing = provider({ start: vi.fn(() => Promise.reject(new Error('The holder record is unreadable.'))) });
     const refusing = provider({ start: vi.fn(async () => ({ error: 'No such model.' })) });
-    const { subject, sent } = starts([session('s1'), session('s2', { provider: 'refusing' })], { acme: throwing.kind, refusing: refusing.kind });
+    const { subject, sent, logs } = starts([session('s1'), session('s2', { provider: 'refusing' })], { acme: throwing.kind, refusing: refusing.kind });
 
     try {
       await subject.start(action({ cwd: root, clone: 'acme/widgets' }));
@@ -85,6 +85,13 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
       { type: 'session-start-failed', sessionId: 's1', message: 'The session could not start: gone is not a provider.' },
       { type: 'session-start-failed', sessionId: 's1', message: 'The session could not start: The holder record is unreadable.' },
       { type: 'session-start-failed', sessionId: 's2', message: 'No such model.' },
+    ]);
+    // Each failure is a server.log line naming the session, which the log labels with its work item.
+    expect(logs).toEqual([
+      `session s1 did not start: No clone of acme/widgets at ${root}.`,
+      'session s1 did not start: The session could not start: gone is not a provider.',
+      'session s1 did not start: The session could not start: The holder record is unreadable.',
+      'session s2 did not start: No such model.',
     ]);
     expect(throwing.kind.start).toHaveBeenCalledTimes(1);
   });
@@ -212,11 +219,12 @@ describe('SessionStarts at the server start (PRD R43, R93, R107)', () => {
     const stored = [session('s1', { state: 'running' }), session('s2'), session('s3', { provider: 'other' })];
     const acme = provider();
     const other = provider({ reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'The server stopped while the session was starting.' }))) });
-    const { subject, sent } = starts(stored, { acme: acme.kind, other: other.kind });
+    const { subject, sent, logs } = starts(stored, { acme: acme.kind, other: other.kind });
 
     await subject.startup();
 
     expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's3', message: 'The server stopped while the session was starting.' }]);
+    expect(logs).toEqual(['session s3 did not start: The server stopped while the session was starting.']);
     expect(acme.kind.reconcile).toHaveBeenCalledWith([stored[1]]);
     expect(other.kind.reconcile).toHaveBeenCalledWith([stored[2]]);
   });
