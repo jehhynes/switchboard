@@ -49,7 +49,7 @@ The ad-hoc source is local: the core's flow creates its tickets from the operato
 
 ## Data model
 
-The store owns the durable state; the schema and its migrations are in `packages/core/src/db/store.ts`.
+The store owns the durable state; the migrations are in `packages/core/src/db/store.ts`, and the schema they reach is also written as one current definition in `packages/core/src/db/schema.ts`, which a test keeps equal to them.
 
 | Entity | Records |
 |---|---|
