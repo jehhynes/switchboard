@@ -4,13 +4,14 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { migratedStores } from '../../../tools/migrated-stores.js';
-import { MIGRATIONS, Store } from '../src/db/store.js';
+import { Store } from '../src/db/store.js';
+import { SCHEMA_VERSION } from '../src/db/schema.js';
 
 const version = (db: { prepare(sql: string): { get(): unknown } }) => (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
 
 describe('migratedStores', () => {
-  it('migrates only the template, and gives every store, connection and file a copy at the final schema', () => {
-    // The schema version each open found before Store.open migrated it.
+  it('opens only the template, and gives every store, connection and file a copy at the current schema', () => {
+    // The schema version each open found before Store.open created it.
     const found: number[] = [];
     const migrated = migratedStores((path) => {
       const raw = new DatabaseSync(path);
@@ -40,9 +41,9 @@ describe('migratedStores', () => {
 
       closers.push(() => raw.close());
 
-      expect(found).toEqual([0, MIGRATIONS.length, MIGRATIONS.length]);
-      expect(version(connection)).toBe(MIGRATIONS.length);
-      expect(version(raw)).toBe(MIGRATIONS.length);
+      expect(found).toEqual([0, SCHEMA_VERSION, SCHEMA_VERSION]);
+      expect(version(connection)).toBe(SCHEMA_VERSION);
+      expect(version(raw)).toBe(SCHEMA_VERSION);
     } finally {
       closers.forEach((close) => close());
       rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -68,7 +69,7 @@ describe('migratedStores', () => {
     }
   });
 
-  it('migrates the template again after its first open fails', () => {
+  it('opens the template again after its first open fails', () => {
     let fail = true;
     const migrated = migratedStores((path) => {
       if (fail) {
@@ -84,7 +85,7 @@ describe('migratedStores', () => {
     const connection = migrated.connect();
 
     try {
-      expect(version(connection)).toBe(MIGRATIONS.length);
+      expect(version(connection)).toBe(SCHEMA_VERSION);
     } finally {
       connection.close();
     }

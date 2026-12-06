@@ -1,12 +1,10 @@
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
-import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { MARKER_MS, MARKER_SETTLE_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { artifactsDir, BACKOFF_MS, CLI_MARGIN_MS, CONVERSATION_RETENTION, launchOptions, MESSAGES, MIGRATIONS, parsePlaybook, QUESTION_CARD, Store } from '@switchboard/core';
+import { artifactsDir, BACKOFF_MS, CLI_MARGIN_MS, CONVERSATION_RETENTION, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
@@ -426,45 +424,6 @@ describe('Services', () => {
 
     expect(reconciled).toEqual([['s1']]);
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed' });
-  });
-
-  it("settles the starts a server before provider records left from the records the upgrade fills, failing a codex exec one (PRD R43)", async () => {
-    const reconciled: Record<string, Session[]> = {};
-    const settles = (runner: string): SessionRunner['reconcile'] => async (sessions) => {
-      reconciled[runner] = sessions;
-      return sessions.map((session) => ({ sessionId: session.id, started: { shortId: `${session.id}-confirmed`, nativeSessionId: `${session.id}-native` } }));
-    };
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-records-'));
-    const path = join(dir, 'switchboard.db');
-    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN providerRecord'));
-    const raw = new DatabaseSync(path);
-    raw.exec(`BEGIN; ${MIGRATIONS.slice(0, version).join(';')}; PRAGMA user_version = ${version};
-      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, ''), (2, 'github', '2', 'b', 'u', 1, ''), (3, 'github', '3', 'c', 'u', 1, '');
-      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', ${T0}, ${T0}), (2, 2, 'running', ${T0}, ${T0}), (3, 3, 'running', ${T0}, ${T0});
-      INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released, codeMode, withoutCodeMode, execution, instructionsHash, launchId) VALUES
-        ('s1', 1, 'task', 'claude', 's1-uuid', NULL, 'D:/git/widgets', 'starting', ${T0}, ${T0}, 0, 1, 1, NULL, NULL, 'launch-1'),
-        ('s2', 2, 'task', 'codex', 's2-thread', 's2-thread', 'D:/git/widgets', 'starting', ${T0}, ${T0}, 0, 0, 0, 'app-server', 'hash-2', 'launch-2'),
-        ('s3', 3, 'task', 'codex', NULL, NULL, 'D:/git/widgets', 'starting', ${T0}, ${T0}, 0, 0, 0, NULL, NULL, NULL);
-      COMMIT;`);
-    raw.close();
-    const codeMode = fakeRunner({ reconcile: settles('codeMode') });
-    const codexAppServer = fakeRunner({ reconcile: settles('codexAppServer') });
-    const store = Store.open(path);
-    const { services } = setup(config(), () => T0, { codeMode, codexAppServer }, undefined, {}, { store });
-
-    try {
-      await services.startup();
-
-      expect(reconciled['codeMode']?.map((session) => [session.id, session.providerRecord])).toEqual([['s1', heldRecord(false)]]);
-      expect(reconciled['codexAppServer']?.map((session) => [session.id, session.providerRecord])).toEqual([['s2', threadRecord({ hash: 'hash-2', compactionId: null })]]);
-      expect(store.sessions.session('s1')).toMatchObject({ state: 'running', shortId: 's1-confirmed', launchId: 'launch-1' });
-      expect(store.sessions.session('s2')).toMatchObject({ state: 'running', shortId: 's2-confirmed', launchId: 'launch-2' });
-      expect(store.sessions.session('s3')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The server stopped while the session was starting.' });
-    } finally {
-      services.stop();
-      store.close();
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   it("settles at startup the starts a stopped server left, Claude's and Codex's, each through the runner that started it (PRD R43)", async () => {

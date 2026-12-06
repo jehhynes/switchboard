@@ -1,12 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MIGRATIONS, Store } from '../../db/store.js';
-import type { TicketHistory } from '../../db/store.js';
 import { Harness, issue, MINUTE } from './flowHarness.js';
-import { legacyDb, withoutApprovalRecords, convertedHistory } from '../../db/test/legacyDb.js';
-import { migrated } from '../../db/test/migrated.js';
 
 function setup() {
   const h = new Harness();
@@ -143,32 +136,6 @@ describe('claims', () => {
     ]);
   });
 
-  it('creates work on the next event for an assigned ticket whose incomplete claim was dropped', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-claim-'));
-    try {
-      const path = join(dir, 'incomplete.db');
-      const version = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE claims ('));
-      const raw = legacyDb(path);
-      raw.exec(MIGRATIONS.slice(0, version).join(';'));
-      raw.exec(`PRAGMA user_version = ${version};
-        INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot, handledAssignmentKey)
-          VALUES (3, 'github', '7', 'Fix', '', 1, '', 'active');
-        INSERT INTO handledAssignments (ticketId, key, at, sessionId) VALUES (3, 'active', 1, 'old');`);
-      raw.close();
-      const store = Store.open(path);
-      try {
-        const h = new Harness({ store });
-        expect(h.act({ type: 'tick' })).toMatchObject([{ type: 'triage', ticket: { id: 3 } }]);
-        expect(store.work.ticket(3)?.claimKey).toBeNull();
-        expect(store.work.workItemsForTicket(3)).toHaveLength(1);
-      } finally {
-        store.close();
-      }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
   it('removes unstarted duplicate work and ignores its late triage result', () => {
     const { h, event } = setup();
     const action = h.poll(issue('7'))[0];
@@ -210,90 +177,6 @@ describe('claims', () => {
     expect(h.store.ticketHistory(first.id)!.events.at(-1)?.fact).toEqual({ type: 'claim-released', released: [
       { ticketId: first.id, reason: 'unassigned' }, { ticketId: second.id, reason: 'reassigned' },
     ] });
-  });
-
-  it('restores complete claims from History and releases them after a restart', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-claim-'));
-    const stores: Store[] = [];
-    const open = (path: string) => {
-      const store = Store.open(path);
-      stores.push(store);
-      return store;
-    };
-
-    try {
-      const path = join(dir, 'old.db');
-
-      migrated.write(path);
-
-      const before = new Harness({ store: open(path) });
-      const sessionId = before.started(before.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0]);
-      const reporter = before.store.sessions.session(sessionId)!.workItemId;
-      before.store.work.updateWorkItem(reporter, { playbook: 'support:defect' });
-      const event = { type: 'claim' as const, sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/app/issues/7', key: 'issue:assignment-1', release: false, assigned: true };
-      const released = { ...event, sourceKey: '8', ref: '#8', url: 'https://github.com/acme/app/issues/8', key: 'issue:assignment-8' };
-      const unassigned = { ...event, sourceKey: '9', ref: '#9', url: 'https://github.com/acme/app/issues/9', key: 'issue:assignment-9' };
-      const claimedAt = before.now;
-
-      expect([event, released, unassigned].map((one) => before.send(one).refused)).toEqual([null, null, null]);
-      before.poll(issue('7'));
-      before.now += MINUTE;
-      expect(before.send({ ...released, release: true, assigned: false }).refused).toBeNull();
-      const [open7, released8, unassigned9] = ['7', '8', '9'].map((key) => before.store.work.findTicket('github', key)!.id);
-      before.act({ type: 'poll', source: 'github', tickets: [issue('7')], assignments: [{ ticketId: unassigned9!, expectedKey: unassigned.key, key: null }] });
-      const history = [open7, released8].map((id) => before.store.ticketHistory(id!));
-      before.store.close();
-
-      // The schema before the table, holding what History logged; the last claim as logged before its work item was.
-      const raw = legacyDb(path);
-      withoutApprovalRecords(raw);
-      raw.exec(`UPDATE events SET type = 'handled' WHERE type = 'claim';
-        UPDATE events SET fact = json_set(fact, '$.type', 'handled-reported') WHERE type = 'handled';
-        UPDATE changes SET fields = json_object('handledAssignmentKey', json_extract(fields, '$.claimKey')) WHERE json_type(fields, '$.claimKey') = 'array';`);
-      // An earlier server kept each claim in its event's detail, which the table's migration reads.
-      raw.exec(
-        "UPDATE events SET detail = (SELECT json_object('key', h.key, 'reportedBySessionId', h.sessionId, 'reportedByWorkItemId', h.workItemId, 'reportedByPlaybook', h.playbook) FROM handledAssignments h WHERE h.ticketId IN (SELECT ticketId FROM changes WHERE eventId = events.id)) WHERE type = 'handled' AND json_extract(fact, '$.release') = 0",
-      );
-      raw.exec(`DROP TABLE handledAssignments; PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE handledAssignments'))}`);
-      raw.exec(`UPDATE events SET detail = json_remove(detail, '$.reportedByWorkItemId', '$.reportedByPlaybook') WHERE type = 'handled' AND json_extract(detail, '$.key') = '${unassigned.key}'`);
-      raw.close();
-
-      const after = new Harness({ store: open(path) });
-      after.now = claimedAt + 30 * MINUTE;
-
-      // History reads the same, the claims' detail written above gone with every event's.
-      expect([open7, released8].map((id) => after.store.ticketHistory(id!)!)).toEqual(history.map((one) => convertedHistory(one!)));
-
-      expect([open7, released8, unassigned9].map((id) => after.store.claims.forTicket(id!))).toEqual([
-        [{ ticketId: open7, key: event.key, at: claimedAt, sessionId, workItemId: reporter, playbook: 'support:defect' }],
-        [{ ticketId: released8, key: released.key, at: claimedAt, sessionId, workItemId: reporter, playbook: 'support:defect' }],
-        [],
-      ]);
-      expect(after.send({ ...event, key: 'issue:assignment-2' }).refused).toContain('earlier assignment');
-      expect(after.send({ ...released, release: true, assigned: false }).refused).toBeNull();
-      expect(after.send(released).refused).toContain('already released');
-      expect(after.send(unassigned).refused).toBeNull();
-      expect(after.store.work.ticket(open7!)?.claimKey).toBe(event.key);
-
-      // Restarted again on the migrated database, the reporter's end releases the claim and triages the ticket with it as earlier work.
-      after.store.close();
-      const restarted = new Harness({ store: open(path) });
-      restarted.now = after.now;
-
-      expect(restarted.act({ type: 'mark-done', workItemId: reporter })).toEqual([expect.objectContaining({ type: 'triage', actedOn: { at: claimedAt, playbook: 'support:defect' } })]);
-      expect(restarted.store.work.ticket(open7!)?.claimKey).toBeNull();
-      expect(restarted.store.claims.released(open7!, event.key)).toBe(true);
-    } finally {
-      for (const store of stores) {
-        try {
-          store.close();
-        } catch {
-          // Already closed.
-        }
-      }
-
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   it('records each claim with its event, and refuses a key claimed twice', () => {

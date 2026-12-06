@@ -39,7 +39,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "2:1",
+              "key": "1:1",
               "at": 1791378000000,
               "category": "ticket",
               "icon": "issues",
@@ -58,7 +58,7 @@
               "stage": false
             },
             {
-              "key": "3:1",
+              "key": "2:1",
               "at": 1791378060000,
               "category": "triage",
               "icon": "filter",
@@ -77,7 +77,7 @@
               "stage": false
             },
             {
-              "key": "6:1",
+              "key": "5:1",
               "at": 1791378240000,
               "category": "you",
               "icon": "play",
@@ -99,7 +99,7 @@
               "stage": false
             },
             {
-              "key": "7:1",
+              "key": "6:1",
               "at": 1791378300000,
               "category": "session",
               "icon": "terminal",
@@ -130,7 +130,7 @@
               "stage": false
             },
             {
-              "key": "8:1",
+              "key": "7:1",
               "at": 1791378360000,
               "category": "session",
               "icon": "question",
@@ -161,7 +161,7 @@
               "stage": false
             },
             {
-              "key": "9:1",
+              "key": "8:1",
               "at": 1791378420000,
               "category": "session",
               "icon": "question",
@@ -192,7 +192,7 @@
               "stage": false
             },
             {
-              "key": "10:1",
+              "key": "9:1",
               "at": 1791378480000,
               "category": "session",
               "icon": "question",
@@ -223,7 +223,7 @@
               "stage": false
             },
             {
-              "key": "11:1",
+              "key": "10:1",
               "at": 1791378540000,
               "category": "session",
               "icon": "question",
@@ -254,7 +254,7 @@
               "stage": false
             },
             {
-              "key": "12:1",
+              "key": "11:1",
               "at": 1791378600000,
               "category": "session",
               "icon": "play-circle",
@@ -271,7 +271,7 @@
               "stage": false
             },
             {
-              "key": "13:1",
+              "key": "12:1",
               "at": 1791378660000,
               "category": "session",
               "icon": "sb-hourglass",
@@ -288,7 +288,7 @@
               "stage": false
             },
             {
-              "key": "14:1",
+              "key": "13:1",
               "at": 1791378720000,
               "category": "session",
               "icon": "play-circle",
@@ -305,7 +305,7 @@
               "stage": false
             },
             {
-              "key": "18:1",
+              "key": "17:1",
               "at": 1791378960000,
               "category": "session",
               "icon": "error",
@@ -322,7 +322,7 @@
               "stage": false
             },
             {
-              "key": "19:1",
+              "key": "18:1",
               "at": 1791379020000,
               "category": "session",
               "icon": "circle-slash",
@@ -355,7 +355,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "2:t",
+              "key": "1:t",
               "at": 1791378000000,
               "category": "ticket",
               "icon": "issues",
@@ -414,7 +414,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "2:2",
+              "key": "1:2",
               "at": 1791378000000,
               "category": "ticket",
               "icon": "issues",
@@ -433,7 +433,7 @@
               "stage": false
             },
             {
-              "key": "4:2",
+              "key": "3:2",
               "at": 1791378120000,
               "category": "triage",
               "icon": "filter",
@@ -452,7 +452,7 @@
               "stage": false
             },
             {
-              "key": "15:2",
+              "key": "14:2",
               "at": 1791378780000,
               "category": "you",
               "icon": "play",
@@ -474,7 +474,7 @@
               "stage": false
             },
             {
-              "key": "16:2",
+              "key": "15:2",
               "at": 1791378840000,
               "category": "session",
               "icon": "terminal",
@@ -491,7 +491,7 @@
               "stage": false
             },
             {
-              "key": "17:2",
+              "key": "16:2",
               "at": 1791378900000,
               "category": "session",
               "icon": "terminal",
@@ -522,7 +522,7 @@
               "stage": false
             },
             {
-              "key": "18:2",
+              "key": "17:2",
               "at": 1791378960000,
               "category": "session",
               "icon": "shield",
@@ -553,7 +553,7 @@
               "stage": false
             },
             {
-              "key": "19:2",
+              "key": "18:2",
               "at": 1791379020000,
               "category": "session",
               "icon": "play-circle",
@@ -583,7 +583,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "2:t",
+              "key": "1:t",
               "at": 1791378000000,
               "category": "ticket",
               "icon": "issues",
@@ -642,7 +642,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "2:3",
+              "key": "1:3",
               "at": 1791378000000,
               "category": "ticket",
               "icon": "issues",
@@ -661,7 +661,7 @@
               "stage": false
             },
             {
-              "key": "5:3",
+              "key": "4:3",
               "at": 1791378180000,
               "category": "triage",
               "icon": "filter",
@@ -680,7 +680,7 @@
               "stage": false
             },
             {
-              "key": "20:3",
+              "key": "19:3",
               "at": 1791379200000,
               "category": "you",
               "icon": "play",
@@ -702,7 +702,7 @@
               "stage": false
             },
             {
-              "key": "21:3",
+              "key": "20:3",
               "at": 1791379260000,
               "category": "session",
               "icon": "terminal",
@@ -733,7 +733,7 @@
               "stage": false
             },
             {
-              "key": "22:3",
+              "key": "21:3",
               "at": 1791379320000,
               "category": "session",
               "icon": "debug-pause",
@@ -752,7 +752,7 @@
               "stage": false
             },
             {
-              "key": "23:3",
+              "key": "22:3",
               "at": 1791379560000,
               "category": "session",
               "icon": "terminal",
@@ -784,7 +784,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "2:t",
+              "key": "1:t",
               "at": 1791378000000,
               "category": "ticket",
               "icon": "issues",
@@ -834,7 +834,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "2:1",
+              "key": "1:1",
               "at": 1791378000000,
               "category": "session",
               "icon": "terminal",
@@ -854,7 +854,7 @@
               "stage": false
             },
             {
-              "key": "3:1",
+              "key": "2:1",
               "at": 1791378060000,
               "category": "session",
               "icon": "terminal",
@@ -885,7 +885,7 @@
               "stage": false
             },
             {
-              "key": "7:1",
+              "key": "6:1",
               "at": 1791378360000,
               "category": "you",
               "icon": "pass",
@@ -917,7 +917,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "2:t",
+              "key": "1:t",
               "at": 1791378000000,
               "category": "ticket",
               "icon": "issues",
@@ -981,7 +981,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "4:t",
+              "key": "3:t",
               "at": 1791378120000,
               "category": "report",
               "icon": "issues",
@@ -1001,7 +1001,7 @@
               "stage": false
             },
             {
-              "key": "5:t",
+              "key": "4:t",
               "at": 1791378180000,
               "category": "report",
               "icon": "issues",
@@ -1018,7 +1018,7 @@
               "stage": false
             },
             {
-              "key": "6:t",
+              "key": "5:t",
               "at": 1791378240000,
               "category": "ticket",
               "icon": "repo",
@@ -1045,7 +1045,7 @@
               "stage": false
             },
             {
-              "key": "7:t",
+              "key": "6:t",
               "at": 1791378360000,
               "category": "ticket",
               "icon": "issues",
@@ -1092,7 +1092,7 @@
           "prompt": "Explain the badge",
           "entries": [
             {
-              "key": "8:2",
+              "key": "7:2",
               "at": 1791378420000,
               "category": "session",
               "icon": "terminal",
@@ -1125,7 +1125,7 @@
           "prompt": null,
           "entries": [
             {
-              "key": "8:t",
+              "key": "7:t",
               "at": 1791378420000,
               "category": "ticket",
               "icon": "issues",

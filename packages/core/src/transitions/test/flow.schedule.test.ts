@@ -1,15 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MIGRATIONS, Store } from '../../db/store.js';
-import { legacyDb, withoutScheduleStates } from '../../db/test/legacyDb.js';
 import type { ScheduleSettings } from '../../settings/settings.js';
 import type { SourceCommands } from '../domain.js';
 import { ADHOC_COMMANDS } from '../adhocStore.js';
 import type { RunScheduleEvent } from '../schedule.js';
 import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
-import { migrated } from '../../db/test/migrated.js';
 
 // Local times, because schedules run at their time where the operator is. Thursday 15 October 2026.
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute).getTime();
@@ -217,64 +211,6 @@ describe('schedules (PRD R82)', () => {
     expect(h.act({ type: 'tick' })).toMatchObject([{ type: 'start-session' }]);
   });
 
-  it('catches up once, and runs no past time of a changed or re-added schedule, after the migration and a restart', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-schedules-'));
-    const path = join(dir, 'old.db');
-
-    migrated.write(path);
-
-    const daily = (hour: number): ScheduleSettings => ({ playbook: 'ops:review', repoRoot: 'D:/git/research', every: 'day', day: null, at: hour * 60 });
-    let store = Store.open(path);
-
-    try {
-      const before = new Harness({ settings: settings({ schedules: { cleanup: WEEKLY, review: daily(9), nightly: daily(2) } }), playbooks: playbooks(undefined, OPS), store });
-      tick(before, at(15, 10));
-      before.settings = settings({ schedules: { cleanup: WEEKLY, review: daily(9) } });
-      tick(before, at(15, 11));
-      store.close();
-
-      // The schema before schedule states: the definition in the ticket's sourceId and the last check in its lastPolledAt, null once removed.
-      const raw = legacyDb(path);
-      withoutScheduleStates(raw);
-      // A removed schedule kept its last check, as the old server cleared only its sourceId.
-      raw.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE scheduleStates'))};
-        UPDATE tickets SET lastPolledAt = ${at(15, 10)} WHERE sourceKey = 'nightly'`);
-      expect(raw.prepare("SELECT sourceKey, sourceId, lastPolledAt FROM tickets WHERE source = 'schedule' ORDER BY sourceKey").all().map((row) => ({ ...row }))).toEqual([
-        { sourceKey: 'cleanup', sourceId: 'every week on fri at 12:00', lastPolledAt: at(15, 11) },
-        { sourceKey: 'nightly', sourceId: null, lastPolledAt: at(15, 10) },
-        { sourceKey: 'review', sourceId: 'every day at 09:00', lastPolledAt: at(15, 11) },
-      ]);
-      raw.close();
-
-      // Restarted a week later with review moved to 10:00 and nightly added again.
-      store = Store.open(path);
-      const after = new Harness({ settings: settings({ schedules: { cleanup: WEEKLY, review: daily(10), nightly: daily(2) } }), playbooks: playbooks(undefined, OPS), store });
-      expect(store.schedules.states()).toEqual([
-        { name: 'cleanup', definition: 'every week on fri at 12:00', checkedAt: at(15, 11) },
-        { name: 'review', definition: 'every day at 09:00', checkedAt: at(15, 11) },
-      ]);
-      expect([ticket(after), ticket(after, 'review'), ticket(after, 'nightly')].map((one) => [one.sourceId, one.lastPolledAt])).toEqual([[null, null], [null, null], [null, null]]);
-
-      tick(after, at(23, 13));
-
-      expect(items(after)).toHaveLength(1);
-      expect(items(after, 'review')).toEqual([]);
-      expect(items(after, 'nightly')).toEqual([]);
-      expect(['cleanup', 'review', 'nightly'].map((name) => after.store.ticketHistory(ticket(after, name).id)!.events.filter((event) => event.type === 'schedule').at(-1)!.fact)).toEqual([
-        { type: 'schedule-due', dueAt: at(23, 12), skipped: false },
-        { type: 'schedule-changed', runs: 'every day at 10:00' },
-        { type: 'schedule-changed', runs: 'every day at 02:00' },
-      ]);
-
-      tick(after, at(24, 10, 1));
-
-      expect(items(after, 'review')).toHaveLength(1);
-      expect(items(after, 'nightly')).toHaveLength(1);
-    } finally {
-      store.close();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
 });
 
 // A source's command is kept under its own event's type, so another type's event never reaches it.

@@ -1,12 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import type { FlowEvent, HistoryFact, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
-import { MESSAGES, MIGRATIONS, Store, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
+import { MESSAGES, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
 import { historyView } from '../history.js';
@@ -441,80 +437,6 @@ function claimReleaseRun(): Run {
   return run;
 }
 
-/** A change row an earlier server logged for an event, before it recorded each change. */
-interface LoggedRow {
-  entity: string;
-  entityId: string;
-  op: string;
-  workItemId: number | null;
-  sessionId: string | null;
-  fields: Record<string, [unknown, unknown]>;
-}
-
-/** A History an earlier server returned: each event with its detail and its logged rows. */
-type RecordedHistory = Omit<TicketHistory, 'ticket' | 'events'> & {
-  ticket: Omit<TicketHistory['ticket'], 'claimKey'> & { handledAssignmentKey: string | null };
-  events: (Omit<TicketHistory['events'][number], 'fact'> & { detail: Record<string, unknown> | null; logged: LoggedRow[] })[];
-};
-
-/** The session columns the store keeps as comma-separated text; it keeps other lists and objects as JSON. */
-const COMMA_LISTS = new Set(['reports', 'retiredIds']);
-
-/** Inserts a recorded row's fields that `table` has columns for, each as the store writes it: a flag as 0 or 1, a comma list as text, other objects as JSON. */
-function insertStored(db: DatabaseSync, table: string, row: object): void {
-  const columns = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((column) => String(column['name'])));
-  const entries = Object.entries(row).filter(([name]) => columns.has(name));
-  const stored = (name: string, value: unknown) =>
-    typeof value === 'boolean' ? Number(value) : COMMA_LISTS.has(name) && Array.isArray(value) ? value.join(',') : typeof value === 'object' && value !== null ? JSON.stringify(value) : (value as string | number | null);
-  db.prepare(`INSERT INTO ${table} (${entries.map(([name]) => name).join(', ')}) VALUES (${entries.map(() => '?').join(', ')})`).run(...entries.map(([name, value]) => stored(name, value)));
-}
-
-/** Replay the recorded ticket keys, work items, sessions and activity log through the store upgrade before rendering the historical view. */
-function upgradedViews(histories: RecordedHistory[], now: number): HistoryView[] {
-  const dir = mkdtempSync(join(tmpdir(), 'switchboard-history-'));
-  try {
-    const path = join(dir, 'history.db');
-    const db = new DatabaseSync(path);
-    try {
-      const version = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE claims ('));
-      db.exec(`PRAGMA foreign_keys = OFF; BEGIN; ${MIGRATIONS.slice(0, version).join(';')}; PRAGMA user_version = ${version};`);
-      const ticket = db.prepare('INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot, handledAssignmentKey) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-      const event = db.prepare('INSERT OR IGNORE INTO events (id, at, type, actor, ticketId, workItemId, sessionId, detail, refused) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-      const change = db.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-      for (const history of histories) {
-        const t = history.ticket;
-        ticket.run(t.id, t.source, t.sourceKey, t.title, t.url, Number(t.assigned), t.repoRoot, t.handledAssignmentKey);
-        // Its work items and sessions as that server stored them, so the upgrade fills what later servers keep elsewhere, such as provider records.
-        for (const item of history.workItems) {
-          insertStored(db, 'workItems', item);
-          for (const session of item.sessions) insertStored(db, 'sessions', session);
-        }
-        for (const e of history.events) {
-          event.run(e.id, e.at, e.type, e.actor, e.ticketId, e.workItemId, e.sessionId, e.detail === null ? null : JSON.stringify(e.detail), e.refused);
-          for (const c of e.logged) change.run(e.id, t.id, c.workItemId, c.sessionId, c.entity, c.entityId, c.op, JSON.stringify(c.fields));
-        }
-      }
-      db.exec('COMMIT');
-    } finally {
-      db.close();
-    }
-    const store = Store.open(path);
-    try {
-      return histories.map((history) => {
-        const { handledAssignmentKey: _, ...ticket } = history.ticket;
-        const upgraded = store.ticketHistory(ticket.id)!;
-        const sessions = new Map(upgraded.workItems.map((item) => [item.id, item.sessions]));
-        const workItems = history.workItems.map((item) => ({ ...item, sessions: sessions.get(item.id)! }));
-        return historyView({ ...history, workItems, ticket: { ...ticket, claimKey: upgraded.ticket.claimKey ?? null }, events: upgraded.events }, now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
-      });
-    } finally {
-      store.close();
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
 describe('History of recorded runs', () => {
   beforeEach(() => {
     // History words times against the clock.
@@ -541,21 +463,6 @@ describe('History of recorded runs', () => {
     const views = { observation: observationRun().views(), claimRelease: claimReleaseRun().views() };
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-observations.json');
-  });
-
-  it('renders recorded History from before facts after upgrading the database', async () => {
-    // Each run's History as a server before facts and recorded changes logged it: no facts, a poll's claim releases in its detail,
-    // and each row it wrote as a logged change. Those servers also registered sessions and ended, at their start, the sessions they no longer ran,
-    // which the runs above no longer do, so these views are kept apart from theirs.
-    const logged = JSON.parse(readFileSync(new URL('./fixtures/history-logged.json', import.meta.url), 'utf8')) as { nows: Record<string, number>; runs: Record<string, RecordedHistory[]> };
-    const views = (run: string) => upgradedViews(logged.runs[run]!, logged.nows[run]!);
-    const runs = { work: views('work'), approval: views('approval'), handoff: views('handoff'), triage: views('triage'), pool: views('pool'), claim: views('handled'), doneCheck: views('doneCheck') };
-    const commands = { session: views('session'), adhoc: views('adhoc'), schedule: views('schedule') };
-    const observations = { observation: views('observation'), claimRelease: views('handledEnd') };
-
-    await expect(`${JSON.stringify(runs, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-runs.json');
-    await expect(`${JSON.stringify(commands, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-commands.json');
-    await expect(`${JSON.stringify(observations, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-logged-observations.json');
   });
 
   it('stores a fact with every event, so none is worded from its type and detail', () => {

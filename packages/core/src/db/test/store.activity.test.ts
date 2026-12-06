@@ -1,13 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { legacyDb, withHubActor, convertedHistory } from './legacyDb.js';
 import { recordRefusal } from '../../transitions/eventLog.js';
-import { MIGRATIONS, Store } from '../store.js';
 import type { HistoryEvent } from '../store.js';
 import { Harness, MINUTE, T0, issue, settings } from '../../transitions/test/flowHarness.js';
-import { migrated } from './migrated.js';
 
 /** The ticket's logged events as `type/actor`. */
 function types(events: HistoryEvent[]): string[] {
@@ -200,74 +194,6 @@ describe('activity log', () => {
     ]);
   });
 
-  it('drops the facts a migration reconstructed from older rows, which no current fact words, and the start of the log', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-activity-'));
-
-    try {
-      const path = join(dir, 'old.db');
-      const raw = legacyDb(path);
-      const log = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE events'));
-      raw.exec(MIGRATIONS.slice(0, log).join(';'));
-      raw.exec(`PRAGMA user_version = ${log}`);
-      raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 0, '')");
-      raw.exec("INSERT INTO workItems (id, ticketId, playbook, status, stage, stageAt, createdAt, statusAt, doneAt, doneReason) VALUES (1, 1, 'dev:develop', 'done', 'testing', 30, 10, 50, 50, 'session')");
-      raw.exec("INSERT INTO triages (id, ticketId, workItemId, playbook, startedAt, endedAt) VALUES (1, 1, 1, 'dev:develop', 11, 12)");
-      raw.exec("INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, outcome, startedAt, endedAt, released) VALUES ('s1', 1, 'task', 'claude', 'D:/', 'ended', 45, 'done', 20, 45, 1)");
-      raw.exec("INSERT INTO links (ticketId, label, target, reportedAt) VALUES (1, 'PR', 'https://x/pull/1', 40)");
-      raw.close();
-
-      const store = Store.open(path);
-
-      expect(store.ticketHistory(1)!.events).toEqual([]);
-      store.close();
-
-      const after = legacyDb(path);
-
-      expect(after.prepare('SELECT type FROM events').all()).toEqual([]);
-      after.close();
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("names an existing database's hub events the server's on migration, keeping their IDs and every other event", () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-actor-'));
-
-    try {
-      const path = join(dir, 'old.db');
-
-      migrated.write(path);
-
-      const h = new Harness({ store: Store.open(path) });
-      const sessionId = running(h);
-
-      h.act({ type: 'state-observed', sessionId, state: 'waiting', detail: 'Which branch?' });
-      const rows = (db: { prepare(sql: string): { all(): unknown[] } }) => db.prepare('SELECT id, type, actor FROM events ORDER BY id').all() as { id: number; type: string; actor: string }[];
-      const before = history(h);
-      h.store.close();
-
-      const raw = legacyDb(path);
-      withHubActor(raw);
-      raw.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes("SET actor = 'server' WHERE actor = 'hub'"))}`);
-      const old = rows(raw);
-      raw.close();
-
-      // The flow's own steps were the hub's in the old database.
-      expect(old.filter((event) => event.actor === 'hub').map((event) => event.type)).toEqual(['session-started', 'state-observed']);
-
-      const store = Store.open(path);
-
-      expect(store.ticketHistory(1)).toEqual(convertedHistory(before));
-      store.close();
-
-      const after = legacyDb(path);
-
-      expect(rows(after)).toEqual(old.map((event) => ({ ...event, actor: event.actor === 'hub' ? 'server' : event.actor })));
-      after.close();
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
 });
 
 const HOUR_LATER = 60 * MINUTE;
@@ -363,41 +289,4 @@ describe('History facts', () => {
     expect(history(h).events.at(-1)).toMatchObject({ type: 'tick', fact: { type: 'changed' } });
   });
 
-  it('gives the events of a database logged before facts the facts their details record, and records facts on new events', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-facts-'));
-    let store: Store | null = null;
-
-    try {
-      const path = join(dir, 'old.db');
-      const raw = legacyDb(path);
-      const facts = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN fact'));
-
-      try {
-        raw.exec(MIGRATIONS.slice(0, facts).join(';'));
-        raw.exec(`PRAGMA user_version = ${facts}`);
-        raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, snoozed, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, 0, 1, '')");
-        raw.exec(`INSERT INTO events (at, type, actor, ticketId, workItemId, sessionId, detail, refused) VALUES (${T0}, 'snooze', 'operator', 1, NULL, NULL, '{"until":null,"comment":"Waiting."}', NULL)`);
-      } finally {
-        raw.close();
-      }
-
-      store = Store.open(path);
-
-      // The snooze's own comment, which the work item's comment replaced (PRD R87), goes with the detail.
-      expect(store.ticketHistory(1)!.events).toMatchObject([{ type: 'snooze', fact: { type: 'snoozed', until: null } }]);
-
-      const open = store;
-
-      open.transaction(() => {
-        open.beginEvent({ ...record, type: 'restore' });
-        open.recordFact({ type: 'unsnoozed' });
-        open.endEvent();
-      });
-
-      expect(open.ticketHistory(1)!.events.map((event) => event.fact)).toEqual([{ type: 'snoozed', until: null }, { type: 'unsnoozed' }]);
-    } finally {
-      store?.close();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
 });

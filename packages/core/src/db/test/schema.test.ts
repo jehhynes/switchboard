@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { SCHEMA, SCHEMA_VERSION } from '../schema.js';
+import { RECORDED_SCHEMA } from './recordedSchema.js';
 
 /** A statement as SQLite stores it, without comments, quotes around names, or spacing that changes nothing; string literals stay as written. */
 function normalized(sql: string | null): string | null {
@@ -55,15 +55,9 @@ function schemaOf(sql: string): DatabaseSync {
   return db;
 }
 
-/**
- * The schema the migration chain reached at version 112, as SQLite stored it, recorded before the chain left the code: a database at that
- * version is opened as the current schema, so the two must be equal.
- */
-const RECORDED = readFileSync(new URL('./fixtures/schema-112.sql', import.meta.url), 'utf8');
-
 describe('the current schema', () => {
   it('equals the schema the migration chain reached at version 112: every table, column, type, default, constraint, key, index and trigger', () => {
-    const recorded = schemaOf(RECORDED);
+    const recorded = schemaOf(RECORDED_SCHEMA);
     const current = schemaOf(SCHEMA);
 
     try {
@@ -89,7 +83,7 @@ describe('the current schema', () => {
     ['AUTOINCREMENT dropped', 'attempt INTEGER PRIMARY KEY AUTOINCREMENT,', 'attempt INTEGER PRIMARY KEY,'],
   ])('differs from the recorded schema with %s', (_name, from, to) => {
     const mutated = SCHEMA.replace(from, to);
-    const recorded = schemaOf(RECORDED);
+    const recorded = schemaOf(RECORDED_SCHEMA);
     const current = schemaOf(mutated);
 
     try {

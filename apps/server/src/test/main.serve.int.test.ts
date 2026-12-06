@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { switchboardFolderOf } from '@switchboard/core';
 import { holdServerLock, releaseServerLock } from '@switchboard/server';
 import { describe, expect, it } from 'vitest';
@@ -91,6 +92,24 @@ describe('server entry point', () => {
 
     expect(refused.code).toBe(1);
     expect(refused.stderr).toMatch(stamped('error', `server: did not start: ${join(switchboardFolderOf(home), 'config.json')} is not valid JSON; fix it, or run server.js config set configDir <folder>`));
+    expect(record()).toBeNull();
+  }, 60_000);
+
+  it.each([
+    [111, 'Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [113, 'A newer build wrote it: install that build or a newer one.'],
+  ])('does not start on a database at schema version %i, saying how to reach this build\'s version, without a stack', async (version, how) => {
+    mkdirSync(switchboardFolderOf(home), { recursive: true });
+
+    const db = new DatabaseSync(join(switchboardFolderOf(home), 'switchboard.db'));
+
+    db.exec(`CREATE TABLE notes (text TEXT); PRAGMA user_version = ${version}`);
+    db.close();
+
+    const refused = await start('--idle-ms=60000').exited;
+
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toMatch(stamped('error', `server: did not start: The database is schema version ${version}, and this build needs version 112. ${how} Keep switchboard.db: it holds every work item.`));
     expect(record()).toBeNull();
   }, 60_000);
 

@@ -4,11 +4,9 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
 import type { Exec } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
-import { beforeLoggedHistoryConverted } from '../../../../tools/logged-history.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -18,7 +16,6 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import type { HistoryView } from '../read-model/history.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
@@ -42,7 +39,6 @@ import { BUILT_IN_ACTIONS } from '../work-item-actions/builtInActions.js';
 import { workAction, workActionRegistry } from '../work-item-actions/workActions.js';
 import type { ActionRow } from '../work-item-actions/workActions.js';
 import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
-import { TICKET_HISTORY } from '@switchboard/protocol/viewRoutes';
 
 useAppHome();
 
@@ -87,7 +83,7 @@ describe('createServerApp', () => {
     expect((app.services.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
 
-  it('shows legacy endings from pre-fact History after the last migration converts them, registrations by their changes alone, and offers to open none of the sessions (PRD R81, R93, R107)', async () => {
+  it('offers to open none of the sessions an earlier server ended or registered without a provider record (PRD R81, R93, R107)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const path = join(temp.home, '.switchboard', 'switchboard.db');
     const first = await reopened();
@@ -114,38 +110,7 @@ describe('createServerApp', () => {
     });
     writer.close();
 
-    // Earlier events had no fact or subject IDs. Their logged rows attach them to each ticket and work item.
-    const raw = new DatabaseSync(path);
-    beforeLoggedHistoryConverted(raw);
-    const insertEvent = raw.prepare('INSERT INTO events (at, type, actor, detail) VALUES (?, ?, ?, ?)');
-    const insertChange = raw.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    const at = Date.now();
-    const endEvent = insertEvent.run(at, 'end-legacy', 'server', null).lastInsertRowid;
-    for (const { workItemId, id, cause } of ended) {
-      const fields = { state: ['running', 'ended'], outcome: [null, 'stopped'], outcomeDetail: [null, cause], released: [false, true] };
-      insertChange.run(endEvent, workItemId, workItemId, id, 'session', id, 'update', JSON.stringify(fields));
-    }
-    const registration = insertEvent.run(at, 'register', 'operator', JSON.stringify({ cwd: 'D:/scratch' })).lastInsertRowid;
-    insertChange.run(registration, 2, null, null, 'ticket', '2', 'insert', JSON.stringify({ assigned: [null, true] }));
-    insertChange.run(registration, 2, 2, null, 'workItem', '2', 'insert', JSON.stringify({ status: [null, 'running'] }));
-    insertChange.run(registration, 2, 2, 'reg', 'session', 'reg', 'insert', JSON.stringify({ kind: [null, 'task'], cwd: [null, 'D:/scratch'], state: [null, 'running'], shortId: [null, 'reg-sh'], released: [null, true] }));
-    raw.close();
-
     const app = await reopened();
-    const page = app.page!.opened(false, false, 'sign-in-a');
-
-    for (const { workItemId, id, cause } of [...ended, registered]) {
-      const reply = await routeOf(app, TICKET_HISTORY.path)({ pageKey: page, ticketId: workItemId });
-      expect(reply.status).toBe(200);
-      const { sections } = (reply.body as { view: HistoryView }).view;
-      const section = sections.find((section) => section.workItemId === workItemId)!;
-      const entries = section.entries;
-      // No fact words a registration now, so its entry is headed by its first change.
-      expect(entries.find((entry) => entry.shortId === `${id}-sh`)).toEqual(cause === null
-        ? expect.objectContaining({ category: 'session', text: 'Work item created: Running', lines: ['Task session starting in D:/scratch'] })
-        : expect.objectContaining({ category: 'session', text: `session ${id}-sh: running → ended`, lines: [`Outcome: stopped, ${cause}`, 'Background process released'] }));
-      expect(sections.flatMap((section) => section.entries.flatMap((entry) => entry.links)).filter((link) => link.label.startsWith('Open in'))).toEqual([]);
-    }
     // Their rows offer no terminal, resume or console.
     const shown = (app.services.snapshot() as unknown as { workItems: { sessions: { id: string; view: { console?: unknown; messageResumes: boolean; held: boolean; noMessages: string | null; noConsole: string | null } }[] }[] }).workItems.flatMap((item) => item.sessions);
     expect(shown.map((one) => [one.id, one.view.console ?? null, one.view.messageResumes, one.view.held, one.view.noMessages !== null, one.view.noConsole !== null]).sort()).toEqual([['bg', null, false, false, true, true], ['exec', null, false, false, true, true], ['reg', null, false, false, true, true]]);

@@ -89,7 +89,7 @@ export class Harness {
   readonly guarded = new Set<string>();
 
   /**
-   * `store`: one opened from a file, such as a migrated database; an in-memory one by default. `sessions`: how many sessions an earlier harness
+   * `store`: one opened from a file; an in-memory one by default. `sessions`: how many sessions an earlier harness
    * started in that store, so new session IDs follow theirs.
    */
   constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook>; store?: Store; sessions?: number } = {}) {

@@ -2,8 +2,7 @@ import type { Store } from '../store.js';
 
 /**
  * SQL that stores what a work item's and a session's rows belong to by foreign key, for a test of those rows: the bare work items `workItems`
- * names, each on a ticket of the same ID, and each session of `sessions`, ended, in the work item it maps to. It suits every schema since
- * sessions were first stored.
+ * names, each on a ticket of the same ID, and each session of `sessions`, ended, in the work item it maps to.
  */
 export function ownersSql(workItems: readonly number[], sessions: Readonly<Record<string, number>> = {}): string {
   const tickets = workItems.map((id) => `(${id}, 'github', 'owner ${id}', 'Owner', '', 1, '')`).join(', ');

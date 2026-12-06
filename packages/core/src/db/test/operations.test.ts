@@ -1,37 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { OPERATION_KEPT_MS } from '../operations.js';
-import { MIGRATIONS, Store } from '../store.js';
-import { legacyDb, withoutOperations } from './legacyDb.js';
 import { migrated } from './migrated.js';
 
-let dir: string;
-
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'switchboard-operations-'));
-});
-
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
-});
-
 describe('OperationQueries', () => {
-  it('opens a database written before operations were kept and keeps one per sign-in, command and operation ID', () => {
-    const path = join(dir, 'old.db');
-
-    migrated.write(path);
-
-    const migration = MIGRATIONS.findIndex((one) => one.includes('CREATE TABLE operations'));
-    const raw = legacyDb(path);
-
-    expect(migration).toBeGreaterThan(0);
-    withoutOperations(raw);
-    raw.exec(`PRAGMA user_version = ${migration}`);
-    raw.close();
-
-    const store = Store.open(path);
+  it('keeps one operation per sign-in, command and operation ID, and drops those older than they are kept', () => {
+    const store = migrated.open();
 
     try {
       expect(store.operations.find('a', 'new-session', 'one')).toBeNull();

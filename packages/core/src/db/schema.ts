@@ -1,6 +1,6 @@
 /**
- * The schema a new Switchboard folder's database gets: the tables, indexes and constraints the migrations in `store.ts` reach at
- * `SCHEMA_VERSION`, written as one current definition. A test keeps the two equal.
+ * The schema of Switchboard's database: `Store.open` creates it in a new file and opens a database stamped with `SCHEMA_VERSION`, the version
+ * the removed migrations reached, as it. A test keeps it equal to the schema they reached, recorded before they left the code.
  */
 export const SCHEMA_VERSION = 112;
 

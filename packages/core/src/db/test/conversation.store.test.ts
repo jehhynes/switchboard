@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { legacyDb } from './legacyDb.js';
-import { ownersSql, storeOwners } from './owners.js';
-import { CONVERSATION_RETENTION, MIGRATIONS, Store, TURN_SLACK_MS } from '../../index.js';
+import { storeOwners } from './owners.js';
+import { CONVERSATION_RETENTION, Store, TURN_SLACK_MS } from '../../index.js';
+import { SCHEMA_VERSION } from '../schema.js';
 import type { ConversationReply } from '../../index.js';
 import { migrated } from './migrated.js';
 
@@ -422,115 +422,6 @@ describe('conversation store', () => {
     expect(store.conversations.unreadCount('nobody')).toBe(0);
   });
 
-  it('counts the replies and statuses from before unread was kept as seen', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'store-seen-'));
-
-    dirs.push(dir);
-
-    const path = join(dir, 'switchboard.db');
-    const db = legacyDb(path);
-
-    // The schema as it was before seenAt, with a reply and a status.
-    const before = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN seenAt'));
-
-    db.exec('BEGIN');
-    for (const migration of MIGRATIONS.slice(0, before)) {
-      db.exec(migration);
-    }
-    db.exec(`PRAGMA user_version = ${before}`);
-    db.exec(ownersSql([1], { s1: 1 }));
-    db.exec("INSERT INTO replies (ord, id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid) VALUES (1, 'r1', 's1', 1, 10, 'reply', NULL, 'Old.', 'transcript', NULL, NULL, 0, NULL)");
-    db.exec("INSERT INTO statuses (id, sessionId, workItemId, replyId, at, markdown) VALUES ('st1', 's1', 1, 'r1', 10, 'Old.')");
-    db.exec('COMMIT');
-    db.close();
-
-    const store = Store.open(path);
-
-    expect(store.conversations.reply('r1')?.seenAt).toBe(10);
-    expect(store.conversations.state('st1')).toMatchObject({ headline: 'Old.', body: null, seenAt: 10 });
-    expect(store.conversations.unreadCount('s1')).toBe(0);
-    store.close();
-  });
-
-  it("turns statuses and work items' stages into states, keeping each session's order", () => {
-    const dir = mkdtempSync(join(tmpdir(), 'store-states-'));
-
-    dirs.push(dir);
-
-    const path = join(dir, 'switchboard.db');
-    const db = legacyDb(path);
-    const before = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE states'));
-
-    db.exec('BEGIN');
-    for (const migration of MIGRATIONS.slice(0, before)) {
-      db.exec(migration);
-    }
-    db.exec(`PRAGMA user_version = ${before}`);
-    db.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, snoozed, repoRoot) VALUES (1, 'adhoc', '1', 't', '', 1, 0, 0, ''), (2, 'adhoc', '2', 't', '', 1, 0, 0, ''), (3, 'adhoc', '3', 't', '', 1, 0, 0, ''), (4, 'adhoc', '4', 't', '', 1, 0, 0, '')");
-    const item = (id: number, stage: string | null, stageAt: number | null) =>
-      db.prepare("INSERT INTO workItems (id, ticketId, playbook, status, stage, stageAt, createdAt, statusAt) VALUES (?, ?, NULL, 'running', ?, ?, 0, 5)").run(id, id, stage, stageAt);
-    // 1: a stage newer than its status; 2: a stage older than its status; 3: a stage with no time and no status; 4: no stage.
-    item(1, '2/5 fixing tests', 300);
-    item(2, 'old stage', 50);
-    item(3, '  ', null);
-    item(4, null, null);
-    db.prepare('UPDATE workItems SET stage = ? WHERE id = 3').run('reviewing');
-    db.exec("INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'D:/w', 'ended', 0, 0, 1), ('s2', 2, 'task', 'claude', 'D:/w', 'ended', 0, 0, 1)");
-    const status = (id: string, workItemId: number, at: number, markdown: string, seenAt: number | null) =>
-      db.prepare('INSERT INTO statuses (id, sessionId, workItemId, replyId, at, markdown, seenAt) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, `s${workItemId}`, workItemId, `r-${id}`, at, markdown, seenAt);
-    // Read out of time order: the one read last stays the latest.
-    status('st-a', 1, 200, '## **Where it stands**\n\n- one\n- two', null);
-    status('st-b', 1, 100, 'Single line', 100);
-    status('st-c', 2, 100, '\n\n- Bullet headline\r\nrest', null);
-    db.exec('COMMIT');
-    db.close();
-
-    const store = Store.open(path);
-
-    expect(store.conversations.state('st-a')).toEqual({ id: 'st-a', sessionId: 's1', workItemId: 1, replyId: 'r-st-a', at: 200, headline: 'Where it stands', body: '- one\n- two', turnEnded: true, seenAt: null });
-    expect(store.conversations.state('st-b')).toMatchObject({ headline: 'Single line', body: null, seenAt: 100 });
-    expect(store.conversations.state('st-c')).toMatchObject({ headline: 'Bullet headline', body: 'rest' });
-    expect(store.conversations.latestState('s1')?.id).toBe('st-b');
-    // A stage newer than the work item's newest status is kept with no session, seen and turn-ended; an older one is dropped.
-    expect(store.conversations.workItemState(1)).toEqual({ id: 'stage-1', sessionId: null, workItemId: 1, replyId: null, at: 300, headline: '2/5 fixing tests', body: null, turnEnded: true, seenAt: 300 });
-    expect(store.conversations.workItemState(2)?.id).toBe('st-c');
-    expect(store.conversations.workItemState(3)).toMatchObject({ id: 'stage-3', at: 5, headline: 'reviewing' });
-    expect(store.conversations.workItemState(4)).toBeNull();
-    // The newest state of many work items at once.
-    expect(store.conversations.workItemStatesAmong([4, 3, 2, 1]).map((state) => [state.workItemId, state.id]).sort()).toEqual([[1, 'stage-1'], [2, 'st-c'], [3, 'stage-3']]);
-    expect(store.work.workItem(1)).not.toHaveProperty('stage');
-    expect(store.conversations.unreadCount('s1')).toBe(0);
-    store.close();
-  });
-
-  it('counts a typed message left uncertain by an earlier server as sent, keeping its place', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'store-uncertain-'));
-
-    dirs.push(dir);
-
-    const path = join(dir, 'switchboard.db');
-    const db = legacyDb(path);
-    const before = MIGRATIONS.findIndex((migration) => migration.includes("WHERE delivery = 'uncertain'"));
-
-    db.exec('BEGIN');
-    for (const migration of MIGRATIONS.slice(0, before)) {
-      db.exec(migration);
-    }
-    db.exec(`PRAGMA user_version = ${before}`);
-    db.exec(ownersSql([1], { s1: 1 }));
-    db.exec("INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt) VALUES (1, 'm1', 's1', 1, 10, 'typed', 'Hello', NULL, 0, 0, 'uncertain', 'The transcript does not show the message.', 'op1', 10)");
-    db.exec("INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt) VALUES (2, 'm2', 's1', 1, 11, 'typed', 'Open', NULL, 1, 0, 'open', NULL, 'op2', NULL)");
-    db.exec('COMMIT');
-    db.close();
-
-    const store = Store.open(path);
-
-    expect(before).toBeGreaterThan(0);
-    expect(store.conversations.message('m1')).toMatchObject({ delivery: 'sent', error: null, provisional: false });
-    expect(store.conversations.message('m2')).toMatchObject({ delivery: 'open' });
-    store.close();
-  });
-
   it('opens a migrated database read-only, refuses writes, and refuses one of another schema version', () => {
     const dir = mkdtempSync(join(tmpdir(), 'store-ro-'));
 
@@ -556,8 +447,9 @@ describe('conversation store', () => {
     const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
     const old = new DatabaseSync(path);
 
-    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    old.exec(`PRAGMA user_version = ${SCHEMA_VERSION - 1}`);
     old.close();
-    expect(() => Store.openReadOnly(path)).toThrow(`The database is schema version ${MIGRATIONS.length - 1}, not ${MIGRATIONS.length}.`);
+    // The refusal is the one Store.open gives (store.test.ts).
+    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 111, and this build needs version 112\. Install the build tagged last-migrations/);
   });
 });

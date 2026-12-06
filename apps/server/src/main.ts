@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import { answers, serverBundlePath, serverLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardFolderOf, usageLine } from '@switchboard/core';
+import { answers, serverBundlePath, serverLogPath, lockAddress, logLine, reportTools, reportUsage, SchemaVersionRefused, switchboardFolderOf, usageLine } from '@switchboard/core';
 import { claude } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';
 import { githubCodeHost, githubPlugin } from '@switchboard/github';
@@ -704,11 +704,11 @@ async function main(argv: readonly string[]): Promise<number> {
 
 /** Why the server did not start, with what to do where Switchboard knows it. */
 function failedStart(error: unknown): string {
-  const newer = /schema version (\d+), newer than this server supports \((\d+)\)/.exec(String(error));
+  if (error instanceof SchemaVersionRefused) {
+    return `${error.message} Keep switchboard.db: it holds every work item.`;
+  }
 
-  return newer === null
-    ? (error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error))
-    : `the database was made by a newer Switchboard (schema ${newer[1]}; this build reads up to ${newer[2]}). Install the newest build: run npm run install-local in the newest checkout. Keep switchboard.db: it holds every work item.`;
+  return error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error);
 }
 
 // node:sqlite prints an ExperimentalWarning when the store opens (mechanics M1); it is expected, so keep it out of the log.

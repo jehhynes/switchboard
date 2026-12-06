@@ -1,9 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MIGRATIONS, Store } from '../../db/store.js';
-import { legacyDb, withScopeColumns, convertedHistory } from '../../db/test/legacyDb.js';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { failedAtTriage } from '../../list/group.js';
@@ -11,7 +6,6 @@ import { usedSlots } from '../starts.js';
 import { liveSessions } from '../startsStore.js';
 import { Harness, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, QUESTION_REPORTS, FINISH, BOTH, only } from './flowFixtures.js';
-import { migrated } from '../../db/test/migrated.js';
 
 describe('sessions', () => {
   it.each([true, false])('sets a pending-start warning and clears only its own warning on failure: %s', matching => {
@@ -147,81 +141,6 @@ describe('sessions', () => {
     h.act({ type: 'done-checked', sessionId: session, attempt: second, assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned });
     expect(h.store.sessions.doneCheck(session)).toBeNull();
-  });
-
-  it('restores and settles the done checks a database held in outcome details before they were records, and keeps History (PRD R10)', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-done-checks-'));
-    const stores: Store[] = [];
-    const open = (path: string) => {
-      const store = Store.open(path);
-      stores.push(store);
-      return store;
-    };
-
-    try {
-      const path = join(dir, 'old.db');
-
-      migrated.write(path);
-
-      const options = { settings: settings({ sessions: { concurrency: 4 } }), playbooks: playbooks(undefined, { ...FINISH, ...BOTH }) };
-      const before = new Harness({ ...options, store: open(path) });
-      const waiting = running(before, '1', 'dev:finish');
-      const approval = running(before, '2', 'dev:both');
-      const marked = running(before, '3', 'dev:finish');
-      const stopped = running(before, '4', 'dev:finish');
-
-      for (const { session } of [waiting, approval, marked]) {
-        if (session === approval.session) {
-          before.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
-        }
-
-        before.report(session, { kind: 'done', assigned: true });
-      }
-
-      before.act({ type: 'mark-done', workItemId: marked.item });
-      before.act({ type: 'stop', workItemId: stopped.item });
-      before.act({ type: 'stop-succeeded', sessionId: stopped.session, reason: 'operator' });
-      const history = [1, 2, 3, 4].map((id) => before.store.ticketHistory(id));
-      before.store.close();
-
-      // The schema before the table: each done report the server had not confirmed, a settled one included, started its outcome detail.
-      const raw = legacyDb(path);
-      withScopeColumns(raw);
-      raw.exec(`DROP TABLE doneChecks;
-        UPDATE sessions SET outcomeDetail = 'Waiting to read the ticket again; it was still assigned at 2026-10-13T16:25:13.183Z.' WHERE id IN ('${waiting.session}', '${approval.session}', '${marked.session}');
-        PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE doneChecks'))}`);
-      raw.close();
-
-      const after = new Harness({ ...options, store: open(path), sessions: 4 });
-
-      expect([1, 2, 3, 4].map((id) => after.store.ticketHistory(id))).toEqual(history.map((one) => convertedHistory(one!)));
-      expect(after.store.sessions.doneChecks().map((check) => check.sessionId)).toEqual([waiting.session, approval.session]);
-      expect([waiting, approval, marked, stopped].map(({ session }) => after.store.sessions.session(session)!.outcomeDetail)).toEqual([null, null, null, MESSAGES.stopped]);
-
-      const [first, second] = after.store.sessions.doneChecks().map((check) => check.attempt);
-      // Each check settles only by its own attempt.
-      after.act({ type: 'done-checked', sessionId: waiting.session, attempt: second!, assigned: false });
-      expect(after.item(waiting.item).status).toBe('running');
-      after.act({ type: 'done-checked', sessionId: waiting.session, attempt: first!, assigned: true });
-      expect(after.item(waiting.item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned });
-      after.act({ type: 'done-checked', sessionId: approval.session, attempt: second!, assigned: false });
-      expect(after.item(approval.item)).toMatchObject({ status: 'done', doneReason: 'session' });
-      expect(after.store.sessions.doneChecks()).toEqual([]);
-
-      // A new check takes an attempt no earlier check had, though both earlier ones are gone.
-      after.report(waiting.session, { kind: 'done', assigned: true });
-      expect(after.store.sessions.doneCheck(waiting.session)!.attempt).toBeGreaterThan(second!);
-    } finally {
-      for (const store of stores) {
-        try {
-          store.close();
-        } catch {
-          // Already closed.
-        }
-      }
-
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   it('drops the done check of a blocked work item whose session the operator resumes', () => {

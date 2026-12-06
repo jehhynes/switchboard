@@ -2,9 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 
 /**
- * Databases that start at the final schema without running the migrations, for tests: migrating a new database takes about 40 ms, copying a
- * migrated one about 2 ms. `open` is the production open, which migrates one template per test file. `open()` and `connect()` give an
- * in-memory copy of it as a store or a bare connection, and `write` copies it to a new file. A migration test migrates its own database.
+ * Databases at the current schema, for tests. `open` is the production open, which creates one template per test file. `open()` and
+ * `connect()` give an in-memory copy of it as a store or a bare connection, and `write` copies it to a new file.
  */
 export function migratedStores<T extends { close(): void }>(open: (path: string) => T): { open(): T; connect(): DatabaseSync; write(file: string): void } {
   const { DatabaseSync: Database } = process.getBuiltinModule('node:sqlite');

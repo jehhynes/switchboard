@@ -163,7 +163,7 @@
       "links": [],
       "events": [
         {
-          "id": 2,
+          "id": 1,
           "at": 1792072980000,
           "type": "adhoc",
           "actor": "operator",
@@ -310,7 +310,7 @@
       "links": [],
       "events": [
         {
-          "id": 3,
+          "id": 2,
           "at": 1792073040000,
           "type": "adhoc",
           "actor": "operator",
@@ -465,7 +465,7 @@
       "links": [],
       "events": [
         {
-          "id": 4,
+          "id": 3,
           "at": 1792073160000,
           "type": "new-session",
           "actor": "operator",
@@ -632,7 +632,7 @@
       "links": [],
       "events": [
         {
-          "id": 5,
+          "id": 4,
           "at": 1792073220000,
           "type": "new-session",
           "actor": "operator",
@@ -739,7 +739,7 @@
       "links": [],
       "events": [
         {
-          "id": 6,
+          "id": 5,
           "at": 1792073280000,
           "type": "schedule",
           "actor": "server",
@@ -765,7 +765,7 @@
           ]
         },
         {
-          "id": 11,
+          "id": 10,
           "at": 1792166400000,
           "type": "schedule",
           "actor": "server",
@@ -792,7 +792,7 @@
           ]
         },
         {
-          "id": 12,
+          "id": 11,
           "at": 1792166460000,
           "type": "run-schedule",
           "actor": "operator",
@@ -817,7 +817,7 @@
           ]
         },
         {
-          "id": 13,
+          "id": 12,
           "at": 1792771200000,
           "type": "schedule",
           "actor": "server",
@@ -833,7 +833,7 @@
           "changes": []
         },
         {
-          "id": 16,
+          "id": 15,
           "at": 1792771260000,
           "type": "schedule",
           "actor": "server",
@@ -861,7 +861,7 @@
           ]
         },
         {
-          "id": 17,
+          "id": 16,
           "at": 1792771320000,
           "type": "schedule",
           "actor": "server",
@@ -949,7 +949,7 @@
       "links": [],
       "events": [
         {
-          "id": 7,
+          "id": 6,
           "at": 1792073280000,
           "type": "schedule",
           "actor": "server",
@@ -975,7 +975,7 @@
           ]
         },
         {
-          "id": 10,
+          "id": 9,
           "at": 1792073460000,
           "type": "run-schedule",
           "actor": "operator",
@@ -1000,7 +1000,7 @@
           ]
         },
         {
-          "id": 15,
+          "id": 14,
           "at": 1792771260000,
           "type": "schedule",
           "actor": "server",
@@ -1014,7 +1014,7 @@
           "changes": []
         },
         {
-          "id": 18,
+          "id": 17,
           "at": 1792771320000,
           "type": "schedule",
           "actor": "server",
@@ -1089,7 +1089,7 @@
       "links": [],
       "events": [
         {
-          "id": 8,
+          "id": 7,
           "at": 1792073280000,
           "type": "schedule",
           "actor": "server",
@@ -1115,7 +1115,7 @@
           ]
         },
         {
-          "id": 9,
+          "id": 8,
           "at": 1792073400000,
           "type": "run-schedule",
           "actor": "operator",
@@ -1140,7 +1140,7 @@
           ]
         },
         {
-          "id": 14,
+          "id": 13,
           "at": 1792771260000,
           "type": "schedule",
           "actor": "server",

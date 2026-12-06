@@ -51,12 +51,12 @@ export let closers: (() => void | Promise<void>)[] = [];
 export const systemAlerts: Array<{ alerts: unknown[]; sound: boolean }> = [];
 export const notifier: SystemNotifier = { notify: (alerts, sound) => systemAlerts.push({ alerts: [...alerts], sound }) };
 
-/** Gives each test of the calling file a new home with a migrated database, and runs its closers after it. A test file calls it, so a worker without isolation runs it per file. */
+/** Gives each test of the calling file a new home with a database at the current schema, and runs its closers after it. A test file calls it, so a worker without isolation runs it per file. */
 export function useAppHome(): void {
   beforeEach(() => {
     systemAlerts.length = 0;
     temp = tempHome();
-    // The server's database at the final schema, so starting the app runs no migrations.
+    // The server's database at the current schema, copied, so starting the app does not create it.
     mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
     migrated.write(join(temp.home, '.switchboard', 'switchboard.db'));
     // No test may start the real Codex. Outside Windows the default `codex` is found on PATH, also while a test's settings fail to load.
