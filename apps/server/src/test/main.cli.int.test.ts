@@ -161,11 +161,6 @@ describe('server entry point', () => {
     }
   });
 
-  it('refuses the register command an earlier server had, starting no server (PRD R81)', async () => {
-    expect(await startWith({ CLAUDE_CODE_SESSION_ID: '9273f594-1111-4222-8333-444455556666' }, 'register', '--title', 'Fix it').exited).toMatchObject({ code: 1, stdout: '', stderr: 'Switchboard no longer registers sessions started outside it.\n' });
-    expect(existsSync(serverRecordPath(home))).toBe(false);
-  });
-
   it('refuses a command it does not have, such as the removed attach, without starting a server', async () => {
     expect(await start('attach', 's1').exited).toMatchObject({ code: 1, stderr: 'server.js has no command attach.\n' });
     expect(existsSync(serverRecordPath(home))).toBe(false);

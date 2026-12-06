@@ -594,13 +594,6 @@ let writeError = (text: string): void => {
 async function main(argv: readonly string[]): Promise<number> {
   const bundle = process.argv[1];
 
-  // The skills of an earlier setup may still run it; without this it would start a server.
-  if (argv[0] === 'register') {
-    process.stderr.write('Switchboard no longer registers sessions started outside it.\n');
-
-    return 1;
-  }
-
   if (argv[0] === 'report' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
     // A session runs `<home folder>/.switchboard/server.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
