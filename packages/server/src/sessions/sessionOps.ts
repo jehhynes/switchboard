@@ -20,9 +20,9 @@ export function followsTurns(providers: Pick<Registry<Pick<ProviderKind, 'follow
   return providers.get(session.provider)?.followsTurns() ?? true;
 }
 
-/** The folders the session's provider keeps its files in, such as its scratchpad; none for a provider not registered. */
+/** The folders the session's provider keeps its files in, such as its scratchpad; none for a provider not registered or with no such folders. */
 export function providerRoots(providers: Pick<Registry<Pick<ProviderKind, 'localRoots'>>, 'get'>, session: Session): Promise<readonly string[]> {
-  return providers.get(session.provider)?.localRoots(session) ?? Promise.resolve([]);
+  return providers.get(session.provider)?.localRoots?.(session) ?? Promise.resolve([]);
 }
 
 /** The registered providers, by ID, with the operations and views they give a session. */

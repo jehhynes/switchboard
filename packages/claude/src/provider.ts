@@ -167,8 +167,6 @@ export function claudeProvider(deps: {
     session: (session) => claudeSession(session, held, reports),
     stopTarget: claudeStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
-    // The holder's idle end runs on the roster read, so Claude has no timed work of its own.
-    wake: () => {},
     observe: (sessions) => signals.observe(sessions),
     open: () => markers.open(),
     close: () => markers.close(),

@@ -213,8 +213,8 @@ export interface Restored {
 export interface ProviderKind extends ProviderDeclaration {
   /** The operations the session's provider can run on it now, from the stored session. */
   session(session: Session): SessionOps;
-  /** Extra folders this session may read through local file links; paired devices never use them. */
-  localRoots(session: Session): Promise<readonly string[]>;
+  /** Extra folders this session may read through local file links; paired devices never use them. None when absent. */
+  localRoots?(session: Session): Promise<readonly string[]>;
   /**
    * What stops the session, read before Delete removes its row, so a session still starting is ended too (PRD R120); null when nothing of it runs
    * that Switchboard ends.
@@ -225,8 +225,8 @@ export interface ProviderKind extends ProviderDeclaration {
    * `settle`, which reports it to the flow. A release the provider puts off or skips, as while a terminal is attached, settles nothing.
    */
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
-  /** Its own work on the server's minute timer, such as releasing sessions idle past the limit (PRD R107). */
-  wake(): void;
+  /** Its own work on the server's minute timer, such as releasing sessions idle past the limit (PRD R107); absent with none. */
+  wake?(): void;
   /**
    * Reads the given started sessions of its own, from the server's roster timer and for a session whose usage limit's next attempt is due; a
    * failed read leaves its sessions as they are (PRD R93, R94, R95). A turn end carries the limit it ended at (architecture.md § Rate limits).

@@ -167,7 +167,6 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
 
   return {
     session: (session) => codexSession(session, threads, deps.consoles),
-    localRoots: async () => [],
     stopTarget: codexStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     wake: () => stops.wake(),

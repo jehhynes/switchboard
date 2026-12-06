@@ -25,7 +25,7 @@ export class MinuteTimer {
     this.deps.send({ type: 'tick' });
 
     for (const [, provider] of this.deps.providers.all()) {
-      provider.wake();
+      provider.wake?.();
     }
 
     this.deps.track('a session is being continued after its usage limit', () => this.deps.limits.run());

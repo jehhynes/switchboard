@@ -5,10 +5,13 @@ import { ROW_ACTION } from '@switchboard/core/rowRoutes';
 import { ANSWER } from '@switchboard/core/sessionInputRoutes';
 import { NEW_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
+import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
 import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
 import { decodePageEvent } from '@switchboard/protocol/events';
 import type { PageEvent } from '@switchboard/protocol/events';
 import { SEND } from '@switchboard/protocol/sessionRoutes';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../../root.js';
@@ -47,15 +50,13 @@ function acmeRuntime(ports: ProviderPorts<HolderLookup>, script: AcmeScript): Pr
   script.ports = ports;
 
   return {
-    // Acme sessions take messages but never resume, and have no terminal.
+    // Acme sessions take messages but never resume, and have no terminal; Acme has no timed work and no folders of its own.
     session: () => ({}),
-    localRoots: async () => [],
     stopTarget: (session) => (session.state === 'ended' ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId }),
     stop: async (action, settle) => {
       script.stops.push(action);
       await settle(null);
     },
-    wake: () => {},
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => {},
     available: async () => true,
@@ -145,7 +146,7 @@ function decoded(frames: readonly string[]): PageEvent[] {
 }
 
 describe('a provider Switchboard does not ship, with no built-in provider registered', () => {
-  it('drives New session, triage, a start, conversation, an approval and Stop through the routes, the snapshot worker and the page stream', async () => {
+  it('drives New session, triage, a start, conversation, a local file, the minute timer, an approval and Stop through the routes, the snapshot worker and the page stream', async () => {
     const folder = temp.home;
 
     writeSettings({
@@ -248,6 +249,13 @@ describe('a provider Switchboard does not ship, with no built-in provider regist
     expect(sent.status).toBe(200);
     await vi.waitFor(() => expect(script.sent).toEqual(['Thanks']));
     await vi.waitFor(() => expect(app.store.conversations.message((sent.body as { message: { id: string } }).message.id)).toMatchObject({ delivery: 'sent' }));
+
+    // A local file link in the conversation opens from the session's folder, with no folders of Acme's own.
+    writeFileSync(join(folder, 'notes.md'), '# Notes');
+    expect(await routeOf(app, LOCAL_FILE.path)({ path: join(folder, 'notes.md') }, { key: page, remote: false })).toMatchObject({ status: 200, body: { contents: '# Notes' } });
+
+    // The minute timer skips Acme, which has no timed work.
+    expect(() => app.services.minute.wake()).not.toThrow();
 
     // An interaction: Acme asks an approval through its own protocol; the page sees it with Acme's labels and answers it.
     script.requests.set('s1', { shape: 'request', id: 'r1', title: 'Acme asks to delete build/', kind: 'permission', questions: [], decisions: [{ id: 'yes', label: 'Delete' }, { id: 'no', label: 'Keep' }] });
