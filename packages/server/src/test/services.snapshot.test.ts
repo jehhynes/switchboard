@@ -28,7 +28,9 @@ import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, FakeSource, issue, deferred, setup } from './servicesFixtures.js';
+import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, FakeSource, issue, deferred, setup } from './servicesFixtures.js';
+
+useServicesHome();
 
 describe('Services', () => {
   it('builds the panel snapshot', async () => {

@@ -22,12 +22,14 @@ import { questionCardOpen } from '../../flow/flowRunner.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
-import { dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
+import { useTempDir, dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { busyWith } from '../../test/helpers.js';
 import { ServerRestart } from '../../lifecycle/restart.js';
 import { decodePageEvent, SETTINGS } from '@switchboard/protocol/events';
 import { sendVia } from './sessionRouteCalls.js';
 import { threadRecord } from '@switchboard/codex';
+
+useTempDir();
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
 

@@ -32,13 +32,16 @@ import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 export let dir: string;
 
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'server-conversation-'));
-});
+/** Gives each test of the calling file a new temporary folder in `dir`. A test file calls it, so a worker without isolation runs it per file. */
+export function useTempDir(): void {
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'server-conversation-'));
+  });
 
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
-});
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+}
 
 export const WINDOWS = 'C:/sb/windows';
 export const worktree = (path: string) => ({ id: 1, ticketId: 1, path, branch: null, linkedBy: 'report' as const });

@@ -2,7 +2,9 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { canonicalFolder } from '../folders.js';
-import { dir } from '../../conversation/test/conversationFixtures.js';
+import { useTempDir, dir } from '../../conversation/test/conversationFixtures.js';
+
+useTempDir();
 
 describe('canonicalFolder', () => {
   it('gives every spelling of a folder, by a link or in another case, its one real path, and none to a path that is no folder or is named like a workspace file', () => {

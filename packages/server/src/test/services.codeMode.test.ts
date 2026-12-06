@@ -28,12 +28,14 @@ import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { T0, home, claudeCopy, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './servicesFixtures.js';
+import { useServicesHome, T0, home, claudeCopy, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './servicesFixtures.js';
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { migrated } from './migrated.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+
+useServicesHome();
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   /** A read that cannot tell s1's state but finds it idle past the limit, which tries its deferred end again (PRD R95). */

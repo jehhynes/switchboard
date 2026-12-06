@@ -4,10 +4,12 @@ import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/cor
 import type { ControlName, RowControl } from '@switchboard/core/rowRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declaredMethods } from '../../routes/test/declared.js';
-import { WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
+import { useTempDir, WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
 import { RowCommands } from '../rowCommands.js';
 import type { RowTarget } from '../../read-model/rowTarget.js';
 import { migrated } from '../../test/migrated.js';
+
+useTempDir();
 
 describe("the web page's row commands in the window scope rule (architecture.md § Web page)", () => {
   const stores: Store[] = [];

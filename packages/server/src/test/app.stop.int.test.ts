@@ -3,8 +3,10 @@ import { Worker } from 'node:worker_threads';
 import { Store } from '@switchboard/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
-import { noCli, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, noCli, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
+
+useAppHome();
 
 afterEach(() => {
   vi.restoreAllMocks();

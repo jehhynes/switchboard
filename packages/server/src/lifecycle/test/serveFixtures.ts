@@ -24,22 +24,25 @@ export const running: Served[] = [];
 /** Servers a test started, closed after it. */
 export const servers: HttpServer[] = [];
 
-beforeEach(() => {
-  ({ home, remove } = tempHome());
-});
+/** Gives each test of the calling file a new home, and stops the servers it started. A test file calls it, so a worker without isolation runs it per file. */
+export function useServeHome(): void {
+  beforeEach(() => {
+    ({ home, remove } = tempHome());
+  });
 
-afterEach(async () => {
-  for (const served of running.splice(0)) {
-    await served.stop('test ended');
-  }
+  afterEach(async () => {
+    for (const served of running.splice(0)) {
+      await served.stop('test ended');
+    }
 
-  for (const httpServer of servers.splice(0)) {
-    httpServer.closeAllConnections();
-    await new Promise((done) => httpServer.close(done));
-  }
+    for (const httpServer of servers.splice(0)) {
+      httpServer.closeAllConnections();
+      await new Promise((done) => httpServer.close(done));
+    }
 
-  remove();
-});
+    remove();
+  });
+}
 
 /** An app with the web page, whose one page key is `key-1`. */
 export function pageApp(overrides: Partial<ServerApp> = {}): ServerApp {

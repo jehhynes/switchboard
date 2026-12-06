@@ -12,7 +12,7 @@ import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
-import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
+import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
 import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
@@ -20,6 +20,8 @@ import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+
+useTempDir();
 
 describe('standalone sessions on the page (architecture.md § Window scope)', () => {
   function setup(transcriptReadBytes?: number) {

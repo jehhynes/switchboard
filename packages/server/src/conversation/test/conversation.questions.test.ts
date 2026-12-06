@@ -21,10 +21,12 @@ import { questionCardOpen } from '../../flow/flowRunner.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
-import { stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
+import { useTempDir, stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { cardDismissVia, cardDraftVia, sendVia } from './sessionRouteCalls.js';
 import { threadRecord } from '@switchboard/codex';
 import type { CardDraft, QuestionsView } from '@switchboard/protocol';
+
+useTempDir();
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
   describe('question cards (PRD R103)', () => {

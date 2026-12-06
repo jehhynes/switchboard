@@ -26,7 +26,7 @@ import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
 import type { Services } from '../root.js';
-import { T0, home, playbook, writeMarker, PLAYBOOKS, config, ok, fail, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './servicesFixtures.js';
+import { useServicesHome, T0, home, playbook, writeMarker, PLAYBOOKS, config, ok, fail, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './servicesFixtures.js';
 import { SERVICE_PROVIDERS } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -34,6 +34,8 @@ import { WORK_ACTIONS } from './workActions.js';
 import { claudeService } from './claudeService.js';
 import { isHeld } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+
+useServicesHome();
 
 describe('focus (PRD R79)', () => {
   const ISSUE = 'https://github.com/o/r/issues/7';

@@ -16,8 +16,10 @@ import type { Contributions } from '../../contributions.js';
 import type { PageListGroup, ReadModel } from '../../read-model/readModel.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { SnapshotReply } from '../../read-model/snapshotWorker.js';
-import { closers, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
+import { useAppHome, closers, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { testRoot } from '../../test/roots.js';
+
+useAppHome();
 
 /** The launch Acme prepares for every session. */
 const ACME_LAUNCH = 'acme-launch-1';

@@ -18,7 +18,9 @@ import { runServer } from '../serve.js';
 import { readStopped } from '../supervise.js';
 import type { ServerApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
-import { home, running, serve, served, recordOnDisk } from './serveFixtures.js';
+import { useServeHome, home, running, serve, served, recordOnDisk } from './serveFixtures.js';
+
+useServeHome();
 
 describe('runServer restart onto a new build', () => {
   const app = (quiet: () => string | null): ServerApp => ({

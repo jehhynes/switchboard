@@ -29,12 +29,14 @@ import type { Contributions } from '../contributions.js';
 import { doneSince } from '../read-model/rows.js';
 import { questionIndex } from '../conversation/questions.js';
 import { migrated } from './migrated.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, testProviders, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './servicesFixtures.js';
+import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, testProviders, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './servicesFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+
+useServicesHome();
 
 describe('claim reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';

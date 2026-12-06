@@ -10,6 +10,7 @@ import type { Contributions } from '../contributions.js';
 import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
+import type { SystemNotifier } from '../alerts/systemAlerts.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -46,24 +47,31 @@ export const toggleSource = (app: ServerApp, body: Record<string, unknown>) => r
 
 export let temp: ReturnType<typeof tempHome>;
 export let closers: (() => void | Promise<void>)[] = [];
+/** The needs-you alerts the server showed as system notifications, through `notifier`; no test shows a real one. */
+export const systemAlerts: Array<{ alerts: unknown[]; sound: boolean }> = [];
+export const notifier: SystemNotifier = { notify: (alerts, sound) => systemAlerts.push({ alerts: [...alerts], sound }) };
 
-beforeEach(() => {
-  temp = tempHome();
-  // The server's database at the final schema, so starting the app runs no migrations.
-  mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
-  migrated.write(join(temp.home, '.switchboard', 'switchboard.db'));
-  // No test may start the real Codex. Outside Windows the default `codex` is found on PATH, also while a test's settings fail to load.
-  vi.stubEnv('PATH', (process.env['PATH'] ?? '').split(delimiter).filter((dir) => !['codex', 'codex.cmd', 'codex.exe'].some((name) => existsSync(join(dir, name)))).join(delimiter));
-});
+/** Gives each test of the calling file a new home with a migrated database, and runs its closers after it. A test file calls it, so a worker without isolation runs it per file. */
+export function useAppHome(): void {
+  beforeEach(() => {
+    systemAlerts.length = 0;
+    temp = tempHome();
+    // The server's database at the final schema, so starting the app runs no migrations.
+    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
+    migrated.write(join(temp.home, '.switchboard', 'switchboard.db'));
+    // No test may start the real Codex. Outside Windows the default `codex` is found on PATH, also while a test's settings fail to load.
+    vi.stubEnv('PATH', (process.env['PATH'] ?? '').split(delimiter).filter((dir) => !['codex', 'codex.cmd', 'codex.exe'].some((name) => existsSync(join(dir, name)))).join(delimiter));
+  });
 
-afterEach(async () => {
-  for (const close of closers.splice(0).reverse()) {
-    await close();
-  }
+  afterEach(async () => {
+    for (const close of closers.splice(0).reverse()) {
+      await close();
+    }
 
-  vi.unstubAllEnvs();
-  temp.remove();
-});
+    vi.unstubAllEnvs();
+    temp.remove();
+  });
+}
 
 /** Answers only the server's Node.js check. */
 export const noCli: Exec = async (file, args) => {
@@ -112,7 +120,7 @@ export function writeSettings(settings: unknown): void {
 
 export async function start(log: (line: string) => void = () => {}) {
   // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
-  const app = await createServerApp({ contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli } });
+  const app = await createServerApp({ notifier, contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli } });
   closers.push(() => app.close());
 
   return app;

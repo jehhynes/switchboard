@@ -8,10 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { ClaudeConversationAdapter } from '@switchboard/claude';
 import { busyWith, until } from './helpers.js';
-import { fakeProviders, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
-import { deferred, fakeRunner, issue } from './servicesFixtures.js';
+import { useAppHome, fakeProviders, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
+import { useServicesHome, deferred, fakeRunner, issue } from './servicesFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
+
+useAppHome();
+useServicesHome();
 
 /** A GitHub source whose poll and context read wait for the gates the test opens. */
 function gatedSource(poll: Promise<void>, context: Promise<void>): Source {

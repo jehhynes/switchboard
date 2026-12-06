@@ -6,7 +6,7 @@ import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
@@ -17,7 +17,7 @@ import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
-import { routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
+import { useAppHome, notifier, systemAlerts, routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SELECT } from '@switchboard/core/selectionRoutes';
 import { NOTICE_DISMISS, PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
@@ -25,14 +25,7 @@ import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRout
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
-/** The needs-you alerts the server shows as system notifications; no test shows a real one. */
-const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
-
-vi.mock('../alerts/systemAlerts.js', () => ({ systemNotifier: () => ({ notify: (alerts: unknown[], sound: boolean) => systemAlerts.push({ alerts: [...alerts], sound }) }) }));
-
-beforeEach(() => {
-  systemAlerts.length = 0;
-});
+useAppHome();
 
 describe('createServerApp', () => {
   it('shows each needs-you message on one surface: the installed page used last, else a system notification, sounding there (PRD R65)', async () => {
@@ -194,7 +187,7 @@ describe('createServerApp', () => {
     mkdirSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc'), { recursive: true });
     writeFileSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc', 'holder.js'), '');
     writeFileSync(join(temp.home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
-    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
+    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
     const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());
@@ -249,7 +242,7 @@ describe('createServerApp', () => {
     mkdirSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc'), { recursive: true });
     writeFileSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc', 'holder.js'), '');
     writeFileSync(join(temp.home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
-    const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
+    const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
     const page = { pageKey: 'page-1' };
 

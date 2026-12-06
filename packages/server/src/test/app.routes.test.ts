@@ -19,7 +19,9 @@ import * as serverLogRoute from '../log/serverLogRoute.js';
 import * as controlRoutes from '../routes/controlRoutes.js';
 import { listenHttp } from '../routes/http.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
-import { start, writeSettings } from './appFixtures.js';
+import { useAppHome, start, writeSettings } from './appFixtures.js';
+
+useAppHome();
 
 /** Every route the declaration modules declare, by path: each exported route, and the report and claim routes the report tools declare. */
 function declaredRoutes(): Map<string, { path: string }> {

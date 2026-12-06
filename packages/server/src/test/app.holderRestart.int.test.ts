@@ -9,12 +9,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PAGE_FOCUS } from '@switchboard/core/selectionRoutes';
-import { closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { testRoot } from './roots.js';
-import { fakeRunner } from './servicesFixtures.js';
+import { useServicesHome, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
+
+useAppHome();
+useServicesHome();
 
 const CHANGED = 'The held sessions changed since you were asked. Press Restart and resume again to see them.';
 

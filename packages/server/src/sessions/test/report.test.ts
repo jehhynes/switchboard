@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { parseReport } from '../../routes/controlRoutes.js';
 import { historyView } from '../../read-model/history.js';
 import { reportBody } from '../report.js';
-import { T0, issue, setup } from '../../test/servicesFixtures.js';
+import { useServicesHome, T0, issue, setup } from '../../test/servicesFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
+
+useServicesHome();
 
 /** A report no built-in code knows: its descriptor alone parses it, offers it, checks it, applies it and words it in History. */
 const ACME: ReportTool = {

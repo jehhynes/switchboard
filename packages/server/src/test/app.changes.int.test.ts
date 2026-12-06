@@ -6,9 +6,11 @@ import type { CodeHost, StackPull } from '@switchboard/core';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { createServerApp } from '../root.js';
 import { isolateGit, makeRepo, removeRepos } from '../changes/test/gitFixture.js';
-import { closers, noCli, routeOf, runningSession, start, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, noCli, routeOf, runningSession, start, temp, writeSettings } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
+
+useAppHome();
 
 beforeAll(() => isolateGit());
 afterAll(() => removeRepos());

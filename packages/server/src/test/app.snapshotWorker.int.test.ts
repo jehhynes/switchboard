@@ -10,12 +10,14 @@ import { readModel } from '../read-model/readModel.js';
 import { buildSnapshot } from '../read-model/snapshot.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import type { SnapshotReply, SnapshotRequest } from '../read-model/snapshotWorker.js';
-import { closers, noCli, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, noCli, temp, writeSettings } from './appFixtures.js';
 import { until } from './helpers.js';
 import { testRoot } from './roots.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
+
+useAppHome();
 
 afterEach(() => {
   vi.restoreAllMocks();

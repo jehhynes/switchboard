@@ -53,17 +53,20 @@ export let home: string;
 /** The services `setup` built, whose providers' timers and watches run from then until they are closed. */
 const built: Services[] = [];
 
-beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'switchboard-services-'));
-});
+/** Gives each test of the calling file a new home, and closes the services it built. A test file calls it, so a worker without isolation runs it per file. */
+export function useServicesHome(): void {
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 'switchboard-services-'));
+  });
 
-afterEach(() => {
-  for (const services of built.splice(0)) {
-    services.close();
-  }
+  afterEach(() => {
+    for (const services of built.splice(0)) {
+      services.close();
+    }
 
-  rmSync(home, { recursive: true, force: true });
-});
+    rmSync(home, { recursive: true, force: true });
+  });
+}
 
 /** Stores work item 1 of a ticket and its ended session `sessionId`, which a test's conversation rows belong to by foreign key. */
 export function sessionOwner(store: Store, sessionId = 's1'): void {

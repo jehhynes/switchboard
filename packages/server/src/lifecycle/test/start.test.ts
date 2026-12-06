@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serverLogPath, switchboardFolderOf } from '@switchboard/core';
 import { closeSync, fstatSync, openSync, renameSync, statSync, type StatOptions } from 'node:fs';
-import { logWriter } from '../start.js';
 
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>();
   return { ...fs, fstatSync: vi.fn(fs.fstatSync), statSync: vi.fn(fs.statSync) };
 });
+// Imported again, so it reads file stats through the mock even when an earlier test file of a worker without isolation loaded it.
+vi.resetModules();
+const { logWriter } = await import('../start.js');
 
 let home: string;
 afterEach(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }));

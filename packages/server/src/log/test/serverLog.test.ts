@@ -2,12 +2,14 @@ import { mkdtemp, writeFile, appendFile, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readLog, readTail, SERVER_LOG_MAX_BYTES } from '../serverLog.js';
 
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();
   return { ...fs, open: vi.fn(fs.open) };
 });
+// Imported again, so it opens files through the mock even when an earlier test file of a worker without isolation loaded it.
+vi.resetModules();
+const { readLog, readTail, SERVER_LOG_MAX_BYTES } = await import('../serverLog.js');
 let switchboardFolder: string;
 beforeEach(async () => { switchboardFolder = await mkdtemp(join(tmpdir(), 'parity-server-log-')); });
 afterEach(async () => { await rm(switchboardFolder, { recursive: true, force: true, maxRetries: 5 }); });

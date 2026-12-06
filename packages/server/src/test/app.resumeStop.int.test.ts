@@ -12,10 +12,13 @@ import type { SessionEntry } from '@switchboard/holder';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
-import { deferred, fakeRunner } from './servicesFixtures.js';
+import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
+
+useAppHome();
+useServicesHome();
 
 /** Claude's process of `session` in the holder, exited or live. */
 function held(session: string, exited: boolean): SessionEntry {

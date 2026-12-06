@@ -27,7 +27,9 @@ import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { T0, home, config, ok, fail, issue, FakeCodex, setup } from './servicesFixtures.js';
+import { useServicesHome, T0, home, config, ok, fail, issue, FakeCodex, setup } from './servicesFixtures.js';
+
+useServicesHome();
 
 describe('Services', () => {
   it('stops a session and reports a failed stop', async () => {

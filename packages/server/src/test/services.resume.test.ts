@@ -28,11 +28,13 @@ import { WORK_ACTIONS } from './workActions.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
 import { composeServices } from '../root.js';
-import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner, resume as resumeOf } from './servicesFixtures.js';
+import { useServicesHome, T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner, resume as resumeOf } from './servicesFixtures.js';
 import { busyWith, until } from './helpers.js';
 import { Paused } from '../activity.js';
 import { heldRecord } from '@switchboard/claude';
 import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
+
+useServicesHome();
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   describe('resume (PRD R95)', () => {

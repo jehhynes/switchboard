@@ -10,8 +10,10 @@ import type { StackView } from '../../changes/stack.js';
 import { isolateGit, makeRepo } from '../../changes/test/gitFixture.js';
 import { readModel } from '../../read-model/readModel.js';
 import { declared } from '../../routes/test/declared.js';
-import { config, setup, T0 } from '../../test/servicesFixtures.js';
+import { useServicesHome, config, setup, T0 } from '../../test/servicesFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
+
+useServicesHome();
 
 beforeAll(() => isolateGit());
 

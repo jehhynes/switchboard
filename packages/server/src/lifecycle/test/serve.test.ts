@@ -19,8 +19,10 @@ import { handleExtensionRoute } from '../../routes/extension.js';
 import { readStopped } from '../supervise.js';
 import type { ServerApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
-import { home, running, pageApp, openPageStream, serve, served, writeStale, recordOnDisk } from './serveFixtures.js';
+import { useServeHome, home, running, pageApp, openPageStream, serve, served, writeStale, recordOnDisk } from './serveFixtures.js';
 import { migrated } from '../../test/migrated.js';
+
+useServeHome();
 
 describe('runServer', () => {
   it('writes a record that findServer accepts', async () => {
