@@ -1,10 +1,11 @@
 import type { LogLevel } from '@switchboard/core';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import type { Server } from 'node:net';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { answers, lockAddress, switchboardFolderOf } from '@switchboard/core';
+import { lockAddress as folderLockAddress } from './processLock.js';
 
 /** How often the supervisor checks the server lock. */
 export const SUPERVISE_CHECK_MS = 2_000;
@@ -52,15 +53,15 @@ export function clearStopped(home: string): void {
 }
 
 /**
- * The supervisor's own lock: a named pipe beside the server's on Windows, and an abstract socket on Linux, which has no file to outlive a crashed
- * supervisor, so no start ever has to remove one another holds.
+ * The supervisor's own lock: a named pipe beside the server's on Windows, and on Linux an abstract socket named from the home folder's real path
+ * (`lockAddress` of processLock.ts), which has no file to outlive a crashed supervisor, so no start ever has to remove one another holds.
  */
 export function supervisorAddress(home: string, platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
     return `${lockAddress(home, 'win32')}-supervisor`;
   }
 
-  return `\0switchboard-supervisor-${createHash('sha256').update(posix.resolve(home)).digest('hex').slice(0, 16)}`;
+  return folderLockAddress(home, 'supervisor', platform);
 }
 
 const STOP_LINE = 'stop';

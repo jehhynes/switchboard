@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, win32 } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -34,6 +34,19 @@ describe('takeLock', () => {
 
     expect(again).not.toBeNull();
     await again!.release();
+  });
+
+  it('names one Linux lock for a folder whatever path reaches it, and another for another folder', () => {
+    const dir = temp();
+    const real = join(dir, 'real');
+    const link = join(dir, 'link');
+    mkdirSync(real);
+    mkdirSync(join(dir, 'other'));
+    symlinkSync(real, link, 'junction');
+
+    expect(lockAddress(link, 'release-install', 'linux')).toBe(lockAddress(real, 'release-install', 'linux'));
+    expect(lockAddress(join(link, '.'), 'release-install', 'linux')).toBe(lockAddress(real, 'release-install', 'linux'));
+    expect(lockAddress(join(dir, 'other'), 'release-install', 'linux')).not.toBe(lockAddress(real, 'release-install', 'linux'));
   });
 
   it('keeps the named pipe older builds lock on Windows', () => {

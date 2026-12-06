@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createConnection } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearStopped, holdSupervisorLock, ServerSupervisor, readStopped, restartDelay, SUPERVISE_GRACE_MS, SUPERVISE_STABLE_MS, stopSupervisor, stoppedPath, supervisorAddress, supervisorTokenPath, writeStopped } from '../supervise.js';
@@ -161,10 +162,13 @@ describe('stop record and supervisor lock', () => {
     expect(await stopSupervisor(home)).toBe(false);
   });
 
-  it('names a pipe beside the server lock on Windows and an abstract socket, which no file outlives, on Linux, one per Switchboard folder', () => {
+  it('names a pipe beside the server lock on Windows and an abstract socket, which no file outlives, on Linux, one per Switchboard folder whatever path reaches it', () => {
     expect(supervisorAddress('C:\\Users\\me', 'win32')).toMatch(/^\\\\\.\\pipe\\switchboard-[0-9a-f]{16}-supervisor$/);
     expect(supervisorAddress('/home/me', 'linux')).toMatch(/^\0switchboard-supervisor-[0-9a-f]{16}$/);
     expect(supervisorAddress('/home/other', 'linux')).not.toBe(supervisorAddress('/home/me', 'linux'));
+    const link = join(home, 'linked-home');
+    symlinkSync(home, link, 'junction');
+    expect(supervisorAddress(link, 'linux')).toBe(supervisorAddress(home, 'linux'));
   });
 
   it('leaves one supervisor holding the lock when several start at once', async () => {

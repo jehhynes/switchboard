@@ -1,15 +1,16 @@
 import { createHash } from 'node:crypto';
-import { closeSync, constants, openSync } from 'node:fs';
+import { closeSync, constants, openSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { Server } from 'node:net';
-import { join, resolve, win32 } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 
 /** macOS's open(2) flag for an exclusive flock(2) lock, which Node's fs.constants lacks. */
 const O_EXLOCK = 0x20;
 
 /**
  * The address of a lock of a folder, which the system releases when its process ends, so a killed process leaves no lock: a named pipe on
- * Windows, an abstract socket on Linux, and elsewhere a file in the folder that the lock holds open with an exclusive flock.
+ * Windows, an abstract socket on Linux, and elsewhere a file in the folder that the lock holds open with an exclusive flock. An abstract
+ * socket is a name, not a file, so on Linux it is named from the folder's real path: every path that reaches the folder names one lock.
  */
 export function lockAddress(dir: string, name: string, platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
@@ -17,10 +18,19 @@ export function lockAddress(dir: string, name: string, platform: NodeJS.Platform
   }
 
   if (platform === 'linux') {
-    return `\0switchboard-${name}-${createHash('sha256').update(resolve(dir)).digest('hex').slice(0, 16)}`;
+    return `\0switchboard-${name}-${createHash('sha256').update(realFolder(dir)).digest('hex').slice(0, 16)}`;
   }
 
   return join(resolve(dir), `${name}.lock`);
+}
+
+/** The real path of a folder, or its resolved path while it does not exist. */
+function realFolder(dir: string): string {
+  try {
+    return realpathSync.native(dir);
+  } catch {
+    return posix.resolve(dir);
+  }
 }
 
 /** A lock `takeLock` answered. */
