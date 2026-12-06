@@ -464,6 +464,8 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     activity,
     changed,
     changedNow: changed,
+    // The fixtures' folders are only names, as their git is faked.
+    isFolder: () => true,
     ...extra,
   };
   const services = composeServices(parts);

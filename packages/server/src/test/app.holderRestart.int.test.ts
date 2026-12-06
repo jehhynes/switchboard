@@ -20,11 +20,11 @@ const CHANGED = 'The held sessions changed since you were asked. Press Restart a
 
 describe('Restart and resume, through the page with the snapshot worker (architecture.md § Restarting the holder)', () => {
   it('refuses a confirmation that leaves out a turn started after the last worker build, and accepts the one that names it', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: temp.home } } });
 
     const runner = fakeRunner({ observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) }) });
     const entries: SessionEntry[] = [
-      { session: 's1', label: 'l', pid: 900, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 's1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false },
+      { session: 's1', label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 's1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false },
     ];
     // A holder of an older protocol, so the bell asks to restart it.
     const connection = { welcome: { protocol: 1, build: 'b', pid: 4243 }, compatible: false, list: async () => entries, kill: async () => 0, onClose: () => {}, close: () => {} } as unknown as HolderConnection;
@@ -50,7 +50,7 @@ describe('Restart and resume, through the page with the snapshot worker (archite
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     closers.push(() => store.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: temp.home, start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1' });
     app.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
@@ -87,7 +87,7 @@ describe('Restart and resume, through the page with the snapshot worker (archite
 
 describe('Restart and resume, through the page (architecture.md § Restarting the holder)', () => {
   it("sends the page a build's one-time notice before its needs-you alert", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: temp.home } } });
 
     // A holder of an older protocol, which the restart replaces once the test lets it.
     const connection = { welcome: { protocol: 1, build: 'b', pid: 4243 }, compatible: false, list: async () => [], kill: async () => 0, onClose: () => {}, close: () => {} } as unknown as HolderConnection;
@@ -116,7 +116,7 @@ describe('Restart and resume, through the page (architecture.md § Restarting th
     expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: page, focused: true, notify: true })).toEqual({ status: 200, body: { focused: true } });
 
     // A work item built once, and the holder restarting.
-    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: temp.home, start: false });
     await app.services.held.list();
     expect(app.services.held.restart()).toBeNull();
     await vi.waitFor(() => expect(app.services.snapshotInputs().holder?.restart?.state).toBe('running'));

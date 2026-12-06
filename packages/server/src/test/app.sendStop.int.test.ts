@@ -20,12 +20,12 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 
 /** Claude's live process of `session` in the holder. */
 function held(session: string): SessionEntry {
-  return { session, label: 'l', pid: 900, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: 's1-native', role: 'agent' }, starting: false };
+  return { session, label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: 's1-native', role: 'agent' }, starting: false };
 }
 
 describe('Stop while a message is being sent, through the page with the snapshot worker (target-architecture.md § 8.3)', () => {
   it('ends the session at once while the holder has not answered the paste, and writes nothing more of the message', async () => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
 
     const launches: Array<string | null | undefined> = [];
     const runner: SessionRunner & { stops: string[] } = fakeRunner();
@@ -75,7 +75,7 @@ describe('Stop while a message is being sent, through the page with the snapshot
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     closers.push(() => store.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', nativeSessionId: 's1-native' });
 

@@ -19,12 +19,12 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 
 /** Claude's process of `session` in the holder, exited or live. */
 function held(session: string, exited: boolean): SessionEntry {
-  return { session, label: 'l', pid: 900, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false };
+  return { session, label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? 0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false };
 }
 
 describe('Stop while a resume runs, through the page with the snapshot worker (target-architecture.md § 8.3)', () => {
   it("offers Stop on the page's row as soon as a resume begins, accepts it before any worker build lands, and withdraws it once Stop ends the resume", async () => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
 
     const spawn = deferred();
     const spawning = deferred();
@@ -69,7 +69,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker (t
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     closers.push(() => store.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true });
 
@@ -99,7 +99,7 @@ type Phase = 'an end in progress' | 'the holder list' | 'the leftovers check';
 
 describe('Stop while a resume checks the session before its spawn, through the page with the snapshot worker (architecture.md § Resume serialization)', () => {
   it.each<Phase>(['an end in progress', 'the holder list', 'the leftovers check'])('offers and accepts Stop while the resume waits on %s, ends the resume and spawns nothing', async (phase) => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
 
     const tree = [{ pid: 77, created: '2026-12-06T00:00:00.000Z' }];
     const hold = deferred();
@@ -168,7 +168,7 @@ describe('Stop while a resume checks the session before its spawn, through the p
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     closers.push(() => store.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true, lastTree: tree });
 

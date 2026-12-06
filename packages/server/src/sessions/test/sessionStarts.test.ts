@@ -1,15 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { registry } from '@switchboard/core';
 import type { FlowEvent, ProviderKind, Reconciled, Session, StartAction, StartResult, StopFailure } from '@switchboard/core';
 import { SessionLanes } from '../lanes.js';
-import { SessionStarts } from '../sessionStarts.js';
+import { SessionStarts, isFolder } from '../sessionStarts.js';
 
 const session = (id: string, patch: Partial<Session> = {}): Session => ({ id, workItemId: 1, provider: 'acme', state: 'starting', shortId: null, ...patch }) as Session;
 const action = (patch: Partial<StartAction> = {}): StartAction =>
-  ({ type: 'start-session', sessionId: 's1', workItemId: 1, kind: 'task', provider: 'acme', cwd: 'D:/scratch', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, ...patch }) as StartAction;
+  ({ type: 'start-session', sessionId: 's1', workItemId: 1, kind: 'task', provider: 'acme', cwd: tmpdir(), prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, ...patch }) as StartAction;
 
 /** A provider whose start, reconcile and legacy ends a test sets; its stop records each target and settles it. */
 function provider(patch: Partial<ProviderKind> = {}) {
@@ -29,10 +29,12 @@ function provider(patch: Partial<ProviderKind> = {}) {
 }
 
 /** SessionStarts over stored sessions and the providers given, recording what it sends, logs and writes. */
-function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>, lanes = new SessionLanes()) {
+function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>, lanes = new SessionLanes(), folder: (path: string) => boolean = isFolder) {
   const sessions = new Map(stored.map((one) => [one.id, one]));
   const sent: FlowEvent[] = [];
   const logs: string[] = [];
+  /** The lines logged as errors. */
+  const errorLines: string[] = [];
   const errors: Array<[number, unknown]> = [];
   const state = { stopped: false };
   const registered = registry<ProviderKind>();
@@ -47,10 +49,14 @@ function starts(stored: Session[], providers: Record<string, ReturnType<typeof p
     send: (event) => void sent.push(event),
     stopped: () => state.stopped,
     changed: () => {},
-    log: (line) => void logs.push(line),
+    log: (line, level) => {
+      logs.push(line);
+      if (level === 'error') errorLines.push(line);
+    },
+    isFolder: folder,
   });
 
-  return { subject, sessions, sent, logs, errors, state, lanes };
+  return { subject, sessions, sent, logs, errorLines, errors, state, lanes };
 }
 
 describe('SessionStarts.start (PRD R22, R41, R120)', () => {
@@ -68,7 +74,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     const root = mkdtempSync(join(tmpdir(), 'switchboard-starts-'));
     const throwing = provider({ start: vi.fn(() => Promise.reject(new Error('The holder record is unreadable.'))) });
     const refusing = provider({ start: vi.fn(async () => ({ error: 'No such model.' })) });
-    const { subject, sent, logs } = starts([session('s1'), session('s2', { provider: 'refusing' })], { acme: throwing.kind, refusing: refusing.kind });
+    const { subject, sent, logs, errorLines } = starts([session('s1'), session('s2', { provider: 'refusing' })], { acme: throwing.kind, refusing: refusing.kind });
 
     try {
       await subject.start(action({ cwd: root, clone: 'acme/widgets' }));
@@ -93,7 +99,42 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
       'session s1 did not start: The session could not start: The holder record is unreadable.',
       'session s2 did not start: No such model.',
     ]);
+    expect(errorLines).toEqual(logs);
     expect(throwing.kind.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails a start in a folder that no longer exists, naming it, before the provider makes anything under it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'switchboard-starts-'));
+    const gone = join(root, 'deleted');
+    const acme = provider();
+    const { subject, sent, logs, errorLines } = starts([session('s1'), session('s2', { state: 'ended' })], { acme: acme.kind });
+
+    try {
+      // A session a stop ended first is not failed again for its folder.
+      await subject.start(action({ sessionId: 's2', cwd: gone }));
+      logs.length = 0;
+      await subject.start(action({ cwd: gone }));
+      expect(existsSync(gone)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+
+    expect(acme.kind.start).not.toHaveBeenCalled();
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: `The folder ${gone} does not exist.` }]);
+    expect(logs).toEqual([`session s1 did not start: The folder ${gone} does not exist.`]);
+    expect(errorLines).toEqual(logs);
+  });
+
+  it('fails a start whose folder cannot be read, with the reason the file system gave', async () => {
+    const acme = provider();
+    const { subject, sent } = starts([session('s1')], { acme: acme.kind }, new SessionLanes(), () => {
+      throw new Error('ENAMETOOLONG: name too long');
+    });
+
+    await subject.start(action({ cwd: 'D:/long' }));
+
+    expect(acme.kind.start).not.toHaveBeenCalled();
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: 'The folder D:/long could not be read: ENAMETOOLONG: name too long' }]);
   });
 
   it('starts nothing for a session Delete removed first, and ends one Delete removed during its start by the target read before it', async () => {
@@ -219,12 +260,13 @@ describe('SessionStarts at the server start (PRD R43, R93, R107)', () => {
     const stored = [session('s1', { state: 'running' }), session('s2'), session('s3', { provider: 'other' })];
     const acme = provider();
     const other = provider({ reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'The server stopped while the session was starting.' }))) });
-    const { subject, sent, logs } = starts(stored, { acme: acme.kind, other: other.kind });
+    const { subject, sent, logs, errorLines } = starts(stored, { acme: acme.kind, other: other.kind });
 
     await subject.startup();
 
     expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's3', message: 'The server stopped while the session was starting.' }]);
     expect(logs).toEqual(['session s3 did not start: The server stopped while the session was starting.']);
+    expect(errorLines).toEqual(logs);
     expect(acme.kind.reconcile).toHaveBeenCalledWith([stored[1]]);
     expect(other.kind.reconcile).toHaveBeenCalledWith([stored[2]]);
   });

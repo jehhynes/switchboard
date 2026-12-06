@@ -279,6 +279,22 @@ describe('loadConfig', () => {
 });
 
 describe('createServerApp', () => {
+  it("fails a start whose folder was deleted, naming the folder on the work item and in server.log, and does not make the folder again", async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const gone = join(temp.home, 'deleted');
+    const lines: string[] = [];
+    const app = await start((line) => lines.push(line));
+
+    app.services.flow.send({ type: 'adhoc', prompt: 'Fix it', repoRoot: gone, start: true });
+    await app.activity.settled();
+
+    const item = app.services.snapshot().workItems[0]!;
+
+    expect(item).toMatchObject({ status: 'failed', error: `The folder ${gone} does not exist.` });
+    expect(lines).toContain(`session ${item.sessions[0]!.id} (work item ${item.id}) did not start: The folder ${gone} does not exist.`);
+    expect(existsSync(gone)).toBe(false);
+  });
+
   it.each([
     { label: 'without a marker', contents: null },
     { label: 'with an old marker', contents: '{"cleanSince":"2026-11-30T12:00:00Z"}' },

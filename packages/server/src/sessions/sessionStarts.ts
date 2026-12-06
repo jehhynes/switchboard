@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartAction, StartResult, StopFailure, StopTarget, WorkQueries } from '@switchboard/core';
 import type { SessionOperation } from '@switchboard/conversation';
@@ -16,6 +16,13 @@ export interface SessionStartsDeps {
   stopped(): boolean;
   changed(): void;
   log(line: string, level?: LogLevel): void;
+  /** Whether a session's folder exists (`isFolder`). */
+  isFolder(path: string): boolean;
+}
+
+/** Whether `path` is a folder. */
+export function isFolder(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 }
 
 /**
@@ -133,6 +140,13 @@ export class SessionStarts {
       return;
     }
 
+    const missing = this.#missingFolder(action.cwd);
+
+    // Checked before any provider makes a folder under it, such as the work item's artifacts folder, which would make the session's folder again.
+    if (missing !== null) {
+      return this.#failed(action.sessionId, missing);
+    }
+
     // Read while the row exists, since Delete during the start removes it (PRD R120).
     const target = provider.stopTarget(session);
     // A start that may have run resolves `pending` (ProviderKind.start), so a throw fails the start.
@@ -181,6 +195,15 @@ export class SessionStarts {
       ...(result.startPrompt === undefined ? {} : { startPrompt: result.startPrompt }),
       ...(result.launchId === undefined ? {} : { launchId: result.launchId }),
     });
+  }
+
+  /** Why a start cannot run in `cwd`: it is no folder, or reading it failed; null when it is a folder. */
+  #missingFolder(cwd: string): string | null {
+    try {
+      return this.deps.isFolder(cwd) ? null : `The folder ${cwd} does not exist.`;
+    } catch (error) {
+      return `The folder ${cwd} could not be read: ${error instanceof Error ? error.message : String(error)}`;
+    }
   }
 
   /** Fails a start and logs why, as an error, since its work item fails and needs the operator. */

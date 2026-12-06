@@ -69,7 +69,7 @@ import type { Providers } from './sessions/providerPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
 import { Roster } from './sessions/roster.js';
-import { SessionStarts } from './sessions/sessionStarts.js';
+import { SessionStarts, isFolder } from './sessions/sessionStarts.js';
 import { followsTurns, providerRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
 import { ConfigService } from './settings/configService.js';
 import { settingsRoutes } from './settings/settingsRoutes.js';
@@ -116,6 +116,8 @@ export interface ServiceParts {
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
   /** The server's running operations, which the restart onto a new build waits for. */
   activity: Activity;
+  /** Whether a session's folder exists; tests whose folders are only names replace it. */
+  isFolder?(path: string): boolean;
   /** Shorter deadlines for the operations in a session's lane, for tests. */
   deadlines?: Partial<Record<OperationKind, number>>;
   /** Asks for a new build of the views after a change. */
@@ -218,7 +220,7 @@ export function composeServices(parts: ServiceParts): Services {
   });
   const minute = new MinuteTimer({ send, providers, limits: { run: () => limits.run() }, track });
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, log });
-  const starts = new SessionStarts({ providers, sessions: store.sessions, work: store.work, lanes, send, stopped, changed, log });
+  const starts = new SessionStarts({ providers, sessions: store.sessions, work: store.work, lanes, send, stopped, changed, log, isFolder: parts.isFolder ?? isFolder });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, providers, sources, starts, git: parts.git, nodePath, switchboardFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, log });
   const roster = new Roster({ sessions: store.sessions, work: store.work, providers, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({

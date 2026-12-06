@@ -179,7 +179,7 @@ describe('stopping the server', () => {
   });
 
   it('waits for a running session start and records the started session', async () => {
-    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
     const started = deferred();
     const runner = fakeRunner({
       start: async (action) => {
@@ -189,7 +189,7 @@ describe('stopping the server', () => {
     });
     const app = await createServerApp({ contributions: { providers: fakeProviders(runner), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Build it', repoRoot: temp.home, start: true });
     await until(() => (busyWith(app.activity).includes('a session is starting') ? true : null));
 
     const stop = closing(app);
