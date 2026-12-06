@@ -167,7 +167,7 @@ Each transition returns at most one typed fact per event, which its write record
 
 - One SQLite database. Query modules per area — work, sessions, conversation, access, page state — with explicit row codecs and prepared statements, in place of one `Store` class with a generic patch API and conversion chosen by column name ([store.ts:664](../packages/core/src/db/store.ts#L664)).
 - A fresh schema. Rows a work item owns exclusively — its triages, sessions and their provider records, comments, conversation and page state — cascade when it is deleted. Delete (R120) and the unstarted-item removal (R10) stay transitions for everything else: they keep the ticket's links, worktree and its record of the deletion, remove only the item's own History, end handled-assignment registrations and clear an orphaned snooze. Before a session row goes, the transition asks its provider for an opaque stop target and puts it in the stop effect, so a session mid-start is still ended. Constraints enforce the cheap invariants: one open work item per ticket, valid statuses.
-- An importer, separate from the runtime, converts an existing database once. Legacy shapes are read there and nowhere else.
+- No importer and no migration history: one database exists, already at the last migrated schema, which equals the fresh schema. The server accepts a database at that schema and refuses any other version, and the migration chain leaves the code. A later schema change adds its own migration from the fresh schema.
 - The operations table makes retries safe across reconnects and server restarts: New session, sends and row commands look up their operation ID before acting, replacing several 100-entry in-memory maps keyed by a page key that changes on reconnect ([conversation.ts:2042](../packages/server/src/conversation/conversation.ts#L2042)).
 
 ## 5. Settings, playbooks, reports, triage
@@ -685,7 +685,7 @@ Where a requirement, not the code, causes the complexity, simplifying means chan
 This is the order a bottom-up build would take. The migration takes small steps in its own order instead.
 
 1. `shared`: results, schemas, registry, route and event declarations, the link kind interface, descriptors, reply grammar.
-2. `domain` with its transition modules and scheduler; the store's schema and query modules; the importer.
+2. `domain` with its transition modules and scheduler; the store's schema and query modules.
 3. Server: lifecycle and activity, transport and access, settings, the read model, the CLI.
 4. Holder; session service; conversation service.
 5. Modules: GitHub, Zoho, Claude, Codex.
