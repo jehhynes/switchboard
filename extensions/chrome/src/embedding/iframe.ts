@@ -238,7 +238,7 @@ export class IframeRules {
         if (current?.origin !== origin || current.hosted !== tab.hosted) return refuse('The Switchboard tab navigated away.');
         const leases = await this.deps.leases();
         if (type === 'iframe-launch' || type === 'iframe-check') return { ok: true as const };
-        if (!tab.hosted) { await this.#remove(id!); return { ok: true as const }; }
+        if (!tab.hosted) return refuse("Website tabs show only in the extension's host page.");
         const urls = (message as { urls?: unknown }).urls;
         if (!Array.isArray(urls) || !urls.every((url) => frameUrl(url, origin))) return { error: 'Invalid website tabs.' };
         const hosts = [...new Set((urls as string[]).map((url) => new URL(url).host))];

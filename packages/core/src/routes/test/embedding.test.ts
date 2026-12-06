@@ -70,7 +70,6 @@ describe('embedding host messages', () => {
   it('reads each message the host sends', () => {
     expect(hostMessage({ type: 'switchboard-iframe-resume' }, server)).toEqual({ type: 'switchboard-iframe-resume' });
     expect(hostMessage({ type: 'switchboard-iframe-focus', focused: false }, server)).toEqual({ type: 'switchboard-iframe-focus', focused: false });
-    expect(hostMessage({ type: 'switchboard-iframe-select', workItemId: 3, url: null }, server)).toEqual({ type: 'switchboard-iframe-select', workItemId: 3, url: null });
     expect(hostMessage({ type: 'switchboard-iframe-select', workItemId: 3, url: 'https://github.com/o/r/pull/9' }, server)).toEqual({ type: 'switchboard-iframe-select', workItemId: 3, url: 'https://github.com/o/r/pull/9' });
   });
   it('refuses a malformed message, and a selected link a frame may not load', () => {
@@ -80,9 +79,10 @@ describe('embedding host messages', () => {
       { type: 'switchboard-iframe' },
       { type: 'switchboard-iframe-focus' },
       { type: 'switchboard-iframe-focus', focused: 'yes' },
-      { type: 'switchboard-iframe-select', workItemId: 0, url: null },
-      { type: 'switchboard-iframe-select', workItemId: 1.5, url: null },
+      { type: 'switchboard-iframe-select', workItemId: 0, url: 'https://github.com/o/r/pull/9' },
+      { type: 'switchboard-iframe-select', workItemId: 1.5, url: 'https://github.com/o/r/pull/9' },
       { type: 'switchboard-iframe-select', workItemId: 1 },
+      { type: 'switchboard-iframe-select', workItemId: 1, url: null },
       { type: 'switchboard-iframe-select', workItemId: 1, url: 'javascript:alert(1)' },
       { type: 'switchboard-iframe-select', workItemId: 1, url: 'http://127.0.0.1:4000/page/' },
     ])

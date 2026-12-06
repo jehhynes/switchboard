@@ -9,7 +9,7 @@ describe('the slices that wait for a work item to show', () => {
 
     expect(host.waiting()).toBeNull();
 
-    host.wait(1, null);
+    host.wait(1, 'https://example.com/acme/app/issues/9');
     host.wait(2, 'https://example.com/acme/app/issues/1');
 
     expect(host.waiting()).toEqual({ workItemId: 2, url: 'https://example.com/acme/app/issues/1' });

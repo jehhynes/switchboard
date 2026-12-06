@@ -51,12 +51,12 @@ function rig(remote: string | null = 'https://pc.tail.ts.net', check?: (origin: 
   return { state, rules, enable: (from = sender) => rules.external({ type: 'iframe-enable', urls: ['https://github.com/o/r'] }, from) };
 }
 describe('iframe header exceptions', () => {
-  it('probes an ordinary page without installing or keeping a header exception', async () => {
+  it('probes an ordinary page without installing or keeping a header exception, and refuses its enable', async () => {
     const r = rig();
     r.state.url = sender.url;
     const ordinary = { ...sender, frameId: 0 };
     expect(await r.rules.external({ type: 'iframe-check' }, ordinary)).toEqual({ ok: true });
-    expect(await r.enable(ordinary)).toEqual({ ok: true });
+    expect(await r.enable(ordinary)).toEqual({ error: "Website tabs show only in the extension's host page." });
     expect(r.state.rules).toEqual([]);
     expect(r.state.leases).toEqual({});
   });

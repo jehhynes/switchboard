@@ -14,17 +14,16 @@ export interface IframeLaunchDeps {
 export class IframeLauncher {
   #queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly deps: IframeLaunchDeps) {}
-  open(origin: string, item: unknown, link?: unknown): Promise<void> {
+  /** Opens or reuses the host for `origin`'s page on work item `item` (null for none) with `link` selected. */
+  open(origin: string, item: unknown, link: unknown): Promise<void> {
     const next = this.#queue.then(async () => {
-      if (item !== null && item !== undefined && !(Number.isSafeInteger(item) && (item as number) > 0)) throw new Error('Invalid work item.');
+      if (item !== null && !(Number.isSafeInteger(item) && (item as number) > 0)) throw new Error('Invalid work item.');
+      if (!frameUrl(link, origin)) throw new Error('Invalid web link.');
       const target = new URL(this.deps.host);
       target.searchParams.set('origin', origin);
       const selection = new URLSearchParams();
       if (typeof item === 'number') selection.set('workItemId', String(item));
-      if (link !== undefined) {
-        if (!frameUrl(link, origin)) throw new Error('Invalid web link.');
-        selection.set('url', link);
-      }
+      selection.set('url', link);
       selection.set('request', crypto.randomUUID());
       target.hash = selection.toString();
       if (iframeTab(target.href, this.deps.remote)?.origin !== origin) throw new Error('Invalid Switchboard origin.');

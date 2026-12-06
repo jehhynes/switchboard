@@ -79,7 +79,7 @@ export type PageMessage = FrameReport | { type: 'switchboard-iframe-disabled' };
 export type HostMessage =
   | { type: 'switchboard-iframe-resume' }
   | { type: 'switchboard-iframe-focus'; focused: boolean }
-  | { type: 'switchboard-iframe-select'; workItemId: number; url: string | null };
+  | { type: 'switchboard-iframe-select'; workItemId: number; url: string };
 
 function frameHoles(value: unknown, width: number, height: number): FrameHole[] | null {
   if (!Array.isArray(value) || value.length > FRAME_HOLES_MAX) return null;
@@ -127,7 +127,7 @@ export function hostMessage(value: unknown, server: string): HostMessage | null 
       return typeof data['focused'] === 'boolean' ? { type: data['type'], focused: data['focused'] } : null;
     case 'switchboard-iframe-select': {
       const { workItemId, url } = data;
-      if (!Number.isSafeInteger(workItemId) || (workItemId as number) <= 0 || !(url === null || frameUrl(url, server))) return null;
+      if (!Number.isSafeInteger(workItemId) || (workItemId as number) <= 0 || !frameUrl(url, server)) return null;
       return { type: data['type'], workItemId: workItemId as number, url };
     }
     default:

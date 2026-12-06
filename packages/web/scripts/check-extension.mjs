@@ -43,7 +43,7 @@ async function check(context) {
   assert.deepEqual(await message(page, { type: 'iframe-check' }), { ok: true });
   console.log('Messaging answers the page through the packaged worker.');
 
-  const [host, answer] = await Promise.all([context.waitForEvent('page'), message(page, { type: 'iframe-launch' })]);
+  const [host, answer] = await Promise.all([context.waitForEvent('page'), message(page, { type: 'iframe-launch', workItemId: null, url: website })]);
   assert.deepEqual(answer, { ok: true });
   const app = host.frameLocator('#app');
   await app.getByText('Switchboard child').waitFor();

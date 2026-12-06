@@ -2,7 +2,7 @@ import { IframeHostAccess } from './iframeHostAccess.js';
 import { readRoutes, REMOTE_FILE } from '../bridge/server.js';
 import { iframePage, iframeProbe } from './iframe.js';
 import { HostFocus } from './hostFocus.js';
-import { consumeSelection } from './iframeSelection.js';
+import { consumeSelection, selectionOf } from './iframeSelection.js';
 import { IframeFrames } from './iframeFrames.js';
 import { IframeHostController } from './iframeHostController.js';
 import type { HostMessage } from '@switchboard/core/embedding';
@@ -66,8 +66,8 @@ void (async () => {
     authority: (enabled) => enabled ? controller.allow() : controller.block(),
     shell: (visible) => {
       if (visible && app.getAttribute('src') === null) {
-        const workItemId = new URLSearchParams(location.hash.slice(1)).get('workItemId');
-        app.src = `${origin}/page/${workItemId !== null && /^[1-9]\d*$/.test(workItemId) ? `#w=${workItemId}&t=browser` : ''}`;
+        const selection = selectionOf(location.href);
+        app.src = `${origin}/page/${selection === null ? '' : `#w=${selection.workItemId}&t=browser`}`;
       }
       app.hidden = !visible;
     },

@@ -26,8 +26,8 @@ const PLACE_MS = 5_000;
 /** A work item, and the link of it, the extension's host asked the page to show (`switchboard-iframe-select`). */
 export interface HostSelection {
   readonly workItemId: number;
-  /** The link tab to show; null for the Browser tab. */
-  readonly url: string | null;
+  /** The link tab to show. */
+  readonly url: string;
 }
 
 /**
@@ -41,7 +41,7 @@ export function hostSelection(store: Store) {
     /** What waits to show; null with nothing. */
     waiting: (): HostSelection | null => slice.get(),
     /** Waits with what the host asked for; a later ask replaces it. */
-    wait: (workItemId: number, url: string | null): void => slice.set({ workItemId, url }),
+    wait: (workItemId: number, url: string): void => slice.set({ workItemId, url }),
     drop: (): void => slice.set(null),
   };
 }
@@ -340,8 +340,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     if (request === null || !iframe.ready || inputs.scope()?.workItemId !== request.workItemId || inputs.wanted() !== request.workItemId) return;
     host.drop();
     iframe.follow(inputs.row());
-    if (request.url !== null) openBrowserLink(request.url);
-    else { inputs.choose(kind); inputs.draw(); }
+    openBrowserLink(request.url);
   };
   const iframe = new IframeBrowser({
     linkKinds: inputs.linkKinds,
