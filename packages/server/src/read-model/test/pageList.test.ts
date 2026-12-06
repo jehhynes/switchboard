@@ -11,6 +11,18 @@ import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 describe('pageList', () => {
   const WINDOWS = 'C:/sb/windows';
 
+  it.each([
+    ['idle', 'idle', 'Idle'],
+    ['ended', 'idle', 'Idle'],
+    ['running', 'running', 'Working'],
+  ] as const)('shows the phase of a prompted interactive conversation whose session is %s', (state, kind, title) => {
+    const held = session({ providerRecord: heldRecord(true), state, promptless: false, released: state === 'ended', endedAt: state === 'ended' ? NOW : null });
+    const view = snapshot([item(1, { interactive: true, taskPrompt: 'Reply with OK', playbook: null, sessions: [held] })]);
+    const groups = pageList(readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view);
+
+    expect(groups.find((group) => group.key === 'progress')?.rows).toMatchObject([{ mark: { kind, title }, details: [{ text: title }] }]);
+  });
+
   it("lists the read model's groups in order with their titles and work item rows", () => {
     const own = item(1, { ticket: { ...item(1).ticket, title: 'Fix the badge' }, sessions: [session({ id: 's1', workItemId: 1, cwd: 'D:/w1' })] });
     const byFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat' } });

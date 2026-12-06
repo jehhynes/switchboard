@@ -235,6 +235,12 @@ describe('codeModeEvidence', () => {
     });
   });
 
+  it('stops at the refusal when the screen continues with unrelated output', () => {
+    const refusal = "Code Mode (experimental) isn't available: telemetry disabled. Starting with the ordinary tools.";
+    const output = refusal + '\n' + 'unrelated output '.repeat(100);
+    expect(codeModeEvidence(output)).toEqual({ off: refusal });
+  });
+
   it('reads nothing from a dialog before the start, which shows a start prompt (mechanics M70)', () => {
     expect(codeModeEvidence(TRUST.head)).toBeNull();
     expect(showsStartPrompt(TRUST.text)).toBe(true);

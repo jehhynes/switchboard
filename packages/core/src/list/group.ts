@@ -71,12 +71,12 @@ export function waitsOnCard(session: { state: Session['state']; stateDetail?: st
 }
 
 /** `triage` is the work item's latest triage, or null when it has none. */
-type Grouped = Pick<WorkItem, 'status' | 'readyAt'> & { sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null };
+type Grouped = Pick<WorkItem, 'status' | 'readyAt' | 'interactive'> & { sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null };
 
 /** Standalone sessions remain open while their session waits for another message. */
 function idleStandalone(item: Grouped): boolean {
   const latest = item.sessions.at(-1);
-  return item.status === 'running' && latest?.promptless === true && (latest.state === 'idle' || latest.state === 'ended');
+  return item.status === 'running' && (item.interactive || latest?.promptless === true) && (latest?.state === 'idle' || latest?.state === 'ended');
 }
 
 /** The work item failed because its latest triage failed, so Retry triages it again and it waits in Unstarted (PRD R27, R34). */
@@ -153,7 +153,7 @@ export function inReview(item: Pick<WorkItem, 'status' | 'readyAt'> & { triage: 
   return item.readyAt !== null && item.status !== 'done' && item.status !== 'unstarted' && item.status !== 'triaging' && !failedAtTriage(item);
 }
 
-/** Whose turn it is (PRD R27): idle promptless sessions have none; blocked work and review wait on the operator. */
+/** Whose turn it is (PRD R27): standalone conversations between turns have none; blocked work and review wait on the operator. */
 export function turnOf(item: Grouped): 'operator' | 'agent' | null {
   if (idleStandalone(item)) return null;
   switch (groupOf(item)) {

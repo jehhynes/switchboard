@@ -167,11 +167,12 @@ export function makeArtifactsDir(dir: string): void {
 }
 
 /**
- * Terminal output as text: cursor moves forward or to a column as spacing, other escape sequences removed, and runs of whitespace, including line
- * ends, as one space, so a line wrapped at the terminal's width reads whole.
+ * A cursor move forward, to a column, or to a row and column (ESC[r;cH) reads as a space. Other escape sequences are removed.
+ * Runs of whitespace, including wrapped line ends, read as one space.
  */
 export function plainText(output: string): string {
   return output
+    .replace(/\u001b\[\d*;\d*[Hf]/g, ' ')
     .replace(/\u001b\[(\d*)[CG]/g, (_match, count: string) => ' '.repeat(Math.min(Number(count || '1'), 200)))
     .replace(/\u001b\][^\u0007\u001b]*(\u0007|\u001b\\)/g, '')
     .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
@@ -189,6 +190,8 @@ export function codeModeEvidence(head: string): { on: true } | { off: string } |
   // The first of the two is Claude's own line under the banner; a later one may be output quoting it.
   if (off !== -1 && (on === -1 || off < on)) {
     const rest = text.slice(off);
+    const prompt = rest.indexOf('❯');
+    if (prompt !== -1) return { off: rest.slice(0, Math.min(prompt, 400)).trim() };
     const end = rest.indexOf('Starting with the ordinary tools.');
 
     return { off: (end === -1 ? rest.slice(0, 400) : rest.slice(0, end + 'Starting with the ordinary tools.'.length)).trim() };

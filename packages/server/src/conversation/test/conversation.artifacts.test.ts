@@ -531,6 +531,17 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(resumed).toEqual(['s3', 's3']);
   });
 
+  it('names an untitled interactive conversation in the page header', () => {
+    const { store, scopes, service, openPage } = setup();
+    store.work.updateWorkItem(3, { interactive: true, playbook: null, taskPrompt: 'Reply with OK' });
+    store.sessions.updateSession('s3', { shortId: 'abc123' });
+    const page = openPage();
+    service.select(page.key, { workItemId: 3 });
+
+    expect(service.scopeView(scopes.scope(page.key))?.workItem?.sessionTitle).toBe('Interactive session');
+    expect(service.hello(page.key)).toMatchObject({ sessions: [{ title: 'Interactive session abc123' }] });
+  });
+
   it("lists a work item's earlier sessions on the page's dropdown, newest first, and shows one read-only on request (architecture.md § Web page)", async () => {
     const { store, scopes, service, openPage, view } = setup();
     const page = openPage();

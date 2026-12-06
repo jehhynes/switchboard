@@ -123,6 +123,11 @@ describe('a question card waiting on its answer (PRD R103)', () => {
 });
 
 describe('turnOf', () => {
+  it.each(['idle', 'ended'] as const)('gives a prompted interactive conversation no turn when its session is %s', (state) => {
+    const conversation = { ...item('running', state), interactive: true };
+    expect(turnOf(conversation)).toBeNull();
+  });
+
   it('leaves an idle promptless standalone session without a turn until it runs a turn', () => {
     for (const state of ['idle', 'ended'] as const) {
       const conversation = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true, view: view(state) }], doneReason: null, approvalSends: false, ticket: { snoozed: false } };

@@ -374,6 +374,18 @@ describe('Runtime', () => {
     expect(holder.entries).toMatchObject([{ session: 's1', exitedAt: T0 }]);
   });
 
+  it("keeps Claude's wrapped start refusal readable in the failed work item's snapshot", async () => {
+    const { holder, source, runtime, activity } = setup(config({ codeMode: true }));
+    const reason = "Code Mode (experimental) isn't available: for now it only works with Opus 5.5, Sonnet 5.5 and later models.";
+    holder.output = reason + '\r\n  Starting\u001b[7;12Hwith the ordinary tools. For details see\u001b[7;57Hhttps://example.org/models.\r\n❯ Reply with OK\r\n· Grooving…';
+    source.result = { tickets: [issue('8')] };
+
+    await runtime.sources.poll('github');
+    await activity.settled();
+
+    expect(runtime.snapshot().workItems).toMatchObject([{ status: 'failed', error: reason + ' Starting with the ordinary tools. For details see https://example.org/models.' }]);
+  });
+
   it('fails a start whose runner throws, so the session does not stay starting and block a restart', async () => {
     const codeMode = fakeRunner({ start: () => Promise.reject(new Error('The holder record is unreadable.')) });
     const { store, source, runtime, activity } = setup(config(), () => T0, { codeMode });

@@ -142,11 +142,15 @@ export function stateView(state: ConversationState, session: Session | null, sho
   };
 }
 
+function sessionType(kind: Session['kind'], interactive: boolean): string {
+  return kind === 'setup' ? 'Setup session' : interactive ? 'Interactive session' : 'Task session';
+}
+
 /**
  * `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it; `tracked`: the server follows its turns now
  * (`ProviderKind.followsTurns`).
  */
-export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean): Omit<SessionView, 'context' | 'interactions'> {
+export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session may resume it first (PRD R107); an ended session the terminal holder held resumes through the page's Resume.
@@ -168,7 +172,7 @@ export function sessionView(session: Session, shown: ProviderSessionView, curren
     provider: session.provider,
     id: session.id,
     kind: session.kind,
-    title: `${session.kind === 'setup' ? 'Setup' : 'Task'} session ${session.shortId ?? session.id}`,
+    title: `${sessionType(session.kind, interactive)} ${session.shortId ?? session.id}`,
     state,
     waitingFor,
     launch: session.launchId ?? null,
@@ -220,7 +224,7 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
 /** An earlier session of a page's dropdown entry (architecture.md § Web page), which the page can open read-only. */
 export interface SessionEntry {
   sessionId: string;
-  /** Its name as its CLI gives it, else its first message, else Setup or Task session. */
+  /** Its name as its CLI gives it, else its first message, else its session type. */
   title: string;
   state: SessionView['state'];
   startedAt: number;
@@ -237,7 +241,7 @@ export interface WorkItemEntry {
   unread: number;
   /** The current session's provider; left out with no session or from an older session record. */
   provider?: Provider;
-  /** On the web page, the current session's name as its CLI gives it, else its first message, else Setup or Task session; left out with no session. */
+  /** On the web page, the current session's name as its CLI gives it, else its first message, else its session type; left out with no session. */
   sessionTitle?: string;
   /** On the web page, when the current session started, which ends the earlier sessions' artifacts; left out with no session. */
   sessionStartedAt?: number;
@@ -500,10 +504,10 @@ export class ConversationService {
 
   /**
    * A session's name on the page's dropdown: the one its CLI gives it (`SessionTitles`), else, until it has one, its first message that stands,
-   * cut to its first sentence as a new conversation's title is, else Setup or Task session; never its ID, which for a Codex thread is a long UUID.
+   * cut to its first sentence as a new conversation's title is, else its session type; never its ID, which for a Codex thread is a long UUID.
    */
-  #sessionName(session: Session): string {
-    return this.#titles.title(session) ?? (summarizeMessage(this.deps.store.conversations.firstMessageText(session.id) ?? '') || `${session.kind === 'setup' ? 'Setup' : 'Task'} session`);
+  #sessionName(session: Session, interactive: boolean): string {
+    return this.#titles.title(session) ?? (summarizeMessage(this.deps.store.conversations.firstMessageText(session.id) ?? '') || sessionType(session.kind, interactive));
   }
 
   /** The context size each window was last sent with its session, by window key, so a size read since sends it again (architecture.md § Context meter). */
@@ -558,12 +562,12 @@ export class ConversationService {
   /** The adapter of the session's provider; none for a session its provider takes no messages for, as one it does not hold or one of a provider not registered. */
   #adapter(session: Session): ConversationAdapter | undefined { return this.deps.providerView(session).noMessages === null ? this.#adapters.get(session.provider) : undefined; }
 
-  #view(session: Session, current: boolean): SessionView {
+  #view(session: Session, interactive = this.deps.store.work.workItem(session.workItemId)?.interactive === true): SessionView {
     const adapter = this.#adapter(session);
     const shown = this.deps.providerView(session);
     // A prompt in the terminal goes to the page only when its adapter reads the prompts its sessions show.
     const interactions = [...(adapter?.requests?.(session) ?? []), ...(adapter?.prompts === undefined ? [] : shown.pending)];
-    const view = { ...sessionView(session, shown, current, this.deps.tracked(session)), context: adapter?.context?.(session) ?? null, interactions };
+    const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter?.requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -967,8 +971,8 @@ export class ConversationService {
 
     const all = this.deps.store.sessions.sessionsFor(item.id);
     const session = all.at(-1) ?? null;
-    const view = session === null ? null : this.#view(session, true);
-    const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one), this.deps.providerView(one)));
+    const view = session === null ? null : this.#view(session, item.interactive === true);
+    const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.providerView(one)));
 
     return {
       workItemId: item.id,
@@ -978,7 +982,7 @@ export class ConversationService {
       conversation: view?.conversation ?? null,
       unread: session === null ? 0 : this.deps.store.conversations.unreadCount(session.id),
       ...(view?.provider === undefined ? {} : { provider: view.provider }),
-      ...(session === null ? {} : { sessionTitle: this.#sessionName(session), sessionStartedAt: session.startedAt }),
+      ...(session === null ? {} : { sessionTitle: this.#sessionName(session, item.interactive === true), sessionStartedAt: session.startedAt }),
       ...(earlier.length === 0 ? {} : { sessions: earlier }),
     };
   }
@@ -1442,7 +1446,7 @@ export class ConversationService {
       return { status: 409, body: { error: EARLIER_SESSION } };
     }
 
-    const view = this.#view(session, true);
+    const view = this.#view(session);
 
     if (view.conversation !== 'full') {
       return { status: 409, body: { error: view.reason ?? SESSION_ENDED } };
@@ -1823,7 +1827,7 @@ export class ConversationService {
 
   /** The session a window shows, as it is sent: an earlier session the page chose is read-only, with no request to answer. */
   #shownView(scope: PageScope, session: Session): SessionView {
-    const view = this.#view(session, true);
+    const view = this.#view(session);
 
     if (scope.earlier !== true) {
       return view;
@@ -1901,7 +1905,7 @@ export class ConversationService {
       return this.#outside(pageKey);
     }
 
-    const view = this.#view(session, true);
+    const view = this.#view(session);
 
     if (view.conversation !== 'full') {
       return { status: 409, body: { error: view.reason ?? SESSION_ENDED } };
@@ -1951,7 +1955,7 @@ export class ConversationService {
       return SESSION_ENDED;
     }
 
-    const view = this.#view(session, true);
+    const view = this.#view(session);
 
     if (view.conversation !== 'full') {
       return view.reason ?? SESSION_ENDED;
