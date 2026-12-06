@@ -132,15 +132,15 @@ describe('question cards in replies', () => {
   });
 
   it("draws a tab's unread dot as a badge on its icon's top-right corner, ringed in the tab's fill, and the dropdown's dot alike, so the dot leaves the tab's width as it was", () => {
-    const page = readFileSync(join(__dirname, '../page.css'), 'utf8');
-    const picker = readFileSync(join(__dirname, '../conversation/picker.css'), 'utf8');
+    const page = readFileSync(join(__dirname, '../tabs/tabs.css'), 'utf8');
+    const shell = readFileSync(join(__dirname, '../shell/shell.css'), 'utf8');
 
     expect(page).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 -9px; box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
     expect(page).toContain('.tab:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }');
     expect(page).not.toContain('.tab-label + .unread-dot');
     expect(page).not.toMatch(/\.tab(:has\([^)]*\))? > \.unread-dot/);
     expect(page).not.toContain('.status-new');
-    expect(picker).toMatch(/^\.unread-dot \{[^}]*width: 7px; height: 7px; border-radius: 50%; background: var\(--sb-badge\);/m);
+    expect(shell).toMatch(/^\.unread-dot \{[^}]*width: 7px; height: 7px; border-radius: 50%; background: var\(--sb-badge\);/m);
   });
 
   it('leaves a card answerable under a provisional message queued before the reply, and answered by one queued after it', () => {
@@ -165,10 +165,10 @@ describe('question cards in replies', () => {
     expect(host.querySelector('.qc-options + .qc-comment-box textarea.qc-comment')).not.toBeNull();
     const css = PAGE_ASSETS['page.css']!.body;
     const card = readFileSync(join(__dirname, '../conversation/questionCard.css'), 'utf8');
-    const page = readFileSync(join(__dirname, '../page.css'), 'utf8');
 
     expect(css.indexOf(card)).toBeGreaterThanOrEqual(0);
-    expect(css.indexOf(card)).toBeLessThan(css.indexOf(page));
+    // No other stylesheet restyles the options.
+    expect(css.replace(card, '')).not.toContain('.qc-option');
   });
 
   it("draws a context's and a description's lists and paragraphs, and no markup a session wrote", () => {
@@ -988,7 +988,8 @@ describe('attaching files from the composer', () => {
 });
 
 describe("the list's CSS", () => {
-  const css = readFileSync(join(__dirname, '../page.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // Every stylesheet the page loads but bubbles.css, which holds the conversation's shared text sizes.
+  const css = PAGE_ASSETS['page.css']!.body.replace(readFileSync(join(__dirname, '../conversation/bubbles.css'), 'utf8'), '').replace(/\/\*[\s\S]*?\*\//g, '');
   /** The declarations of every rule with a selector the test picks. */
   const declarationsOf = (pick: (selector: string) => boolean): string[] =>
     [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selectors]) => selectors!.split(',').some((selector) => pick(selector.trim()))).map(([, , body]) => body!.trim());
@@ -1094,12 +1095,10 @@ describe("the list's CSS", () => {
   });
 
   it("switches the phone's layout by the document's phone class alone, which isPhone sets, never by a media query on the width", () => {
-    for (const name of ['page.css', 'settings/settings.css']) {
-      const sheet = readFileSync(join(__dirname, '..', name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const sheet = PAGE_ASSETS['page.css']!.body.replace(/\/\*[\s\S]*?\*\//g, '');
 
-      expect(sheet, name).not.toMatch(/@media[^{]*\b(7\d\d)px/);
-      expect(sheet.replaceAll(':where(html.phone)', '').replaceAll(':where(html:not(.phone))', ''), name).not.toContain('.phone');
-    }
+    expect(sheet).not.toMatch(/@media[^{]*\b(7\d\d)px/);
+    expect(sheet.replaceAll(':where(html.phone)', '').replaceAll(':where(html:not(.phone))', '')).not.toContain('.phone');
     // The selectors the class gives are only these two, which add nothing to a rule's specificity.
     expect(new Set(css.match(/:where\([^)]*phone[^)]*\)\)?/g))).toEqual(new Set([':where(html.phone)', ':where(html:not(.phone))']));
   });
@@ -1223,11 +1222,7 @@ describe("the list's CSS", () => {
 });
 
 describe('the highlight an answer link gives', () => {
-  // The page's sheet as build.mjs joins it: the shared bubbles and question card styles, then the page's own.
-  const sheet = ['../conversation/bubbles.css', '../conversation/questionCard.css']
-    .map((name) => readFileSync(join(__dirname, name), 'utf8'))
-    .concat(readFileSync(join(__dirname, '../page.css'), 'utf8'))
-    .join('');
+  const sheet = PAGE_ASSETS['page.css']!.body;
 
   /** Each style rule of the sheet, with its declarations and whether it applies under reduced motion only, read with its enclosing blocks. */
   const rules = (): Array<{ selectors: string[]; reduced: boolean; body: string; declarations: Array<[string, string]> }> => {

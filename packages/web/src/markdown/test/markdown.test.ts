@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import MarkdownIt from 'markdown-it';
+import { PAGE_ASSETS } from '@switchboard/web';
 import { describe, expect, it, vi } from 'vitest';
 import { KEPT_LONGEST } from '../lru.js';
 import { renderCardText, renderInline, renderMarkdown, slug } from '../markdown.js';
@@ -12,7 +13,7 @@ const dom = (text: string): HTMLElement => {
   host.innerHTML = renderMarkdown(text);
   return host;
 };
-const css = readFileSync(join(__dirname, '../../page.css'), 'utf8');
+const css = PAGE_ASSETS['page.css']!.body;
 const rule = (selector: string): string => {
   const at = css.indexOf(`\n${selector} {`);
 
@@ -24,7 +25,8 @@ describe('GitHub-flavoured Markdown', () => {
   it('draws every link in Markdown in the link colour, visited or not, always underlined, with the focus ring on keyboard focus', () => {
     expect(rule('.body a, .body a:visited')).toBe('.body a, .body a:visited { color: var(--sb-link); text-decoration: underline; }');
     expect(rule('.body a:focus-visible')).toContain('outline: 1px solid var(--sb-focus);');
-    expect(css).not.toMatch(/\.body a(?! code)[^{]*\{[^}]*(text-decoration: (none|underline dotted)|color: inherit)/);
+    // A path link to a file the page may not open is the one exception (changes.css).
+    expect(css).not.toMatch(/\.body a(?! code|\.path-link\.denied)[^{]*\{[^}]*(text-decoration: (none|underline dotted)|color: inherit)/);
     // Code in a link takes the link's colour.
     expect(rule('.body a code')).toContain('color: inherit;');
   });

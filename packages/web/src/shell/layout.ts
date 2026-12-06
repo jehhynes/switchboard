@@ -1,6 +1,6 @@
 // Which columns the web page shows at its width (architecture.md § Web page), from what each column needs rather than fixed widths.
 
-/** Under this width the list and the conversation are separate views, whatever the device (page.css). */
+/** Under this width the list and the conversation are separate views, whatever the device (shell.css). */
 export const TABLET_MIN = 768;
 /**
  * A device whose screen's short side is under this many CSS pixels is a phone, in landscape too: phones' short sides are 320 to 440 px, and the
@@ -11,7 +11,7 @@ export const PHONE_SHORT_MAX = 500;
 export const CHAT_FIT = 640;
 /** The least width the conversation's sash sets: header, timeline and composer still work at about 360 px inside the padding. */
 export const CHAT_MIN = 400;
-/** The History, Artifacts and Console column's least width, page.css's `min-width` for it. */
+/** The History, Artifacts and Console column's least width, shell.css's `min-width` for it. */
 export const DETAIL_MIN = 360;
 /** How much wider than it needs the page must grow before a column that left comes back, so a width near a boundary does not flap. */
 export const LAYOUT_SLACK = 40;
@@ -23,7 +23,7 @@ export interface Layout {
 }
 
 /**
- * The list's width as page.css draws it: the width kept on its sash, or `clamp(260px, 30vw, 340px)`, at least 200 px and at most half the page
+ * The list's width as list.css draws it: the width kept on its sash, or `clamp(260px, 30vw, 340px)`, at least 200 px and at most half the page
  * and what leaves the conversation `CHAT_MIN`, the least winning as CSS's `min-width` does over `max-width`.
  */
 export function sideWidth(kept: number | null, width: number): number {

@@ -22,7 +22,7 @@ function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Record<str
   return logo !== undefined ? <SourceLogo icon={logo} enabled extra="link-icon" /> : <span class="codicon codicon-globe" aria-hidden="true" />;
 }
 
-/** An embedded link's tab, a tab of the strip itself, so the strip counts and sizes it as any other (page.css); its tooltip is its full name and URL. */
+/** An embedded link's tab, a tab of the strip itself, so the strip counts and sizes it as any other (tabs.css); its tooltip is its full name and URL. */
 function LinkTab({ link, selected, icons }: { link: FrameLink; selected: boolean; icons: Readonly<Record<string, SourceIcon>> }) {
   return (
     <span class={`tab artifact-tab link-tab${selected ? ' selected' : ''}`} role="presentation">

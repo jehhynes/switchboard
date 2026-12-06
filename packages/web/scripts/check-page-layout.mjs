@@ -272,7 +272,7 @@ const snoozed = { key: 'snoozed', title: 'Snoozed', glyph: '\u{ec75}', empty: nu
 const done = { key: 'done', title: 'Done', glyph: '\u{eba4}', empty: null, rows: [row(10, 'Finished', { band: 'Today' })] };
 const groups = [...(everyGroup ? [ready, blocked] : []), { key: 'progress', title: 'In progress', glyph: '\u{ea70}', empty: null, rows: [row(1, view === 'snooze' ? 'Call Center dialer stops receiving incoming calls when its registration lapses after the carrier rotates its SIP proxy and the softphone keeps the stale binding' : 'Fix it', { history: { ticketId: 1, key: 'gh 1' }, ...(hcase === 'waiting' ? { mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' } } : {}), actions: [approve, snooze, remove], details: [state('2/5 fixing tests · 4m', 'dim')], ...linked, ...crowdedMenu, ...modalActions }), row(2, 'Another thing with questions waiting on the operator and a long title', { ...crowded, questions: 12 }), row(3, 'Session', { mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, playbook: 'a-very-long-session-name.example.com', ticket: 'zoho 21510', ticketNumber: '21510', sourceKind: 'zoho', url: 'https://desk.zoho.com/t/21510', comment: { glyph: '\u{ea6b}', title: 'A comment' }, details: [state('reviewing the comments · 1m', null)] }), row(4, 'Short playbook', { ...short, questions: 1 }), ...(view?.startsWith('narrow') ? [] : [row(5, 'Many links', many)]), row(6, 'Ad hoc', adhoc), ...(view?.startsWith('narrow') ? [] : [row(7, 'Long key', { ticket: 'a-very-long-ad-hoc-repository-folder-name-for-testing 12345', ticketNumber: undefined, sourceKind: 'adhoc', comment: { glyph: '\u{ea6b}', title: 'A comment' }, playbook: 'dev:address-pr-review' })])].filter((one) => !(view?.startsWith('narrow') && one.workItemId === 1)) }, ...(everyGroup ? [unstarted, snoozed, done] : [])];
 // The list at its narrowest, 200 px, at 260 and 300 px, where line 2's pills show their icons alone, and at 330 and 420 px, where they show
-// their texts. Only its width is set: it keeps page.css's flex: 1 in the side column, which bounds its height so it scrolls.
+// their texts. Only its width is set: it keeps list.css's flex: 1 in the side column, which bounds its height so it scrolls.
 const narrow = view === 'narrow' ? 200 : view?.startsWith('narrow-') ? Number(view.slice(7)) : null;
 const listing = view === 'list' || view === 'more-menu' || view === 'row-menu' || inPlace || narrow !== null || ['notices-1', 'notices-3', 'notices-open', 'notice-toast'].includes(view);
 const open = !listing && !view?.startsWith('settings');
@@ -770,7 +770,7 @@ const TOUCH = `(() => {
   // a toast, a top bar, the Changes tree over the diffs or the list as a drawer are. Only targets of one layer are
   // checked for overlaps, since a layer is drawn over what scrolls under it.
   const layer = (node) => {
-    // The questions-waiting chip floats over the conversation in a layer of its own (page.css).
+    // The questions-waiting chip floats over the conversation in a layer of its own (composer.css).
     if (node.matches('.question-waiting')) return node;
     for (let one = node.parentElement; one && one !== document.body; one = one.parentElement) {
       const style = getComputedStyle(one);
@@ -782,7 +782,7 @@ const TOUCH = `(() => {
   // The controls that take presses past the box they show.
   const past = [];
   // History's run rows, links, state headlines, group headings and chips, the Settings playbooks table and, outside a phone, its navigation, and an attached
-  // file's remove button are 32 px on a touch screen (operator decision 2026-11-26; page.css, settings.css).
+  // file's remove button are 32 px on a touch screen (operator decision 2026-11-26; history.css, settings.css, composer.css).
   const COMPACT = '.hist-run > details > summary, .history-view :is(button.hist-link, button.hist-state-link, button.hist-group-toggle, button.hist-chip, button.hist-chips-toggle), .settings-table :is(button.link, .settings-box), html:not(.phone) .settings-nav-entry, .attachment-remove';
   // Whether a control takes presses past the box it shows: a pseudo-element of it that takes presses and is fixed, or absolute with a negative
   // inset, which the browser resolves from its size too, or placed by a box around the control; or a press 2 px outside the box, at each

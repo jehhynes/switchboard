@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
 
@@ -49,28 +48,22 @@ describe('the installable page', () => {
     expect(JSON.parse(PAGE_ASSETS['manifest.webmanifest']!.body)).toMatchObject({ theme_color: bars });
   });
 
-  it("loads the composer, picker and menu styles before the page's layout rules", () => {
+  it("keeps the composer's, the picker's and the menu's looks in their own stylesheets", () => {
     const css = PAGE_ASSETS['page.css']!.body;
-    const own = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../page.css'), 'utf8');
     const composer = readFileSync(join(__dirname, '../../conversation/composer.css'), 'utf8');
+    const picker = readFileSync(join(__dirname, '../../conversation/picker.css'), 'utf8');
+    const menu = readFileSync(join(__dirname, '../../shell/menu.css'), 'utf8');
+    // Every other stylesheet the page loads.
+    const own = css.replace(composer, '').replace(picker, '').replace(menu, '');
 
-    expect(css.indexOf(composer)).toBeGreaterThanOrEqual(0);
-    expect(css.indexOf(composer)).toBeLessThan(css.indexOf(own));
+    expect(own.length).toBe(css.length - composer.length - picker.length - menu.length);
     expect(own).not.toMatch(/(^|\n)\.composer \{[^}]*(background|border|border-radius)\s*:/);
     expect(own).not.toMatch(/(^|\n)\.composer-footer \{/);
 
     // The conversation dropdown's fill and its selected row come from picker.css.
-    const picker = readFileSync(join(__dirname, '../../conversation/picker.css'), 'utf8');
-
-    expect(css.indexOf(picker)).toBeGreaterThanOrEqual(0);
-    expect(css.indexOf(picker)).toBeLessThan(css.indexOf(own));
     expect(own).not.toMatch(/button\.picker:hover|\.conversation-row\[aria-checked="true"\]/);
 
     // The menu opens under its button with their left edges aligned unless placeMenus flips it.
-    const menu = readFileSync(join(__dirname, '../../shell/menu.css'), 'utf8');
-
-    expect(css.indexOf(menu)).toBeGreaterThanOrEqual(0);
-    expect(css.indexOf(menu)).toBeLessThan(css.indexOf(own));
     expect(menu).toMatch(/\n\.menu \{[^}]*top: calc\(100% \+ 2px\); left: 0;/);
     expect(own).not.toMatch(/(^|\n)\.menu \{|align-right/);
   });
@@ -103,9 +96,8 @@ describe('the installable page', () => {
     // The bars are opaque in both schemes, so the band and the header they meet are one colour.
     expect(css).toMatch(/^:root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/m);
 
-    const touch = css.slice(css.indexOf('@media (hover: none), (pointer: coarse) {\n  .composer-input'));
-
-    expect(touch).toMatch(/^@media \(hover: none\), \(pointer: coarse\) \{\n  \.composer-input \{ font-size: 16px; \}\n  input:not\(\[type="checkbox"\], \[type="radio"\], \[type="file"\]\), textarea, select \{ font-size: 16px !important; \}/);
+    expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: 16px !important; }\n}');
+    expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  .composer-input { font-size: 16px; }\n');
 
     expect(page).toContain('<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<meta name="apple-mobile-web-app-title" content="Switchboard">');
 
@@ -116,9 +108,8 @@ describe('the installable page', () => {
 
   it("leaves a reply's copy button out on a touch screen, where the text is copied as the system does, and keeps a code block's", () => {
     const css = PAGE_ASSETS['page.css']!.body;
-    const touch = /@media \(hover: none\), \(pointer: coarse\) \{\n  \.code-block > \.copy \{ opacity: 1; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; \}\n  \.meta \.copy \{ display: none; \}\n/.exec(css);
-
-    expect(touch).not.toBeNull();
+    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.code-block > \.copy \{ opacity: 1; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; \}\n/);
+    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.meta \.copy \{ display: none; \}\n/);
     // The hover rule a desktop uses is unchanged.
     expect(css).toContain('.code-block:hover > .copy, .reply:hover .meta .copy, .copy:focus-visible { opacity: 1; }');
     expect(css).not.toMatch(/\.meta \.copy::after/);

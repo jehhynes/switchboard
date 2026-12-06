@@ -28,7 +28,7 @@ function Pill({ classes, glyph, logo, label, text, title, opens, style }: { clas
   );
 }
 
-/** The style that gives a pill or link tab icon its link's colour in each theme (page.css, `.link-color`); undefined for none. */
+/** The style that gives a pill or link tab icon its link's colour in each theme (list.css, `.link-color`); undefined for none. */
 export function linkColor(color: { dark: string; light: string } | null): Record<string, string> | undefined {
   return color === null ? undefined : { '--link-dark': color.dark, '--link-light': color.light };
 }
@@ -37,7 +37,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * A row of the list, drawn in three lines from the server's list row: line 1 the priority dot, the title, the questions waiting and the time; line 2 the
  * comment icon, the playbook with its namespace muted, the ticket key as a pill in its source's colour with
  * its source's logo in place of its source's label, the link pills and Returned; the page's CSS shrinks every pill to its icon where line 2 is narrow and leaves out the link
- * pills and Returned whole, from the last, where they do not fit (page.css, Line 2); line 3 the mark and the
+ * pills and Returned whole, from the last, where they do not fit (list.css, Line 2); line 3 the mark and the
  * details, a muted " · " between them, in their tones. The row's stripe is on its left edge.
  */
 function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }: { row: PageRow; selected: boolean; menu: ComponentChildren | null; menuPoint: { x: number; y: number } | undefined; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>> }) {
@@ -169,7 +169,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * open, by its key, with the menu's rows. An open group's rows with a band, Done's, sit under their band's heading, a muted label with its count
  * and a rule that opens or closes it (`bands`, else `OPEN_BANDS`); a closed band still shows the selected row, and a search opens every band.
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
- * hover and an open row menu never move it, and the focus shows only as the focus ring (page.css).
+ * hover and an open row menu never move it, and the focus shows only as the focus ring (list.css).
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour.
  */
 export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menu: { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {

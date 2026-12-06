@@ -1,5 +1,21 @@
 /* Settings as a dialog over the dimmed page (architecture.md § Web page): the navigation beside the page, and the
    bar under both; on a phone it takes the whole screen, and the navigation is a list that drills into each page, with Back to it. */
+/* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
+@media (hover: none), (pointer: coarse) {
+  .settings-head :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .settings-head :is(button.icon, a.icon, button.actions) > .codicon { font-size: 20px; line-height: 1; }
+}
+/* Settings › Devices (architecture.md § Remote access): the devices, then the QR code on its own light square and the code large enough to type from. */
+.pair { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pair-qr { width: 220px; height: 220px; margin-bottom: 12px; }
+.pair-address { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; margin: 0 0 12px; }
+.pair-url { min-width: 0; padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; text-align: start; user-select: all; font-family: var(--sb-code-font, monospace); background: var(--sb-code-block, rgba(127, 127, 127, 0.15)); }
+.pair-code { margin: 0 0 8px; font: 600 24px var(--sb-code-font, monospace); letter-spacing: 2px; user-select: all; }
+.device-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.device { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--sb-raised-border, transparent); }
+/* At least 200 px, so a login or host breaks only where it is longer than that; the buttons wrap under it on a phone. */
+.device-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
+.device-detail { color: var(--sb-muted); overflow-wrap: break-word; }
 /* A checkbox or a switch in its label (settings.tsx), the label as wide and tall as the mark on a desktop and a 44 px target on a touch screen. */
 .settings-box { display: inline-flex; align-items: center; justify-content: center; }
 .settings-backdrop { position: fixed; inset: 0; z-index: var(--sb-z-settings); display: flex; align-items: center; justify-content: center; padding: max(24px, var(--sb-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: rgba(0, 0, 0, 0.45); }

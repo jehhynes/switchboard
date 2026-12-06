@@ -68,7 +68,7 @@ export const CONSOLE_RESIZE_MS = 200;
 export const REPORT_MODES: ReadonlySet<number> = new Set([9, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1015, 1016]);
 /** A mouse report, legacy or SGR, which the console never sends even if a mode slipped through. */
 const MOUSE_REPORT = /^\u001b\[(?:M[\s\S]{3}|<\d+;\d+;\d+[mM])$/;
-/** The width of xterm.js's own scrollbar, drawn over the right edge of its screen: the page's 8 px (page.css) rather than xterm.js's 14 px. */
+/** The width of xterm.js's own scrollbar, drawn over the right edge of its screen: the page's 8 px (shell.css) rather than xterm.js's 14 px. */
 export const XTERM_SCROLLBAR_PX = 8;
 /** The fonts the console draws with: VS Code's editor font. */
 const FONT_FAMILY = 'Consolas, "Courier New", monospace';
@@ -174,7 +174,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   const foot = element('div', 'console-foot');
   const note = element('p', 'console-note', { role: 'alert' });
   const reconnect = element('button', 'console-reconnect', { type: 'button' });
-  // The keys bar: page.css shows it only on a touch screen while the console types. Its buttons never take the focus, so the textarea keeps it
+  // The keys bar: console.css shows it only on a touch screen while the console types. Its buttons never take the focus, so the textarea keeps it
   // and the on-screen keyboard stays open.
   const keysBar = element('div', 'console-keys', { role: 'toolbar', 'aria-label': 'Terminal keys' });
   const keyButtons = new Map<string, HTMLButtonElement>();
@@ -335,7 +335,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   /**
    * Keeps the keys bar and the screen above the on-screen keyboard. A phone's browser keeps the page's layout when its keyboard opens and only
    * shrinks the visual viewport, which the page can pan, so the console pads its bottom by how far the bar's bottom lies below the visual
-   * viewport's (page.css): the bar rises over the keyboard and the screen above it shrinks, refitting as any pane change does, so the bar
+   * viewport's (console.css): the bar rises over the keyboard and the screen above it shrinks, refitting as any pane change does, so the bar
    * never covers the cursor's line.
    */
   let lift = 0;
@@ -404,7 +404,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
 
   /**
    * The pane's drawing area: the screen less its padding and xterm.js's scrollbar, which xterm.js draws over the right edge of its screen, as
-   * xterm.js's fit addon counts it. The screen itself never scrolls (page.css), so it has no scrollbars of its own.
+   * xterm.js's fit addon counts it. The screen itself never scrolls (console.css), so it has no scrollbars of its own.
    */
   const area = (): { width: number; height: number } => {
     const style = getComputedStyle(screen);

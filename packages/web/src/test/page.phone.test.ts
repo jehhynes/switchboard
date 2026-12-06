@@ -8,8 +8,25 @@ import type { PageAction, PageRow } from '@switchboard/protocol';
 
 // The page's rules for a phone's screen (architecture.md § Web page), read from the built page.css.
 const css = PAGE_ASSETS['page.css']!.body;
+/** The rules of every block that opens with `at`, joined; each feature's stylesheet has its own. */
+const blocksOf = (at: string): string => {
+  const bodies: string[] = [];
+
+  for (let start = css.indexOf(`${at} {`); start !== -1; start = css.indexOf(`${at} {`, start + 1)) {
+    let depth = 0;
+    let end = css.indexOf('{', start);
+
+    do {
+      depth += css[end] === '{' ? 1 : css[end] === '}' ? -1 : 0;
+      end += 1;
+    } while (depth > 0 && end < css.length);
+    if (depth > 0) throw new Error(`${at} at ${start} has no end`);
+    bodies.push(css.slice(css.indexOf('{', start) + 1, end - 1));
+  }
+  return bodies.join('\n');
+};
 /** The phone block: the rules under `@media (max-width: 600px)`. */
-const phone = /@media \(max-width: 600px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+const phone = blocksOf('@media (max-width: 600px)');
 
 describe('the page on a phone', () => {
   it('caps the composer at a third of the visible screen when short or covered by the keyboard', () => {
@@ -57,7 +74,7 @@ describe('the page on a phone', () => {
   });
 
   it('gives a conversation under 600 px wide, by its own width, its side padding, dot gutter, list indent and bubble room, and leaves a wider one as it was', () => {
-    const narrow = /@container conversation \(max-width: 600px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    const narrow = blocksOf('@container conversation (max-width: 600px)');
 
     // The conversation's pane is the container, so a narrow column on a wide screen narrows too, and a phone's width alone does not.
     expect(css).toMatch(/(^|\n)\.main \{[^}]*container: conversation \/ inline-size;/);
@@ -127,16 +144,23 @@ describe('the page on a phone', () => {
   });
 
   it("makes every icon button in the bars 44 px with its glyph at 20 px, centred, on a touch screen, without showing a button the layout hides", () => {
-    const touch = /@media \(hover: none\), \(pointer: coarse\) \{\n  :is\(\.header, [^)]*\) :is\(button\.icon, a\.icon, button\.actions\) \{([^}]*)\}\n  :is\([^)]*\) :is\([^)]*\) > \.codicon \{([^}]*)\}/.exec(css);
+    // Each bar's stylesheet has the rule, after that bar's own sizes.
+    for (const bar of ['.header', '.list-header', '.settings-head', '.changes-bar']) {
+      const icon = `${bar} :is(button.icon, a.icon, button.actions)`;
+      const touch = new RegExp(`@media \\(hover: none\\), \\(pointer: coarse\\) \\{\\n  ${icon.replace(/[.()]/g, '\\$&')} \\{([^}]*)\\}\\n  ${icon.replace(/[.()]/g, '\\$&')} > \\.codicon \\{([^}]*)\\}`).exec(css);
 
-    expect(touch?.[1]).toContain('align-items: center; justify-content: center;');
-    // By descent, not as a child, so a header button inside its menu's anchor is as large as the buttons beside it.
-    expect(touch?.[1]).toContain('min-width: 44px; min-height: 44px;');
-    expect(css).toContain('.header button.icon { justify-content: center; min-width: 26px; height: 26px; }');
+      expect(touch?.[1], bar).toContain('align-items: center; justify-content: center;');
+      // By descent, not as a child, so a header button inside its menu's anchor is as large as the buttons beside it.
+      expect(touch?.[1], bar).toContain('min-width: 44px; min-height: 44px;');
+      // A display here would show the Work items button, which only a drawer shows.
+      expect(touch?.[1], bar).not.toContain('display');
+      expect(touch?.[2], bar).toContain('font-size: 20px; line-height: 1;');
+    }
+    const desktop = css.indexOf('.header button.icon { justify-content: center; min-width: 26px; height: 26px; }');
+
+    expect(desktop).toBeGreaterThanOrEqual(0);
+    expect(desktop).toBeLessThan(css.indexOf('  .header :is(button.icon, a.icon, button.actions) {'));
     expect(css).not.toContain('.header > button.icon,');
-    // A display here would show the Work items button, which only a drawer shows.
-    expect(touch?.[1]).not.toContain('display');
-    expect(touch?.[2]).toContain('font-size: 20px; line-height: 1;');
   });
 
   it("marks a source's check row on only by its check: a tap or click leaves no tint, keyboard focus an outline, a hovering pointer the hover grey", () => {

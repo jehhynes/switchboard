@@ -1,5 +1,4 @@
-/* The conversation's bubbles and text sizes, drawn by the web page, whose build puts this file before its
-   own styles (architecture.md § Conversation view). */
+/* The conversation's bubbles and text sizes (architecture.md § Conversation view). */
 :root {
   /* Our messages, on the right: a 15% tint of Dark Modern's button blue, #0078D4, and Light Modern's, #005FB8, kept from before the page took
      2026's colours (operator decision 2026-11-26): 2026 Dark's button blue, #297AA0, tints the bubble a muted grey-teal. */

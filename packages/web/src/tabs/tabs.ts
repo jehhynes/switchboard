@@ -116,7 +116,7 @@ export function stripTabs<K extends StripKind>(context: PaneContext, kinds: read
 
 /**
  * What a strip has room for, measured after a draw (`measure`): the strip's width for its tabs and More, without the maximize button, 0 while
- * unmeasured; More's width; and each tab's least width, its label cut to `--sb-tab-label-least` (page.css), as drawn by id, else by whether it has
+ * unmeasured; More's width; and each tab's least width, its label cut to `--sb-tab-label-least` (tabs.css), as drawn by id, else by whether it has
  * a close mark (`plain`, `closable`).
  */
 export interface TabFit {
@@ -195,8 +195,8 @@ export function fitting(store: Store) {
     fit,
     /**
      * Measures the shown strip (`strip`, none while no strip shows): its width less the maximize button's, More's width, and each tab's least
-     * width, its label cut to `--sb-tab-label-least` (page.css): a drawn tab's as drawn less what its label has beyond that, kept while it is in
-     * More under the same sizing rules, and an undrawn one's from page.css's numbers, with a close mark or without. True when that changes, so the
+     * width, its label cut to `--sb-tab-label-least` (tabs.css): a drawn tab's as drawn less what its label has beyond that, kept while it is in
+     * More under the same sizing rules, and an undrawn one's from tabs.css's numbers, with a close mark or without. True when that changes, so the
      * page draws again.
      */
     measure: (strip: HTMLElement | null): boolean => {
@@ -216,7 +216,7 @@ export function fitting(store: Store) {
         return before.width > 0;
       }
 
-      // The sizing rule's own numbers; a page without its stylesheet, as under test, has none and takes page.css's.
+      // The sizing rule's own numbers; a page without its stylesheet, as under test, has none and takes tabs.css's.
       const read = (node: Element | null, name: string, fallback: number): number => {
         const style = node === null ? null : (getComputedStyle(node) as Partial<CSSStyleDeclaration> | null);
 
@@ -226,7 +226,7 @@ export function fitting(store: Store) {
       const pad = read(first, '--sb-tab-pad', 14);
       const label = read(first, '--sb-tab-label-least', 44);
       const close = read(first, '--sb-tab-close-room', 32);
-      // A tab measured under other sizing rules, as across the 480 px breakpoint or on a touch screen, is measured again, or taken from page.css's
+      // A tab measured under other sizing rules, as across the 480 px breakpoint or on a touch screen, is measured again, or taken from tabs.css's
       // numbers while it is not drawn.
       const now = first === null ? sizing : `${pad} ${label} ${close}`;
       const measured: Record<string, number> = now === sizing ? { ...before.measured } : {};
@@ -234,7 +234,7 @@ export function fitting(store: Store) {
       sizing = now;
 
       for (const tab of strip.querySelectorAll<HTMLElement>(':scope > [data-id]')) {
-        // Only a closable tab's label, in its open button, is cut: a fixed tab's least width is its whole width as drawn (page.css), or, not laid
+        // Only a closable tab's label, in its open button, is cut: a fixed tab's least width is its whole width as drawn (tabs.css), or, not laid
         // out, its least label's.
         const fixed = tab.querySelector(':scope > .tab-label');
         const cut = fixed !== null && width(tab) > 0 ? null : (fixed ?? tab.querySelector('.tab-open > .tab-label'));

@@ -398,10 +398,10 @@ export function renderListHeader(header: PageHeader | null, view: HeaderView, no
 
   return (
     <>
-      {/* The bar alone in its box, so its sticky position has no room to move (page.css, mechanics.md M176). */}
+      {/* The bar alone in its box, so its sticky position has no room to move (shell.css, mechanics.md M176). */}
       <div class="bar-frame">
         <div class="list-header">
-          {/* Shown only in the phone's layout (page.css), where the list is its own view and no window title names the app. */}
+          {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
           <span class="list-title">
             <img class="list-title-icon" src="switchboard-small.svg" alt="" width="16" height="16" />
             <span class="list-title-text">Switchboard</span>
@@ -430,7 +430,7 @@ export function renderListHeader(header: PageHeader | null, view: HeaderView, no
             </button>
             {view.menu === 'more' ? renderMoreMenu(header, view.local === true) : null}
           </div>
-          {/* Outside the phone's layout (page.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (main.ts). */}
+          {/* Outside the phone's layout (list.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (main.ts). */}
           {view.pinned === undefined ? null : (
             <button type="button" class="icon list-pin" data-action="list-pin" title={view.pinned ? 'Unpin list' : 'Pin list'} aria-label={view.pinned ? 'Unpin list' : 'Pin list'} aria-controls="list">
               <span class={`codicon codicon-${view.pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>

@@ -11,6 +11,9 @@ function blocks(): { dark: Map<string, string>; light: Map<string, string> } {
   return { dark: read(css.slice(0, start)), light: read(css.slice(start)) };
 }
 
+/** The declarations of every light `:root` block of the page's stylesheets. */
+const lightRoots = (css: string): string => [...css.matchAll(/@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/g)].map((match) => match[1]!).join(' ');
+
 /** A #rgb, #rrggbb or #rrggbbaa colour's relative luminance over `under`, by WCAG 2. */
 function luminance(colour: string, under = '#ffffff'): number {
   const channels = (hex: string) => {
@@ -127,7 +130,7 @@ describe('the theme copy', () => {
     const page = PAGE_ASSETS['page.css']!.body;
     const start = theme.indexOf('@media (prefers-color-scheme: light)');
     const status = (text: string) => new Map([...text.matchAll(/--sb-status-(\w+): (#[0-9A-Fa-f]{6});/g)].map((match) => [match[1]!, match[2]!]));
-    const pageLight = /@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/.exec(page)?.[1] ?? '';
+    const pageLight = lightRoots(page);
     const { dark, light } = blocks();
     const schemes = {
       // The list lies on the editor's colour; its hover and selection are translucent over it.
@@ -195,11 +198,15 @@ describe('the theme copy', () => {
 
   it("draws the page's own colours, its surfaces and the composer's light fill from variables that follow the scheme", () => {
     const css = PAGE_ASSETS['page.css']!.body;
-    const light = /@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    const light = lightRoots(css);
 
-    for (const name of ['--sb-source-off', '--sb-composer-background', '--sb-chat-background', '--sb-bar-background']) {
+    for (const name of ['--sb-source-off', '--sb-composer-background']) {
       expect(light, name).toContain(`${name}:`);
     }
+    // The surfaces take the side bar's colour, which follows the scheme, so light needs none of its own.
+    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/);
+    expect(light).not.toMatch(/--sb-(chat|bar)-background: (?!var\(--sb-chrome\);)/);
 
     expect(css).not.toMatch(/#f0f6fc;\s*\}|#a371f7 18%/);
     // A link's colour comes with its view for each scheme.
@@ -254,11 +261,10 @@ describe('the theme copy', () => {
 
   it("makes content the scheme's deepest colour, the editor's, and the conversation and bars the side bar's, as VS Code's 2026 themes do", () => {
     const css = PAGE_ASSETS['page.css']!.body;
-    const dark = /:root \{([^}]*--sb-source-off: #8C8C8C;[^}]*)\}/.exec(css)?.[1] ?? '';
-    const light = /@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/.exec(css)?.[1] ?? '';
     const { dark: darkColours, light: lightColours } = blocks();
 
-    expect(dark).toContain('--sb-chat-background: var(--sb-chrome); --sb-bar-background: var(--sb-chrome);');
+    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/);
     expect(css).toContain('.detail { --sb-tab-surface: var(--sb-content); }');
     expect(css).toMatch(/#root\.wide > \.detail \{[^}]*background: var\(--sb-content\)/);
     expect(css).toMatch(/\.side \{[^}]*background: var\(--sb-content\)/);
@@ -270,13 +276,15 @@ describe('the theme copy', () => {
 
   it("gives light its 2026 Light surfaces: content white, the conversation and its bars grey, and a selected row of its own that shows and stays readable", () => {
     const css = PAGE_ASSETS['page.css']!.body;
-    const light = /@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    const light = lightRoots(css);
     const { light: colours } = blocks();
     const white = colours.get('--sb-content')!;
     const selected = /--sb-row-selected: (#[0-9A-Fa-f]{6});/.exec(light)?.[1] ?? '';
 
-    expect(light).toContain('--sb-chat-background: var(--sb-chrome);');
-    expect(light).toContain('--sb-bar-background: var(--sb-chrome);');
+    // The conversation and its bars keep the side bar's colour, the scheme's grey.
+    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/);
+    expect(light).not.toMatch(/--sb-(chat|bar)-background: (?!var\(--sb-chrome\);)/);
     expect(white).toBe('#FFFFFF');
     expect(contrast(selected, white)).toBeGreaterThan(1.2);
 

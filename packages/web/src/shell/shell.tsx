@@ -3,7 +3,7 @@
 import type { ComponentChild, VNode } from 'preact';
 import { mount, unmount } from './island.js';
 
-/** A view's top bar alone in its box, so its sticky position has no room to move (page.css, mechanics.md M176). */
+/** A view's top bar alone in its box, so its sticky position has no room to move (shell.css, mechanics.md M176). */
 export function barFrame(bar: VNode): ComponentChild {
   return <div class="bar-frame">{bar}</div>;
 }

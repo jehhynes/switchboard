@@ -57,7 +57,7 @@ describe('the runs a change affects', () => {
 
   it('runs every run for a shared file', () => {
     const shared = [
-      'packages/web/src/page.css',
+      'packages/web/src/shell/shell.css',
       'packages/web/src/theme.css',
       'packages/web/src/main.ts',
       'packages/web/src/conversation/timeline.tsx',

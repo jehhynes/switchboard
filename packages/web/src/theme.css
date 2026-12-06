@@ -30,7 +30,8 @@
   --sb-input: #191A1B; /* input.background, dropdown.background */
   --sb-input-border: #333536; /* input.border */
   --sb-placeholder: #8C8C8C; /* input.placeholderForeground */
-  --sb-button: #297AA0; /* button.background, button.border */
+  --sb-button: #297AA0; /* button.background */
+  --sb-button-border: #297AA0; /* button.border */
   --sb-button-foreground: #FFFFFF; /* button.foreground */
   --sb-button-hover: #2B7DA3; /* button.hoverBackground */
   --sb-button-secondary: #00000000; /* button.secondaryBackground */
@@ -120,6 +121,7 @@
     --sb-input-border: #D8D8D866;
     --sb-placeholder: #767676;
     --sb-button: #0069CC;
+    --sb-button-border: #0069CC;
     --sb-button-foreground: #FFFFFF;
     --sb-button-hover: #0063C1;
     --sb-button-secondary: #EAEAEA;

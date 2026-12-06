@@ -1,5 +1,4 @@
-/* The question card (questionCard.ts), drawn by the web page, whose build puts this
-   file before its own styles. Only the theme's variables. The card never scrolls or takes touch gestures of its own, so a
+/* The question card (questionCard.ts). The card never scrolls or takes touch gestures of its own, so a
    vertical pan over it scrolls the conversation. */
 .question-card.qc { position: relative; --qc-border: var(--sb-raised-border, rgba(127, 127, 127, 0.35)); --qc-accent: var(--sb-focus); display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; max-width: 760px; margin: 8px 0 4px; padding: 10px 14px; border: 1px solid var(--qc-border); border-radius: 10px; background: color-mix(in srgb, var(--sb-raised) 85%, var(--sb-foreground) 4%); color: var(--sb-foreground); overflow: visible; touch-action: auto; }
 /* Header labels, short questions and notes: the description colour taken a little toward the background, quieter than the answers. */
@@ -12,7 +11,7 @@
 .qc-head { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 0.9em; line-height: 1.5; }
 .qc-progress { overflow: hidden; color: var(--qc-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .qc-dots { display: inline-flex; gap: 4px; }
-/* A step dot is a 22 by 4 px bar centred in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, page.css). */
+/* A step dot is a 22 by 4 px bar centred in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, below). */
 .qc-dot { position: relative; flex: none; width: 22px; height: 24px; padding: 0; border: none; background: transparent; cursor: pointer; }
 .qc-dot::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--sb-foreground) 25%, transparent); }
 .qc-dot.qc-filled::before { background: color-mix(in srgb, var(--qc-accent) 55%, transparent); }
@@ -65,9 +64,9 @@
 .qc-later, .qc-note { margin: 0; color: var(--sb-muted); font-size: 0.85em; }
 .qc-footer { display: flex; align-items: center; gap: 8px; }
 .qc-error { flex: 1; min-width: 0; color: var(--sb-error); font-size: 0.9em; overflow-wrap: anywhere; }
-.qc-primary { margin-left: auto; padding: 5px 14px; border: 1px solid var(--sb-button, transparent); border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.qc-primary { margin-left: auto; padding: 5px 14px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .qc-primary:hover:not(:disabled) { background: var(--sb-button-hover); }
-.qc-secondary { padding: 5px 14px; border: 1px solid var(--sb-button, transparent); border-radius: 4px; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; }
+.qc-secondary { padding: 5px 14px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; }
 .qc-secondary:hover:not(:disabled) { background: var(--sb-button-secondary-hover); }
 /* A disabled button loses the accent border too, so the first question's Back looks as disabled as Next before a pick. */
 .qc-primary:disabled, .qc-secondary:disabled { opacity: 0.5; border-color: transparent; cursor: default; }
@@ -105,3 +104,46 @@
 
 /* The step's announcement, for assistive readers only. */
 .qc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+/* Question cards. */
+/* A card under a reply or in Still open spans the composer's box rather than its column (the operator's decision, 2026-11-27): as wide as the
+   box, centred in the conversation as the box is. Its column is centred there too but for its --sb-indent on the left, since the scroller keeps
+   a gutter on both sides (below), so its scrollbar shifts nothing. 100cqw is the conversation's width. Where the composer is as wide as the
+   screen, the card stops at the scroller's gutters (100% plus the scroller's padding and the indent), so the conversation never pans sideways. */
+:is(.reply, .still-open) .question-card.qc { --sb-card-width: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--sb-composer-pad), 100% + 2 * var(--sb-scroll-pad) + var(--sb-indent)); width: var(--sb-card-width); max-width: none; margin-left: calc((100% - var(--sb-card-width) - var(--sb-indent)) / 2); }
+.scroll:has(> .timeline, > .opening > .timeline, > .still-open) { scrollbar-gutter: stable both-edges; }
+.question-card { display: flex; flex-direction: column; gap: 16px; margin: 8px 0 4px; padding: 8px; border: 1px solid var(--sb-input-border); border-radius: 8px; background: var(--sb-input); }
+.question-block { display: flex; flex-direction: column; gap: 8px; }
+.question-text { font-weight: 500; }
+.question-options { display: flex; flex-direction: column; gap: 2px; }
+.question-option { display: flex; align-items: flex-start; gap: 10px; padding: 4px; border: none; border-radius: 4px; background: transparent; color: inherit; font-size: 0.9em; text-align: left; cursor: pointer; }
+.question-option:hover:not(:disabled) { background: var(--sb-toolbar-hover); }
+.question-option:disabled { cursor: default; }
+.question-option.dimmed { opacity: 0.6; }
+.question-mark { display: flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 16px; height: 16px; margin-top: 2px; margin-top: calc((1lh - 16px) / 2); border: 1.5px solid color-mix(in srgb, var(--sb-muted) 60%, transparent); background: var(--sb-checkbox, transparent); }
+.question-mark.radio { border-radius: 50%; }
+.question-mark.checked { border-color: var(--sb-button); }
+.question-mark.checkbox.checked { background: var(--sb-button); color: var(--sb-button-foreground); }
+.radio-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sb-button); }
+.question-letter { opacity: 0.6; }
+/* The letter and its period in a column of their own, so a wrapped line starts under the option's text, and the mark centred on the first line
+   (1lh; 2 px where lh is unknown). */
+.question-option .question-letter { flex: none; min-width: 1.4em; }
+.question-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.question-other { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--sb-input-border); border-radius: 4px; outline: none; background: var(--sb-content); color: inherit; font: inherit; font-size: 0.9em; }
+.question-other:focus { border-color: var(--sb-border); }
+.question-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.question-error { flex: 1; color: var(--sb-error); font-size: 0.9em; }
+.question-state { color: var(--sb-muted); font-size: 0.85em; }
+.question-submit { padding: 4px 12px; border: none; border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); font-weight: 500; cursor: pointer; }
+.question-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+/* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
+:where(html.phone) .question-card.qc { max-width: none; font-size: 14px; }
+@media (hover: none), (pointer: coarse) {
+  .question-option, .question-submit, .question-link, .qc-primary, .qc-secondary, .qc-menu-button, .qc-menu button { min-height: 44px; }
+  .qc-menu-button { min-width: 44px; }
+  /* A step dot keeps its 22 px bar inside a 44 px target. */
+  .qc-dot { width: 44px; height: 44px; }
+  /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centred in the row as one block: wrapping makes
+     align-content apply, and the text's zero flex basis keeps it on the mark's line, its first line still beside the mark. */
+  .qc-option { min-height: 56px; flex-wrap: wrap; align-content: center; }
+}

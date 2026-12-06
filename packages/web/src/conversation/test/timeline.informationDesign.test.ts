@@ -7,8 +7,9 @@ import { renderEndedNote } from '../composer.js';
 import { html } from '../../test/html.js';
 import type { PageState } from '../../shell/pageState.js';
 import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
+import { PAGE_ASSETS } from '@switchboard/web';
 
-const css = readFileSync(join(import.meta.dirname, '../../page.css'), 'utf8');
+const css = PAGE_ASSETS['page.css']!.body;
 const cardCss = readFileSync(join(import.meta.dirname, '../questionCard.css'), 'utf8');
 /** The declarations of the stylesheet's first rule whose selector list is exactly `selector`. */
 const rule = (sheet: string, selector: string): string => {
@@ -45,8 +46,7 @@ describe('the marks and buttons that compete', () => {
 
     expect(rule).toContain('background: color-mix(in srgb, var(--sb-foreground) 20%, transparent); color: var(--sb-foreground);');
     expect(rule).not.toContain('badge');
-    expect(rule).not.toContain('focusBorder');
-    expect(rule).not.toContain('activityBarBadge');
+    expect(rule).not.toContain('--sb-focus');
   });
 
   it('draws the Blocked on you count in the warning colour', () => {
@@ -117,7 +117,7 @@ describe('the conversation status row and question card', () => {
 
   it('draws a question card\'s topic without a link and removes disabled buttons\' accent border', () => {
     expect(rule(cardCss, '.qc-topic')).toMatch(/color: var\(--sb-muted\)/);
-    expect(rule(cardCss, '.qc-topic')).not.toMatch(/textLink/);
+    expect(rule(cardCss, '.qc-topic')).not.toMatch(/--sb-link/);
     expect(rule(cardCss, '.qc-primary:disabled, .qc-secondary:disabled')).toMatch(/border-color: transparent/);
   });
 });

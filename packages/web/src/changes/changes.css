@@ -3,6 +3,11 @@
    they leave unset, takes untracked's. */
 :root { --sb-git-added: #73c991; --sb-git-modified: #e5ba7d; --sb-git-deleted: #f48771; --sb-git-untracked: #73c991; --sb-git-renamed: #73c991; --sb-git-conflict: #f48771; --sb-git-ignored: #8c8c8c; }
 @media (prefers-color-scheme: light) { :root { --sb-git-added: #587c0c; --sb-git-modified: #667309; --sb-git-deleted: #ad0707; --sb-git-untracked: #587c0c; --sb-git-renamed: #587c0c; --sb-git-conflict: #ad0707; --sb-git-ignored: #8e8e90; } }
+/* On a touch screen every icon button in Changes' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
+@media (hover: none), (pointer: coarse) {
+  .changes-bar :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .changes-bar :is(button.icon, a.icon, button.actions) > .codicon { font-size: 20px; line-height: 1; }
+}
 /* The bar above the diffs, on the pane's surface: Files, the note, then the toggles. */
 /* A size container, for its Files label; a stacking context too, raised so its menu lies over the diffs. */
 .changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box; min-height: 32px; padding: 2px 6px; border-bottom: 1px solid var(--sb-border); color: var(--sb-muted); font-size: 13px; }
@@ -211,7 +216,7 @@
 .file-toggle { display: inline-flex; border: 1px solid var(--sb-border); border-radius: 4px; overflow: hidden; font-size: 11px; vertical-align: middle; }
 /* The file's own view scrolls (a Markdown preview), or fits (a picture or a PDF). */
 .file-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-/* The file shown, in the bar after the way back: the file viewer's head (page.css), at least 120 px, so on a narrow bar its tools wrap to a line
+/* The file shown, in the bar after the way back: the file viewer's head (files.css), at least 120 px, so on a narrow bar its tools wrap to a line
    of their own rather than hide the name. */
 .changes-file-head { flex: 1 1 0; min-width: min(120px, 100%); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 4px; color: var(--sb-foreground); }
 .changes-file-head > .file-name { min-width: min(120px, 100%); }

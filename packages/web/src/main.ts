@@ -250,7 +250,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     },
   });
-  /** Whether the last layout was the phone's (`isPhone`), which the document's `phone` class gives page.css and settings.css. */
+  /** Whether the last layout was the phone's (`isPhone`), which the document's `phone` class gives the stylesheets. */
   let phone = false;
   /**
    * Works out the columns again from the phone's layout, the page's width, the list's and the conversation's kept widths and the list's pin,
@@ -264,7 +264,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     layout = next;
     phone = nextPhone;
     document.documentElement.classList.toggle('phone', phone);
-    // Outside the phone's layout, an unpinned list is a drawer (page.css), shown only with a work item open.
+    // Outside the phone's layout, an unpinned list is a drawer (list.css), shown only with a work item open.
     root.classList.toggle('drawers', !phone && !next.list);
 
     // The History and Artifacts column is maximized only while it is a column.
@@ -1704,7 +1704,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const live = state.connected && state.session?.conversation === 'full' && !drafting;
     const full = live || (state.connected && drafting);
 
-    // Shown under the other tabs where they fold only while dictation is on (page.css, #root.off-conversation).
+    // Shown under the other tabs where they fold only while dictation is on (shell.css, #root.off-conversation).
     composerHost.hidden = state.scope === null;
     input.disabled = !full;
     attachButton.disabled = !live;
@@ -2037,7 +2037,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       : null;
 
   resized?.observe(panel);
-  // The maximized column ends this far above the page's bottom while the mic is on, so the composer shows below it (page.css).
+  // The maximized column ends this far above the page's bottom while the mic is on, so the composer shows below it (shell.css).
   // Update ready's room (fitUpdateSpace) follows the composer's height too, since the pane ends at the composer.
   const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { root.style.setProperty('--sb-composer-height', `${composerHost.offsetHeight}px`); fitUpdateSpace(); }) : null;
 
@@ -2101,7 +2101,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.tabMenu = false;
     }
 
-    // On a narrow screen the list and the conversation are each a full-width view (page.css); the list shows until a work item is opened.
+    // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
     const listing = view.list || wanted() === null;
 
     // Leaving the conversation for the list in the phone's layout (Back, a swipe right or the browser's back, all through back(), or a refused
@@ -2122,7 +2122,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     mount(note, draftShown() ? renderDraftNote(view.newDraft!) : renderEndedNote(state.session, resuming, state.scope?.earlier === true ? (state.scope.workItemId ?? null) : null));
 
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
-    // While another work item opens, the columns keep their widths and the conversation's composer its place (page.css), so nothing moves when it comes.
+    // While another work item opens, the columns keep their widths and the conversation's composer its place (opening.css), so nothing moves when it comes.
     const pending = openingShown();
     // A pool ticket shown has its Browser pane alone, with no column beside it.
     const pool = listView.poolView.row();
@@ -2136,7 +2136,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     root.classList.toggle('wide', side);
     root.classList.toggle('item-opening', pending !== null);
-    // Where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off (page.css);
+    // Where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off (shell.css);
     // while it is on, the composer shows under every tab, and the maximized column ends above it.
     // A work item being opened opens on the Chat tab there, so its composer keeps its place meanwhile.
     const micShown = dictating();

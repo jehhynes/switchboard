@@ -1,0 +1,22 @@
+/* The toast (toast.tsx): one message at a time near the page's bottom, above the composer and Update ready, clear of the first messages and the tabs, in
+   neutral colours, or in the warning colours for a refusal or failure; above every dialog and Settings, so a failure shows whatever is open.
+   Its icon, size, coloured left edge and shadow make it stand out on a wide desktop page; it fades in without moving, since the website frame's
+   holes follow its box. */
+#toast { position: fixed; bottom: calc(max(var(--sb-composer-height, 0px), env(safe-area-inset-bottom)) + 12px + var(--sb-update-space, 0px)); left: 50%; z-index: var(--sb-z-toast); width: max-content; max-width: min(560px, calc(100vw - 24px)); transform: translateX(-50%); }
+#toast:empty { display: none; }
+.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; min-width: min(300px, calc(100vw - 24px)); padding: 8px 6px 8px 12px; border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: 8px; background: var(--sb-raised); color: var(--sb-foreground); font-size: 14px; line-height: 1.45; box-shadow: 0 6px 20px var(--sb-shadow, rgba(0, 0, 0, 0.45)); animation: sb-toast-in 0.15s ease-out; }
+.toast.warning { border-color: var(--sb-warning); background: color-mix(in srgb, var(--sb-warning) 14%, var(--sb-raised)); }
+.toast .codicon.toast-icon { flex: none; align-self: center; font-size: 20px; color: var(--sb-focus); }
+.toast.warning .codicon.toast-icon { color: var(--sb-warning); }
+.toast-text { flex: 1; min-width: 0; align-self: center; padding: 4px 0; overflow-wrap: anywhere; }
+button.toast-open { border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.toast-open:hover { color: var(--sb-link-hover); text-decoration: underline; }
+/* Width and height, not their least values, so the touch rule's 44 px least values win on a touch screen. */
+.toast .dismiss { flex: none; align-self: center; justify-content: center; width: 28px; height: 28px; color: inherit; }
+@keyframes sb-toast-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+/* A touch screen's bars are 44 px tall. */
+@media (hover: none), (pointer: coarse) { #toast { top: calc(var(--sb-top) + 96px); } .toast .dismiss { min-width: 44px; } .toast-open { min-height: 44px; } }
+@media (hover: none), (pointer: coarse) {
+  .toast .dismiss { min-height: 44px; min-width: 44px; }
+}

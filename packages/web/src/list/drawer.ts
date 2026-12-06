@@ -122,7 +122,7 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
     }, DRAWER_REVEAL_MS);
   });
   sliver.addEventListener('pointerleave', cancelReveal);
-  // A touch swiping right from the page's left edge, on the sliver's wider touch area (page.css), shows the drawer as its button does.
+  // A touch swiping right from the page's left edge, on the sliver's wider touch area (list.css), shows the drawer as its button does.
   let swipe: { id: number; x: number; y: number } | null = null;
 
   sliver.addEventListener('pointerdown', (event) => {
@@ -196,7 +196,7 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
       for (const row of list.querySelectorAll<HTMLElement>('.row[class*="stripe-"]')) {
         const stripe = [...row.classList].find((name) => name.startsWith('stripe-'))!;
         const at = row.getBoundingClientRect();
-        // The stripe's own ends (page.css .row::before): 8 px in, the selected row's the full height.
+        // The stripe's own ends (list.css .row::before): 8 px in, the selected row's the full height.
         const inset = row.classList.contains('selected') ? 0 : 8;
         let top = Math.max(at.top + inset, box.top);
         const bottom = Math.min(at.bottom - inset, box.bottom);

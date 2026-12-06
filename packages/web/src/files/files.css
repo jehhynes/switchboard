@@ -1,0 +1,43 @@
+/* Files and artifacts (files/): the file viewer, the artifact list, an artifact's or a file's head and body, and a Markdown artifact in a window of its own. */
+/* The file viewer (fileView.tsx): its head names the file, its title then its path cut from the start, muted, so the name stays; its body fills
+   the rest, code edge to edge. */
+.file-name { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.file-name > .artifact-title { flex: 0 1 auto; }
+.file-path { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--sb-muted); font-size: 0.92em; }
+.file-path > * { direction: ltr; }
+.file-tools { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.file-viewer > .file-body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.file-body > .diff-view.local-code { flex: 1; height: auto; min-height: 0; }
+.file-body > .empty { padding: 0 12px; }
+/* Why a file does not show, such as a paired device's refusal, in line with the head. */
+/* The artifact list. */
+.artifact-list { max-width: 900px; margin: 0 auto; }
+.artifact-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.artifact-open { display: flex; align-items: center; gap: 6px; width: 100%; border: 1px solid var(--sb-raised-border); border-radius: 6px; padding: 4px 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.artifact-open:hover { background: var(--sb-hover); }
+.artifact-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-age { flex: none; color: var(--sb-muted); font-size: 0.92em; }
+.artifact-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* The head of an artifact of every type, and of a file's tab, is one bar: the tab surface, 30 px tall (52 px on a touch screen, for its 44 px
+   button), and Open in new window as an icon button, a link or not, its glyph 14 px as the tab strip's. */
+.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-surface, transparent); }
+.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: 22px; height: 22px; padding: 0; text-decoration: none; }
+.artifact-head .icon > .codicon { font-size: 14px; line-height: 1; }
+@media (hover: none), (pointer: coarse) {
+  .artifact-head { min-height: 52px; }
+  .artifact-head .icon { width: 44px; height: 44px; }
+}
+.artifact-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px calc(60px + var(--sb-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+/* The head shows the type's icon before the title and when it changed after it. A file's tab shows what it is as a badge. A Markdown document, a state's and an artifact's or a file's alike (`md-doc`), is
+   typeset in the theme's colours. */
+.artifact-head .artifact-title { font-weight: 600; }
+/* Text, data and code shown as they are, wrapped at the pane's width. */
+.artifact-frame.artifact-pdf { background: none; }
+/* A Markdown artifact opened in a window of its own. */
+body.artifact-window { display: flex; flex-direction: column; background: var(--sb-chrome); }
+body.artifact-window > .artifact-view { height: 100%; }
+.media { display: block; max-width: 100%; margin: 16px auto; }
+:where(html:not(.phone)) .detail .artifact-list, :where(html:not(.phone)) .detail .artifact-doc { max-width: none; }
+@media (hover: none), (pointer: coarse) { .artifact-open { min-height: 44px; } }
+.scroll.framed { display: flex; flex-direction: column; padding: 0 0 var(--sb-end); }

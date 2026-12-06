@@ -8,7 +8,7 @@ import { fitTabs, stripTabs, UNMEASURED } from './tabs.js';
 import type { MoreRow, PaneContext, StripKind, StripLayout, TabFit, TabView } from './tabs.js';
 
 /**
- * A tab, drawn alike in the strip and in the side column's switch: its codicon and its label, cut but never hidden (page.css), its name also its
+ * A tab, drawn alike in the strip and in the side column's switch: its codicon and its label, cut but never hidden (tabs.css), its name also its
  * tooltip and accessible name; with the unread dot ([Unread](architecture.md § Unread)) on its icon's corner while `unread`.
  */
 export function TabButton({ selected, label, icon, unread = false, attrs }: { selected: boolean; label: string; icon: string; unread?: boolean; attrs: Record<string, string> }) {
