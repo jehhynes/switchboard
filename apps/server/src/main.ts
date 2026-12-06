@@ -632,10 +632,10 @@ async function main(argv: readonly string[]): Promise<number> {
   const idle = Number(flag(argv, 'idle-ms'));
   // How long a start that finds the server lock held waits for a server to answer; shorter for tests.
   const wait = Number(flag(argv, 'wait-ms'));
-  const codeModeIdle = flag(argv, 'code-mode-idle-ms');
+  const idleRelease = flag(argv, 'idle-release-ms');
 
-  if (codeModeIdle !== null && !/^[1-9]\d*$/.test(codeModeIdle)) {
-    process.stderr.write(`--code-mode-idle-ms takes a whole number of milliseconds above 0, not "${codeModeIdle}".\n`);
+  if (idleRelease !== null && !/^[1-9]\d*$/.test(idleRelease)) {
+    process.stderr.write(`--idle-release-ms takes a whole number of milliseconds above 0, not "${idleRelease}".\n`);
 
     return 1;
   }
@@ -680,7 +680,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(codeModeIdle === null ? {} : { codeModeIdleMs: Number(codeModeIdle) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');

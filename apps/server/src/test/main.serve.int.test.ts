@@ -168,14 +168,14 @@ describe('server entry point', () => {
     expect((await server.exited).code).toBe(0);
   });
 
-  it('takes --code-mode-idle-ms as a whole number of milliseconds and refuses anything else', async () => {
-    expect(await start('--code-mode-idle-ms=soon').exited).toMatchObject({ code: 1, stderr: '--code-mode-idle-ms takes a whole number of milliseconds above 0, not "soon".\n' });
+  it('takes --idle-release-ms as a whole number of milliseconds and refuses anything else', async () => {
+    expect(await start('--idle-release-ms=soon').exited).toMatchObject({ code: 1, stderr: '--idle-release-ms takes a whole number of milliseconds above 0, not "soon".\n' });
 
-    const server = start('--idle-ms=60000', '--code-mode-idle-ms=60000');
+    const server = start('--idle-ms=60000', '--idle-release-ms=45000');
 
     await recorded();
     await stopAndWait();
-    expect(await server.exited).toMatchObject({ code: 0, stdout: expect.stringContaining('Code Mode idle limit: 60000 ms') });
+    expect(await server.exited).toMatchObject({ code: 0, stdout: expect.stringContaining('Idle release limit: 45000 ms') });
   });
 
   it('exits after the idle time with no client and removes its record', async () => {

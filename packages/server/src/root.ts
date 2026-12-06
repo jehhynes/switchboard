@@ -80,7 +80,7 @@ import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { rowRoutes } from './work-item-actions/rowCommands.js';
 import { SETTINGS, SETTINGS_RELOADED, NOTICE, VIEWED } from '@switchboard/protocol/events';
 
-/** How long a session the server keeps stays idle before it is released, unless `--code-mode-idle-ms` sets another limit (PRD R95, R107). */
+/** How long a session the server keeps stays idle before it is released, unless `--idle-release-ms` sets another limit (PRD R95, R107). */
 const IDLE_MS = 60 * 60_000;
 
 /** What the session services are built from: the store, the settings in force, the OS and the root's contributions. */
@@ -110,8 +110,8 @@ export interface ServiceParts {
   /** The report tools: the reports the server takes, their checks and transitions (PRD R23). */
   reports: Registry<ReportTool>;
   log(line: string, level?: LogLevel): void;
-  /** The Code Mode idle limit, shorter than the default for tests and live acceptance (`--code-mode-idle-ms`). */
-  codeModeIdleMs?: number;
+  /** How long a session the server keeps stays idle before it is released, shorter than the default for tests and live acceptance (`--idle-release-ms`). */
+  idleReleaseMs?: number;
   /** Stubs for the holder link's connection, lock check and start, for tests. */
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
   /** The server's running operations, which the restart onto a new build waits for. */
@@ -183,7 +183,7 @@ export function composeServices(parts: ServiceParts): Services {
         exec: parts.exec,
         config: () => config.current(),
         run,
-        idleMs: parts.codeModeIdleMs ?? IDLE_MS,
+        idleMs: parts.idleReleaseMs ?? IDLE_MS,
         store,
         providers,
         reports: { sessionContract: (session) => reports.sessionContract(session) },
@@ -308,8 +308,8 @@ export interface AppOptions {
   /** The folder holding settings.json; the Switchboard folder when left out. */
   configDir?: string;
   log(line: string, level?: LogLevel): void;
-  /** The Code Mode idle limit (`--code-mode-idle-ms`); 1 hour when left out. */
-  codeModeIdleMs?: number;
+  /** How long a session the server keeps stays idle before it is released (`--idle-release-ms`); 1 hour when left out. */
+  idleReleaseMs?: number;
   /** Stubs for the OS, the clock and the holder, for tests. */
   deps?: Partial<Pick<ServiceParts, 'exec' | 'makeSource' | 'now' | 'osHome' | 'newSessionId' | 'holder' | 'deadlines'>>;
   /** Snapshot worker script; without it, the snapshot is built on the main thread. */
@@ -343,8 +343,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const windows = windowsDir(options.home);
   let services: Services;
 
-  if (options.codeModeIdleMs !== undefined) {
-    log(`Code Mode idle limit: ${options.codeModeIdleMs} ms`);
+  if (options.idleReleaseMs !== undefined) {
+    log(`Idle release limit: ${options.idleReleaseMs} ms`);
   }
 
   try {
@@ -370,7 +370,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       changed: () => builder.schedule(),
       // Built on the main thread after the operation that made the change.
       changedNow: () => queueMicrotask(() => builder.publishNow()),
-      ...(options.codeModeIdleMs === undefined ? {} : { codeModeIdleMs: options.codeModeIdleMs }),
+      ...(options.idleReleaseMs === undefined ? {} : { idleReleaseMs: options.idleReleaseMs }),
       ...options.deps,
     });
   } catch (error) {

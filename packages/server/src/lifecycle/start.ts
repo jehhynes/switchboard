@@ -5,7 +5,7 @@ import { serverLogPath, rotateLog, switchboardFolderOf } from '@switchboard/core
 import { spawnEnvironment } from './processEnvironment.js';
 
 /** The serving flags `server.js start` passes on to the server it starts (architecture.md § Server lifecycle). */
-export const START_FLAGS = ['config', 'extension-port', 'page-port', 'idle-ms', 'code-mode-idle-ms'] as const;
+export const START_FLAGS = ['config', 'extension-port', 'page-port', 'idle-ms', 'idle-release-ms'] as const;
 
 /** How long `server.js start` waits for the server's record; longer than a window's wait, since a login start shares the disk with everything else. */
 export const START_WAIT_MS = 15_000;
