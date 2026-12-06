@@ -62,7 +62,7 @@ import { linksFeature } from './tabs/linksFeature.js';
 import { documents as documentsFeature } from './documents/documents.js';
 import { consoleFeature } from './console/consoleFeature.js';
 import type { ConsoleModule } from './console/consoleFeature.js';
-import type { Opening } from './shell/opening.js';
+import type { Opening, OpeningActions } from './shell/opening.js';
 import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './shell/route.js';
 import type { Route, ScrollPlace, TabSet } from './shell/route.js';
 
@@ -1135,7 +1135,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       layers.sync();
       mount(head, pending === null ? null : [barFrame(renderOpeningHead(pending, view.connection)), side ? null : renderOpeningTabs(false)]);
       paneClasses(panel, []);
-      drawPane(panel, pending === null ? renderNoWorkItem(state.connected, firstBlocked()) : renderOpening(pending));
+      drawPane(panel, pending === null ? renderNoWorkItem(state.connected, firstBlocked()) : renderOpening(pending, openingActions));
 
       if (side && pending !== null) {
         mount(detailHead, renderOpeningTabs(true));
@@ -1259,6 +1259,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
   const fitStripTabs = (): boolean => tabFit.measure((wide() && listView.poolView.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
+  /** Retry and Try now: the connection tries at once. */
+  const retryNow = (): void => connection.retryNow();
+  /** Update ready's Reload. */
+  const reload = (): void => (deps.reload ?? (() => location.reload()))();
   /** The connection as the page draws it. */
   const connectionView = (): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
   const bannerHosts = shell.banners;
@@ -1269,13 +1273,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const drawConnection = (): void => {
     const shown = connectionView();
     const now = deps.now();
-    const screen = renderScreen(shown, local, now);
+    const screen = renderScreen(shown, local, now, retryNow);
 
     for (const host of bannerHosts) {
-      mount(host, renderBanner(shown, now));
+      mount(host, renderBanner(shown, now, retryNow));
     }
 
-    mount(connectionHost, [screen, renderUpdate(shown)]);
+    mount(connectionHost, [screen, renderUpdate(shown, reload)]);
     fitUpdateSpace();
     root.classList.toggle('stale', shown.state === 'offline' && shown.lastLiveAt !== null);
     root.classList.toggle('unreachable', screen !== null);
@@ -1692,11 +1696,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return row === undefined ? null : { workItemId: row.workItemId!, title: row.title };
   }
   const rowTitle = (workItemId: number): string => state.groups.flatMap((group) => group.rows).find((row) => row.workItemId === workItemId)?.title ?? 'Work item';
-  /** Try again: the open is asked once more. */
-  const retryOpening = (): void => {
-    if (selection.retry()) {
-      draw();
-    }
+  /** A failed open's controls: Try again asks for the open once more. */
+  const openingActions: OpeningActions = {
+    retry: () => {
+      if (selection.retry()) {
+        draw();
+      }
+    },
+    back: () => leaveOpening(),
   };
   /** Back to the list from an open that failed: the work item the server still shows is the page's again, and a phone shows the list. */
   const leaveOpening = (): void => {
@@ -2428,23 +2435,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   }
 
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && connection.wake(), { signal: listening.signal });
-  root.addEventListener(
-    'click',
-    (event) => {
-      const action = (event.target as HTMLElement).closest<HTMLElement>('[data-action="conn-retry"], [data-action="conn-reload"], [data-action="open-retry"], [data-action="open-back"]')?.dataset['action'];
-
-      if (action === 'open-retry') {
-        retryOpening();
-      } else if (action === 'open-back') {
-        leaveOpening();
-      } else if (action === 'conn-retry') {
-        connection.retryNow();
-      } else if (action === 'conn-reload') {
-        (deps.reload ?? (() => location.reload()))();
-      }
-    },
-    { signal: listening.signal },
-  );
   connection.start();
   draw();
 

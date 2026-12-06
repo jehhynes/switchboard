@@ -225,6 +225,13 @@ describe('the page in use', () => {
     expect(input.disabled).toBe(true);
     expect(input.placeholder).toBe('Messages cannot be sent while offline.');
     expect(root.querySelector('.header .conn-dot')?.className).toBe('conn-dot waiting');
+
+    // Retry tries at once.
+    const pings = posts.filter((post) => post.url === '/page/ping').length;
+
+    root.querySelector<HTMLElement>('.conn-banner [data-action="conn-retry"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts.filter((post) => post.url === '/page/ping')).toHaveLength(pings + 1);
     hello(FakeSource.last!);
     expect(root.querySelector('.conn-banner')).toBeNull();
     expect(root.classList.contains('stale')).toBe(false);

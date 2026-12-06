@@ -29,17 +29,23 @@ export function renderOpeningHead(opening: Opening, dot: DotView | null | undefi
   );
 }
 
-export function renderOpening(opening: Opening): VNode {
+/** What a failed open offers: to try again, or to go back to the list. */
+export interface OpeningActions {
+  retry(): void;
+  back(): void;
+}
+
+export function renderOpening(opening: Opening, actions: OpeningActions): VNode {
   if (opening.error !== null) {
     return (
       <div class="opening-failed" role="alert">
         <h3>This work item did not open</h3>
         <p class="opening-why">{opening.error}</p>
         <div class="opening-actions">
-          <button type="button" class="conn-primary" data-action="open-retry">
+          <button type="button" class="conn-primary" data-action="open-retry" onClick={actions.retry}>
             Try again
           </button>
-          <button type="button" class="opening-back" data-action="open-back">
+          <button type="button" class="opening-back" data-action="open-back" onClick={actions.back}>
             Back to the list
           </button>
         </div>

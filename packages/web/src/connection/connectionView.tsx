@@ -49,8 +49,8 @@ function retryText(view: ConnectionView, now: number): string {
   return view.nextAt === null ? 'Trying now…' : `Trying again in ${Math.max(1, Math.ceil((view.nextAt - now) / 1000))} s.`;
 }
 
-/** Over the list and the conversation once a page that was live is offline: what it shows is as it was when the connection was lost. */
-export function renderBanner(view: ConnectionView, now: number): VNode | null {
+/** Over the list and the conversation once a page that was live is offline: what it shows is as it was when the connection was lost; Retry tries now. */
+export function renderBanner(view: ConnectionView, now: number, retry: () => void): VNode | null {
   if (view.state !== 'offline' || view.lastLiveAt === null) {
     return null;
   }
@@ -58,7 +58,7 @@ export function renderBanner(view: ConnectionView, now: number): VNode | null {
   return (
     <div class="conn-banner" role="status">
       <span class="conn-banner-text">Offline. Showing what was here at {clock(view.lastLiveAt)}.</span>
-      <button type="button" class="conn-retry" data-action="conn-retry" title={retryText(view, now)}>
+      <button type="button" class="conn-retry" data-action="conn-retry" title={retryText(view, now)} onClick={retry}>
         Retry
       </button>
     </div>
@@ -69,7 +69,7 @@ export function renderBanner(view: ConnectionView, now: number): VNode | null {
  * In the page's place: Can't reach Switchboard while a page that never connected is offline, with Start Switchboard on this computer only, which
  * can start it; Signed out once the server says this browser's sign-in is gone. No work items show on either, since the page keeps none.
  */
-export function renderScreen(view: ConnectionView, local: boolean, now: number): VNode | null {
+export function renderScreen(view: ConnectionView, local: boolean, now: number, retry: () => void): VNode | null {
   if (view.state === 'signedOut') {
     return (
       <div class="conn-screen" role="alert">
@@ -97,7 +97,7 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number):
         <img class="conn-screen-icon" src="icon-192.png" alt="" width="48" height="48" />
         <h2>The server is not reachable</h2>
         <p class="conn-screen-status">{retryText(view, now)}</p>
-        <button type="button" class="conn-primary" data-action="conn-retry">
+        <button type="button" class="conn-primary" data-action="conn-retry" onClick={retry}>
           Try now
         </button>
         {local ? (
@@ -110,8 +110,8 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number):
   );
 }
 
-/** The server runs another build: the page reloads only when asked, so nothing typed, picked or playing is lost by surprise. */
-export function renderUpdate(view: ConnectionView): VNode | null {
+/** The server runs another build: the page reloads only when asked (`reload`), so nothing typed, picked or playing is lost by surprise. */
+export function renderUpdate(view: ConnectionView, reload: () => void): VNode | null {
   return !view.update || view.state === 'signedOut' ? null : (
     <div class="conn-update" role="status">
       <span class="codicon codicon-sync conn-update-icon" aria-hidden="true"></span>
@@ -119,7 +119,7 @@ export function renderUpdate(view: ConnectionView): VNode | null {
         <strong>Update ready</strong>
         <span>Reload to use the new version of Switchboard.</span>
       </span>
-      <button type="button" class="conn-reload" data-action="conn-reload">
+      <button type="button" class="conn-reload" data-action="conn-reload" onClick={reload}>
         Reload
       </button>
     </div>
