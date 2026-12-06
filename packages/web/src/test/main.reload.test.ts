@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
 import { FakeRecognition } from './fakeRecognition.js';
-import { SEND_RETRY_MS } from '../main.js';
+import { SEND_RETRY_MS } from '../conversation/messageSends.js';
 import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
@@ -642,7 +642,7 @@ describe('the page in use', () => {
     click('[data-action="picker"]');
     click('[data-action="new-conversation"]');
     await flush();
-    click('[data-action="draft-provider"][data-provider="codex"]');
+    click('.draft-note .provider-option[data-provider="codex"]');
     input().value = 'Start over';
     input().dispatchEvent(new Event('input'));
     first.page.close();
@@ -654,7 +654,7 @@ describe('the page in use', () => {
     expect(root.querySelector('#panel .new-draft')).not.toBeNull();
     expect(input().value).toBe('Start over');
     expect(root.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
-    click('[data-action="draft-cancel"]');
+    click('.draft-note .session-resume');
     expect(root.querySelector('.draft-note')).toBeNull();
     second.page.close();
 

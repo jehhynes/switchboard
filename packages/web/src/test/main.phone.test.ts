@@ -650,6 +650,7 @@ it('shows the context meter as one ring in the composer, its numbers in the tool
     expect(ring().classList.contains('ok')).toBe(true);
 
     input.value = 'my draft';
+    input.dispatchEvent(new Event('input'));
     ring().click();
     expect(ring().getAttribute('aria-expanded')).toBe('true');
     expect(slot.querySelector('.context-menu')!.textContent).toContain('Context: 10% · 20k / 200k tokens');

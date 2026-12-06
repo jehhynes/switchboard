@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { attachments, drawChips } from '../attachments.js';
+import { mount } from '../../shell/island.js';
+import { AttachedFiles, attachments } from '../attachments.js';
 import type { Attached } from '../attachments.js';
 
 const file = (id: number, name: string, path: string | null, image = false): Attached => ({ id, name, path, image, abort: null });
+/** Draws the chips into host's list, which it answers. */
+const drawChips = (host: HTMLElement, files: Attached[], onRemove: (id: number) => void): HTMLElement => {
+  mount(host, <AttachedFiles files={files} onRemove={onRemove} />);
+  return host.querySelector<HTMLElement>('.attachments')!;
+};
 const timers = { setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
 
 describe('attachment chips', () => {
@@ -25,7 +31,7 @@ describe('attachment chips', () => {
     drawChips(host, [uploading, file(8, 'shot.png', 'C:/Temp/shot.png', true)], (id) => removed.push(id));
     const chip = host.querySelector('.attachment')!;
 
-    expect(host.hidden).toBe(false);
+    expect(host.querySelector<HTMLElement>('.attachments')!.hidden).toBe(false);
     expect(chip.getAttribute('title')).toBe('Attaching notes.txt…');
     expect(chip.querySelector('.codicon')!.className).toBe('codicon codicon-loading codicon-modifier-spin');
 
@@ -39,8 +45,8 @@ describe('attachment chips', () => {
     expect(removed).toEqual([8]);
 
     drawChips(host, [], () => {});
-    expect(host.hidden).toBe(true);
-    expect(host.childNodes).toHaveLength(0);
+    expect(host.querySelector<HTMLElement>('.attachments')!.hidden).toBe(true);
+    expect(host.querySelector('.attachments')!.childNodes).toHaveLength(0);
   });
 });
 

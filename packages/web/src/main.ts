@@ -1,5 +1,4 @@
 import { applyEvent, EMPTY, pageTitle, selectedRow, withEarlier } from './shell/pageState.js';
-import { commandQuery, mentionOf, mentionQuery, sentTexts } from './conversation/composerInput.js';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
@@ -7,10 +6,9 @@ import { webLink } from './markdown/markdown.js';
 import { collapsedGroups, GROUPS_KEY } from './list/listState.js';
 import { hasMainText } from './dialogs/dialogModel.js';
 import { newView } from './shell/pageUiState.js';
-import type { NewDraft } from './conversation/newDraft.js';
 import type { PageUiState } from './shell/pageUiState.js';
 import { LIGHT_SCHEME } from './console/console.js';
-import type { ArtifactView, ContextDetails, ItemView, ReplyView } from '@switchboard/protocol';
+import type { ArtifactView, ItemView, ReplyView } from '@switchboard/protocol';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
@@ -23,37 +21,31 @@ import { renderTimeline, timelineInputs } from './conversation/timeline.js';
 import type { TimelineActions } from './conversation/timeline.js';
 import { interactions } from './conversation/interactions.js';
 import { fitFade } from './conversation/replyFade.js';
-import { isAnswerMessage } from './conversation/answersBubble.js';
 import type { CardActions } from './conversation/questionCard.js';
 import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
 import { toast } from './shell/toast.js';
-import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote } from './conversation/composer.js';
+import { composerFeature } from './conversation/composerFeature.js';
 import { barFrame, drawShell } from './shell/shell.js';
-import { composerInput } from './conversation/composerInput.js';
-import { listHeader, NO_PROVIDER } from './list/listHeader.js';
+import { listHeader } from './list/listHeader.js';
 import { listFeature } from './list/listFeature.js';
 import type { List } from './list/listFeature.js';
-import { call, read } from './connection/call.js';
+import { call } from './connection/call.js';
 import type { Called } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
-import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import { PICKER_FILES, RESUME } from '@switchboard/core/sessionInputRoutes';
-import { COMMANDS, CONTEXT_DETAILS, SEND } from '@switchboard/protocol/sessionRoutes';
+import { RESUME } from '@switchboard/core/sessionInputRoutes';
+import { SEND } from '@switchboard/protocol/sessionRoutes';
+import { SEND_RETRY_MS } from './conversation/messageSends.js';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
-import { REFUSAL } from '@switchboard/core/route';
 import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
-import { Dictation, speechRecognition } from './conversation/dictation.js';
 import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
 import { holdViewport } from './shell/viewportHold.js';
 import { pageFeatures } from './shell/feature.js';
 import { settings } from './settings/settings.js';
-import { attachments, drawChips } from './conversation/attachments.js';
-import type { Attached } from './conversation/attachments.js';
 import { Connection } from './connection/connection.js';
-import { COMMAND_MS, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch, transient } from './connection/request.js';
+import { COMMAND_MS, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch } from './connection/request.js';
 import type { Answer } from './connection/request.js';
 import { dotView, renderBanner, renderScreen, renderUpdate } from './connection/connectionView.js';
 import type { ConnectionView } from './connection/connectionView.js';
@@ -73,7 +65,6 @@ import type { ConsoleModule } from './console/consoleFeature.js';
 import type { Opening } from './shell/opening.js';
 import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './shell/route.js';
 import type { Route, ScrollPlace, TabSet } from './shell/route.js';
-import type { ContextDetailsState, ContextMenuState, ContextMeterActions } from './conversation/contextMeter.js';
 
 import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
 import { FileViews, quoteText } from './files/fileView.js';
@@ -92,16 +83,6 @@ export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => na
 /** How long an unread reply or state must be visible on a focused page before it counts as seen (architecture.md § Unread). */
 export const SEEN_MS = 1_000;
 const SEEN_CHECK_MS = 250;
-const COMPOSER_MAX_PX = 200;
-
-/** The composer box's tallest: 200 px, or a third of the visible height, the keyboard's room left out where the browser reports it (V5). */
-export function composerMax(view: { innerHeight: number; visualViewport?: { height: number } | null }): number {
-  const height = view.visualViewport?.height ?? view.innerHeight;
-
-  return height > 0 ? Math.min(COMPOSER_MAX_PX, Math.round(height / 3)) : COMPOSER_MAX_PX;
-}
-/** How long the composer says a message sent from the History or Artifacts tab went. */
-export const SENT_NOTE_MS = 4_000;
 /** The widths the sashes allow for the work items and the conversation, in pixels, their arrow-key step, and where the page keeps them. */
 export const SIDE_MIN = 200;
 export const SIDE_MAX = 600;
@@ -118,14 +99,6 @@ export const FILE_POLL_MS = 2_000;
 export { LINK_ANSWER_MS } from './tabs/linksFeature.js';
 /** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list (architecture.md § Web page). */
 const CONVERSATION_ENTRY = 'switchboardConversation';
-/** Where the page keeps the `opId` of each message sent without a settled answer, over a reload. */
-const SEND_OPS = 'switchboard.sendOps';
-/** Where the page keeps each work item's draft, over a reload. */
-const DRAFTS = 'switchboard.drafts';
-/** Where the page keeps the work items whose draft holds dictated words, over a reload. */
-const DICTATED = 'switchboard.dictated';
-/** Where the page keeps New session in this work item…'s draft, by work item, with its provider and opId, over a reload. */
-const NEW_DRAFTS = 'switchboard.newDrafts';
 
 export interface PageDeps {
   fetch: typeof fetch;
@@ -160,9 +133,6 @@ export interface PageDeps {
   /** Runs a draw before the next repaint; `requestAnimationFrame` when left out. */
   frame?(run: () => void): void;
 }
-
-/** How long a message's send is tried again on a transient failure, with the same `opId`; one try's deadline is core's `SEND_TRY_MS`. */
-export const SEND_RETRY_MS = 30_000;
 
 /**
  * The web page (architecture.md § Web page): the list of work items on the left; the selected one's conversation, History and artifacts tabs and
@@ -339,16 +309,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   let state: PageState = EMPTY;
   const view: PageUiState = newView();
-  /** A quote of lines joins the end of the message being written, after a blank line, and the box takes the focus. */
-  function quoteInMessage(text: string): void {
-    input.value = input.value.trim() === '' ? text : `${input.value.replace(/\s+$/, '')}\n\n${text}`;
-    input.setSelectionRange(input.value.length, input.value.length);
-    box.changed(input.value);
-    grow();
-    refresh();
-    keepDraft();
-    input.focus();
-  }
   // The file viewer of file tabs and artifact tabs (fileView.tsx), whose code follows this device's Wrap as the Changes tab's does.
   const fileViews = new FileViews({
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
@@ -357,7 +317,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     drawDiagrams: (element) => drawDiagrams(element),
     wrapped: (pane) => diffLayout('auto', storedWrap() ?? 'auto', pane?.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0)).wrap,
     toggleWrap: (wrapped) => keepWrap(wrapped ? 'off' : 'on'),
-    quote: (path, start, end, lines) => quoteInMessage(quoteText(shownPath(path), start, end, null, null, lines)),
+    quote: (path, start, end, lines) => composer.quote(quoteText(shownPath(path), start, end, null, null, lines)),
     now: () => deps.now(),
   });
   /** A path as a file's head shows it: relative to the session's working folder inside it, else as it is. */
@@ -439,7 +399,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     markViewed: (tick) => callRoute(MARK_VIEWED, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), ...tick }),
     local: () => localPage(),
     drawDiagrams: (element) => drawDiagrams(element),
-    quote: (text) => quoteInMessage(text),
+    quote: (text) => composer.quote(text),
     shownPath: (path) => shownPath(path),
     say: (text) => toastBox.show(text),
   }));
@@ -729,10 +689,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void settingsPane.reload(), { signal: listening.signal });
   const local = deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname);
 
-
-  // Dictation into the box with the browser's speech recognition (dictation.ts); while it is on, the composer shows on every tab, so you see
-  // that dictation is on (architecture.md § Web page).
-  const dictating = (): boolean => dictation.state !== 'off';
   const header = listHeader(shell.sideHead, list, listDialog, {
     fetch: (...args) => deps.fetch(...args),
     post: (name, body, options) => post(name, body, false, options),
@@ -790,860 +746,35 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw: () => draw(),
   }));
 
-  // ---- The composer ----
-  mount(composerHost, renderComposer({ chip: { count: 0, hidden: true, go: () => undefined }, meter: null, mic: null }));
-
-  const input = composerHost.querySelector('textarea')!;
-  const send = composerHost.querySelector<HTMLButtonElement>('button.send')!;
-  const menu = composerHost.querySelector<HTMLElement>('.composer-menu')!;
-  const contextSlot = composerHost.querySelector<HTMLElement>('.context-meter')!;
-  const liveWords = composerHost.querySelector<HTMLElement>('.live-words')!;
-  const mirror = composerHost.querySelector<HTMLElement>('.live-mirror')!;
-  const mirrorText = composerHost.querySelector<HTMLElement>('.mirror-text')!;
-  const attachButton = composerHost.querySelector<HTMLButtonElement>('button.attach')!;
-  const attachInput = composerHost.querySelector<HTMLInputElement>('input.attach-input')!;
-  const chips = composerHost.querySelector<HTMLElement>('.attachments')!;
-  // The work items whose draft holds dictated words, so their message goes as dictated and the server tags it `[voice]`; kept with the drafts over
-  // a reload, and cleared on send or when the box is emptied.
-  const dictatedDrafts = {
-    read: (): number[] => {
-      const kept = device.readJson(DICTATED);
-
-      return Array.isArray(kept) ? kept.filter((one): one is number => typeof one === 'number') : [];
-    },
-    has: (workItemId: number): boolean => dictatedDrafts.read().includes(workItemId),
-    set: (workItemId: number, on: boolean): void => {
-      const kept = dictatedDrafts.read().filter((one) => one !== workItemId);
-
-      // Storage full or refused: the message goes as typed.
-      device.writeJson(DICTATED, on ? [...kept, workItemId].slice(-50) : kept);
-    },
-  };
-  const dictation = new Dictation(speechRecognition(window), {
-    lang: () => navigator.language,
-    interim: (text) => {
-      liveWords.textContent = text;
-      liveWords.hidden = text === '';
-      showLive();
-      // The box grew or shrank under the conversation, which stays at its end.
-      followEnd();
-    },
-    final: (text) => {
-      if (draftOf === null) {
-        return;
-      }
-
-      // Heard words join the end of the box, and the caret and selection stay where they were.
-      const { selectionStart, selectionEnd, selectionDirection } = input;
-
-      input.value = input.value === '' || /\s$/.test(input.value) ? `${input.value}${text}` : `${input.value} ${text}`;
-      input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
-      dictatedDrafts.set(draftOf, true);
-      // An open list was for the text before the words.
-      box.changed(input.value);
-      closeMenu();
-      keepDraft();
-      grow();
-      refresh();
-    },
-    changed: () => draw(),
-    failed: (error) => showError(error),
-  });
-
-  let sending = false;
-  /**
-   * The `opId` of the last message each work item sent without an answer that settled it, with its session, launch and text, kept in local
-   * storage over a reload, so the same message sent again, from here or after a reload, reuses it and the server types it once; another message
-   * from the same work item replaces it.
-   */
-  const sendOps = (): Record<string, { key: string; opId: string }> => {
-    const kept = device.readJson(SEND_OPS);
-
-    return kept !== null && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, { key: string; opId: string }>) : {};
-  };
-  /** Keeps `op` as the work item's unsettled send, or with null settles `settled`, only while it is still the one kept, as another page of this device may have kept a newer one. */
-  const keepSendOp = (workItemId: number | null, op: { key: string; opId: string } | null, settled?: string): void => {
-    if (workItemId === null) {
-      return;
-    }
-
-    const kept = sendOps();
-
-    if (op === null && kept[String(workItemId)]?.opId !== settled) {
-      return;
-    }
-
-    delete kept[String(workItemId)];
-
-    // Refused: kept for this page only through the retries.
-    device.writeJson(SEND_OPS, op === null ? kept : Object.fromEntries([...Object.entries(kept), [String(workItemId), op]].slice(-20)));
-  };
-  /** Why a message was not sent: the server's reason, or the plain words for no answer. */
-  const notSent = (answer: Answer): string => (transient(answer.failure) ? `Your message was not sent. ${String(answer.body['error'])}` : String(answer.body['error'] ?? 'Your message was not sent. Try again.'));
-  let draftOf: number | null = null;
-  const box = composerInput();
-  // Why a message of another work item was not sent, shown when the composer shows that work item again.
-  const errors = new Map<number, string>();
-  // The messages this page sent, by ID, and not-sent events whose send had not answered yet, so a late refusal finds its text.
-  const mine = new Set<string>();
-  const unsent = new Map<string, { text: string; error: string; workItemId: number | null }>();
-  // Returns that arrived while the composer was sending, put back once it answered.
-  const held: Array<{ text: string; error: string; workItemId: number | null; dictated: boolean }> = [];
-  let menuOpen: { kind: 'files'; start: number; items: Array<{ path: string; dir: boolean }> } | { kind: 'commands'; items: Array<{ name: string; description: string }> } | null = null;
-  let active = 0;
-
-  /** Whether the page shows New session in this work item…'s draft for the work item it shows. */
-  const draftShown = (): boolean => view.newDraft !== null && view.newDraft.workItemId === (state.scope?.workItemId ?? null);
-  const drafts = (): Record<string, string> => {
-    const kept = device.readJson(DRAFTS);
-
-    return kept !== null && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, string>) : {};
-  };
-  /** New session in this work item…'s drafts kept, by work item; any malformed one is left out. */
-  const newDrafts = (): Record<string, { provider: string; text: string; opId: string }> => {
-    const kept = device.readJson(NEW_DRAFTS);
-
-    return kept === null || typeof kept !== 'object' || Array.isArray(kept)
-      ? {}
-      : Object.fromEntries(Object.entries(kept as Record<string, Record<string, unknown>>).filter(([, one]) => one !== null && typeof one === 'object' && typeof one['provider'] === 'string' && typeof one['text'] === 'string' && typeof one['opId'] === 'string')) as Record<string, { provider: string; text: string; opId: string }>;
-  };
-  /** Keeps New session in this work item…'s draft of a work item, its text the box's, or with null drops it. */
-  const keepNewDraft = (workItemId: number, draft: NewDraft | null): void => {
-    const all = newDrafts();
-
-    if (draft === null) {
-      delete all[workItemId];
-    } else {
-      all[workItemId] = { provider: draft.provider, text: input.value, opId: draft.opId };
-    }
-
-    // Refused: kept for this page only.
-    device.writeJson(NEW_DRAFTS, all);
-  };
-  const keepDraft = (): void => {
-    // New session in this work item…'s text is not the work item's draft, which waits for its session; it is kept apart.
-    if (draftShown()) {
-      keepNewDraft(view.newDraft!.workItemId, view.newDraft);
-      return;
-    }
-
-    if (draftOf === null || sending) {
-      return;
-    }
-
-    const all = drafts();
-
-    if (input.value === '') {
-      delete all[draftOf];
-    } else {
-      all[draftOf] = input.value;
-    }
-
-    device.writeJson(DRAFTS, all);
-  };
-
-  // ---- Attached files (architecture.md § Web page) ----
-  const attachedFiles = attachments({
-    ...timers,
-    shown: () => draftOf,
-    refused: (workItemId, error) => (workItemId === draftOf ? showError(error) : void errors.set(workItemId, error)),
-    changed: () => {
-      drawAttachments();
-      refresh();
-    },
-    expired: () => connection.check(),
-  });
-  const shownAttachments = (): Attached[] => (draftOf === null ? [] : attachedFiles.of(draftOf));
-  const uploading = (): boolean => shownAttachments().some((one) => one.path === null);
-  /** A chip's remove button drops its file and ends its upload. */
-  const removeAttachment = (id: number): void => {
-    if (draftOf === null || !attachedFiles.remove(draftOf, id)) {
-      return;
-    }
-
-    drawAttachments();
-    refresh();
-    input.focus();
-  };
-  const drawAttachments = (): void => drawChips(chips, shownAttachments(), removeAttachment);
-  /** Whether the composer takes files now: a conversation shown whose session can take a message. */
-  const canAttach = (): boolean => draftOf !== null && state.key !== null && state.scope !== null && state.connected && state.session?.conversation === 'full';
-  /** Attaches files picked, pasted or dropped to the shown work item. */
-  const attachFiles = (files: readonly File[]): void => {
-    if (!canAttach() || files.length === 0) {
-      return;
-    }
-
-    const refused = attachedFiles.add(draftOf!, state.key!, state.scope!.scopeGen, files);
-
-    if (refused.length > 0) {
-      showError(refused.join(' '));
-    }
-
-    drawAttachments();
-    refresh();
-  };
-  const sentNote = composerHost.querySelector<HTMLElement>('.composer-sent')!;
-  let sentTimer: ReturnType<typeof setTimeout> | undefined;
-  /** A message sent from another tab leaves that tab shown, with a short line that it went. */
-  const confirmSent = (): void => {
-    clearTimeout(sentTimer);
-
-    // Where the tabs fold into the conversation's, the composer hides off the Chat tab, so the toast says it there.
-    if (root.classList.contains('off-conversation')) {
-      sentNote.hidden = true;
-      toastBox.show('Sent. Its reply shows on the Chat tab.', 'info');
-      return;
-    }
-
-    // The maximized column shows a tab over the conversation, with the composer below it while the mic is on.
-    sentNote.hidden = choice.homeShown() && !panelMaximized;
-
-    if (!sentNote.hidden) {
-      sentTimer = setTimeout(() => void (sentNote.hidden = true), SENT_NOTE_MS);
-    }
-  };
   /** Shows why something was refused or failed in the toast, or hides a refusal shown there with null. */
   const showError = (text: string | null): void => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning'));
-  /** Live words show dimmed right after the box's text, on its line, from a copy of the text laid out under the box (architecture.md § Web page). */
-  const syncLive = (): void => {
-    const shown = !liveWords.hidden;
-
-    mirrorText.textContent = shown ? input.value : '';
-    liveWords.dataset['lead'] = shown && input.value !== '' && !/\s$/.test(input.value) ? ' ' : '';
-    composerHost.classList.toggle('live-showing', shown);
-  };
-  const grow = (): void => {
-    syncLive();
-    input.style.paddingBottom = '';
-    input.style.height = 'auto';
-
-    // Live words that wrap past the text add their height below it, so the box's scroll range and the copy's match at any height.
-    const extra = liveWords.hidden ? 0 : Math.max(0, mirror.scrollHeight - input.scrollHeight);
-
-    if (extra > 0) {
-      input.style.paddingBottom = `${10 + extra}px`;
-    }
-
-    input.style.height = `${Math.min(input.scrollHeight, composerMax(window))}px`;
-    mirror.scrollTop = input.scrollTop;
-  };
-  // The keyboard opening or the phone turning changes the box's tallest.
-  (typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : window).addEventListener('resize', () => grow(), { signal: listening.signal });
-  /** New live words scroll into view at the end of the box. */
-  const showLive = (): void => {
-    grow();
-
-    if (!liveWords.hidden) {
-      input.scrollTop = input.scrollHeight;
-      mirror.scrollTop = input.scrollTop;
-    }
-  };
-  /** Leaves New session in this work item…'s draft unsent, starting nothing, and puts the work item's own draft back in the box. */
-  const leaveDraft = (): void => {
-    if (view.newDraft === null) {
-      return;
-    }
-
-    keepNewDraft(view.newDraft.workItemId, null);
-    view.newDraft = null;
-    input.value = draftOf === null ? '' : (drafts()[draftOf] ?? '');
-    box.reset();
-    showError(null);
-    grow();
-    refresh();
-  };
-  // New session in this work item…'s draft sends its text alone, with no session yet to take files or commands.
-  const canSend = (): boolean =>
-    state.connected && !sending && (draftShown() ? view.newDraft?.sending === false && input.value.trim() !== '' : state.session?.conversation === 'full' && !uploading() && (input.value.trim() !== '' || shownAttachments().length > 0));
-  const refresh = (): void => {
-    send.disabled = !canSend();
-  };
-  // Closing the list drops its request still on the way, so its answer does not open it again.
-  const closeMenu = (): void => {
-    box.cancel();
-    menuOpen = null;
-    menu.hidden = true;
-    mount(menu, null);
-    input.removeAttribute('aria-activedescendant');
-  };
-  const drawMenu = (): void => {
-    if (menuOpen === null) {
-      closeMenu();
-      return;
-    }
-
-    mount(menu, renderComposerMenu(menuOpen, active));
-    menu.setAttribute('aria-label', menuOpen.kind === 'files' ? 'Files' : 'Slash commands');
-    menu.hidden = false;
-
-    if (menuOpen.items.length > 0) {
-      input.setAttribute('aria-activedescendant', composerOptionId(active));
-    } else {
-      input.removeAttribute('aria-activedescendant');
-    }
-  };
-  /** The `@` picker and the `/` list follow the text before the caret. */
-  const follow = async (): Promise<void> => {
-    const before = input.value.slice(0, input.selectionStart);
-    const mention = mentionQuery(before);
-    const slash = commandQuery(before);
-    const ask = box.ask();
-    const shown = state.scope?.scopeGen;
-    // A later choice of a work item or session leaves the answer for the earlier one.
-    const picked = selection.choice();
-    const current = (): boolean => box.current(ask) && shown === state.scope?.scopeGen && selection.latest(picked);
-
-    if (mention !== null && state.key !== null) {
-      const answer = await read(timers, PICKER_FILES, state.key, { q: mention.query });
-      const files = 'value' in answer ? answer.value.files : [];
-
-      if (current()) {
-        menuOpen = { kind: 'files', start: mention.start, items: files };
-        active = 0;
-        drawMenu();
-      }
-    } else if (slash !== null && state.session !== null && !draftShown()) {
-      const answer = await callRoute(COMMANDS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id });
-      const commands = ('value' in answer ? answer.value.commands : []).filter((one) => one.name.toLowerCase().includes(slash.toLowerCase()));
-
-      if (current()) {
-        menuOpen = { kind: 'commands', items: commands.sort((a, b) => Number(!a.name.toLowerCase().startsWith(slash.toLowerCase())) - Number(!b.name.toLowerCase().startsWith(slash.toLowerCase()))) };
-        active = 0;
-        drawMenu();
-      }
-    } else {
-      closeMenu();
-    }
-  };
-  const choose = (index: number): void => {
-    const open = menuOpen;
-
-    if (open === null || open.items[index] === undefined) {
-      return;
-    }
-
-    if (open.kind === 'files') {
-      const mention = mentionOf(open.items[index].path);
-
-      if (mention !== null) {
-        input.setRangeText(`${mention} `, open.start, input.selectionEnd, 'end');
-        box.changed(input.value);
-      }
-    } else {
-      input.value = box.choose(open.items[index].name);
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
-
-    closeMenu();
-    input.focus();
-    grow();
-    refresh();
-    keepDraft();
-  };
-  const submit = async (): Promise<void> => {
-    if (draftShown()) {
-      void sendDraft();
-      return;
-    }
-
-    if (!canSend() || state.scope === null || state.session === null) {
-      return;
-    }
-
-    // Attached files go as mentions after the text.
-    const files = shownAttachments().slice();
-    const typed = input.value;
-    const mentions = files.flatMap((one) => mentionOf(one.path!.replaceAll('\\', '/')) ?? []);
-    const text = mentions.length === 0 ? typed : typed.trim() === '' ? mentions.join(' ') : `${typed.replace(/\s+$/, '')} ${mentions.join(' ')}`;
-    const asCommand = box.asCommand(text);
-    const target = { sessionId: state.session.id, launch: state.session.launch };
-    const from = draftOf;
-
-    // Words heard after Send are not part of the message.
-    dictation.abort();
-    sending = true;
-    input.readOnly = true;
-    composerHost.classList.add('sending');
-    // A list open or asked for belongs to the text being sent.
-    closeMenu();
-    refresh();
-
-    // A send whose answer was lost is tried again with the same opId, by the retries and by the next Send of the same text, so the server
-    // types it once however often it arrives.
-    const sendKey = JSON.stringify([target.sessionId, target.launch, text, asCommand]);
-    const kept = from === null ? undefined : sendOps()[String(from)];
-    const op = kept?.key === sendKey ? kept.opId : newOp();
-
-    keepSendOp(from, { key: sendKey, opId: op });
-
-    // A draft with dictated words goes as dictated (architecture.md § Dictation).
-    const dictated = from !== null && dictatedDrafts.has(from);
-    const sent = callRetrying(SEND, () => ({ scopeGen: state.scope?.scopeGen ?? -1, opId: op, ...target, text, ...(asCommand ? { command: true } : {}), ...(dictated ? { dictated: true } : {}) }), SEND_RETRY_MS);
-
-    toEnd();
-
-    const called = await sent;
-    const failed = 'failed' in called ? called.failed : null;
-
-    // Settled: taken, or refused for good. No answer, an answer the page cannot read, or a refusal for a page key or scope generation the page
-    // has not caught up with after a reconnect, which the server gives before it looks at the opId, leaves it unsettled.
-    if (failed === null || failed.failure === 'bad' || (failed.status === 409 && failed.body['code'] !== REFUSAL.scopeChanged)) {
-      keepSendOp(from, null, op);
-    }
-
-    sending = false;
-    input.readOnly = false;
-    composerHost.classList.remove('sending');
-
-    const id = 'value' in called ? called.value.message.id : null;
-    const late = id === null ? undefined : unsent.get(id);
-
-    if (id !== null && late === undefined) {
-      mine.add(id);
-
-      if (from !== null) {
-        dictatedDrafts.set(from, false);
-      }
-
-      if (from === draftOf) {
-        input.value = '';
-        box.changed(input.value);
-        showError(null);
-        confirmSent();
-      }
-
-      const all = drafts();
-
-      if (from !== null) {
-        delete all[from];
-        device.writeJson(DRAFTS, all);
-        // Files attached while it was sent stay for the next message.
-        attachedFiles.sent(from, files);
-      }
-
-      keepDraft();
-      drawAttachments();
-    } else if (late !== undefined) {
-      // Refused before its send answered: the text stays where it was typed, with why.
-      unsent.delete(id!);
-
-      if (from === draftOf) {
-        showError(late.error);
-      } else {
-        // Its files stay attached, so only the typed text goes back.
-        giveBack(from, typed, late.error, dictated);
-      }
-    } else if (from === draftOf) {
-      showError(notSent(failed!));
-    } else {
-      giveBack(from, '', notSent(failed!));
-    }
-
-    for (const one of held.splice(0)) {
-      giveBack(one.workItemId, one.text, one.error, one.dictated);
-    }
-
-    box.changed(input.value);
-    grow();
-    refresh();
-  };
-  /** Puts a message's text that was not sent back in its own work item's draft, below what is there, with why; dictated text keeps the draft dictated. */
-  const giveBack = (workItemId: number | null, text: string, error: string, dictated = false): void => {
-    const below = (draft: string): string => (text === '' ? draft : draft.trim() === '' ? text : `${draft.replace(/\n+$/, '')}\n\n${text}`);
-
-    if (workItemId === null || workItemId === draftOf) {
-      if (sending) {
-        held.push({ text, error, workItemId, dictated });
-        return;
-      }
-
-      if (dictated && text !== '' && draftOf !== null) {
-        dictatedDrafts.set(draftOf, true);
-      }
-
-      input.value = below(input.value);
-      box.changed(input.value);
-      closeMenu();
-      showError(error);
-      keepDraft();
-      grow();
-      refresh();
-      return;
-    }
-
-    const all = drafts();
-    const draft = below(all[workItemId] ?? '');
-
-    if (draft !== '') {
-      all[workItemId] = draft;
-    }
-
-    if (dictated && text !== '') {
-      dictatedDrafts.set(workItemId, true);
-    }
-
-    device.writeJson(DRAFTS, all);
-    errors.set(workItemId, error);
-  };
-
-  input.addEventListener('scroll', () => void (mirror.scrollTop = input.scrollTop));
-  input.addEventListener('input', () => {
-    box.changed(input.value);
-    grow();
-    refresh();
-    keepDraft();
-    void follow();
+  // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send, and the note above it.
+  const composer = composerFeature({
+    host: composerHost,
+    note,
+    view,
+    page: () => state,
+    selection,
+    wanted: () => wanted(),
+    connection: () => connection.state,
+    requests: timers,
+    callRoute,
+    callRetrying,
+    newOp: () => newOp(),
+    chip: () => cards.chip(),
+    resuming: () => resuming,
+    showError,
+    say: (text) => toastBox.show(text, 'info'),
+    offConversation: () => root.classList.contains('off-conversation'),
+    homeShown: () => choice.homeShown() && !panelMaximized,
+    showHome: () => showHome(),
+    chooseHome: () => choice.showHome(),
+    expired: () => connection.check(),
+    followEnd: () => followEnd(),
+    toEnd: () => toEnd(),
+    draw: () => draw(),
+    signal: listening.signal,
   });
-  input.addEventListener('keydown', (event) => {
-    // Keys an input method composes with are its own: they neither pick from the list nor send. Some browsers mark its Enter only with key code 229.
-    if (event.isComposing || event.keyCode === 229) {
-      return;
-    }
-
-    if (menuOpen !== null && menuOpen.items.length > 0 && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-      active = (active + (event.key === 'ArrowDown' ? 1 : menuOpen.items.length - 1)) % menuOpen.items.length;
-      drawMenu();
-      event.preventDefault();
-      return;
-    }
-
-    // Only a bare Enter or Tab picks: Shift+Enter adds a line and Shift+Tab moves the focus, and with Ctrl, Alt or Meta the key does nothing,
-    // so a half-typed query is never sent.
-    if (menuOpen !== null && (event.key === 'Enter' || event.key === 'Tab') && menuOpen.items.length > 0 && !event.shiftKey) {
-      if (!event.ctrlKey && !event.altKey && !event.metaKey) {
-        choose(active);
-      }
-
-      event.preventDefault();
-      return;
-    }
-
-    // An Escape the box uses is marked used, so the page's own Escape does not also close the drawer or the maximized column.
-    if (event.key === 'Escape') {
-      // Escape also drops a list asked for but not shown yet.
-      box.cancel();
-
-      if (menuOpen !== null) {
-        closeMenu();
-        event.preventDefault();
-      }
-
-      return;
-    }
-
-    // Up and Down at the box's first and last lines walk the session's earlier messages, and give the draft back after the newest.
-    // A recalled `/name` goes escaped; the draft given back after the newest keeps the command chosen in it.
-    if ((event.key === 'ArrowUp' && !input.value.slice(0, input.selectionStart).includes('\n')) || (event.key === 'ArrowDown' && box.walking && !input.value.slice(input.selectionEnd).includes('\n'))) {
-      const recalled = box.recall(event.key === 'ArrowUp', input.value, sentTexts(state.items));
-
-      if (recalled === null) {
-        return;
-      }
-
-      input.value = recalled;
-      event.preventDefault();
-      grow();
-      refresh();
-      return;
-    }
-
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-      event.preventDefault();
-      void submit();
-    }
-  });
-  menu.addEventListener('mousedown', (event) => {
-    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
-
-    if (row !== null) {
-      event.preventDefault();
-      choose(Number(row.dataset['index']));
-    }
-  });
-  // A press on Send leaves the focus in the box, so you can go on typing; Tab still reaches it.
-  send.addEventListener('mousedown', (event) => {
-    if (document.activeElement === input) {
-      event.preventDefault();
-    }
-  });
-  send.addEventListener('click', () => void submit());
-  // The + button opens the browser's file picker, which a phone offers its camera and photos in too.
-  attachButton.addEventListener('click', () => {
-    if (canAttach()) {
-      attachInput.click();
-    }
-  });
-  attachInput.addEventListener('change', () => {
-    attachFiles([...(attachInput.files ?? [])]);
-    attachInput.value = '';
-  });
-  // Files pasted with no text beside them are attached; text pasted with a picture, as from a web page, stays text.
-  input.addEventListener('paste', (event) => {
-    const data = event.clipboardData;
-    const files = [...(data?.files ?? [])];
-
-    if (data === null || files.length === 0 || [...data.types].includes('text/plain')) {
-      return;
-    }
-
-    event.preventDefault();
-    attachFiles(files);
-  });
-  // Files dragged onto the page from the computer are attached; a drop the composer cannot take is still kept from opening the file in the tab.
-  const carriesFiles = (event: DragEvent): boolean => [...(event.dataTransfer?.types ?? [])].includes('Files');
-
-  document.addEventListener(
-    'dragover',
-    (event) => {
-      if (!carriesFiles(event)) {
-        return;
-      }
-
-      event.preventDefault();
-      composerHost.classList.toggle('drop-target', canAttach());
-
-      if (event.dataTransfer !== null) {
-        event.dataTransfer.dropEffect = canAttach() ? 'copy' : 'none';
-      }
-    },
-    { signal: listening.signal },
-  );
-  document.addEventListener(
-    'dragleave',
-    (event) => {
-      if (event.relatedTarget === null) {
-        composerHost.classList.remove('drop-target');
-      }
-    },
-    { signal: listening.signal },
-  );
-  document.addEventListener(
-    'drop',
-    (event) => {
-      composerHost.classList.remove('drop-target');
-
-      if (!carriesFiles(event)) {
-        return;
-      }
-
-      event.preventDefault();
-
-      // Files dropped on another tab, where the tabs fold and the composer hides, show the Chat tab, so their chips show.
-      if (root.classList.contains('off-conversation') && canAttach()) {
-        showHome();
-      }
-
-      attachFiles([...(event.dataTransfer?.files ?? [])]);
-    },
-    { signal: listening.signal },
-  );
-  composerHost.querySelector('button.slash')!.addEventListener('click', () => {
-    if (input.value === '' && !input.disabled && !draftShown()) {
-      input.value = '/';
-      box.changed('/');
-      input.focus();
-      input.setSelectionRange(1, 1);
-      void follow();
-    }
-  });
-  /** The mic starts dictation; not while a message is on its way: the box is read-only until the server answers, and taken, it empties. */
-  const startDictation = (): void => {
-    if (sending) {
-      return;
-    }
-
-    showError(null);
-    dictation.start();
-  };
-  /** Whether the composer shows the mic: a session it can talk to, in a browser that takes dictation. */
-  let micShown = false;
-  // The context meter's menu (architecture.md § Context meter): closed, open, or asking to confirm Compact, which sends /compact as a chosen
-  // slash command to the session the page shows, leaving the box's draft alone.
-  let contextMenu: ContextMenuState = 'closed';
-  // The menu's details, read once on Show details for the page's scope and session they were asked for, and dropped when the menu closes or
-  // the page shows another scope.
-  let contextDetails: { key: string | null; scopeGen: number | null; sessionId: string; state: ContextDetailsState } | null = null;
-  const detailsShown = (asked: { key: string | null; scopeGen: number | null; sessionId: string }): boolean => asked.key === state.key && asked.scopeGen === (state.scope?.scopeGen ?? null) && asked.sessionId === state.session?.id;
-  const contextActions: ContextMeterActions = {
-    toggle: () => setContextMenu(contextMenu === 'closed' ? 'open' : 'closed'),
-    compact: () => setContextMenu('confirm', 'compact-confirm'),
-    cancel: () => setContextMenu('open', 'compact'),
-    confirm: () => void compact(),
-    details: () => void showDetails(),
-    escape: () => setContextMenu('closed', 'toggle'),
-  };
-  /** Draws the composer's parts: the chip of questions waiting, the context meter and the mic. */
-  const drawComposer = (): void => {
-    const details = contextDetails?.state ?? { state: 'none' as const };
-    // New session in this work item…'s draft has no session whose context to show yet.
-    const full = state.connected && state.session?.conversation === 'full' && !draftShown();
-
-    mount(
-      composerHost,
-      renderComposer({
-        chip: cards.chip(),
-        meter: state.session === null ? null : { view: state.session.context, menu: contextMenu, compact: full, details, actions: contextActions },
-        mic: micShown ? { state: dictation.state, start: startDictation, stop: () => dictation.stop() } : null,
-      }),
-    );
-  };
-  const drawContext = (): void => {
-    // New session in this work item…'s draft has no session whose context to show yet.
-    const full = state.connected && state.session?.conversation === 'full' && !draftShown();
-
-    if (!full && contextMenu === 'confirm') {
-      contextMenu = 'open';
-    }
-
-    if (contextDetails !== null && !detailsShown(contextDetails)) {
-      contextDetails = null;
-    }
-
-    drawComposer();
-  };
-  const setContextMenu = (menu: ContextMenuState, focus: string | null = null): void => {
-    contextMenu = menu;
-
-    if (menu === 'closed') {
-      contextDetails = null;
-    }
-
-    drawContext();
-
-    if (focus !== null) {
-      contextSlot.querySelector<HTMLElement>(`[data-context="${focus}"]`)?.focus();
-    }
-  };
-  const compact = async (): Promise<void> => {
-    const session = state.session;
-
-    setContextMenu('closed', 'toggle');
-
-    if (session === null || session.conversation !== 'full' || !state.connected) {
-      return;
-    }
-
-    const from = draftOf;
-    const answer = await callRoute(SEND, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: session.id, launch: session.launch, text: '/compact', command: true });
-    const why = 'failed' in answer ? String(answer.failed.body['error'] ?? 'The session did not run /compact.') : null;
-
-    // A refusal shows above the box of the conversation it was sent from, now or when it is selected again.
-    if (why !== null && from === draftOf) {
-      showError(why);
-    } else if (why !== null && from !== null) {
-      errors.set(from, why);
-    }
-  };
-
-  const showDetails = async (): Promise<void> => {
-    const session = state.session;
-
-    if (session === null) {
-      return;
-    }
-
-    const asked = { key: state.key, scopeGen: state.scope?.scopeGen ?? null, sessionId: session.id, state: { state: 'loading' } as ContextDetailsState };
-
-    contextDetails = asked;
-    drawContext();
-
-    const answer = await callRoute(CONTEXT_DETAILS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: session.id });
-
-    // The menu closed, was asked again, or the page moved to another scope meanwhile.
-    if (contextDetails !== asked || !detailsShown(asked)) {
-      return;
-    }
-
-    contextDetails = {
-      ...asked,
-      state: 'value' in answer ? { state: 'shown', details: answer.value.details } : { state: 'failed', error: String(answer.failed.body['error'] ?? 'Switchboard could not read the details.') },
-    };
-    drawContext();
-  };
-
-  // A click in the meter can redraw the element it hit, which is still on the click's path.
-  document.addEventListener(
-    'click',
-    (event) => {
-      if (contextMenu !== 'closed' && !event.composedPath().includes(contextSlot)) {
-        setContextMenu('closed');
-      }
-    },
-    { signal: listening.signal },
-  );
-
-  // Dictation stops when the page is hidden, as when you switch apps.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.abort(), { signal: listening.signal });
-  // A box emptied holds no dictated words any more.
-  input.addEventListener('input', () => {
-    if (input.value === '' && draftOf !== null) {
-      dictatedDrafts.set(draftOf, false);
-    }
-  });
-
-  /** The composer follows the selected work item: its own draft, enabled only for a session it can talk to. */
-  const updateComposer = (): void => {
-    const id = state.scope?.workItemId ?? null;
-
-    if (id !== draftOf) {
-      // New session in this work item…'s draft belongs to the work item it was chosen in.
-      if (view.newDraft !== null && view.newDraft.workItemId !== id) {
-        view.newDraft = null;
-      }
-
-      // Dictation belongs to the work item it was started in.
-      dictation.abort();
-      draftOf = id;
-      input.value = id === null ? '' : (drafts()[id] ?? '');
-
-      // New session in this work item…'s draft left unsent, as before a reload, comes back with its text, provider and opId.
-      const keptNew = id === null || view.newDraft !== null ? undefined : newDrafts()[id];
-
-      if (id !== null && keptNew !== undefined) {
-        view.newDraft = { workItemId: id, provider: keptNew.provider, installed: null, opId: keptNew.opId, sending: false };
-        input.value = keptNew.text;
-        void askProviders(view.newDraft);
-      }
-      box.reset();
-      showError(id === null ? null : (errors.get(id) ?? null));
-      closeMenu();
-      contextMenu = 'closed';
-      drawAttachments();
-
-      if (id !== null) {
-        errors.delete(id);
-      }
-    }
-
-    const drafting = draftShown();
-    // The draft's composer types the new conversation's first message; the mic stays with the sessions.
-    const live = state.connected && state.session?.conversation === 'full' && !drafting;
-    const full = live || (state.connected && drafting);
-
-    // Shown under the other tabs where they fold only while dictation is on (shell.css, #root.off-conversation).
-    composerHost.hidden = state.scope === null;
-    input.disabled = !full;
-    attachButton.disabled = !live;
-    input.placeholder = drafting
-      ? 'First message of the new session…'
-      : full
-      ? 'Message…'
-      : state.scope?.earlier === true
-        ? 'Switch to the current session to send a message.'
-        : state.session?.state === 'ended' && state.session.conversation !== 'none'
-          ? 'Resume the session to send a message.'
-        : (state.session?.reason ?? (state.connected ? 'No session has started yet.' : connection.state === 'offline' ? 'Messages cannot be sent while offline.' : connection.state === 'signedOut' ? 'Signed out.' : 'Connecting to the server…'));
-    // Dictation stops when the session can no longer take a message.
-    if (!live) {
-      dictation.abort();
-    }
-
-    micShown = live && dictation.supported;
-    drawContext();
-    grow();
-    refresh();
-  };
 
   // ---- Drawing ----
   let mermaidRun: Promise<boolean> | null = null;
@@ -1817,7 +948,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
-  const cards = cardLinks({ page: () => state, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError, drawComposer: () => drawComposer() });
+  const cards = cardLinks({ page: () => state, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError, drawComposer: () => composer.draw() });
 
   panel.addEventListener('scroll', cards.showWaiting);
   window.addEventListener('resize', cards.showWaiting, { signal: listening.signal });
@@ -1925,8 +1056,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // Leaving the conversation for the list in the phone's layout (Back, a swipe right or the browser's back, all through back(), or a refused
     // open) leaves the work item, so dictation stops, after this draw, since stopping draws again.
-    if (listing && !wasListing && isPhone() && dictating()) {
-      queueMicrotask(() => dictation.abort());
+    if (listing && !wasListing && isPhone() && composer.dictating()) {
+      queueMicrotask(() => composer.stopDictation());
     }
 
     wasListing = listing;
@@ -1935,10 +1066,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     document.title = pageTitle(state.groups);
     listView.draw();
-
-    // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does;
-    // the page resumes it in the terminal holder, or a Codex thread in its daemon, without a terminal.
-    mount(note, draftShown() ? renderDraftNote(view.newDraft!) : renderEndedNote(state.session, resuming, state.scope?.earlier === true ? (state.scope.workItemId ?? null) : null));
 
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
     // While another work item opens, the columns keep their widths and the conversation's composer its place (opening.css), so nothing moves when it comes.
@@ -1956,7 +1083,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off (shell.css);
     // while it is on, the composer shows under every tab, and the maximized column ends above it.
     // A work item being opened opens on the Chat tab there, so its composer keeps its place meanwhile.
-    const micShown = dictating();
+    const micShown = composer.dictating();
 
     root.classList.toggle('dictating', micShown);
     // A pool ticket has no conversation, so no composer either.
@@ -1988,7 +1115,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       listView.poolView.draw(pool, tabFit.fit);
       // The work item's panes are drawn anew, at their kept places, when it shows again.
       shown = null;
-      updateComposer();
+      composer.update();
       return;
     }
 
@@ -2006,7 +1133,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       shown = null;
-      updateComposer();
+      composer.update();
       return;
     }
 
@@ -2037,7 +1164,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       drawKind(detailBody, choice.side());
     }
     // The composer first, so the conversation is scrolled against its final height.
-    updateComposer();
+    composer.update();
 
     // By work item and session, not scope generation, so a reconnect's new generation keeps the operator's place; a tab other than the
     // conversation by work item alone, so a new session of the work item keeps its place too.
@@ -2481,8 +1608,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.picker = false;
     view.actions = false;
     view.dialog = null;
-    leaveDraft();
-    closeMenu();
+    composer.leave();
     features.chosen();
     // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
     // Behind the phone's list the address stays the list's (keepRoute).
@@ -2516,8 +1642,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     listView.closeMenus();
     listView.poolView.end();
-    leaveDraft();
-    closeMenu();
+    composer.leave();
     view.picker = false;
     showError(null);
     selection.chooseSession({ workItemId, sessionId });
@@ -2735,12 +1860,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     page: () => state,
     callRoute,
     sendAnswers: (build) => callRetrying(SEND, build, SEND_RETRY_MS),
-    takeUnsent: (messageId) => {
-      const late = unsent.get(messageId);
-
-      unsent.delete(messageId);
-      return late?.error;
-    },
+    takeUnsent: (messageId) => composer.takeUnsent(messageId),
     newOp: () => newOp(),
     showError: (text) => showError(text),
     draw: () => draw(),
@@ -2755,7 +1875,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   const timelineActions: TimelineActions = {
     // Back in the composer to read and send again; never sent from here, since the session may have it.
-    resend: (message) => giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
+    resend: (message) => composer.giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
     copyReply: (reply) => void navigator.clipboard?.writeText(reply.opening),
     openReply: (id) => openReply(id),
     earlier: () => void earlier(),
@@ -2865,19 +1985,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         back();
         break;
       case 'new-conversation':
-        void newItemSession();
-        break;
-      case 'draft-provider':
-        if (view.newDraft !== null && !view.newDraft.sending) {
-          view.newDraft.provider = button!.dataset['provider'] ?? view.newDraft.provider;
-          keepNewDraft(view.newDraft.workItemId, view.newDraft);
-          draw();
-          input.focus();
-        }
-        break;
-      case 'draft-cancel':
-        leaveDraft();
-        draw();
+        view.picker = false;
+        composer.newSession();
         break;
       case 'picker':
         view.picker = !view.picker;
@@ -2980,16 +2089,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   window.addEventListener('blur', () => {
     const open = view.picker || view.actions || view.rowMenu !== null || view.tabMenu;
     const closed = [repository.pointerDown(null), asked.closeMenus(null)].includes(true);
-
-    // Drop a list still on its way, and close one already drawn.
-    box.cancel();
-    if (menuOpen !== null) {
-      closeMenu();
-    }
-
-    if (contextMenu !== 'closed') {
-      setContextMenu('closed');
-    }
 
     if (open) {
       view.picker = false;
@@ -3096,113 +2195,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.open.add(`more:${id}`);
     draw();
     [...root.querySelectorAll<HTMLElement>('li.reply')].find((reply) => reply.dataset['id'] === id)?.focus();
-  };
-
-  // ---- New session in this work item… (architecture.md § Web page) ----
-  /**
-   * The dropdown's New session in this work item…: an empty draft in the shown work item, its composer focused, in the provider of the conversation shown; nothing
-   * starts until its first message is sent (`sendDraft`). The work item's own draft is kept for when the page goes back to its session.
-   */
-  const newItemSession = async (): Promise<void> => {
-    const workItemId = state.scope?.workItemId ?? null;
-
-    view.picker = false;
-
-    if (workItemId === null) {
-      draw();
-      return;
-    }
-
-    keepDraft();
-
-    // The session shown, current or earlier, names the provider; with none, the server's default once the installed providers are known.
-    const draft: NewDraft = { workItemId, provider: state.session?.provider ?? state.scope?.workItem?.provider ?? '', installed: null, opId: newOp(), sending: false };
-
-    view.newDraft = draft;
-    choice.showHome();
-    input.value = '';
-    keepNewDraft(workItemId, draft);
-    box.reset();
-    closeMenu();
-    showError(null);
-    draw();
-    input.focus();
-    await askProviders(draft);
-  };
-  /** Asks which providers are installed for New session in this work item…'s draft, keeping its provider when installed, else the server's default. */
-  const askProviders = async (draft: NewDraft): Promise<void> => {
-    const answer = await call((name, body, options) => post(name, body, false, options), PROVIDER_LIST, {});
-
-    if (view.newDraft !== draft) {
-      return;
-    }
-
-    const installed = 'value' in answer ? answer.value.providers : [];
-    const preferred = 'value' in answer ? answer.value.defaultProvider : '';
-    const has = (id: string) => installed.some((one) => one.id === id);
-
-    draft.installed = installed;
-
-    if (installed.length === 0) {
-      showError(String(('value' in answer ? answer.value.error : answer.failed.body['error']) ?? ('value' in answer ? NO_PROVIDER : 'The server did not answer.')));
-    } else if (!has(draft.provider)) {
-      draft.provider = has(preferred) ? preferred : installed[0]!.id;
-      keepNewDraft(draft.workItemId, draft);
-    }
-
-    draw();
-  };
-  /**
-   * Sends the draft's first message: the server starts a new session of the work item with it as its prompt and shows that session, its earlier ones
-   * staying in the dropdown. The draft keeps its opId across retries, so the server starts one session however often it arrives; refused, the text
-   * stays in the draft with why.
-   */
-  const sendDraft = async (): Promise<void> => {
-    const draft = view.newDraft;
-    const text = input.value;
-
-    if (draft === null || draft.sending || !draftShown() || text.trim() === '' || !state.connected) {
-      return;
-    }
-
-    // The operator's choices of a work item or session so far; one made while it is sent stands.
-    const chosenBefore = selection.choice();
-
-    draft.sending = true;
-    input.readOnly = true;
-    composerHost.classList.add('sending');
-    draw();
-
-    // A retry after the page moved to another work item goes with no scope generation the server takes, so it never starts there; one after a
-    // reconnect to the same work item takes its new generation.
-    const answer = await callRetrying(PAGE_SESSION, () => ({ scopeGen: state.scope?.workItemId === draft.workItemId ? state.scope.scopeGen : -1, opId: draft.opId, provider: draft.provider, text }), SEND_RETRY_MS);
-
-    draft.sending = false;
-    input.readOnly = false;
-    composerHost.classList.remove('sending');
-
-    if ('value' in answer) {
-      keepNewDraft(draft.workItemId, null);
-
-      if (view.newDraft === draft) {
-        view.newDraft = null;
-        input.value = draftOf === null ? '' : (drafts()[draftOf] ?? '');
-        box.reset();
-        showError(null);
-      }
-
-      // The server shows the new session, the work item's current one, so the page asks for no earlier one again, unless the operator chose
-      // another session or work item while it was sent.
-      if (wanted() === draft.workItemId && selection.latest(chosenBefore)) {
-        selection.followCurrent();
-      }
-    } else if (view.newDraft === draft) {
-      showError(String(answer.failed.body['error'] ?? 'The session was not started.'));
-    }
-
-    grow();
-    refresh();
-    draw();
   };
 
   // ---- Resume (architecture.md § Web page) ----
@@ -3397,20 +2389,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         const message = data.message;
         const error = message.error ?? 'Your message was not sent. Try again.';
 
-        if (asked.notSent(message.id, error)) {
-          // Its card shows why.
-        } else if (isAnswerMessage(message.text)) {
-          // An answer message's questions reopen with their picks; its text never goes into the composer.
-          mine.delete(message.id);
-        } else if (mine.delete(message.id) || data.giveBack === true) {
-          giveBack(message.workItemId, message.text, error, message.origin === 'voice');
-        } else {
-          // Its send may not have answered yet.
-          unsent.set(message.id, { text: message.text, error, workItemId: message.workItemId });
-
-          for (const old of [...unsent.keys()].slice(0, -50)) {
-            unsent.delete(old);
-          }
+        // A card's answer: its card shows why.
+        if (!asked.notSent(message.id, error)) {
+          composer.notSent(message, error, data.giveBack === true);
         }
       }
 
@@ -3502,7 +2483,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       layers.close();
       asked.close();
 
-      dictation.abort();
+      composer.close();
       listening.abort();
       listView.drawer.drop();
       dropFileIcons();

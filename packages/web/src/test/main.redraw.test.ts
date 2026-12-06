@@ -1,6 +1,7 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
-import { SENT_NOTE_MS, startPage } from '../main.js';
+import { startPage } from '../main.js';
+import { SENT_NOTE_MS } from '../conversation/composerFeature.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';

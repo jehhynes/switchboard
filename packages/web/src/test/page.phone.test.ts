@@ -3,7 +3,7 @@ import { PAGE_ASSETS } from '@switchboard/web';
 import { renderMarkdown } from '../markdown/markdown.js';
 import { menuRows } from '../conversation/header.js';
 import { html } from './html.js';
-import { composerMax } from '../main.js';
+import { composerMax } from '../conversation/composer.js';
 import type { PageAction, PageRow } from '@switchboard/protocol';
 
 // The page's rules for a phone's screen (architecture.md § Web page), read from the built page.css.

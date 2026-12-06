@@ -374,7 +374,7 @@ describe('the page in use', () => {
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('New session · Fix it');
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
-    expect([...root.querySelectorAll('.draft-note [data-action="draft-provider"]')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
+    expect([...root.querySelectorAll('.draft-note .provider-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
     expect(draftPosts()).toEqual([]);
 
     // Dictation for the session shown never fills the draft, which is no session's.
@@ -382,7 +382,7 @@ describe('the page in use', () => {
     expect(input.value).toBe('');
 
     // Cancel leaves it, starting nothing, with the work item's own draft back.
-    click('[data-action="draft-cancel"]');
+    click('.draft-note .session-resume');
     expect(root.querySelector('.draft-note')).toBeNull();
     expect(input.value).toBe('The work item draft');
     expect(draftPosts()).toEqual([]);
@@ -403,7 +403,7 @@ describe('the page in use', () => {
     click('[data-action="picker"]');
     click('[data-action="new-conversation"]');
     await flush();
-    click('[data-action="draft-provider"][data-provider="codex"]');
+    click('.draft-note .provider-option[data-provider="codex"]');
     typed('Why did it fail?');
     click('button.send');
     await flush();

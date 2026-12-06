@@ -3,7 +3,6 @@
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { upload as post } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
-import { mount } from '../shell/island.js';
 import { device } from '../shell/deviceStorage.js';
 
 /** Where the page keeps each work item's attached files, over a reload. */
@@ -207,11 +206,13 @@ function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }
   );
 }
 
-/** Draws the shown work item's files as chips in their host above the box, which is hidden while there are none. */
-export function drawChips(host: HTMLElement, files: readonly Attached[], onRemove: (id: number) => void): void {
-  host.hidden = files.length === 0;
-  mount(
-    host,
-    files.map((file) => <Chip key={file.id} file={file} onRemove={onRemove} />),
+/** The shown work item's files as chips above the box, whose list is hidden while there are none. */
+export function AttachedFiles({ files, onRemove }: { files: readonly Attached[]; onRemove(id: number): void }) {
+  return (
+    <div class="attachments" role="list" aria-label="Attached files" hidden={files.length === 0}>
+      {files.map((file) => (
+        <Chip key={file.id} file={file} onRemove={onRemove} />
+      ))}
+    </div>
   );
 }
