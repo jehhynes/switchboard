@@ -24,7 +24,7 @@ function serverSession(session: string, fields: Partial<HeldSession> = {}): Held
 
 type Reply = Awaited<ReturnType<HolderCliDeps['post']>>;
 
-const CURRENT = { protocol: 2, build: 'aaaaaaaaaaaaaaaa', pid: 34000 };
+const CURRENT = { protocol: 3, build: 'aaaaaaaaaaaaaaaa', pid: 34000 };
 const OLDER = { protocol: 1, build: '61663226176fa458', pid: 34000 };
 
 /** A server that answers with `reply` (per path when a function), or none when it is a string, and a holder that lists `entries`, or none when null. */
@@ -236,14 +236,14 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
 
     expect(await fromServer.run('list')).toBe(0);
     expect(fromServer.state.out).toBe(
-      'Terminal holder: pid 34000, build bbbbbbbbbbbbbbbb, protocol 2; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
+      'Terminal holder: pid 34000, build bbbbbbbbbbbbbbbb, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
     );
 
     // A server from before `installed` sends none, so the CLI reads the Switchboard folder's.
     const local = cli({ status: 200, error: null, body: { sessions: [], holder: otherBuild } }, null);
 
     expect(await local.run('list')).toBe(0);
-    expect(local.state.out).toContain('build bbbbbbbbbbbbbbbb, protocol 2; it is from an older build than the installed aaaaaaaaaaaaaaaa,');
+    expect(local.state.out).toContain('build bbbbbbbbbbbbbbbb, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa,');
 
     const down = cli('The Switchboard server is not running', [], undefined, otherBuild);
 

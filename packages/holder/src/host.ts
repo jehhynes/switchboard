@@ -405,7 +405,7 @@ export class Host {
         this.#send(connection, { type: 'sessions', re: message.id, sessions: this.list() });
         return;
       case 'kill':
-        void this.#kill(connection, message.id, message.session);
+        void this.#kill(connection, message.id, message.session, message.launch);
         return;
       case 'screen':
         this.#screen(connection, message.id, message.session);
@@ -724,14 +724,22 @@ export class Host {
     return (ended.snapshots.find((kept) => kept.scrollback >= scrollback) ?? ended.snapshots.at(-1)!).data;
   }
 
-  /** Ends a session; one whose program is starting is ended once it has started, and one that could not start answers as ended. */
-  async #kill(connection: Connection, id: number, session: string): Promise<void> {
+  /**
+   * Ends a session; one whose program is starting is ended once it has started, and one that could not start answers as ended. With `launch`, a
+   * program whose owner names another launch, or none, is not held for this kill, as a later launch's process spawned under the same ID.
+   */
+  async #kill(connection: Connection, id: number, session: string, launch: string | undefined): Promise<void> {
     const starting = this.#starting.get(session);
 
     // The start settles within node-pty's start timeout (`START_TIMEOUT_MS`), which the client adds to its kill deadline.
     await starting?.settled;
 
     const held = this.#sessions.get(session);
+
+    if (held !== undefined && launch !== undefined && held.owner?.launch !== launch) {
+      this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held under launch ${launch}.` });
+      return;
+    }
 
     if (held === undefined) {
       this.#send(connection, starting === undefined ? { type: 'error', re: id, message: `No session ${session} is held.` } : { type: 'killed', re: id, session, exitCode: null });

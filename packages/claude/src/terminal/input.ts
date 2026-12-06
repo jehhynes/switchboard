@@ -1,6 +1,7 @@
 import { MAX_MESSAGE_CHARS } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
-import { NotWritten, TYPING_PAUSE_MS } from '@switchboard/conversation';
+import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@switchboard/conversation';
+import type { Reservation } from '@switchboard/conversation';
 /**
  * Typing a message into a held session (architecture.md § Typing a message), from claude-collab's `session.js`: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds
@@ -476,8 +477,8 @@ export interface SessionInputDeps {
   transcript(): TranscriptFile | null;
   /** Why the message can no longer go to the session, such as that it ended; null while it can. A message can give its own. */
   check(): string | null;
-  /** The server's input reservation, which waits for an end, stop or resume in progress and defers a release while it is held. A message can give its own. */
-  reserve(): Promise<{ release(): void } | { refused: string }>;
+  /** The server's input reservation, the session's lane, held from just before the paste to the outcome. A message can give its own. */
+  reserve(): Promise<Reservation>;
   now(): number;
   sleep(ms: number): Promise<void>;
   log(line: string, level?: LogLevel): void;
@@ -510,6 +511,11 @@ export function blockedBy(screen: InputScreen, keyAt: number | null, now: number
  */
 export function joinMessages(texts: readonly string[]): string {
   return texts.map((text) => pasteText(text)).join('\n\n');
+}
+
+/** A check that also fails once the reservation no longer holds the session's lane, as after a Stop took it. */
+function held(reservation: Exclude<Reservation, { refused: string }>, check: () => string | null): () => string | null {
+  return () => (reservation.current() ? check() : SUPERSEDED);
 }
 
 /** A message in a session's queue. */
@@ -647,7 +653,7 @@ export class SessionInput {
         }
 
         try {
-          return await this.#settle(pasted, pastedAt, guard.check, unreadable);
+          return await this.#settle(pasted, pastedAt, held(reservation, guard.check), unreadable);
         } finally {
           reservation.release();
         }
@@ -770,7 +776,7 @@ export class SessionInput {
   }
 
   /** Waits until typing would disturb nothing, then holds the reservation; a refusal or an ended session means nothing was typed. */
-  async #ready(check: () => string | null, reserve: SessionInputDeps['reserve'], steps: InputSteps): Promise<{ release(): void } | { refused: string }> {
+  async #ready(check: () => string | null, reserve: SessionInputDeps['reserve'], steps: InputSteps): Promise<Reservation> {
     let logged: string | null = null;
 
     for (;;) {
@@ -820,13 +826,13 @@ export class SessionInput {
   }
 
   async #type(transaction: Transaction, steps: InputSteps): Promise<InputOutcome> {
-    const { check, reserve } = transaction;
-    let ready: { release(): void } | { refused: string };
+    const { reserve } = transaction;
+    let ready: Reservation;
 
     steps.startedAt = this.deps.now();
 
     try {
-      ready = await this.#ready(check, reserve, steps);
+      ready = await this.#ready(transaction.check, reserve, steps);
     } catch (error) {
       return { delivery: 'not-sent', error: (error as Error).message };
     }
@@ -834,6 +840,9 @@ export class SessionInput {
     if ('refused' in ready) {
       return { delivery: 'not-sent', error: ready.refused };
     }
+
+    // Every write goes only while the transaction still holds the session's lane.
+    const check = held(ready, transaction.check);
 
     steps.readyAt = this.deps.now();
 

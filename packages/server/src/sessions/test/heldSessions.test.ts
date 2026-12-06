@@ -41,7 +41,7 @@ const consoleOf = (session: string) => `${session}/console`;
 /** A holder connection that lists `entries`. */
 function connection(entries: SessionEntry[], build = 'b'): HolderConnection {
   return {
-    welcome: { protocol: 2, build, pid: 4243 },
+    welcome: { protocol: 3, build, pid: 4243 },
     compatible: true,
     spawn: async () => ({ session: 's', pid: 1 }),
     list: async () => [...entries],
@@ -148,6 +148,22 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
 }
 
 describe('held sessions (PRD R94)', () => {
+  it("gives the session's lane back when reading the session for an input reservation fails, so the next operation runs", async () => {
+    const h = harness([session({ launchId: 'launch-1' })]);
+
+    h.ops.set('s1', {
+      get resume(): never {
+        throw new Error('The provider failed.');
+      },
+    } as SessionOps);
+    await expect(h.held.reserve('s1', 'launch-1', 'send')).rejects.toThrow('The provider failed.');
+
+    let ran = false;
+
+    await h.lanes.run('s1', 'resume', async () => void (ran = true), () => undefined);
+    expect(ran).toBe(true);
+  });
+
   it("lists the holder's sessions joined with the store, orphans first, and logs each orphan once", async () => {
     const h = harness([session({ nativeSessionId: CLAUDE })]);
 
@@ -491,7 +507,7 @@ describe("a held session in the page's console (architecture.md § Web page)", (
           calls.push(message.type === 'hello' ? `hello ${message.token}` : `${message.type} ${message.session}`);
 
           if (message.type === 'hello') {
-            socket.write(JSON.stringify({ type: 'welcome', protocol: 2, build: 'b', pid: 4243 }) + '\n');
+            socket.write(JSON.stringify({ type: 'welcome', protocol: 3, build: 'b', pid: 4243 }) + '\n');
           } else if (message.type === 'view') {
             for (const line of [{ type: 'resized', cols: 80, rows: 24 }, { type: 'replay', data: 'screen' }, { type: 'replayed' }, { type: 'output', data: 'more' }, { type: 'exited', exitCode: 0 }]) {
               socket.write(JSON.stringify(line) + '\n');
@@ -754,7 +770,7 @@ async function loopbackHolder(): Promise<{ port: number; kills: string[] }> {
         if ('error' in message) {
           reply({ type: 'error', message: message.error });
         } else if (message.type === 'hello') {
-          reply({ type: 'welcome', protocol: 2, build: 'b', pid: 4243 });
+          reply({ type: 'welcome', protocol: 3, build: 'b', pid: 4243 });
         } else if (message.type === 'spawn') {
 
           held.set(message.session, { session: message.session, label: message.label, owner: message.owner ?? null, starting: false, pid: 900, cwd: message.cwd, startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null });

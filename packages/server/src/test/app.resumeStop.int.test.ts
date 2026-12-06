@@ -39,7 +39,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker (t
     });
     const entries = [held('s1', true)];
     const connection = {
-      welcome: { protocol: 2, build: 'b', pid: 4243 },
+      welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
       list: async () => entries,
       kill: async () => 0,

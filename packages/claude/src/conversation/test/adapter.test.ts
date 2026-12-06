@@ -47,7 +47,7 @@ function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = 
       transcripts: new ClaudeTranscripts(join(dir, 'projects'), batchBytes),
       claudeConfig: join(dir, '.claude.json'),
       screen,
-      input: { reserve: async () => ({ release: () => {} }), write: async () => ({ rev: 0 }), cannotType: () => null },
+      input: { reserve: async () => ({ current: () => true, release: () => {} }), write: async () => ({ rev: 0 }), cannotType: () => null },
       now: () => Date.now(),
       newId: () => String(++id),
       providerTitle: (_workItemId, title) => titles.push(title),

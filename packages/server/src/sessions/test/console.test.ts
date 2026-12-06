@@ -49,7 +49,7 @@ function setup(providerView: (session: Session) => ProviderSessionView = session
       }
 
       calls.push(`reserve ${sessionId} ${launch}`);
-      return { release: () => calls.push(`release ${sessionId}`) };
+      return { current: () => true, release: () => calls.push(`release ${sessionId}`) };
     },
     write: async (session, data) => {
       if (writeError !== null) {

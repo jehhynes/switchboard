@@ -18,7 +18,7 @@ export interface HolderConnection {
   readonly compatible: boolean;
   spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
   list(): Promise<SessionEntry[]>;
-  kill(session: string): Promise<number | null>;
+  kill(session: string, launch?: string): Promise<number | null>;
   screen(session: string): Promise<{ head: string; text: string }>;
   snapshot(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null }>;
   write(session: string, data: string, key?: boolean, ifRev?: number): Promise<{ rev: number }>;

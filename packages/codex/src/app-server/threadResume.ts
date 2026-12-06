@@ -10,9 +10,9 @@ export interface ThreadResumePorts {
   /** Whether the session is its work item's latest, which alone continues the work. */
   latest(session: Session): boolean;
   /** The session's lane, which a resume runs in after the operations admitted before it, such as a Stop. */
-  lanes: Pick<SessionLanesPort, 'resume' | 'resuming' | 'resumeInFlight'>;
-  /** The app-server runner, which joins the thread again and leaves it. */
-  runner: { resumeThread(session: Session): Promise<void> } & Pick<SessionRunner, 'stop'>;
+  lanes: Pick<SessionLanesPort, 'resume' | 'resuming'>;
+  /** The app-server runner, which joins the thread again, checking `check` before each write, and leaves it. */
+  runner: { resumeThread(session: Session, check?: () => string | null): Promise<void> } & Pick<SessionRunner, 'stop'>;
   /** Tells the flow the session is held again under a launch. */
   send(event: Extract<FlowEvent, { type: 'resumed' }>): void;
   /** Runs a resume as an operation the server's restart waits for. */
@@ -28,6 +28,12 @@ export interface ThreadResumePorts {
  * a resume asked for while one runs finds the session running.
  */
 export class ThreadResume {
+  /**
+   * The joins whose `thread/resume` was written, by session, each until its own SessionStart hook comes or it ends. A hook names no client or
+   * launch, so a join's own hook is the first that comes while it runs; any other is another client's resume.
+   */
+  readonly #joins = new Map<string, Array<{ heard: boolean }>>();
+
   constructor(private readonly ports: ThreadResumePorts) {}
 
   /** Why the session cannot resume, or null once it runs. */
@@ -35,7 +41,12 @@ export class ThreadResume {
     let stopped = false;
 
     return this.ports.run(() =>
-      this.ports.lanes.resume(sessionId, (operation) => this.#join(sessionId, operation, () => stopped), (deadlineMs) => {
+      this.ports.lanes.resume(sessionId, (operation) => {
+        const join = { heard: false };
+
+        // Its own hook comes while it runs, or not at all, so one heard after it ended is another client's.
+        return this.#join(sessionId, operation, () => stopped, join).finally(() => this.#forget(sessionId, join));
+      }, (deadlineMs) => {
         const why = `Codex did not resume the session within ${deadlineMs / 1000} seconds`;
 
         this.ports.log(`session ${sessionId}: ${why}`, 'warn');
@@ -52,10 +63,18 @@ export class ThreadResume {
    * thread in the daemon, so Switchboard resumes the session too.
    */
   resumedElsewhere(sessionId: string): void {
+    // A join that wrote its resume, a Stop may have taken the lane from it since, hears its own SessionStart hook first.
+    const own = this.#joins.get(sessionId)?.find((join) => !join.heard);
+
+    if (own !== undefined) {
+      own.heard = true;
+      return;
+    }
+
     const session = this.ports.session(sessionId);
 
-    // A join a Stop took the lane from still runs, and its own SessionStart hook is not another client's resume.
-    if (session?.state === 'ended' && !this.ports.lanes.resumeInFlight(sessionId)) {
+    // A resume running in the lane joins the thread itself.
+    if (session?.state === 'ended' && !this.ports.lanes.resuming(sessionId)) {
       this.ports.track(() => this.resume(sessionId).then((refused) => {
         if (refused !== null) {
           this.ports.log(`session ${sessionId} was resumed in Codex, but Switchboard could not follow it: ${refused}`, 'warn');
@@ -65,7 +84,7 @@ export class ThreadResume {
   }
 
   /** Joins the thread again, decided at the write: the session must still be ended, and the latest of its work item. */
-  async #join(sessionId: string, operation: SessionOperation, stopped: () => boolean): Promise<string | null> {
+  async #join(sessionId: string, operation: SessionOperation, stopped: () => boolean, join: { heard: boolean }): Promise<string | null> {
     const session = this.ports.session(sessionId);
 
     if (session === null) {
@@ -84,11 +103,28 @@ export class ThreadResume {
       return NOT_LATEST;
     }
 
+    let written = false;
+    // Each write of the join, its resume and its instructions, goes only while it holds the lane, so a join a Stop or a later operation took the
+    // lane from writes nothing more; the first one written registers the join for its SessionStart hook.
+    const check = (): string | null => {
+      if (!operation.current()) return `Session ${sessionId} was stopped while it resumed.`;
+      if (!written) this.#joins.set(sessionId, [...(this.#joins.get(sessionId) ?? []), join]);
+      written = true;
+      return null;
+    };
+
     try {
-      await this.ports.runner.resumeThread(session);
+      await this.ports.runner.resumeThread(session, check);
     } catch (error) {
-      this.ports.log(`session ${sessionId} could not resume in the Codex daemon: ${String(error)}`, 'warn');
-      return `Codex could not resume the session: ${String(error)}`;
+      if (operation.current()) {
+        this.ports.log(`session ${sessionId} could not resume in the Codex daemon: ${String(error)}`, 'warn');
+        return `Codex could not resume the session: ${String(error)}`;
+      }
+
+      // A join that lost the lane before its resume was written left nothing to undo; one that lost it after leaves the thread below.
+      if (!written) {
+        return `Session ${sessionId} changed while it resumed; try again.`;
+      }
     }
 
     const after = this.ports.session(sessionId);
@@ -105,7 +141,7 @@ export class ThreadResume {
       // A newer resume, running after a Stop or past this one's deadline, joins the thread itself.
       if (after.state === 'ended' && !(!operation.current() && this.ports.lanes.resuming(sessionId))) {
         // A Stop asked for during the join also ends a turn started in the thread meanwhile, which a release would leave running.
-        await this.#leave(sessionId, after.nativeSessionId, stopped() ? 'operator' : 'release');
+        await this.#leave(sessionId, after.nativeSessionId, stopped() ? 'operator' : 'release', after.launchId ?? null);
       }
 
       return this.ports.latest(after) ? `Session ${sessionId} changed while it resumed; try again.` : NOT_LATEST;
@@ -120,9 +156,22 @@ export class ThreadResume {
     return null;
   }
 
-  /** Leaves the thread a join no longer holds, logging a failure, after which Switchboard may still follow the thread. */
-  async #leave(sessionId: string, threadId: string | null, reason: 'operator' | 'release'): Promise<void> {
-    const failure = await this.ports.runner.stop({ sessionId, shortId: threadId }, reason);
+  #forget(sessionId: string, join: { heard: boolean }): void {
+    const left = (this.#joins.get(sessionId) ?? []).filter((one) => one !== join);
+
+    if (left.length > 0) {
+      this.#joins.set(sessionId, left);
+    } else {
+      this.#joins.delete(sessionId);
+    }
+  }
+
+  /**
+   * Leaves the thread a join no longer holds, logging a failure, after which Switchboard may still follow the thread; with `launchId`, only while
+   * the session still runs under it, so a resume made meanwhile keeps the thread.
+   */
+  async #leave(sessionId: string, threadId: string | null, reason: 'operator' | 'release', launchId: string | null = null): Promise<void> {
+    const failure = await this.ports.runner.stop({ sessionId, shortId: threadId, ...(launchId === null ? {} : { launchId }) }, reason);
 
     if (failure !== null) {
       this.ports.log(`session ${sessionId} changed while it resumed, and leaving its Codex thread failed, so Switchboard may still follow it: ${failure.error}`, 'warn');

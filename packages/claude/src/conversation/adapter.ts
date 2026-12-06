@@ -445,7 +445,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         write: (data) => this.deps.input.write(id, data),
         transcript: () => this.#transcript(this.deps.store.sessions.session(id)),
         check: () => this.#check(id, this.deps.store.sessions.session(id)?.launchId ?? null),
-        reserve: () => this.deps.input.reserve(id, this.deps.store.sessions.session(id)?.launchId ?? null),
+        reserve: () => this.deps.input.reserve(id, this.deps.store.sessions.session(id)?.launchId ?? null, 'send'),
         now: this.deps.now,
         sleep: (ms) => this.#sleep(ms),
         log: this.deps.log,

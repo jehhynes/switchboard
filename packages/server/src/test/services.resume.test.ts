@@ -47,7 +47,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const entries: SessionEntry[] = [held('s1')];
       const kills: string[] = [];
       const connection: HolderConnection = {
-        welcome: { protocol: 2, build: 'b', pid: 4243 },
+        welcome: { protocol: 3, build: 'b', pid: 4243 },
         compatible: true,
         spawn: async () => ({ session: 's', pid: 1 }),
         list: async () => entries,
@@ -198,7 +198,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       expect(context.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       await context.activity.settled();
 
-      expect(targets).toEqual([{ sessionId: 's1', shortId: 's1-short', lastTree: tree }]);
+      // The stop is for the launch the processes were left by.
+      expect(targets).toEqual([{ sessionId: 's1', shortId: 's1-short', lastTree: tree, launchId: context.store.sessions.session('s1')!.launchId }]);
       expect(context.store.sessions.session('s1')!.lastTree).toBeNull();
       context.services.stop();
     });
@@ -615,6 +616,10 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         await spawn.promise;
         return resumeHeld(...args);
       };
+      const launches: Array<string | null | undefined> = [];
+      const stop = codeMode.stop;
+
+      codeMode.stop = (target, reason) => (launches.push(target.launchId), stop(target, reason));
       endIt(context);
       expect(offersOn(WORK_ACTIONS, row()).map((offer) => offer.label)).not.toContain('Stop session');
 
@@ -631,6 +636,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       expect(runAction(WORK_ACTIONS, row(), 'stop', { until: null }, { send: (event) => context.services.flow.send(event as Parameters<typeof context.services.flow.send>[0]).refused })).toBeNull();
       expect(await resuming).toEqual('Session s1-short was stopped while it resumed.');
       await vi.waitFor(() => expect(codeMode.stops).toEqual(['s1']));
+      // The Stop ends the resume's launch only, so if it lands late it leaves a later resume's process running.
+      expect(launches).toEqual([launchId]);
       await vi.waitFor(() => expect(context.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', launchId });
 
@@ -734,13 +741,13 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.services.stop();
     });
 
-    it('defers an end while a message is typed, and refuses a reservation for another launch or an ended session', async () => {
+    it('runs a release admitted while a message holds the input after it, and refuses a reservation for another launch or an ended session', async () => {
       const codeMode = resumer({ heldActivity: async () => ({ clients: 0, lastInputAt: null }), observe: idlePastLimit });
       const context = await holding(codeMode);
 
-      expect(await context.services.held.reserve('s1', 'launch-0')).toEqual({ refused: SESSION_RELAUNCHED });
+      expect(await context.services.held.reserve('s1', 'launch-0', 'send')).toEqual({ refused: SESSION_RELAUNCHED });
 
-      const reservation = await context.services.held.reserve('s1', 'launch-1');
+      const reservation = await context.services.held.reserve('s1', 'launch-1', 'send');
 
       if (!('release' in reservation)) {
         throw new Error('expected a reservation');
@@ -748,20 +755,17 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
       await context.services.roster.read();
-      await context.activity.settled();
-
+      await vi.waitFor(() => expect(context.services.lanes.pending('s1', ['release'])).toBe(true));
       expect(codeMode.stops).toEqual([]);
-      expect(context.logs).toContain('end of held session s1 deferred: a message is being typed');
 
       // A second release changes nothing.
       reservation.release();
       reservation.release();
-      await context.services.roster.read();
       await context.activity.settled();
 
       expect(codeMode.stops).toEqual(['s1']);
       endIt(context);
-      expect(await context.services.held.reserve('s1', 'launch-1')).toEqual({ refused: SESSION_ENDED });
+      expect(await context.services.held.reserve('s1', 'launch-1', 'send')).toEqual({ refused: SESSION_ENDED });
       context.services.stop();
     });
 
@@ -782,7 +786,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
       await context.services.roster.read();
 
-      const reserving = context.services.held.reserve('s1', 'launch-1').then((result) => {
+      const reserving = context.services.held.reserve('s1', 'launch-1', 'send').then((result) => {
         order.push('reserved');
         return result;
       });
@@ -795,7 +799,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.services.stop();
     });
 
-    it('waits for an end admitted while it waits, before it reserves', async () => {
+    it('waits for a stop admitted while it waits, which goes ahead of it, and leaves a later release behind it', async () => {
       const context = await holding(resumer());
       const lanes = context.services.lanes;
       let first = (): void => {};
@@ -805,18 +809,25 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.store.sessions.updateSession('s1', { state: 'idle' });
       void lanes.run('s1', 'stop', () => new Promise<void>((done) => (first = done)), () => {});
 
-      const reserving = context.services.held.reserve('s1', 'launch-1').then((result) => {
+      const reserving = context.services.held.reserve('s1', 'launch-1', 'send').then((result) => {
         reserved = true;
         return result;
       });
 
-      void lanes.run('s1', 'release', () => new Promise<void>((done) => (second = done)), () => {});
+      void lanes.run('s1', 'stop', () => new Promise<void>((done) => (second = done)), () => {});
+      void lanes.run('s1', 'release', () => Promise.resolve(), () => {});
       first();
       await new Promise((resolve) => setImmediate(resolve));
-      expect(lanes.pending('s1', ['release'])).toBe(true);
+      expect(lanes.pending('s1', ['stop'])).toBe(true);
       expect(reserved).toBe(false);
       second();
-      expect(await reserving).toEqual({ release: expect.any(Function) });
+
+      const reservation = await reserving;
+
+      expect(reservation).toEqual({ current: expect.any(Function), release: expect.any(Function) });
+      expect(lanes.pending('s1', ['release'])).toBe(true);
+      (reservation as { release(): void }).release();
+      await vi.waitFor(() => expect(lanes.pending('s1', ['release'])).toBe(false));
       context.services.stop();
     });
 

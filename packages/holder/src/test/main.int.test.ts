@@ -134,7 +134,7 @@ describe('built holder', () => {
     const first = startHolder(switchboardFolder);
     const found = await record(switchboardFolder, first);
 
-    expect(found).toMatchObject({ protocol: 2, build: 'test-build', pid: first.pid });
+    expect(found).toMatchObject({ protocol: 3, build: 'test-build', pid: first.pid });
     expect(found.token).toMatch(/^[0-9a-f]{64}$/);
 
     const second = startHolder(switchboardFolder);
@@ -144,7 +144,7 @@ describe('built holder', () => {
 
     const client = await HolderClient.connect({ port: found.port, token: found.token });
 
-    expect(client.welcome).toEqual({ protocol: 2, build: 'test-build', pid: first.pid });
+    expect(client.welcome).toEqual({ protocol: 3, build: 'test-build', pid: first.pid });
     client.close();
   }, 30_000);
 

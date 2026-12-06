@@ -7,7 +7,7 @@ import type { ConversationMessage, Session as StoredSession } from '@switchboard
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
 import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationChanged, Reservation } from '@switchboard/conversation';
 import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
@@ -107,10 +107,10 @@ export class FakeHeld {
     return { data: [this.menu ? '❯ 1. Yes' : '', RULE, `❯ ${this.box === '' ? '\u001b[2mTry "fix it"\u001b[22m' : this.box}`, RULE].join('\r\n'), cols: 40, rows: 5, rev: this.rev, keyAt: null };
   }
 
-  async reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }> {
+  async reserve(sessionId: string, launch: string | null, _kind: 'send' | 'answer'): Promise<Reservation> {
     this.reservations.push({ sessionId, launch });
 
-    return this.refuse !== null ? { refused: this.refuse } : { release: () => void this.released++ };
+    return this.refuse !== null ? { refused: this.refuse } : { current: () => true, release: () => void this.released++ };
   }
 
   async write(session: string, data: string): Promise<{ rev: number }> {

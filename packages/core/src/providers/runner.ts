@@ -19,6 +19,8 @@ export type StartResult = { shortId: string; nativeSessionId: string; startPromp
 export interface SessionTarget {
   sessionId: string;
   shortId: string | null;
+  /** The launch the target was read under: the end's writes to the session are checked against it, so a late one never ends a later launch. */
+  launchId?: string | null;
   /** The Code Mode runner only: ends these processes of the ended session's last tree that still run, instead of the session (PRD R95). */
   lastTree?: Array<{ pid: number; created: string }>;
 }

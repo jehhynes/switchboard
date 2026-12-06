@@ -5,7 +5,7 @@ import type { ConversationMessage, ConversationReply, ConversationState, Provide
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
-import { ConversationLog, NotWritten, answerMessage, cardSteps, currentStep, messageTags, questionKey, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/conversation';
+import { ConversationLog, NotWritten, SUPERSEDED, answerMessage, cardSteps, currentStep, messageTags, questionKey, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/conversation';
 import type { CardDraft, ContextDetails, ContextView, QuestionsView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
 import type { CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
@@ -420,7 +420,7 @@ export class ConversationService {
 
         adapter.resolve(message, typed, giveBack, {
           check: () => this.#check(message.sessionId, message.launch ?? null),
-          reserve: () => this.deps.input.reserve(message.sessionId, message.launch ?? null),
+          reserve: () => this.deps.input.reserve(message.sessionId, message.launch ?? null, 'send'),
         });
 
         return outcomes;
@@ -580,11 +580,20 @@ export class ConversationService {
     const session = this.deps.store.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
     if (session === null || session.state === 'ended' || adapter?.answer === undefined) return { status: 409, body: { error: 'This session has no pending request.' } };
+    // The answer takes the session's lane, after a Stop or resume admitted before it, and under the launch the page answered.
+    const reservation = await this.deps.input.reserve(sessionId, session.launchId ?? null, 'answer');
+    if ('refused' in reservation) return { status: 409, body: { error: reservation.refused } };
     try {
+      // The page may have moved to another work item while the answer waited for the lane.
+      const moved = refusal(this.#page(pageKey), scopeGen, sessionId);
+      if (moved !== null) return moved;
+      // A Stop that took the lane meanwhile ends the session, so the answer is not dispatched.
+      if (!reservation.current()) return { status: 409, body: { error: SUPERSEDED } };
       await adapter.answer(session, requestId, answer);
       this.sessionsChanged();
       return { status: 200, body: { answered: true } };
     } catch (error) { return { status: 409, body: { error: String(error) } }; }
+    finally { reservation.release(); }
   }
 
   /** Sends a change to the windows showing its session, and to `also`, a window that must hear it wherever its scope moved, with `extra` fields. */
@@ -1132,8 +1141,6 @@ export class ConversationService {
 
   /** Each `prompt-key`'s answer, kept from when it starts, by page key and `opId`, so a retried key is never pressed twice. */
   readonly #promptKeys = new Map<string, Promise<ReplyTo<typeof PROMPT_KEY>>>();
-  /** Each session's prompt keys, one at a time, so a second key is checked against the screen the first one left. */
-  readonly #promptQueues = new Map<string, Promise<unknown>>();
 
   /**
    * `prompt-key` (`PROMPT_KEY`) presses one key on the prompt the page showed: an option's digit,
@@ -1141,7 +1148,8 @@ export class ConversationService {
    * shows the cursor on it. It takes the session's input reservation, reads the screen again, and refuses with 409 when the screen no longer
    * shows that prompt (`prompt` is its id), the key is not one of its own, or a key was typed in a terminal in the last 1.5 s. Each key
    * and the Enter are written only while the screen is the one checked for them, so output or a key typed in between refuses them too; a
-   * repeated `opId` answers the first result.
+   * repeated `opId` answers the first result. Keys take the session's lane in the order they come, so a second key is checked against the screen
+   * the first one left.
    */
   async promptKey(pageKey: string, { scopeGen, opId, sessionId, launch, prompt, key }: PromptKeyPress): Promise<ReplyTo<typeof PROMPT_KEY>> {
     const done = this.#promptKeys.get(`${pageKey} ${opId}`);
@@ -1150,16 +1158,8 @@ export class ConversationService {
       return done;
     }
 
-    const queued = this.#promptQueues.get(sessionId) ?? Promise.resolve();
-    const answer = queued.then(() => this.#pressPromptKey(pageKey, scopeGen, sessionId, launch, prompt, key));
-    const settled = answer.then(() => undefined, () => undefined);
+    const answer = this.#pressPromptKey(pageKey, scopeGen, sessionId, launch, prompt, key);
 
-    this.#promptQueues.set(sessionId, settled);
-    void settled.then(() => {
-      if (this.#promptQueues.get(sessionId) === settled) {
-        this.#promptQueues.delete(sessionId);
-      }
-    });
     this.#promptKeys.set(`${pageKey} ${opId}`, answer);
 
     for (const old of [...this.#promptKeys.keys()].slice(0, -100)) {
@@ -1174,11 +1174,20 @@ export class ConversationService {
       return { status: 409, body: { error: SESSION_RELAUNCHED } };
     }
 
-    const reservation = await this.deps.input.reserve(sessionId, launch);
+    const reservation = await this.deps.input.reserve(sessionId, launch, 'answer');
 
     if ('refused' in reservation) {
       return { status: 409, body: { error: reservation.refused } };
     }
+
+    // Each key goes only while the press still holds the session's lane: a Stop can take it while the screen is read.
+    const write = async (data: string, rev: number): Promise<void> => {
+      if (!reservation.current()) {
+        throw new NotWritten(SUPERSEDED);
+      }
+
+      await this.deps.input.write(sessionId, data, rev);
+    };
 
     try {
       const found = await this.#promptOf(pageKey, scopeGen, sessionId);
@@ -1212,7 +1221,7 @@ export class ConversationService {
           return { status: 409, body: { error: screen.refused } };
         }
 
-        await this.deps.input.write(sessionId, data, screen.rev);
+        await write(data, screen.rev);
       }
 
       if (input.confirm) {
@@ -1222,7 +1231,7 @@ export class ConversationService {
           return { status: 409, body: { error: on.refused } };
         }
 
-        await this.deps.input.write(sessionId, '\r', on.rev);
+        await write('\r', on.rev);
       }
 
       this.deps.log(`session ${sessionId}: the page answered its prompt with ${key}`);
@@ -2013,7 +2022,7 @@ export class ConversationService {
     this.#changed(sessionId, { type: 'message', message });
     const deliver = (to: Session, toLaunch: string | null): void => this.#adapter(to)?.send(to, message, typed, (outcome) => this.#delivered(message.id, outcome), {
       check: () => this.#check(sessionId, toLaunch) ?? options.guard?.() ?? null,
-      reserve: () => this.deps.input.reserve(sessionId, toLaunch),
+      reserve: () => this.deps.input.reserve(sessionId, toLaunch, 'send'),
       pasting: (at) => this.deps.store.conversations.updateMessage(message.id, { pastedAt: at }),
       command: options.command,
       steps: (steps) => this.#steps.set(message.id, steps),

@@ -3,8 +3,19 @@ import type { SessionOperation } from '@switchboard/conversation';
 /** What a session's end or stop is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
 export const ENDING = 'a session is being ended';
 
-/** The operations a session's lane orders. A release is the server's own end of an idle session (PRD R39, R95). */
-export type OperationKind = 'start' | 'resume' | 'stop' | 'release';
+/**
+ * The operations a session's lane orders. A send types or sends a message, a compaction or a console's keys; an answer answers a prompt or a
+ * request the session waits on; `terminal` starts a second terminal of the session, such as Codex's Console. A release is the server's own end
+ * of an idle session (PRD R39, R95).
+ */
+export type OperationKind = 'start' | 'resume' | 'send' | 'answer' | 'terminal' | 'stop' | 'release';
+
+/** An operation whose writes its caller makes itself, which holds the session's lane until it is released. */
+export interface LaneHold {
+  /** Whether its writes still apply: no stop took the lane from it, and no later operation started past its deadline. */
+  current(): boolean;
+  release(): void;
+}
 
 /** The operations that end a session, which a resume and a typed message wait for. */
 export const ENDS: readonly OperationKind[] = ['stop', 'release'];
@@ -13,7 +24,7 @@ export const ENDS: readonly OperationKind[] = ['stop', 'release'];
  * How long each operation holds its session's lane before the next one goes ahead (target-architecture.md § 8.3). Longer than the provider's own
  * limits, such as Claude's 60-second start check, so only a write that hangs reaches it.
  */
-export const DEADLINES: Readonly<Record<OperationKind, number>> = { start: 120_000, resume: 60_000, stop: 60_000, release: 60_000 };
+export const DEADLINES: Readonly<Record<OperationKind, number>> = { start: 120_000, resume: 60_000, send: 60_000, answer: 60_000, terminal: 60_000, stop: 60_000, release: 60_000 };
 
 interface Entry {
   kind: OperationKind;
@@ -37,16 +48,13 @@ interface Lane {
 }
 
 /**
- * One ordered lane per session for the server's start, resume, stop and release of it (target-architecture.md § 8.3), and what defers a held
- * session's release: a message being typed (PRD R95). An operation runs once those admitted before it end
+ * One ordered lane per session for every operation the server issues on it (target-architecture.md § 8.3). An operation runs once those admitted before it end
  * or pass their deadline; a stop goes ahead of the operations waiting that are not stops, and takes the lane at once from a running operation
  * that gives `stopped`, such as a resume. An operation past its deadline, or one a stop took the lane from, answers as its caller's `late` or
  * `stopped` says, the lane goes on, and its own late result applies only while no later operation of the session has started (`current`).
  */
 export class SessionLanes {
   readonly #lanes = new Map<string, Lane>();
-  /** How many messages each session's conversation is typing. */
-  readonly #inputs = new Map<string, number>();
   readonly #deadlines: Readonly<Record<OperationKind, number>>;
 
   /** `changed` is told when a resume of a session starts or leaves its lane, which changes what `resuming` says. */
@@ -197,33 +205,20 @@ export class SessionLanes {
     return lane !== undefined && (lane.running?.kind === 'resume' || lane.stoppedResumes > 0);
   }
 
-  /** Counts a message being typed into the session until it is released. */
-  typing(sessionId: string): { release(): void } {
-    this.#inputs.set(sessionId, (this.#inputs.get(sessionId) ?? 0) + 1);
-
-    let released = false;
-
-    return {
-      release: () => {
-        if (released) {
-          return;
-        }
-
-        released = true;
-
-        const left = (this.#inputs.get(sessionId) ?? 1) - 1;
-
-        if (left > 0) {
-          this.#inputs.set(sessionId, left);
-        } else {
-          this.#inputs.delete(sessionId);
-        }
-      },
-    };
-  }
-
-  isTyping(sessionId: string): boolean {
-    return this.#inputs.has(sessionId);
+  /**
+   * Takes the session's lane for writes the caller makes itself, once the operations admitted before it end, until it releases it. A stop takes
+   * the lane from it at once, and past its deadline the next operation goes ahead; `current()` then says its writes no longer apply.
+   */
+  enter(sessionId: string, kind: OperationKind): Promise<LaneHold> {
+    return new Promise((resolve) => {
+      void this.run(
+        sessionId,
+        kind,
+        (operation) => new Promise<void>((release) => resolve({ current: () => operation.current(), release: () => release() })),
+        () => undefined,
+        () => undefined,
+      );
+    });
   }
 
   #lane(sessionId: string): Lane {

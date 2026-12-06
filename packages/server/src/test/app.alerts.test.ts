@@ -170,7 +170,7 @@ describe('createServerApp', () => {
     const kills: string[] = [];
     const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
     const connection = {
-      welcome: { protocol: 2, build: 'b', pid: 4243 },
+      welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => (kills.length === 0 ? [entry] : []),
@@ -225,7 +225,7 @@ describe('createServerApp', () => {
     const kills: string[] = [];
     const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
     const connection = {
-      welcome: { protocol: 2, build: 'b', pid: 4243 },
+      welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => (kills.length === 0 ? [entry] : []),

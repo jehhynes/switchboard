@@ -190,7 +190,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       const entries: SessionEntry[] = Array.from({ length: live }, (_, index) => ({ session: `s${index}`, label: '', pid: 10 + index, cwd: '', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }));
       const connection = {
         welcome: { protocol, build: 'old', pid: 4242 },
-        compatible: protocol === 2,
+        compatible: protocol === 3,
         shutdowns: 0,
         spawn: async () => ({ session: 's', pid: 1 }),
         list: async () => entries,
@@ -243,7 +243,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
     it('asks one that holds none to exit, then starts this build', async () => {
       const switchboardFolder = newSwitchboardFolder();
       const old = fake(1, 0);
-      const current = { ...fake(2, 0), welcome: { protocol: 2, build: BUILD, pid: 4243 } };
+      const current = { ...fake(3, 0), welcome: { protocol: 3, build: BUILD, pid: 4243 } };
       let held = true;
       const launched: string[][] = [];
       const { link: holder, logs } = link(switchboardFolder, {
@@ -251,7 +251,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
         lockHeld: async () => held,
         launch: (_node, args) => {
           launched.push(args);
-          writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 2, build: BUILD, port: 2, token: 'new', pid: 4243, startedAt: '2026-11-18T00:00:01Z' }));
+          writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 'new', pid: 4243, startedAt: '2026-11-18T00:00:01Z' }));
         },
       });
 
@@ -264,7 +264,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       expect(await holder.find(true)).toMatchObject({ holder: current });
       expect(old.shutdowns).toBe(1);
       expect(launched).toEqual([[join(switchboardFolder, 'holder', BUILD, 'holder.js'), `--switchboard-folder=${switchboardFolder}`, `--build=${BUILD}`]]);
-      expect(logs).toEqual(['terminal holder of protocol 1 replaced by protocol 2', `started the terminal holder ${BUILD}`]);
+      expect(logs).toEqual(['terminal holder of protocol 1 replaced by protocol 3', `started the terminal holder ${BUILD}`]);
     });
   });
 
@@ -272,7 +272,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
     function fakeHolder(build: string, pid: number, live: number): HolderConnection & { shutdowns: number } {
       const entries: SessionEntry[] = Array.from({ length: live }, (_, index) => ({ session: `s${index}`, label: '', pid: 10 + index, cwd: '', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }));
       const connection = {
-        welcome: { protocol: 2, build, pid },
+        welcome: { protocol: 3, build, pid },
         compatible: true,
         shutdowns: 0,
         spawn: async () => ({ session: 's', pid: 1 }),
@@ -313,12 +313,12 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
         lockHeld: async () => state.held,
         launch: (_node, args) => {
           state.launched.push(args);
-          writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 2, build: BUILD, port: 2, token: 'new', pid: 4243, startedAt: '2026-11-18T00:00:01Z' }));
+          writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 'new', pid: 4243, startedAt: '2026-11-18T00:00:01Z' }));
         },
         ...extra,
       });
 
-      writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 2, build: 'aaaaaaaaaaaaaaaa', port: 1, token: 'old', pid: 4242, startedAt: '2026-11-18T00:00:00Z' }));
+      writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: 'aaaaaaaaaaaaaaaa', port: 1, token: 'old', pid: 4242, startedAt: '2026-11-18T00:00:00Z' }));
 
       return { switchboardFolder, current, state, ...made };
     }
@@ -548,7 +548,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
   it('shares one connection between lookups made together', async () => {
     const switchboardFolder = newSwitchboardFolder();
     let connects = 0;
-    const connection = { welcome: { protocol: 2, build: BUILD, pid: 4243 }, compatible: true, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: () => {}, close: () => {} };
+    const connection = { welcome: { protocol: 3, build: BUILD, pid: 4243 }, compatible: true, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: () => {}, close: () => {} };
     const { link: holder } = link(switchboardFolder, {
       connect: async () => {
         connects += 1;
@@ -557,7 +557,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       },
     });
 
-    writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 2, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));
+    writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));
 
     const found = await Promise.all([holder.find(false), holder.find(false), holder.find(true)]);
 
@@ -568,10 +568,10 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
   it('gives the port and token of the holder it is connected to, and none before it connects or after the connection closes', async () => {
     const switchboardFolder = newSwitchboardFolder();
     let close = (): void => {};
-    const connection = { welcome: { protocol: 2, build: BUILD, pid: 4243 }, compatible: true, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: (listener: () => void) => (close = listener), close: () => {} };
+    const connection = { welcome: { protocol: 3, build: BUILD, pid: 4243 }, compatible: true, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: (listener: () => void) => (close = listener), close: () => {} };
     const { link: holder } = link(switchboardFolder, { connect: async () => connection });
 
-    writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 2, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));
+    writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));
     expect(holder.record()).toBeNull();
     await holder.find(false);
     expect(holder.record()).toEqual({ port: 2, token: 't' });

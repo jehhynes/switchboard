@@ -3,6 +3,7 @@ import type { LogLevel, Session } from '@switchboard/core';
 import { cliEnvironment, executableDirOnPath, executableFile } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
 import type { HolderLookup } from '@switchboard/holder';
+import type { SessionLanesPort, SessionOperation } from '@switchboard/conversation';
 import { isThread } from '../view.js';
 
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */
@@ -26,8 +27,8 @@ export interface CodexTerminalsDeps {
   env: Record<string, string>;
   /** Whether the thread has a turn, which a terminal needs to join it (mechanics M108). */
   hasTurns(session: Session): Promise<boolean>;
-  /** Resolves once no stop or release of the session runs or waits, which a start waits for. */
-  afterEnd(sessionId: string): Promise<void>;
+  /** The session's lane, which a start runs in after the operations admitted before it, such as a Stop, and which a Stop takes from it. */
+  lanes: Pick<SessionLanesPort, 'terminal'>;
   log(line: string, level?: LogLevel): void;
   environment?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
@@ -56,10 +57,9 @@ export function noCodexTerminal(session: Session): string | null {
  * Codex's own terminal app held in the terminal holder for an app-server session (architecture.md § Codex runner), started the first time a
  * console asks for it and ended with the session: `codex resume --no-alt-screen --remote <control socket> <thread>`, a second client of the
  * thread the server drives, under a terminal ID of its own (`consoleTerminalId`), with the session as its owner and `console` as its role. A start
- * and an end of one session run one at a time, in the order asked.
+ * runs in the session's lane; the session's stop ends the terminal in its own place in the lane.
  */
 export class CodexTerminals {
-  readonly #queues = new Map<string, Promise<unknown>>();
   /** Sessions whose terminal an end could not end, so it is ended again even when the session's row is gone, as after Delete. */
   readonly #unended = new Set<string>();
   /**
@@ -70,13 +70,24 @@ export class CodexTerminals {
 
   constructor(private readonly deps: CodexTerminalsDeps) {}
 
-  /** Makes sure the holder holds a live terminal of the session, starting one when it holds none or only an exited one; rejects with why not. */
-  async ensure(sessionId: string): Promise<void> {
-    // A Stop, release or Delete still running ends the session, so no terminal starts for it. Waited for outside the queue, since the end itself
-    // queues behind a start; an end asked for after this is queued after the start and ends what it started.
-    await this.deps.afterEnd(sessionId);
+  /**
+   * Makes sure the holder holds a live terminal of the session, starting one when it holds none or only an exited one; rejects with why not. It
+   * runs after a Stop, release or Delete admitted before it, which ends the session, and a Stop takes the lane from it, so it ends what it started.
+   */
+  ensure(sessionId: string): Promise<void> {
+    let stopped = false;
 
-    return this.#queued(sessionId, () => this.#ensure(sessionId));
+    return this.deps.lanes.terminal(
+      sessionId,
+      (operation) => this.#ensure(sessionId, operation, () => stopped),
+      (deadlineMs) => {
+        throw new Error(`The terminal holder did not start the Codex terminal within ${deadlineMs / 1000} seconds; it may still start.`);
+      },
+      () => {
+        stopped = true;
+        throw new Error('The session was stopped.');
+      },
+    );
   }
 
   /** The sessions whose terminal an end could not end and none has ended since, or whose spawn answer was lost, so one may still run. */
@@ -84,30 +95,30 @@ export class CodexTerminals {
     return [...new Set([...this.#unended, ...this.#unconfirmed])];
   }
 
-  /** Ends the session's terminal, if the holder holds one; a holder that is gone or does not hold it has nothing to end. */
-  end(sessionId: string): Promise<void> {
-    return this.#queued(sessionId, () => this.#end(sessionId));
+  /**
+   * Ends the session's terminal, if the holder holds one; a holder that is gone or does not hold it has nothing to end. With `launch`, only a
+   * terminal started for that launch, so a late end leaves a later launch's terminal running. A stop of the session calls it in its own lane.
+   */
+  end(sessionId: string, launch?: string | null): Promise<void> {
+    return this.#end(sessionId, launch ?? null);
   }
 
-  #queued<T>(sessionId: string, work: () => Promise<T>): Promise<T> {
-    const before = this.#queues.get(sessionId) ?? Promise.resolve();
-    const run = before.then(work, work);
-    const settled = run.then(
-      () => undefined,
+  /**
+   * Ends the session's terminal as `end` does, in the session's lane, so it is ordered with a start asked for before or after it, and only the
+   * terminal of the session's launch, only while the close holds the lane, so a close a Stop took the lane from never ends a later terminal.
+   */
+  close(sessionId: string): Promise<void> {
+    return this.deps.lanes.terminal(
+      sessionId,
+      (operation) => this.#end(sessionId, this.deps.session(sessionId)?.launchId ?? null, operation),
+      (deadlineMs) => {
+        throw new Error(`The terminal holder did not end the Codex terminal within ${deadlineMs / 1000} seconds; it may still run.`);
+      },
       () => undefined,
     );
-
-    this.#queues.set(sessionId, settled);
-    void settled.then(() => {
-      if (this.#queues.get(sessionId) === settled) {
-        this.#queues.delete(sessionId);
-      }
-    });
-
-    return run;
   }
 
-  async #ensure(sessionId: string): Promise<void> {
+  async #ensure(sessionId: string, operation: SessionOperation, stopped: () => boolean): Promise<void> {
     const session = this.deps.session(sessionId);
     const why = session === null ? 'The session is gone.' : noCodexTerminal(session);
 
@@ -131,13 +142,20 @@ export class CodexTerminals {
       throw new Error(NO_FIRST_TURN);
     }
 
+    // Decided again at the spawn: a Stop may have taken the lane, or the session ended or resumed, during the reads above.
+    const now = this.deps.session(sessionId);
+
+    if (!operation.current() || now === null || noCodexTerminal(now) !== null || now.launchId !== session!.launchId) {
+      throw new Error(now === null ? 'The session is gone.' : (noCodexTerminal(now) ?? 'The session changed; open the console again.'));
+    }
+
     const codexPath = this.deps.codexPath();
     const env = cliEnvironment(this.deps.environment ?? process.env);
 
     const spawned = found.holder.spawn({
       session: terminal,
       label: this.deps.label(session!),
-      owner: { session: sessionId, workItemId: session!.workItemId, key: this.deps.workItemKey(session!.workItemId), nativeSessionId: session!.nativeSessionId, role: 'console' },
+      owner: { session: sessionId, workItemId: session!.workItemId, key: this.deps.workItemKey(session!.workItemId), nativeSessionId: session!.nativeSessionId, role: 'console', ...(session!.launchId == null ? {} : { launch: session!.launchId }) },
       file: executableFile(codexPath, this.deps.platform),
       args: ['resume', '--no-alt-screen', '--remote', controlSocket(this.deps.codexHome), session!.nativeSessionId!],
       cwd: session!.cwd,
@@ -160,16 +178,16 @@ export class CodexTerminals {
 
     this.deps.log(`session ${sessionId}: started its Codex terminal in the terminal holder`);
 
-    // An end that the session's state asked for while the spawn ran found no terminal, so this one is ended here.
+    // An end that the session's state, or a Stop that took the lane, asked for while the spawn ran found no terminal, so this one is ended here.
     const after = this.deps.session(sessionId);
 
-    if (after === null || noCodexTerminal(after) !== null || after.launchId !== session!.launchId) {
-      await this.#end(sessionId);
-      throw new Error(after === null ? 'The session is gone.' : (noCodexTerminal(after) ?? 'The session was resumed; open the console again.'));
+    if (stopped() || after === null || noCodexTerminal(after) !== null || after.launchId !== session!.launchId) {
+      await this.#end(sessionId, session!.launchId ?? null);
+      throw new Error(after === null ? 'The session is gone.' : stopped() ? 'The session was stopped.' : (noCodexTerminal(after) ?? 'The session was resumed; open the console again.'));
     }
   }
 
-  async #end(sessionId: string): Promise<void> {
+  async #end(sessionId: string, launch: string | null, operation?: SessionOperation): Promise<void> {
     const found = await this.deps.holder(false);
 
     if (!('holder' in found)) {
@@ -188,8 +206,8 @@ export class CodexTerminals {
     try {
       const live = (await found.holder.list()).some((entry) => entry.session === terminal && entry.exitedAt === null);
 
-      if (live) {
-        await found.holder.kill(terminal);
+      if (live && operation?.current() !== false) {
+        await found.holder.kill(terminal, launch ?? undefined);
         this.#unconfirmed.delete(sessionId);
         this.deps.log(`session ${sessionId}: ended its Codex terminal`);
       }
@@ -198,7 +216,7 @@ export class CodexTerminals {
     } catch (error) {
       const message = (error as Error).message;
 
-      if (message === `No session ${terminal} is held.`) {
+      if (message === `No session ${terminal} is held.` || message === `No session ${terminal} is held under launch ${launch}.`) {
         this.#unended.delete(sessionId);
       } else {
         this.#unended.add(sessionId);

@@ -211,7 +211,7 @@ describe('HeldResume resume (PRD R95)', () => {
       return { launchId: launchId! };
     });
     expect(await new HeldResume(h.ports).resume('s1')).toEqual('No session s1.');
-    expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1' }, 'operator');
+    expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1', launchId: 'launch-2' }, 'operator');
     expect(h.logs).toContain('session s1 changed while it resumed; ended the resumed process');
   });
 });

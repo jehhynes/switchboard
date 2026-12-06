@@ -26,7 +26,7 @@ describe('handshake', () => {
     const { port } = await started();
     const client = await HolderClient.connect({ port, token: TOKEN });
 
-    expect(client.welcome).toEqual({ protocol: 2, build: 'build-1', pid: 4242 });
+    expect(client.welcome).toEqual({ protocol: 3, build: 'build-1', pid: 4242 });
     client.close();
   });
 
@@ -36,7 +36,7 @@ describe('handshake', () => {
     const current = await HolderClient.connect({ port, token: TOKEN });
 
     // A session the other version spawned, which this client can still list and stop.
-    current.welcome = { ...current.welcome, protocol: 2 };
+    current.welcome = { ...current.welcome, protocol: 3 };
     await current.spawn(spawnRequest('s1'));
     current.close();
 
@@ -44,11 +44,11 @@ describe('handshake', () => {
 
     expect(client.compatible).toBe(false);
     expect((await client.list()).map((entry) => entry.session)).toEqual(['s1']);
-    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal holder speaks protocol 1, not 2.');
-    await expect(client.screen('s1')).rejects.toThrow('The terminal holder speaks protocol 1, not 2.');
+    await expect(client.spawn(spawnRequest('s2'))).rejects.toThrow('The terminal holder speaks protocol 1, not 3.');
+    await expect(client.screen('s1')).rejects.toThrow('The terminal holder speaks protocol 1, not 3.');
     expect(await client.kill('s1')).toBe(1);
     await client.shutdown();
-    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal holder speaks protocol 1, not 2.');
+    await expect(Attachment.open({ port, token: TOKEN, session: 's1', cols: 80, rows: 24, onData: () => undefined })).rejects.toThrow('The terminal holder speaks protocol 1, not 3.');
     client.close();
   });
 
@@ -203,6 +203,24 @@ describe('sessions', () => {
     expect(state.killed).toEqual([1000]);
     expect((await client.list())[0]).toMatchObject({ exitCode: 1 });
     expect(state.live).toEqual([1, 0]);
+    client.close();
+  });
+
+  it("ends a program only under the launch a kill names, so a late end of an earlier launch leaves a later one's program running", async () => {
+    const state = await started();
+    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+    const owner = (launch: string) => ({ owner: { session: 's1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent', launch } });
+
+    await client.spawn(spawnRequest('s1', owner('launch-2')));
+    await expect(client.kill('s1', 'launch-1')).rejects.toThrow('No session s1 is held under launch launch-1.');
+    expect(state.killed).toEqual([]);
+    expect((await client.list())[0]).toMatchObject({ exitedAt: null, owner: { launch: 'launch-2' } });
+    expect(await client.kill('s1', 'launch-2')).toBe(1);
+    expect(state.killed).toEqual([1000]);
+    // A program spawned for no launch is not one a kill for a launch ends.
+    await client.spawn(spawnRequest('s2'));
+    await expect(client.kill('s2', 'launch-1')).rejects.toThrow('No session s2 is held under launch launch-1.');
+    expect(state.killed).toEqual([1000]);
     client.close();
   });
 
@@ -472,6 +490,23 @@ describe('sessions', () => {
       client.close();
     });
 
+    it("leaves the program a kill finds starting under another launch than the one it names, once it has started", async () => {
+      const { state, starts } = await later();
+      const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+      const spawned = client.spawn(spawnRequest('s1', { owner: { session: 's1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent', launch: 'launch-2' } }));
+
+      await until(() => expect(starts).toHaveLength(1));
+
+      const killed = client.kill('s1', 'launch-1');
+
+      starts[0]!.resolve(starts[0]!.pty);
+      expect(await spawned).toEqual({ session: 's1', pid: 2000 });
+      await expect(killed).rejects.toThrow('No session s1 is held under launch launch-1.');
+      expect(state.killed).toEqual([]);
+      expect(await client.list()).toMatchObject([{ session: 's1', exitedAt: null }]);
+      client.close();
+    });
+
     it('answers a kill as ended when the program it waited for could not start', async () => {
       const { state, starts } = await later();
       const client = await HolderClient.connect({ port: state.port, token: TOKEN });
@@ -580,7 +615,7 @@ describe('watch', () => {
       { type: 'detached', session: 's1', clients: 0 },
       { type: 'exited', session: 's1', exitCode: 7 },
     ]);
-    expect(unwatched.messages).toEqual([{ type: 'welcome', protocol: 2, build: 'build-1', pid: 4242 }]);
+    expect(unwatched.messages).toEqual([{ type: 'welcome', protocol: 3, build: 'build-1', pid: 4242 }]);
     unwatched.socket.destroy();
     watcher.close();
     other.close();

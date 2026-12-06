@@ -480,7 +480,8 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     const ends = vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
 
-    return { ...h, ends };
+    // The launch the session's stop runs under, which its terminal's end is for.
+    return { ...h, ends, launch: h.store.sessions.session('s1')!.launchId };
   }
 
   it("ends the session's terminal after a Stop, and not after a Stop that failed", async () => {
@@ -496,7 +497,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     h.services.flow.send({ type: 'stop', workItemId: h.store.sessions.session('s1')!.workItemId, sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
-    expect(h.ends).toHaveBeenCalledWith('s1');
+    expect(h.ends).toHaveBeenCalledWith('s1', h.launch);
     h.services.stop(); h.store.close();
   });
 
@@ -515,7 +516,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     h.services.flow.send({ type: 'idle-release', sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
-    expect(h.ends).toHaveBeenCalledWith('s1');
+    expect(h.ends).toHaveBeenCalledWith('s1', h.launch);
     h.services.stop(); h.store.close();
   });
 
@@ -525,13 +526,14 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     h.services.flow.send({ type: 'delete', workItemId: h.store.sessions.session('s1')!.workItemId });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toBeNull();
-    expect(h.ends).toHaveBeenCalledWith('s1');
+    // A deleted session has no later launch to spare.
+    expect(h.ends).toHaveBeenCalledWith('s1', undefined);
     h.services.stop(); h.store.close();
   });
 
   it("reserves a Codex session's input for its current launch", async () => {
     const h = await codexSession();
-    const reservation = await h.services.held.reserve('s1', h.store.sessions.session('s1')!.launchId ?? null);
+    const reservation = await h.services.held.reserve('s1', h.store.sessions.session('s1')!.launchId ?? null, 'send');
 
     expect('release' in reservation).toBe(true);
     h.services.stop(); h.store.close();
@@ -581,7 +583,7 @@ describe("Codex's Console terminal, a terminal of its own beside its thread (arc
     const terminal = h.terminal();
 
     await (terminal.kind === 'client' ? terminal.open() : Promise.reject(new Error('Not a client terminal')));
-    expect(h.holder.spawns.map((one) => [one.session, one.owner])).toEqual([[terminal.id, { session: 's1', workItemId: h.item, key: `adhoc ${h.item}`, nativeSessionId: 's1-thread', role: 'console' }]]);
+    expect(h.holder.spawns.map((one) => [one.session, one.owner])).toEqual([[terminal.id, { session: 's1', workItemId: h.item, key: `adhoc ${h.item}`, nativeSessionId: 's1-thread', role: 'console', launch: h.store.sessions.session('s1')!.launchId }]]);
     expect(terminal.id).not.toBe('s1');
 
     // The operator ends Codex's terminal app, as with Ctrl+C at its prompt; the server reads its sessions and the holder's terminals again.

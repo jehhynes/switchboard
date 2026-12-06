@@ -17,7 +17,7 @@ const settings = (model: string, codexPath = 'codex'): ProviderValues => ({ ...f
 /** Unused: these tests run no session operation. */
 const threads = {} as ThreadResumePorts;
 const stops = {} as Omit<CodexStopPorts, 'consoles'>;
-const consoles = { ensure: vi.fn(), end: vi.fn(), unended: vi.fn(() => []) };
+const consoles = { ensure: vi.fn(), end: vi.fn(), close: vi.fn(), unended: vi.fn(() => []) };
 const reads = {} as CodexReadPorts;
 const instructions = {} as CodexInstructionPorts;
 /** Codex's runners, given so the provider builds none; unused unless a test passes its own. */
@@ -182,7 +182,7 @@ describe("a Codex session's operations (PRD R107)", () => {
   });
 
   it("opens and closes an app-server session's Console terminal, a client of the thread, without the session", async () => {
-    const terminals = { ensure: vi.fn(async () => {}), end: vi.fn(async () => {}), unended: vi.fn(() => []) };
+    const terminals = { ensure: vi.fn(async () => {}), end: vi.fn(async () => {}), close: vi.fn(async () => {}), unended: vi.fn(() => []) };
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles: terminals, instructions, runners: runners(), titles: { title: () => null } });
     const terminal = provider.session(stored({ state: 'idle', providerRecord: threadRecord(null) })).terminal?.();
 
@@ -190,9 +190,9 @@ describe("a Codex session's operations (PRD R107)", () => {
     expect(terminal.id).toBe('s1/console');
     await terminal.open();
     expect(terminals.ensure.mock.calls).toEqual([['s1']]);
-    expect(terminals.end).not.toHaveBeenCalled();
+    expect(terminals.close).not.toHaveBeenCalled();
     await terminal.close();
-    expect(terminals.end.mock.calls).toEqual([['s1']]);
+    expect(terminals.close.mock.calls).toEqual([['s1']]);
     expect(provider.session(stored({ state: 'idle' })).terminal).toBeUndefined();
   });
 });

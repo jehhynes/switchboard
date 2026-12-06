@@ -7,10 +7,6 @@ export const INPUT_SETTLE_MS = 60_000;
 /** The ports stopping and releasing Claude sessions use. */
 export interface ClaudeStopPorts {
   session(id: string): Session | null;
-  /** What defers a held session's end: a message being typed. */
-  lanes: {
-    isTyping(sessionId: string): boolean;
-  };
   /** The Code Mode runner, which ends held processes and reads their terminals, input and markers. */
   held: Pick<SessionRunner, 'stop' | 'heldActivity' | 'markers'>;
   /** The idle limit a held session's end waits for. */
@@ -38,7 +34,7 @@ export class ClaudeStop {
   }
 
   async #run(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void> {
-    const target = { sessionId: action.sessionId, shortId: action.shortId };
+    const target = { sessionId: action.sessionId, shortId: action.shortId, ...(action.launchId == null ? {} : { launchId: action.launchId }) };
     const failure = await this.ports.held.stop(action.leftovers === true ? { ...target, lastTree: this.ports.session(action.sessionId)?.lastTree ?? [] } : target, action.reason);
 
     await settle(failure);
@@ -49,7 +45,7 @@ export class ClaudeStop {
    * later roster read (PRD R95).
    */
   async #endsNow(action: StopAction): Promise<boolean> {
-    const { lanes, log } = this.ports;
+    const { log } = this.ports;
     const waiting = () => {
       const session = this.ports.session(action.sessionId);
 
@@ -90,8 +86,6 @@ export class ClaudeStop {
     const turnEnd = compacted ? -Infinity : (reading?.at ?? session.stateAt);
     const recent = (at: number | null | undefined) => at != null && at > turnEnd && now - at < INPUT_SETTLE_MS;
     const typed = !('error' in activity) && (recent(activity.lastInputAt) || (compacted && recent(activity.lastOutputAt)));
-    // An input reservation defers the end while a message is typed.
-    const typing = lanes.isTyping(action.sessionId);
     // The idle limit is measured again from what was read now, since a turn can begin and end, or the operator type in a terminal attached
     // meanwhile, after the read that found the session idle; until it passes again the end waits, as when deferred (PRD R95).
     const idleSince = 'error' in activity ? null : Math.max(activity.lastInputAt ?? 0, reading !== undefined && !compacted ? reading.at : (activity.lastOutputAt ?? 0));
@@ -99,14 +93,14 @@ export class ClaudeStop {
     // A usage limit read after the end was deferred keeps the session, which may be waiting for the reset itself (PRD R111).
     const limited = waitsOnLimit(session);
 
-    if (!('error' in activity) && activity.clients === 0 && !typed && !typing && !early && !limited) {
+    if (!('error' in activity) && activity.clients === 0 && !typed && !early && !limited) {
       this.#deferred.delete(action.sessionId);
       return true;
     }
 
     if (!this.#deferred.has(action.sessionId)) {
       this.#deferred.add(action.sessionId);
-      const why = 'error' in activity ? activity.error : activity.clients > 0 ? `${activity.clients} terminal${activity.clients === 1 ? ' is' : 's are'} attached` : typing ? 'a message is being typed' : limited ? 'it waits on its usage limit' : typed ? 'input arrived after its turn' : 'it was active within the idle limit';
+      const why = 'error' in activity ? activity.error : activity.clients > 0 ? `${activity.clients} terminal${activity.clients === 1 ? ' is' : 's are'} attached` : limited ? 'it waits on its usage limit' : typed ? 'input arrived after its turn' : 'it was active within the idle limit';
 
       log(`end of held session ${action.sessionId} deferred: ${why}`, 'debug');
     }

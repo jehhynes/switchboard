@@ -1,6 +1,7 @@
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import type { ContextDetails, ContextParts, ContextView, SlashCommand } from '@switchboard/protocol';
 import type { ConversationAdapter, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard } from '@switchboard/conversation';
+import { SUPERSEDED } from '@switchboard/conversation';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { items, notMaterialized } from '../app-server/appServerRunner.js';
@@ -270,12 +271,17 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
-    // Checked again at dispatch, after any wait for the connection, in which the session can stop or relaunch.
-    const check = (): string | null => guard.check() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
     void (async () => {
-      const why = check();
-      if (why !== null) { done({ delivery: 'not-sent', error: why }); return; }
+      // The session's lane, after a Stop, release or resume admitted before the message, until its outcome.
+      let reservation: Awaited<ReturnType<SendGuard['reserve']>>;
+      try { reservation = await guard.reserve(); } catch (error) { done({ delivery: 'not-sent', error: String(error) }); return; }
+      if ('refused' in reservation) { done({ delivery: 'not-sent', error: reservation.refused }); return; }
+      const held = reservation;
+      // Checked again at dispatch, after any wait for the connection, in which the session can stop or relaunch, or a Stop take the lane.
+      const check = (): string | null => (held.current() ? null : SUPERSEDED) ?? guard.check() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
       try {
+        const why = check();
+        if (why !== null) { done({ delivery: 'not-sent', error: why }); return; }
         if (guard.command === true && text.trim() === '/compact') {
           await this.deps.runner.configure(session, check);
           await this.deps.appServer.request('thread/compact/start', { threadId: session.nativeSessionId }, check);
@@ -296,7 +302,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       } catch (error) {
         if (error instanceof AppServerError && (error.refused || error.notSent)) { done({ delivery: 'not-sent', error: error.message }); return; }
         await this.#settle(message, done);
-      }
+      } finally { held.release(); }
     })();
   }
 

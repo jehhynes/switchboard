@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@switchboard/core';
-import { NotWritten } from '@switchboard/conversation';
+import { NotWritten, SUPERSEDED } from '@switchboard/conversation';
 import { CLEAR_LINE, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
 import { TranscriptFile, TranscriptLine } from '../../transcript/file.js';
 
@@ -246,7 +246,7 @@ class FakeSession {
         check: () => null,
         reserve: async () => {
           reservations.taken++;
-          return { release: () => void reservations.released++ };
+          return { current: () => true, release: () => void reservations.released++ };
         },
         now: () => this.clock,
         sleep: async (ms: number) => {
@@ -274,6 +274,26 @@ describe('SessionInput', () => {
 
     expect(session.writes).toEqual(['\u001b[200~/compact keep the plan\u001b[201~', '\r', '\u001b[200~\\/compact is what I meant\u001b[201~', '\r']);
     expect(outcomes).toEqual([{ delivery: 'sent' }, { delivery: 'sent' }]);
+  });
+
+  it("writes nothing more once a Stop took the session's lane from the message, and settles it from the screen", async () => {
+    const session = new FakeSession();
+    const lane = { current: true };
+    const { deps } = session.deps({ reserve: async () => ({ current: () => lane.current, release: () => undefined }) });
+    const write = deps.write;
+    const outcomes: InputOutcome[] = [];
+
+    // A Stop takes the lane while the paste is written, before its Enter.
+    deps.write = async (data) => {
+      const written = await write(data);
+
+      lane.current = false;
+      return written;
+    };
+    await new SessionInput('s1', deps).send('Fix the build', (outcome) => outcomes.push(outcome));
+
+    expect(session.writes.filter((data) => data === '\r')).toEqual([]);
+    expect(outcomes).toEqual([{ delivery: 'not-sent', error: SUPERSEDED }]);
   });
 
   it('reports when each step happened, and counts the message sent as soon as the transcript has it, without waiting for the screen check', async () => {
@@ -379,7 +399,7 @@ describe('SessionInput', () => {
           menu.menu = true;
         }
 
-        return { release: () => undefined };
+        return { current: () => true, release: () => undefined };
       },
       sleep: async (ms: number) => {
         menu.clock += ms;
@@ -617,7 +637,7 @@ describe('SessionInput', () => {
           typed.keyAt = typed.clock;
         }
 
-        return { release: () => void released.push(typed.clock) };
+        return { current: () => true, release: () => void released.push(typed.clock) };
       },
     });
 
@@ -808,7 +828,7 @@ describe('the input box and the typed message', () => {
 });
 
 describe('SessionInput.resolve', () => {
-  const ANY_LAUNCH = { check: () => null, reserve: async () => ({ release: () => undefined }) };
+  const ANY_LAUNCH = { check: () => null, reserve: async () => ({ current: () => true, release: () => undefined }) };
 
   it('clears nothing from a session resumed under another launch, and holds the launch it was typed into', async () => {
     const outcomes: InputOutcome[] = [];
@@ -818,7 +838,7 @@ describe('SessionInput.resolve', () => {
     held.box = 'Hello';
     await new SessionInput('s1', held.deps().deps).resolve('Hello', T0, (outcome) => outcomes.push(outcome), UNREADABLE, {
       check: () => 'The session restarted while you typed. Send the message again.',
-      reserve: async () => (reserved.push('launch-1'), { release: () => undefined }),
+      reserve: async () => (reserved.push('launch-1'), { current: () => true, release: () => undefined }),
     });
     expect(outcomes).toEqual([{ delivery: 'not-sent', error: 'The session restarted while you typed. Send the message again.' }]);
     expect(held.writes).toEqual([]);

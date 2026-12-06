@@ -2,8 +2,14 @@ import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard
 import type { ConversationChange, ConversationStore } from './log.js';
 import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
 
-/** The server's hold on a session's input: it waits for an end, stop or resume in progress and defers a release while it is held. */
-export type Reservation = { release(): void } | { refused: string };
+/**
+ * The server's hold on a session's input: its place in the session's lane, after the operations admitted before it, such as an end or a
+ * resume. `current()` turns false once a Stop took the lane from it or a later operation started past its deadline, so each write checks it.
+ */
+export type Reservation = { current(): boolean; release(): void } | { refused: string };
+
+/** Why nothing more was written for an operation that no longer holds its session's lane. */
+export const SUPERSEDED = 'The session was stopped or changed meanwhile, so nothing more was written to it.';
 
 /** What became of a message the server handed a provider. */
 export type DeliveryOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string } | { delivery: 'uncertain'; error: string };
@@ -69,7 +75,8 @@ export class NotWritten extends Error {}
 
 /** Typing into held sessions (architecture.md § Typing a message): the server's input reservation and the holder's `write`. */
 export interface HeldInput {
-  reserve(sessionId: string, launch: string | null): Promise<Reservation>;
+  /** Reserves the session's input for a message (`send`) or an answer to what it waits on (`answer`). */
+  reserve(sessionId: string, launch: string | null, kind: 'send' | 'answer'): Promise<Reservation>;
   /** With `ifRev`, a snapshot's revision, the holder types only while the screen is still the one read. Rejects with `NotWritten` when nothing was written. */
   write(session: string, data: string, ifRev?: number): Promise<{ rev: number }>;
   /** Why the holder cannot take `write`, as one from an older build cannot; null when it can. */

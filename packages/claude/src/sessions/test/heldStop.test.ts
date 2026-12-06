@@ -28,7 +28,6 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
   const sessions = new Map(stored === null ? [] : [[stored.id, stored]]);
   const settled: Array<StopFailure | null> = [];
   const logs: string[] = [];
-  const typing = new Set<string>();
   const markers = new Map<string, MarkerReading>();
   const held = {
     stop: vi.fn<SessionRunner['stop']>(async () => null),
@@ -37,9 +36,6 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
   };
   const stops: ClaudeStopPorts = {
     session: (id) => sessions.get(id) ?? null,
-    lanes: {
-      isTyping: (id) => typing.has(id),
-    },
     held,
     idleMs: IDLE_MS,
     now: () => NOW,
@@ -48,7 +44,7 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
   const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn(), settingsPath: '', held: {} as HeldResumePorts, stops, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held } as unknown as ClaudeRunnerPorts });
   const stop = (action: StopAction) => provider.stop(action, async (failure) => void settled.push(failure));
 
-  return { provider, stop, sessions, settled, logs, typing, markers, held };
+  return { provider, stop, sessions, settled, logs, markers, held };
 }
 
 /** The stop action the flow sends for the stored session, with what Claude's stop target gives. */
@@ -62,6 +58,9 @@ describe("Claude's stop (PRD R40, R95, R120)", () => {
     await c.stop(action(held));
     expect(c.held.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1' }, 'operator');
     expect(c.settled).toEqual([null]);
+    // The launch the server ran the stop under goes to the holder's end, which ends only that launch's process.
+    await c.stop({ ...action(held), launchId: 'launch-1' });
+    expect(c.held.stop).toHaveBeenLastCalledWith({ sessionId: 's1', shortId: 'native-1', launchId: 'launch-1' }, 'operator');
 
     const b = claude(held);
 
@@ -102,15 +101,13 @@ describe("Claude's release (PRD R95)", () => {
   });
 
   it.each([
-    ['a terminal is attached', { clients: 1, lastInputAt: null }, () => {}, '1 terminal is attached'],
-    ['the attached terminals cannot be read', { error: 'The terminal holder did not answer.' }, () => {}, 'The terminal holder did not answer.'],
-    ['a message is being typed', { clients: 0, lastInputAt: null }, (c: ReturnType<typeof claude>) => c.typing.add('s1'), 'a message is being typed'],
-    ['input arrived after its turn', { clients: 0, lastInputAt: NOW - INPUT_SETTLE_MS + 1 }, () => {}, 'input arrived after its turn'],
-  ] as const)('defers the end while %s, and logs why once', async (_name, activity, arrange, why) => {
+    ['a terminal is attached', { clients: 1, lastInputAt: null }, '1 terminal is attached'],
+    ['the attached terminals cannot be read', { error: 'The terminal holder did not answer.' }, 'The terminal holder did not answer.'],
+    ['input arrived after its turn', { clients: 0, lastInputAt: NOW - INPUT_SETTLE_MS + 1 }, 'input arrived after its turn'],
+  ] as const)('defers the end while %s, and logs why once', async (_name, activity, why) => {
     const releasing = session({ releasing: true, stateAt: NOW - 2 * INPUT_SETTLE_MS });
     const c = claude(releasing, activity as Activity);
 
-    arrange(c);
     await c.stop(action(releasing, 'release'));
     await c.stop(action(releasing, 'release'));
     expect(c.held.stop).not.toHaveBeenCalled();

@@ -295,9 +295,9 @@ function topmost(running: Array<{ pid: number; created: string }>, rows: Process
   return top ?? [...running].sort((a, b) => (a.created === b.created ? 0 : notAfter(a.created, b.created) ? -1 : 1))[0];
 }
 
-/** Kills a session, returning what to add to a failure's message when that fails too, since Claude may still run. */
-async function end(holder: HolderAccess, session: string): Promise<string> {
-  return holder.kill(session).then(
+/** Kills a session under `launch`, so a later launch is left running, returning what to add to a failure's message when that fails too, since Claude may still run. */
+async function end(holder: HolderAccess, session: string, launch: string | null | undefined): Promise<string> {
+  return holder.kill(session, launch ?? undefined).then(
     () => '',
     (error: Error) => ` Ending it failed too: ${error.message}`,
   );
@@ -429,7 +429,7 @@ export class CodeModeRunner implements SessionRunner {
     (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
 
     try {
-      await found.holder.spawn({ session: owner.session, label, owner, file, args, cwd, env: codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode), cols: COLS, rows: ROWS });
+      await found.holder.spawn({ session: owner.session, label, owner: { ...owner, launch: launchId }, file, args, cwd, env: codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode), cols: COLS, rows: ROWS });
     } catch (error) {
       return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused && !error.notSent ? { mayRun: true as const } : {}) };
     }
@@ -465,7 +465,7 @@ export class CodeModeRunner implements SessionRunner {
       }
 
       if (this.deps.now() - startedAt >= CODE_MODE_START_MS) {
-        const ended = await end(holder, sessionId);
+        const ended = await end(holder, sessionId, launchId);
 
         return { error: `The session did not start within ${CODE_MODE_START_MS / 1000} seconds${unread === null ? '.' : `: ${unread}`}${ended}` };
       }
@@ -503,7 +503,7 @@ export class CodeModeRunner implements SessionRunner {
     const evidence = codeMode ? codeModeEvidence(screen.head) : null;
 
     if (evidence !== null && 'off' in evidence) {
-      return { error: `${evidence.off}${await end(holder, sessionId)}` };
+      return { error: `${evidence.off}${await end(holder, sessionId, session.launchId)}` };
     }
 
     if (entry === undefined || entry.exitedAt !== null) {
@@ -525,7 +525,7 @@ export class CodeModeRunner implements SessionRunner {
     if (marked) {
       // The banner is drawn before the first hook runs; one more look covers output still on its way.
       if (markedAt !== null && this.deps.now() - markedAt >= POLL_MS) {
-        return { error: `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.${await end(holder, sessionId)}` };
+        return { error: `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.${await end(holder, sessionId, session.launchId)}` };
       }
 
       return { marked: true };
@@ -606,7 +606,7 @@ export class CodeModeRunner implements SessionRunner {
         }
 
         if (evidence === null || 'off' in evidence) {
-          const ended = await end(found.holder, session.id);
+          const ended = await end(found.holder, session.id, session.launchId);
 
           observed.push({ sessionId: session.id, state: 'failed', detail: `${evidence === null ? `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.` : evidence.off}${ended}`, ...tree });
           continue;
@@ -698,8 +698,9 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   /**
-   * Ends the session's process tree in the holder; a session the holder does not hold has ended already. With `lastTree`, ends instead each process of
-   * that tree that still runs.
+   * Ends the session's process tree in the holder; a session the holder does not hold has ended already. With `launchId`, the holder ends it only
+   * while it runs under that launch, so a late stop never ends a later launch's process. With `lastTree`, ends instead each process of that tree
+   * that still runs.
    */
   async stop(target: SessionTarget, _reason?: StopReason): Promise<{ error: string } | null> {
     if (target.lastTree !== undefined) {
@@ -717,13 +718,13 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     try {
-      await found.holder.kill(target.sessionId);
+      await found.holder.kill(target.sessionId, target.launchId ?? undefined);
 
       return null;
     } catch (error) {
       const message = (error as Error).message;
 
-      return message === `No session ${target.sessionId} is held.` ? null : { error: message };
+      return message === `No session ${target.sessionId} is held.` || message === `No session ${target.sessionId} is held under launch ${target.launchId}.` ? null : { error: message };
     }
   }
 

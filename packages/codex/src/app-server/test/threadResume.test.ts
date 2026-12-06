@@ -22,14 +22,21 @@ function ports(stored: Session | null, patch: Partial<ThreadResumePorts> = {}) {
   const tracked: Array<Promise<void>> = [];
   let lane: Promise<unknown> = Promise.resolve();
   const state = { current: true };
-  const runner = { resumeThread: vi.fn(async (_session: Session) => {}), stop: vi.fn(async () => null) };
+  // Its join checks `check` before its write, as the runner's does.
+  const runner = {
+    resumeThread: vi.fn(async (_session: Session, check?: () => string | null) => {
+      const why = check?.() ?? null;
+
+      if (why !== null) throw new Error(why);
+    }),
+    stop: vi.fn(async () => null),
+  };
   const all: ThreadResumePorts = {
     session: (id) => sessions.get(id) ?? null,
     latest: () => true,
     lanes: {
       // An operation no longer current has left the lane, so it is no longer the resume that runs.
       resuming: (id) => resuming.has(id) && state.current,
-      resumeInFlight: (id) => resuming.has(id),
       resume: (id, work) => {
         const run = lane.then(async () => {
           resuming.add(id);
@@ -115,7 +122,7 @@ describe('ThreadResume (PRD R107)', () => {
     expect(h.runner.resumeThread).not.toHaveBeenCalled();
     finish();
     expect(await resumed).toBe(NOT_LATEST);
-    expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1' }, 'release');
+    expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'release');
     expect(h.events).toEqual([]);
     expect(h.resuming.has('s1')).toBe(false);
   });
@@ -151,7 +158,27 @@ describe('ThreadResume (PRD R107)', () => {
       h.state.current = false;
     });
     expect(await new ThreadResume(h.ports).resume('s1')).toBe('Session s1 changed while it resumed; try again.');
-    expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1' }, 'release');
+    expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'release');
+    expect(h.events).toEqual([]);
+  });
+
+  it('writes no instructions after its resume once a later operation took the lane, and leaves the thread it joined', async () => {
+    const h = ports(session());
+    const injected: string[] = [];
+
+    h.runner.resumeThread.mockImplementation(async (_session, check) => {
+      // The resume is written; a later operation takes the lane before the instructions go.
+      expect(check?.()).toBeNull();
+      h.state.current = false;
+      const why = check?.() ?? null;
+
+      if (why !== null) throw new Error(why);
+      injected.push('instructions');
+    });
+    expect(await new ThreadResume(h.ports).resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(injected).toEqual([]);
+    expect(h.runner.stop).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'release');
+    expect(h.logs).toEqual([]);
     expect(h.events).toEqual([]);
   });
 
@@ -172,7 +199,9 @@ describe('ThreadResume (PRD R107)', () => {
         h.resuming.delete(id);
       }
     };
-    h.runner.resumeThread.mockImplementation(async () => {
+    h.runner.resumeThread.mockImplementation(async (_session, check) => {
+      // The join wrote its resume, then a Stop took the lane.
+      check?.();
       h.state.current = false;
       answered.push(stopped());
       await join(h, threads, stopped);
@@ -186,7 +215,7 @@ describe('ThreadResume (PRD R107)', () => {
 
     expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed; try again.');
     expect(answered).toEqual(['Session s1 was stopped while it resumed.']);
-    expect(h.runner.stop).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1', shortId: 'thread-1' }, 'operator');
+    expect(h.runner.stop).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'operator');
     expect(h.logs).toContain('session s1 changed while it resumed, and leaving its Codex thread failed, so Switchboard may still follow it: Codex operator failed: unsubscribe refused');
     expect(h.events).toEqual([]);
   });
@@ -205,6 +234,74 @@ describe('ThreadResume (PRD R107)', () => {
     expect(h.tracked).toEqual([]);
     expect(h.runner.resumeThread).toHaveBeenCalledTimes(1);
     expect(h.sessions.get('s1')).toMatchObject({ state: 'ended' });
+  });
+
+  it("follows another client's resume heard after the own hook of a join a Stop took the lane from, while that join still runs", async () => {
+    const h = ports(session());
+    const threads = new ThreadResume(h.ports);
+    const running = new Set<{ current: boolean }>();
+    let stop = (): unknown => null;
+    let answer = (): void => undefined;
+    const hung = new Promise<void>((done) => (answer = done));
+
+    // Each resume holds the lane until it ends or a Stop takes it; one a Stop took the lane from runs on, no longer current.
+    h.ports.lanes.resume = async (_id, work, _late, stopped) => {
+      const operation = { current: true };
+
+      running.add(operation);
+      stop = () => {
+        operation.current = false;
+        running.delete(operation);
+        return stopped();
+      };
+
+      try {
+        return await work({ current: () => operation.current });
+      } finally {
+        running.delete(operation);
+      }
+    };
+    h.ports.lanes.resuming = () => running.size > 0;
+    // The first join writes its resume, and Codex does not answer it.
+    h.runner.resumeThread.mockImplementationOnce(async (_session, check) => {
+      check?.();
+      await hung;
+    });
+
+    const first = threads.resume('s1');
+
+    await vi.waitFor(() => expect(h.runner.resumeThread).toHaveBeenCalledTimes(1));
+    stop();
+    threads.resumedElsewhere('s1');
+    expect(h.tracked).toEqual([]);
+    threads.resumedElsewhere('s1');
+    expect(h.tracked).toHaveLength(1);
+    await Promise.all(h.tracked);
+    expect(h.events).toEqual([{ type: 'resumed', sessionId: 's1', launchId: expect.any(String) }]);
+    expect(h.sessions.get('s1')).toMatchObject({ state: 'idle' });
+    answer();
+    expect(await first).toBe('Session s1 changed while it resumed; try again.');
+    // The session runs under the other client's resume, so the old join leaves its thread alone.
+    expect(h.runner.stop).not.toHaveBeenCalled();
+  });
+
+  it('writes no resume for a join a Stop took the lane from before its write, and takes no later hook as its own', async () => {
+    const h = ports(session());
+    const threads = new ThreadResume(h.ports);
+
+    h.runner.resumeThread.mockImplementationOnce(async (_session, check) => {
+      h.state.current = false;
+
+      const why = check?.() ?? null;
+
+      if (why !== null) throw new Error(why);
+    });
+    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(h.logs).toEqual([]);
+    expect(h.runner.stop).not.toHaveBeenCalled();
+    h.state.current = true;
+    threads.resumedElsewhere('s1');
+    expect(h.tracked).toHaveLength(1);
   });
 
   it('follows a resume another Codex client made only for an ended session not already resuming, and logs why it could not', async () => {

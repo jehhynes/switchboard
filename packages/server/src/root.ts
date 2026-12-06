@@ -426,14 +426,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     session: (id) => store.sessions.session(id),
     providerView: (session) => sessionViewOf(registered.all(), session),
     view: (session, handlers) => held.view(session, handlers),
-    reserve: (sessionId, start) => held.reserve(sessionId, start),
+    reserve: (sessionId, start) => held.reserve(sessionId, start, 'send'),
     write: (session, data) => held.write(session, data, true),
     size: (session, cols, rows) => held.size(session, cols, rows),
     log,
   });
   const titles = conversationTitles(store.work, (event) => flow.send(event));
   const resumes = sessionResumes(registered, store.sessions);
-  const input = { reserve: (sessionId: string, start: string | null) => held.reserve(sessionId, start), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
+  const input = { reserve: (sessionId: string, start: string | null, kind: 'send' | 'answer') => held.reserve(sessionId, start, kind), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
   const views = () => builder.views();
   const viewSettings = () => ({ foldReplyDetails: settings().web.foldReplyDetails, messageTimes: settings().web.messageTimes, iframeBrowser: settings().web.iframeBrowser });
   const conversation: ConversationService = new ConversationService({

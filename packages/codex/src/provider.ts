@@ -103,20 +103,22 @@ export interface CodexRunnerPorts {
 export interface CodexConsoles {
   /** Starts the session's terminal when the holder holds no live one; rejects with why not. */
   ensure(sessionId: string): Promise<void>;
-  /** Ends the session's terminal, if the holder holds one. */
-  end(sessionId: string): Promise<void>;
+  /** Ends the session's terminal, if the holder holds one; with `launch`, only one started for it. A stop calls it in its own place in the lane. */
+  end(sessionId: string, launch?: string | null): Promise<void>;
+  /** Ends the session's terminal as `end` does, in the session's lane. */
+  close(sessionId: string): Promise<void>;
   /** The sessions whose terminal an end could not end, or whose spawn answer was lost, so one may still run. */
   unended(): readonly string[];
 }
 
 /** What the server can do with a Codex thread: resume it (PRD R107) and open its Console terminal, a client of the thread that ends without it. */
-export function codexSession(session: Session, threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'>, consoles: Pick<CodexConsoles, 'ensure' | 'end'>): SessionOps {
+export function codexSession(session: Session, threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'>, consoles: Pick<CodexConsoles, 'ensure' | 'close'>): SessionOps {
   return !isThread(session)
     ? {}
     : {
         resume: () => threads.resume(session.id),
         resumedElsewhere: () => threads.resumedElsewhere(session.id),
-        terminal: () => ({ kind: 'client', id: consoleTerminalId(session.id), open: () => consoles.ensure(session.id), close: () => consoles.end(session.id) }),
+        terminal: () => ({ kind: 'client', id: consoleTerminalId(session.id), open: () => consoles.ensure(session.id), close: () => consoles.close(session.id) }),
       };
 }
 
@@ -240,7 +242,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
     limitFound: (sessionId, limit) => ports.send({ type: 'limit-found', sessionId, limit }),
     now: ports.now,
   });
-  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: (session) => ports.resumeLaunch(session)?.label ?? `switchboard ${session.nativeSessionId ?? ''}`, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), afterEnd: lanes.afterEnd, log: ports.log });
+  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: (session) => ports.resumeLaunch(session)?.label ?? `switchboard ${session.nativeSessionId ?? ''}`, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), lanes, log: ports.log });
   const thread = options.thread ?? runner;
 
   return codexProvider({

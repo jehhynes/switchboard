@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SessionOperation } from '@switchboard/conversation';
 import { ENDS, SessionLanes } from '../lanes.js';
 import type { OperationKind } from '../lanes.js';
@@ -209,15 +209,66 @@ describe('SessionLanes (target-architecture.md § 8.3)', () => {
     expect(own.pending('s1', ['resume'])).toBe(true);
   });
 
-  it('counts messages being typed until each is released once', () => {
+  it('holds the lane for an entered operation until it is released, in the order entered, behind the operations admitted before it', async () => {
     const { lanes: own } = lanes();
-    const one = own.typing('s1');
-    const two = own.typing('s1');
+    const resume = held();
+    const order: string[] = [];
 
-    one.release();
-    one.release();
-    expect(own.isTyping('s1')).toBe(true);
-    two.release();
-    expect(own.isTyping('s1')).toBe(false);
+    void own.run('s1', 'resume', resume.work, unused);
+
+    const send = own.enter('s1', 'send').then((hold) => (order.push('send'), hold));
+    const answer = own.enter('s1', 'answer').then((hold) => (order.push('answer'), hold));
+
+    await tick();
+    expect(order).toEqual([]);
+    resume.finish('resumed');
+
+    const sent = await send;
+
+    await tick();
+    expect(order).toEqual(['send']);
+    expect(sent.current()).toBe(true);
+    sent.release();
+    sent.release();
+    (await answer).release();
+    expect(order).toEqual(['send', 'answer']);
+    await tick();
+    expect(own.pending('s1', ['send', 'answer'])).toBe(false);
+  });
+
+  it('lets a stop take the lane at once from an entered operation, whose writes then no longer apply', async () => {
+    const { lanes: own } = lanes();
+    const send = await own.enter('s1', 'send');
+    const stop = held();
+    const queued = own.enter('s1', 'send');
+
+    void own.run('s1', 'stop', stop.work, unused);
+    await tick();
+    expect(stop.operation.began).toBe(true);
+    expect(send.current()).toBe(false);
+    stop.finish('stopped');
+    // The message entered after the stop goes after it; the one the stop took the lane from releases nothing twice.
+    send.release();
+    expect((await queued).current()).toBe(true);
+  });
+
+  it('runs the next operation once an entered one passes its deadline, and its writes then no longer apply', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { lanes: own } = lanes({ send: 10 });
+      const send = await own.enter('s1', 'send');
+      const next = held();
+
+      void own.run('s1', 'resume', next.work, unused);
+      await vi.advanceTimersByTimeAsync(9);
+      expect(next.operation.began).toBe(false);
+      expect(send.current()).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(next.operation.began).toBe(true);
+      expect(send.current()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

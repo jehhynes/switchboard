@@ -21,16 +21,15 @@ export interface SessionOperation {
   current(): boolean;
 }
 
-/**
- * The server's lane per session, which orders its start, resume, stop and release (target-architecture.md § 8.3), and what defers a held
- * session's release: a message being typed.
- */
+/** The server's lane per session, which orders every operation the server issues on it (target-architecture.md § 8.3). */
 export interface SessionLanesPort {
   /**
    * Runs a resume of the session once the operations admitted before it end. Past its deadline the call answers with `late(deadline)`, and with
    * `stopped()` when a Stop of the session takes the lane from it; `work` applies its own result only while `current()`.
    */
   resume<T>(sessionId: string, work: (operation: SessionOperation) => Promise<T>, late: (deadlineMs: number) => T, stopped: () => T): Promise<T>;
+  /** Runs a start of a second terminal of the session, such as a console's, in its lane, as `resume` runs a resume. */
+  terminal<T>(sessionId: string, work: (operation: SessionOperation) => Promise<T>, late: (deadlineMs: number) => T, stopped: () => T): Promise<T>;
   /** Whether a stop or release of the session runs or waits. */
   ending(sessionId: string): boolean;
   /** Resolves once no stop or release of the session runs or waits. */
@@ -39,7 +38,6 @@ export interface SessionLanesPort {
   resuming(sessionId: string): boolean;
   /** Whether a resume of the session runs now, or one a Stop took the lane from still runs and ends what it started itself. */
   resumeInFlight(sessionId: string): boolean;
-  isTyping(sessionId: string): boolean;
 }
 
 /**

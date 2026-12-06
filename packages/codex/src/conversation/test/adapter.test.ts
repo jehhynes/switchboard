@@ -75,7 +75,7 @@ function setup(sessions: Session[] = [thread()]) {
     return added;
   };
   const send = (session: Session, sent: ConversationMessage, text: string, guard: { check?: () => string | null; command?: boolean } = {}) =>
-    new Promise<DeliveryOutcome>((done) => adapter.send(session, sent, text, done, { check: guard.check ?? (() => null), reserve: async () => ({ release: () => {} }), ...(guard.command === undefined ? {} : { command: guard.command }) }));
+    new Promise<DeliveryOutcome>((done) => adapter.send(session, sent, text, done, { check: guard.check ?? (() => null), reserve: async () => ({ current: () => true, release: () => {} }), ...(guard.command === undefined ? {} : { command: guard.command }) }));
 
   return { adapter, appServer, runner, stored, messages, written, logs, titles, message, send, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
 }
@@ -229,8 +229,8 @@ describe("Codex's conversation adapter (architecture.md § Codex runner)", () =>
     expect(await c.send(thread(), c.message('m3'), 'hello')).toEqual({ delivery: 'uncertain', error: 'Codex did not confirm delivery. Switchboard will check its history; check the terminal before resending.' });
 
     // A message a stopped server left before writing it was never sent; one it may have written is settled the same way.
-    const restarted = await new Promise<DeliveryOutcome>((done) => c.adapter.resolve(c.message('m4'), 'x', done, { check: () => null, reserve: async () => ({ release: () => {} }) }));
-    const left = await new Promise<DeliveryOutcome>((done) => c.adapter.resolve(c.message('m5', { pastedAt: 900 }), 'x', done, { check: () => null, reserve: async () => ({ release: () => {} }) }));
+    const restarted = await new Promise<DeliveryOutcome>((done) => c.adapter.resolve(c.message('m4'), 'x', done, { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) }));
+    const left = await new Promise<DeliveryOutcome>((done) => c.adapter.resolve(c.message('m5', { pastedAt: 900 }), 'x', done, { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) }));
 
     expect(restarted).toEqual({ delivery: 'not-sent', error: 'The server restarted before sending the message.' });
     expect(left.delivery).toBe('uncertain');

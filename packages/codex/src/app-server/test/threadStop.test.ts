@@ -33,7 +33,8 @@ function codex(...stored: Session[]) {
   const unended: string[] = [];
   const consoles = {
     ensure: vi.fn(async () => {}),
-    end: vi.fn(async (id: string) => void order.push(`console ${id}`)),
+    end: vi.fn(async (id: string, _launch?: string | null) => void order.push(`console ${id}`)),
+    close: vi.fn(async () => {}),
     unended: () => unended,
   };
   const thread = { stop: vi.fn<SessionRunner['stop']>(async (target) => (order.push(`thread ${target.sessionId}`), null)) };
@@ -67,8 +68,9 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
     const live = session();
     const c = codex(live);
 
-    await c.stop(action(live));
-    expect(c.thread.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1' }, 'operator');
+    await c.stop({ ...action(live), launchId: 'launch-1' });
+    // With the launch the server ran the stop under, which the thread's writes check.
+    expect(c.thread.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'operator');
     expect(c.order).toEqual(['thread s1', 'console s1', 'settled']);
     expect(c.settled).toEqual([null]);
   });
@@ -95,12 +97,13 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
     expect(c.consoles.end).not.toHaveBeenCalled();
     expect(c.settled).toEqual([{ error: 'Codex has not identified its running turn; try Stop session again.' }, { error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true }]);
 
-    const target = action(live);
+    // The stop's launch goes with the terminal's end, so a later launch's terminal is left running.
+    const target = { ...action(live), launchId: 'launch-1' };
     const d = codex();
 
     d.thread.stop.mockResolvedValueOnce({ error: 'Codex release failed.' });
     await d.stop(target);
-    expect(d.consoles.end).toHaveBeenCalledWith('s1');
+    expect(d.consoles.end).toHaveBeenCalledWith('s1', 'launch-1');
     expect(d.settled).toEqual([{ error: 'Codex release failed.' }]);
   });
 });

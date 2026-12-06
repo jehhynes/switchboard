@@ -174,10 +174,12 @@ export class FlowRunner {
       action.sessionId,
       action.reason === 'release' ? 'release' : 'stop',
       (operation) => {
-        // A start that ran first in the lane gave the session the IDs its stop targets; a session Delete removed keeps the target read before.
+        // A start that ran first in the lane gave the session the IDs its stop targets; a session Delete removed keeps the target read before. The
+        // launch it runs under goes with it, also for an ended session a resume runs for, so a write that lands late never ends a later launch.
         const session = this.deps.store.sessions.session(action.sessionId);
         const target = session === null ? null : provider.stopTarget(session);
-        const run: StopAction = target === null ? action : { ...action, ...target };
+        const launch = session?.launchId == null ? {} : { launchId: session.launchId };
+        const run: StopAction = { ...action, ...(target ?? {}), ...launch };
         const ignored = () => this.deps.log(`${action.reason === 'release' ? 'release' : 'stop'} of session ${action.sessionId} finished after a later operation started; its result was ignored`, 'warn');
 
         return provider.stop(run, (failure) => (operation.current() ? this.settleStop(run, failure, () => operation.current() || (ignored(), false)) : Promise.resolve(ignored())));

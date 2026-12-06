@@ -111,7 +111,8 @@ function open(options: ConnectOptions, onMessage: (message: HostMessage) => void
 export interface HolderAccess {
   spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
   list(): Promise<SessionEntry[]>;
-  kill(session: string): Promise<number | null>;
+  /** Ends the session's program; with `launch`, only while its owner names that launch. */
+  kill(session: string, launch?: string): Promise<number | null>;
   screen(session: string): Promise<{ head: string; text: string }>;
 }
 
@@ -160,9 +161,12 @@ export class HolderClient {
     return this.compatible ? sessions : sessions.map((entry) => ({ ...entry, owner: entry.owner ?? null, starting: entry.starting ?? false }));
   }
 
-  /** Ends the session's process tree, once it has started when it is starting; resolves its exit code once it has exited. */
-  async kill(session: string): Promise<number | null> {
-    return (await this.#request({ type: 'kill', session }, 'killed', START_TIMEOUT_MS + KILL_DEADLINE_MS)).exitCode;
+  /**
+   * Ends the session's process tree, once it has started when it is starting; resolves its exit code once it has exited. With `launch`, the holder
+   * ends it only while its owner names that launch, and refuses as for a session it does not hold.
+   */
+  async kill(session: string, launch?: string): Promise<number | null> {
+    return (await this.#request({ type: 'kill', session, ...(launch === undefined ? {} : { launch }) }, 'killed', START_TIMEOUT_MS + KILL_DEADLINE_MS)).exitCode;
   }
 
   /** The start of the session's output and its visible screen, as text. */

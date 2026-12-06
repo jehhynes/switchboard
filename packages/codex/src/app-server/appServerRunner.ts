@@ -247,10 +247,11 @@ export class AppServerRunner implements SessionRunner {
 
   /**
    * Resumes an ended session's thread as `configure` does, then leaves it unjoined, so the conversation's next follow rejoins it and the daemon
-   * replays a question or approval that arrived while the session still read as ended (mechanics M92).
+   * replays a question or approval that arrived while the session still read as ended (mechanics M92). `check` runs before each write, as for
+   * `configure`.
    */
-  async resumeThread(session: Session): Promise<void> {
-    await this.configure(session);
+  async resumeThread(session: Session, check?: () => string | null): Promise<void> {
+    await this.configure(session, check);
     if (session.nativeSessionId !== null) this.#joined.delete(session.nativeSessionId);
   }
 
@@ -431,9 +432,17 @@ export class AppServerRunner implements SessionRunner {
   markers(_sessions: Session[]): Map<string, MarkerReading> { return new Map(); }
   async installHooks(): Promise<null> { return null; }
 
+  /**
+   * Interrupts a running turn, for a stop, and leaves the thread. With `launchId`, each write goes only while the session, when it still exists,
+   * runs under that launch, so a late stop never ends a later launch's thread.
+   */
   async stop(target: SessionTarget, reason: StopReason): Promise<StopFailure | null> {
     const threadId = target.shortId ?? this.deps.session(target.sessionId)?.nativeSessionId;
     if (threadId == null) return null;
+    const check = (): string | null => {
+      const now = target.launchId == null ? null : this.deps.session(target.sessionId);
+      return now == null || now.launchId === target.launchId ? null : 'the session runs under another launch now, so its thread was left as it is';
+    };
     try {
       const thread = await this.deps.appServer.request('thread/read', { threadId });
       if (object(object(thread['thread'])['status'])['type'] === 'active') {
@@ -441,12 +450,12 @@ export class AppServerRunner implements SessionRunner {
         const turns = await this.history(threadId);
         const active = turns.filter(t => t['status'] === 'inProgress');
         if (active.length === 0) return { error: 'Codex has not identified its running turn; try Stop session again.' };
-        for (const turn of active) await this.deps.appServer.request('turn/interrupt', { threadId, turnId: turn['id'] });
+        for (const turn of active) await this.deps.appServer.request('turn/interrupt', { threadId, turnId: turn['id'] }, check);
       }
       this.#subscriptions.set(threadId, (this.#subscriptions.get(threadId) ?? 0) + 1);
       this.#joined.delete(threadId);
       await this.#following.get(threadId)?.catch(() => {});
-      await this.deps.appServer.request('thread/unsubscribe', { threadId });
+      await this.deps.appServer.request('thread/unsubscribe', { threadId }, check);
       this.#joined.delete(threadId);
       return null;
     } catch (error) { return { error: `Codex ${reason} failed: ${String(error)}` }; }

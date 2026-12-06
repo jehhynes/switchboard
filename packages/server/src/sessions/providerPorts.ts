@@ -30,7 +30,7 @@ export interface ProviderPortsDeps {
   reports: Pick<ReportService, 'sessionContract'>;
   holder: Pick<HolderLink, 'find' | 'onGone'>;
   held: Pick<HeldSessions, 'screen' | 'live' | 'read' | 'guard'>;
-  lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'resumeInFlight' | 'isTyping'>;
+  lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'resumeInFlight'>;
   readRoster(): Promise<void>;
   send(event: FlowEvent): void;
   activity: Pick<Activity, 'run'>;
@@ -99,14 +99,14 @@ export function providerPorts(deps: ProviderPortsDeps, id: string, declaration: 
     holder: (start) => deps.holder.find(start),
     onHolderGone: (listener) => deps.holder.onGone(listener),
     terminals: { screen: (sessionId) => held.screen(sessionId, 0), typedAt: (sessionId) => held.live(sessionId)?.lastInputAt, read: () => held.read() },
-    // The session lanes as providers use them: a resume runs in the session's lane, and an end is a stop or release running or waiting there.
+    // The session lanes as providers use them: a resume and a second terminal's start run in the session's lane, and an end is a stop or release running or waiting there.
     lanes: {
       resume: (sessionId, work, late, stopped) => lanes.run(sessionId, 'resume', work, late, stopped),
+      terminal: (sessionId, work, late, stopped) => lanes.run(sessionId, 'terminal', work, late, stopped),
       ending: (sessionId) => lanes.pending(sessionId, ENDS),
       afterEnd: (sessionId) => lanes.settled(sessionId, ENDS),
       resuming: (sessionId) => lanes.resuming(sessionId),
       resumeInFlight: (sessionId) => lanes.resumeInFlight(sessionId),
-      isTyping: (sessionId) => lanes.isTyping(sessionId),
     },
     guard: (sessionId, pids) => held.guard(sessionId, pids),
     readRoster: () => deps.readRoster(),

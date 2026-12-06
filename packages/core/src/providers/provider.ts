@@ -175,6 +175,8 @@ export interface StopTarget {
   /** The registered provider's ID. */
   provider: string;
   shortId: string | null;
+  /** The launch the stop was run under, which its writes to the session check again (target-architecture.md § 8.3); set by the server. */
+  launchId?: string | null;
   /** How the provider runs the session, in its own form; absent for its default. */
   data?: unknown;
 }

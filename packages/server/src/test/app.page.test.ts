@@ -358,7 +358,7 @@ describe('createServerApp', () => {
     const live = (session: string): SessionEntry => ({ session, label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false });
     const typed: Array<[string, string, boolean | undefined]> = [];
     const connection = {
-      welcome: { protocol: 2, build: 'b', pid: 4243 },
+      welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
       list: async () => [live('old'), live('new')],
       write: async (session: string, data: string, key?: boolean) => (typed.push([session, data, key]), { rev: 1 }),
@@ -383,7 +383,7 @@ describe('createServerApp', () => {
           buffer = buffer.slice(index + 1);
 
           if (message.type === 'hello') {
-            socket.write(JSON.stringify({ type: 'welcome', protocol: 2, build: 'b', pid: 4243 }) + '\n');
+            socket.write(JSON.stringify({ type: 'welcome', protocol: 3, build: 'b', pid: 4243 }) + '\n');
           } else if (message.type === 'view') {
             for (const line of [{ type: 'resized', cols: 80, rows: 24 }, { type: 'replay', data: `screen of ${message.session}` }, { type: 'replayed' }]) {
               socket.write(JSON.stringify(line) + '\n');
@@ -395,7 +395,7 @@ describe('createServerApp', () => {
 
     await new Promise<void>((done) => holder.listen(0, '127.0.0.1', done));
     closers.push(() => new Promise<void>((done) => (holder.close(() => done()), sockets.forEach((socket) => socket.destroy()))));
-    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: (holder.address() as AddressInfo).port, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 3, build: 'b', port: (holder.address() as AddressInfo).port, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     const app = await createServerApp({ contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => connection, lockHeld: async () => true } } });
 

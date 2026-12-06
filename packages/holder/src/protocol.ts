@@ -1,7 +1,7 @@
 /** The terminal holder's wire protocol: JSON lines in UTF-8 over loopback TCP. */
 
 /** Bumped for any change other than an added optional field. `hello`, `welcome`, `list`, `kill` and `shutdown` keep their shape in every protocol, so any client can list and stop the sessions of a holder of another version. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 /** A longer line from a client closes the connection. */
 export const MAX_LINE_BYTES = 1024 * 1024;
 /** The longest line a client accepts from the holder it authenticated: a `list` or `screen` reply can pass `MAX_LINE_BYTES`. */
@@ -32,6 +32,8 @@ export interface TerminalOwner {
   /** The agent's own session or thread ID, when known at the spawn. */
   nativeSessionId: string | null;
   role: string;
+  /** The session's launch the program runs under, so a `kill` that names another launch leaves it running. */
+  launch?: string;
 }
 
 /** One session in a `list` reply. Times are milliseconds since the epoch. */
@@ -73,7 +75,8 @@ export type ClientMessage =
   | { type: 'hello'; token: string }
   | ({ type: 'spawn'; id: number } & SpawnRequest)
   | { type: 'list'; id: number }
-  | { type: 'kill'; id: number; session: string }
+  /** `launch`: end the program only while its owner's launch is this one, so a late end of an earlier launch never ends a later one. */
+  | { type: 'kill'; id: number; session: string; launch?: string }
   | { type: 'screen'; id: number; session: string }
   | { type: 'snapshot'; id: number; session: string; scrollback: number }
   /**
@@ -228,8 +231,8 @@ function parseOwner(value: unknown): TerminalOwner | undefined | null {
   const orNull = (field: unknown) => field === null || isName(field);
 
   // A key is as long as its source allows, so it has the label's limit.
-  return isName(o.session) && isId(o.workItemId) && (o.key === null || isLabel(o.key)) && orNull(o.nativeSessionId) && isName(o.role)
-    ? { session: o.session, workItemId: o.workItemId, key: o.key as string | null, nativeSessionId: o.nativeSessionId as string | null, role: o.role }
+  return isName(o.session) && isId(o.workItemId) && (o.key === null || isLabel(o.key)) && orNull(o.nativeSessionId) && isName(o.role) && (o.launch === undefined || isName(o.launch))
+    ? { session: o.session, workItemId: o.workItemId, key: o.key as string | null, nativeSessionId: o.nativeSessionId as string | null, role: o.role, ...(o.launch === undefined ? {} : { launch: o.launch as string }) }
     : null;
 }
 
@@ -269,6 +272,7 @@ export function parseClientMessage(line: string): ClientMessage | { error: strin
     case 'shutdown':
       return isId(m.id) ? { type: m.type, id: m.id } : invalid;
     case 'kill':
+      return isId(m.id) && isName(m.session) && (m.launch === undefined || isName(m.launch)) ? { type: 'kill', id: m.id, session: m.session, ...(m.launch === undefined ? {} : { launch: m.launch as string }) } : invalid;
     case 'screen':
       return isId(m.id) && isName(m.session) ? { type: m.type, id: m.id, session: m.session } : invalid;
     case 'snapshot':

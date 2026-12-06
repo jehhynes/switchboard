@@ -272,6 +272,8 @@ const UNANSWERED = 'The terminal holder did not answer list within 5 seconds; it
 class FakeHolder implements HolderAccess {
   spawned: SpawnRequest[] = [];
   killed: string[] = [];
+  /** The launch each kill was for, so a kill never ends a later launch. */
+  killLaunches: Array<string | undefined> = [];
   screens = new Map<string, { head: string; text: string }>();
   entries: SessionEntry[] = [];
   failSpawn: string | null = null;
@@ -292,7 +294,9 @@ class FakeHolder implements HolderAccess {
     return Promise.resolve(this.entries);
   }
 
-  kill(session: string): Promise<number | null> {
+  kill(session: string, launch?: string): Promise<number | null> {
+    this.killLaunches.push(launch);
+
     if (this.failKill !== null) {
       return Promise.reject(new Error(this.failKill));
     }
@@ -411,7 +415,7 @@ describe('CodeModeRunner.start', () => {
       {
         session: 'sb-1',
         label: `Switchboard · #1 ${NATIVE}`,
-        owner: { session: 'sb-1', workItemId: 1, key: 'gh 1', nativeSessionId: NATIVE, role: 'agent' },
+        owner: { session: 'sb-1', workItemId: 1, key: 'gh 1', nativeSessionId: NATIVE, role: 'agent', launch: LAUNCH },
         file: 'claude',
         args: codeModeStartArgs(ACTION, NATIVE),
         cwd: 'D:/work',
@@ -431,6 +435,7 @@ describe('CodeModeRunner.start', () => {
 
     expect(result).toEqual({ error: expect.stringMatching(/^Code Mode \(experimental\) isn't available: it needs settings/) as unknown });
     expect(holder.killed).toEqual(['sb-1']);
+    expect(holder.killLaunches).toEqual([LAUNCH]);
   });
 
   it('fails a start whose marker arrives without the is-on line, after one more look', async () => {
@@ -925,6 +930,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
       { sessionId: 'sb-6', failed: 'Claude started the session without Code Mode: its output has no "Code Mode (experimental) is on" line.' },
     ]);
     expect(holder.killed).toEqual(['sb-2', 'sb-6']);
+    expect(holder.killLaunches).toEqual([LAUNCH, LAUNCH]);
   });
 
   it('keeps a start pending while the holder lists its program as still starting, reading no screen and ending nothing', async () => {

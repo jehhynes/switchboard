@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
+import type { Reservation } from '@switchboard/conversation';
 import { findHeld, heldFromHolder, isClientTerminal, ownerOf } from './held.js';
 import type { HeldSession, HolderRestartState, HolderState } from './held.js';
 import { olderHolder } from './holderCli.js';
@@ -20,9 +21,6 @@ export function holderCannotType(stopAll: string): string {
 export function holderCannotView(stopAll: string): string {
   return `The terminal holder is from an older build and cannot show the session's console here. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
-
-/** What a typed message waits for: an end, stop or resume of the session. */
-const ENDS_AND_RESUMES = [...ENDS, 'resume'] as const;
 
 /** Why a message cannot be typed into a session (architecture.md § Typing a message). */
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
@@ -44,7 +42,7 @@ export interface HeldSessionsDeps {
   /** Read each time, so a change to `sessions.nodePath` applies to the command the refusals name. */
   nodePath(): string;
   store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'> };
-  lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'typing'>;
+  lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'enter'>;
   /** The operations the session's provider can run on it now. */
   ops(session: Session): SessionOps;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
@@ -401,27 +399,29 @@ export class HeldSessions {
   }
 
   /**
-   * An input reservation for a message typed into a session the server holds (architecture.md § Typing a message): it waits for an end, stop or
-   * resume of the session in progress, as a resume does, then checks that the session is still live under the launch the view showed, and defers
-   * a release until it is released. Refused with why, when the session ended or was resumed under another launch.
+   * An input reservation for what the server writes into a session it holds (architecture.md § Typing a message): the session's lane, entered
+   * now, so reservations hold it in the order asked, after the operations admitted before them, such as an end or a resume; then a check that the
+   * session is still live under the launch the view showed. Refused with why, when the session ended or was resumed under another launch.
    */
-  async reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }> {
-    const lanes = this.deps.lanes;
+  async reserve(sessionId: string, launch: string | null, kind: 'send' | 'answer'): Promise<Reservation> {
+    const hold = await this.deps.lanes.enter(sessionId, kind);
+    let refused: string | null;
 
-    await lanes.settled(sessionId, ENDS_AND_RESUMES);
-
-    const session = this.deps.store.sessions.session(sessionId);
-
-    // A session its provider cannot resume is not one the server holds, so it takes no typed message.
-    if (session === null || session.state === 'ended' || this.deps.ops(session).resume === undefined) {
-      return { refused: SESSION_ENDED };
+    try {
+      const session = this.deps.store.sessions.session(sessionId);
+      // A session its provider cannot resume is not one the server holds, so it takes no typed message.
+      refused = session === null || session.state === 'ended' || this.deps.ops(session).resume === undefined ? SESSION_ENDED : (session.launchId ?? null) !== launch ? SESSION_RELAUNCHED : null;
+    } catch (error) {
+      hold.release();
+      throw error;
     }
 
-    if ((session.launchId ?? null) !== launch) {
-      return { refused: SESSION_RELAUNCHED };
+    if (refused !== null) {
+      hold.release();
+      return { refused };
     }
 
-    return lanes.typing(sessionId);
+    return hold;
   }
 
   /** The holder's last entry of the session's terminal while it runs, from the last read. */

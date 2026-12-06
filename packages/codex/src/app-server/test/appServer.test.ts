@@ -187,6 +187,18 @@ describe('Codex app-server runner', () => {
     expect(await p.runner.stop({ sessionId: 's1', shortId: null }, 'operator')).toBeNull();
   });
 
+  it('neither interrupts nor leaves the thread for a stop of a launch the session no longer runs under, checked at each write', async () => {
+    const p = setup((method) => method === 'thread/read' ? { thread: { status: { type: 'active' } } } : method === 'thread/turns/list' ? { data: [{ id: 'turn-1', status: 'inProgress' }] } : {});
+
+    p.session.launchId = 'launch-2';
+    expect(await p.runner.stop({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'operator')).toEqual({ error: expect.stringContaining('the session runs under another launch now') });
+    expect(p.sent.filter((m) => m['method'] === 'turn/interrupt' || m['method'] === 'thread/unsubscribe')).toEqual([]);
+    // Under its own launch it ends the turn and leaves the thread.
+    p.session.launchId = 'launch-1';
+    expect(await p.runner.stop({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'operator')).toBeNull();
+    expect(p.sent.filter((m) => m['method'] === 'turn/interrupt' || m['method'] === 'thread/unsubscribe').map((m) => m['method'])).toEqual(['turn/interrupt', 'thread/unsubscribe']);
+  });
+
   it('reconciles a confirmed start, refuses to resend an unconfirmed first prompt, and waits on unavailable history', async () => {
     const p = setup(method => method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'sb-start-s1' }] }] } : { thread: { status: { type: 'idle' } } });
     expect(await p.runner.reconcile([p.session])).toEqual([{ sessionId: 's1', failed: 'The server stopped before Codex returned its thread ID.' }]);

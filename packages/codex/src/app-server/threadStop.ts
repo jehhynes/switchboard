@@ -14,7 +14,8 @@ export interface CodexStopPorts {
   thread: Pick<SessionRunner, 'stop'>;
   /** The sessions' Console terminals in the holder. */
   consoles: {
-    end(sessionId: string): Promise<void>;
+    /** Ends the session's terminal; with `launch`, only one started for it. */
+    end(sessionId: string, launch?: string | null): Promise<void>;
     /** The sessions whose terminal an end could not end, or whose spawn answer was lost, so one may still run. */
     unended(): readonly string[];
   };
@@ -45,12 +46,12 @@ export class CodexStop {
       return settle(null);
     }
 
-    const failure = await this.ports.thread.stop({ sessionId: action.sessionId, shortId: action.shortId }, action.reason);
+    const failure = await this.ports.thread.stop({ sessionId: action.sessionId, shortId: action.shortId, ...(action.launchId == null ? {} : { launchId: action.launchId }) }, action.reason);
 
     // A Codex terminal is a subscriber of the thread, which keeps a released thread loaded in the daemon, so it ends with the session; a cancelled
     // release or a failed Stop leaves the session live, and its terminal with it.
     if (failure === null || this.ports.session(action.sessionId) === null) {
-      await this.ports.consoles.end(action.sessionId);
+      await this.ports.consoles.end(action.sessionId, action.launchId);
     }
 
     await settle(failure);

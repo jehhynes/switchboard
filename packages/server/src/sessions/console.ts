@@ -1,4 +1,6 @@
 import type { LogLevel } from '@switchboard/core';
+import { SUPERSEDED } from '@switchboard/conversation';
+import type { Reservation } from '@switchboard/conversation';
 import { CONSOLE_INPUT } from '@switchboard/core/sessionInputRoutes';
 import type { ConsoleInput } from '@switchboard/core/sessionInputRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
@@ -21,7 +23,8 @@ export interface PageConsoleDeps {
   /** The session as its provider shows it, which says why it has no console. */
   providerView(session: Session): ProviderSessionView;
   view(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }>;
-  reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }>;
+  /** The session's input reservation, which holds its lane in the order asked. */
+  reserve(sessionId: string, launch: string | null): Promise<Reservation>;
   /** Types the operator's keys into the held session as keys typed in a terminal. */
   write(session: string, data: string): Promise<unknown>;
   size(session: string, cols: number, rows: number): Promise<unknown>;
@@ -39,7 +42,6 @@ export type ConsoleSend = (event: string, data: unknown) => boolean;
 export class PageConsole {
   readonly #open = new Set<{ key: string; sessionId: string; scopeGen: number; launch: string | null; close(): void }>();
   readonly #answers = new Map<string, Promise<ReplyTo<typeof CONSOLE_INPUT>>>();
-  readonly #queues = new Map<string, Promise<unknown>>();
   readonly #timer: NodeJS.Timeout;
 
   constructor(private readonly deps: PageConsoleDeps) {
@@ -164,7 +166,8 @@ export class PageConsole {
    * `console-input` (`CONSOLE_INPUT`) types the keys of the page's console into the session it shows, current or earlier,
    * under the launch the page showed and the session's input reservation, as `prompt-key` does, and
    * with `cols` and `rows` first resizes the session to the console that types; `data` may be empty to resize alone. Refused as `history` is,
-   * and with 409 for another launch or an ended session. A repeated `opId` answers the first result; one page's keys are typed in order.
+   * and with 409 for another launch or an ended session. A repeated `opId` answers the first result; keys are typed in the order they came, as
+   * each takes the session's lane when it comes.
    */
   input(pageKey: string, { scopeGen, opId, sessionId, launch, data, cols, rows }: ConsoleInput): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
     const done = this.#answers.get(`${pageKey} ${opId}`);
@@ -173,19 +176,8 @@ export class PageConsole {
       return done;
     }
 
-    const queued = this.#queues.get(pageKey) ?? Promise.resolve();
-    const answer = queued.then(() => this.#type(pageKey, scopeGen, sessionId, launch, data, cols !== undefined && rows !== undefined ? { cols, rows } : null));
-    const settled = answer.then(
-      () => undefined,
-      () => undefined,
-    );
+    const answer = this.#type(pageKey, scopeGen, sessionId, launch, data, cols !== undefined && rows !== undefined ? { cols, rows } : null);
 
-    this.#queues.set(pageKey, settled);
-    void settled.then(() => {
-      if (this.#queues.get(pageKey) === settled) {
-        this.#queues.delete(pageKey);
-      }
-    });
     this.#answers.set(`${pageKey} ${opId}`, answer);
 
     for (const old of [...this.#answers.keys()].slice(0, -ANSWERS_KEPT)) {
@@ -229,9 +221,12 @@ export class PageConsole {
       return { status: 409, body: { error: reservation.refused } };
     }
 
+    // The page may have moved to another conversation while the reservation waited, or while the session was resized; a Stop may have taken the
+    // session's lane.
+    const refused = (): Refusal | null => (reservation.current() ? this.#refused(pageKey, scopeGen, sessionId, launch) : { status: 409, body: { error: SUPERSEDED } });
+
     try {
-      // The page may have moved to another conversation while the reservation waited, or while the session was resized.
-      const reserved = this.#refused(pageKey, scopeGen, sessionId, launch);
+      const reserved = refused();
 
       if (reserved !== null) {
         return reserved;
@@ -241,7 +236,7 @@ export class PageConsole {
         await this.deps.size(sessionId, size.cols, size.rows);
       }
 
-      const sized = size === null || data === '' ? null : this.#refused(pageKey, scopeGen, sessionId, launch);
+      const sized = size === null || data === '' ? null : refused();
 
       if (sized !== null) {
         return sized;

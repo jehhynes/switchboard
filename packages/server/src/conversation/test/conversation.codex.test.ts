@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { sessionViewOf } from '@switchboard/core';
 import { AppServerError, CodexConversationAdapter } from '@switchboard/codex';
 import type { AppServer, AppServerRunner, Json } from '@switchboard/codex';
+import { SUPERSEDED } from '@switchboard/conversation';
+import type { Reservation } from '@switchboard/conversation';
 import { Activity } from '../../activity.js';
 import { sessionView } from '../conversation.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -18,7 +20,7 @@ const recorded = JSON.parse(readFileSync(new URL('../../../../codex/src/test/fix
 const closes: Array<() => void> = [];
 afterEach(() => closes.splice(0).forEach(close => close()));
 
-function setup(resume?: (sessionId: string) => Promise<string | null>) {
+function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: () => Promise<Reservation> = async () => ({ current: () => true, release: () => {} })) {
   const store = migrated.open(); let id=0; let keys=0; let now=1_000;
   const first = item(1,{sessions:[session({provider:'codex',providerRecord:threadRecord(null),nativeSessionId:'thread-1',shortId:'thread-1',launchId:'launch-1'})]});
   const second = item(2,{sessions:[session({id:'s2',workItemId:2,provider:'codex',providerRecord:threadRecord(null),nativeSessionId:'thread-2',shortId:'thread-2',launchId:'launch-2',cwd:'D:/other'})]});
@@ -38,12 +40,12 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   let windows:Json[]=[];
   const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async()=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
-  const service=declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
+  const service=declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
   service.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   service.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{service.stop();store.close();});
   const body={pageKey:key,scopeGen:scopes.scope(key)!.scopeGen,sessionId:'s1',launch:'launch-1',opId:'op-1',text:'hello'};
-  return {store,service,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:()=>{now+=6_000;},start:(value:Json|null)=>{start=value;}};
+  return {store,service,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:()=>{now+=6_000;},start:(value:Json|null)=>{start=value;}};
 }
 
 describe('Codex conversation adapter and shared service',()=>{
@@ -227,6 +229,30 @@ describe('Codex conversation adapter and shared service',()=>{
     expect((await answerVia(p.service, answer)).status).toBe(409);
     p.emit(recorded.question);++p.appServer.generation;
     expect((await answerVia(p.service, answer)).status).toBe(409);
+  });
+
+  it('gives a message back unsent when reserving the session fails',async()=>{
+    const p=setup(undefined,async()=>{throw new Error('The store is closed.');});await p.service.poll();
+    const result=await sendVia(p.service,p.body);expect(result.status).toBe(200);
+    const id=(result.body as {message:{id:string}}).message.id;
+    await vi.waitFor(()=>expect(p.store.conversations.message(id)).toBeNull());
+    expect(p.runner.send).not.toHaveBeenCalled();
+  });
+
+  it('dispatches no answer once a Stop took the lane from it',async()=>{
+    const p=setup(undefined,async()=>({current:()=>false,release:()=>{}}));await p.service.poll();p.emit(recorded.question);
+    expect(await answerVia(p.service,{...p.body,requestId:'1:0',answer:{color:'Red'}})).toMatchObject({status:409,body:{error:SUPERSEDED}});
+    expect(p.appServer.respond).not.toHaveBeenCalled();
+  });
+
+  it("answers nothing when the page moved to another work item while the answer waited for the session's lane",async()=>{
+    let enter=():void=>{};const entered=new Promise<void>(resolve=>{enter=resolve;});
+    const p=setup(undefined,async()=>{await entered;return {current:()=>true,release:()=>{}};});await p.service.poll();p.emit(recorded.question);
+    const answered=answerVia(p.service,{...p.body,requestId:'1:0',answer:{color:'Red'}});
+    p.scopes.select(p.key,2);enter();
+    // The page no longer shows the session, as when it moved before asking.
+    expect((await answered).status).toBe(403);
+    expect(p.appServer.respond).not.toHaveBeenCalled();
   });
 
   it('validates permission decisions, leaves unsupported requests visible for the terminal, and removes resolved requests',async()=>{

@@ -210,7 +210,8 @@ export class HeldResume {
       if (!operation.current() || !ours) {
         // A newer resume's launch, stored before its spawn, owns the session's terminal, so its process is left to it.
         if (after === null || (after.state === 'ended' && after.launchId === launchId)) {
-          const failure = await this.ports.runner.stop({ sessionId, shortId: session.shortId }, 'operator');
+          // Only under its own launch, so a newer resume that spawned meanwhile keeps its process.
+          const failure = await this.ports.runner.stop({ sessionId, shortId: session.shortId, launchId }, 'operator');
 
           this.ports.log(`session ${sessionId} changed while it resumed; ${failure === null ? 'ended the resumed process' : `ending the resumed process failed, so it may still be running: ${failure.error}`}`, 'warn');
         } else {

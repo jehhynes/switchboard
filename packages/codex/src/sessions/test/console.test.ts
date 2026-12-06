@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { HolderAccess, HolderLookup } from '@switchboard/holder';
 import type { Session } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
@@ -21,9 +21,11 @@ function setup() {
   let lookup: HolderLookup | null = null;
   let turns = true;
   let spawnGate: Promise<void> = Promise.resolve();
+  let holderGate: Promise<void> = Promise.resolve();
   let onSpawn = (): void => undefined;
   let killError: string | null = null;
-  const ends = new Map<string, Promise<void>>();
+  // The session's lane: a start runs once `gate` opens, and `stop` takes the lane from it as a Stop does.
+  const lane = { gate: Promise.resolve(), current: true, stop: (): void => undefined };
   const holder: HolderAccess = {
     spawn: async (request) => {
       calls.push(`spawn ${request.session}`);
@@ -34,12 +36,12 @@ function setup() {
       return { session: request.session, pid: 7 };
     },
     list: async () => entries.map((one) => ({ ...one })),
-    kill: async (session) => {
+    kill: async (session, launch) => {
       if (killError !== null) {
         throw new Error(killError);
       }
 
-      calls.push(`kill ${session}`);
+      calls.push(launch === undefined ? `kill ${session}` : `kill ${session} under ${launch}`);
       entries.splice(0, entries.length, ...entries.map((one) => (one.session === session ? entry(session, true) : one)));
       return 0;
     },
@@ -48,6 +50,7 @@ function setup() {
   const terminals = new CodexTerminals({
     holder: async (start) => {
       calls.push(`holder ${start}`);
+      await holderGate;
       return lookup ?? { holder };
     },
     session: (id) => sessions.get(id) ?? null,
@@ -57,8 +60,23 @@ function setup() {
     codexHome: 'D:\\cxh',
     env: { EXTRA: '1' },
     hasTurns: async () => turns,
-    afterEnd: async (id) => {
-      while (ends.has(id)) await ends.get(id);
+    lanes: {
+      terminal: async (_id, work, _late, stopped) => {
+        await lane.gate;
+
+        return new Promise((resolve, reject) => {
+          lane.stop = () => {
+            lane.current = false;
+
+            try {
+              resolve(stopped());
+            } catch (error) {
+              reject(error as Error);
+            }
+          };
+          work({ current: () => lane.current }).then(resolve, reject);
+        });
+      },
     },
     log: (line) => logs.push(line),
     environment: { PATH: 'C:/bin', VSCODE_PID: '1', ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--x', HOME: 'C:/Users/me' },
@@ -72,10 +90,17 @@ function setup() {
     calls,
     spawns,
     logs,
-    ends,
+    lane,
     lookup: (value: HolderLookup | null) => (lookup = value),
     noTurns: () => (turns = false),
     failKill: (why: string | null) => (killError = why),
+    /** Holds the holder's lookup until `open` is called. */
+    holdHolder: () => {
+      let open = (): void => undefined;
+
+      holderGate = new Promise((done) => (open = done));
+      return () => open();
+    },
     holdSpawn: () => {
       let open = (): void => undefined;
       let started = (): void => undefined;
@@ -104,7 +129,7 @@ describe('Codex terminals in the holder', () => {
     expect(spawn).toMatchObject({
       session: 's1/console',
       label: 'switchboard · ad-hoc · adhoc 1 thread-1',
-      owner: { session: 's1', workItemId: 1, key: 'adhoc 1', nativeSessionId: 'thread-1', role: 'console' },
+      owner: { session: 's1', workItemId: 1, key: 'adhoc 1', nativeSessionId: 'thread-1', role: 'console', launch: 'L1' },
       file: '/Codex/bin/codex.exe',
       args: ['resume', '--no-alt-screen', '--remote', 'unix://D:/cxh/app-server-control/app-server-control.sock', 'thread-1'],
       cwd: 'D:/git/widgets',
@@ -219,36 +244,114 @@ describe('Codex terminals in the holder', () => {
     expect(t.terminals.unended()).toEqual([]);
   });
 
-  it('runs an end asked for during a start after it, so the terminal the start made ends', async () => {
+  it('ends the terminal a start made when a Stop took the lane from it during the spawn, and answers the start at once', async () => {
     const t = setup();
     const gate = t.holdSpawn();
     const ensured = t.terminals.ensure('s1');
 
     await gate.spawned;
-
-    const ended = t.terminals.end('s1');
-
-    await tick();
+    t.lane.stop();
+    await expect(ensured).rejects.toThrow('The session was stopped.');
+    // The Stop's own end ran before the terminal showed, so the start ends it once its spawn lands.
     expect(t.calls).toEqual(['holder true', 'spawn s1/console']);
     gate.open();
-    await ensured;
-    await ended;
-    expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder false', 'kill s1/console']);
+    // Only the terminal started for the stopped launch, so a later launch's terminal is left running.
+    await vi.waitFor(() => expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder false', 'kill s1/console under L1']));
     expect(t.entries).toEqual([entry('s1/console', true)]);
   });
 
-  it('waits for an end of the session in progress, then refuses the session it ended', async () => {
+  it("ends only the terminal of the launch a stop names, and counts a later launch's terminal as not its own", async () => {
+    const t = setup();
+
+    t.entries.push(entry('s1/console'));
+    await t.terminals.end('s1', 'L1');
+    expect(t.calls).toEqual(['holder false', 'kill s1/console under L1']);
+    t.entries.splice(0, 1, entry('s1/console'));
+    t.failKill('No session s1/console is held under launch L1.');
+    await t.terminals.end('s1', 'L1');
+    expect(t.terminals.unended()).toEqual([]);
+    expect(t.logs).toEqual(['session s1: ended its Codex terminal']);
+  });
+
+  it("closes the terminal in the session's lane, after the operations admitted before it", async () => {
+    const t = setup();
+    let open = (): void => undefined;
+
+    t.entries.push(entry('s1/console'));
+    t.lane.gate = new Promise((done) => (open = done));
+    const closed = t.terminals.close('s1');
+
+    await tick();
+    expect(t.calls).toEqual([]);
+    open();
+    await closed;
+    expect(t.calls).toEqual(['holder false', 'kill s1/console under L1']);
+  });
+
+  it('ends nothing when a Stop took the lane from a close whose holder lookup stalled, so a later launch keeps its terminal', async () => {
+    const t = setup();
+    const open = t.holdHolder();
+
+    t.entries.push(entry('s1/console'));
+    const closed = t.terminals.close('s1');
+
+    await vi.waitFor(() => expect(t.calls).toEqual(['holder false']));
+    t.lane.stop();
+    await closed;
+    // The session was resumed under a later launch, whose terminal the holder now holds.
+    t.sessions.set('s1', codex({ launchId: 'L2' }));
+    open();
+    await tick();
+    await tick();
+    expect(t.calls).toEqual(['holder false']);
+    expect(t.entries).toEqual([entry('s1/console')]);
+  });
+
+  it('spawns nothing when a Stop took the lane before the spawn', async () => {
+    const t = setup();
+    let reading = (): void => undefined;
+    const read = new Promise<void>((done) => (reading = done));
+    let answer = (): void => undefined;
+    const answered = new Promise<void>((done) => (answer = done));
+    const spawned: string[] = [];
+
+    t.lookup({
+      holder: {
+        spawn: async (request) => {
+          spawned.push(request.session);
+          return { session: request.session, pid: 7 };
+        },
+        list: async () => {
+          reading();
+          await answered;
+          return [];
+        },
+        kill: async () => 0,
+        screen: async () => ({ head: '', text: '' }),
+      },
+    });
+
+    const ensured = t.terminals.ensure('s1');
+
+    await read;
+    t.lane.stop();
+    answer();
+    await expect(ensured).rejects.toThrow('The session was stopped.');
+    await tick();
+    expect(spawned).toEqual([]);
+  });
+
+  it('runs a start after the operations admitted to the lane before it, and refuses the session an end ended meanwhile', async () => {
     const t = setup();
     let finish = (): void => undefined;
 
-    t.ends.set('s1', new Promise((done) => (finish = done)));
+    t.lane.gate = new Promise((done) => (finish = done));
 
     const ensured = t.terminals.ensure('s1');
 
     await tick();
     expect(t.calls).toEqual([]);
     t.sessions.set('s1', codex({ state: 'ended', released: true }));
-    t.ends.delete('s1');
     finish();
     await expect(ensured).rejects.toThrow('The session has ended.');
     expect(t.spawns).toEqual([]);
@@ -263,6 +366,6 @@ describe('Codex terminals in the holder', () => {
     t.sessions.set('s1', codex({ launchId: 'L2' }));
     gate.open();
     await expect(ensured).rejects.toThrow('The session was resumed; open the console again.');
-    expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder false', 'kill s1/console']);
+    expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder false', 'kill s1/console under L1']);
   });
 });
