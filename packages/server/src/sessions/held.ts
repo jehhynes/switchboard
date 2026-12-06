@@ -16,7 +16,7 @@ export interface HeldSession {
   workItemId: number | null;
   /** The work item's key, `<source> <source key>`, from the store, else from the holder's owner data. */
   key: string | null;
-  /** The Claude session ID: the store's current one, else the holder's owner data's. */
+  /** The agent's own session ID, such as Claude's session ID or a Codex thread ID: the store's current one, else the holder's owner data's. */
   nativeSessionId: string | null;
   cwd: string;
   /** The session's state for an active session of the store, else the holder's own: `live` or `exited`. */
@@ -94,7 +94,7 @@ export function heldFromHolder(entry: SessionEntry): HeldSession {
 }
 
 /**
- * The held terminal `id` names: its holder ID, its Switchboard session ID, a Claude session ID, current or one of `retired`, or its first 8
+ * The held terminal `id` names: its holder ID, its Switchboard session ID, an agent session ID, current or one of `retired`, or its first 8
  * characters. Refuses an ID that names none, or a prefix that names several.
  */
 export function findHeld<T extends Pick<HeldSession, 'terminal' | 'session' | 'nativeSessionId'>>(held: readonly T[], id: string, retired: (entry: T) => readonly string[] = () => []): T | { refused: string; status: 404 | 409 } {

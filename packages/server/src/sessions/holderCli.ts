@@ -4,7 +4,7 @@ import type { SessionEntry } from '@switchboard/holder';
 import { findHeld, heldFromHolder, heldTexts, isClientTerminal } from './held.js';
 import type { HeldSession } from './held.js';
 
-const USAGE = 'Usage:\n  holder list\n  holder stop <Switchboard session ID, Claude session ID or its first 8 characters>\n  holder stop --all [--yes]\n';
+const USAGE = 'Usage:\n  holder list\n  holder stop <Switchboard session ID, agent session ID or its first 8 characters>\n  holder stop --all [--yes]\n';
 
 /** How long `stop --all` waits for the holder to exit after `shutdown` before it ends its process tree. */
 const HOLDER_EXIT_MS = 10_000;
@@ -104,7 +104,7 @@ export function heldTable(held: readonly HeldSession[], now: number): string {
   }
 
   const rows = [
-    ['Work item', 'Switchboard ID', 'Claude ID', 'Folder', 'State', 'Idle', 'Memory', 'Terminals'],
+    ['Work item', 'Switchboard ID', 'Agent ID', 'Folder', 'State', 'Idle', 'Memory', 'Terminals'],
     ...held.map((one) => {
       const texts = heldTexts(one, now);
 
@@ -118,7 +118,7 @@ export function heldTable(held: readonly HeldSession[], now: number): string {
 
 /**
  * `server.js holder list`, `server.js holder stop <id>` and `server.js holder stop --all [--yes]` (architecture.md § Visibility of held sessions): through
- * the server when it answers, else through the holder, with the work item key and Claude session ID its labels give. Exit codes: 0 done, 1 usage,
+ * the server when it answers, else through the holder, with the work item key and agent session ID its labels give. Exit codes: 0 done, 1 usage,
  * 2 neither the server nor the holder answered (stop), 3 refused or not found.
  */
 export async function runHolder(argv: readonly string[], deps: HolderCliDeps): Promise<number> {
@@ -203,7 +203,7 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
  * `holder stop --all`: names the holder and the live sessions that end with it, which can be resumed afterwards; with `--yes` it stops each
  * (through the server when it answers, so the flow records the stop, else in the holder, which closes the pseudo-terminal and ends the process
  * tree), asks the holder to exit, and ends the holder's process tree when it has not exited within 10 seconds. A holder from an older build,
- * which cannot type, is replaced this way: the next Code Mode session starts the installed build.
+ * which cannot type, is replaced this way: the next held session starts the installed build.
  */
 async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number> {
   const reply = await deps.post('/holder/list', {});
@@ -277,7 +277,7 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
       deps.out(`The terminal holder did not exit, so its process tree was ended.\n`);
     }
 
-    deps.out(`Ended the terminal holder (pid ${pid}). The next Code Mode session starts the installed build.\n`);
+    deps.out(`Ended the terminal holder (pid ${pid}). The next held session starts the installed build.\n`);
     return 0;
   } catch (error) {
     deps.err(`The terminal holder failed: ${(error as Error).message}\n`);

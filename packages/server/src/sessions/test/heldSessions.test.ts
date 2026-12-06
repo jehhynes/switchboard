@@ -368,7 +368,7 @@ describe('held sessions (PRD R94)', () => {
     });
   });
 
-  it('stops an active held session through the flow by its Switchboard ID, Claude ID, a retired ID or 8 characters of one', async () => {
+  it('stops an active held session through the flow by its Switchboard ID, agent session ID, a retired ID or 8 characters of one', async () => {
     for (const id of ['s1', CLAUDE, 'retired-claude-id', CLAUDE.slice(0, 8)]) {
       const h = harness([session({ nativeSessionId: CLAUDE, retiredIds: ['retired-claude-id'] })]);
 

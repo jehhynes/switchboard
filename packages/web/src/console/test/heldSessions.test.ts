@@ -17,6 +17,17 @@ describe('heldSessions', () => {
     expect(root.querySelectorAll('.held-row')).toHaveLength(3);
     expect([...root.querySelectorAll('.held-row dd')].slice(0, 8).map((cell) => cell.textContent)).toEqual(['No work item', 'orphan', '-', 'D:/scratch/<folder>', 'live', '2h 5m', '128 MB', '0']);
     expect(root.querySelector('.held-row dd[title="D:/scratch/<folder>"]')?.children).toHaveLength(0);
+    // Labelled as `server.js holder list` heads its columns, naming no provider, since a held terminal can be any provider's.
+    expect([...root.querySelectorAll('.held-row')[1]!.querySelectorAll('dl > div')].map((pair) => [pair.querySelector('dt')?.textContent, pair.querySelector('dd')?.textContent])).toEqual([
+      ['Work item', 'gh 8'],
+      ['Switchboard ID', 'owned'],
+      ['Agent ID', 'native-8'],
+      ['Folder', 'D:/scratch/<folder>'],
+      ['State', 'idle'],
+      ['Idle', '2h 5m'],
+      ['Memory', '128 MB'],
+      ['Terminals', '2'],
+    ]);
     // A row's only action is Stop: a held session opens on the page, in its work item's Console tab.
     expect([...root.querySelectorAll('.held-row .dialog-button')].map((button) => button.textContent)).toEqual(['Stop', 'Stop', 'Stop']);
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"][data-id="exited"]')!.disabled).toBe(true);

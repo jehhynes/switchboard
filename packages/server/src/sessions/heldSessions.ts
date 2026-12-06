@@ -489,7 +489,7 @@ export class HeldSessions {
   }
 
   /**
-   * `POST /holder/stop` (PRD R94): stops the held terminal `id` names, a terminal ID, a Switchboard session ID, a Claude session ID, current or
+   * `POST /holder/stop` (PRD R94): stops the held terminal `id` names, a terminal ID, a Switchboard session ID, an agent session ID, current or
    * retired, or its first 8 characters. An active session's own process stops through the flow, as Stop does, so its result reaches the flow
    * before a resume decides; a client terminal, such as a Console terminal, ends without its session, through its provider; an orphan ends in
    * the holder directly.

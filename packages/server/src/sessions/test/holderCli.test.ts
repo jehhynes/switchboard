@@ -81,7 +81,7 @@ function cli(reply: Reply | ((path: string, body: unknown) => Reply), entries: S
 }
 
 describe('held session IDs and labels', () => {
-  it('finds a session by its Switchboard ID, Claude ID, a retired ID or 8 characters of one, never by a Switchboard ID prefix', () => {
+  it('finds a session by its Switchboard ID, agent session ID, a retired ID or 8 characters of one, never by a Switchboard ID prefix', () => {
     const held = [serverSession('s1', { nativeSessionId: CLAUDE }), serverSession('session-2', { nativeSessionId: 'aaaabbbb-2' })];
     const retired = (one: HeldSession) => (one.session === 's1' ? ['old-id'] : []);
 
@@ -112,7 +112,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(state.posts).toEqual([{ path: '/holder/list', body: {} }]);
     expect(state.out).toBe(
       [
-        'Work item     Switchboard ID  Claude ID                             Folder       State   Idle  Memory  Terminals',
+        'Work item     Switchboard ID  Agent ID                              Folder       State   Idle  Memory  Terminals',
         'No work item  o1              -                                     D:/git/acme  live    3m    -       0',
         `adhoc 1       s1              ${CLAUDE}  D:/git/acme  idle    3m    300 MB  2`,
         `No work item  s2              ${CLAUDE}  D:/git/acme  exited  -     -       0`,
@@ -129,7 +129,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(down.state.out).toBe(
       [
         "The Switchboard server is not running, so this is the terminal holder's own list.",
-        'Work item  Switchboard ID  Claude ID                             Folder       State   Idle  Memory  Terminals',
+        'Work item  Switchboard ID  Agent ID                              Folder       State   Idle  Memory  Terminals',
         `adhoc 1    s1              ${CLAUDE}  D:/git/acme  live    1m    -       0`,
         `adhoc 1    s2              ${CLAUDE}  D:/git/acme  exited  -     -       0`,
         '',
@@ -160,7 +160,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(bad.state.err).toBe('Refused: status 400\n');
   });
 
-  it("stops through the holder while the server is down, by the Switchboard ID or the owner's Claude ID or 8 characters of it", async () => {
+  it("stops through the holder while the server is down, by the Switchboard ID or the owner's agent session ID or 8 characters of it", async () => {
     for (const id of ['s1', CLAUDE, CLAUDE.slice(0, 8)]) {
       const { state, run } = cli('The Switchboard server is not running', [entry('s1'), entry('s2', { owner: null })]);
 
@@ -298,7 +298,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
       { path: '/holder/stop', body: { id: 'o1' } },
     ]);
     expect(state).toMatchObject({ kills: [], shutdowns: 1, killedTrees: [], err: '' });
-    expect(state.out).toContain('Stopped held session s1.\nStopped held session o1.\nEnded the terminal holder (pid 34000). The next Code Mode session starts the installed build.\n');
+    expect(state.out).toContain('Stopped held session s1.\nStopped held session o1.\nEnded the terminal holder (pid 34000). The next held session starts the installed build.\n');
   });
 
   it('stop --all --yes kills through the holder while the server is down, and ends its process tree when it does not exit', async () => {
