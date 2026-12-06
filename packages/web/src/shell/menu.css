@@ -7,6 +7,6 @@
 .menu.flip-y { top: auto; bottom: calc(100% + 2px); }
 /* A menu taller than its room scrolls; a fade with a chevron at each edge it has rows past (`more-above`, `more-below`, set by `markScroll`)
    shows that it does, since a touch screen shows no scroll bar. They stick to the menu's top and bottom edges, over its 4 px padding, and take no presses. */
-.menu.more-above::before, .menu.more-below::after { position: sticky; z-index: 1; display: flex; align-items: center; justify-content: center; grid-column: 1 / -1; height: 28px; font: 16px/1 codicon; color: var(--vscode-descriptionForeground); pointer-events: none; }
-.menu.more-above::before { content: '\eab7'; top: 0; margin: -4px 0 -24px; background: linear-gradient(to bottom, var(--glass-fill, var(--vscode-menu-background)) 40%, transparent); }
-.menu.more-below::after { content: '\eab4'; bottom: 0; margin: -24px 0 -4px; background: linear-gradient(to top, var(--glass-fill, var(--vscode-menu-background)) 40%, transparent); }
+.menu.more-above::before, .menu.more-below::after { position: sticky; z-index: 1; display: flex; align-items: center; justify-content: center; grid-column: 1 / -1; height: 28px; font: 16px/1 codicon; color: var(--sb-muted); pointer-events: none; }
+.menu.more-above::before { content: '\eab7'; top: 0; margin: -4px 0 -24px; background: linear-gradient(to bottom, var(--glass-fill, var(--sb-raised)) 40%, transparent); }
+.menu.more-below::after { content: '\eab4'; bottom: 0; margin: -24px 0 -4px; background: linear-gradient(to top, var(--glass-fill, var(--sb-raised)) 40%, transparent); }

@@ -184,13 +184,13 @@ function systemScheme(light: boolean) {
     set(next: boolean): void {
       query.matches = next;
       // The page's variables for the new scheme, as theme.css gives them.
-      document.documentElement.style.setProperty('--vscode-terminal-background', next ? '#F8F8F8' : '#181818');
-      document.documentElement.style.setProperty('--vscode-terminal-ansiRed', next ? '#CD3131' : '#CD3131');
-      document.documentElement.style.setProperty('--vscode-terminal-ansiWhite', next ? '#555555' : '#E5E5E5');
-      document.documentElement.style.setProperty('--vscode-terminal-foreground', next ? '#3B3B3B' : '#CCCCCC');
+      document.documentElement.style.setProperty('--sb-terminal-background', next ? '#F8F8F8' : '#181818');
+      document.documentElement.style.setProperty('--sb-terminal-red', next ? '#CD3131' : '#CD3131');
+      document.documentElement.style.setProperty('--sb-terminal-white', next ? '#555555' : '#E5E5E5');
+      document.documentElement.style.setProperty('--sb-terminal-foreground', next ? '#3B3B3B' : '#CCCCCC');
 
       for (const name of ['Black', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', ...['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'].map((one) => `Bright${one}`)]) {
-        document.documentElement.style.setProperty(`--vscode-terminal-ansi${name}`, '#777777');
+        document.documentElement.style.setProperty(`--sb-terminal-${name.replace(/^Bright/, 'bright-').toLowerCase()}`, '#777777');
       }
 
       [...listeners].forEach((listener) => listener());
@@ -218,9 +218,9 @@ describe("the console's colours", () => {
     expect(term.created.minimumContrastRatio).toBe(1);
     expect(host.querySelector('style')!.textContent).toBe('');
     // The console's box and its pane are drawn on the terminal's background, in the page's scheme, with no colours of its own.
-    expect(css).toMatch(/\.console \{[^}]*background: var\(--vscode-terminal-background\);/);
-    expect(css).toMatch(/\.scroll\.console-pane \{[^}]*background: var\(--vscode-terminal-background\);/);
-    expect(/\.console \{([^}]*)\}/.exec(css)?.[1]).not.toMatch(/color-scheme|--vscode-[\w-]+:|#[0-9a-f]{6}/i);
+    expect(css).toMatch(/\.console \{[^}]*background: var\(--sb-terminal-background\);/);
+    expect(css).toMatch(/\.scroll\.console-pane \{[^}]*background: var\(--sb-terminal-background\);/);
+    expect(/\.console \{([^}]*)\}/.exec(css)?.[1]).not.toMatch(/color-scheme|--sb-[\w-]+:|#[0-9a-f]{6}/i);
     expect(css).toContain(`.console .xterm .xterm-scrollable-element > .scrollbar.vertical { width: ${XTERM_SCROLLBAR_PX}px !important;`);
   });
 

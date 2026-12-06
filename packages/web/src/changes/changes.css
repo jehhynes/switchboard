@@ -5,41 +5,41 @@
 @media (prefers-color-scheme: light) { :root { --sb-git-added: #587c0c; --sb-git-modified: #667309; --sb-git-deleted: #ad0707; --sb-git-untracked: #587c0c; --sb-git-renamed: #587c0c; --sb-git-conflict: #ad0707; --sb-git-ignored: #8e8e90; } }
 /* The bar above the diffs, on the pane's surface: Files, the note, then the toggles. */
 /* A size container, for its Files label; a stacking context too, raised so its menu lies over the diffs. */
-.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box; min-height: 32px; padding: 2px 6px; border-bottom: 1px solid var(--vscode-panel-border); color: var(--vscode-descriptionForeground); font-size: 13px; }
-.changes-goto { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); font: inherit; cursor: pointer; }
-.changes-goto:hover, .changes-goto.open { background: var(--vscode-toolbar-hoverBackground); }
+.changes-bar { position: relative; z-index: 3; container-type: inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box; min-height: 32px; padding: 2px 6px; border-bottom: 1px solid var(--sb-border); color: var(--sb-muted); font-size: 13px; }
+.changes-goto { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); font: inherit; cursor: pointer; }
+.changes-goto:hover, .changes-goto.open { background: var(--sb-toolbar-hover); }
 .changes-goto .codicon { font-size: 14px; }
 .changes-goto .codicon-chevron-down { font-size: 12px; }
 .changes-menu { position: absolute; z-index: 30; top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: 4px; border-radius: 8px; font-size: 13px; }
 .changes-spacer { flex: 1; }
 .changes-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* After Files, the way back (a file shown, then a range other than every change), then what the diffs compare, cut to its share of the bar. */
-.changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); cursor: pointer; }
-.changes-back:hover { background: var(--vscode-toolbar-hoverBackground); }
-.changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 2px 0 6px; color: var(--vscode-foreground); }
+.changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); cursor: pointer; }
+.changes-back:hover { background: var(--sb-toolbar-hover); }
+.changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 2px 0 6px; color: var(--sb-foreground); }
 .changes-range .codicon { flex: none; font-size: 14px; }
 .changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scope-item { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; min-height: 26px; padding: 2px 8px 2px 4px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); font: inherit; text-align: left; cursor: pointer; }
-.scope-item:hover, .scope-item:focus-visible { background: var(--vscode-list-hoverBackground); outline: none; }
+.scope-item { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; min-height: 26px; padding: 2px 8px 2px 4px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; }
+.scope-item:hover, .scope-item:focus-visible { background: var(--sb-hover); outline: none; }
 .scope-item .codicon { flex: none; font-size: 14px; }
 .scope-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scope-heading { flex: none; margin-top: 4px; padding: 6px 8px 2px 24px; border-top: 1px solid var(--vscode-panel-border); color: var(--vscode-descriptionForeground); font-size: 11px; font-weight: 600; text-transform: uppercase; }
+.scope-heading { flex: none; margin-top: 4px; padding: 6px 8px 2px 24px; border-top: 1px solid var(--sb-border); color: var(--sb-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; }
 @media (hover: none), (pointer: coarse) { .changes-range { height: 44px; } .changes-back { width: 44px; height: 44px; } .scope-item { min-height: 44px; } }
 /* On a touch screen, whose 44 px buttons leave a bar under 480 px no room for the note, as on a phone, the note takes a row of its own under
    Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the range's name its room above. */
 @media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 6px; } .changes-bar button[data-action="changes-wrap"] { order: 1; } } }
-.changes-note.error { color: var(--vscode-errorForeground); }
-.changes-bar button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); cursor: pointer; }
-.changes-bar button.icon:hover { background: var(--vscode-toolbar-hoverBackground); }
+.changes-note.error { color: var(--sb-error); }
+.changes-bar button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); cursor: pointer; }
+.changes-bar button.icon:hover { background: var(--sb-toolbar-hover); }
 .changes-bar button.icon:disabled { cursor: default; opacity: 0.6; }
-.changes-bar button.icon[aria-pressed="true"] { background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground)); }
+.changes-bar button.icon[aria-pressed="true"] { background: var(--sb-toolbar-active); }
 .changes-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 0 var(--sb-end); list-style: none; }
 .change-row { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 22px; padding: 0 6px 0 8px; border-radius: 4px; white-space: nowrap; }
 .change-row > .codicon { flex: none; font-size: 14px; }
 .change-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
 .change-name.deleted { text-decoration: line-through; }
-.change-dir { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.92em; color: var(--vscode-descriptionForeground); }
-.change-counts { flex: none; display: inline-flex; gap: 4px; font-size: 0.92em; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
+.change-dir { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.92em; color: var(--sb-muted); }
+.change-counts { flex: none; display: inline-flex; gap: 4px; font-size: 0.92em; color: var(--sb-muted); font-variant-numeric: tabular-nums; }
 .change-counts .added { color: var(--sb-git-added); }
 .change-counts .deleted { color: var(--sb-git-deleted); }
 .change-status { flex: none; width: 14px; text-align: center; font-weight: 600; }
@@ -49,50 +49,50 @@
 .status-R .change-status, .status-R .change-name { color: var(--sb-git-renamed); }
 .status-U .change-status, .status-U .change-name { color: var(--sb-git-untracked); }
 .status-C .change-status, .status-C .change-name { color: var(--sb-git-conflict); }
-.changes-empty { margin: 0; padding: 8px; color: var(--vscode-descriptionForeground); white-space: normal; }
-.changes-empty.error { color: var(--vscode-errorForeground); }
+.changes-empty { margin: 0; padding: 8px; color: var(--sb-muted); white-space: normal; }
+.changes-empty.error { color: var(--sb-error); }
 @media (hover: none), (pointer: coarse) { .change-row { height: 44px; } .changes-bar button.icon { width: 44px; height: 44px; } .changes-goto { height: 44px; padding: 0 10px; } }
 
 /* A file tab, drawn as an artifact's tab: its icon, its name and a close mark. */
 .tab.diff-tab { box-sizing: border-box; }
 .tab.diff-tab .tab-label { overflow: hidden; text-overflow: ellipsis; }
 .changes-rows button.change-row { width: 100%; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.changes-rows button.change-row:hover, .changes-rows button.change-row:focus-visible { background: var(--vscode-list-hoverBackground); outline: none; }
+.changes-rows button.change-row:hover, .changes-rows button.change-row:focus-visible { background: var(--sb-hover); outline: none; }
 /* The Changes tab's pane: the diff viewer alone, which scrolls itself, in VS Code's editor font and diff editor colours; each file's own header
    names it and holds the page's controls for it (.diff-slot). A file view lies over the diffs, so they keep their place for Back. */
 .diff-pane { padding: 0 !important; overflow: hidden !important; }
 .diff-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .diff-view:focus { outline: none; }
 .diff-view:focus-visible { outline: none; }
-.file-overlay { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--sb-content, var(--vscode-editor-background)); }
-.diff-slot { display: inline-flex; align-items: center; gap: 6px; font-family: var(--vscode-font-family); }
-.diff-from { color: var(--vscode-descriptionForeground); }
+.file-overlay { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--sb-content); }
+.diff-slot { display: inline-flex; align-items: center; gap: 6px; font-family: var(--sb-font); }
+.diff-from { color: var(--sb-muted); }
 .diff-at { font-family: var(--diffs-font-family); }
-.diff-back { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 2px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); cursor: pointer; vertical-align: middle; }
-.diff-back:hover { background: var(--vscode-toolbar-hoverBackground); }
+.diff-back { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 2px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); cursor: pointer; vertical-align: middle; }
+.diff-back:hover { background: var(--sb-toolbar-hover); }
 /* Wrap at the end of the file view's header, which covers the bar's. */
-.diff-wrap { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); cursor: pointer; vertical-align: middle; }
-.diff-wrap:hover { background: var(--vscode-toolbar-hoverBackground); }
-.diff-wrap[aria-pressed="true"] { background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground)); }
+.diff-wrap { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); cursor: pointer; vertical-align: middle; }
+.diff-wrap:hover { background: var(--sb-toolbar-hover); }
+.diff-wrap[aria-pressed="true"] { background: var(--sb-toolbar-active); }
 .diff-host > .empty .diff-back { margin-right: 6px; }
 .diff-host { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; container-type: inline-size; padding-bottom: var(--sb-end);
-  --diffs-font-family: var(--vscode-editor-font-family);
-  --diffs-header-font-family: var(--vscode-font-family);
+  --diffs-font-family: var(--sb-code-font);
+  --diffs-header-font-family: var(--sb-font);
   --diffs-font-size: 14px; --diffs-line-height: 19px;
   /* The changed lines' tints are set in the viewer (BACKGROUND_CSS); a changed word's is VS Code's diffEditor.insertedTextBackground or
      removedTextBackground, drawn over its line's. */
   --diffs-bg-addition-emphasis-override: light-dark(#587c0c26, #57ab5a4d);
   --diffs-bg-deletion-emphasis-override: light-dark(#ad070726, #f470674d);
-  --diffs-bg-separator-override: var(--sb-chrome, var(--vscode-sideBar-background));
+  --diffs-bg-separator-override: var(--sb-chrome);
 }
-.diff-host > .empty { padding: 12px; color: var(--vscode-descriptionForeground); }
+.diff-host > .empty { padding: 12px; color: var(--sb-muted); }
 @media (max-width: 599px) { .diff-host { --diffs-font-size: 12px; --diffs-line-height: 17px; } }
 @media (hover: none), (pointer: coarse) { .diff-back, .diff-wrap { width: 44px; height: 44px; } }
 /* A row's Viewed tick, after its status letter; a viewed row's name dims, as on a pull request. */
 .change-item { display: flex; align-items: center; }
 .change-item > .change-row { flex: 1 1 auto; min-width: 0; }
 .change-viewed { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; cursor: pointer; }
-.change-viewed input, .diff-viewed input { margin: 0; accent-color: var(--vscode-focusBorder); cursor: pointer; }
+.change-viewed input, .diff-viewed input { margin: 0; accent-color: var(--sb-focus); cursor: pointer; }
 .change-item.viewed .change-name, .change-item.viewed .change-dir { opacity: 0.6; }
 /* Pierre stops pointer events on its headers while the view scrolls; the tick takes them still, so a tap just after a fling lands. */
 .diff-viewed { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; pointer-events: auto; }
@@ -101,56 +101,56 @@
 /* A placeholder's counts and state after its name give way first, so the name keeps the header's room. */
 .sb-loading { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A file's collapse chevron, before its name; a collapsed file's header expands it too. */
-.diff-chevron { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 2px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); cursor: pointer; pointer-events: auto; }
-.diff-chevron:hover { background: var(--vscode-toolbar-hoverBackground); }
+.diff-chevron { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 2px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); cursor: pointer; pointer-events: auto; }
+.diff-chevron:hover { background: var(--sb-toolbar-hover); }
 @media (hover: none), (pointer: coarse) { .diff-chevron { width: 44px; height: 44px; } }
 @media (hover: none), (pointer: coarse) { .change-viewed { width: 44px; height: 44px; } .change-viewed input, .diff-viewed input { width: 20px; height: 20px; } .diff-viewed { justify-content: center; min-width: 44px; min-height: 44px; } }
 /* The tree beside the diffs (changesTree.tsx): pinned in a column of its own the splitter sizes, or a flyout over the diffs from the bar's
    tree button. Rows are VS Code's Source Control rows: 22 px, a twisty, a label, a dim description, then links that are targets of their own. */
-.diff-view > .changes-tree { display: none; flex-direction: column; min-height: 0; overflow: hidden; box-sizing: border-box; background: var(--sb-content, var(--vscode-sideBar-background)); color: var(--vscode-foreground); font-size: 13px; }
+.diff-view > .changes-tree { display: none; flex-direction: column; min-height: 0; overflow: hidden; box-sizing: border-box; background: var(--sb-content); color: var(--sb-foreground); font-size: 13px; }
 .diff-view > .tree-splitter { display: none; }
 .diff-view.tree-pinned { display: grid; grid-template-columns: var(--tree-width, 300px) 4px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-.diff-view.tree-pinned > .changes-tree { display: flex; grid-column: 1; grid-row: 1 / 3; border-right: 1px solid var(--vscode-panel-border); }
+.diff-view.tree-pinned > .changes-tree { display: flex; grid-column: 1; grid-row: 1 / 3; border-right: 1px solid var(--sb-border); }
 .diff-view.tree-pinned > .tree-splitter { display: block; grid-column: 2; grid-row: 1 / 3; cursor: col-resize; touch-action: none; }
-.diff-view.tree-pinned > .tree-splitter:hover { background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder)); }
+.diff-view.tree-pinned > .tree-splitter:hover { background: var(--sb-focus); }
 .diff-view.tree-pinned > .changes-bar { grid-column: 3; grid-row: 1; }
 .diff-view.tree-pinned > .diff-host { grid-column: 3; grid-row: 2; }
 .diff-view.tree-pinned > .file-overlay { left: calc(var(--tree-width, 300px) + 4px); }
-.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: 6; top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--vscode-panel-border); box-shadow: 0 4px 16px rgb(0 0 0 / 35%); }
+.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: 6; top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--sb-border); box-shadow: 0 4px 16px rgb(0 0 0 / 35%); }
 .changes-tree-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .changes-tree-inner > .tree-head, .changes-tree-inner > .tree-search { flex: none; }
 .tree-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--sb-end, 8px); }
-.changes-tree-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); cursor: pointer; }
-.changes-tree-button:hover, .changes-tree-button.open { background: var(--vscode-toolbar-hoverBackground); }
+.changes-tree-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); cursor: pointer; }
+.changes-tree-button:hover, .changes-tree-button.open { background: var(--sb-toolbar-hover); }
 .tree-head { display: flex; align-items: flex-start; gap: 4px; padding: 6px 4px 2px 10px; }
 .tree-names { flex: 1; min-width: 0; }
 .tree-repo, .tree-worktree { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .tree-repo-name { font-weight: 700; }
 .tree-worktree { margin-bottom: 4px; }
-.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
-.tree-pin[aria-pressed="true"] { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground)); }
-.tree-search { display: flex; align-items: center; gap: 4px; margin: 2px 8px 6px; padding: 2px 4px 2px 6px; border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 4px; background: var(--vscode-input-background); }
-.tree-search:focus-within { border-color: var(--vscode-focusBorder); }
-.tree-search input { flex: 1; min-width: 0; height: 22px; border: none; outline: none; background: transparent; color: var(--vscode-input-foreground, var(--vscode-foreground)); font: inherit; }
+.tree-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; }
+.tree-pin[aria-pressed="true"] { background: var(--sb-selection); color: var(--sb-selection-foreground); }
+.tree-search { display: flex; align-items: center; gap: 4px; margin: 2px 8px 6px; padding: 2px 4px 2px 6px; border: 1px solid var(--sb-input-border); border-radius: 4px; background: var(--sb-input); }
+.tree-search:focus-within { border-color: var(--sb-focus); }
+.tree-search input { flex: 1; min-width: 0; height: 22px; border: none; outline: none; background: transparent; color: var(--sb-foreground); font: inherit; }
 /* The search's options button at the box's right end, one fixed width whatever is on: its badge counts the options on over its corner. Its
    menu lines up with the box's right edge, inside the tree, and lies over the rows under the box. */
 .tree-search { position: relative; z-index: 2; }
 .tree-options { flex: none; }
-.tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; }
-.tree-options-button:hover, .tree-options-button[aria-expanded="true"] { background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground)); }
-.tree-options-button.active { border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder)); background: var(--vscode-inputOption-activeBackground, transparent); color: var(--vscode-foreground); }
-.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 10px; line-height: 14px; text-align: center; color: var(--vscode-activityBarBadge-foreground); background: var(--vscode-activityBarBadge-background); }
+.tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--sb-muted); cursor: pointer; }
+.tree-options-button:hover, .tree-options-button[aria-expanded="true"] { background: var(--sb-toolbar-hover); }
+.tree-options-button.active { border-color: var(--sb-border); background: var(--sb-toggle-active, transparent); color: var(--sb-foreground); }
+.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 10px; line-height: 14px; text-align: center; color: var(--sb-badge-foreground); background: var(--sb-badge); }
 .tree-options > .menu { left: auto; right: 0; min-width: 0; }
 .tree-item { position: relative; display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 0 8px 0 calc(8px + var(--depth, 0) * 14px); }
-.tree-item:hover { background: var(--vscode-list-hoverBackground); }
-.tree-item.selected { background: var(--vscode-list-inactiveSelectionBackground); }
+.tree-item:hover { background: var(--sb-hover); }
+.tree-item.selected { background: var(--sb-selection-inactive); }
 /* No focus outline: a row reached by the keyboard shows as hovered instead. */
-.tree-item:has(:focus-visible) { background: var(--vscode-list-hoverBackground); }
+.tree-item:has(:focus-visible) { background: var(--sb-hover); }
 .tree-row { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; }
-.tree-twisty { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; font-size: 14px; color: var(--vscode-descriptionForeground); }
-.tree-twisty:has(> *) { color: var(--vscode-foreground); }
+.tree-twisty { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; font-size: 14px; color: var(--sb-muted); }
+.tree-twisty:has(> *) { color: var(--sb-foreground); }
 .tree-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tree-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--vscode-descriptionForeground); }
+.tree-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--sb-muted); }
 .tree-item.commit .tree-label { flex: 1 1 auto; }
 .tree-item.commit .tree-sub { flex: none; }
 /* A commit's age sits at the row's end, and its diff icon and menu take its place on hover, so the subject keeps the room. */
@@ -170,54 +170,54 @@
 /* What git ignores, in VS Code's gitDecoration.ignoredResourceForeground. */
 .tree-item.ignored .tree-label { color: var(--sb-git-ignored); }
 .tree-item.section .tree-label { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; }
-.tree-section-head { margin-top: 4px; border-top: 1px solid var(--vscode-panel-border); }
+.tree-section-head { margin-top: 4px; border-top: 1px solid var(--sb-border); }
 /* Each level is indented by its depth alone, so a nested chevron always sits further in than its parent's. */
-.tree-item.branch { margin: 4px 4px 0 0; background: var(--vscode-editorWidget-background, transparent); }
+.tree-item.branch { margin: 4px 4px 0 0; background: var(--sb-raised, transparent); }
 .tree-item.branch.current .tree-label { font-weight: 600; }
-.tree-item.branch.base, .tree-item.branch.default-branch { border-top: 1px dashed var(--vscode-panel-border); }
+.tree-item.branch.base, .tree-item.branch.default-branch { border-top: 1px dashed var(--sb-border); }
 .tree-item.branch.above { opacity: 0.85; }
 .tree-branch-icon { flex: none; font-size: 14px; }
-.tree-link { flex: none; padding: 2px 0 2px 6px; border: none; background: transparent; color: var(--vscode-textLink-foreground); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap; }
-.tree-link:disabled { color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground)); text-decoration: none; cursor: default; }
-.tree-link.icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 22px; height: 20px; padding: 0; border-radius: 4px; text-decoration: none; color: var(--vscode-descriptionForeground); }
-.tree-link.icon:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+.tree-link { flex: none; padding: 2px 0 2px 6px; border: none; background: transparent; color: var(--sb-link); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap; }
+.tree-link:disabled { color: var(--sb-disabled); text-decoration: none; cursor: default; }
+.tree-link.icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 22px; height: 20px; padding: 0; border-radius: 4px; text-decoration: none; color: var(--sb-muted); }
+.tree-link.icon:hover { background: var(--sb-toolbar-hover); color: var(--sb-foreground); }
 .tree-item:not(:hover):not(:focus-within) .tree-link.icon { visibility: hidden; }
 .tree-more { position: relative; flex: none; display: inline-flex; align-items: center; }
 /* A row keeps one height whether its controls or its age show. */
 @media (hover: hover) and (pointer: fine) { .tree-item { height: 22px; } }
 .tree-menu { position: absolute; z-index: 30; right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: 4px; border-radius: 6px; }
-.tree-menu button { min-height: 26px; padding: 2px 10px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); font: inherit; text-align: left; cursor: pointer; }
-.tree-menu button:hover, .tree-menu button:focus-visible { background: var(--vscode-list-hoverBackground); outline: none; }
+.tree-menu button { min-height: 26px; padding: 2px 10px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; }
+.tree-menu button:hover, .tree-menu button:focus-visible { background: var(--sb-hover); outline: none; }
 .tree-menu button:disabled { opacity: 0.5; cursor: default; }
-.tree-toggle { flex: none; display: inline-flex; margin-left: 6px; border: 1px solid var(--vscode-panel-border); border-radius: 4px; overflow: hidden; font-size: 11px; }
-.tree-toggle button, .file-toggle button { border: none; padding: 1px 8px; background: transparent; color: var(--vscode-descriptionForeground); font: inherit; cursor: pointer; }
-.tree-toggle button[aria-pressed="true"], .file-toggle button[aria-pressed="true"] { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.tree-toggle { flex: none; display: inline-flex; margin-left: 6px; border: 1px solid var(--sb-border); border-radius: 4px; overflow: hidden; font-size: 11px; }
+.tree-toggle button, .file-toggle button { border: none; padding: 1px 8px; background: transparent; color: var(--sb-muted); font: inherit; cursor: pointer; }
+.tree-toggle button[aria-pressed="true"], .file-toggle button[aria-pressed="true"] { background: var(--sb-button); color: var(--sb-button-foreground); }
 .tree-viewed { flex: none; display: inline-flex; align-items: center; cursor: pointer; }
-.tree-viewed input { margin: 0; accent-color: var(--vscode-focusBorder); cursor: pointer; }
-.tree-note { margin: 0; padding: 4px 10px 4px calc(10px + var(--depth, 0) * 14px); color: var(--vscode-descriptionForeground); font-size: 12px; white-space: normal; }
-.tree-note.error { color: var(--vscode-errorForeground); }
-.tree-item.match .tree-label { font-family: var(--vscode-editor-font-family); font-size: 12px; }
+.tree-viewed input { margin: 0; accent-color: var(--sb-focus); cursor: pointer; }
+.tree-note { margin: 0; padding: 4px 10px 4px calc(10px + var(--depth, 0) * 14px); color: var(--sb-muted); font-size: 12px; white-space: normal; }
+.tree-note.error { color: var(--sb-error); }
+.tree-item.match .tree-label { font-family: var(--sb-code-font); font-size: 12px; }
 .compare-menu { gap: 4px; }
-.compare-head { flex: none; padding: 4px 8px 0; color: var(--vscode-foreground); }
-.compare-filter { flex: none; box-sizing: border-box; width: 100%; height: 26px; padding: 2px 8px; border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 4px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); font: inherit; }
+.compare-head { flex: none; padding: 4px 8px 0; color: var(--sb-foreground); }
+.compare-filter { flex: none; box-sizing: border-box; width: 100%; height: 26px; padding: 2px 8px; border: 1px solid var(--sb-input-border); border-radius: 4px; background: var(--sb-input); color: var(--sb-foreground); font: inherit; }
 .compare-filter:focus { outline: none; }
 .compare-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .compare-list .scope-item:disabled { opacity: 0.5; cursor: default; }
-.compare-sub { flex: none; color: var(--vscode-descriptionForeground); font-size: 11px; }
+.compare-sub { flex: none; color: var(--sb-muted); font-size: 11px; }
 @media (hover: none), (pointer: coarse) { .compare-filter { height: 44px; } }
 /* On a phone held sideways its rows pass its height, so it scrolls. */
 .changes-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px)); overflow-y: auto; overscroll-behavior: contain; }
 .changes-more-menu .more-phone { display: none; }
-.file-toggle { display: inline-flex; border: 1px solid var(--vscode-panel-border); border-radius: 4px; overflow: hidden; font-size: 11px; vertical-align: middle; }
+.file-toggle { display: inline-flex; border: 1px solid var(--sb-border); border-radius: 4px; overflow: hidden; font-size: 11px; vertical-align: middle; }
 /* The file's own view scrolls (a Markdown preview), or fits (a picture or a PDF). */
 .file-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 /* The file shown, in the bar after the way back: the file viewer's head (page.css), at least 120 px, so on a narrow bar its tools wrap to a line
    of their own rather than hide the name. */
-.changes-file-head { flex: 1 1 0; min-width: min(120px, 100%); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 4px; color: var(--vscode-foreground); }
+.changes-file-head { flex: 1 1 0; min-width: min(120px, 100%); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 4px; color: var(--sb-foreground); }
 .changes-file-head > .file-name { min-width: min(120px, 100%); }
 .file-page > .artifact-doc, .file-page > .artifact-frame { flex: 1 1 auto; min-height: 0; }
 .file-page > .media { flex: 1 1 auto; min-height: 0; object-fit: contain; }
-.body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--vscode-descriptionForeground); text-decoration: none; cursor: not-allowed; }
+.body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--sb-muted); text-decoration: none; cursor: not-allowed; }
 /* A touch screen's targets are 44 px, each control a target of its own. The tree's rows are the exception (operator decision 2026-11-26):
    32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target. The FILES and
    COMMITS heads, with the Files shown toggle, stay 44 px, as the tree's other header controls do. */
@@ -248,4 +248,4 @@
 }
 /* The Changes tab draws no blue focus outline: a control reached by the keyboard shows its hover background instead. */
 .diff-view :is(button, a):focus-visible { outline: none; }
-.diff-view :is(.changes-bar button, .tree-link, .tree-options-button, .tree-toggle button, .tree-menu button):focus-visible { background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground)); }
+.diff-view :is(.changes-bar button, .tree-link, .tree-options-button, .tree-toggle button, .tree-menu button):focus-visible { background: var(--sb-toolbar-hover); }

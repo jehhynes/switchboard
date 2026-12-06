@@ -145,9 +145,9 @@ describe('the page on a phone', () => {
     expect(css).toContain(`${rows} { -webkit-tap-highlight-color: transparent; }`);
     // The menus' selection colours on hover and focus are cleared, so a focused row that is off looks as it does unfocused.
     expect(css).toContain(`${rows}:is(:hover, :focus) { outline: none; background: transparent; color: inherit; }`);
-    expect(css).toContain(`${rows}:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }`);
+    expect(css).toContain(`${rows}:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }`);
     // Only a pointer that hovers tints the row, so a tap leaves no sticky hover; the tint is grey, never the selection colour.
-    expect(css).toContain(`@media (hover: hover) { ${rows}:hover { background: var(--vscode-list-hoverBackground); } }`);
+    expect(css).toContain(`@media (hover: hover) { ${rows}:hover { background: var(--sb-hover); } }`);
     expect(css.indexOf(`${rows}:is(:hover, :focus)`)).toBeGreaterThan(css.indexOf('.menu-row:hover, .menu-row:focus {'));
   });
 

@@ -49,7 +49,7 @@ export async function pinPage(send) {
   writeFileSync(join(shots, 'browser.txt'), (await send('Browser.getVersion')).product + '\n');
   await send('Emulation.setTimezoneOverride', { timezoneId: ZONE });
   await send('Emulation.setLocaleOverride', { locale: LOCALE });
-  const css = `:root { --vscode-font-family: "${fonts[0]}", sans-serif !important; --vscode-editor-font-family: "${fonts[1]}", monospace !important; } *, *::before, *::after { caret-color: transparent !important; animation-delay: -1000s !important; animation-play-state: paused !important; }`;
+  const css = `:root { --sb-font: "${fonts[0]}", sans-serif !important; --sb-code-font: "${fonts[1]}", monospace !important; } *, *::before, *::after { caret-color: transparent !important; animation-delay: -1000s !important; animation-play-state: paused !important; }`;
   const style = `document.addEventListener('DOMContentLoaded', () => { const style = document.createElement('style'); style.textContent = ${JSON.stringify(css)}; document.head.append(style); });`;
 
   // A script for new documents runs only once the Page domain is on.

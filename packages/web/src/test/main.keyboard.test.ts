@@ -485,7 +485,7 @@ it('keeps the selection on the open work item while the focus, a hover or a row 
   key(el('.row[data-row="item:3"]'), ' ');
   expect(marked()).toEqual([['item:3', 'true']]);
   // page.css: the focus is the theme's focus ring, which the selected row's rule neither draws nor hides.
-  expect(css).toContain('.row:focus-visible, .pill:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }');
+  expect(css).toContain('.row:focus-visible, .pill:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }');
   expect(css).not.toMatch(/\.row\.selected[^{]*\{[^}]*outline/);
   expect(css).not.toMatch(/\.row:(hover|focus)[^{]*\{[^}]*--sb-row-selected/);
 });

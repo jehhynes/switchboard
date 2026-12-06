@@ -14,11 +14,11 @@ registerCustomTheme('sb-light-2026', () => import('./themes/sb-light-2026.json')
 
 const THEME = { dark: 'sb-dark-2026', light: 'sb-light-2026' } as const;
 /**
- * The page's content background (page.css's `--sb-content`, else the editor's) under the code, its gutters and the file's header in both
+ * The page's content background (`--sb-content` in theme.css) under the code, its gutters and the file's header in both
  * schemes, in place of the theme's own, so the viewer matches the page around it; Pierre's `unsafe` layer comes after the theme's.
  */
 const BACKGROUND_CSS =
-  ':host { --diffs-light-bg: var(--sb-content, var(--vscode-editor-background)); --diffs-dark-bg: var(--sb-content, var(--vscode-editor-background)); }' +
+  ':host { --diffs-light-bg: var(--sb-content); --diffs-dark-bg: var(--sb-content); }' +
   // VS Code's diff editor tints a changed line and its line number with diffEditor.insertedLineBackground or removedLineBackground over the
   // editor: #347d3926 and #c93c3726 (15%) in 2026 Dark, VS Code's defaults #9bb95533 and #ff000033 (20%) in 2026 Light. Pierre mixes a solid
   // colour into the line's background, 12 to 20 percent of it, so each scheme takes its solid colour at its own share.

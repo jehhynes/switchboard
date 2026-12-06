@@ -305,7 +305,7 @@ describe('mountChanges', () => {
     expect(css).toContain('--mix-light: 80%; --mix-dark: 85%;');
     expect(css).toContain('[data-line-type="change-addition"] { --diffs-diff-line-mix-target: light-dark(#9bb955, #347d39); }');
     expect(css).toContain('[data-line-type="change-deletion"] { --diffs-diff-line-mix-target: light-dark(#ff0000, #c93c37); }');
-    expect(css).toContain('--diffs-dark-bg: var(--sb-content, var(--vscode-editor-background))');
+    expect(css).toContain('--diffs-dark-bg: var(--sb-content)');
   });
 
   it('says why a collapsed file is large and how to read it in its header suffix', () => {

@@ -1,115 +1,98 @@
 /*
- * Copies of VS Code's 2026 Dark and 2026 Light theme colours, its default themes since 1.148, as the variables VS Code gives a webview
- * (architecture.md § Web page), read from VS Code's theme-defaults 2026-dark.json and 2026-light.json and, for the colours those leave out, the
+ * The page's theme variables, one per concept under the page's own names (architecture.md § Web page): copies of VS Code's 2026 Dark and
+ * 2026 Light theme colours, its default themes since 1.148, each beside the VS Code colours it takes (one variable where several colours of one
+ * concept have one value), read from VS Code's theme-defaults 2026-dark.json and 2026-light.json and, for the colours those leave out, the
  * themes they include: dark_modern.json and dark_vs.json, and light_modern.json, light_plus.json and light_vs.json; the colours all of those
  * leave to VS Code's built-in defaults are VS Code's dark or light defaults. The page follows the operating system's light or dark setting
  * (prefers-color-scheme), live; 2026 Dark is the default. 2026's input placeholders (#555555 dark, #999999 light) are under 4.5:1 on its inputs, so the dark copy
  * takes 2026 Dark's description colour and the light copy Light Modern's #767676. Where Light Modern's own colour for text or a mark is under 4.5:1 on the
- * side bar (errorForeground, editorWarning.foreground, testing.iconPassed), the light copy takes VS Code's Light High Contrast value. The terminal
+ * side bar (--sb-error, --sb-warning, --sb-success), the light copy takes VS Code's Light High Contrast value. The terminal
  * colours are VS Code's terminal defaults on the editor's background, with Light Modern's terminal foreground and cursor, for the console. 2026
  * Light's orange chart colour (#d18616) is 2.8:1 on white, under a mark's 3:1, so the light copy takes #A35F00.
  *
  * --sb-status-* are the page's own colours for the marks that tell a row's status apart: a row's stripe and the hidden list's sliver, a warning
  * (a block or a question) amber, an error red and the operator's turn blue. Each is 3:1 or more on the side bar, a hovered row and the selected
  * row, and warning and error differ in lightness as well as hue, so they stay apart with protanopia or deuteranopia. Text in the warning or error
- * colour keeps editorWarning.foreground and testing.iconFailed, which are chosen for a text's 4.5:1.
+ * colour keeps --sb-warning and --sb-failed, which are chosen for a text's 4.5:1.
  */
 :root {
-  --vscode-foreground: #BFBFBF;
-  --vscode-descriptionForeground: #8C8C8C;
-  --vscode-errorForeground: #F48771;
-  --vscode-focusBorder: #3994BCB3;
-  --vscode-icon-foreground: #8C8C8C;
-  --vscode-widget-border: #2A2B2C;
-  --vscode-editor-background: #121314;
-  --vscode-editor-foreground: #BBBEBF;
-  --vscode-editorWidget-background: #202122;
-  --vscode-sideBar-background: #191A1B;
-  --vscode-sideBar-border: #2A2B2C;
-  --vscode-panel-background: #191A1B;
-  --vscode-panel-border: #2A2B2C;
-  --vscode-panelTitle-activeBorder: #3994BC;
-  --vscode-panelTitle-activeForeground: #BFBFBF;
-  --vscode-panelTitle-inactiveForeground: #8C8C8C;
-  --vscode-input-background: #191A1B;
-  --vscode-input-border: #333536;
-  --vscode-input-foreground: #BFBFBF;
-  --vscode-input-placeholderForeground: #8C8C8C;
-  --vscode-inputOption-activeBorder: #2A2B2C;
-  --vscode-button-background: #297AA0;
-  --vscode-button-foreground: #FFFFFF;
-  --vscode-button-hoverBackground: #2B7DA3;
-  --vscode-button-border: #297AA0;
-  --vscode-button-secondaryBackground: #00000000;
-  --vscode-button-secondaryForeground: #CCCCCC;
-  --vscode-button-secondaryHoverBackground: #FFFFFF10;
-  --vscode-badge-background: #307E9F;
-  --vscode-badge-foreground: #FFFFFF;
-  --vscode-activityBarBadge-background: #307E9F;
-  --vscode-activityBarBadge-foreground: #FFFFFF;
-  --vscode-textLink-foreground: #48A0C7;
-  --vscode-textCodeBlock-background: #242526;
-  --vscode-textPreformat-foreground: #8C8C8C;
-  --vscode-textPreformat-background: #262626;
-  --vscode-textBlockQuote-background: #242526;
-  --vscode-textBlockQuote-border: #2A2B2C;
-  --vscode-progressBar-background: #878889;
-  --vscode-menu-background: #202122;
-  --vscode-menu-foreground: #BFBFBF;
-  --vscode-menu-selectionBackground: #3994BC26;
-  --vscode-menu-selectionForeground: #BFBFBF;
-  --vscode-menu-separatorBackground: #2A2B2C;
-  --vscode-menu-border: #2A2B2C;
-  --vscode-dropdown-background: #191A1B;
-  --vscode-dropdown-border: #333536;
-  --vscode-list-hoverBackground: #FFFFFF14;
-  --vscode-list-activeSelectionBackground: #FFFFFF22;
-  --vscode-list-activeSelectionForeground: #EDEDED;
-  --vscode-toolbar-hoverBackground: rgba(90, 93, 94, 0.31);
-  --vscode-disabledForeground: #555555;
-  --vscode-widget-shadow: rgba(0, 0, 0, 0.36);
-  --vscode-testing-iconPassed: #73C991;
-  --vscode-testing-iconFailed: #F88070;
-  --vscode-list-inactiveSelectionBackground: #2C2D2E;
-  --vscode-list-inactiveSelectionForeground: #EDEDED;
-  --vscode-textLink-activeForeground: #53A5CA;
-  --vscode-toolbar-activeBackground: #FFFFFF33;
-  --vscode-inputOption-activeBackground: #313233;
-  --vscode-inputOption-activeForeground: #BFBFBF;
-  --vscode-checkbox-background: #242526;
-  --vscode-checkbox-foreground: #8C8C8C;
-  --vscode-keybindingLabel-foreground: #CCCCCC;
-  --vscode-charts-blue: #57A3F8;
-  --vscode-charts-purple: #AD80D7;
-  --vscode-charts-green: #86CF86;
-  --vscode-charts-orange: #CD861A;
-  --vscode-editorWarning-foreground: #CCA700;
-  --vscode-scrollbarSlider-background: #A8A9AA85;
-  --vscode-scrollbarSlider-hoverBackground: #A8A9AA90;
-  --vscode-scrollbarSlider-activeBackground: #A8A9AA9C;
-  --vscode-terminal-background: #121314;
-  --vscode-terminal-foreground: #CCCCCC;
-  --vscode-terminalCursor-foreground: #BFBFBF;
-  --vscode-terminal-selectionBackground: #3994BC33;
-  --vscode-terminal-ansiBlack: #000000;
-  --vscode-terminal-ansiRed: #CD3131;
-  --vscode-terminal-ansiGreen: #0DBC79;
-  --vscode-terminal-ansiYellow: #E5E510;
-  --vscode-terminal-ansiBlue: #2472C8;
-  --vscode-terminal-ansiMagenta: #BC3FBC;
-  --vscode-terminal-ansiCyan: #11A8CD;
-  --vscode-terminal-ansiWhite: #E5E5E5;
-  --vscode-terminal-ansiBrightBlack: #666666;
-  --vscode-terminal-ansiBrightRed: #F14C4C;
-  --vscode-terminal-ansiBrightGreen: #23D18B;
-  --vscode-terminal-ansiBrightYellow: #F5F543;
-  --vscode-terminal-ansiBrightBlue: #3B8EEA;
-  --vscode-terminal-ansiBrightMagenta: #D670D6;
-  --vscode-terminal-ansiBrightCyan: #29B8DB;
-  --vscode-terminal-ansiBrightWhite: #E5E5E5;
-  --vscode-font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
-  --vscode-font-size: 13px;
-  --vscode-editor-font-family: Consolas, "Courier New", monospace;
+  --sb-foreground: #BFBFBF; /* foreground, panelTitle.activeForeground, input.foreground, menu.foreground, menu.selectionForeground, inputOption.activeForeground */
+  --sb-muted: #8C8C8C; /* descriptionForeground, panelTitle.inactiveForeground, icon.foreground, checkbox.foreground */
+  --sb-error: #F48771; /* errorForeground */
+  --sb-focus: #3994BCB3; /* focusBorder */
+  --sb-raised-border: #2A2B2C; /* widget.border */
+  --sb-content: #121314; /* editor.background */
+  --sb-code-foreground: #BBBEBF; /* editor.foreground */
+  --sb-raised: #202122; /* editorWidget.background, menu.background */
+  --sb-chrome: #191A1B; /* sideBar.background, panel.background */
+  --sb-border: #2A2B2C; /* sideBar.border, panel.border, inputOption.activeBorder, textBlockQuote.border */
+  --sb-tab-accent: #3994BC; /* panelTitle.activeBorder */
+  --sb-input: #191A1B; /* input.background, dropdown.background */
+  --sb-input-border: #333536; /* input.border */
+  --sb-placeholder: #8C8C8C; /* input.placeholderForeground */
+  --sb-button: #297AA0; /* button.background, button.border */
+  --sb-button-foreground: #FFFFFF; /* button.foreground */
+  --sb-button-hover: #2B7DA3; /* button.hoverBackground */
+  --sb-button-secondary: #00000000; /* button.secondaryBackground */
+  --sb-button-secondary-foreground: #CCCCCC; /* button.secondaryForeground */
+  --sb-button-secondary-hover: #FFFFFF10; /* button.secondaryHoverBackground */
+  --sb-badge: #307E9F; /* badge.background, activityBarBadge.background */
+  --sb-badge-foreground: #FFFFFF; /* badge.foreground, activityBarBadge.foreground */
+  --sb-link: #48A0C7; /* textLink.foreground */
+  --sb-code-block: #242526; /* textCodeBlock.background */
+  --sb-inline-code: #8C8C8C; /* textPreformat.foreground */
+  --sb-inline-code-background: #262626; /* textPreformat.background */
+  --sb-quote: #242526; /* textBlockQuote.background */
+  --sb-progress: #878889; /* progressBar.background */
+  --sb-menu-selection: #3994BC26; /* menu.selectionBackground */
+  --sb-menu-separator: #2A2B2C; /* menu.separatorBackground */
+  --sb-menu-border: #2A2B2C; /* menu.border */
+  --sb-dropdown-border: #333536; /* dropdown.border */
+  --sb-hover: #FFFFFF14; /* list.hoverBackground */
+  --sb-selection: #FFFFFF22; /* list.activeSelectionBackground */
+  --sb-selection-foreground: #EDEDED; /* list.activeSelectionForeground, list.inactiveSelectionForeground */
+  --sb-toolbar-hover: rgba(90, 93, 94, 0.31); /* toolbar.hoverBackground */
+  --sb-disabled: #555555; /* disabledForeground */
+  --sb-shadow: rgba(0, 0, 0, 0.36); /* widget.shadow */
+  --sb-success: #73C991; /* testing.iconPassed */
+  --sb-failed: #F88070; /* testing.iconFailed */
+  --sb-selection-inactive: #2C2D2E; /* list.inactiveSelectionBackground */
+  --sb-link-hover: #53A5CA; /* textLink.activeForeground */
+  --sb-toolbar-active: #FFFFFF33; /* toolbar.activeBackground */
+  --sb-toggle-active: #313233; /* inputOption.activeBackground */
+  --sb-checkbox: #242526; /* checkbox.background */
+  --sb-kbd: #CCCCCC; /* keybindingLabel.foreground */
+  --sb-chart-blue: #57A3F8; /* charts.blue */
+  --sb-chart-purple: #AD80D7; /* charts.purple */
+  --sb-chart-green: #86CF86; /* charts.green */
+  --sb-chart-orange: #CD861A; /* charts.orange */
+  --sb-warning: #CCA700; /* editorWarning.foreground */
+  --sb-scrollbar: #A8A9AA85; /* scrollbarSlider.background */
+  --sb-scrollbar-hover: #A8A9AA90; /* scrollbarSlider.hoverBackground */
+  --sb-scrollbar-active: #A8A9AA9C; /* scrollbarSlider.activeBackground */
+  --sb-terminal-background: #121314; /* terminal.background */
+  --sb-terminal-foreground: #CCCCCC; /* terminal.foreground */
+  --sb-terminal-cursor: #BFBFBF; /* terminalCursor.foreground */
+  --sb-terminal-selection: #3994BC33; /* terminal.selectionBackground */
+  --sb-terminal-black: #000000; /* terminal.ansiBlack, and so on for each terminal.ansi* colour */
+  --sb-terminal-red: #CD3131;
+  --sb-terminal-green: #0DBC79;
+  --sb-terminal-yellow: #E5E510;
+  --sb-terminal-blue: #2472C8;
+  --sb-terminal-magenta: #BC3FBC;
+  --sb-terminal-cyan: #11A8CD;
+  --sb-terminal-white: #E5E5E5;
+  --sb-terminal-bright-black: #666666;
+  --sb-terminal-bright-red: #F14C4C;
+  --sb-terminal-bright-green: #23D18B;
+  --sb-terminal-bright-yellow: #F5F543;
+  --sb-terminal-bright-blue: #3B8EEA;
+  --sb-terminal-bright-magenta: #D670D6;
+  --sb-terminal-bright-cyan: #29B8DB;
+  --sb-terminal-bright-white: #E5E5E5;
+  --sb-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
+  --sb-font-size: 13px;
+  --sb-code-font: Consolas, "Courier New", monospace;
   --sb-status-warning: #F2CC0C;
   --sb-status-error: #F14C4C;
   --sb-status-turn: #3794FF;
@@ -122,98 +105,80 @@
 
 @media (prefers-color-scheme: light) {
   :root {
-    --vscode-foreground: #202020;
-    --vscode-descriptionForeground: #606060;
-    --vscode-errorForeground: #AD0707;
-    --vscode-focusBorder: #0069CC;
-    --vscode-icon-foreground: #606060;
-    --vscode-widget-border: #E2E2E5;
-    --vscode-editor-background: #FFFFFF;
-    --vscode-editor-foreground: #202020;
-    --vscode-editorWidget-background: #FAFAFD;
-    --vscode-sideBar-background: #FAFAFD;
-    --vscode-sideBar-border: #F0F1F2;
-    --vscode-panel-background: #FAFAFD;
-    --vscode-panel-border: #F0F1F2;
-    --vscode-panelTitle-activeBorder: #000000;
-    --vscode-panelTitle-activeForeground: #202020;
-    --vscode-panelTitle-inactiveForeground: #606060;
-    --vscode-input-background: #FFFFFF;
-    --vscode-input-border: #D8D8D866;
-    --vscode-input-foreground: #202020;
-    --vscode-input-placeholderForeground: #767676;
-    --vscode-inputOption-activeBorder: #F0F1F2;
-    --vscode-button-background: #0069CC;
-    --vscode-button-foreground: #FFFFFF;
-    --vscode-button-hoverBackground: #0063C1;
-    --vscode-button-border: #0069CC;
-    --vscode-button-secondaryBackground: #EAEAEA;
-    --vscode-button-secondaryForeground: #202020;
-    --vscode-button-secondaryHoverBackground: #F2F3F4;
-    --vscode-badge-background: #0069CC;
-    --vscode-badge-foreground: #FFFFFF;
-    --vscode-activityBarBadge-background: #0069CC;
-    --vscode-activityBarBadge-foreground: #FFFFFF;
-    --vscode-textLink-foreground: #0069CC;
-    --vscode-textCodeBlock-background: #ECECEC;
-    --vscode-textPreformat-foreground: #3B3B3B;
-    --vscode-textPreformat-background: #0000001F;
-    --vscode-textBlockQuote-background: #EAEAEA;
-    --vscode-textBlockQuote-border: #F0F1F2;
-    --vscode-progressBar-background: #0069CC;
-    --vscode-menu-background: #FAFAFD;
-    --vscode-menu-foreground: #202020;
-    --vscode-menu-selectionBackground: #0069CC1A;
-    --vscode-menu-selectionForeground: #202020;
-    --vscode-menu-separatorBackground: #EEEEF1;
-    --vscode-menu-border: #E4E5E6;
-    --vscode-dropdown-background: #FFFFFF;
-    --vscode-dropdown-border: #D8D8D8;
-    --vscode-list-hoverBackground: #00000014;
-    --vscode-list-activeSelectionBackground: #00000025;
-    --vscode-list-activeSelectionForeground: #202020;
-    --vscode-toolbar-hoverBackground: #0000001F;
-    --vscode-disabledForeground: #BBBBBB;
-    --vscode-widget-shadow: #00000000;
-    --vscode-testing-iconPassed: #007100;
-    --vscode-testing-iconFailed: #B01011;
-    --vscode-list-inactiveSelectionBackground: #DADADA99;
-    --vscode-list-inactiveSelectionForeground: #202020;
-    --vscode-textLink-activeForeground: #0069CC;
-    --vscode-toolbar-activeBackground: #D6D6D8;
-    --vscode-inputOption-activeBackground: #D6D6D6;
-    --vscode-inputOption-activeForeground: #202020;
-    --vscode-checkbox-background: #EAEAEA;
-    --vscode-checkbox-foreground: #606060;
-    --vscode-keybindingLabel-foreground: #3B3B3B;
-    --vscode-charts-blue: #1A5CFF;
-    --vscode-charts-purple: #652D90;
-    --vscode-charts-green: #388A34;
-    --vscode-charts-orange: #A35F00;
-    --vscode-editorWarning-foreground: #895503;
-    --vscode-scrollbarSlider-background: #646464C0;
-    --vscode-scrollbarSlider-hoverBackground: #646464D0;
-    --vscode-scrollbarSlider-activeBackground: #646464E0;
-    --vscode-terminal-background: #FFFFFF;
-    --vscode-terminal-foreground: #3B3B3B;
-    --vscode-terminalCursor-foreground: #202020;
-    --vscode-terminal-selectionBackground: #0069CC26;
-    --vscode-terminal-ansiBlack: #000000;
-    --vscode-terminal-ansiRed: #CD3131;
-    --vscode-terminal-ansiGreen: #107C10;
-    --vscode-terminal-ansiYellow: #949800;
-    --vscode-terminal-ansiBlue: #0451A5;
-    --vscode-terminal-ansiMagenta: #BC05BC;
-    --vscode-terminal-ansiCyan: #0598BC;
-    --vscode-terminal-ansiWhite: #555555;
-    --vscode-terminal-ansiBrightBlack: #666666;
-    --vscode-terminal-ansiBrightRed: #F14C4C;
-    --vscode-terminal-ansiBrightGreen: #14CE14;
-    --vscode-terminal-ansiBrightYellow: #B5BA00;
-    --vscode-terminal-ansiBrightBlue: #3B8EEA;
-    --vscode-terminal-ansiBrightMagenta: #D670D6;
-    --vscode-terminal-ansiBrightCyan: #29B8DB;
-    --vscode-terminal-ansiBrightWhite: #A5A5A5;
+    --sb-foreground: #202020;
+    --sb-muted: #606060;
+    --sb-error: #AD0707;
+    --sb-focus: #0069CC;
+    --sb-raised-border: #E2E2E5;
+    --sb-content: #FFFFFF;
+    --sb-code-foreground: #202020;
+    --sb-raised: #FAFAFD;
+    --sb-chrome: #FAFAFD;
+    --sb-border: #F0F1F2;
+    --sb-tab-accent: #000000;
+    --sb-input: #FFFFFF;
+    --sb-input-border: #D8D8D866;
+    --sb-placeholder: #767676;
+    --sb-button: #0069CC;
+    --sb-button-foreground: #FFFFFF;
+    --sb-button-hover: #0063C1;
+    --sb-button-secondary: #EAEAEA;
+    --sb-button-secondary-foreground: #202020;
+    --sb-button-secondary-hover: #F2F3F4;
+    --sb-badge: #0069CC;
+    --sb-badge-foreground: #FFFFFF;
+    --sb-link: #0069CC;
+    --sb-code-block: #ECECEC;
+    --sb-inline-code: #3B3B3B;
+    --sb-inline-code-background: #0000001F;
+    --sb-quote: #EAEAEA;
+    --sb-progress: #0069CC;
+    --sb-menu-selection: #0069CC1A;
+    --sb-menu-separator: #EEEEF1;
+    --sb-menu-border: #E4E5E6;
+    --sb-dropdown-border: #D8D8D8;
+    --sb-hover: #00000014;
+    --sb-selection: #00000025;
+    --sb-selection-foreground: #202020;
+    --sb-toolbar-hover: #0000001F;
+    --sb-disabled: #BBBBBB;
+    --sb-shadow: #00000000;
+    --sb-success: #007100;
+    --sb-failed: #B01011;
+    --sb-selection-inactive: #DADADA99;
+    --sb-link-hover: #0069CC;
+    --sb-toolbar-active: #D6D6D8;
+    --sb-toggle-active: #D6D6D6;
+    --sb-checkbox: #EAEAEA;
+    --sb-kbd: #3B3B3B;
+    --sb-chart-blue: #1A5CFF;
+    --sb-chart-purple: #652D90;
+    --sb-chart-green: #388A34;
+    --sb-chart-orange: #A35F00;
+    --sb-warning: #895503;
+    --sb-scrollbar: #646464C0;
+    --sb-scrollbar-hover: #646464D0;
+    --sb-scrollbar-active: #646464E0;
+    --sb-terminal-background: #FFFFFF;
+    --sb-terminal-foreground: #3B3B3B;
+    --sb-terminal-cursor: #202020;
+    --sb-terminal-selection: #0069CC26;
+    --sb-terminal-black: #000000;
+    --sb-terminal-red: #CD3131;
+    --sb-terminal-green: #107C10;
+    --sb-terminal-yellow: #949800;
+    --sb-terminal-blue: #0451A5;
+    --sb-terminal-magenta: #BC05BC;
+    --sb-terminal-cyan: #0598BC;
+    --sb-terminal-white: #555555;
+    --sb-terminal-bright-black: #666666;
+    --sb-terminal-bright-red: #F14C4C;
+    --sb-terminal-bright-green: #14CE14;
+    --sb-terminal-bright-yellow: #B5BA00;
+    --sb-terminal-bright-blue: #3B8EEA;
+    --sb-terminal-bright-magenta: #D670D6;
+    --sb-terminal-bright-cyan: #29B8DB;
+    --sb-terminal-bright-white: #A5A5A5;
     --sb-status-warning: #A37A00;
     --sb-status-error: #8F0A14;
     --sb-status-turn: #005FB8;

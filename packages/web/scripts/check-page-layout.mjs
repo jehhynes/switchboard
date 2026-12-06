@@ -539,8 +539,8 @@ const measure = `(() => {
     // the accent badge's, and its text's contrast over its fill laid on the heading's.
     counts: (() => {
       const resolved = (value) => { const probe = document.createElement('span'); probe.style.background = value; document.body.append(probe); const colour = getComputedStyle(probe).backgroundColor; probe.remove(); return colour; };
-      const warning = resolved('var(--vscode-editorWarning-foreground)');
-      const accent = resolved('var(--vscode-badge-background)');
+      const warning = resolved('var(--sb-warning)');
+      const accent = resolved('var(--sb-badge)');
       return [...document.querySelectorAll('#list .group-head .group-count')].filter(shown).map((count) => {
         const style = getComputedStyle(count);
         const fill = over(style.backgroundColor, getComputedStyle(count.closest('.group-head')).backgroundColor);
@@ -558,7 +558,7 @@ const measure = `(() => {
       const glyph = icon === null ? null : icon.getBoundingClientRect();
       const style = icon === null ? null : getComputedStyle(icon);
       const probe = document.createElement('span');
-      probe.style.color = 'var(--vscode-editorWarning-foreground)';
+      probe.style.color = 'var(--sb-warning)';
       document.body.append(probe);
       const warning = getComputedStyle(probe).color;
       probe.remove();

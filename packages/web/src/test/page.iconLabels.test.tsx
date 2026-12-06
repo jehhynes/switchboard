@@ -149,7 +149,7 @@ describe('the tab strips', () => {
 
     // Over the strip's own border, which the tabs overlap by their -1px bottom margin, so the line runs under them too.
     expect(tab).toContain('margin-bottom: -1px;');
-    expect(tab).toContain('border-bottom: 1px solid var(--vscode-panel-border);');
+    expect(tab).toContain('border-bottom: 1px solid var(--sb-border);');
     expect(chosen).toContain('border-bottom-color: var(--sb-tab-surface);');
   });
 

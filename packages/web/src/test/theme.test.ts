@@ -5,7 +5,7 @@ import { PAGE_ASSETS } from '@switchboard/web';
 function blocks(): { dark: Map<string, string>; light: Map<string, string> } {
   const css = PAGE_ASSETS['theme.css']!.body;
   const start = css.indexOf('@media (prefers-color-scheme: light)');
-  const read = (text: string) => new Map([...text.matchAll(/(--vscode-[\w.-]+):\s*([^;]+);/g)].map((match) => [match[1]!, match[2]!.trim()]));
+  const read = (text: string) => new Map([...text.matchAll(/(--sb-[\w.-]+):\s*([^;]+);/g)].map((match) => [match[1]!, match[2]!.trim()]));
 
   expect(start).toBeGreaterThan(0);
   return { dark: read(css.slice(0, start)), light: read(css.slice(start)) };
@@ -80,8 +80,8 @@ describe('the theme copy', () => {
 
     expect(colours.length).toBeGreaterThan(60);
     expect([...light.keys()].sort()).toEqual(colours.sort());
-    expect(light.get('--vscode-sideBar-background')).toBe('#FAFAFD');
-    expect(light.get('--vscode-foreground')).toBe('#202020');
+    expect(light.get('--sb-chrome')).toBe('#FAFAFD');
+    expect(light.get('--sb-foreground')).toBe('#202020');
   });
 
   it('switches with the operating system, 2026 Dark being the default', () => {
@@ -94,32 +94,32 @@ describe('the theme copy', () => {
 
   it('keeps text and marks readable on the side bar and the editor in both schemes', () => {
     for (const [scheme, colours] of Object.entries(blocks())) {
-      for (const surface of ['--vscode-sideBar-background', '--vscode-editor-background']) {
-        for (const text of ['--vscode-foreground', '--vscode-descriptionForeground', '--vscode-errorForeground', '--vscode-editorWarning-foreground', '--vscode-textLink-foreground', '--vscode-testing-iconPassed', '--vscode-testing-iconFailed']) {
+      for (const surface of ['--sb-chrome', '--sb-content']) {
+        for (const text of ['--sb-foreground', '--sb-muted', '--sb-error', '--sb-warning', '--sb-link', '--sb-success', '--sb-failed']) {
           expect(contrast(colours.get(text)!, colours.get(surface)!), `${text} on ${surface} in ${scheme}`).toBeGreaterThanOrEqual(4.5);
         }
       }
 
-      expect(contrast(colours.get('--vscode-button-foreground')!, colours.get('--vscode-button-background')!), `button in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vscode-input-placeholderForeground')!, colours.get('--vscode-input-background')!), `placeholder in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--sb-button-foreground')!, colours.get('--sb-button')!), `button in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--sb-placeholder')!, colours.get('--sb-input')!), `placeholder in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       // 2026's selections are translucent, so each is read over what it lies on: the list over the editor's colour, a menu over its own.
-      expect(contrast(colours.get('--vscode-list-activeSelectionForeground')!, colours.get('--vscode-list-activeSelectionBackground')!, colours.get('--vscode-editor-background')), `selected row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vscode-menu-selectionForeground')!, colours.get('--vscode-menu-selectionBackground')!, colours.get('--vscode-menu-background')), `menu row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--sb-selection-foreground')!, colours.get('--sb-selection')!, colours.get('--sb-content')), `selected row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--sb-foreground')!, colours.get('--sb-menu-selection')!, colours.get('--sb-raised')), `menu row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
   it("draws the console's terminal on the editor's background, with readable text, selection and cursor, in both schemes", () => {
     for (const [scheme, colours] of Object.entries(blocks())) {
-      const background = colours.get('--vscode-terminal-background')!;
+      const background = colours.get('--sb-terminal-background')!;
 
-      expect(background, scheme).toBe(colours.get('--vscode-editor-background'));
-      expect(contrast(colours.get('--vscode-terminal-foreground')!, background), `text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vscode-terminal-foreground')!, colours.get('--vscode-terminal-selectionBackground')!, background), `selected text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vscode-terminalCursor-foreground')!, background), `cursor in ${scheme}`).toBeGreaterThanOrEqual(3);
+      expect(background, scheme).toBe(colours.get('--sb-content'));
+      expect(contrast(colours.get('--sb-terminal-foreground')!, background), `text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--sb-terminal-foreground')!, colours.get('--sb-terminal-selection')!, background), `selected text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--sb-terminal-cursor')!, background), `cursor in ${scheme}`).toBeGreaterThanOrEqual(3);
     }
 
     // VS Code's light terminal palette: its white is a mid grey, so white text stays visible on a light background.
-    expect(blocks().light.get('--vscode-terminal-ansiWhite')).toBe('#555555');
+    expect(blocks().light.get('--sb-terminal-white')).toBe('#555555');
   });
 
   it('gives row stripes status colours that show on every row background and stay apart in hue, lightness and with protanopia or deuteranopia', () => {
@@ -131,12 +131,12 @@ describe('the theme copy', () => {
     const { dark, light } = blocks();
     const schemes = {
       // The list lies on the editor's colour; its hover and selection are translucent over it.
-      dark: { status: status(theme.slice(0, start)), backgrounds: [dark.get('--vscode-editor-background')!, dark.get('--vscode-list-hoverBackground')!, dark.get('--vscode-list-activeSelectionBackground')!].map((one) => over(one, dark.get('--vscode-editor-background')!)) },
-      light: { status: status(theme.slice(start)), backgrounds: [light.get('--vscode-editor-background')!, light.get('--vscode-list-hoverBackground')!, /--sb-row-selected: (#[0-9A-Fa-f]{6,8});/.exec(pageLight)?.[1] ?? light.get('--vscode-list-activeSelectionBackground')!].map((one) => over(one, light.get('--vscode-editor-background')!)) },
+      dark: { status: status(theme.slice(0, start)), backgrounds: [dark.get('--sb-content')!, dark.get('--sb-hover')!, dark.get('--sb-selection')!].map((one) => over(one, dark.get('--sb-content')!)) },
+      light: { status: status(theme.slice(start)), backgrounds: [light.get('--sb-content')!, light.get('--sb-hover')!, /--sb-row-selected: (#[0-9A-Fa-f]{6,8});/.exec(pageLight)?.[1] ?? light.get('--sb-selection')!].map((one) => over(one, light.get('--sb-content')!)) },
     };
 
     // The dark selected row is the list's selection colour; the light one is the page's own.
-    expect(page).toMatch(/^:root \{[^}]*--sb-row-selected: var\(--vscode-list-activeSelectionBackground\);/m);
+    expect(page).toMatch(/^:root \{[^}]*--sb-row-selected: var\(--sb-selection\);/m);
 
     for (const [scheme, { status: colours, backgrounds }] of Object.entries(schemes)) {
       expect([...colours.keys()].sort(), scheme).toEqual(['error', 'turn', 'warning']);
@@ -172,18 +172,18 @@ describe('the theme copy', () => {
     }
 
     // Returned's outline and fill take the warning status colour; warning text keeps the readable editorWarning colour.
-    expect(page).toContain('.row-line .pill.returned { border-color: var(--sb-status-warning); background: color-mix(in srgb, var(--sb-status-warning) 18%, transparent); color: var(--vscode-editorWarning-foreground); }');
-    expect(page).toContain('.row-details .row-detail.warning { color: var(--vscode-editorWarning-foreground); }');
+    expect(page).toContain('.row-line .pill.returned { border-color: var(--sb-status-warning); background: color-mix(in srgb, var(--sb-status-warning) 18%, transparent); color: var(--sb-warning); }');
+    expect(page).toContain('.row-details .row-detail.warning { color: var(--sb-warning); }');
 
     // A row's waiting questions: the question icon in the warning text colour, no fill, 3:1 or more on every row background and kept out of a
     // dimmed row's opacity.
-    expect(page).toContain('.row-head .questions { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; color: var(--vscode-editorWarning-foreground); cursor: pointer; }');
-    expect(page).toContain('.row-head .questions:hover { background: var(--vscode-toolbar-hoverBackground); }');
+    expect(page).toContain('.row-head .questions { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; color: var(--sb-warning); cursor: pointer; }');
+    expect(page).toContain('.row-head .questions:hover { background: var(--sb-toolbar-hover); }');
     expect(page).toContain('.row.dim > :not(.row-head), .row.dim > .row-head > :not(.questions) { opacity: 0.6; }');
     for (const [scheme, { backgrounds }] of Object.entries(schemes)) {
-      const warning = (scheme === 'dark' ? dark : light).get('--vscode-editorWarning-foreground')!;
+      const warning = (scheme === 'dark' ? dark : light).get('--sb-warning')!;
 
-      const hover = (scheme === 'dark' ? dark : light).get('--vscode-toolbar-hoverBackground')!;
+      const hover = (scheme === 'dark' ? dark : light).get('--sb-toolbar-hover')!;
 
       for (const background of backgrounds) {
         expect(contrast(warning, background), `editorWarning on ${background} in ${scheme}`).toBeGreaterThanOrEqual(3);
@@ -224,7 +224,7 @@ describe('the theme copy', () => {
     expect(css).not.toMatch(/\.detail-head \{[^}]*min-height/);
     expect(css).not.toMatch(/\.detail-head \.tab \{/);
     expect(css).toMatch(/\.tab \{[^}]*height: 35px;[^}]*border-top: 1px solid transparent;/);
-    expect(css).toMatch(/\.tab\.selected \{[^}]*border-top-color: var\(--vscode-panelTitle-activeBorder\);/);
+    expect(css).toMatch(/\.tab\.selected \{[^}]*border-top-color: var\(--sb-tab-accent\);/);
     // The tabs are one group: only More and the maximize button sit apart, at the strip's end, with no border of their own, so the last tab's
     // right border is the one line before them whether or not they touch it; no tab is pushed there or borders its left.
     expect(css).toMatch(/\.tab-more \{[^}]*margin-left: auto;/);
@@ -236,7 +236,7 @@ describe('the theme copy', () => {
     expect(css).not.toMatch(/\.tab\.push|\.tab:is\(\[data-tab="console"\]|\.tab\.(?:changes-tab|diff-tab\.selected) \{[^}]*(?:border-left|margin-left)/);
     // The console's typing border is drawn inside its own box, dimmed, on all four sides, above xterm.js's layers.
     expect(css).toMatch(/\.console \{[^}]*position: relative;[^}]*isolation: isolate;/);
-    expect(css).toMatch(/\.console\.typing::after \{[^}]*inset: 0;[^}]*z-index: 50;[^}]*border: 1px solid color-mix\(in srgb, var\(--vscode-focusBorder\) 45%, transparent\);/);
+    expect(css).toMatch(/\.console\.typing::after \{[^}]*inset: 0;[^}]*z-index: 50;[^}]*border: 1px solid color-mix\(in srgb, var\(--sb-focus\) 45%, transparent\);/);
     expect(css).not.toMatch(/\.console\.typing \{[^}]*outline/);
   });
 
@@ -248,8 +248,8 @@ describe('the theme copy', () => {
     expect(css).toContain('--sb-message-bubble: color-mix(in srgb, light-dark(#005fb8, #0078d4) 15%, transparent);');
     expect(PAGE_ASSETS['theme.css']!.body).toMatch(/@media \(prefers-color-scheme: light\) \{[^@]*color-scheme: light;/);
     // 15% of the blue over the conversation's side bar colour, under the foreground.
-    expect(contrast(dark.get('--vscode-foreground')!, '#0078d426', dark.get('--vscode-sideBar-background')!)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(light.get('--vscode-foreground')!, '#005fb826', light.get('--vscode-sideBar-background')!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark.get('--sb-foreground')!, '#0078d426', dark.get('--sb-chrome')!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light.get('--sb-foreground')!, '#005fb826', light.get('--sb-chrome')!)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("makes content the scheme's deepest colour, the editor's, and the conversation and bars the side bar's, as VS Code's 2026 themes do", () => {
@@ -258,23 +258,21 @@ describe('the theme copy', () => {
     const light = /@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/.exec(css)?.[1] ?? '';
     const { dark: darkColours, light: lightColours } = blocks();
 
-    expect(dark).toContain('--sb-content: var(--vscode-editor-background); --sb-chrome: var(--vscode-sideBar-background);');
-    expect(light).toContain('--sb-content: var(--vscode-editor-background); --sb-chrome: var(--vscode-sideBar-background);');
     expect(dark).toContain('--sb-chat-background: var(--sb-chrome); --sb-bar-background: var(--sb-chrome);');
     expect(css).toContain('.detail { --sb-tab-surface: var(--sb-content); }');
     expect(css).toMatch(/#root\.wide > \.detail \{[^}]*background: var\(--sb-content\)/);
     expect(css).toMatch(/\.side \{[^}]*background: var\(--sb-content\)/);
     expect(css).toMatch(/\.main \{[^}]*background: var\(--sb-chat-background\)/);
     // 2026 Dark and 2026 Light.
-    expect([darkColours.get('--vscode-editor-background'), darkColours.get('--vscode-sideBar-background')]).toEqual(['#121314', '#191A1B']);
-    expect([lightColours.get('--vscode-editor-background'), lightColours.get('--vscode-sideBar-background')]).toEqual(['#FFFFFF', '#FAFAFD']);
+    expect([darkColours.get('--sb-content'), darkColours.get('--sb-chrome')]).toEqual(['#121314', '#191A1B']);
+    expect([lightColours.get('--sb-content'), lightColours.get('--sb-chrome')]).toEqual(['#FFFFFF', '#FAFAFD']);
   });
 
   it("gives light its 2026 Light surfaces: content white, the conversation and its bars grey, and a selected row of its own that shows and stays readable", () => {
     const css = PAGE_ASSETS['page.css']!.body;
     const light = /@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/.exec(css)?.[1] ?? '';
     const { light: colours } = blocks();
-    const white = colours.get('--vscode-editor-background')!;
+    const white = colours.get('--sb-content')!;
     const selected = /--sb-row-selected: (#[0-9A-Fa-f]{6});/.exec(light)?.[1] ?? '';
 
     expect(light).toContain('--sb-chat-background: var(--sb-chrome);');
@@ -282,7 +280,7 @@ describe('the theme copy', () => {
     expect(white).toBe('#FFFFFF');
     expect(contrast(selected, white)).toBeGreaterThan(1.2);
 
-    for (const text of ['--vscode-foreground', '--vscode-list-activeSelectionForeground']) {
+    for (const text of ['--sb-foreground', '--sb-selection-foreground']) {
       expect(contrast(colours.get(text)!, selected), text).toBeGreaterThanOrEqual(4.5);
     }
   });

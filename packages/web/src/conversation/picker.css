@@ -3,16 +3,15 @@
    with no border, holding the state icon, the title, the provider's mark and the chevron; hover lifts it a little more. In its menu a hovered
    row is grey and the selected conversation blue, the focus colour as a selected work item's row is in the page's list, in every theme. */
 :root {
-  --sb-picker-background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
-  --sb-picker-hover: color-mix(in srgb, var(--vscode-foreground) 11%, transparent);
-  --sb-picker-selected: color-mix(in srgb, var(--vscode-focusBorder) 32%, transparent);
+  --sb-picker-background: color-mix(in srgb, var(--sb-foreground) 6%, transparent);
+  --sb-picker-hover: color-mix(in srgb, var(--sb-foreground) 11%, transparent);
+  --sb-picker-selected: color-mix(in srgb, var(--sb-focus) 32%, transparent);
 }
 button.picker { background: var(--sb-picker-background); border-radius: 6px; }
 button.picker:hover, button.picker[aria-expanded="true"] { background: var(--sb-picker-hover); }
-body.vscode-high-contrast button.picker, body.vscode-high-contrast-light button.picker { background: transparent; outline: 1px solid var(--vscode-contrastBorder, transparent); outline-offset: -1px; }
-.conversation-menu .menu-row:hover, .conversation-menu .menu-row:focus { background: var(--vscode-list-hoverBackground, rgba(127, 127, 127, 0.15)); color: inherit; }
+.conversation-menu .menu-row:hover, .conversation-menu .menu-row:focus { background: var(--sb-hover, rgba(127, 127, 127, 0.15)); color: inherit; }
 /* The unread mark's 7 px dot (architecture.md § Unread): on a conversation the operator is not looking at and on the button while any has one,
    and on a tab or status while it is unread. In forced colours it takes the system's text colour, which the browser keeps there. */
-.unread-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--vscode-activityBarBadge-background); }
+.unread-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sb-badge); }
 @media (forced-colors: active) { .unread-dot { background: CanvasText; } }
-.conversation-row[aria-checked="true"], .conversation-row[aria-checked="true"]:hover, .conversation-row[aria-checked="true"]:focus { background: var(--sb-picker-selected); color: var(--vscode-list-activeSelectionForeground, inherit); }
+.conversation-row[aria-checked="true"], .conversation-row[aria-checked="true"]:hover, .conversation-row[aria-checked="true"]:focus { background: var(--sb-picker-selected); color: var(--sb-selection-foreground, inherit); }

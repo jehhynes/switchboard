@@ -22,8 +22,8 @@ const rule = (selector: string): string => {
 
 describe('GitHub-flavoured Markdown', () => {
   it('draws every link in Markdown in the link colour, visited or not, always underlined, with the focus ring on keyboard focus', () => {
-    expect(rule('.body a, .body a:visited')).toBe('.body a, .body a:visited { color: var(--vscode-textLink-foreground); text-decoration: underline; }');
-    expect(rule('.body a:focus-visible')).toContain('outline: 1px solid var(--vscode-focusBorder);');
+    expect(rule('.body a, .body a:visited')).toBe('.body a, .body a:visited { color: var(--sb-link); text-decoration: underline; }');
+    expect(rule('.body a:focus-visible')).toContain('outline: 1px solid var(--sb-focus);');
     expect(css).not.toMatch(/\.body a(?! code)[^{]*\{[^}]*(text-decoration: (none|underline dotted)|color: inherit)/);
     // Code in a link takes the link's colour.
     expect(rule('.body a code')).toContain('color: inherit;');
@@ -52,7 +52,7 @@ describe('GitHub-flavoured Markdown', () => {
       '.hist-now-body { padding-left: 16px; }',
       '.hist-now-body.md-doc > :first-child, .hist-state-body.md-doc > :first-child { margin-top: 0; }',
       '.hist-now-body.md-doc > :last-child, .hist-state-body.md-doc > :last-child { margin-bottom: 0; }',
-      '.hist-now.stale .hist-now-headline, .hist-now.stale .hist-now-body { color: var(--vscode-descriptionForeground); }',
+      '.hist-now.stale .hist-now-headline, .hist-now.stale .hist-now-body { color: var(--sb-muted); }',
       '  .hist-now-headline, .hist-now-body, .hist-now-foot { padding-left: 12px; }',
     ]);
   });

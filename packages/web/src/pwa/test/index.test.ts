@@ -8,8 +8,8 @@ import { PAGE_ASSETS } from '@switchboard/web';
 describe('the installable page', () => {
   const theme = PAGE_ASSETS['theme.css']!.body;
   // The bars' colour, the side bar's.
-  const bars = /--vscode-sideBar-background:\s*(#[0-9a-fA-F]{6})/.exec(theme)![1];
-  const lightBars = /@media \(prefers-color-scheme: light\)[^@]*--vscode-sideBar-background:\s*(#[0-9a-fA-F]{6})/.exec(theme)![1];
+  const bars = /--sb-chrome:\s*(#[0-9a-fA-F]{6})/.exec(theme)![1];
+  const lightBars = /@media \(prefers-color-scheme: light\)[^@]*--sb-chrome:\s*(#[0-9a-fA-F]{6})/.exec(theme)![1];
 
   /** A PNG's width and height from its header. */
   const size = (name: string): [number, number] => {
@@ -40,7 +40,7 @@ describe('the installable page', () => {
     const rule = /@media \(display-mode: standalone\) \{ body::before \{([^}]*)\} \}/.exec(css);
 
     expect(rule?.[1]).toContain('height: 1px');
-    expect(rule?.[1]).toContain('background: var(--vscode-titleBar-border, var(--vscode-widget-border))');
+    expect(rule?.[1]).toContain('background: var(--sb-raised-border)');
     expect(rule?.[1]).toContain('position: fixed');
     // Along the band's bottom edge: the top inset's band, 0 under an iPhone's opaque status bar.
     expect(rule?.[1]).toContain('inset: var(--sb-top) 0 auto 0');
@@ -91,7 +91,7 @@ describe('the installable page', () => {
     expect(css).toMatch(/(^|\n)\.header \{[^}]*background: var\(--sb-bar-background\);/);
     expect(css).not.toMatch(/(^|\n)\.header \{[^}]*position: relative/);
     expect(css).toMatch(/(^|\n)\.list-header \{[^}]*background: var\(--sb-bar-background\);/);
-    expect(css).toMatch(/(^|\n)\.settings-head \{[^}]*background: var\(--vscode-sideBar-background\);/);
+    expect(css).toMatch(/(^|\n)\.settings-head \{[^}]*background: var\(--sb-chrome\);/);
     expect(css).toMatch(/#safe-top \{[^}]*position: fixed; inset: 0 0 auto 0; z-index: var\(--sb-z-top-band\); height: var\(--sb-top\); background: var\(--sb-bar-background\);/);
     expect(css).toMatch(/#root \{[^}]*padding: var\(--sb-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
     expect(css).toMatch(/#root\.drawers:not\(\.listing\) > \.side \{[^}]*padding-top: var\(--sb-top\);/);
@@ -101,7 +101,7 @@ describe('the installable page', () => {
     expect(css).toMatch(/\.settings-backdrop \{[^}]*padding: max\(24px, var\(--sb-top\)\)/);
     expect(css).toMatch(/\.settings-backdrop \{ padding: var\(--sb-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
     // The bars are opaque in both schemes, so the band and the header they meet are one colour.
-    expect(css).toMatch(/^:root \{[^}]*--sb-chrome: var\(--vscode-sideBar-background\);[^}]*--sb-bar-background: var\(--sb-chrome\);/m);
+    expect(css).toMatch(/^:root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/m);
 
     const touch = css.slice(css.indexOf('@media (hover: none), (pointer: coarse) {\n  .composer-input'));
 

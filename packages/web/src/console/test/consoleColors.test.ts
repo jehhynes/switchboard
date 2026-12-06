@@ -63,7 +63,7 @@ describe("the console's light colours", () => {
   });
 
   it("reads xterm.js's theme from the page's terminal variables, leaving out those the page does not set", () => {
-    const values: Record<string, string> = { '--vscode-terminal-background': ' #F8F8F8 ', '--vscode-terminal-ansiRed': '#CD3131' };
+    const values: Record<string, string> = { '--sb-terminal-background': ' #F8F8F8 ', '--sb-terminal-red': '#CD3131' };
     const theme = terminalTheme({ getPropertyValue: (name: string) => values[name] ?? '' });
 
     expect(theme).toEqual({ background: '#F8F8F8', cursorAccent: '#F8F8F8', red: '#CD3131' });

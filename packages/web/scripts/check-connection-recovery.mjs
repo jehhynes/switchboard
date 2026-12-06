@@ -422,7 +422,7 @@ try {
       if (!(await until('document.querySelector("#list .row")', 8_000))) found.push('the list did not draw');
       if (!(await until('[...document.querySelectorAll("link[rel=stylesheet]")].every((link) => link.sheet !== null && link.sheet.cssRules.length > 0)', 6_000))) found.push('a stylesheet did not load: ' + (await evaluate('[...document.querySelectorAll("link[rel=stylesheet]")].filter((link) => link.sheet === null || link.sheet.cssRules.length === 0).map((link) => link.getAttribute("href")).join(", ")')));
       if (mode.failCss !== 0) found.push('theme.css was not requested');
-      if ((await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--vscode-sideBar-background")')).trim() === '') found.push("the theme's colours are missing");
+      if ((await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--sb-chrome")')).trim() === '') found.push("the theme's colours are missing");
       if (await evaluate('document.getElementById("incomplete") !== null')) found.push('the page said it was incomplete');
       setMode({ failCss: 0 });
       return found;
@@ -441,7 +441,7 @@ try {
       await evaluate('window.__marker = 1');
       await evaluate('document.querySelector("#incomplete button").click()');
       if (!(await until('window.__marker === undefined && document.querySelector("#list .row")', 8_000))) found.push('Reload page did not reload the page');
-      if ((await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--vscode-sideBar-background")')).trim() === '') found.push("the theme's colours are missing after the reload");
+      if ((await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--sb-chrome")')).trim() === '') found.push("the theme's colours are missing after the reload");
       if (await evaluate('document.getElementById("incomplete") !== null')) found.push('the notice stayed after the reload');
       await forget();
       return found;

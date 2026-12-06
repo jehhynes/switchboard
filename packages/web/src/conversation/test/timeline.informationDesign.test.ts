@@ -43,7 +43,7 @@ describe('the marks and buttons that compete', () => {
   it('draws group counts in a neutral chip instead of the unread colour', () => {
     const rule = /^\.group-count \{[^}]*\}/m.exec(css)![0];
 
-    expect(rule).toContain('background: color-mix(in srgb, var(--vscode-foreground) 20%, transparent); color: var(--vscode-foreground);');
+    expect(rule).toContain('background: color-mix(in srgb, var(--sb-foreground) 20%, transparent); color: var(--sb-foreground);');
     expect(rule).not.toContain('badge');
     expect(rule).not.toContain('focusBorder');
     expect(rule).not.toContain('activityBarBadge');
@@ -52,13 +52,13 @@ describe('the marks and buttons that compete', () => {
   it('draws the Blocked on you count in the warning colour', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
-    expect(rules.filter((rule) => rule.includes('editorWarning'))).toEqual(['.group[data-group="blocked"] .group-count { background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }']);
+    expect(rules.filter((rule) => rule.includes('--sb-warning'))).toEqual(['.group[data-group="blocked"] .group-count { background: var(--sb-warning); color: var(--sb-content); }']);
   });
 
   it('draws a nonzero Ready for review count in the accent badge', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
-    expect(rules.filter((rule) => rule.includes('badge'))).toEqual(['.group[data-group="review"] .group-count:not(.zero) { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }']);
+    expect(rules.filter((rule) => rule.includes('badge'))).toEqual(['.group[data-group="review"] .group-count:not(.zero) { background: var(--sb-badge); color: var(--sb-badge-foreground); }']);
   });
 
   it('keeps the unread reply dot as the muted bullet', () => {
@@ -69,8 +69,8 @@ describe('the marks and buttons that compete', () => {
   it('draws the session note button as secondary so the header control is the only primary button', () => {
     const rule = /^\.session-resume \{[^}]*\}/m.exec(css)![0];
 
-    expect(rule).toContain('background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);');
-    expect(css).toMatch(/^\.header > button\.row-main \{[^}]*background: var\(--vscode-button-background\)/m);
+    expect(rule).toContain('background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground);');
+    expect(css).toMatch(/^\.header > button\.row-main \{[^}]*background: var\(--sb-button\)/m);
   });
 });
 
@@ -116,7 +116,7 @@ describe('the conversation status row and question card', () => {
   });
 
   it('draws a question card\'s topic without a link and removes disabled buttons\' accent border', () => {
-    expect(rule(cardCss, '.qc-topic')).toMatch(/color: var\(--vscode-descriptionForeground\)/);
+    expect(rule(cardCss, '.qc-topic')).toMatch(/color: var\(--sb-muted\)/);
     expect(rule(cardCss, '.qc-topic')).not.toMatch(/textLink/);
     expect(rule(cardCss, '.qc-primary:disabled, .qc-secondary:disabled')).toMatch(/border-color: transparent/);
   });

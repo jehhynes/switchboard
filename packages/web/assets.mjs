@@ -20,7 +20,7 @@ export async function pageAssets(bundle, diffBuild) {
   const theme = read('src/theme.css', 'utf8');
   // The installed page's window and splash take the colour of the page's bars and header, the side bar's: 2026 Dark's, the default, and in
   // the pages' theme-color also 2026 Light's while the operating system is set to light. A manifest has no light variant.
-  const sideBar = (css) => /--vscode-sideBar-background:\s*(#[0-9a-fA-F]{6})/.exec(css)[1];
+  const sideBar = (css) => /--sb-chrome:\s*(#[0-9a-fA-F]{6})/.exec(css)[1];
   const lightStart = theme.indexOf('@media (prefers-color-scheme: light)');
   const themeColor = sideBar(theme.slice(0, lightStart));
   const themeColorLight = sideBar(theme.slice(lightStart));

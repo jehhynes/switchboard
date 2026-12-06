@@ -173,7 +173,7 @@ describe("an artifact view's head", () => {
   const css = PAGE_ASSETS['page.css']!.body;
 
   it('is one bar for every type: the tab surface, a fixed height, and Open in new window as a 14 px icon, a link drawn as the button is', () => {
-    expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--vscode-panel-border); background: var(--sb-tab-surface, transparent); }');
+    expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-surface, transparent); }');
     expect(css).toContain('.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: 22px; height: 22px; padding: 0; text-decoration: none; }');
     expect(css).toContain('.artifact-head .icon > .codicon { font-size: 14px; line-height: 1; }');
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  \.artifact-head \{ min-height: 52px; \}\n  \.artifact-head \.icon \{ width: 44px; height: 44px; \}\n\}/);
@@ -205,9 +205,9 @@ describe('the tab strip on a narrow screen', () => {
 
   it('keeps the strip background on a focused or pressed maximize button instead of the chosen tab\'s', () => {
     expect(css).toContain('.tab.panel-max, .tab.panel-max:hover, .tab.panel-max:focus, .tab.panel-max:active { background: var(--sb-tab-strip); }');
-    expect(css).toContain('@media (hover: hover) { .tab.panel-max:hover { background: var(--vscode-toolbar-hoverBackground); } }');
+    expect(css).toContain('@media (hover: hover) { .tab.panel-max:hover { background: var(--sb-toolbar-hover); } }');
     // The keyboard's focus shows as the outline every tab has.
-    expect(css).toContain('.tab:focus-visible { outline: 1px solid var(--vscode-focusBorder);');
+    expect(css).toContain('.tab:focus-visible { outline: 1px solid var(--sb-focus);');
   });
 
   it('lines up More menu ages in a column and has no kind column', () => {

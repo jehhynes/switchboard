@@ -140,7 +140,7 @@ describe('question cards in replies', () => {
     expect(page).not.toContain('.tab-label + .unread-dot');
     expect(page).not.toMatch(/\.tab(:has\([^)]*\))? > \.unread-dot/);
     expect(page).not.toContain('.status-new');
-    expect(picker).toMatch(/^\.unread-dot \{[^}]*width: 7px; height: 7px; border-radius: 50%; background: var\(--vscode-activityBarBadge-background\);/m);
+    expect(picker).toMatch(/^\.unread-dot \{[^}]*width: 7px; height: 7px; border-radius: 50%; background: var\(--sb-badge\);/m);
   });
 
   it('leaves a card answerable under a provisional message queued before the reply, and answered by one queued after it', () => {
@@ -1007,12 +1007,12 @@ describe("the list's CSS", () => {
     expect(selected).toHaveLength(1);
     expect(selected[0]).toContain('background: var(--sb-row-selected)');
     // The selection colours: the theme's in Dark Modern and #E4E6F1 in Light Modern.
-    expect(css).toMatch(/:root \{[^}]*--sb-row-selected: var\(--vscode-list-activeSelectionBackground\);/);
+    expect(css).toMatch(/:root \{[^}]*--sb-row-selected: var\(--sb-selection\);/);
     expect(css).toMatch(/@media \(prefers-color-scheme: light\) \{\s*:root \{[^}]*--sb-row-selected: #E4E6F1;/);
     expect(selected[0]).not.toMatch(/box-shadow|outline|border/);
-    expect(declarationsOf((selector) => selector === 'button:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--vscode-focusBorder)')]);
+    expect(declarationsOf((selector) => selector === 'button:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--sb-focus)')]);
     // A keyboard-focused row, selected or not, shows the theme's focus ring and never the selection colour, which marks only the open work item.
-    expect(declarationsOf((selector) => selector === '.row:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--vscode-focusBorder)')]);
+    expect(declarationsOf((selector) => selector === '.row:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--sb-focus)')]);
     expect(declarationsOf((selector) => /^\.row:(focus|hover)/.test(selector)).join(' ')).not.toContain('--sb-row-selected');
     // The selected row keeps the row's text colours: no foreground and no faded muted texts.
     expect(selected[0]).not.toMatch(/(^|[ ;])color:/);
@@ -1049,8 +1049,8 @@ describe("the list's CSS", () => {
     // Marks in the foreground at 14 px, Failed in the error colour; the muted texts in the theme's description colour, in both schemes.
     expect(one('.row-details .mark')).toContain('font-size: 14px');
     expect(one('.row-details .mark')).not.toMatch(/(^|[ ;])color:/);
-    expect(one('.row-details .mark.failed')).toContain('color: var(--vscode-testing-iconFailed)');
-    expect(css).toMatch(/^:root \{[^}]*--sb-row-muted: var\(--vscode-descriptionForeground\);/m);
+    expect(one('.row-details .mark.failed')).toContain('color: var(--sb-failed)');
+    expect(css).toMatch(/^:root \{[^}]*--sb-row-muted: var\(--sb-muted\);/m);
     expect(css).not.toMatch(/@media \(prefers-color-scheme: light\) \{\s*:root \{[^}]*--sb-row-muted/);
     expect(one('.row-time')).toContain('color: var(--sb-row-muted)');
   });
@@ -1125,7 +1125,7 @@ describe("the list's CSS", () => {
     expect(head).toContain('min-height: var(--group-head-height)');
     // Mixed with the list's background, never with transparent, so rows do not show through.
     for (const rule of [head, declarationsOf((selector) => selector === '.group-head:hover').join(' ')]) {
-      expect(rule).toMatch(/background: color-mix\(in srgb, var\(--vscode-focusBorder\) \d+%, var\(--sb-content\)\)/);
+      expect(rule).toMatch(/background: color-mix\(in srgb, var\(--sb-focus\) \d+%, var\(--sb-content\)\)/);
     }
     // A margin outside the section would unpin the header 8 px before the next one arrives.
     expect(declarationsOf((selector) => selector === '.group')).toEqual([]);
@@ -1197,7 +1197,7 @@ describe("the list's CSS", () => {
   });
 
   it('ends the maximized column above the composer while the mic is on, at the composer\'s measured height', () => {
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.dictating > .detail')).toEqual(['bottom: var(--sb-composer-height, 0px); border-bottom: 1px solid var(--vscode-panel-border);']);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.dictating > .detail')).toEqual(['bottom: var(--sb-composer-height, 0px); border-bottom: 1px solid var(--sb-border);']);
     // The column's own rule still runs it to the page's bottom while the mic is off.
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > .detail').join(' ')).toMatch(/inset: var\(--sb-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
   });
