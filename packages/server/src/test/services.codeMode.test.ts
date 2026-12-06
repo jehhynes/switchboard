@@ -919,6 +919,32 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     services.stop();
   });
 
+  it("ignores the failure of a stop past its deadline that comes after a later operation of the session started, such as a later launch's program in the holder", async () => {
+    const answered = deferred();
+    const codeMode = fakeRunner();
+    const { services, activity, store, logs } = setup(config(), () => T0, { codeMode }, undefined, {}, { deadlines: { stop: 5 } });
+
+    services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+    await activity.settled();
+    codeMode.stop = async () => {
+      await answered.promise;
+      return { error: 'The terminal holder runs session s1 under another launch than launch-1, so it was not stopped.' };
+    };
+    expect(services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    await activity.settled();
+    await services.lanes.run('s1', 'resume', async () => undefined, () => undefined);
+
+    const session = store.sessions.session('s1');
+    const workItem = store.work.workItem(1);
+
+    answered.resolve();
+    await vi.waitFor(() => expect(logs).toContain('stop of session s1 finished after a later operation started; its result was ignored'));
+    await activity.settled();
+    expect(store.sessions.session('s1')).toEqual(session);
+    expect(store.work.workItem(1)).toEqual(workItem);
+    services.stop();
+  });
+
   it('ends a Codex app-server thread that finishes starting after Delete removed its work item', async () => {
     const begun = deferred();
     const finish = deferred();

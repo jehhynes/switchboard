@@ -843,6 +843,23 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(await runner().stop({ sessionId: 'sb-1', shortId: null }, 'operator')).toBeNull();
   });
 
+  it('fails a stop while the holder runs the session under another launch than the stop names, and stops it once that program has exited', async () => {
+    const target = { sessionId: 'sb-1', shortId: null, launchId: 'launch-1' };
+
+    holder.entries = [{ ...entry('sb-1'), owner: { session: 'sb-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent', launch: 'launch-2' } }];
+    // The holder's answer to a kill under a launch its program was not spawned for.
+    holder.failKill = 'No session sb-1 is held under launch launch-1.';
+    expect(await runner().stop(target, 'operator')).toEqual({ error: 'The terminal holder runs session sb-1 under another launch than launch-1, so it was not stopped.' });
+    // Once the other launch's program has exited, nothing of the session runs.
+    holder.entries[0]!.exitedAt = 5;
+    expect(await runner().stop(target, 'operator')).toBeNull();
+    // A list that fails leaves it unknown whether the program runs.
+    holder.list = () => Promise.reject(new Error(UNANSWERED));
+    expect(await runner().stop(target, 'operator')).toEqual({ error: UNANSWERED });
+    expect(holder.killLaunches).toEqual(['launch-1', 'launch-1', 'launch-1']);
+    expect(holder.killed).toEqual([]);
+  });
+
 
   it('starts a promptless session that ended before its first message again under its session ID, since it has no transcript to resume (mechanics M87)', async () => {
     const fresh = { contract: 'Report with …', name: 'switchboard · ad-hoc · adhoc 3' };

@@ -699,8 +699,9 @@ export class CodeModeRunner implements SessionRunner {
 
   /**
    * Ends the session's process tree in the holder; a session the holder does not hold has ended already. With `launchId`, the holder ends it only
-   * while it runs under that launch, so a late stop never ends a later launch's process. With `lastTree`, ends instead each process of that tree
-   * that still runs.
+   * while it runs under that launch, so a late stop never ends a later launch's process. A program the holder runs under another launch fails the
+   * stop, since the session must not settle as stopped while it runs; the server ignores the result of a stop that no longer holds the session's
+   * lane. With `lastTree`, ends instead each process of that tree that still runs.
    */
   async stop(target: SessionTarget, _reason?: StopReason): Promise<{ error: string } | null> {
     if (target.lastTree !== undefined) {
@@ -724,7 +725,22 @@ export class CodeModeRunner implements SessionRunner {
     } catch (error) {
       const message = (error as Error).message;
 
-      return message === `No session ${target.sessionId} is held.` || message === `No session ${target.sessionId} is held under launch ${target.launchId}.` ? null : { error: message };
+      if (message === `No session ${target.sessionId} is held under launch ${target.launchId}.`) {
+        return this.otherLaunch(found.holder, target);
+      }
+
+      return message === `No session ${target.sessionId} is held.` ? null : { error: message };
+    }
+  }
+
+  /** Fails a stop while the holder runs the session's program under another launch than the stop's; nothing runs once it has exited. */
+  private async otherLaunch(holder: HolderAccess, target: SessionTarget): Promise<{ error: string } | null> {
+    try {
+      const runs = (await holder.list()).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
+
+      return runs ? { error: `The terminal holder runs session ${target.sessionId} under another launch than ${target.launchId}, so it was not stopped.` } : null;
+    } catch (error) {
+      return { error: (error as Error).message };
     }
   }
 
