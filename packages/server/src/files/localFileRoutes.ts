@@ -4,7 +4,13 @@ import { createHash } from 'node:crypto';
 import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
 import { handleFileRoute, handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
-import { LOCAL_FILES_PAIRED_ONLY, rawMime } from './localFiles.js';
+import { ticketRoot } from '@switchboard/core';
+import type { Session, Settings, Store } from '@switchboard/core';
+import type { PageScopes } from '../access/pageScopes.js';
+import { listedRow } from '../read-model/readModel.js';
+import type { ReadModel } from '../read-model/readModel.js';
+import { pageReportOf } from '../work-item-actions/pageOpens.js';
+import { LOCAL_FILES_PAIRED_ONLY, localRoots, mainCheckout, openPageFile, rawMime } from './localFiles.js';
 import type { LocalOpened } from './localFiles.js';
 
 /**
@@ -12,6 +18,47 @@ import type { LocalOpened } from './localFiles.js';
  * scratchpads, or for a paired device (`paired`) only a file inside its current session's working folder and checkouts; null for any other.
  */
 export type OpenLocal = (key: string, target: string, paired: boolean) => Promise<LocalOpened | null>;
+
+export interface PageLocalFilesDeps {
+  scopes: Pick<PageScopes, 'isPage' | 'scope'>;
+  store: { work: Pick<Store['work'], 'workItem' | 'ticket' | 'worktreeFor' | 'reposBySource'>; sessions: Pick<Store['sessions'], 'sessionsFor'> };
+  settings(): Settings;
+  /** The list as it stands, whose row names an awaiting-approval report's draft. */
+  model(): Pick<ReadModel, 'groups'>;
+  /** The folders a session's provider keeps its files in, such as its scratchpad. */
+  providerRoots(session: Session): Promise<readonly string[]>;
+  /** The Switchboard folder, which no link reaches. */
+  switchboardFolder: string;
+  /** The artifact the page key's work item has at a real path, which opens as that artifact's tab; null for none. */
+  artifactAt(key: string, real: string): string | null;
+}
+
+/**
+ * Opens what a link in the page's selected conversation names, inside the conversation's folders: its own, each of its work item's sessions'
+ * working folder and scratchpad, and its ticket's worktree and repository root (architecture.md § Web page); for a paired device, only the current
+ * session's working folder and those checkouts (architecture.md § Remote access). Open report's draft, which may lie outside them, opens as that one
+ * file, and a file that is one of the work item's artifacts as that artifact.
+ */
+export function pageLocalFiles({ scopes, store, settings, model, providerRoots, switchboardFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {
+  return async (key, target, paired) => {
+    const scope = scopes.isPage(key) ? scopes.scope(key) : null;
+
+    if (scope === null || scope.workItemId === null) {
+      return null;
+    }
+
+    const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
+    const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
+    const root = ticket === null ? null : ticketRoot(settings(), ticket, store.work.reposBySource());
+    const worktree = ticketId === undefined ? null : (store.work.worktreeFor(ticketId)?.path ?? null);
+    // A reported worktree may belong to another repository than the ticket's root names, so its own main checkout counts too.
+    const checkouts = [worktree, worktree === null ? null : await mainCheckout(worktree), root !== null && 'root' in root ? root.root : null];
+    const row = listedRow(model(), { workItemId: scope.workItemId });
+    const report = row === null ? null : pageReportOf(row);
+
+    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, providerRoots), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => artifactAt(key, real));
+  };
+}
 
 /** Why a target is not read: on a paired device, what it may read; on this computer, that it is outside the conversation's folders. */
 const notFound = (remote: boolean) => ({ status: 404 as const, body: { error: remote ? LOCAL_FILES_PAIRED_ONLY : 'No such file in this conversation’s folders.' } });

@@ -85,6 +85,11 @@ export class SnapshotBuilder {
     return built;
   }
 
+  /** The latest build for a reader; on the main thread, built again when a change came since, so the reader sees it at once. */
+  views(): Built {
+    return this.inThread && this.dirty ? this.buildNow() : (this.#latest ?? this.buildNow());
+  }
+
   /**
    * The latest build when it reflects every change, else a build now on the main thread, for a check that must see the state as it is now: a
    * worker build lands only after it runs, so a state shorter than a build, such as a resume, would never reach the check otherwise.

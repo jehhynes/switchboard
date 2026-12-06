@@ -8,7 +8,8 @@ import type { Issue, SessionRunner } from '@switchboard/core';
 import { GithubCodeHost } from '@switchboard/github';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
-import { createServerApp, noneInstalled } from '../app.js';
+import { createServerApp } from '../root.js';
+import { noneInstalled } from '../new-session/providerList.js';
 import { parseAction as parseOperatorAction } from '../work-item-actions/operatorEvents.js';
 import { parseReport } from '../routes/controlRoutes.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -20,7 +21,7 @@ import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_PROVIDERS } from './providers.js';
-import type { RuntimeDeps } from '../runtime.js';
+import type { ServiceParts } from '../root.js';
 import { routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
@@ -38,7 +39,7 @@ beforeEach(() => {
   systemAlerts.length = 0;
 });
 
-// Exercises the parser's existing runtime refusals with deliberately malformed inputs.
+// Exercises the parser's existing services refusals with deliberately malformed inputs.
 function parseAction(body: unknown) {
   // @ts-expect-error Production callers supply typed operator events.
   return parseOperatorAction(body);
@@ -197,12 +198,12 @@ describe('session provider metadata', () => {
     const app = await createServerApp({ contributions: { providers, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    expect(app.runtime.providers.all().map(([id, { label }]) => [id, label])).toEqual([['codex', 'Codex here'], ['claude', 'Claude here']]);
+    expect(app.services.providers.all().map(([id, { label }]) => [id, label])).toEqual([['codex', 'Codex here'], ['claude', 'Claude here']]);
     expect(await routeOf(app, PROVIDER_LIST.path)({})).toMatchObject({ body: { defaultProvider: 'codex', providers: [{ id: 'claude', label: 'Claude here' }] } });
     // A root may register one provider, which leaves the other's settings out.
     const alone = await createServerApp({ contributions: { providers: [['claude', claudeDeclaration!]], linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: join(temp.home, 'alone'), log: () => {}, deps: { exec: noCli } });
     closers.push(() => alone.close());
-    expect(alone.runtime.providers.all().map(([id]) => id)).toEqual(['claude']);
+    expect(alone.services.providers.all().map(([id]) => id)).toEqual(['claude']);
   });
 
   it("offers Claude the triage model and its task playbooks' models, but not a triage playbook's or another provider's playbook's", async () => {
@@ -309,12 +310,12 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'startup' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.', code: 'invalid-input' } });
     expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
     expect(app.busy()).toBe(false);
-    expect((app.runtime.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
+    expect((app.services.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
 
     // A report the server cannot read is still recorded refused for the session it names (PRD R59).
-    const store = app.runtime['deps'].store;
+    const store = app.store;
 
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
     store.sessions.insertSession({
       id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
       question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', providerRecord: heldRecord(true), launchId: 'l',
@@ -506,8 +507,8 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
     await toggleSource(app, { name: 'github', enabled: true });
     runningSession(app, 'D:/repo');
-    const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
-    app.runtime['deps'].store.work.updateWorkItem(1, { playbook: 'dev:fix' });
+    const sessionId = app.services.snapshot().workItems[0]!.sessions[0]!.id;
+    app.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
     for (const body of [{}, { sessionId, url: 'file:///x' }, { sessionId, url, releaseKey: '' }, { sessionId, url, releaseKey: 1 }]) {
       expect((await routeOf(app, '/claim')(body)).status).toBe(400);
     }
@@ -522,10 +523,10 @@ describe('createServerApp', () => {
 
     writeSettings({ sessions: { installHooks: false }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } });
 
-    await until(() => ((app.runtime.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
+    await until(() => ((app.services.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
 
     writeSettings('{ broken');
-    await until(() => ((app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings?.startsWith('settings.json is not valid JSON') ? true : null));
+    await until(() => ((app.services.snapshot() as { errors: { settings: string | null } }).errors.settings?.startsWith('settings.json is not valid JSON') ? true : null));
   });
 
   it("polls the sources that are on at the page's Refresh sources, and refuses when none is", async () => {
@@ -557,7 +558,7 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
 
     runningSession(app, 'D:/repo');
-    const sessionId = app.runtime.snapshot().workItems[0]!.sessions[0]!.id;
+    const sessionId = app.services.snapshot().workItems[0]!.sessions[0]!.id;
     expect(await routeOf(app, '/report')({ sessionId, kind: 'link', label: 'PR', target: 'https://github.com/acme/app/pull/12' })).toMatchObject({ status: 200 });
 
     expect(await toggleSource(app, { name: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -571,7 +572,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' }, adhoc: { repoRoot: 'D:/scratch' } } });
     const text = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
-    const states = () => (app.runtime.snapshot() as { sourceStates: unknown }).sourceStates;
+    const states = () => (app.services.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
     expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
@@ -590,7 +591,7 @@ describe('createServerApp', () => {
     // The state is kept in the store, so a new server starts the source again.
     const again = await start();
 
-    expect((again.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
+    expect((again.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
   });
 
   it("tells an open page's Settings to read again after a toggle, and not after a refused one", async () => {
@@ -661,15 +662,15 @@ describe('createServerApp', () => {
     // So are Claude's and Codex's settings.
     const providers = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/src/settings/test/fixtures/providerSettings.json'), 'utf8')) as Record<string, { fields: Array<Record<string, unknown>> }>;
     expect(read.providerSettings).toEqual(providers);
-    expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
+    expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
     const frames: string[] = [];
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
     const hello = frames.find((frame) => frame.includes('event: hello\n'))!;
     expect(JSON.parse(hello.slice(hello.indexOf('data: ') + 6)).header.sources[0].icon).toEqual({ viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' });
 
     expect(await toggleSource(app, { name: 'forum', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    await until(() => ((app.runtime.snapshot() as { pool: { ticket: { title: string } }[] }).pool.find((entry) => entry.ticket.title === 'Topic 7') ?? null));
-    expect((app.runtime.snapshot() as { pool: { ticket: { source: string; pool: boolean } }[] }).pool[0]!.ticket).toMatchObject({ source: 'forum', pool: true });
+    await until(() => ((app.services.snapshot() as { pool: { ticket: { title: string } }[] }).pool.find((entry) => entry.ticket.title === 'Topic 7') ?? null));
+    expect((app.services.snapshot() as { pool: { ticket: { source: string; pool: boolean } }[] }).pool[0]!.ticket).toMatchObject({ source: 'forum', pool: true });
 
     const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
 
@@ -702,7 +703,7 @@ describe('createServerApp', () => {
     const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
     const claimed = { ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/1' } } };
 
-    expect(app.runtime.snapshot()).toMatchObject({ repoRoots: ['D:/git/app'], repoKeys: { defaultRepositories: { board: 'acme/app' } } });
+    expect(app.services.snapshot()).toMatchObject({ repoRoots: ['D:/git/app'], repoKeys: { defaultRepositories: { board: 'acme/app' } } });
     expect(await check({ ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/2' } } })).toEqual([]);
     expect(await check(claimed)).toEqual(['sources.second.board: sources.board already reads board acme/1.']);
     expect(await check({ ...value, sources: { board: { ...value.sources.board, short: { 'acme/tools': 'board' } } } })).toEqual(['sources.board.short.acme/tools: board names a source.']);
@@ -731,7 +732,7 @@ describe('createServerApp', () => {
     const app = await start();
 
     expect(await toggleSource(app, { name: 'forum', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    const entry = await until(() => (app.runtime.snapshot() as { pool: { ticket: { title: string } }[] }).pool[0] ?? null);
+    const entry = await until(() => (app.services.snapshot() as { pool: { ticket: { title: string } }[] }).pool[0] ?? null);
 
     expect(JSON.parse(entry.ticket.title)).toEqual([
       { label: 'Issue #3', target: 'https://github.com/acme/app/issues/3', mentioned: true },

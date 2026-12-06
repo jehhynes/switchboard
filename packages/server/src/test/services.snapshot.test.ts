@@ -17,50 +17,50 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { Runtime, WAKE_MS } from '../runtime.js';
+import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import { triageText } from '../triage/triageRunner.js';
-import type { RuntimeDeps } from '../runtime.js';
+import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, FakeSource, issue, deferred, setup } from './runtimeFixtures.js';
+import { T0, home, playbook, PLAYBOOKS, config, ok, FakeSource, issue, deferred, setup } from './servicesFixtures.js';
 
-describe('Runtime', () => {
+describe('Services', () => {
   it('builds the panel snapshot', async () => {
-    const { source, runtime, activity } = setup();
+    const { source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
-    const snapshot = runtime.snapshot();
+    const snapshot = services.snapshot();
 
     expect(snapshot.workItems).toHaveLength(1);
     expect(snapshot.workItems[0]).toMatchObject({ id: 1, status: 'running', ticket: { sourceKey: '8' }, triage: { playbook: 'dev:develop' }, sessions: [{ id: 's1' }] });
     expect(snapshot.playbooks).toEqual([{ name: 'dev:develop', description: 'Build it' }]);
     expect(snapshot.repoRoots).toEqual(['D:/git/widgets']);
-    expect(runtime.reports.reportCommand()).toBe(`node "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
+    expect(services.reports.reportCommand()).toBe(`node "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
   });
 
   it('triages the pool, lists it oldest first, and starts the triaged playbook on a pick with fake runners', async () => {
-    const { store, holder, source, runtime, activity } = setup(config());
+    const { store, holder, source, services, activity } = setup(config());
     source.result = { tickets: [{ ...issue('9'), assigned: false, pool: true, sortAt: 20, enteredAt: null }, { ...issue('8'), assigned: false, pool: true, sortAt: 10, enteredAt: null }] };
     source.context = async (ticket) => ({ context: `Issue ${ticket.sourceKey} text`, links: ticket.sourceKey === '9' ? [{ label: 'Issue #90', target: 'https://github.com/o/r/issues/90' }] : [] });
 
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
-    const pool = runtime.snapshot().pool;
+    const pool = services.snapshot().pool;
     expect(pool.map((entry) => [entry.ticket.sourceKey, entry.triage?.playbook])).toEqual([['8', 'dev:develop'], ['9', 'dev:develop']]);
     // A pool ticket shows the links its triage found before any session runs (PRD R61).
     expect(pool.map((entry) => entry.links.map((link) => link.target))).toEqual([[], ['https://github.com/o/r/issues/90']]);
-    expect(runtime.snapshot().workItems).toEqual([]);
+    expect(services.snapshot().workItems).toEqual([]);
 
-    expect(runtime.flow.send({ type: 'pick', ticketId: pool[0]!.ticket.id }).refused).toBeNull();
+    expect(services.flow.send({ type: 'pick', ticketId: pool[0]!.ticket.id }).refused).toBeNull();
     await activity.settled();
 
     // The held Claude gets the contract first in its appended system prompt, then the panel's sections, and the prompt as its last argument.
@@ -71,32 +71,32 @@ describe('Runtime', () => {
     expect(args.at(-1)).toBe('Build 8.');
     expect(store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'running' });
     // After a compaction, the hook gets the contract the session started with, then the conversation rules (mechanics M30).
-    expect(runtime.reports.contract(store.sessions.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
-    expect(runtime.reports.contract('not-a-switchboard-session')).toBeNull();
-    expect(runtime.snapshot().pool.map((entry) => entry.ticket.sourceKey)).toEqual(['9']);
-    expect(runtime.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
+    expect(services.reports.contract(store.sessions.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
+    expect(services.reports.contract('not-a-switchboard-session')).toBeNull();
+    expect(services.snapshot().pool.map((entry) => entry.ticket.sourceKey)).toEqual(['9']);
+    expect(services.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
   });
 
   it('runs a schedule now in its repo root, accepts its done report without a source read, and counts no earlier run as a return (PRD R82)', async () => {
     const cfg = config();
     cfg.settings.schedules = { cleanup: { playbook: 'ops:cleanup', repoRoot: 'D:/git/widgets', every: null, day: null, at: null } };
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', reports: ['done'], template: '/cleanup-worktrees' })]);
-    const { store, holder, source, runtime, activity } = setup(cfg);
+    const { store, holder, source, services, activity } = setup(cfg);
 
-    expect(runtime.snapshot().schedules).toEqual([{ name: 'cleanup', playbook: 'ops:cleanup' }]);
+    expect(services.snapshot().schedules).toEqual([{ name: 'cleanup', playbook: 'ops:cleanup' }]);
 
     for (const run of [1, 2]) {
-      expect(runtime.flow.send({ type: 'run-schedule', name: 'cleanup' }).refused).toBeNull();
+      expect(services.flow.send({ type: 'run-schedule', name: 'cleanup' }).refused).toBeNull();
       await activity.settled();
 
       const sessionId = `s${run}`;
       const reads = source.polls;
 
       expect(store.sessions.session(sessionId)).toMatchObject({ cwd: 'D:/git/widgets', state: 'running' });
-      expect(await runtime.reports.report({ sessionId, kind: 'done' })).toEqual({ refused: null });
+      expect(await services.reports.report({ sessionId, kind: 'done' })).toEqual({ refused: null });
       expect(source.polls).toBe(reads);
-      expect(runtime.snapshot().workItems.find((item) => item.sessions[0]?.id === sessionId)).toMatchObject({ status: 'done', returned: 0, ticket: { source: 'schedule', sourceKey: 'cleanup' } });
-      runtime.flow.send({ type: 'roster', sessions: [], checked: [sessionId] });
+      expect(services.snapshot().workItems.find((item) => item.sessions[0]?.id === sessionId)).toMatchObject({ status: 'done', returned: 0, ticket: { source: 'schedule', sourceKey: 'cleanup' } });
+      services.flow.send({ type: 'roster', sessions: [], checked: [sessionId] });
     }
 
     expect(holder.spawns.map((spawn) => spawn.session)).toEqual(['s1', 's2']);
@@ -105,7 +105,7 @@ describe('Runtime', () => {
   it('lists the pool oldest first with each rating, counts the started done work items of a returned ticket with the same playbook or one it is a return of, and hides a disabled source (PRD R50, R51)', async () => {
     const cfg = config();
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('triage:github', { description: 'Triage', kind: 'triage', rates: true, template: 'Classify and rate.' })]);
-    const { store, cli, source, runtime, activity } = setup(cfg);
+    const { store, cli, source, services, activity } = setup(cfg);
     const rated = (immediacy: string, severity: string) => ok(JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop', immediacy, severity } }));
     cli.classifyByContext.set(triageText('Issue 2 text', T0), rated('NON-BLOCKING', 'LOW'));
     cli.classifyByContext.set(triageText('Issue 3 text', T0), rated('BLOCKING', 'HIGH'));
@@ -113,11 +113,11 @@ describe('Runtime', () => {
     const pooled = (key: string, sortAt: number) => ({ ...issue(key), assigned: false, pool: true, sortAt, enteredAt: null });
     source.result = { tickets: [pooled('1', 10), pooled('2', 20), pooled('3', 30), pooled('4', 25), pooled('5', 5)] };
 
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
     // The panel orders by importance; the snapshot keeps the source's sort time.
-    expect(runtime.snapshot().pool.map((entry) => [entry.ticket.sourceKey, entry.triage?.immediacy ?? null, entry.triage?.severity ?? null])).toEqual([
+    expect(services.snapshot().pool.map((entry) => [entry.ticket.sourceKey, entry.triage?.immediacy ?? null, entry.triage?.severity ?? null])).toEqual([
       ['5', null, null],
       ['1', null, null],
       ['2', 'NON-BLOCKING', 'LOW'],
@@ -137,64 +137,64 @@ describe('Runtime', () => {
     store.sessions.insertSession({ ...session, id: 'refused', workItemId: refused.id, shortId: null, reports: [], retiredIds: [] });
     store.sessions.insertSession({ ...session, id: 'review', workItemId: review.id, shortId: 'def456', reports: [], retiredIds: [] });
 
-    expect(runtime.snapshot().pool.map((entry) => [entry.ticket.sourceKey, entry.returned])).toEqual([['5', 0], ['1', 1], ['2', 0], ['4', 0], ['3', 0]]);
+    expect(services.snapshot().pool.map((entry) => [entry.ticket.sourceKey, entry.returned])).toEqual([['5', 0], ['1', 1], ['2', 0], ['4', 0], ['3', 0]]);
 
     // With dev:develop a return of dev:review, the started dev:review work item counts as well.
     const returning = config();
     returning.playbooks = new Map([...cfg.playbooks, playbook('dev:develop', { description: 'Build it', returnOf: ['dev:review'], template: 'Build.' })]);
-    runtime.reload(returning);
+    services.config.apply(returning);
 
-    expect(runtime.snapshot().pool.find((entry) => entry.ticket.sourceKey === '1')?.returned).toBe(2);
+    expect(services.snapshot().pool.find((entry) => entry.ticket.sourceKey === '1')?.returned).toBe(2);
 
     // A disabled source's pool is not read, so it is hidden; the filter lists it as off.
     const off = config();
     off.settings.sources['github']!.namespace = 'dev';
-    runtime.reload(off);
+    services.config.apply(off);
 
-    expect(runtime.sources.setEnabled('github', false)).toBeNull();
+    expect(services.sources.setEnabled('github', false)).toBeNull();
     expect(store.enabledSources()).toEqual(new Set());
-    expect(runtime.snapshot().pool).toEqual([]);
-    expect(runtime.snapshot().sourceStates).toEqual([{ name: 'github', kind: 'github', label: 'github', enabled: false }]);
-    expect(runtime.snapshot().namespaces).toEqual({ github: 'dev' });
-    expect(runtime.sources.setEnabled('zoho', true)).toBe('settings.json has no source named zoho.');
-    expect(runtime.sources.setEnabled('adhoc', true)).toBe('settings.json has no source named adhoc.');
+    expect(services.snapshot().pool).toEqual([]);
+    expect(services.snapshot().sourceStates).toEqual([{ name: 'github', kind: 'github', label: 'github', enabled: false }]);
+    expect(services.snapshot().namespaces).toEqual({ github: 'dev' });
+    expect(services.sources.setEnabled('zoho', true)).toBe('settings.json has no source named zoho.');
+    expect(services.sources.setEnabled('adhoc', true)).toBe('settings.json has no source named adhoc.');
     expect(store.enabledSources()).toEqual(new Set());
   });
 
   it('gives each work item its current playbook\'s approvalSends (PRD R27)', async () => {
-    const { store, source, runtime, activity } = setup();
+    const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
-    expect(runtime.snapshot().workItems.map((item) => [item.playbook, item.approvalSends])).toEqual([['dev:develop', false]]);
+    expect(services.snapshot().workItems.map((item) => [item.playbook, item.approvalSends])).toEqual([['dev:develop', false]]);
 
     const sends = config();
     sends.playbooks = new Map([...PLAYBOOKS, playbook('dev:develop', { description: 'Build it', reports: ['approval'], approvalSends: true, template: 'Build.' })]);
-    runtime.reload(sends);
-    expect(runtime.snapshot().workItems.map((item) => item.approvalSends)).toEqual([true]);
+    services.config.apply(sends);
+    expect(services.snapshot().workItems.map((item) => item.approvalSends)).toEqual([true]);
 
     // A work item with no playbook, or one whose playbook is gone, has no approval that sends.
     store.work.updateWorkItem(1, { playbook: 'dev:gone' });
-    expect(runtime.snapshot().workItems.map((item) => item.approvalSends)).toEqual([false]);
+    expect(services.snapshot().workItems.map((item) => item.approvalSends)).toEqual([false]);
   });
 
   it('lists the queue waits of a queued work item only (PRD R34)', async () => {
-    const { store, source, runtime, activity } = setup();
+    const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
     // The task started, so its live session keeps the work item from starting again once it is queued.
-    expect(runtime.snapshot().workItems.map((item) => [item.status, item.waits])).toEqual([['running', []]]);
+    expect(services.snapshot().workItems.map((item) => [item.status, item.waits])).toEqual([['running', []]]);
 
     store.work.updateWorkItem(1, { status: 'queued', queuedAt: T0 });
-    expect(runtime.snapshot().workItems[0]!.waits).toMatchObject([{ kind: 'session', sessionId: 's1', ownItem: true, playbook: null }]);
+    expect(services.snapshot().workItems[0]!.waits).toMatchObject([{ kind: 'session', sessionId: 's1', ownItem: true, playbook: null }]);
   });
 
   it("refuses a link report its ticket's source refuses, and logs the refusal in History (PRD R52)", async () => {
-    const { store, source, runtime, activity } = setup();
+    const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
     const checked: [string, string][] = [];
     source.checkLink = async (ticket, target) => {
@@ -202,27 +202,27 @@ describe('Runtime', () => {
       return { refused: target.endsWith('/13') ? 'Pull request #13 does not close #8.' : null };
     };
 
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: 'Pull request #13 does not close #8.' });
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: 'Pull request #13 does not close #8.' });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
     expect(checked).toEqual([['8', 'https://github.com/o/r/pull/13'], ['8', 'https://github.com/o/r/pull/12']]);
     expect(store.work.linksFor(1).map((link) => link.target)).toEqual(['https://github.com/o/r/pull/12']);
     expect(store.ticketHistory(1)!.events.find((event) => event.refused !== null && event.type === 'report')).toMatchObject({ sessionId: 's1', fact: { type: 'report', report: { kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' } }, refused: 'Pull request #13 does not close #8.' });
   });
 
   it('accepts a link report unchecked when the check fails, throws or outlasts REPORT_CHECK_MS', async () => {
-    const { store, source, runtime, activity, logs, late } = setup();
+    const { store, source, services, activity, logs, late } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
     source.checkLink = async () => ({ error: 'GitHub is down.' });
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
     source.checkLink = async () => {
       throw new Error('boom');
     };
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: null });
     source.checkLink = () => new Promise(() => {});
-    const report = runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #14', target: 'https://github.com/o/r/pull/14' });
+    const report = services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #14', target: 'https://github.com/o/r/pull/14' });
     late.resolve();
 
     expect(await report).toEqual({ refused: null });
@@ -237,27 +237,27 @@ describe('Runtime', () => {
   });
 
   it('lists a done work item from the Monday two weeks before this week, and not before (PRD R27)', async () => {
-    const { store, source, runtime, activity } = setup();
+    const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
     store.work.updateWorkItem(1, { status: 'done', doneAt: doneSince(T0), doneReason: 'operator' });
-    expect(runtime.snapshot().workItems.map((item) => item.id)).toEqual([1]);
+    expect(services.snapshot().workItems.map((item) => item.id)).toEqual([1]);
 
     store.work.updateWorkItem(1, { doneAt: doneSince(T0) - 1 });
-    expect(runtime.snapshot().workItems).toEqual([]);
+    expect(services.snapshot().workItems).toEqual([]);
   });
 
   it('records a link report and lists the ticket links and earlier work items, with those of playbooks it is a return of, on the work item (PRD R51, R52)', async () => {
-    const { store, source, runtime, activity } = setup();
+    const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
-    expect(await runtime.reports.report({ sessionId: 'nope', kind: 'link', label: 'x', target: 'https://x' })).toEqual({ refused: 'Unknown session nope.' });
-    expect(runtime.snapshot().workItems[0]).toMatchObject({ returned: 0, links: [{ label: 'PR #12', target: 'https://github.com/o/r/pull/12' }] });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 'nope', kind: 'link', label: 'x', target: 'https://x' })).toEqual({ refused: 'Unknown session nope.' });
+    expect(services.snapshot().workItems[0]).toMatchObject({ returned: 0, links: [{ label: 'PR #12', target: 'https://github.com/o/r/pull/12' }] });
 
     // The started earlier work item is counted after it leaves the Done list; work item 2 started no session, so it is not.
     // Work item 4 has another playbook, so the earlier started work item does not count for it.
@@ -267,7 +267,7 @@ describe('Runtime', () => {
     store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
     store.work.insertWorkItem({ ...first, playbook: 'dev:review', status: 'triaging', createdAt: T0 });
 
-    expect(runtime.snapshot().workItems.map((item) => [item.id, item.playbook, item.returned, item.links.length])).toEqual([
+    expect(services.snapshot().workItems.map((item) => [item.id, item.playbook, item.returned, item.links.length])).toEqual([
       [4, 'dev:review', 0, 1],
       [3, 'dev:develop', 1, 1],
       [2, 'dev:develop', 1, 1],
@@ -276,83 +276,83 @@ describe('Runtime', () => {
     // A playbook that is a return of dev:develop counts its started work items too.
     const cfg = config();
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('dev:review', { description: 'Review it', returnOf: ['dev:develop'], template: 'Review.' })]);
-    runtime.reload(cfg);
+    services.config.apply(cfg);
 
-    expect(runtime.snapshot().workItems.map((item) => [item.id, item.returned])).toEqual([[4, 1], [3, 1], [2, 1]]);
+    expect(services.snapshot().workItems.map((item) => [item.id, item.returned])).toEqual([[4, 1], [3, 1], [2, 1]]);
 
     // Counting runs one way: a later dev:develop work item does not count the started dev:review one.
     store.sessions.insertSession({ id: 'review', workItemId: 4, shortId: 'def456', kind: 'task', provider: 'claude', nativeSessionId: null, cwd: 'C:/repo', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
     const later = store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
 
-    expect(runtime.snapshot().workItems.find((item) => item.id === later.id)?.returned).toBe(1);
+    expect(services.snapshot().workItems.find((item) => item.id === later.id)?.returned).toBe(1);
   });
 
   it('turns off a source that was removed from settings.json, so adding it again starts it off, and keeps it while the file is invalid', () => {
-    const { store, runtime } = setup();
+    const { store, services } = setup();
     const removed = config();
     removed.settings.sources = {};
 
-    runtime.reload({ ...removed, settingsError: 'sessions.concurrency must be a whole number from 1 to 10.' });
+    services.config.apply({ ...removed, settingsError: 'sessions.concurrency must be a whole number from 1 to 10.' });
     expect(store.enabledSources()).toEqual(new Set(['github']));
 
-    runtime.reload(removed);
+    services.config.apply(removed);
     expect(store.enabledSources()).toEqual(new Set());
 
-    runtime.reload(config());
-    expect(runtime.snapshot().sourceStates).toEqual([{ name: 'github', kind: 'github', label: 'github', enabled: false }]);
+    services.config.apply(config());
+    expect(services.snapshot().sourceStates).toEqual([{ name: 'github', kind: 'github', label: 'github', enabled: false }]);
   });
 
   it('reports a source whose kind has no plugin', () => {
     const cfg = config();
     cfg.settings.sources['jira'] = { ...cfg.settings.sources['github']!, kind: 'jira' };
-    const { runtime } = setup(cfg);
+    const { services } = setup(cfg);
 
-    expect(runtime.snapshot().errors.sources).toEqual({ jira: 'Switchboard has no source kind jira.' });
+    expect(services.snapshot().errors.sources).toEqual({ jira: 'Switchboard has no source kind jira.' });
   });
 
   it('polls a second source of one kind under its own name, with its own tickets and toggle (PRD R3)', async () => {
     const cfg = config();
     cfg.settings.sources['widgets-dashboard'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/widgets-dashboard' };
     const dashboard = new FakeSource();
-    const { runtime, store, source } = setup(cfg, undefined, undefined, undefined, { 'widgets-dashboard': dashboard });
+    const { services, store, source } = setup(cfg, undefined, undefined, undefined, { 'widgets-dashboard': dashboard });
 
-    expect(runtime.snapshot().sourceStates).toEqual([
+    expect(services.snapshot().sourceStates).toEqual([
       { name: 'github', kind: 'github', label: 'github', enabled: true },
       { name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true },
     ]);
 
     source.result = { tickets: [issue('63')] };
     dashboard.result = { tickets: [{ ...issue('63'), title: 'Dashboard 63', url: 'https://github.com/o/dashboard/issues/63' }] };
-    await runtime.sources.poll('github');
-    await runtime.sources.poll('widgets-dashboard');
+    await services.sources.poll('github');
+    await services.sources.poll('widgets-dashboard');
 
     expect(store.work.findTicket('github', '63')).toMatchObject({ title: 'Issue 63' });
     expect(store.work.findTicket('widgets-dashboard', '63')).toMatchObject({ title: 'Dashboard 63' });
 
-    expect(runtime.sources.setEnabled('widgets-dashboard', false)).toBeNull();
-    expect(runtime.snapshot().sources).toEqual(['github']);
-    expect(runtime.snapshot().errors.sources).toEqual({});
+    expect(services.sources.setEnabled('widgets-dashboard', false)).toBeNull();
+    expect(services.snapshot().sources).toEqual(['github']);
+    expect(services.snapshot().errors.sources).toEqual({});
   });
 
   it('leaves an issue on two boards with the source that stored it first and logs it once, even after that source is turned off (PRD R44)', async () => {
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
     const personal = new FakeSource();
-    const { runtime, store, source, logs } = setup(cfg, undefined, undefined, undefined, { personal });
+    const { services, store, source, logs } = setup(cfg, undefined, undefined, undefined, { personal });
     const owned = (line: string) => line.includes('belongs to');
     const shared = { ...issue('63'), url: 'https://github.com/Acme/Widgets/issues/63' };
 
     source.result = { tickets: [{ ...shared, url: 'https://github.com/acme/widgets/issues/63' }] };
     personal.result = { tickets: [{ ...shared, sourceKey: 'acme/widgets#63' }, issue('4')] };
-    await runtime.sources.poll('github');
-    await runtime.sources.poll('personal');
+    await services.sources.poll('github');
+    await services.sources.poll('personal');
 
     expect(store.work.tickets('personal').map((ticket) => ticket.sourceKey)).toEqual(['4']);
     expect(logs.filter(owned)).toEqual(['personal: https://github.com/Acme/Widgets/issues/63 belongs to github, so personal leaves it out.']);
-    expect(runtime.snapshot().errors.sources).toEqual({});
+    expect(services.snapshot().errors.sources).toEqual({});
 
-    expect(runtime.sources.setEnabled('github', false)).toBeNull();
-    await runtime.sources.poll('personal');
+    expect(services.sources.setEnabled('github', false)).toBeNull();
+    await services.sources.poll('personal');
     expect(store.work.tickets('personal').map((ticket) => ticket.sourceKey)).toEqual(['4']);
     // Logged once per issue, not on every poll.
     expect(logs.filter(owned)).toHaveLength(1);
@@ -362,16 +362,16 @@ describe('Runtime', () => {
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
     const personal = new FakeSource();
-    const { runtime, store, source, logs } = setup(cfg, undefined, undefined, undefined, { personal });
+    const { services, store, source, logs } = setup(cfg, undefined, undefined, undefined, { personal });
     const shared = { ...issue('63'), url: 'https://github.com/acme/widgets/issues/63' };
     const slow = deferred();
 
     source.gate = slow.promise;
     source.result = { tickets: [shared] };
     personal.result = { tickets: [{ ...shared, sourceKey: 'acme/widgets#63' }] };
-    const first = runtime.sources.poll('github');
+    const first = services.sources.poll('github');
     await vi.waitFor(() => expect(source.polls).toBe(1));
-    await runtime.sources.poll('personal');
+    await services.sources.poll('personal');
     slow.resolve();
     await first;
 
@@ -386,17 +386,17 @@ describe('Runtime', () => {
       const cfg = config();
       cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: `${forward}/{name}`, options: { repo: 'acme/widgets' } };
       mkdirSync(join(root, 'widgets'));
-      const { runtime, activity, store, source } = setup(cfg);
+      const { services, activity, store, source } = setup(cfg);
       source.result = { tickets: [{ ...issue('7'), repo: 'acme/widgets' }] };
-      runtime.flow.send({ type: 'poll', source: 'github', tickets: source.result.tickets });
+      services.flow.send({ type: 'poll', source: 'github', tickets: source.result.tickets });
       await activity.settled();
-      runtime.flow.send({ type: 'triage-succeeded', triageId: 1, context: 'c', playbook: 'dev:develop', immediacy: null, severity: null, model: null });
+      services.flow.send({ type: 'triage-succeeded', triageId: 1, context: 'c', playbook: 'dev:develop', immediacy: null, severity: null, model: null });
       await activity.settled();
 
       expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: `No clone of acme/widgets at ${forward}/widgets.` });
 
       mkdirSync(join(root, 'widgets', '.git'));
-      runtime.flow.send({ type: 'retry', workItemId: 1 });
+      services.flow.send({ type: 'retry', workItemId: 1 });
       await activity.settled();
       expect(store.work.workItem(1)?.status).not.toBe('failed');
     } finally {
@@ -407,9 +407,9 @@ describe('Runtime', () => {
   it("links worktrees in each open repository's resolved root by that repository's branches (PRD R25)", async () => {
     const cfg = config();
     cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) };
-    const { cli, source, runtime, activity, store } = setup(cfg);
+    const { cli, source, services, activity, store } = setup(cfg);
     source.result = { tickets: [{ ...issue('acme/widgets-dashboard#7'), repo: 'acme/widgets-dashboard' }] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
     expect(cli.gitCwds.slice(0, 2)).toEqual(['D:/git/widgets', 'D:/git/widgets-dashboard']);

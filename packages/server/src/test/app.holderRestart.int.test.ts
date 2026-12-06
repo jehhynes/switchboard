@@ -6,11 +6,14 @@ import { HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { describe, expect, it, vi } from 'vitest';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
+import { PAGE_FOCUS } from '@switchboard/core/selectionRoutes';
 import { closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { LINK_KINDS } from './linkKinds.js';
+import { WORK_ACTIONS } from './workActions.js';
 import { testRoot } from './roots.js';
-import { fakeRunner } from './runtimeFixtures.js';
+import { fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 
 const CHANGED = 'The held sessions changed since you were asked. Press Restart and resume again to see them.';
@@ -42,16 +45,16 @@ describe('Restart and resume, through the page with the snapshot worker (archite
 
     closers.push(() => app.close());
     // The accepted restart runs in the background; it replaces this holder with itself.
-    app.runtime['holder'].restart = async () => ({ holder: connection });
+    app.services.holder.restart = async () => ({ holder: connection });
 
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     closers.push(() => store.close());
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/scratch', start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1' });
-    app.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    await app.runtime.roster.read();
+    app.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    await app.services.roster.read();
 
     // The confirmation the page shows, from the header the worker's builds send it.
     const page = app.page!.opened();
@@ -73,11 +76,62 @@ describe('Restart and resume, through the page with the snapshot worker (archite
     const idle = asked()!;
 
     // The session starts a turn; the worker's build of it has not landed when the operator confirms what the page showed.
-    app.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
+    app.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
     expect(await routeOf(app, HOLDER_RESTART.path)({ pageKey: page, detail: idle })).toEqual({ status: 409, body: { error: CHANGED } });
 
     // The page is sent the confirmation that names the turn, which the restart then accepts.
     await vi.waitFor(() => expect(asked()).toContain('Held work'));
     expect(await routeOf(app, HOLDER_RESTART.path)({ pageKey: page, detail: asked() })).toEqual({ status: 200, body: { started: true } });
+  });
+});
+
+describe('Restart and resume, through the page (architecture.md § Restarting the holder)', () => {
+  it("sends the page a build's one-time notice before its needs-you alert", async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+
+    // A holder of an older protocol, which the restart replaces once the test lets it.
+    const connection = { welcome: { protocol: 1, build: 'b', pid: 4243 }, compatible: false, list: async () => [], kill: async () => 0, onClose: () => {}, close: () => {} } as unknown as HolderConnection;
+    let restarted = (): void => {};
+
+    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
+    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+
+    const app = await createServerApp({
+      contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
+      sourcePlugins: BUILT_IN_PLUGINS,
+      codeHosts: BUILT_IN_CODE_HOSTS,
+      home: temp.home,
+      log: () => {},
+      deps: { exec: noCli, osHome: temp.home, holder: { connect: async () => connection, lockHeld: async () => true } },
+    });
+
+    closers.push(() => app.close());
+    app.services.holder.restart = () => new Promise((done) => (restarted = () => done({ holder: connection })));
+
+    // The installed page that may notify, which raises needs-you alerts.
+    const page = app.page!.opened(true, false, 'sign-in-a');
+    const frames: string[] = [];
+
+    app.conversation!(page, (frame) => frames.push(frame));
+    expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: page, focused: true, notify: true })).toEqual({ status: 200, body: { focused: true } });
+
+    // A work item built once, and the holder restarting.
+    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
+    await app.services.held.list();
+    expect(app.services.held.restart()).toBeNull();
+    await vi.waitFor(() => expect(app.services.snapshotInputs().holder?.restart?.state).toBe('running'));
+    await new Promise((done) => setImmediate(done));
+
+    // The work item turns to the operator, and the restart ends, with nothing built between, so one build carries both.
+    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+
+    writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
+    writer.close();
+    restarted();
+
+    const events = () => frames.flatMap((frame) => (/^event: (notice|needs)$/m.exec(frame)?.slice(1, 2) ?? []));
+
+    await vi.waitFor(() => expect(events()).toHaveLength(2));
+    expect(events()).toEqual(['notice', 'needs']);
   });
 });

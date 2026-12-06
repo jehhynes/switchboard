@@ -100,6 +100,8 @@ interface Page {
   /** An earlier session of the selected work item the page shows instead of the current one; null shows the current one. */
   pinned: string | null;
   cwd: string | null;
+  /** The sign-in the page's stream was opened with, which holds the key for its operations; null on this computer without one. */
+  signIn: string | null;
 }
 
 /**
@@ -113,12 +115,17 @@ export class PageScopes {
 
   constructor(private readonly deps: PageScopesDeps) {}
 
-  /** Registers a web page's conversation stream and returns its page key (architecture.md § Web page). */
-  openPage(): string {
+  /** Registers a web page's conversation stream, opened with `signIn`, and returns its page key (architecture.md § Web page). */
+  openPage(signIn: string | null = null): string {
     const key = this.deps.newKey?.() ?? randomBytes(24).toString('hex');
 
-    this.#pages.set(key, { key, title: '', folder: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null });
+    this.#pages.set(key, { key, title: '', folder: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null, signIn });
     return key;
+  }
+
+  /** Who holds a page key for its operations: the sign-in its stream was opened with, or null once its stream closed. */
+  signInOf(key: string): string | null {
+    return this.#pages.get(key)?.signIn ?? null;
   }
 
   /** Whether the key is a connected web page's. */
@@ -240,7 +247,7 @@ export class PageScopes {
   }
 
   /** The keys of connected pages that selected the work item. */
-  listing(workItemId: number): string[] {
-    return [...this.#pages.keys()].filter((key) => this.holds(key, workItemId));
+  listing(workItemId: number, except: string | null = null): string[] {
+    return [...this.#pages.keys()].filter((key) => key !== except && this.holds(key, workItemId));
   }
 }

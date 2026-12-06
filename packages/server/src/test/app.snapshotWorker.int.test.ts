@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '@switchboard/core';
 import type { Session } from '@switchboard/core';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import { windowsDir } from '../access/workspaces.js';
 import { readModel } from '../read-model/readModel.js';
 import { buildSnapshot } from '../read-model/snapshot.js';
@@ -46,7 +46,7 @@ describe('the snapshot worker', () => {
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     closers.push(() => store.close());
 
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Two sessions', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Two sessions', repoRoot: 'D:/scratch', start: false });
     const ticketId = store.work.tickets('adhoc').at(-1)!.id;
     const workItemId = store.work.workItemsForTicket(ticketId)[0]!.id;
     const session = { workItemId, kind: 'task', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] } satisfies Partial<Session>;
@@ -56,7 +56,7 @@ describe('the snapshot worker', () => {
     store.work.addLink({ ticketId, label: 'Fix', target: 'https://github.com/acme/app/pull/12', reportedAt: 0, mentioned: false });
     store.work.addLink({ ticketId, label: 'Bug', target: 'https://github.com/acme/app/issues/7', reportedAt: 0, mentioned: false });
     // A change asks the worker for a build, which now reads both sessions and both links.
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
 
     const built = await until(() => {
       const reply = replies.filter((one): one is Extract<SnapshotReply, { snapshot: string }> => 'snapshot' in one).at(-1);
@@ -64,7 +64,7 @@ describe('the snapshot worker', () => {
 
       return snapshot?.workItems.find((item) => item.id === workItemId)?.sessions.length === 2 ? { snapshot, model: JSON.parse(reply!.model) as ReturnType<typeof readModel>, inputs: requests.find((one) => one.id === reply!.id)!.inputs } : null;
     }, 10_000);
-    const main = buildSnapshot(store, built.inputs, app.runtime.providers.all());
+    const main = buildSnapshot(store, built.inputs, app.services.providers.all());
 
     expect(built.snapshot).toEqual(JSON.parse(JSON.stringify(main)));
     expect(built.model).toEqual(JSON.parse(JSON.stringify(readModel(main, built.inputs.now, windowsDir(temp.home), contributions.linkKinds, contributions.workActions))));

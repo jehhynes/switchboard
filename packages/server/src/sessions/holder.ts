@@ -43,8 +43,6 @@ export interface HolderLinkDeps {
   /** Read at each start, so a change to `sessions.nodePath` applies to the next one. */
   nodePath(): string;
   log(line: string, level?: LogLevel): void;
-  /** Called each time a lookup finds no holder holding the lock, before a start replaces it, so the sessions it held end (PRD R94). */
-  gone?(): void;
   now(): number;
   sleep(ms: number): Promise<void>;
   connect?(options: ConnectOptions): Promise<HolderConnection>;
@@ -86,8 +84,15 @@ export class HolderLink {
   #answered: HolderRecord | null = null;
   #connecting: Promise<HolderFound> | null = null;
   #starting: Promise<HolderFound> | null = null;
+  /** Told each time a lookup finds no holder holding the lock, before a start replaces it, so the sessions it held end (PRD R94). */
+  readonly #gone = new Set<() => void>();
 
   constructor(private readonly deps: HolderLinkDeps) {}
+
+  /** Calls `listener` each time a lookup finds no holder holding the lock. */
+  onGone(listener: () => void): void {
+    this.#gone.add(listener);
+  }
 
   get logPath(): string {
     return join(this.deps.switchboardFolder, LOG_FILE);
@@ -346,7 +351,7 @@ export class HolderLink {
     }
 
     if (notify) {
-      this.deps.gone?.();
+      this.#gone.forEach((listener) => listener());
     }
 
     return { gone: true };

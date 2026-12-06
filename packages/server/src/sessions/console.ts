@@ -1,6 +1,8 @@
 import type { LogLevel } from '@switchboard/core';
-import type { CONSOLE_INPUT, ConsoleInput } from '@switchboard/core/sessionInputRoutes';
-import type { Refusal, ReplyTo } from '../routes/routeHandler.js';
+import { CONSOLE_INPUT } from '@switchboard/core/sessionInputRoutes';
+import type { ConsoleInput } from '@switchboard/core/sessionInputRoutes';
+import { handleRoute } from '../routes/routeHandler.js';
+import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import type { Session, ProviderSessionView } from '@switchboard/core';
 import { SESSION_RELAUNCHED } from './heldSessions.js';
 import type { HeldViewHandlers } from './heldSessions.js';
@@ -253,4 +255,9 @@ export class PageConsole {
       reservation.release();
     }
   }
+}
+
+/** The page console's keys and size, typed into the session it shows (`console-input`). */
+export function consoleRoute(console: Pick<PageConsole, 'input'>): RouteHandler {
+  return handleRoute(CONSOLE_INPUT, async (input, { key }) => console.input(key, input));
 }

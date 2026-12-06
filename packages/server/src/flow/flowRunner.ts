@@ -84,6 +84,47 @@ export class FlowRunner {
     return now === null ? { actions: [], refused: null } : this.apply(now, done);
   }
 
+  /**
+   * Applies an operator event that makes a work item, such as New session or a task from the page: the work item, or why not, `failed` when the
+   * event made none. `made` runs with the work item in the event's transaction.
+   */
+  makeWorkItem(event: FlowEvent, failed: string, made: (workItemId: number) => void): { workItemId: number } | { refused: string } {
+    let item = null as number | null;
+    const { refused } = this.send(event, (result) => {
+      item = result.made?.workItemId ?? null;
+
+      if (item !== null) {
+        made(item);
+      }
+    });
+
+    return refused !== null ? { refused } : item === null ? { refused: failed } : { workItemId: item };
+  }
+
+  /**
+   * Starts a new session of the work item with the operator's first message, as New session in this work item… does: the session, or why not.
+   * `made` runs with the session in the event's transaction.
+   */
+  startItemSession(workItemId: number, prompt: string, provider: string | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string } {
+    let started = null as string | null;
+    const { refused } = this.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }) }, (result) => {
+      started = result.made?.sessionId ?? null;
+
+      if (started !== null) {
+        made(started);
+      }
+    });
+
+    return refused === null && started !== null ? { sessionId: started } : { refused: refused ?? 'The session was not started.' };
+  }
+
+  /** Runs a schedule now (PRD R82): the run's work item, or why not. */
+  runSchedule(name: string): { workItemId: number } | { refused: string } {
+    const { refused, made } = this.send({ type: 'run-schedule', name });
+
+    return refused !== null ? { refused } : made === undefined ? { refused: 'The run was not made.' } : { workItemId: made.workItemId };
+  }
+
   /** Records an event the server refused before the flow saw it, such as a report it could not read (PRD R59). */
   refuse(event: FlowEvent, message: string): void {
     this.deps.store.transaction(() => recordRefusal(this.deps.store, event, this.deps.now(), message));

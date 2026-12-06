@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { Store } from '@switchboard/core';
 import type { Source } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import { ClaudeConversationAdapter } from '@switchboard/claude';
 import { busyWith, until } from './helpers.js';
 import { fakeProviders, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
-import { deferred, fakeRunner, issue } from './runtimeFixtures.js';
+import { deferred, fakeRunner, issue } from './servicesFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
@@ -189,7 +189,7 @@ describe('stopping the server', () => {
     });
     const app = await createServerApp({ contributions: { providers: fakeProviders(runner), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: true });
     await until(() => (busyWith(app.activity).includes('a session is starting') ? true : null));
 
     const stop = closing(app);

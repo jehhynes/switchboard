@@ -4,7 +4,7 @@ import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from 
 import type { ChangesList } from '@switchboard/protocol';
 import type { CodeHost, StackPull } from '@switchboard/core';
 import { SELECT } from '@switchboard/core/selectionRoutes';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import { isolateGit, makeRepo, removeRepos } from '../changes/test/gitFixture.js';
 import { closers, noCli, routeOf, runningSession, start, temp, writeSettings } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -23,7 +23,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
 
     const app = await start();
 
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Fix alpha', repoRoot: repo.root, start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Fix alpha', repoRoot: repo.root, start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -103,7 +103,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     const app = await createServerApp({ home: temp.home, log: () => {}, sourcePlugins: [], codeHosts: () => [host], contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, deps: { exec: noCli } });
     closers.push(() => app.close());
     runningSession(app, repo.root);
-    const item = app.runtime.snapshot().workItems[0]!;
+    const item = app.services.snapshot().workItems[0]!;
     expect(await routeOf(app, '/report')({ sessionId: item.sessions[0]!.id, kind: 'link', label: 'PR', target: pull.url })).toMatchObject({ status: 200 });
     const page = app.page!.opened();
     expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: item.id })).toMatchObject({ status: 200 });

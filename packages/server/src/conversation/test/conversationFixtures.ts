@@ -81,7 +81,7 @@ export function pageOn(scopes: PageScopes, view: Snapshot, workItemId: number): 
 export const RULE = '─'.repeat(30);
 
 /**
- * The holder and runtime as typing sees them: a held session's input box, its writes, the transcript an Enter writes to, and reservations. A
+ * The holder and services as typing sees them: a held session's input box, its writes, the transcript an Enter writes to, and reservations. A
  * fake, not a stub: typing reads the box back from the screen after each write, so the box must change as Claude's does.
  */
 export class FakeHeld {

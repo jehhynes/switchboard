@@ -1,13 +1,13 @@
 // The list rows' commands from the web page (architecture.md § Web page): a row's controls, a pool ticket's controls, Open in VS Code and a
 // link opened in the default browser.
 import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowOpen } from '@switchboard/core/rowRoutes';
-import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { outOfScope, refusal } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
 import type { RowTarget } from '../read-model/rowTarget.js';
 import type { Why } from '../routes/commandResult.js';
-import { doneOr } from '../routes/routeHandler.js';
-import type { ReplyTo, RouteReply } from '../routes/routeHandler.js';
+import { doneOr, handleRoute } from '../routes/routeHandler.js';
+import type { ReplyTo, RouteHandler, RouteReply } from '../routes/routeHandler.js';
 
 export interface RowCommandsDeps {
   pageScopes: Pick<PageScopes, 'isPage' | 'scope'>;
@@ -171,4 +171,14 @@ function keepLast<T>(answers: Map<string, T>, key: string, answer: T): void {
   for (const old of [...answers.keys()].slice(0, -100)) {
     answers.delete(old);
   }
+}
+
+/** The list rows' routes: a row's controls, a pool ticket's, Open in VS Code and a link opened in the default browser. */
+export function rowRoutes(commands: RowCommands): RouteHandler[] {
+  return [
+    handleRoute(ROW_ACTION, async (input, { key }) => commands.rowAction(key, input)),
+    handleRoute(POOL_ACTION, async (input, { key }) => commands.poolAction(key, input)),
+    handleRoute(ROW_COMMAND, async (input, { key }) => commands.rowCommand(key, input)),
+    handleRoute(ROW_OPEN, async (input, { key }) => commands.rowOpen(key, input)),
+  ];
 }

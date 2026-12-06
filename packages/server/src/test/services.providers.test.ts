@@ -14,18 +14,19 @@ import type { ContextResult, Playbook, PolledTicket, PollResult, Session, Sessio
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { Runtime, WAKE_MS } from '../runtime.js';
+import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { triageText } from '../triage/triageRunner.js';
 import { BUILT_IN_PROVIDERS } from './providers.js';
-import type { RuntimeDeps } from '../runtime.js';
+import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { T0, home, playbook, writeMarker, PLAYBOOKS, config, ok, fail, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './runtimeFixtures.js';
+import type { Services } from '../root.js';
+import { T0, home, playbook, writeMarker, PLAYBOOKS, config, ok, fail, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './servicesFixtures.js';
 import { SERVICE_PROVIDERS } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -45,7 +46,7 @@ describe('focus (PRD R79)', () => {
   });
 
   it("offers the source's anchor ids, focuses the ticket after a failed triage, and stores the chosen comment's URL from Retry's triage", async () => {
-    const { store, cli, source, runtime, activity } = setup(waiting());
+    const { store, cli, source, services, activity } = setup(waiting());
     source.result = { tickets: [{ ...issue('7'), url: ISSUE }] };
     source.context = async () => {
       return {
@@ -59,47 +60,47 @@ describe('focus (PRD R79)', () => {
     };
     cli.classifyResult = fail('API Error: 529');
 
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
     const schema = JSON.parse(cli.calls.find((call) => call[1] === '-p')![5]!);
     expect(schema.properties.focus).toEqual({ type: 'string', enum: ['ticket', 'c1', 'c2'] });
-    expect(runtime.snapshot().workItems[0]).toMatchObject({ status: 'failed', focus: ISSUE });
+    expect(services.snapshot().workItems[0]).toMatchObject({ status: 'failed', focus: ISSUE });
 
     cli.classifyResult = focused('c1');
-    runtime.flow.send({ type: 'retry', workItemId: 1 });
+    services.flow.send({ type: 'retry', workItemId: 1 });
     await activity.settled();
     expect(store.work.triage(2)?.focus).toBe(COMMENT);
-    expect(runtime.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', focus: COMMENT });
+    expect(services.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', focus: COMMENT });
   });
 
   it("lists the playbook choices of an unstarted work item, and keeps its focus when Start chooses another (PRD R35)", async () => {
     const cfg = waiting();
     cfg.playbooks.set('dev:other', { ...cfg.playbooks.get('dev:develop')!, name: 'dev:other' });
-    const { cli, source, runtime, activity } = setup(cfg);
+    const { cli, source, services, activity } = setup(cfg);
     source.result = { tickets: [{ ...issue('7'), url: ISSUE }] };
     source.context = async () => ({ context: 'Issue 7 [ticket]\n### alice, 2026-10-01 [c1]\nPlease fix.', anchors: [{ id: 'ticket', url: ISSUE, page: 'ticket' }, { id: 'c1', url: COMMENT, page: 'ticket' }] });
     cli.classifyResult = focused('c1');
 
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
-    expect(runtime.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', playbook: 'dev:develop', playbookChoices: ['dev:develop', 'dev:other'] });
+    expect(services.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', playbook: 'dev:develop', playbookChoices: ['dev:develop', 'dev:other'] });
 
-    expect(runtime.flow.send({ type: 'start', workItemId: 1, playbook: 'dev:other' }).refused).toBeNull();
-    expect(runtime.snapshot().workItems[0]).toMatchObject({ playbook: 'dev:other', playbookChoices: [], focus: COMMENT });
+    expect(services.flow.send({ type: 'start', workItemId: 1, playbook: 'dev:other' }).refused).toBeNull();
+    expect(services.snapshot().workItems[0]).toMatchObject({ playbook: 'dev:other', playbookChoices: [], focus: COMMENT });
   });
 
   it('focuses the ticket when the source tags no anchors', async () => {
-    const { store, cli, source, runtime, activity } = setup(waiting());
+    const { store, cli, source, services, activity } = setup(waiting());
     source.result = { tickets: [{ ...issue('7'), url: ISSUE }] };
     cli.classifyResult = focused('c1');
 
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
     expect(JSON.parse(cli.calls.find((call) => call[1] === '-p')![5]!).properties).not.toHaveProperty('focus');
     expect(store.work.triage(1)?.focus).toBeNull();
-    expect(runtime.snapshot().workItems[0]?.focus).toBe(ISSUE);
+    expect(services.snapshot().workItems[0]?.focus).toBe(ISSUE);
   });
 });
 
@@ -115,16 +116,16 @@ describe('activity since the earlier work item (PRD R80)', () => {
     env.source.context = async () => ({ context: 'Issue 7 text', ...(activityAt === undefined ? {} : { activityAt }) });
     env.cli.classifyResult = ok(JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:question' } }));
 
-    await env.runtime.sources.poll('github');
+    await env.services.sources.poll('github');
     await env.activity.settled();
-    env.runtime.flow.send({ type: 'mark-done', workItemId: 1 });
+    env.services.flow.send({ type: 'mark-done', workItemId: 1 });
     env.source.result = { tickets: [] };
-    await env.runtime.sources.poll('github');
+    await env.services.sources.poll('github');
 
     now = T0 + 60 * 60_000;
     env.cli.classifyResult = ok(JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop' } }));
     env.source.result = { tickets: [issue('7')] };
-    await env.runtime.sources.poll('github');
+    await env.services.sources.poll('github');
     await env.activity.settled();
 
     return env;
@@ -156,21 +157,21 @@ describe('Codex app-server resume (PRD R107)', () => {
     // A Codex client the test answers, which no request leaves.
     const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const h = setup(cfg, () => T0, { appServer });
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const started = h.store.sessions.session('s1')!;
     expect(started).toMatchObject({ providerRecord: threadRecord(null) });
-    h.runtime.flow.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
+    h.services.flow.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     return { ...h, started, appServer };
   }
 
   it("gives a Codex session Codex's question report, contract paragraph and conversation rules (PRD R70)", async () => {
     const h = setup(config({ provider: 'codex' }));
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const session = h.store.sessions.session('s1')!;
-    const contract = h.runtime.reports.contract(session.nativeSessionId!, 'resume')!;
+    const contract = h.services.reports.contract(session.nativeSessionId!, 'resume')!;
 
     expect(session.reports).toContain('question');
     expect(contract).toContain(`\n\n${CODEX_INSTRUCTIONS.ask}\n\n## Conversation view`);
@@ -178,7 +179,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     expect(contract).toContain(`${CODEX_INSTRUCTIONS.rules.ask}\n\n## Dictated messages`);
     expect(contract).not.toContain(CLAUDE_INSTRUCTIONS.ask);
     expect(contract).not.toContain(CLAUDE_INSTRUCTIONS.rules.ask);
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 
   it("starts a Codex thread with Codex's contract and conversation rules as its developer instructions (PRD R70)", async () => {
@@ -192,35 +193,35 @@ describe('Codex app-server resume (PRD R107)', () => {
       return {};
     });
     const h = setup(config({ provider: 'codex' }), () => T0, { appServer, codexAppServer: undefined });
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: home, start: true });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: home, start: true });
     await h.activity.settled();
 
     expect(h.store.sessions.session('s1')).toMatchObject({ nativeSessionId: 'thread-1' });
     expect(starts).toHaveLength(1);
     expect(starts[0]!['developerInstructions']).toContain(CODEX_INSTRUCTIONS.rules.ask);
     expect(starts[0]!['developerInstructions']).not.toContain(CLAUDE_INSTRUCTIONS.rules.ask);
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 
   it("gives Codex's conversation adapter the Codex session of a thread when a later Claude session has the same native ID", async () => {
     const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const listen = vi.spyOn(appServer, 'listen');
     const h = setup(config({ provider: 'codex' }), () => T0, { appServer });
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     const thread = h.store.sessions.session('s1')!;
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Other', repoRoot: 'D:/repo', start: false });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Other', repoRoot: 'D:/repo', start: false });
     const other = h.store.work.workItemsForTicket(h.store.work.tickets('adhoc').at(-1)!.id)[0]!;
     h.store.sessions.insertSession({ ...thread, id: 'claude-1', workItemId: other.id, provider: 'claude', providerRecord: null, startedAt: T0 + 1 });
     const titles: Array<[number, string]> = [];
     const unexpected = () => { throw new Error('Unexpected call'); };
 
-    h.runtime.providers.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', providerTitle: (workItemId, title) => titles.push([workItemId, title]), requestsChanged: () => {}, log: () => {} });
+    h.services.providers.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', providerTitle: (workItemId, title) => titles.push([workItemId, title]), requestsChanged: () => {}, log: () => {} });
     for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: thread.nativeSessionId!, threadName: 'Named in Codex' } });
 
     expect(h.store.sessions.sessionByNativeId(thread.nativeSessionId!)!.id).toBe('claude-1');
     expect(titles).toEqual([[thread.workItemId, 'Named in Codex']]);
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 
   it('resumes an ended thread once with the start options, and holds it again under a new launch', async () => {
@@ -239,7 +240,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     // A live session is not resumed again.
     expect(await resume(h, 's1')).toBeNull();
     expect(resumes).toHaveLength(1);
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 
   it('leaves the session ended with why when Codex refuses, and follows a resume another Codex client made', async () => {
@@ -253,7 +254,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     await h.activity.settled();
     expect(configure).toHaveBeenCalledTimes(2);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle' });
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 });
 
@@ -274,16 +275,16 @@ describe('Codex sessions a roster read could not observe', () => {
       installHooks: async () => null,
     };
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    await h.runtime.roster.read();
+    await h.services.roster.read();
     expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), state: 'idle' });
 
     unknown = true;
     during = () => h.store.sessions.updateSession('s1', { state: 'running', stateDetail: null });
-    await h.runtime.roster.read();
+    await h.services.roster.read();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'running', endedAt: null });
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 });
 
@@ -310,28 +311,28 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
     await h.activity.settled();
-    h.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), nativeSessionId: 's1-thread', state: 'idle' });
 
     // The release waits on its thread read while the roster read runs; the thread then started a turn, so the release is cancelled.
     const held = deferred();
     gate = held.promise;
     status = 'active';
-    h.runtime.flow.send({ type: 'idle-release', sessionId: 's1' });
+    h.services.flow.send({ type: 'idle-release', sessionId: 's1' });
     await vi.waitFor(() => expect(h.store.sessions.session('s1')).toMatchObject({ releasing: true }), { interval: 1 });
-    await h.runtime.roster.read();
+    await h.services.roster.read();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', endedAt: null });
     gate = null; held.resolve();
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', releasing: false, released: false, endedAt: null });
 
     status = 'idle';
-    h.runtime.flow.send({ type: 'idle-release', sessionId: 's1' });
+    h.services.flow.send({ type: 'idle-release', sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', releasing: false, released: true });
-    h.runtime.stop(); h.store.close(); appServer.close();
+    h.services.stop(); h.store.close(); appServer.close();
   });
 });
 
@@ -343,7 +344,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
   async function turnEndDuringFailedHandover(turns: Json[], during: (deliver: (message: Json) => void) => void) {
     let status = 'active';
     let store: Store | null = null;
-    let runtime: Runtime | null = null;
+    let services: Services | null = null;
     let deliver = (_message: Json): void => undefined;
     const unexpected: string[] = [];
     // The requests a start, a roster read and a conversation read make, answered as Codex answers them; any other request is refused and recorded.
@@ -368,11 +369,11 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
         },
       };
     } });
-    // The runtime's own Codex runner sends each thread state as a marker, as this one does.
-    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { runtime!.flow.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => T0 });
+    // The services's own Codex runner sends each thread state as a marker, as this one does.
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => T0 });
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
-    runtime = h.runtime;
+    services = h.services;
     const service = claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: h.activity,
       store: h.store,
@@ -387,8 +388,8 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       log: () => {},
       adapters: (_changed, sink) => new Map([['codex', new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sessionByNativeId: (id) => h.store.sessions.sessionByNativeId(id, 'codex'), sink, now: () => T0, log: () => {}, requestsChanged: () => service.sessionsChanged() })]]),
     });
-    h.runtime.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
+    h.services.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
     await h.activity.settled();
     deliver({ method: 'turn/started', params: { threadId: 's1-thread', turn: { id: 't1', status: 'inProgress' } } });
     const item = h.store.sessions.session('s1')!.workItemId;
@@ -416,7 +417,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     // The paused server dropped the turn end.
     expect(h.store.sessions.session('s1')?.state).toBe('running');
 
-    return { ...h, item, unexpected, close: async () => { h.runtime.stop(); await service.stop(); h.store.close(); appServer.close(); } };
+    return { ...h, item, unexpected, close: async () => { h.services.stop(); await service.stop(); h.store.close(); appServer.close(); } };
   }
 
   const prompt = { type: 'userMessage', id: 'u1', content: [{ type: 'text', text: 'Do it' }] };
@@ -425,7 +426,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     const h = await turnEndDuringFailedHandover([{ id: 't1', status: 'completed', items: [prompt, { type: 'agentMessage', id: 'r1', text: 'Done.' }] }], () => {});
 
     // The roster read the server runs every ROSTER_MS reads the thread's state again.
-    await h.runtime.roster.read();
+    await h.services.roster.read();
     await h.activity.settled();
     expect(h.store.sessions.session('s1')?.state).toBe('idle');
     expect(h.store.work.workItem(h.item)?.status).not.toBe('running');
@@ -438,21 +439,21 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     // The last reply arrives live while the server has not read the thread's history yet, so it is held back until that read.
     const h = await turnEndDuringFailedHandover([{ id: 't1', status: 'completed', items: [prompt, question] }], (deliver) => deliver({ method: 'item/completed', params: { threadId: 's1-thread', turnId: 't1', item: question } }));
 
-    await h.runtime.roster.read();
+    await h.services.roster.read();
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(h.store.conversations.latestReplies('s1', 10).map((reply) => reply.opening)).toEqual([question.text]);
     // The work item waits on the operator's answer: it stays running, its row is Blocked on you with the Answer a question mark, and the card's question is open.
     const waiting = () => {
       expect(h.store.work.workItem(h.item)?.status).toBe('running');
-      const blocked = readModel(h.runtime.snapshot(), T0, 'W', LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.key === 'blocked');
+      const blocked = readModel(h.services.snapshot(), T0, 'W', LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.key === 'blocked');
       expect(blocked?.rows.find((row) => row.workItemId === h.item)).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, stripe: 'warning' });
       expect(questionCardOpen(h.store, 's1')).toBe(true);
     };
     waiting();
 
     // A later roster read finds the turn already settled and changes nothing.
-    await h.runtime.roster.read();
+    await h.services.roster.read();
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     waiting();
@@ -473,7 +474,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     };
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
 
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ providerRecord: threadRecord(null), nativeSessionId: 's1-thread' });
 
@@ -487,53 +488,53 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     const h = await codexSession(async () => failure);
 
     h.store.sessions.updateSession('s1', { state: 'running' });
-    h.runtime.flow.send({ type: 'stop', workItemId: h.store.sessions.session('s1')!.workItemId, sessionId: 's1' });
+    h.services.flow.send({ type: 'stop', workItemId: h.store.sessions.session('s1')!.workItemId, sessionId: 's1' });
     await h.activity.settled();
     expect(h.ends).not.toHaveBeenCalled();
 
     failure = null;
-    h.runtime.flow.send({ type: 'stop', workItemId: h.store.sessions.session('s1')!.workItemId, sessionId: 's1' });
+    h.services.flow.send({ type: 'stop', workItemId: h.store.sessions.session('s1')!.workItemId, sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     expect(h.ends).toHaveBeenCalledWith('s1');
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 
   it('ends it with an idle release, and keeps it when the thread started a turn and the release was cancelled', async () => {
     let cancel = true;
     const h = await codexSession(async () => (cancel ? { error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true } : null));
 
-    h.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    h.runtime.flow.send({ type: 'idle-release', sessionId: 's1' });
+    h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    h.services.flow.send({ type: 'idle-release', sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ releasing: false, released: false });
     expect(h.ends).not.toHaveBeenCalled();
 
     cancel = false;
-    h.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    h.runtime.flow.send({ type: 'idle-release', sessionId: 's1' });
+    h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    h.services.flow.send({ type: 'idle-release', sessionId: 's1' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
     expect(h.ends).toHaveBeenCalledWith('s1');
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 
   it('ends it when its work item is deleted, even when the thread could not be left', async () => {
     const h = await codexSession(async () => ({ error: 'Codex operator failed: closed' }));
 
-    h.runtime.flow.send({ type: 'delete', workItemId: h.store.sessions.session('s1')!.workItemId });
+    h.services.flow.send({ type: 'delete', workItemId: h.store.sessions.session('s1')!.workItemId });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toBeNull();
     expect(h.ends).toHaveBeenCalledWith('s1');
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 
   it("reserves a Codex session's input for its current launch", async () => {
     const h = await codexSession();
-    const reservation = await h.runtime.held.reserve('s1', h.store.sessions.session('s1')!.launchId ?? null);
+    const reservation = await h.services.held.reserve('s1', h.store.sessions.session('s1')!.launchId ?? null);
 
     expect('release' in reservation).toBe(true);
-    h.runtime.stop(); h.store.close();
+    h.services.stop(); h.store.close();
   });
 });
 
@@ -564,12 +565,12 @@ describe("Codex's Console terminal, a terminal of its own beside its thread (arc
     }) });
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer, appServer });
 
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    h.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
+    h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
 
     const item = h.store.sessions.session('s1')!.workItemId;
-    const terminal = () => h.runtime.providers.get('codex')!.session(h.store.sessions.session('s1')!).terminal!();
+    const terminal = () => h.services.providers.get('codex')!.session(h.store.sessions.session('s1')!).terminal!();
 
     expect(h.store.work.workItem(item)).toMatchObject({ status: 'running' });
     return { ...h, stops, item, terminal, appServer };
@@ -585,19 +586,19 @@ describe("Codex's Console terminal, a terminal of its own beside its thread (arc
 
     // The operator ends Codex's terminal app, as with Ctrl+C at its prompt; the server reads its sessions and the holder's terminals again.
     h.holder.exit(terminal.id, 0);
-    await h.runtime.roster.read();
-    h.runtime.wake();
+    await h.services.roster.read();
+    h.services.minute.wake();
     await h.activity.settled();
 
     expect(h.stops).toEqual([]);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false });
     expect(h.store.work.workItem(h.item)).toMatchObject({ status: 'running', error: null });
-    expect(h.runtime.held.sessions()).toMatchObject([{ terminal: terminal.id, session: 's1', role: 'console', state: 'running', orphan: false }]);
+    expect(h.services.held.sessions()).toMatchObject([{ terminal: terminal.id, session: 's1', role: 'console', state: 'running', orphan: false }]);
 
     // The console starts it again.
     await (terminal.kind === 'client' ? terminal.open() : undefined);
     expect(h.holder.spawns.map((one) => one.session)).toEqual([terminal.id, terminal.id]);
-    h.runtime.stop(); h.store.close(); h.appServer.close();
+    h.services.stop(); h.store.close(); h.appServer.close();
   });
 
   it('ends in a holder restart without stopping the thread or blocking the work item, and is not resumed', async () => {
@@ -609,24 +610,24 @@ describe("Codex's Console terminal, a terminal of its own beside its thread (arc
     const terminal = h.terminal();
 
     await (terminal.kind === 'client' ? terminal.open() : undefined);
-    await h.runtime.roster.read();
+    await h.services.roster.read();
 
     // The holder process is replaced as `HolderLink` replaces it; this one keeps answering as the new holder.
-    const link = h.runtime['holder'];
+    const link = h.services.holder;
     const connection = await link.find(false);
 
     if (!('holder' in connection)) throw new Error('no holder');
     link.restart = async () => connection;
 
-    expect(h.runtime.held.restart()).toBeNull();
+    expect(h.services.held.restart()).toBeNull();
     await h.activity.settled();
 
     expect(h.holder.entries.map((one) => [one.session, one.exitedAt === null])).toEqual([[terminal.id, false]]);
     expect(h.stops).toEqual([]);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false });
     expect(h.store.work.workItem(h.item)).toMatchObject({ status: 'running', error: null });
-    expect(h.runtime.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 0, failed: [], error: null });
-    h.runtime.stop(); h.store.close(); h.appServer.close();
+    expect(h.services.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 0, failed: [], error: null });
+    h.services.stop(); h.store.close(); h.appServer.close();
   });
 });
 
@@ -668,9 +669,9 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     // The holder's last key from an attached terminal, which the server's own typing never sets.
     Object.assign(context.holder, { snapshot: async () => ({ data: '', cols: 80, rows: 24, rev: 1, keyAt: typed_.keyAt }) });
-    await context.runtime.held.read();
-    context.runtime.flow.setConversationReader({ read: () => {}, catchUp: () => null, continueAfterLimit: (sessionId, text, guard) => (typed.push(`${sessionId}: ${text}`), guards.push(guard), null) });
-    context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+    await context.services.held.read();
+    context.services.flow.setConversationReader({ read: () => {}, catchUp: () => null, continueAfterLimit: (sessionId, text, guard) => (typed.push(`${sessionId}: ${text}`), guards.push(guard), null) });
+    context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
 
     const session = context.store.sessions.activeSessions()[0]!;
@@ -697,23 +698,23 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const t = await heldWith([prompt, usage]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     expect(t.store.sessions.session(t.id)).toMatchObject({ state: 'failed', rateLimit: { kind: 'usage', resetsAt: RESET, exact: true, cli: false } });
     expect(t.store.work.workItem(1)?.status).toBe('running');
-    t.runtime.stop();
+    t.services.stop();
   });
 
   it("finds Claude Code's own wait written after the turn's marker, and stops looking two minutes after the turn end", async () => {
     const t = await heldWith([prompt, grace]);
 
     t.observe({ state: 'idle', detail: null });
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ resetsAt: null, cli: false });
     expect(t.store.work.workItem(1)?.status).toBe('running');
 
     t.append(wait);
     t.at(T0 + 5_000);
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ cli: true });
     expect(t.store.sessions.session(t.id)?.rateLimit?.resetsAt).not.toBeNull();
 
@@ -721,44 +722,44 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.append(usage);
     t.at(T0 + 121_000);
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     expect(t.store.sessions.session(t.id)?.rateLimit).toEqual(before);
-    t.runtime.stop();
+    t.services.stop();
   });
 
   it('types the continue text once the next attempt is due, and backs off after it', async () => {
     const t = await heldWith([prompt, usage, wait]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     expect(t.store.sessions.session(t.id)?.rateLimit?.nextAt).toBe(RESET + CLI_MARGIN_MS);
 
     t.at(RESET + CLI_MARGIN_MS - 1);
-    await t.runtime.limits.run();
+    await t.services.limits.run();
     expect(t.typed).toEqual([]);
 
     t.at(RESET + CLI_MARGIN_MS);
-    await t.runtime.limits.run();
+    await t.services.limits.run();
     expect(t.typed).toEqual([`${t.id}: Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.`]);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ attempts: 1, attemptedAt: RESET + CLI_MARGIN_MS, nextAt: RESET + CLI_MARGIN_MS + 5 * 60_000 });
     expect(t.logs.filter((line) => line.includes('usage limit'))).toEqual([`session ${t.id} continued after its usage limit, attempt 1`]);
 
-    await t.runtime.limits.run();
+    await t.services.limits.run();
     expect(t.typed).toHaveLength(1);
-    t.runtime.stop();
+    t.services.stop();
   });
 
   it('leaves the session to the operator who typed in its terminal during the wait', async () => {
     const t = await heldWith([prompt, usage], { keyAt: T0 + 60_000 });
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     t.at(RESET + 3_600_000);
-    await t.runtime.limits.run();
+    await t.services.limits.run();
     expect(t.typed).toEqual([]);
     expect(t.store.sessions.session(t.id)?.rateLimit ?? null).toBeNull();
     expect(t.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
-    t.runtime.stop();
+    t.services.stop();
   });
 
   it('releases an idle Codex app-server thread an hour after its turn, but not one waiting on its usage limit (PRD R107)', async () => {
@@ -766,23 +767,23 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     const codexAppServer = runner();
     const context = setup(config({ provider: 'codex' }), () => now, { codexAppServer });
 
-    context.runtime.flow.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
-    context.runtime.flow.send({ type: 'adhoc', prompt: 'two', repoRoot: 'D:/git/widgets', start: true });
+    context.services.flow.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
+    context.services.flow.send({ type: 'adhoc', prompt: 'two', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    context.runtime.flow.send({ type: 'state-observed', sessionId: 's2', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 7_200_000, exact: true, cli: false, message: null } });
+    context.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
+    context.services.flow.send({ type: 'state-observed', sessionId: 's2', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 7_200_000, exact: true, cli: false, message: null } });
 
     now = T0 + 3_600_000 - 1;
-    context.runtime.wake();
+    context.services.minute.wake();
     await context.activity.settled();
     expect(context.store.sessions.session('s1')?.state).toBe('idle');
 
     now = T0 + 3_600_000;
-    context.runtime.wake();
+    context.services.minute.wake();
     await context.activity.settled();
     expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
     expect(context.store.sessions.session('s2')).toMatchObject({ state: 'failed', released: false, releasing: false });
-    context.runtime.stop();
+    context.services.stop();
   });
 
   it("reads a Codex thread due to continue after its limit only once the roster's read of it has answered, so an older answer never overwrites a newer one", async () => {
@@ -801,13 +802,13 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     });
     const context = setup(config({ provider: 'codex' }), () => now, { codexAppServer });
 
-    context.runtime.flow.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
+    context.services.flow.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
-    context.runtime.flow.send({ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 60_000, exact: true, cli: false, message: null } });
+    context.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 60_000, exact: true, cli: false, message: null } });
     now = T0 + 3_600_000;
 
-    const roster = context.runtime.roster.read();
-    const continued = context.runtime.limits.run();
+    const roster = context.services.roster.read();
+    const continued = context.services.limits.run();
 
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     await new Promise((resolve) => setImmediate(resolve));
@@ -817,16 +818,16 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     answers.shift()!();
     await Promise.all([roster, continued]);
     expect(most).toBe(1);
-    context.runtime.stop();
+    context.services.stop();
   });
 
   it("passes a guard that refuses the typing once the session's limit or work item changed while it was queued", async () => {
     const t = await heldWith([prompt, usage, wait]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     t.at(RESET + CLI_MARGIN_MS);
-    await t.runtime.limits.run();
+    await t.services.limits.run();
 
     const [guard] = t.guards;
 
@@ -834,37 +835,37 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     expect(guard!()).toBe('The session no longer waits on that usage limit.');
     t.store.sessions.updateSession(t.id, { state: 'running' });
     expect(guard!()).toBe('The session no longer waits on that usage limit.');
-    t.runtime.stop();
+    t.services.stop();
   });
 
   it('skips an attempt whose work item stopped running, and a key typed after a refused attempt still leaves it to the operator', async () => {
     const t = await heldWith([prompt, usage]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     t.store.work.updateWorkItem(1, { status: 'blocked' });
     t.at(RESET + 3_600_000);
-    await t.runtime.limits.run();
+    await t.services.limits.run();
     expect(t.typed).toEqual([]);
 
     t.store.work.updateWorkItem(1, { status: 'running' });
-    t.runtime.flow.send({ type: 'limit-attempt', sessionId: t.id, error: 'The session is busy.' });
+    t.services.flow.send({ type: 'limit-attempt', sessionId: t.id, error: 'The session is busy.' });
     t.key(RESET + 3_600_000 + 30_000);
     t.at(RESET + 3_600_000 + BACKOFF_MS[0]!);
-    await t.runtime.limits.run();
+    await t.services.limits.run();
     expect(t.typed).toEqual([]);
     expect(t.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
-    t.runtime.stop();
+    t.services.stop();
   });
 
   it('reads the limit when the roster settles the turn end before the marker pass does', async () => {
     const t = await heldWith([prompt, grace]);
 
     t.codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) });
-    await t.runtime.roster.read();
+    await t.services.roster.read();
     expect(t.store.sessions.session(t.id)).toMatchObject({ state: 'idle', rateLimit: { kind: 'usage' } });
     expect(t.store.work.workItem(1)?.status).toBe('running');
-    t.runtime.stop();
+    t.services.stop();
   });
 
   it('reads once after a server start a turn end older than two minutes that has no limit yet', async () => {
@@ -872,25 +873,25 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.store.sessions.updateSession(t.id, { state: 'idle', stateAt: T0 - 10 * 60_000, rateLimit: null });
     t.observe({ state: 'idle', detail: null });
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ kind: 'usage' });
-    t.runtime.stop();
+    t.services.stop();
   });
 
   it('does not continue a session resumed under another launch, or one Switchboard does not hold', async () => {
     const t = await heldWith([prompt, usage]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
-    readMarkersOf(t.runtime);
+    readMarkersOf(t.services);
     t.store.sessions.updateSession(t.id, { launchId: 'another' });
     t.at(RESET + 3_600_000);
-    await t.runtime.limits.run();
+    await t.services.limits.run();
     expect(t.typed).toEqual([]);
 
     t.store.sessions.updateSession(t.id, { launchId: t.store.sessions.session(t.id)!.rateLimit!.launchId, providerRecord: null });
-    await t.runtime.limits.run();
+    await t.services.limits.run();
     expect(t.typed).toEqual([]);
-    t.runtime.stop();
+    t.services.stop();
   });
 });
 
@@ -901,8 +902,8 @@ describe('stop through a provider registered at run time (PRD R40, R120)', () =>
   function acme(h: ReturnType<typeof setup>, stop: (action: StopAction) => StopFailure | null) {
     const stops: StopAction[] = [];
 
-    h.runtime.providers.add('acme', {
-      ...h.runtime.providers.get('claude')!,
+    h.services.providers.add('acme', {
+      ...h.services.providers.get('claude')!,
       label: 'Acme',
       stopTarget: (one) => ({ sessionId: one.id, provider: 'acme', shortId: one.shortId, data: { daemon: 'acme-daemon', job: 7 } }),
       stop: async (action, settle) => {
@@ -918,32 +919,32 @@ describe('stop through a provider registered at run time (PRD R40, R120)', () =>
     const h = setup(config(), () => T0, { codeMode: fakeRunner() });
     const stops = acme(h, () => null);
 
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
+    h.services.flow.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
     h.store.sessions.insertSession(session('acme'));
-    expect(h.runtime.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
+    expect(h.services.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
     await h.activity.settled();
 
     expect(stops).toEqual([{ type: 'stop-session', sessionId: 's9', provider: 'acme', shortId: 'acme-7', reason: 'operator', data: { daemon: 'acme-daemon', job: 7 } }]);
     expect(h.store.work.workItem(1)).toBeNull();
-    h.runtime.stop();
+    h.services.stop();
   });
 
   it("shows a failed stop on the work item, and a Stop of a session whose provider is not registered as failed", async () => {
     const h = setup(config(), () => T0, { codeMode: fakeRunner() });
 
     acme(h, () => ({ error: 'The acme daemon did not answer.' }));
-    h.runtime.flow.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
+    h.services.flow.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
     h.store.sessions.insertSession(session('acme'));
-    expect(h.runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    expect(h.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
     await h.activity.settled();
     expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
     expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: The acme daemon did not answer.' });
 
     h.store.sessions.updateSession('s9', { provider: 'gone' });
-    expect(h.runtime.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    expect(h.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
     await h.activity.settled();
     expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
     expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: gone is not a provider.' });
-    h.runtime.stop();
+    h.services.stop();
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseReport } from '../../routes/controlRoutes.js';
 import { historyView } from '../../read-model/history.js';
 import { reportBody } from '../report.js';
-import { T0, issue, setup } from '../../test/runtimeFixtures.js';
+import { T0, issue, setup } from '../../test/servicesFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
@@ -53,16 +53,16 @@ describe('a report tool added by registration alone (target-architecture.md § 5
 
   it("is offered in a session's contract, checked, applied and shown in History", async () => {
     const tools = withAcme();
-    const { store, source, runtime, activity } = setup(undefined, undefined, undefined, undefined, undefined, { reports: tools });
+    const { store, source, services, activity } = setup(undefined, undefined, undefined, undefined, undefined, { reports: tools });
     source.result = { tickets: [issue('8')] };
-    await runtime.sources.poll('github');
+    await services.sources.poll('github');
     await activity.settled();
 
     expect(store.sessions.session('s1')?.reports).toContain('acme');
-    expect(runtime.reports.contract(store.sessions.session('s1')!.nativeSessionId!, 'compact')).toContain('report acme s1 --note <text>, when acme asks for a note.');
+    expect(services.reports.contract(store.sessions.session('s1')!.nativeSessionId!, 'compact')).toContain('report acme s1 --note <text>, when acme asks for a note.');
 
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'acme', note: 'Nope' })).toEqual({ refused: 'acme refuses Nope.' });
-    expect(await runtime.reports.report({ sessionId: 's1', kind: 'acme', note: 'Ready' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'acme', note: 'Nope' })).toEqual({ refused: 'acme refuses Nope.' });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'acme', note: 'Ready' })).toEqual({ refused: null });
     expect(store.work.linksFor(1)).toMatchObject([{ label: 'Ready', target: 'https://example.com/note' }]);
 
     const entries = historyView(store.ticketHistory(1)!, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS, tools).sections.flatMap((section) => section.entries);

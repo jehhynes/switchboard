@@ -173,7 +173,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     });
 
-    it('builds one ledger per conversation change, shared with the runtime, and reads it again only once the conversation changes', async () => {
+    it('builds one ledger per conversation change, shared with the services, and reads it again only once the conversation changes', async () => {
       const { service, store, open, view } = setupCards();
       const mine = open(2);
       const reads = vi.spyOn(store.conversations, 'conversation');

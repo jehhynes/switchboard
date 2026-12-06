@@ -7,7 +7,7 @@ import type { SessionRunner } from '@switchboard/core';
 import { createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -16,7 +16,7 @@ import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
-import type { RuntimeDeps } from '../runtime.js';
+import type { ServiceParts } from '../root.js';
 import { routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SELECT } from '@switchboard/core/selectionRoutes';
@@ -116,19 +116,19 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false, codeMode: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start(() => {});
 
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
     await app.activity.settled();
 
     const page = app.page!.opened(false, false, 'sign-in-a');
 
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
-    expect(app.runtime.snapshot().workItems).toHaveLength(1);
+    expect(app.services.snapshot().workItems).toHaveLength(1);
   });
   it('shows no mic mark or voice notice and serves no voice routes when retired voice is enabled', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } }, voice: { enabled: true } });
     const app = await start(() => {});
 
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
     await app.activity.settled();
 
     const key = app.page!.opened();
@@ -216,7 +216,7 @@ describe('createServerApp', () => {
     expect(lock).toBe(true);
     expect(await postToServer(record, '/holder/restart', { detail: 'No held session is running.' }, 5000)).toEqual({ status: 200, error: null, body: { started: true } });
     expect(await postToServer(record, '/holder/restart', { detail: 'No held session is running.' }, 5000)).toMatchObject({ status: 409 });
-    await vi.waitFor(() => expect((app.runtime.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done', resumed: 0, error: expect.stringContaining('The terminal holder is not installed') as unknown }));
+    await vi.waitFor(() => expect((app.services.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done', resumed: 0, error: expect.stringContaining('The terminal holder is not installed') as unknown }));
     expect(lock).toBe(false);
   });
 
@@ -266,7 +266,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail}.', code: 'invalid-input' } });
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'No held session is running.' })).toEqual({ status: 200, body: { started: true } });
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'No held session is running.' })).toMatchObject({ status: 409 });
-    await vi.waitFor(() => expect((app.runtime.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done' }));
+    await vi.waitFor(() => expect((app.services.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done' }));
     expect(lock).toBe(false);
   });
 

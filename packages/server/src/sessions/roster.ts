@@ -41,7 +41,20 @@ export class Roster {
   /** Each provider's read in progress, which its next read waits for. */
   private readonly observing = new Map<string, Promise<void>>();
 
+  /** The timer that reads the roster every `ROSTER_MS`. */
+  private timer: NodeJS.Timeout | null = null;
+
   constructor(private readonly deps: RosterDeps) {}
+
+  /** Reads the roster every `ROSTER_MS` until `stop`. */
+  start(): void {
+    this.timer ??= setInterval(() => void this.read(), ROSTER_MS);
+  }
+
+  stop(): void {
+    clearInterval(this.timer ?? undefined);
+    this.timer = null;
+  }
 
   /** Reads the roster, or joins the read in flight and repeats it once that read finishes, because it may predate the request. */
   read(): Promise<void> {

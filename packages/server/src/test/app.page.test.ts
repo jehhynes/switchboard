@@ -7,7 +7,7 @@ import type { Exec } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
 import type { LoggedChange, SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import type { CodeWindow } from '../access/workspaces.js';
 import type { Launcher, WorkspaceNotWritten } from '../launch.js';
@@ -19,11 +19,11 @@ import type { HistoryView } from '../read-model/history.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
-import type { RuntimeDeps } from '../runtime.js';
+import type { ServiceParts } from '../root.js';
 import { routeOf, temp, closers, noCli, fakeProviders, writeSettings, start } from './appFixtures.js';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
-import { RESUME } from '@switchboard/core/sessionInputRoutes';
+import { CONSOLE_INPUT, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { NOT_HELD } from '@switchboard/claude';
 import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
 import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
@@ -62,7 +62,7 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start();
 
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Rotate the signing key', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Rotate the signing key', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     const old = Date.now() - 90 * 86_400_000;
@@ -70,7 +70,7 @@ describe('createServerApp', () => {
     writer.work.updateWorkItem(1, { status: 'done', doneAt: old, doneReason: 'operator' });
     writer.close();
     // Another work item builds a snapshot without the old one.
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     // The page's search further back finds the rows the snapshot left out, as the page's rows.
@@ -84,7 +84,7 @@ describe('createServerApp', () => {
     // The page's New session form makes a task that waits for Start.
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });
     await app.activity.settled();
-    expect((app.runtime.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
+    expect((app.services.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
 
   it('shows registration and legacy endings from pre-fact History without offering to open the sessions (PRD R81, R93, R107)', async () => {
@@ -93,7 +93,7 @@ describe('createServerApp', () => {
     const first = await reopened();
 
     for (const prompt of ['Background work', 'Registered work', 'Exec work']) {
-      first.runtime.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
+      first.services.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
     }
     await first.activity.settled();
     await first.close();
@@ -145,7 +145,7 @@ describe('createServerApp', () => {
       expect(sections.flatMap((section) => section.entries.flatMap((entry) => entry.links)).filter((link) => link.label.startsWith('Open in'))).toEqual([]);
     }
     // Their rows offer no terminal, resume or console.
-    const shown = (app.runtime.snapshot() as unknown as { workItems: { sessions: { id: string; view: { console?: unknown; messageResumes: boolean; held: boolean; noMessages: string | null; noConsole: string | null } }[] }[] }).workItems.flatMap((item) => item.sessions);
+    const shown = (app.services.snapshot() as unknown as { workItems: { sessions: { id: string; view: { console?: unknown; messageResumes: boolean; held: boolean; noMessages: string | null; noConsole: string | null } }[] }[] }).workItems.flatMap((item) => item.sessions);
     expect(shown.map((one) => [one.id, one.view.console ?? null, one.view.messageResumes, one.view.held, one.view.noMessages !== null, one.view.noConsole !== null]).sort()).toEqual([['bg', null, false, false, true, true], ['exec', null, false, false, true, true], ['reg', null, false, false, true, true]]);
     const store = Store.open(path);
     expect(['bg', 'reg', 'exec'].map((id) => store.sessions.session(id)?.state)).toEqual(['ended', 'ended', 'ended']);
@@ -308,7 +308,7 @@ describe('createServerApp', () => {
     const app = await start();
     const page = app.page!.opened(false, false, 'sign-in-a');
 
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
@@ -324,22 +324,44 @@ describe('createServerApp', () => {
     expect(await routeOf(app, RESUME.path)({ pageKey: page, opId: 'r', scopeGen, sessionId: 'u1' })).toEqual({ status: 409, body: { error: NOT_HELD } });
   });
 
+  it("takes the page console's keys on the page's routes, refusing a session its provider shows no console for (architecture.md § Web page)", async () => {
+    writeSettings({ sources: { adhoc: { repoRoot: temp.home } } });
+    const app = await start();
+    const page = app.page!.opened(false, false, 'sign-in-a');
+
+    app.services.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
+
+    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+
+    // A Claude session Switchboard never held in its terminal holder, which has no console.
+    writer.sessions.insertSession({
+      id: 'u1', workItemId: 1, kind: 'task', provider: 'claude', cwd: temp.home, state: 'ended', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0,
+      endedAt: 0, released: true, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'u1-native', shortId: 'u1-short', providerRecord: null, launchId: null,
+    });
+    writer.close();
+
+    const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
+
+    expect(app.routes.some((one) => one.route.path === CONSOLE_INPUT.path)).toBe(true);
+    expect(await routeOf(app, CONSOLE_INPUT.path)({ pageKey: page, opId: 'k', scopeGen, sessionId: 'u1', launch: null, data: 'x' })).toEqual({ status: 409, body: { error: NOT_HELD } });
+  });
+
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const opened: string[] = [];
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
 
     closers.push(() => app.close());
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
-    const ticketId = (app.runtime.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
+    const ticketId = (app.services.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writer.work.addLink({ ticketId, label: 'PR #5', target: 'https://github.com/o/r/pull/5', reportedAt: 1, mentioned: false });
     writer.close();
     // Another work item builds a snapshot with the link.
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -378,7 +400,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
 
     closers.push(() => app.close());
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const worktree = join(temp.home, 'wt-101');
@@ -390,7 +412,7 @@ describe('createServerApp', () => {
     writeFileSync(report, '# Reply\n');
     writeFileSync(join(drafts, 'other.md'), 'not the report');
 
-    const ticketId = (app.runtime.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
+    const ticketId = (app.services.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writer.work.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report' });
@@ -398,7 +420,7 @@ describe('createServerApp', () => {
     writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none', approved: false });
     writer.close();
     // Another work item builds a snapshot with the worktree and the report.
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -437,7 +459,7 @@ describe('createServerApp', () => {
     writeFileSync(keys, 'fake token');
     store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: keys, state: 'none', approved: false });
     store.close();
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
     expect(await local(keys)).toEqual(outside);
 
@@ -481,7 +503,7 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
 
     for (const title of ['First', 'Second']) {
-      app.runtime.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
+      app.services.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
       await app.activity.settled();
     }
 
@@ -519,7 +541,7 @@ describe('createServerApp', () => {
     writer.work.updateWorkItem(2, { doneAt: Date.now() - 90 * 86_400_000 });
     writer.close();
     // Another work item builds a list without it.
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'Third', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'Third', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
@@ -539,7 +561,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: workActionRegistry([...BUILT_IN_ACTIONS, archive]) }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch', start: false });
+    app.services.flow.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
     const page = app.page!.opened();

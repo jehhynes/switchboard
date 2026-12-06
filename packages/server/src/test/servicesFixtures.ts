@@ -21,7 +21,11 @@ import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { Runtime, WAKE_MS } from '../runtime.js';
+import { composeServices } from '../root.js';
+import type { ServiceParts, Services } from '../root.js';
+import { WAKE_MS } from '../lifecycle/minuteTimer.js';
+import { ConfigService } from '../settings/configService.js';
+import { PluginRegistry } from '../sources/plugins.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
@@ -29,7 +33,6 @@ import { RECHECK_MS } from '../sessions/reportService.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import { triageText } from '../triage/triageRunner.js';
 import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from './providers.js';
-import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
 import { sessionOpsOf } from '../sessions/sessionOps.js';
 import { doneSince } from '../read-model/rows.js';
@@ -47,16 +50,16 @@ export const T0 = Date.UTC(2026, 9, 3, 12);
 export const claudeCopy = (nativeSessionId: string) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
 
 export let home: string;
-/** The runtimes `setup` built, whose providers' timers and watches run from then until they are closed. */
-const built: Runtime[] = [];
+/** The services `setup` built, whose providers' timers and watches run from then until they are closed. */
+const built: Services[] = [];
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'switchboard-runtime-'));
+  home = mkdtempSync(join(tmpdir(), 'switchboard-services-'));
 });
 
 afterEach(() => {
-  for (const runtime of built.splice(0)) {
-    runtime.close();
+  for (const services of built.splice(0)) {
+    services.close();
   }
 
   rmSync(home, { recursive: true, force: true });
@@ -377,9 +380,9 @@ export class FakeHolder implements HolderConnection {
   close(): void {}
 }
 
-/** Has the runtime's Claude provider read the hook markers, as its timer and watch do. */
-export function readMarkersOf(runtime: Runtime): void {
-  (runtime.providers.get('claude') as unknown as ClaudeProvider).readMarkers();
+/** Has the services's Claude provider read the hook markers, as its timer and watch do. */
+export function readMarkersOf(services: Services): void {
+  (services.providers.get('claude') as unknown as ClaudeProvider).readMarkers();
 }
 
 /** Fakes for the providers' runners, Claude's held (Code Mode) runner and Codex's app-server one, and a Codex client a test watches; each provider builds its own otherwise. */
@@ -401,7 +404,7 @@ export function testProviders(runners: FakeRunners = {}, fake: FakeCodex | null 
   ];
 }
 
-export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, codex: FakeCodex | null = new FakeCodex(), named: Record<string, FakeSource> = {}, extra: Partial<RuntimeDeps> = {}) {
+export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, codex: FakeCodex | null = new FakeCodex(), named: Record<string, FakeSource> = {}, extra: Partial<ServiceParts> = {}) {
   let slept = 0;
   const clock = () => now() + slept;
   const store = migrated.open();
@@ -434,32 +437,42 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: PROTOCOL, build: 'b', port: 4100, token: 'holder-token', pid: holder.welcome.pid, startedAt: '2026-11-18T00:00:00.000Z' }));
   }
 
-  const runtime = new Runtime(
-    {
-      home: home,
-      providers: testProviders(runners, codex, undefined, sleep),
-      osHome: home,
-      env: {},
-      store,
-      exec: cli.exec,
-      git: cli.git,
-      makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { defaultRepository: String(settings.options['repo']).toLowerCase() }) } : null),
-      keyLabels: () => BUILT_IN_KEY_LABELS,
-      now: clock,
-      sleep,
-      newSessionId: () => `s${++ids}`,
-      reports: reportTools(),
-      configDir: join(home, 'cfg'),
-      log: (line) => logs.push(line),
-      holder: { connect: async () => holder, lockHeld: async () => true },
-      activity,
-      ...extra,
-    },
-    cfg,
-  );
+  const providers = testProviders(runners, codex, undefined, sleep);
+  const log = (line: string) => void logs.push(line);
+  const configDir = join(home, 'cfg');
+  const changes: (() => void)[] = [];
+  const changed = () => changes.forEach((listener) => listener());
+  const parts: ServiceParts = {
+    home: home,
+    providers,
+    osHome: home,
+    env: {},
+    configDir,
+    config: new ConfigService({ configDir, providers, plugins: new PluginRegistry(home, undefined, []), recorded: () => store.work.defaultRepositories(), log }, cfg),
+    store,
+    exec: cli.exec,
+    git: cli.git,
+    makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { defaultRepository: String(settings.options['repo']).toLowerCase() }) } : null),
+    kindInfo: () => undefined,
+    keyLabels: () => BUILT_IN_KEY_LABELS,
+    now: clock,
+    sleep,
+    newSessionId: () => `s${++ids}`,
+    reports: reportTools(),
+    log,
+    holder: { connect: async () => holder, lockHeld: async () => true },
+    activity,
+    changed,
+    changedNow: changed,
+    ...extra,
+  };
+  const services = composeServices(parts);
 
-  built.push(runtime);
-  return { store, cli, source, runtime, logs, late, recheck, codex, activity, holder };
+  built.push(services);
+  /** Calls `listener` at each change the services report. */
+  const onChange = (listener: () => void) => void changes.push(listener);
+
+  return { store, cli, source, services, parts, logs, late, recheck, codex, activity, holder, onChange };
 }
 
 
@@ -491,8 +504,8 @@ export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunne
 export async function twoSessions(codeMode: SessionRunner) {
   const context = setup(config(), () => T0, { codeMode });
 
-  context.runtime.flow.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
-  context.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+  context.services.flow.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
+  context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await context.activity.settled();
   context.store.sessions.updateSession('s1', { providerRecord: null, launchId: null });
   context.store.sessions.updateSession('s2', { providerRecord: heldRecord(true), launchId: 'launch-2' });
@@ -503,7 +516,7 @@ export async function twoSessions(codeMode: SessionRunner) {
 /** A held session whose transcript the real Claude conversation adapter reads, with each wait between its reads counted; `codeMode` sets its runner's answers. */
 export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner(codeMode) });
-  const { runtime, activity, store } = context;
+  const { services, activity, store } = context;
   const sleeps: number[] = [];
   let ids = 0;
   const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
@@ -521,9 +534,9 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
     log: () => {},
   }));
 
-  runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+  services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await activity.settled();
-  runtime.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
+  services.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
   const session = store.sessions.activeSessions()[0]!;
   const folder = join(home, 'projects', projectSlug(session.cwd));
   const path = join(folder, `${session.nativeSessionId}.jsonl`);
@@ -542,15 +555,15 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
 }
 
 /** The page's Resume of the session, through its provider (PRD R95, R107); null for one its provider cannot resume. */
-export function resume(context: { runtime: Runtime; store: Store }, sessionId: string): Promise<string | null> | null {
-  return sessionOpsOf(context.runtime.providers, context.store.sessions.session(sessionId)!).resume?.() ?? null;
+export function resume(context: { services: Services; store: Store }, sessionId: string): Promise<string | null> | null {
+  return sessionOpsOf(context.services.providers, context.store.sessions.session(sessionId)!).resume?.() ?? null;
 }
 
 /** A client outside Switchboard resumed the session with this native ID, as a Codex resume hook reports (PRD R107). */
-export function resumedElsewhere(context: { runtime: Runtime; store: Store }, nativeSessionId: string): void {
+export function resumedElsewhere(context: { services: Services; store: Store }, nativeSessionId: string): void {
   const session = context.store.sessions.sessionByNativeId(nativeSessionId);
 
   if (session !== null) {
-    sessionOpsOf(context.runtime.providers, session).resumedElsewhere?.();
+    sessionOpsOf(context.services.providers, session).resumedElsewhere?.();
   }
 }

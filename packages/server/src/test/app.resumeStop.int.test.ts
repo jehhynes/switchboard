@@ -10,11 +10,11 @@ import { RESUME } from '@switchboard/core/sessionInputRoutes';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { describe, expect, it, vi } from 'vitest';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
-import { deferred, fakeRunner } from './runtimeFixtures.js';
+import { deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 
 /** Claude's process of `session` in the holder, exited or live. */
@@ -69,7 +69,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker (t
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     closers.push(() => store.close());
-    app.runtime.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true });
 

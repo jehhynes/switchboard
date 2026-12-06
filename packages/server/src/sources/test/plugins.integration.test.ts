@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import type { PolledTicket } from '@switchboard/core';
-import { createServerApp } from '../../app.js';
+import { createServerApp } from '../../root.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/readModel.js';
 import { closers, fakeProviders, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
@@ -65,7 +65,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     sourceKinds: ['acme'], sourceLabels: { acme: 'Acme requests' }, sourceFields: { acme: fields },
   } });
   expect(await toggleSource(app, { name: 'requests', enabled: true })).toEqual({ status: 200, body: { done: true } });
-  const snapshot = () => app.runtime.snapshot() as Snapshot;
+  const snapshot = () => app.services.snapshot() as Snapshot;
   await until(() => snapshot().workItems[0]?.triage?.playbook === 'requests:handle' && snapshot().pool[0]?.triage?.playbook === 'requests:handle' ? true : null);
   expect(snapshot().workItems).toHaveLength(1);
   expect(snapshot().pool).toHaveLength(1);
@@ -104,13 +104,13 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     { error: 42 },
   ]) {
     writeFileSync(payload, JSON.stringify(malformed));
-    await app.runtime.sources.poll('requests');
-    await app.runtime.sources.poll('requests');
+    await app.services.sources.poll('requests');
+    await app.services.sources.poll('requests');
     await until(() => snapshot().errors.sources['requests'] ?? null);
     expect(snapshot().errors.sources['requests']).toMatch(/^Invalid source poll:/);
     expect((await rows()).map((row) => row.title).sort()).toEqual(['Assigned request', 'Pool request']);
     writeFileSync(payload, JSON.stringify({ tickets: [assigned, pooled] }));
-    await app.runtime.sources.poll('requests');
+    await app.services.sources.poll('requests');
     await until(() => snapshot().errors.sources['requests'] === undefined ? true : null);
     expect(await rows()).toHaveLength(2);
   }

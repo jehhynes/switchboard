@@ -8,7 +8,7 @@ import { IFRAME, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SNOOZED, Store } 
 import type { ExtensionRoute } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -20,7 +20,7 @@ import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { openStream, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { Reply } from '../routes/routeHandler.js';
-import type { RuntimeDeps } from '../runtime.js';
+import type { ServiceParts } from '../root.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { SEND } from '@switchboard/protocol/sessionRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -83,7 +83,7 @@ describe('createServerApp', () => {
     }
 
     const kinds = async (app: Awaited<ReturnType<typeof createServerApp>>) => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds;
-    const settingsError = (app: Awaited<ReturnType<typeof createServerApp>>) => (app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings;
+    const settingsError = (app: Awaited<ReturnType<typeof createServerApp>>) => (app.services.snapshot() as { errors: { settings: string | null } }).errors.settings;
 
     it('accepts settings after a plugin missing at startup has been built', async () => {
       const value = { plugins: ['~/plugins/later.mjs'], sessions: { installHooks: false }, sources: { later: { userId: '1' } } };
@@ -133,7 +133,7 @@ describe('createServerApp', () => {
       await new Promise((done) => setTimeout(done, 50));
 
       expect(await kinds(app)).toEqual(['github', 'zoho', 'fast']);
-      expect((app.runtime.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name)).toEqual(['fast']);
+      expect((app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name)).toEqual(['fast']);
     });
 
     it('applies the settings of the file it resolved the plugins for, when the file changes as the import ends', async () => {
@@ -142,7 +142,7 @@ describe('createServerApp', () => {
       writeSettings({ sessions: { installHooks: false } });
       const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
-      const sources = () => (app.runtime.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
+      const sources = () => (app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
 
       writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } } });
       await until(() => (stage('slow') === 'importing' ? true : null));
@@ -181,17 +181,17 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
-    expect((app.runtime.snapshot() as { configDir: string }).configDir).toBe(configDir);
+    expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
+    expect((app.services.snapshot() as { configDir: string }).configDir).toBe(configDir);
 
     writeFileSync(
       join(configDir, 'settings.json'),
       JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } }),
     );
-    await until(() => ((app.runtime.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
+    await until(() => ((app.services.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
 
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
+    expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
     expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false } });
   });
 
@@ -274,7 +274,7 @@ describe('createServerApp', () => {
     expect(file()).toEqual({ sessions: { installHooks: false } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: first.settings.version })).toEqual({ status: 200, body: { saved: true, version: (await read()).settings.version ?? 'unread' } });
     expect(file()).toEqual(value);
-    await until(() => ((app.runtime.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
+    await until(() => ((app.services.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
 
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version}.', code: 'invalid-input' } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: {}, version: null, configDir: 'D:/old' })).toEqual({

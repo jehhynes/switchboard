@@ -32,6 +32,16 @@ export interface FolderRoots {
   worktrees: string[];
 }
 
+/** Whether two folders are one session folder, as a session's working folder is compared. */
+export function sameSessionFolder(one: string, other: string): boolean {
+  return sessionFolderKey(one) === sessionFolderKey(other);
+}
+
+/** The folder roots: the recent folders, the snapshot's repository roots, and the worktrees of its work items that are not done. */
+export function folderRootsOf(recent: string[], snapshot: { repoRoots: string[]; workItems: ReadonlyArray<{ status: string; worktree?: { path: string } | null }> }): FolderRoots {
+  return { recent, repoRoots: snapshot.repoRoots, worktrees: snapshot.workItems.flatMap((item) => (item.status !== 'done' && item.worktree != null ? [item.worktree.path] : [])) };
+}
+
 /** The starting places of the New session form's folder list and the page's folder browser. */
 export interface FolderPlaces extends FolderRoots {
   /** On this computer's page only: the home folder, then each drive or the file system's root. */

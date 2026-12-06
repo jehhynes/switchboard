@@ -1,5 +1,5 @@
 import { givesUp, waitsOnLimit } from '@switchboard/core';
-import type { FlowEvent, Observations, Session, SessionLimit, Store } from '@switchboard/core';
+import type { FlowEvent, Observations, Session, SessionLimit, SessionOps, Store } from '@switchboard/core';
 
 const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.';
 
@@ -7,10 +7,10 @@ const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were wo
 export interface LimitContinuePorts {
   sessions: Pick<Store['sessions'], 'activeSessions' | 'session' | 'sessionsFor'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
-  /** Whether the server can type into the session, as into one it holds; never into one in the operator's own window. */
-  canType(session: Session): boolean;
-  /** Its provider's read of the session, which says when the operator last typed in its own terminal (`Observations.typedAt`). */
-  observe(session: Session): Promise<Pick<Observations, 'typedAt'>>;
+  /** The operations the session's provider can run on it: the server types into one it can resume, as one it holds; never into one in the operator's own window. */
+  ops(session: Session): Pick<SessionOps, 'resume'>;
+  /** Its provider's read of the session, which says when the operator last typed in its own terminal (`Observations.typedAt`); null when it cannot read it. */
+  observe(session: Session): Promise<Pick<Observations, 'typedAt'> | null>;
   /** Types the text into the session as the server's own message; why not when it cannot. */
   type(sessionId: string, text: string, guard: () => string | null): string | null;
   send(event: Extract<FlowEvent, { type: 'limit-attempt' | 'limit-skipped' }>): void;
@@ -35,7 +35,7 @@ export class LimitContinue {
     for (const session of this.ports.sessions.activeSessions()) {
       const limit = session.rateLimit;
 
-      if (!waitsOnLimit(session) || limit == null || limit.nextAt > now || givesUp(limit, now) || this.#continuing.has(session.id) || !this.ports.canType(session)) {
+      if (!waitsOnLimit(session) || limit == null || limit.nextAt > now || givesUp(limit, now) || this.#continuing.has(session.id) || this.ports.ops(session).resume === undefined) {
         continue;
       }
 
@@ -46,7 +46,7 @@ export class LimitContinue {
       this.#continuing.add(session.id);
 
       try {
-        const { typedAt: typed } = await this.ports.observe(session);
+        const { typedAt: typed } = (await this.ports.observe(session)) ?? {};
 
         if (typed !== undefined) {
           const typedAt = typed[session.id];

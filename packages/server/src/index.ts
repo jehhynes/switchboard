@@ -15,7 +15,7 @@ export * from './app.js';
 export * from './settings/config.js';
 export * from './git/command.js';
 export * from './git/worktrees.js';
-export * from './runtime.js';
+export * from './root.js';
 export * from './sessions/report.js';
 export * from './read-model/readModel.js';
 export * from './access/workspaces.js';

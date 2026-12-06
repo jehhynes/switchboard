@@ -10,7 +10,7 @@ import type { StackView } from '../../changes/stack.js';
 import { isolateGit, makeRepo } from '../../changes/test/gitFixture.js';
 import { readModel } from '../../read-model/readModel.js';
 import { declared } from '../../routes/test/declared.js';
-import { config, setup, T0 } from '../../test/runtimeFixtures.js';
+import { config, setup, T0 } from '../../test/servicesFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 
 beforeAll(() => isolateGit());
@@ -59,7 +59,7 @@ describe('a code host and link kind Switchboard does not ship, with GitHub absen
 
     cfg.settings.sources = {};
 
-    const { store, runtime } = setup(cfg);
+    const { store, services } = setup(cfg);
     // s2 was branched from s0, so the reflog names s0 as its base; the host says its merge request goes into s1.
     const repo = makeRepo({ 'a.txt': 'a\n' });
     const commit = (name: string) => {
@@ -82,7 +82,7 @@ describe('a code host and link kind Switchboard does not ship, with GitHub absen
     store.work.addLink({ ticketId: ticket.id, label: 'Fix', target: mr(2, '/diffs'), reportedAt: T0, mentioned: false });
     store.work.addLink({ ticketId: ticket.id, label: 'Docs', target: 'https://example.com/docs', reportedAt: T0, mentioned: false });
 
-    const row = readModel(runtime.snapshot(), T0, 'W', ACME_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.workItemId === item.id);
+    const row = readModel(services.snapshot(), T0, 'W', ACME_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows).find((one) => one.workItemId === item.id);
 
     expect(row?.links.map((link) => [link.label, link.kind])).toEqual([
       ['MR !2', 'pr'],

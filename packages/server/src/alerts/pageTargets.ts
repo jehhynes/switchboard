@@ -29,6 +29,17 @@ export class PageTargets {
     }
   }
 
+  /** A page's focus as it reports it: whether it may show notifications, when it says, and whether it gained focus. */
+  pageFocus(key: string, focused: boolean, notifies: boolean | undefined): void {
+    if (notifies !== undefined) {
+      this.notifies(key, notifies);
+    }
+
+    if (focused) {
+      this.focused(key);
+    }
+  }
+
   closed(key: string): void {
     this.#pages.delete(key);
   }

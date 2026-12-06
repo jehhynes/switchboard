@@ -62,7 +62,7 @@ export interface ProviderPorts<Holder> {
   hooks(): boolean;
   /** Whether the server has finished its startup and not begun to stop; a provider's timers and watches act only then. */
   running(): boolean;
-  /** The idle limit after which a session the server keeps is released (`--code-mode-idle-ms`). */
+  /** How long a session the server keeps may stay idle before it is released; a start flag can set a shorter limit for tests and live acceptance. */
   idleMs: number;
   sessions: {
     session(id: string): Session | null;

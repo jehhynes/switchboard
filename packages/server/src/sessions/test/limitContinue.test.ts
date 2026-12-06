@@ -28,7 +28,7 @@ function continuing(sessions: Session[], options: { typedAt?: () => Promise<numb
   const ports: LimitContinuePorts = {
     sessions: { activeSessions: () => [...stored.values()], session: (id) => stored.get(id) ?? null, sessionsFor: () => [...stored.values()] },
     work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null) },
-    canType: options.typable ?? (() => true),
+    ops: (one) => (options.typable?.(one) ?? true ? { resume: async () => null } : {}),
     observe: async (one) => {
       if (options.typedAt === undefined) return {};
       const at = await options.typedAt();

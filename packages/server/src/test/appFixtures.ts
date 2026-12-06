@@ -9,7 +9,7 @@ import type { SessionRunner } from '@switchboard/core';
 import type { Contributions } from '../contributions.js';
 import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerApp } from '../app.js';
+import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -21,7 +21,7 @@ import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
-import type { Runtime, RuntimeDeps } from '../runtime.js';
+import type { ServiceParts, Services } from '../root.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { migrated } from './migrated.js';
@@ -89,10 +89,10 @@ export function fakeProviders(runner?: SessionRunner): Contributions['providers'
  * An unstarted ad-hoc work item in `cwd` given a running held Claude session, as a start leaves it, with the ad-hoc reports and no process; returns
  * the session's ID.
  */
-export function runningSession(app: { runtime: Runtime }, cwd: string, id = 'held-1'): string {
-  const store = app.runtime['deps'].store;
+export function runningSession(app: { services: Services; store: Store }, cwd: string, id = 'held-1'): string {
+  const store = app.store;
 
-  app.runtime.flow.send({ type: 'adhoc', prompt: 'Prepare fix', repoRoot: cwd, start: false });
+  app.services.flow.send({ type: 'adhoc', prompt: 'Prepare fix', repoRoot: cwd, start: false });
   const ticket = store.work.tickets('adhoc').at(-1)!;
 
   store.sessions.insertSession({
@@ -123,16 +123,16 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   // The in-thread snapshot builder runs at the setImmediate a change asks for and publishes in the microtasks after it, before this one.
   const published = () => new Promise((done) => setImmediate(done));
 
-  app.runtime.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
+  app.services.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
   await app.activity.settled();
   await published();
 
-  const id = (app.runtime.snapshot() as { workItems: { id: number; ticket: { title: string } }[] }).workItems.find((one) => one.ticket.title === title)!.id;
+  const id = (app.services.snapshot() as { workItems: { id: number; ticket: { title: string } }[] }).workItems.find((one) => one.ticket.title === title)!.id;
   const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
   writer.work.updateWorkItem(id, { status: 'awaiting-approval' });
   writer.close();
-  app.runtime.flow.send({ type: 'adhoc', prompt: `${title} (rebuild)`, repoRoot: 'D:/scratch', start: false });
+  app.services.flow.send({ type: 'adhoc', prompt: `${title} (rebuild)`, repoRoot: 'D:/scratch', start: false });
   await app.activity.settled();
   await published();
   return id;

@@ -8,6 +8,7 @@ import { operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
+import type { FlowRunner } from '../flow/flowRunner.js';
 
 /** How many answers Run a schedule now keeps by page key and `opId`, so a retried command runs once. */
 const KEPT = 100;
@@ -42,6 +43,15 @@ export interface NewSessionDeps {
   show(key: string, workItemId: number): void;
   /** Sends each page its work item's entry again. */
   workItemChanged(): void;
+}
+
+/** The work New session and Run now make through the flow: a standalone session, a task and a schedule's run. */
+export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule'>): Pick<NewSessionDeps, 'newStandalone' | 'newTask' | 'runSchedule'> {
+  return {
+    newStandalone: (folder, provider, model, prompt, made) => flow.makeWorkItem({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.', made),
+    newTask: (folder, provider, model, prompt, start, made) => flow.makeWorkItem({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.', made),
+    runSchedule: (name) => flow.runSchedule(name),
+  };
 }
 
 /** The refusal of a provider that is not registered, which names the registered ones, as "Choose Claude or Codex.". */

@@ -230,7 +230,9 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       const switchboardFolder = newSwitchboardFolder();
       const events: string[] = [];
       let clock = 0;
-      const { link: holder } = link(switchboardFolder, { lockHeld: async () => false, gone: () => events.push('gone'), launch: () => events.push('launch'), now: () => (clock += 6_000) });
+      const { link: holder } = link(switchboardFolder, { lockHeld: async () => false, launch: () => events.push('launch'), now: () => (clock += 6_000) });
+
+      holder.onGone(() => events.push('gone'));
 
       await holder.find(false);
       expect(await holder.find(true)).toEqual({ error: `The terminal holder did not start within 10 seconds. Log: ${join(switchboardFolder, 'holder.log')}` });

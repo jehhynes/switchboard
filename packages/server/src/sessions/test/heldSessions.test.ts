@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HeldSessions } from '../heldSessions.js';
 import type { HeldSessionsDeps } from '../heldSessions.js';
 import type { HolderConnection, HolderFound, HolderRestart } from '../holder.js';
-import { SessionLanes } from '../lanes.js';
+import { ENDING, SessionLanes } from '../lanes.js';
 
 const T0 = Date.UTC(2026, 0, 1);
 const TOKEN = 'holder-token';
@@ -269,7 +269,7 @@ describe('held sessions (PRD R94)', () => {
       expect(h.held.state()?.restart).toEqual({ state: 'running', at: T0 });
       await Promise.all(h.tracked.map((one) => one.done));
 
-      expect(h.tracked.map((one) => one.reason)).toEqual(['restart']);
+      expect(h.tracked.map((one) => one.reason)).toEqual(['the terminal holder is restarting']);
       expect(order).toEqual(['stop o1', 'stop s1', 'stop s2', 'restart']);
       expect(h.resumed).toEqual(['s1', 's2']);
       expect(h.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'Claude Code did not start.' }], error: null });
@@ -572,7 +572,7 @@ describe('a Console terminal through its provider (PRD R107)', () => {
     h.entries.push(...['s1', 's2', 's3', 's4'].map((id) => entry(consoleOf(id), false, 'console', id)));
     await h.held.read();
     await Promise.all(h.tracked.map((one) => one.done));
-    expect(h.tracked.map((one) => one.reason)).toEqual(['end', 'end']);
+    expect(h.tracked.map((one) => one.reason)).toEqual([ENDING, ENDING]);
     // A session still releasing is left to its release, which a new turn can cancel, and a live session keeps its terminal.
     expect(ops.flatMap((one) => one.closed)).toEqual(['s1', 's2']);
   });

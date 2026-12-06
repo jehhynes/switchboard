@@ -8,7 +8,8 @@ import { findHeld, heldFromHolder, isClientTerminal, ownerOf } from './held.js';
 import type { HeldSession, HolderRestartState, HolderState } from './held.js';
 import { olderHolder } from './holderCli.js';
 import type { HolderLink } from './holder.js';
-import { ENDS } from './lanes.js';
+import type { Track } from '../activity.js';
+import { ENDING, ENDS } from './lanes.js';
 import type { SessionLanes } from './lanes.js';
 
 /** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`server.js holder stop --all`). */
@@ -50,8 +51,8 @@ export interface HeldSessionsDeps {
   stop(session: Session): string | null;
   /** Ends a held terminal in the holder directly, as for an orphan; why not, or null. */
   kill(terminal: string): Promise<{ error: string } | null>;
-  /** Runs `work` as an operation the restart and stop wait for, as a session's end when `reason` is `end`. */
-  track(reason: 'end' | 'restart', work: () => Promise<void>): void;
+  /** Runs `work` as an operation the restart and stop wait for, named by `reason`. */
+  track: Track;
   /** The held sessions or the holder's state changed, so the web page needs a new snapshot. */
   changed(): void;
   now(): number;
@@ -126,7 +127,7 @@ export class HeldSessions {
       return 'The terminal holder already runs the installed build.';
     }
 
-    this.deps.track('restart', () => {
+    this.deps.track('the terminal holder is restarting', () => {
       this.restarted = { state: 'running', at: this.deps.now() };
       this.deps.log(`restarting the terminal holder ${welcome.build} to start the installed build`);
       this.deps.changed();
@@ -362,7 +363,7 @@ export class HeldSessions {
       const terminal = session === null || !(session.state === 'ended' || session.released) ? undefined : this.deps.ops(session).terminal?.();
 
       if (terminal?.kind === 'client' && terminal.id === one.terminal) {
-        this.deps.track('end', () => terminal.close());
+        this.deps.track(ENDING, () => terminal.close());
       }
     }
 
@@ -392,6 +393,11 @@ export class HeldSessions {
 
   guarded(): Array<[string, number[]]> {
     return [...this.guards];
+  }
+
+  /** Whether the resume guard holds the session's pids (PRD R95). */
+  isGuarded(sessionId: string): boolean {
+    return this.guarded().some(([id]) => id === sessionId);
   }
 
   /**

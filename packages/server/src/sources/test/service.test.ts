@@ -6,7 +6,7 @@ import type { Config } from '../../settings/config.js';
 import { POLL_FAILURES_SHOWN, REPORT_CHECK_MS, SourcesService } from '../service.js';
 import type { SourceEvent } from '../service.js';
 import { busyWith } from '../../test/helpers.js';
-import { config, deferred, FakeCli, FakeSource, issue } from '../../test/runtimeFixtures.js';
+import { config, deferred, FakeCli, FakeSource, issue } from '../../test/servicesFixtures.js';
 import { migrated } from '../../test/migrated.js';
 
 const stores: Store[] = [];
