@@ -1,5 +1,5 @@
 // The list (architecture.md § Web page): its header, groups and rows, the list's focus and Tab stop, each row's menu, its controls and their
-// forms, the drawer it is outside the phone's layout, and a pool ticket's view, which shows in the work item's place. The page composes it from the inputs below and reaches it through its hooks (`PageFeature`) and what it returns.
+// forms, the drawer it is outside the phone's layout, and a pool ticket's view, which shows in the work item's place. The page composes it from the inputs below and reaches it through what it returns.
 import type { PageAction, PageRow } from '@switchboard/protocol';
 import type { Route as Declared } from '@switchboard/core/route';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
@@ -14,7 +14,7 @@ import { renderDialog } from '../dialogs/dialog.js';
 import type { DialogActions } from '../dialogs/dialog.js';
 import { formDialog, formReady, formSent, hasMainText } from '../dialogs/dialogModel.js';
 import { device } from '../shell/deviceStorage.js';
-import type { PageFeature } from '../shell/feature.js';
+import type { PageMoments } from '../shell/moments.js';
 import { mount } from '../shell/island.js';
 import { isPhone } from '../shell/layout.js';
 import { rowLink, selectedRow, tabUrl } from '../shell/pageState.js';
@@ -83,9 +83,11 @@ export interface ListInputs {
   /** Syncs the page's layers once the list's dialogs are drawn. */
   layered(): void;
   draw(): void;
+  /** The end of each draw of the page, after which the list fits its pills. */
+  moments: Pick<PageMoments, 'drawn'>;
 }
 
-/** The list as the page registers it (`PageFeature`), with what the page runs of it. */
+/** The list as the page composes it, with what the page runs of it. */
 export function listFeature(inputs: ListInputs) {
   const { root, list, head, panel, dialogHost, search, pool, view, page, selection, rowControl, signal, now, wanted, callRoute, newOp, showError, select, openRowLink, openFile, layered, draw, settingsOpen } = inputs;
   const drawer = listDrawer({ root, drawer: inputs.side, sliver: inputs.sliver, backdrop: inputs.backdrop, list, head, listDialog: inputs.listDialog, dialogHost, view, wanted, draw, signal });
@@ -549,16 +551,13 @@ export function listFeature(inputs: ListInputs) {
     }
   };
 
-  const feature = {
-    // Pills that a draw left clipped onto line 2's hidden wrap stop being keyboard stops.
-    pageDrawn: fitListLinks,
-  } satisfies PageFeature;
+  // Pills that a draw left clipped onto line 2's hidden wrap stop being keyboard stops.
+  inputs.moments.drawn.subscribe(fitListLinks);
 
   /** A tree whose row menus run the list's row controls. */
   const rowControls = (tree: ComponentChild): ComponentChild => h(RowMenuActionsContext.Provider, { value: rowMenuActions }, tree);
 
   return {
-    ...feature,
     drawer,
     toggleDrawer,
     rowMenuActions,

@@ -106,6 +106,8 @@ describe('the page in use', () => {
 
     // The More menu over the Browser tab is cut out of the frame, which stays.
     click('#detail [data-action="tab-menu"]');
+    // At the end of the draw that opened it, before the page paints it.
+    expect(last()).toMatchObject({ left: 1000, holes: [{ left: 1400, top: 100, width: 480, height: 400 }], modal: false });
     await flush();
     expect(last()).toMatchObject({ left: 1000, holes: [{ left: 1400, top: 100, width: 480, height: 400 }], modal: false });
     click('#detail [data-action="tab-menu"]');
@@ -173,4 +175,45 @@ describe('the page in use', () => {
     page.close();
   }, 20_000);
 
+  it('cuts a menu out of the embedded browser where it is placed, flipped to fit, in the draw that opens it', async () => {
+    vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
+    const postMessage = vi.mocked(window.parent.postMessage);
+    window.innerWidth = 1920;
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1920);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(1080);
+    let narrow = false;
+    // More's button at the page's right edge: its menu, 480 wide, runs past the page down and to the right, and fits flipped to the left.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const box = this.classList.contains('iframe-slot')
+        ? { left: 1000, top: 120, right: 1900, bottom: 1000 }
+        : this.classList.contains('tab-menu')
+          ? this.classList.contains('flip-x') ? { left: 1420, top: 120, right: 1900, bottom: 520 } : { left: 1860, top: 120, right: 2340, bottom: 520 }
+          : this.classList.contains('tab-more') ? { left: 1860, top: 85, right: 1900, bottom: 120 } : this.classList.contains('side-switch') && narrow ? { left: 1000, top: 85, right: 1001, bottom: 120 } : { left: 0, top: 0, right: 0, bottom: 0 };
+      return { ...box, x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top, toJSON: () => box } as DOMRect;
+    });
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000,
+      toExtension: async () => ({ ok: true }),
+    });
+    const source = FakeSource.last!;
+    hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
+    for (let index = 0; index < 8; index++) {
+      source.emit('artifact', { artifact: { path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 10_000 + index } });
+    }
+    await flush();
+    click('#detail [data-action="iframe-open"]');
+    await flush();
+    // The column's strip narrowed to room for the chosen tab alone, so the rest go into More.
+    narrow = true;
+    click('#detail .link-tab.selected [data-action="iframe-open"]');
+    await flush();
+    const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1);
+
+    click('#detail [data-action="tab-menu"]');
+    expect(root.querySelector('#detail .tab-menu')!.classList.contains('flip-x')).toBe(true);
+    expect(last()).toMatchObject({ holes: [{ left: 1420, top: 120, width: 480, height: 400 }] });
+    page.close();
+  });
 });

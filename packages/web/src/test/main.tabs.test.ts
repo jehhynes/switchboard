@@ -5,6 +5,7 @@ import { html } from './html.js';
 import { CHAT_MAX, CHAT_MIN, loadMermaid, SIDE_MAX, SIDE_MIN, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import type { DiffModule } from '../diff/types.js';
+import type { ConsoleModule } from '../console/consoleFeature.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, GITHUB_ICON, serverAnswer, ZOHO_ICON } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -314,6 +315,37 @@ describe('the page in use', () => {
     hello(again.source, { artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html'), { path: 'chat/new.md', owner: 'chat', kind: 'note', title: 'New', ext: 'md', type: 'markdown', updatedAt: 1 }] });
     expect(localStorage.getItem('switchboard.artifactsSeen')).toBe(fresh);
     again.page.close();
+  });
+
+  it("ends the session's console in the draw that leaves no pane showing it, and keeps it while a draw moves nothing", async () => {
+    window.innerWidth = 1920;
+
+    const mounts: Array<{ host: HTMLElement; disposed: boolean }> = [];
+    const module: ConsoleModule = {
+      mount: (host) => {
+        const one = { host, disposed: false };
+
+        mounts.push(one);
+        return { dispose: () => void (one.disposed = true) };
+      },
+    };
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole: async () => module });
+
+    hello(FakeSource.last!);
+    click('#detail [data-side="console"]');
+    await flush();
+    expect(mounts).toHaveLength(1);
+    expect(mounts[0]!.host.isConnected).toBe(true);
+
+    // A list event draws the page again with the Console still in the column.
+    FakeSource.last!.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
+    expect(mounts[0]!.disposed).toBe(false);
+
+    // History in its place: the same draw ends the console, not a later one.
+    openHistory();
+    expect(root.querySelector('#detail [data-side="history"]')!.getAttribute('aria-selected')).toBe('true');
+    expect(mounts[0]!.disposed).toBe(true);
+    page.close();
   });
 
   it('keeps the artifacts it showed as seen when storage refuses every call', () => {

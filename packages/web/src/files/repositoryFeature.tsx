@@ -8,8 +8,9 @@ import type { FilesDeps, FilesTab } from './files.js';
 import type { RepositoryDeps, RepositorySlice } from './repository.js';
 import { ALL_CHANGES } from './repositoryModel.js';
 import type { PanePorts } from './repositoryPane.js';
-import type { PageFeature } from '../shell/feature.js';
+import type { PageMoments } from '../shell/moments.js';
 import type { PageState } from '../shell/pageState.js';
+import type { TabSetPart } from '../shell/route.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { DiffModule } from '../diff/types.js';
 
@@ -30,6 +31,8 @@ export interface RepositoryInputs extends Pick<ChangesDeps, 'requests' | 'draw' 
   shownPath(path: string): string;
   /** Says something in the toast. */
   say(text: string): void;
+  /** The page's moments the tabs follow: the tab each draw shows, a refresh due and the stream's events. */
+  moments: Pick<PageMoments, 'shown' | 'refresh' | 'event'>;
 }
 
 const textOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
@@ -37,7 +40,7 @@ const textOrNull = (value: unknown): boolean => value === null || typeof value =
 /** Whether a kept tab set's fields of the Changes and Files tabs are well formed: whether each was open, and the file it was at. */
 export const validRepositoryTabs = (set: Readonly<Record<string, unknown>>): boolean => typeof set['changes'] === 'boolean' && textOrNull(set['changesFile']) && typeof set['filesTab'] === 'boolean' && textOrNull(set['filesFile']);
 
-/** The Changes and Files tabs: their kinds, the page's moments they follow, and what the page asks of them by name. */
+/** The Changes and Files tabs: their kinds, their part of a work item's kept tabs, and what the page asks of them by name. */
 export function repositoryFeature(inputs: RepositoryInputs) {
   let module: Promise<DiffModule | null> | null = null;
   // The diff viewer's module, loaded once for the diffs and both file views, and tried again after it failed to load.
@@ -123,7 +126,49 @@ export function repositoryFeature(inputs: RepositoryInputs) {
   /** The tab of the two whose view the page shows, if one is. */
   const showing = () => (changes.inPage() ? changes : files.inPage() ? files : null);
 
-  const feature = {
+  // Each draw: the tabs follow the work item shown, and an open tab reads its list again once the session may have changed the worktree.
+  inputs.moments.shown.subscribe(({ tab: tabShown, turnEnded }) => {
+    const session = inputs.page().session;
+    // Another session of the work item can have changed the worktree.
+    const moved = sessionId !== null && sessionId !== (session?.id ?? null);
+
+    shown = tabShown;
+    sessionId = session?.id ?? null;
+
+    const changed = followItem() || left;
+
+    left = false;
+
+    if (changed || !(turnEnded || moved)) {
+      return;
+    }
+
+    if (changes.get().open) {
+      void changes.refresh();
+    } else if (files.get().open) {
+      void repo.readTree();
+    }
+  });
+  inputs.moments.refresh.subscribe((why) => {
+    // A tab kept through a reconnect reads its list and trees again once the new stream shows the work item, as a new stream reads anew.
+    if (why === 'reconnected' && (changes.get().open || files.get().open)) {
+      void changes.refresh();
+    }
+
+    // The file on disk the Files tab shows, read again as the session may have changed it.
+    followItem();
+    files.refreshFile(why === 'poll');
+  });
+  inputs.moments.event.subscribe(({ data }) => {
+    // Another device ticked a changed file viewed, or cleared its tick.
+    if (data.type === 'viewed') {
+      changes.viewedEvent(data);
+    }
+  });
+
+  return {
+    changesKind: changesTab,
+    filesKind: filesTab,
     tabs: {
       valid: validRepositoryTabs,
       keep: () => {
@@ -146,46 +191,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
           files.openFiles();
         }
       },
-    },
-    follow: (tabShown, turnEnded) => {
-      const session = inputs.page().session;
-      // Another session of the work item can have changed the worktree.
-      const moved = sessionId !== null && sessionId !== (session?.id ?? null);
-
-      shown = tabShown;
-      sessionId = session?.id ?? null;
-
-      const changed = followItem() || left;
-
-      left = false;
-
-      if (changed || !(turnEnded || moved)) {
-        return;
-      }
-
-      if (changes.get().open) {
-        void changes.refresh();
-      } else if (files.get().open) {
-        void repo.readTree();
-      }
-    },
-    // The file on disk the Files tab shows, read again as the session may have changed it.
-    refresh: (poll) => {
-      followItem();
-      files.refreshFile(poll);
-    },
-    event: (_type, _before, data) => {
-      // Another device ticked a changed file viewed, or cleared its tick.
-      if (data.type === 'viewed') {
-        changes.viewedEvent(data);
-      }
-    },
-  } satisfies PageFeature;
-
-  return {
-    ...feature,
-    changesKind: changesTab,
-    filesKind: filesTab,
+    } satisfies TabSetPart,
     /** Shows a worktree file on disk in the Files tab, at its line, as a link in a Markdown file's preview does. */
     openDiskFile: (path: string, line: number | null): void => files.openDiskFile(path, line),
     /**
@@ -204,12 +210,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
 
       files.exploreFolder(root ? '' : relative);
     },
-    /** A tab kept through a reconnect reads its list and trees again once the new stream shows the work item, as a new stream reads anew. */
-    reconnected: (): void => {
-      if (changes.get().open || files.get().open) {
-        void changes.refresh();
-      }
-    },
+
     // Escape closes only the shown tab's menus: a hidden tab keeps its own, and Escape goes on to the page.
     escape: (): 'files' | 'more' | 'options' | null => showing()?.escape() ?? null,
   };

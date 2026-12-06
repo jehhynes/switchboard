@@ -1,12 +1,12 @@
 // The link tabs (architecture.md § Embedded link tabs): the work item's embedded link tabs and their Browser pane, a pool ticket's link tabs
 // shown in the work item's place, the bridge to the browser extension (its host's messages, its Switchboard tab group) and the website frame's
-// place under the page's layers. It owns the `hostSelection` slice; the page composes it from the inputs below and reaches it through its
-// hooks (`PageFeature`) and what it returns.
+// place under the page's layers. It owns the `hostSelection` slice; the page composes it from the inputs below and reaches it through what it
+// returns.
 import type { PageRow, ScopeView } from '@switchboard/protocol';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { SourceIcon } from '@switchboard/core';
-import type { PageFeature } from '../shell/feature.js';
+import type { PageMoments } from '../shell/moments.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from '../shell/route.js';
 import type { Store } from '../shell/store.js';
@@ -113,6 +113,8 @@ export interface LinksInputs {
   offerExtension(): void;
   /** The extension's host says whether it has the focus, for the page's seen marks. */
   hostFocus(focused: boolean): void;
+  /** The page's moments the link tabs follow: each draw's start and end, and the stream's events. */
+  moments: Pick<PageMoments, 'shown' | 'drawn' | 'event'>;
 }
 
 /** A pool ticket shown in the work item's place (architecture.md § Web page, Row actions): its link tabs alone, with no conversation beside them. */
@@ -134,8 +136,8 @@ export interface Pool {
   draw(pane: HTMLElement, row: PageRow): void;
 }
 
-/** The link tabs as the page registers them (`PageFeature`), with their tab kind. */
-export interface Links extends PageFeature {
+/** The link tabs as the page composes them: their tab kind and what the page asks of them by name. */
+export interface Links {
   readonly kind: TabKind;
   /** `links` in a work item's kept tabs: its link tabs as left (`LinkSet`). */
   readonly tabs: TabSetPart;
@@ -479,6 +481,35 @@ export function linksFeature(inputs: LinksInputs): Links {
     },
   };
 
+  // Each draw: the tabs follow the pool ticket shown, else the work item shown, none while another opens.
+  inputs.moments.shown.subscribe(() => {
+    const row = poolRow();
+
+    if (row !== null) {
+      iframe.follow(row);
+    } else if (inputs.scope() === null || inputs.opening()) {
+      iframe.follow(null);
+    } else {
+      iframe.follow(inputs.row(), inputs.review());
+    }
+  });
+  inputs.moments.drawn.subscribe(() => reportFrames());
+  inputs.moments.event.subscribe(({ type }) => {
+    if (type === 'hello' && atLoad === null) atLoad = inputs.enabled();
+    if (type === 'hello' || type === 'settings') {
+      if (atLoad !== inputs.enabled()) iframe.requireReload();
+      else iframe.configure(inputs.enabled());
+      if (atLoad === true && !inputs.enabled() && window.parent !== window) postToHost({ type: 'switchboard-iframe-disabled' });
+    }
+
+    if (type === 'hello' || type === 'scope') {
+      // A new key or work item: the server reads the column, and the work item's tabs, again.
+      setTimeout(reportFrames, 0);
+    }
+
+    applyHostSelection();
+  });
+
   return {
     kind,
     tabs: {
@@ -520,18 +551,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     refused: (id) => {
       if (host.waiting()?.workItemId === id) host.drop();
     },
-    // The tabs follow the pool ticket shown, else the work item shown, none while another opens.
-    follow: () => {
-      const row = poolRow();
 
-      if (row !== null) {
-        iframe.follow(row);
-      } else if (inputs.scope() === null || inputs.opening()) {
-        iframe.follow(null);
-      } else {
-        iframe.follow(inputs.row(), inputs.review());
-      }
-    },
     openTextLink: (url, name) => {
       if (!(browserReady() || extensionLinks)) {
         return false;
@@ -540,21 +560,5 @@ export function linksFeature(inputs: LinksInputs): Links {
       openWebLink(url, name);
       return true;
     },
-    event: (type) => {
-      if (type === 'hello' && atLoad === null) atLoad = inputs.enabled();
-      if (type === 'hello' || type === 'settings') {
-        if (atLoad !== inputs.enabled()) iframe.requireReload();
-        else iframe.configure(inputs.enabled());
-        if (atLoad === true && !inputs.enabled() && window.parent !== window) postToHost({ type: 'switchboard-iframe-disabled' });
-      }
-
-      if (type === 'hello' || type === 'scope') {
-        // A new key or work item: the server reads the column, and the work item's tabs, again.
-        setTimeout(reportFrames, 0);
-      }
-
-      applyHostSelection();
-    },
-    pageDrawn: () => reportFrames(),
   };
 }

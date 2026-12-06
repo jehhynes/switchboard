@@ -4,6 +4,7 @@ import { consoleFeature } from '../consoleFeature.js';
 import type { ConsoleInputs, ConsoleModule } from '../consoleFeature.js';
 import type { ConsoleOptions } from '../console.js';
 import type { Answer } from '../../connection/request.js';
+import { pageMoments } from '../../shell/moments.js';
 
 const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, context: null, limit: null, ...patch });
@@ -26,6 +27,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
         return { dispose: () => (one.disposed = true) };
       },
     };
+    const moments = pageMoments();
     const inputs: ConsoleInputs = {
       post: async (name, body) => (posts.push({ name, body }), options.answer ?? { status: 200, body: { done: true }, failure: null }),
       newOp: () => `op${posts.length}`,
@@ -38,15 +40,16 @@ describe('the Console feature (consoleFeature.ts)', () => {
       takePane: (pane) => void taken.push(pane),
       choose: () => {},
       fallback: () => feature.kind,
+      moments,
     };
     const feature = consoleFeature(inputs);
     const pane = (): HTMLElement => document.body.appendChild(document.createElement('div'));
 
-    return { feature, page, mounts, posts, taken, now, loads: () => loads, pane, draw: (host: HTMLElement) => feature.kind.pane.draw(host) };
+    return { feature, panesDrawn: () => moments.panesDrawn.announce(), page, mounts, posts, taken, now, loads: () => loads, pane, draw: (host: HTMLElement) => feature.kind.pane.draw(host) };
   };
 
   it("mounts the session's console once and moves it to another pane without mounting it again", async () => {
-    const { feature, mounts, taken, pane, draw } = build();
+    const { panesDrawn, mounts, taken, pane, draw } = build();
     const narrow = pane();
     const column = pane();
 
@@ -61,7 +64,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
     // A layout change: another kind draws the first pane, and the column shows the Console.
     narrow.replaceChildren();
     draw(column);
-    feature.drawn();
+    panesDrawn();
     expect(host.parentElement).toBe(column);
     expect(taken.at(-1)).toBe(column);
     expect(mounts).toHaveLength(1);
@@ -73,15 +76,15 @@ describe('the Console feature (consoleFeature.ts)', () => {
   });
 
   it('ends the console once a draw leaves no pane showing it, or with the page', async () => {
-    const { feature, page, mounts, pane, draw } = build();
+    const { panesDrawn, page, mounts, pane, draw } = build();
     const one = pane();
 
     draw(one);
     await tick();
-    feature.drawn();
+    panesDrawn();
     expect(mounts[0]!.disposed).toBe(false);
     one.replaceChildren();
-    feature.drawn();
+    panesDrawn();
     expect(mounts[0]!.disposed).toBe(true);
     draw(one);
     await tick();
@@ -95,7 +98,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
     const one = pane();
 
     draw(one);
-    // A pool ticket's pane draws over it before the script loads, with no `drawn` after.
+    // A pool ticket's pane draws over it before the script loads, with no `panesDrawn` after.
     one.replaceChildren();
     await tick();
     expect(mounts).toHaveLength(0);
@@ -106,14 +109,14 @@ describe('the Console feature (consoleFeature.ts)', () => {
   });
 
   it('ends the console when its pane is detached, even though the host still has a parent', async () => {
-    const { feature, mounts, pane, draw } = build();
+    const { panesDrawn, mounts, pane, draw } = build();
     const one = pane();
 
     draw(one);
     await tick();
     one.remove();
     expect(mounts[0]!.host.parentElement).toBe(one);
-    feature.drawn();
+    panesDrawn();
     expect(mounts[0]!.disposed).toBe(true);
   });
 

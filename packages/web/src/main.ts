@@ -49,7 +49,7 @@ import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
 import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
 import { holdViewport } from './shell/viewportHold.js';
-import { pageFeatures } from './shell/feature.js';
+import { pageMoments } from './shell/moments.js';
 import { settings } from './settings/settings.js';
 import { Connection } from './connection/connection.js';
 import { COMMAND_MS, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch } from './connection/request.js';
@@ -267,7 +267,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
   /** Chooses the opened work item's tabs by the opening rules (`TabChoice.open`), from the tab the server keeps for it. */
   const openTabs = (): void => {
-    features.chosen();
+    moments.chosen.announce();
     choice.open(state.tabs?.workItemId === state.scope?.workItemId ? state.tabs?.tab : null);
   };
   /**
@@ -305,7 +305,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** Shows the conversation's tab as the operator's choice, as for a link to a card or files dropped on another tab. */
   const showHome = (): void => {
     chooseTab(choice.home);
-    features.chosen();
+    moments.chosen.announce();
     draw();
     saveTab();
   };
@@ -357,7 +357,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The session state at the last draw, so a turn's end reads again what the page shows from disk. */
   let sessionState: string | null = null;
   // An open file tab, and the Files tab's file on disk, are read again while in view, so a file the session changes shows its new version.
-  const filePoll = setInterval(() => features.refresh(true), deps.filePollMs ?? FILE_POLL_MS);
+  // The page's moments (moments.ts), which the features subscribe to.
+  const moments = pageMoments();
+  const filePoll = setInterval(() => moments.refresh.announce('poll'), deps.filePollMs ?? FILE_POLL_MS);
   // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
   const dropFileIcons = registerFileIconLoader({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
 
@@ -409,10 +411,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     choose: (kind) => chooseTab(kind),
   });
-  // The page's features (feature.ts), whose hooks the page runs in the order registered.
-  const features = pageFeatures();
   // The Changes and Files tabs (repositoryFeature.tsx).
-  const repository = features.add(repositoryFeature({
+  const repository = repositoryFeature({
     slices: { repository: (deps) => repositorySlice(store, deps), changes: (deps) => changesSlice(store, deps), files: (deps) => filesSlice(store, deps) },
     requests: timers,
     page: () => state,
@@ -431,12 +431,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     shownPath: (path) => shownPath(path),
     say: (text) => toastBox.show(text),
     links: markdownLinks,
-  }));
+    moments,
+  });
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
   const layers = pageLayers(root, { drawer: () => (view.drawer !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
-  const historyTab = features.add(historyFeature({
+  const historyTab = historyFeature({
     store,
     post: (name, body, options) => post(name, body, false, options),
     root,
@@ -458,7 +459,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     show: (kind) => {
       leaving(kind);
       chooseTab(kind);
-      features.chosen();
+      moments.chosen.announce();
       draw();
       (wide() ? detailHead : head).querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
     },
@@ -469,10 +470,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openFile: (path) => documents.openFile(path),
     openFolder: () => void listView.runCommand(),
     openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
-  }));
+    moments,
+  });
   const historyKind: TabKind = historyTab.kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
-  const links = features.add(linksFeature({
+  const links = linksFeature({
     store,
     linkKinds: deps.linkKinds,
     layers,
@@ -522,10 +524,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       hostFocused = focused;
       reportFocus(true);
     },
-  }));
+    moments,
+  });
   const linksKind = links.kind;
   // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
-  const documents = features.add(documentsFeature({
+  const documents = documentsFeature({
     post: (name, body, options) => post(name, body, false, options),
     newOp: () => newOp(),
     storage: device,
@@ -550,9 +553,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     drawPane: (pane, tree) => drawPane(pane, tree),
     scrollPlaces: () => scrollPlaces(),
     keepPlaces: (places) => tabStorage.writeJson(SCROLL_KEY, places),
-  }));
+    moments,
+  });
   // The session's Console (consoleFeature.ts), which ends with the page.
-  const consoleKind: TabKind = features.add(consoleFeature({
+  const consoleKind: TabKind = consoleFeature({
     post: (name, body, options) => post(name, body, false, options),
     newOp: () => newOp(),
     EventSource: deps.EventSource,
@@ -565,7 +569,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     choose: (kind) => chooseTab(kind),
     // History, while open, in place of a Console gone.
     fallback: () => historyKind,
-  })).kind;
+    moments,
+  }).kind;
+  /** The features' parts of a work item's kept tabs. */
+  const tabParts = [repository.tabs, historyTab.tabs, links.tabs, documents.tabs];
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
   // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
   // (`TabKind.openAsFallback`), Changes.
@@ -625,7 +632,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const readTabSets = (): Record<string, TabSet> | null => {
     const kept = device.read(TABS_KEY);
 
-    return kept === null && tabSetsUnkept ? null : parseTabSets(kept, features.parts());
+    return kept === null && tabSetsUnkept ? null : parseTabSets(kept, tabParts);
   };
   let tabSets: Record<string, TabSet> = readTabSets() ?? {};
   /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no scroll place or tab set is kept meanwhile. */
@@ -811,7 +818,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, h(RowMenuActionsContext.Provider, { value: listView.rowMenuActions }, tree));
 
   // The list (listFeature.ts): its header's rows, row menus and controls, the drawer and a pool ticket's view in the work item's place.
-  const listView: List = features.add(listFeature({
+  const listView: List = listFeature({
     root,
     list,
     side: shell.side,
@@ -846,7 +853,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     headerActions,
     layered: () => layers.sync(),
     draw: () => draw(),
-  }));
+    moments,
+  });
 
   /** Shows why something was refused or failed in the toast, or hides a refusal shown there with null. */
   const showError = (text: string | null): void => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning'));
@@ -1125,11 +1133,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // The session may have changed the file shown.
     if (turnEnded) {
-      features.refresh(false);
+      moments.refresh.announce('changed');
     }
 
     if (pool !== null) {
-      features.follow(null, turnEnded);
+      moments.shown.announce({ tab: null, turnEnded });
       layers.sync();
       paneClasses(panel, ['browser-pane']);
       listView.poolView.draw(pool, { fit: tabFit.fit, menu: view.tabMenu, toggleMenu, closeMenu: closeTabMenu });
@@ -1140,7 +1148,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (state.scope === null || pending !== null) {
-      features.follow(null, turnEnded);
+      moments.shown.announce({ tab: null, turnEnded });
       layers.sync();
       mount(head, pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, view.connection))), side ? null : renderOpeningTabs(false)]);
       paneClasses(panel, []);
@@ -1172,7 +1180,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds, toggleMenu, closeMenu: closeTabMenu };
 
     // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
-    features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? choice.side() : choice.main()).id, turnEnded);
+    moments.shown.announce({ tab: isPhone() && root.classList.contains('listing') ? null : (side ? choice.side() : choice.main()).id, turnEnded });
     layers.sync();
     mount(head, [headControls(barFrame(renderHeader(state, view, deps.now()))), side ? null : renderTabs(choice.main().id, strip)]);
 
@@ -1233,7 +1241,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     checkSeen();
     cards.showWaiting();
     cards.showWanted();
-    features.drawn();
+    moments.panesDrawn.announce();
   };
   /**
    * Opens a question card's menu above its button where the conversation's visible room below it is short and the room above is longer
@@ -1367,7 +1375,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     fitMenus();
     watchFades();
-    features.pageDrawn();
+    moments.drawn.announce();
     drawConnection();
     keepRoute();
   };
@@ -1449,7 +1457,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const set: TabSet = { ...choice.kept(), ...features.keep() };
+    const set: TabSet = { ...choice.kept(), ...Object.assign({}, ...tabParts.map((part) => part.keep())) };
     const key = tabSetKey(w);
 
     if (Object.keys(tabSets).at(-1) === key && JSON.stringify(tabSets[key]) === JSON.stringify(set)) {
@@ -1463,14 +1471,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** Puts back a work item's kept tabs: the features' parts, as its Changes, file and link tabs, then the tabs it showed. */
   const restoreTabs = (set: TabSet): void => {
-    features.restore(set, state.scope?.workItemId ?? null);
+    tabParts.forEach((part) => part.restore(set, state.scope?.workItemId ?? null));
 
     choice.restore(set);
   };
 
   window.addEventListener('pagehide', () => (keepScroll(), rememberTabs()), { signal: listening.signal });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && keepScroll(), { signal: listening.signal });
-  document.addEventListener('visibilitychange', () => features.refresh(false), { signal: listening.signal });
+  document.addEventListener('visibilitychange', () => moments.refresh.announce('changed'), { signal: listening.signal });
 
 
   /** Draws before the next repaint, once however many events ask for it before then. */
@@ -1632,7 +1640,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.actions = false;
     view.dialog = null;
     composer.leave();
-    features.chosen();
+    moments.chosen.announce();
     // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
     // Behind the phone's list the address stays the list's (keepRoute).
     if (!stay && listing && isPhone() && !conversationEntry(history.state)) {
@@ -1961,7 +1969,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       leaving(chosen);
       chooseTab(chosen);
       // Artifacts have no fixed tab, so a fixed tab chosen shows none.
-      features.chosen();
+      moments.chosen.announce();
       draw();
       saveTab();
       return;
@@ -2223,9 +2231,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (type === 'hello' && rebound && wanted() !== null && state.scope?.workItemId === wanted() && !keep) {
         rebound = false;
 
-        repository.reconnected();
         // So does the file tab shown, which tries again after a failed read, and the Files tab's file on disk.
-        features.refresh(false);
+        moments.refresh.announce('reconnected');
       }
 
       // The work item being opened has come: its conversation replaces the placeholder.
@@ -2323,17 +2330,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
       }
 
-      if (type === 'hello') {
-        features.hello(shownItem);
-      }
-
       // A kind that showed and shows nothing once the features took a `tabs` event or a `hello`, as the artifact shown closed on another device,
       // gives way in the choice too: History while open, else Changes, in the column, and the conversation in the conversation's pane. It keeps
       // no choice, so a later choice in the other layout does not bring it back.
       if (type === 'tabs' || type === 'hello') {
-        choice.giveWay(() => features.event(type, before.state, data));
+        choice.giveWay(() => moments.event.announce({ type, before: before.state, data }));
       } else {
-        features.event(type, before.state, data);
+        moments.event.announce({ type, before: before.state, data });
       }
 
       // A burst of events, such as a long history read, draws once per frame, not once per event. Live words are drawn above, outside the

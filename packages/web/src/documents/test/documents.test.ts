@@ -9,6 +9,7 @@ import { deviceStorage } from '../../shell/deviceStorage.js';
 import type { TabKind, TabView } from '../../tabs/tabs.js';
 import { markdownHandlers } from '../../test/pageFixtures.js';
 import { mount } from '../../shell/island.js';
+import { pageMoments } from '../../shell/moments.js';
 
 const SEEN = 'switchboard.artifactsSeen';
 const artifact = (path: string, updatedAt: number): ArtifactView => ({ path, owner: 'chat', kind: 'note', title: path, ext: 'md', type: 'markdown', updatedAt });
@@ -39,6 +40,7 @@ describe('the documents (documents.ts)', () => {
       draws: 0,
     };
     const reads: string[] = [];
+    const moments = pageMoments();
     const inputs: DocumentsInputs = {
       post: async (name, body) => (posts.push({ name, body }), options.answer ?? ok),
       newOp: () => `op${posts.length + 1}`,
@@ -75,6 +77,7 @@ describe('the documents (documents.ts)', () => {
       drawPane: () => {},
       scrollPlaces: () => ({}),
       keepPlaces: () => true,
+      moments,
     };
     const feature = documents(inputs);
     /** The artifact tabs the strip shows, by path, with the kind shown under it. */
@@ -94,13 +97,13 @@ describe('the documents (documents.ts)', () => {
     /** The server's closed tabs for a work item as the page state holds them after a `hello` or a `tabs` event, then the event. */
     const server = (type: 'hello' | 'tabs', workItemId: number, closed: Closed[], opId?: string): void => {
       now.tabs = { workItemId, closed, ...(opId === undefined ? {} : { opId }) };
-      feature.event!(type, null, { type } as PageEvent);
+      moments.event.announce({ type, before: null, data: { type } as PageEvent });
     };
 
     /** The artifact chosen, as the work item's kept tabs keep it. */
     const shownArtifact = (): unknown => feature.tabs.keep()['artifact'];
 
-    return { feature, page, posts, chosen, closedTabs, now, reads, tabs, server, shownArtifact, choose: pressArtifact, strip };
+    return { feature, moments, page, posts, chosen, closedTabs, now, reads, tabs, server, shownArtifact, choose: pressArtifact, strip };
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -162,19 +165,19 @@ describe('the documents (documents.ts)', () => {
   });
 
   it("counts a work item's artifacts as shown when this device first sees it, marks a later version unread until it shows, and reads another page's record", () => {
-    const { feature, page, now, tabs, choose } = build();
+    const { moments, page, now, tabs, choose } = build();
     const unread = () => tabs().filter((tab) => tab.unread).map((tab) => tab.subject);
 
-    feature.hello!(1);
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
     expect(JSON.parse(localStorage.getItem(SEEN)!)).toEqual({ '1': { 'chat/a.md': 1_000, 'chat/b.md': 2_000 } });
     expect(unread()).toEqual([]);
 
     now.artifacts = [artifact('chat/a.md', 4_000), artifact('chat/b.md', 2_000)];
     expect(unread()).toEqual(['chat/a.md']);
     choose('chat/a.md');
-    feature.follow('history');
+    moments.shown.announce({ tab: 'history', turnEnded: false });
     expect(unread()).toEqual(['chat/a.md']);
-    feature.follow('artifacts');
+    moments.shown.announce({ tab: 'artifacts', turnEnded: false });
     expect(unread()).toEqual([]);
     expect(JSON.parse(localStorage.getItem(SEEN)!)).toEqual({ '1': { 'chat/a.md': 4_000, 'chat/b.md': 2_000 } });
 
@@ -194,7 +197,7 @@ describe('the documents (documents.ts)', () => {
   });
 
   it("keeps the file tabs in their order with the one shown, restores them, and restores an artifact while it is there, until a `hello` says it is closed", async () => {
-    const { feature, shownArtifact, now, reads } = build();
+    const { feature, moments, shownArtifact, now, reads } = build();
 
     feature.tabs.restore({ artifact: null, files: [{ target: 'D:/w/a.ts', line: 3 }, { target: 'D:/w/b.ts', line: null }], file: 0 }, 1);
     await settle();
@@ -210,15 +213,15 @@ describe('the documents (documents.ts)', () => {
     // The closed one gives way once the work item's `hello` has come, after the page put back its kept tabs.
     feature.tabs.restore(set('chat/b.md'), 1);
     expect(shownArtifact()).toBe('chat/b.md');
-    feature.event!('hello', null, { type: 'hello' } as PageEvent);
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
     expect(shownArtifact()).toBeNull();
     feature.tabs.restore(set('chat/a.md'), 1);
-    feature.event!('hello', null, { type: 'hello' } as PageEvent);
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
     expect(feature.tabs.keep()['artifact']).toBe('chat/a.md');
 
     // Another work item closes every file tab on the next draw.
     now.workItemId = 2;
-    feature.follow('history');
+    moments.shown.announce({ tab: 'history', turnEnded: false });
     expect(feature.tabs.keep()).toEqual({ artifact: 'chat/a.md', files: [], file: null });
     expect([{ artifact: null, files: [], file: null }, { artifact: 1, files: [], file: null }, { artifact: null, files: [{ target: 'x', line: 0 }], file: null }, { artifact: null, files: [], file: 0 }, { artifact: null }].map((one) => feature.tabs.valid(one))).toEqual([true, false, false, false, false]);
   });

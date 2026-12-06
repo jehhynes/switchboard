@@ -8,13 +8,13 @@ import { TICKET_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import type { PageFeature } from '../shell/feature.js';
 import { mount } from '../shell/island.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { tabUrl } from '../shell/pageState.js';
 import { withScroll } from '../shell/route.js';
 import type { ScrollPlace, TabSetPart } from '../shell/route.js';
+import type { PageMoments } from '../shell/moments.js';
 import type { Store } from '../shell/store.js';
 import type { TabKind } from '../tabs/tabs.js';
 import { EMPTY_HISTORY_UI, expandable, historyStates, needsYou, renderHistory, renderStatesDialog, stateStep } from './history.js';
@@ -69,23 +69,15 @@ export interface HistoryInputs {
   openSession(workItemId: number, sessionId: string): void;
   /** Opens the work item's folder in VS Code. */
   openFolder(): void;
+  /** The page's moments History follows: the tab each draw shows and the stream's events. */
+  moments: Pick<PageMoments, 'shown' | 'event'>;
 }
 
-/** The History feature as the page registers it (`PageFeature`), with its tab kind. */
-export interface History extends PageFeature {
+/** The History feature as the page composes it: its tab kind and what the page asks of it by name. */
+export interface History {
   readonly kind: TabKind;
   /** `history: true` in the work item's kept tabs while History is open for it; absent while closed. */
   readonly tabs: TabSetPart;
-  /**
-   * Follows whether the History tab shows, on each draw: while it does, the open work item's ticket's History is read at once, every
-   * `HISTORY_REFRESH_MS` and soon after a list change, and its States dialog shows; another ticket's starts at Loading…, and the same
-   * ticket's keeps what it showed until the read answers. Hidden, it reads nothing, and an answer on its way is dropped.
-   */
-  follow(shown: string | null): void;
-  /** A stream event the page applied: a list change or a new pinned state reads an open History again soon. */
-  event(type: string, before: StateView | null): void;
-  /** A `hello` showed the work item `shownItem`: History a row's menu chose for it before its `hello` opens now that its kept tabs are back. */
-  hello(shownItem: number | null): void;
   /** A row menu's History: the row's work item's History tab; the header's menu names the open work item, a row's in the list opens its row first. */
   openForRow(row: string): void;
   /** The header's History for a work item open without a row in the list. */
@@ -425,60 +417,64 @@ export function historyFeature(inputs: HistoryInputs): History {
   inputs.statesHost.addEventListener('click', (event) => void press(event.target as HTMLElement), { signal: inputs.signal });
   inputs.statesHost.addEventListener('keydown', statesKey, { signal: inputs.signal });
 
+  /**
+   * Each draw follows whether the History tab shows: while it does, the open work item's ticket's History is read at once, every
+   * `HISTORY_REFRESH_MS` and soon after a list change, and its States dialog shows; another ticket's starts at Loading…, and the same ticket's
+   * keeps what it showed until the read answers. Hidden, it reads nothing, and an answer on its way is dropped.
+   */
+  inputs.moments.shown.subscribe(({ tab: shownTab }) => {
+    const shows = shownTab === kind.id;
+    const ticket = shows ? (inputs.row()?.history ?? null) : null;
+
+    if (ticket === null) {
+      if (live) {
+        stop();
+      }
+    } else {
+      if (shown?.ticketId !== ticket.ticketId) {
+        shown = { ticketId: ticket.ticketId, key: ticket.key, view: null, categories: [], error: null, ui: uis.get(ticket.ticketId) ?? { ...EMPTY_HISTORY_UI } };
+        reads++;
+        live = false;
+      }
+
+      if (!live) {
+        live = true;
+        tick ??= setInterval(() => void read(), HISTORY_REFRESH_MS);
+        void read();
+      }
+    }
+
+    const dialog = shows && offered() ? renderStatesDialog(shown, inputs.state(), inputs.now(), head()) : null;
+
+    mount(inputs.statesHost, dialog === null ? null : h(MarkdownLinksContext.Provider, { value: inputs.links }, dialog));
+  });
+  inputs.moments.event.subscribe(({ type, before }) => {
+    // A `hello` showed the work item: History a row's menu chose for it before its `hello` opens now that its kept tabs are back.
+    if (type === 'hello' && onHello !== null) {
+      const asked = onHello;
+
+      onHello = null;
+
+      if (asked === inputs.scope()?.workItemId) {
+        queueMicrotask(() => inputs.scope()?.workItemId === asked && openTab());
+      }
+    }
+
+    // A list change or a new pinned state reads an open History again soon: the new state moves the one before it into the timeline.
+    if ((type === 'list' || (type === 'state' && inputs.state()?.id !== before?.id)) && live && change === null) {
+      change = setTimeout(() => {
+        change = null;
+        void read();
+      }, HISTORY_CHANGE_MS);
+    }
+  });
+
   return {
     kind,
     tabs: {
       valid: (set) => set['history'] === undefined || typeof set['history'] === 'boolean',
       keep: () => (kind.shows() ? { history: true } : {}),
       restore: (set, workItemId) => setFor(set['history'] === true ? workItemId : null),
-    },
-    follow: (shownTab) => {
-      const shows = shownTab === kind.id;
-      const ticket = shows ? (inputs.row()?.history ?? null) : null;
-
-      if (ticket === null) {
-        if (live) {
-          stop();
-        }
-      } else {
-        if (shown?.ticketId !== ticket.ticketId) {
-          shown = { ticketId: ticket.ticketId, key: ticket.key, view: null, categories: [], error: null, ui: uis.get(ticket.ticketId) ?? { ...EMPTY_HISTORY_UI } };
-          reads++;
-          live = false;
-        }
-
-        if (!live) {
-          live = true;
-          tick ??= setInterval(() => void read(), HISTORY_REFRESH_MS);
-          void read();
-        }
-      }
-
-      const dialog = shows && offered() ? renderStatesDialog(shown, inputs.state(), inputs.now(), head()) : null;
-
-      mount(inputs.statesHost, dialog === null ? null : h(MarkdownLinksContext.Provider, { value: inputs.links }, dialog));
-    },
-    event: (type, before) => {
-      // A new pinned state moves the one before it into the timeline, which the next read brings.
-      if ((type === 'list' || (type === 'state' && inputs.state()?.id !== before?.id)) && live && change === null) {
-        change = setTimeout(() => {
-          change = null;
-          void read();
-        }, HISTORY_CHANGE_MS);
-      }
-    },
-    hello: (shownItem) => {
-      if (onHello === null) {
-        return;
-      }
-
-      const asked = onHello;
-
-      onHello = null;
-
-      if (asked === shownItem) {
-        queueMicrotask(() => inputs.scope()?.workItemId === asked && openTab());
-      }
     },
     openForRow: (row) =>
       inputs.forRow(

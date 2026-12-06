@@ -5,6 +5,7 @@ import type { HistoryInputs } from '../historyFeature.js';
 import type { Answer } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';
 import { parseRoute } from '../../shell/route.js';
+import { pageMoments } from '../../shell/moments.js';
 import { Store } from '../../shell/store.js';
 import { opened as openedSlice } from '../../tabs/tabs.js';
 import { markdownHandlers } from '../../test/pageFixtures.js';
@@ -29,6 +30,7 @@ describe('the History feature (historyFeature.ts)', () => {
     const posts: Array<{ name: string; body: Record<string, unknown> }> = [];
     const pane = document.createElement('div');
     const noop = (): void => {};
+    const moments = pageMoments();
     const inputs: HistoryInputs = {
       store,
       post: async (name, body) => (posts.push({ name, body }), answer(name)),
@@ -56,32 +58,35 @@ describe('the History feature (historyFeature.ts)', () => {
       openFile: noop,
       openFolder: noop,
       openSession: noop,
+      moments,
     };
     const feature = historyFeature(inputs);
+    /** A draw that shows the tab `tab`, or none. */
+    const follow = (tab: string | null): void => moments.shown.announce({ tab, turnEnded: false });
 
-    return { feature, opened, page, posts, pane };
+    return { feature, follow, opened, page, posts, pane };
   };
 
   it("reads its ticket's History by its route while it shows, never while hidden, and not after the page ends", async () => {
     vi.useFakeTimers();
-    const { feature, page, posts } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
+    const { follow, page, posts } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
     const reads = () => posts.map((one) => `${one.name} ${String(one.body['ticketId'])}`);
 
-    feature.follow(null);
+    follow(null);
     await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
     expect(reads()).toEqual([]);
 
-    feature.follow('history');
+    follow('history');
     await vi.advanceTimersByTimeAsync(REFRESH_MS - 1);
     expect(reads()).toEqual(['page-history 77']);
     await vi.advanceTimersByTimeAsync(1);
     expect(reads()).toEqual(['page-history 77', 'page-history 77']);
 
-    feature.follow(null);
+    follow(null);
     await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
     expect(reads()).toHaveLength(2);
 
-    feature.follow('history');
+    follow('history');
     expect(reads()).toHaveLength(3);
     page.abort();
     await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
@@ -89,9 +94,9 @@ describe('the History feature (historyFeature.ts)', () => {
   });
 
   it("shows the server's refusal of the read where the History draws", async () => {
-    const { feature, pane } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
+    const { follow, pane } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
 
-    feature.follow('history');
+    follow('history');
     await vi.waitFor(() => expect(pane.querySelector('.hist-error')?.textContent).toBe('Unknown ticket 77.'));
   });
 

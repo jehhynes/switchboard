@@ -6,7 +6,7 @@ import { CONSOLE_INPUT } from '@switchboard/core/sessionInputRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import type { PageFeature } from '../shell/feature.js';
+import type { PageMoments } from '../shell/moments.js';
 import { consoleNote, hasConsole } from './consoleState.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
@@ -38,13 +38,13 @@ export interface ConsoleInputs {
   choose(kind: TabKind): void;
   /** The kind the conversation's pane shows in place of a Console gone, while that kind has something to show. */
   fallback(): TabKind;
+  /** The page's draw of the shown work item's panes, after which a console no pane shows ends. */
+  moments: Pick<PageMoments, 'panesDrawn'>;
 }
 
-/** The Console feature as the page registers it (`PageFeature`), with its tab kind. */
-export interface ConsoleFeature extends PageFeature {
+/** The Console feature as the page composes it: its tab kind. */
+export interface ConsoleFeature {
   readonly kind: TabKind;
-  /** After a draw: ends the console once no pane shows it. */
-  drawn(): void;
 }
 
 /** A pane's one line, as `renderEmpty` draws it. */
@@ -120,7 +120,7 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
         return;
       }
 
-      // A draw that took the host off the page, as a pool ticket's, may come without `drawn`; the console mounts when it shows again.
+      // A draw that took the host off the page, as a pool ticket's, may come without `panesDrawn`; the console mounts when it shows again.
       if (!host.isConnected) {
         shown = null;
         return;
@@ -149,14 +149,14 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
   const shows = (): boolean => hasConsole(inputs.session());
   const kind: TabKind = consoleKind({ shows, draw, choose: () => inputs.choose(kind), fallback: () => inputs.fallback() });
 
-  return {
-    kind,
-    drawn: () => {
-      if (shown !== null && !shown.host.isConnected) {
-        end();
-      }
-    },
-  };
+  // After a draw of the panes: the console ends once no pane shows it.
+  inputs.moments.panesDrawn.subscribe(() => {
+    if (shown !== null && !shown.host.isConnected) {
+      end();
+    }
+  });
+
+  return { kind };
 }
 
 /** The console script's and xterm.js styles' hashed names in the build this page was built with (`packages/web/assets.mjs`). */
