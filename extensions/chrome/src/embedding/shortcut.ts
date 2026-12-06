@@ -8,11 +8,11 @@ export async function shortcutRequest(sender: IframeSender, remote: string | nul
   return { icon: await save() };
 }
 
-/** The packaged icon a shortcut request asks for: the PNG a Linux launcher takes, else the multi-size ICO a Windows shortcut takes. */
-export function shortcutIconFile(message: unknown): { asset: string; type: string; filename: string } {
-  return (message as { format?: unknown } | null)?.format === 'png'
-    ? { asset: 'icon-256.png', type: 'image/png', filename: 'switchboard.png' }
-    : { asset: 'switchboard.ico', type: 'image/x-icon', filename: 'switchboard.ico' };
+/** The packaged icon a shortcut request asks for: the PNG a Linux launcher takes or the multi-size ICO a Windows shortcut takes; null for another format. */
+export function shortcutIconFile(message: unknown): { asset: string; type: string; filename: string } | null {
+  const format = (message as { format?: unknown } | null)?.format;
+  if (format === 'png') return { asset: 'icon-256.png', type: 'image/png', filename: 'switchboard.png' };
+  return format === 'ico' ? { asset: 'switchboard.ico', type: 'image/x-icon', filename: 'switchboard.ico' } : null;
 }
 
 /** Wait for the browser to finish writing an icon, then use its actual path, including redirected Downloads folders. */

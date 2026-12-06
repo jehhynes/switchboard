@@ -44,7 +44,7 @@ describe('packaged background startup', () => {
       expect(updated).toHaveLength(2);
       expect(alarms).toHaveLength(1);
       for (const type of ['iframe-shortcut', 'iframe-enable', 'iframe-disable', 'iframe-launch', 'iframe-check', 'links', 'open']) {
-        expect(external[0]!({ type }, {}, respond)).toBe(true);
+        expect(external[0]!(type === 'iframe-shortcut' ? { type, format: 'png' } : { type }, {}, respond)).toBe(true);
       }
       expect(external[0]!({ type: 'iframe-unknown' }, {}, respond)).toBe(false);
     } else {

@@ -8,11 +8,15 @@ import type { IframeLease, IframeSender } from './iframe.js';
 export function embeddingHandlers(routes: Promise<ServerRoutes>): MessageHandlers<IframeSender> {
   const shortcut: MessageHandler<IframeSender> = (message, sender, sendResponse) => {
     if ((message as { type?: unknown } | null)?.type !== 'iframe-shortcut') return false;
+    const icon = shortcutIconFile(message);
+    if (icon === null) {
+      sendResponse({ error: 'Ask for the shortcut icon as png or ico.' });
+      return true;
+    }
     void routes.then(async (server) => {
       sendResponse(await shortcutRequest(sender, server.origin,
         (origin) => iframeEnabled((url, signal) => fetch(url, { credentials: 'include', cache: 'no-store', signal }), origin, server.origin),
         async () => {
-          const icon = shortcutIconFile(message);
           const bytes = new Uint8Array(await (await fetch(chrome.runtime.getURL(icon.asset))).arrayBuffer());
           const data = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
           return downloadedIcon(chrome.downloads, `data:${icon.type};base64,${data}`, icon.filename);

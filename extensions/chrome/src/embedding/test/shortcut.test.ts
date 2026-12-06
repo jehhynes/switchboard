@@ -53,10 +53,11 @@ describe('shortcut icon download', () => {
 
 
 describe('shortcut icon choice', () => {
-  it('saves the PNG for a Linux request and the ICO otherwise, including from a page older than the format field', () => {
+  it('saves the PNG for a Linux request and the ICO for a Windows one, and nothing for a request without either format', () => {
     expect(shortcutIconFile({ type: 'iframe-shortcut', format: 'png' })).toEqual({ asset: 'icon-256.png', type: 'image/png', filename: 'switchboard.png' });
-    for (const message of [{ type: 'iframe-shortcut' }, { type: 'iframe-shortcut', format: 'ico' }, { type: 'iframe-shortcut', format: 'PNG' }, null]) {
-      expect(shortcutIconFile(message)).toEqual({ asset: 'switchboard.ico', type: 'image/x-icon', filename: 'switchboard.ico' });
+    expect(shortcutIconFile({ type: 'iframe-shortcut', format: 'ico' })).toEqual({ asset: 'switchboard.ico', type: 'image/x-icon', filename: 'switchboard.ico' });
+    for (const message of [{ type: 'iframe-shortcut' }, { type: 'iframe-shortcut', format: 'PNG' }, null]) {
+      expect(shortcutIconFile(message)).toBeNull();
     }
   });
 });
