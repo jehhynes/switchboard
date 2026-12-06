@@ -242,7 +242,7 @@ describe('the page', () => {
     const { page, source } = start();
     const composer = root.querySelector<HTMLElement>('#composer')!;
     const input = composer.querySelector('textarea')!;
-    const mic = () => composer.querySelector<HTMLElement>('button[data-voice="mic"]')!;
+    const mic = () => composer.querySelector<HTMLElement>('button.mic')!;
     const offTab = () => root.classList.contains('off-conversation');
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
@@ -297,7 +297,7 @@ describe('the page', () => {
   it('stops dictation when another work item opens or the page is hidden', () => {
     speech();
     const { page, source } = start();
-    const mic = () => root.querySelector<HTMLElement>('#composer button[data-voice="mic"]')!;
+    const mic = () => root.querySelector<HTMLElement>('#composer button.mic')!;
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
     mic().click();
@@ -305,7 +305,7 @@ describe('the page', () => {
     source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, scopeGen: 4, workItemId: 2, workItem: { ...scope.workItem!, workItemId: 2 } }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
     expect(FakeRecognition.last!.aborted).toBe(true);
     expect(root.classList.contains('dictating')).toBe(false);
-    expect(mic().getAttribute('data-on')).toBe('true');
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
 
     mic().click();
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
@@ -313,7 +313,7 @@ describe('the page', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     hidden.mockRestore();
     expect(FakeRecognition.last!.aborted).toBe(true);
-    expect(mic().getAttribute('data-on')).toBe('true');
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
     page.close();
   });
 
@@ -454,7 +454,7 @@ describe('the page', () => {
     window.innerWidth = 375;
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await open();
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
+    root.querySelector<HTMLElement>('.composer-mic button.mic')!.click();
     FakeRecognition.last!.listen();
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();
@@ -464,7 +464,7 @@ describe('the page', () => {
     // A wide page keeps the conversation beside the list: dictation goes on.
     window.innerWidth = 1440;
     await open();
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
+    root.querySelector<HTMLElement>('.composer-mic button.mic')!.click();
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();
     expect(FakeRecognition.last!.aborted).toBe(false);

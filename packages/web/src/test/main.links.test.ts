@@ -297,7 +297,7 @@ describe('the page in use', () => {
     await flush();
     expect(posts.find((post) => post.url.endsWith('/prompt'))?.body).toMatchObject({ sessionId: 's', scopeGen: 3 });
     expect(root.querySelector('.prompt-screen')!.textContent).toContain('Do you want to proceed?');
-    expect([...root.querySelectorAll('.prompt-card [data-action="prompt-key"]')].map((button) => button.textContent)).toEqual(['1 Yes', '2 No', 'Cancel (Esc)']);
+    expect([...root.querySelectorAll('.prompt-card [data-prompt-key]')].map((button) => button.textContent)).toEqual(['1 Yes', '2 No', 'Cancel (Esc)']);
     expect(root.querySelector('.prompt-card')!.getAttribute('aria-label')).toBe('Claude wants to run a command');
     expect(root.querySelector('.prompt-card .request-title')!.textContent).toContain('Claude wants to run a command');
     expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it below.');
@@ -322,7 +322,7 @@ describe('the page in use', () => {
     hello(source, { sessions: [session({ provider: 'claude', state: 'waiting', waitingFor: 'start-prompt', interactions: [{ shape: 'terminal-prompt', title: 'Claude asks you' }] })] });
     await flush();
     await flush();
-    expect([...root.querySelectorAll('.prompt-card [data-action="prompt-key"]')].map((button) => button.textContent)).toEqual(['1 No, exit', '2 Yes, I trust this folder', 'Cancel (Esc)']);
+    expect([...root.querySelectorAll('.prompt-card [data-prompt-key]')].map((button) => button.textContent)).toEqual(['1 No, exit', '2 Yes, I trust this folder', 'Cancel (Esc)']);
     expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it below.');
 
     click('.prompt-card [data-prompt-key="2"]');

@@ -86,7 +86,7 @@ describe('the page in use', () => {
     expect(scrolled).toEqual(['reply:r1']);
     expect(root.querySelector('.question-card')!.classList.contains('linked')).toBe(true);
     expect(root.querySelector('.question-card .qc-done .qc-progress')!.textContent).toBe('Question answered');
-    click('.question-card [data-action="goto-message"]');
+    click('.question-card .qc-cross-link');
     expect(scrolled).toEqual(['reply:r1', 'm1']);
     expect(root.querySelector('li[data-id="m1"]')!.classList.contains('linked')).toBe(true);
 
@@ -100,7 +100,7 @@ describe('the page in use', () => {
     // An Answers message the transcript does not show leaves its question open on the card, to answer again there.
     hello(source, { questions, items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Working on it.' }), message('m1', 4, { delivery: 'unconfirmed', text: '[answers]\n- code-mode-session: Move this work to a Code Mode session? → B) Yes', answers: [{ replyId: 'r1', slug: 'move-work-code', letters: ['B'], other: '', via: 'card' }] })] });
     expect(root.querySelector('.question-card.qc-collapsed')).toBeNull();
-    expect(root.querySelector('.question-card [data-action="card-send"]')).not.toBeNull();
+    expect(root.querySelector('.question-card .qc-send')).not.toBeNull();
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
     page.close();
   });
@@ -227,7 +227,7 @@ describe('the page in use', () => {
       hello(source, { items: [answer], questions: questionsOf([asked, answer]), more: true });
       expect(root.querySelector('.question-card')).toBeNull();
       answers['/history'] = { status: 200, body: { items: [asked], more: false } };
-      click('li[data-id="m1"] [data-action="goto-card"]');
+      click('li[data-id="m1"] [data-target-card]');
       await flush();
       await flush();
       await flush();
@@ -342,13 +342,13 @@ describe('the page in use', () => {
       expect(scrolled).toEqual(['reply:gone']);
 
       // One question at a time, with the draft on the server and a send of the answered one only.
-      click('.still-open [data-action="card-pick"][data-letter="B"]');
+      click('.still-open .qc-option[data-letter="B"]');
       expect(posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)?.body).toMatchObject({ sessionId: 's', card: 'reply:gone', draft: { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } } });
       expect(step()).toBe('port-choice');
-      click('.still-open [data-action="card-next"]');
+      click('.still-open .qc-next');
       expect(step()).toBe('keep-route');
       expect(section()!.querySelector('textarea.qc-comment')).not.toBeNull();
-      click('.still-open [data-action="card-send"]');
+      click('.still-open .qc-send');
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(0);
       expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([{ card: 'reply:gone', slug: 'port-choice', letters: ['B'], other: '' }]);
@@ -359,8 +359,8 @@ describe('the page in use', () => {
       emitQuestions(source, questionsOf(items, { carried: [answered, gone[1]!] }));
       expect(step()).toBe('keep-route');
       expect(section()!.querySelectorAll('.qc-row')).toHaveLength(1);
-      click('.still-open [data-action="card-menu"]');
-      click('.still-open [data-action="card-dismiss"]');
+      click('.still-open .qc-menu-button');
+      click('.still-open .qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
       expect(posts.find((post) => post.url.endsWith('/card-dismiss'))?.body).toMatchObject({ sessionId: 's', card: 'reply:gone', slug: 'keep-route' });
 
@@ -387,11 +387,11 @@ describe('the page in use', () => {
       hello(source, { items: typed, questions: questionsOf(typed, { carried: gone }) });
       expect(step()).toBe('keep-route');
       expect(root.querySelector('li[data-id="m11"] .answers-answer')!.textContent).toBe('1');
-      expect(root.querySelector('li[data-id="m11"] [data-action="goto-card"]')!.getAttribute('data-target-card')).toBe('reply:gone');
+      expect(root.querySelector('li[data-id="m11"] [data-target-card]')!.getAttribute('data-target-card')).toBe('reply:gone');
 
       // A session that cannot take answers shows the card locked, as under a reply.
       hello(source, { items, questions, sessions: [session({ conversation: 'read-only' })] });
-      expect(section()!.querySelector<HTMLButtonElement>('[data-action="card-pick"]')!.disabled).toBe(true);
+      expect(section()!.querySelector<HTMLButtonElement>('.qc-option')!.disabled).toBe(true);
       page.close();
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).getBoundingClientRect;
@@ -412,18 +412,18 @@ describe('the page in use', () => {
 
       hello(source, { items: [reply('r1', 2, { opening: asked })], questions });
       expect(root.querySelector('.qc-progress')!.textContent).toBe('Question 1 of 2');
-      click('[data-action="card-pick"][data-letter="B"]');
+      click('.qc-option[data-letter="B"]');
       expect(root.querySelector('[data-letter="B"]')!.getAttribute('aria-checked')).toBe('true');
       expect(drafts().at(-1)).toEqual({ step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } });
       // A pick stays on its question, so a comment can follow it; Next moves on.
       await vi.advanceTimersByTimeAsync(1000);
       expect(step()).toBe('port-choice');
-      click('[data-action="card-next"]');
+      click('.qc-next');
       expect(step()).toBe('keep-route');
-      expect(root.querySelector('[data-action="card-send"]')!.textContent).toBe('Send 1 of 2');
-      click('[data-action="card-back"]');
+      expect(root.querySelector('.qc-send')!.textContent).toBe('Send 1 of 2');
+      click('.qc-back');
       expect(step()).toBe('port-choice');
-      click('[data-action="card-next"]');
+      click('.qc-next');
       // The Comment field's text reaches the server once the typing pauses.
       const other = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
 
@@ -436,27 +436,27 @@ describe('the page in use', () => {
       emitQuestions(source, { ...questions, drafts: { 'reply:r1': drafts().at(-1) as CardDraft } });
       emitQuestions(source, { ...questions, drafts: { 'reply:r1': { step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: null }, 'keep-route': { letters: ['A'], other: null } } } } });
       expect(root.querySelector('[data-letter="A"]')!.getAttribute('aria-checked')).toBe('true');
-      expect(root.querySelector('[data-action="card-send"]')!.textContent).toBe('Send 2 answers');
+      expect(root.querySelector('.qc-send')!.textContent).toBe('Send 2 answers');
 
       answers['/send'] = { status: 409, body: { error: 'That question was withdrawn.' } };
-      click('[data-action="card-send"]');
+      click('.qc-send');
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(0);
       expect(posts.find((post) => post.url.endsWith('/send'))?.body).toMatchObject({ sessionId: 's', launch: 'L', scopeGen: 3, answers: [{ card: 'reply:r1', slug: 'port-choice', letters: ['A'], other: '' }, { card: 'reply:r1', slug: 'keep-route', letters: ['A'], other: '' }] });
       expect(posts.find((post) => post.url.endsWith('/send'))?.body).not.toHaveProperty('text');
       expect(root.querySelector('.qc-error')!.textContent).toBe('That question was withdrawn.');
-      expect(root.querySelector<HTMLButtonElement>('[data-action="card-send"]')!.disabled).toBe(false);
+      expect(root.querySelector<HTMLButtonElement>('.qc-send')!.disabled).toBe(false);
 
       // Dismiss is in the card's menu.
-      click('[data-action="card-menu"]');
-      click('[data-action="card-dismiss"]');
+      click('.qc-menu-button');
+      click('.qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
       expect(posts.find((post) => post.url.endsWith('/card-dismiss'))?.body).toMatchObject({ sessionId: 's', card: 'reply:r1', slug: 'keep-route', scopeGen: 3, opId: expect.stringMatching(/./) });
 
       // A dismissal the server refuses shows its reason on the card.
       answers['/card-dismiss'] = { status: 409, body: { error: 'That question was dismissed.' } };
-      click('[data-action="card-menu"]');
-      click('[data-action="card-dismiss"]');
+      click('.qc-menu-button');
+      click('.qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
       expect(root.querySelector('.qc-error')!.textContent).toBe('That question was dismissed.');
       page.close();
@@ -482,28 +482,28 @@ describe('the page in use', () => {
       hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {} } });
       // A comment typed, then at once a pick: the pick's draft carries the comment.
       type('unless 2 is taken');
-      click('[data-action="card-pick"][data-letter="A"]');
+      click('.qc-option[data-letter="A"]');
       expect(drafts().at(-1)).toEqual({ step: 'port-choice', picks: { 'port-choice': { letters: ['A'], other: 'unless 2 is taken' } } });
       // Picking the picked option again drops it and leaves the comment as the answer.
-      click('[data-action="card-pick"][data-letter="A"]');
+      click('.qc-option[data-letter="A"]');
       expect(root.querySelector('[data-letter="A"]')!.getAttribute('aria-checked')).toBe('false');
-      expect(root.querySelector<HTMLButtonElement>('[data-action="card-next"]')!.disabled).toBe(false);
+      expect(root.querySelector<HTMLButtonElement>('.qc-next')!.disabled).toBe(false);
       // A comment alone enables Next at once, before the typing pauses.
       type('');
-      expect(root.querySelector<HTMLButtonElement>('[data-action="card-next"]')!.disabled).toBe(true);
+      expect(root.querySelector<HTMLButtonElement>('.qc-next')!.disabled).toBe(true);
       type('either');
-      expect(root.querySelector<HTMLButtonElement>('[data-action="card-next"]')!.disabled).toBe(false);
-      click('[data-action="card-pick"][data-letter="B"]');
+      expect(root.querySelector<HTMLButtonElement>('.qc-next')!.disabled).toBe(false);
+      click('.qc-option[data-letter="B"]');
       // Next straight after typing carries the newest comment.
       type('unless it is taken');
-      click('[data-action="card-next"]');
+      click('.qc-next');
       expect(drafts().at(-1)).toEqual({ step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: 'unless it is taken' } } });
       // Send counts a comment typed alone at once.
-      expect(root.querySelector('[data-action="card-send"]')!.textContent).toBe('Send 1 of 2');
+      expect(root.querySelector('.qc-send')!.textContent).toBe('Send 1 of 2');
       type('next week');
-      expect(root.querySelector('[data-action="card-send"]')!.textContent).toBe('Send 2 answers');
-      click('[data-action="card-pick"][data-letter="B"]');
-      click('[data-action="card-send"]');
+      expect(root.querySelector('.qc-send')!.textContent).toBe('Send 2 answers');
+      click('.qc-option[data-letter="B"]');
+      click('.qc-send');
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(0);
       expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([
@@ -527,22 +527,22 @@ describe('the page in use', () => {
 
     hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} } });
     click('#detail .panel-max');
-    click('[data-action="card-menu"]');
+    click('.qc-menu-button');
     expect(menuOpen()).toBe(true);
     // Down from its button reaches Dismiss.
-    root.querySelector<HTMLElement>('[data-action="card-menu"]')!.focus();
+    root.querySelector<HTMLElement>('.qc-menu-button')!.focus();
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-    expect(document.activeElement).toBe(root.querySelector('[data-action="card-dismiss"]'));
+    expect(document.activeElement).toBe(root.querySelector('.qc-dismiss'));
     // A letter there is the menu's, not an answer.
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
     expect(root.querySelector('[data-letter="A"]')!.getAttribute('aria-checked')).toBe('false');
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(menuOpen()).toBe(false);
     expect(root.classList.contains('maximized')).toBe(true);
-    expect(document.activeElement).toBe(root.querySelector('[data-action="card-menu"]'));
+    expect(document.activeElement).toBe(root.querySelector('.qc-menu-button'));
 
     // A press inside keeps it, one outside closes it.
-    click('[data-action="card-menu"]');
+    click('.qc-menu-button');
     root.querySelector('.qc-menu')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(menuOpen()).toBe(true);
     root.querySelector('.qc-head')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
@@ -557,7 +557,7 @@ describe('the page in use', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return this.classList.contains('qc-menu-anchor') ? rect(346, 24) : this.classList.contains('qc-menu') ? rect(374, 60) : rect(0, 0);
     });
-    click('[data-action="card-menu"]');
+    click('.qc-menu-button');
     expect(root.querySelector('.qc-menu')!.classList.contains('flip-y')).toBe(true);
     // Near the box's top it opens down, as drawn.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -579,7 +579,7 @@ describe('the page in use', () => {
     const blur = () => window.dispatchEvent(new Event('blur'));
 
     hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])], items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} } });
-    for (const [opener, menu] of [['button.actions', '.actions-menu'], ['button.picker', '.conversation-menu'], ['[data-action="card-menu"]', '.qc-menu'], ['.more-actions', '.more-menu']]) {
+    for (const [opener, menu] of [['button.actions', '.actions-menu'], ['button.picker', '.conversation-menu'], ['.qc-menu-button', '.qc-menu'], ['.more-actions', '.more-menu']]) {
       click(opener!);
       expect(root.querySelector(menu!)).not.toBeNull();
       blur();
@@ -700,7 +700,7 @@ describe('the page in use', () => {
       const { page, source } = start();
       const questions = { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {} };
       const drafts = () => posts.filter((post) => post.url.endsWith('/card-draft')).map((post) => post.body);
-      const field = (card: string) => root.querySelector<HTMLTextAreaElement>(`textarea.qc-comment[data-card="${card}"]`)!;
+      const field = (card: string) => root.querySelector<HTMLTextAreaElement>(`.question-card[data-card="${card}"] textarea.qc-comment`)!;
       const type = (card: string, text: string) => {
         field(card).value = text;
         field(card).dispatchEvent(new Event('input', { bubbles: true }));
@@ -754,7 +754,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(root.classList.contains('listing')).toBe(false);
       // A comment typed in the card, still in its pause, and then Back to the list: the work item stays shown behind it.
-      const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment[data-card="reply:r1"]')!;
+      const field = root.querySelector<HTMLTextAreaElement>('.question-card[data-card="reply:r1"] textarea.qc-comment')!;
 
       field.value = 'later';
       field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -791,7 +791,7 @@ describe('the page in use', () => {
     try {
       const { page, source } = start();
       const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
-      const field = () => root.querySelector<HTMLTextAreaElement>('textarea.qc-comment[data-card="reply:r1"]')!;
+      const field = () => root.querySelector<HTMLTextAreaElement>('.question-card[data-card="reply:r1"] textarea.qc-comment')!;
       const older = { step: 'port-choice', picks: { 'port-choice': { letters: [], other: 'older' } } };
 
       hello(source, { items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
@@ -805,7 +805,7 @@ describe('the page in use', () => {
       expect(field().value).toBe('newest');
       emitQuestions(source, { ...questions, drafts: {} });
       expect(field().value).toBe('newest');
-      click('[data-action="card-send"]');
+      click('.qc-send');
       await vi.advanceTimersByTimeAsync(0);
       expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([{ card: 'reply:r1', slug: 'port-choice', letters: [], other: 'newest' }]);
       page.close();
@@ -820,7 +820,7 @@ describe('the page in use', () => {
     try {
       const { page, source } = start();
       const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
-      const field = () => root.querySelector<HTMLTextAreaElement>('textarea.qc-comment[data-card="reply:r1"]')!;
+      const field = () => root.querySelector<HTMLTextAreaElement>('.question-card[data-card="reply:r1"] textarea.qc-comment')!;
       const draft = (other: string) => ({ step: 'port-choice', picks: { 'port-choice': { letters: [], other } } });
       // Another device picks B.
       const picked = { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } };
@@ -1097,7 +1097,7 @@ describe('the page in use', () => {
       field().dispatchEvent(new Event('input', { bubbles: true }));
       await vi.advanceTimersByTimeAsync(100);
       expect(field()?.value).toBe('newest still typing');
-      click('[data-action="card-send"]');
+      click('.qc-send');
       await vi.advanceTimersByTimeAsync(0);
       expect(posts.filter(post => post.url.endsWith('/send')).at(-1)?.body['answers']).toEqual([{ card: 'reply:r1', slug: 'port-choice', letters: [], other: 'newest still typing' }]);
     } finally {
@@ -1336,7 +1336,7 @@ describe('the page in use', () => {
 
     hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
     expect(root.querySelector('#panel')!.textContent).toContain('Short.');
-    click('[data-action="more"]');
+    click('.reply-fade');
     expect(shownText()).toContain('Whole reply.');
     click('[data-action="picker"]');
     expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'New session in this work item…']);
@@ -1346,7 +1346,7 @@ describe('the page in use', () => {
     expect(location.hash).toBe('#w=2');
     hello(source, { scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     answers['/history'] = { status: 200, body: { items: [message('m0', 0)], more: false } };
-    click('[data-action="earlier"]');
+    click('.earlier-items');
     await flush();
     await flush();
     expect(page.state().items[0]!.id).toBe('m0');

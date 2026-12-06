@@ -2,13 +2,12 @@ import { heldSessions as createHeldSessions, HeldDialog } from '../console/heldS
 import type { HeldSessionsDialog } from '../console/heldSessions.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import type { ComponentChildren, VNode } from 'preact';
-import { providerMark } from '../shell/providerIcons.js';
+import { ProviderMark } from '../shell/providerIcons.js';
 import { mount } from '../shell/island.js';
 import { LogViewer } from '../log/logViewer.js';
 import { GrowingText } from '../dialogs/grow.js';
 import { AppShortcut } from './appShortcut.js';
 import { EXTENSION_DOWNLOAD } from '@switchboard/core/pageRoutes';
-import { trusted } from '../markdown/trusted.js';
 import type { ProviderDescriptor, SourceIcon, ThemeColor } from '@switchboard/core';
 import { fullTime } from '../shell/formatTime.js';
 import { timeAgo, timeAt } from '@switchboard/core/time';
@@ -824,7 +823,7 @@ function NewSession({ dialog, header, cancel, error, local }: { dialog: NewSessi
               <div class="provider-switch" role="group" aria-label="Provider">
                 {installed.map((one) => (
                   <button type="button" class="provider-option" data-action="list-provider" data-provider={one.id} aria-pressed={one.id === dialog.provider}>
-                    {trusted(providerMark(one.id, one, 'provider-option-mark'))}
+                    <ProviderMark provider={one.id} mark={one} class="provider-option-mark" />
                     <span>{one.label}</span>
                   </button>
                 ))}

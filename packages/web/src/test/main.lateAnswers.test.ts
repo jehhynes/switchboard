@@ -112,7 +112,7 @@ describe('the page against late answers', () => {
     const { page, source } = start(/history/);
 
     helloFor(source, 1, 3, [message('a1', 1, { workItemId: 1 })]);
-    root.querySelector<HTMLElement>('[data-action="earlier"]')!.click();
+    root.querySelector<HTMLElement>('.earlier-items')!.click();
     helloFor(source, 2, 4, [message('b1', 1, { workItemId: 2 })]);
     pending.shift()!.resolve({ status: 200, body: { items: [message('a0', 0, { workItemId: 1 })], more: false } });
     await flush();
@@ -141,13 +141,13 @@ describe('the page against late answers', () => {
     const { page, source } = start(/send/);
 
     helloFor(source, 1, 3, [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' })]);
-    root.querySelector<HTMLElement>('[data-action="card-pick"][data-letter="A"]')!.click();
-    root.querySelector<HTMLElement>('[data-action="card-send"]')!.click();
+    root.querySelector<HTMLElement>('.qc-option[data-letter="A"]')!.click();
+    root.querySelector<HTMLElement>('.qc-send')!.click();
     pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
     source.emit('message', { message: message('m5', 9, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: '[answers]\n- pick: Pick: → A) x' }) });
     expect(root.querySelector('.qc-error')!.textContent).toBe('The session ended.');
-    expect(root.querySelector<HTMLButtonElement>('[data-action="card-send"]')!.disabled).toBe(false);
+    expect(root.querySelector<HTMLButtonElement>('.qc-send')!.disabled).toBe(false);
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('');
     page.close();
   });
@@ -162,14 +162,14 @@ describe('the page against late answers', () => {
 
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', provider: 'codex', state: 'waiting', waitingFor: 'question', interactions })], items: [], more: false, state: null, artifacts: [] });
     expect(root.querySelector('#panel')!.textContent).toContain('Answer it in the terminal.');
-    expect([...root.querySelectorAll('[data-action="request-decision"]')].map((button) => button.textContent)).toEqual(['Run it this once', 'Refuse']);
+    expect([...root.querySelectorAll('.request-button')].map((button) => button.textContent)).toEqual(['Run it this once', 'Refuse']);
     expect(root.querySelector<HTMLInputElement>('.request-field[data-field="q1:key"]')!.type).toBe('password');
-    root.querySelector<HTMLElement>('[data-action="request-decision"][data-decision="accept"]')!.click();
+    root.querySelector<HTMLElement>('.request-button[data-decision="accept"]')!.click();
     await flush();
     expect(posts.find((post) => post.url.endsWith('/answer'))?.body).toMatchObject({ sessionId: 's1', requestId: 'p1', answer: 'accept', scopeGen: 3 });
 
-    root.querySelector<HTMLElement>('[data-action="request-option"][data-value="8799"]')!.click();
-    root.querySelector<HTMLElement>('[data-action="request-answer"]')!.click();
+    root.querySelector<HTMLElement>('.question-option[data-value="8799"]')!.click();
+    root.querySelector<HTMLElement>('.question-submit')!.click();
     await flush();
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Answer "Key?" first.');
 
@@ -177,7 +177,7 @@ describe('the page against late answers', () => {
 
     secret.value = 'abc';
     secret.dispatchEvent(new Event('input', { bubbles: true }));
-    root.querySelector<HTMLElement>('[data-action="request-answer"]')!.click();
+    root.querySelector<HTMLElement>('.question-submit')!.click();
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/answer')).at(-1)?.body).toMatchObject({ requestId: 'q1', answer: { port: '8799', key: 'abc' } });
     page.close();
@@ -262,7 +262,7 @@ describe('the page against late answers', () => {
     expect(menu.hidden).toBe(true);
 
     // Dictated words change the text the answer was for.
-    click('button[data-voice="mic"]');
+    click('button.mic');
     typeIn('/co');
     FakeRecognition.last!.hear(['now', true]);
     expect(root.querySelector('textarea')!.value).toBe('/co now');
@@ -278,7 +278,7 @@ describe('the page against late answers', () => {
     FakeRecognition.last!.hear(['more', true]);
     expect(menu.hidden).toBe(true);
     expect(root.querySelector('textarea')!.value).toBe('/co more');
-    click('button[data-voice="mic"]');
+    click('button.mic');
 
     // Another work item chosen before its scope comes.
     typeIn('see @sr');
@@ -350,7 +350,7 @@ describe('the page against late answers', () => {
     speech();
     const { page, source } = start(/send/);
     const input = root.querySelector('textarea')!;
-    const mic = () => root.querySelector<HTMLElement>('button[data-voice="mic"]')!;
+    const mic = () => root.querySelector<HTMLElement>('button.mic')!;
 
     helloFor(source, 1, 3);
     mic().click();
@@ -362,7 +362,7 @@ describe('the page against late answers', () => {
     await flush();
     // Send stops dictation at once, so words heard after it are not part of the message, and the server tags the message from `dictated`.
     expect(FakeRecognition.last!.aborted).toBe(true);
-    expect(mic().getAttribute('data-on')).toBe('true');
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
     expect(sends().at(-1)).toEqual({ scopeGen: 3, pageKey: 'pk', opId: expect.any(String), sessionId: 's1', launch: 'L', text: 'Also, fix it', dictated: true });
 
     // Refused, the box keeps its text, still dictated.
@@ -425,7 +425,7 @@ describe('the page against late answers', () => {
     const { page, source } = start(/send/);
     const input = root.querySelector('textarea')!;
     const live = root.querySelector<HTMLElement>('.live-words')!;
-    const mic = () => root.querySelector<HTMLElement>('button[data-voice="mic"]')!;
+    const mic = () => root.querySelector<HTMLElement>('button.mic')!;
 
     helloFor(source, 1, 3);
     mic().click();
@@ -448,7 +448,7 @@ describe('the page against late answers', () => {
 
     // The mic button's stop lets the words still being heard finish and join the box.
     mic().click();
-    expect([recognition.stopped, recognition.aborted, mic().getAttribute('data-on')]).toEqual([true, false, 'true']);
+    expect([recognition.stopped, recognition.aborted, mic().getAttribute('aria-pressed')]).toEqual([true, false, 'false']);
     recognition.hear(['now', true]);
     expect(input.value).toBe('Please fix the login page now');
 
@@ -456,19 +456,19 @@ describe('the page against late answers', () => {
     mic().click();
     FakeRecognition.last!.fail('not-allowed');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
-    expect(mic().getAttribute('data-on')).toBe('true');
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
     mic().click();
     expect(root.querySelector('.toast.warning')).toBeNull();
     FakeRecognition.last!.fail('no-speech');
     expect(root.querySelector('.toast.warning')).toBeNull();
-    expect(mic().getAttribute('data-on')).toBe('true');
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
     page.close();
   });
   it('starts no dictation while a message is on its way, so words heard then are not lost when the box empties', async () => {
     speech();
     const { page, source } = start(/send/);
     const input = root.querySelector('textarea')!;
-    const mic = () => root.querySelector<HTMLElement>('button[data-voice="mic"]')!;
+    const mic = () => root.querySelector<HTMLElement>('button.mic')!;
 
     helloFor(source, 1, 3);
     mic().click();
@@ -480,7 +480,7 @@ describe('the page against late answers', () => {
     // The mic's click while the send waits starts nothing.
     mic().click();
     expect(FakeRecognition.made).toHaveLength(made);
-    expect(mic().getAttribute('data-on')).toBe('true');
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
     pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
     expect(input.value).toBe('');
@@ -495,7 +495,7 @@ describe('the page against late answers', () => {
     const first = start(/send/);
 
     helloFor(first.source, 1, 3);
-    root.querySelector<HTMLElement>('button[data-voice="mic"]')!.click();
+    root.querySelector<HTMLElement>('button.mic')!.click();
     FakeRecognition.last!.hear(['check the logs', true]);
     first.page.close();
 

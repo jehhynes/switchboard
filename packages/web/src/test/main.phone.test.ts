@@ -120,7 +120,7 @@ describe('the page', () => {
     expect(root.classList.contains('drawers')).toBe(false);
     expect(history.state).toEqual({ switchboardConversation: true });
     // Back leaves the work item, so dictation for it stops.
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
+    root.querySelector<HTMLElement>('.composer-mic button.mic')!.click();
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();
     expect(root.classList.contains('listing')).toBe(true);
@@ -402,7 +402,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
       root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
       await flush();
       source.emit('hello', { key: 'pk', groups, scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
-      root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
+      root.querySelector<HTMLElement>('.composer-mic button.mic')!.click();
       FakeRecognition.last!.listen();
     };
     const swipe = async (): Promise<void> => {

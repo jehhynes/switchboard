@@ -6,7 +6,6 @@ import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuP
 import { webLink } from './markdown/markdown.js';
 import { collapsedGroups, GROUPS_KEY } from './list/listState.js';
 import { hasMainText } from './dialogs/dialogModel.js';
-import { renderMicButton } from './conversation/voiceControls.js';
 import { newView } from './shell/pageUiState.js';
 import type { NewDraft } from './conversation/newDraft.js';
 import type { PageUiState } from './shell/pageUiState.js';
@@ -21,12 +20,14 @@ import { renderHeader } from './conversation/header.js';
 import { renderMaximize, renderSideSwitch, renderTabs } from './tabs/strip.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './shell/layout.js';
 import { renderTimeline, timelineInputs } from './conversation/timeline.js';
+import type { TimelineActions } from './conversation/timeline.js';
 import { interactions } from './conversation/interactions.js';
 import { fitFade } from './conversation/replyFade.js';
-import { isAnswerMessage, questionsWaiting } from './conversation/questionCard.js';
+import { isAnswerMessage } from './conversation/answersBubble.js';
+import type { CardActions } from './conversation/questionCard.js';
 import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
 import { toast } from './shell/toast.js';
-import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote, renderShared } from './conversation/composer.js';
+import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote } from './conversation/composer.js';
 import { barFrame, drawShell } from './shell/shell.js';
 import { composerInput } from './conversation/composerInput.js';
 import { listHeader, NO_PROVIDER } from './list/listHeader.js';
@@ -70,8 +71,7 @@ import type { ConsoleModule } from './console/consoleFeature.js';
 import type { Opening } from './shell/opening.js';
 import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './shell/route.js';
 import type { Route, ScrollPlace, TabSet } from './shell/route.js';
-import { renderContextMeter } from './conversation/contextMeter.js';
-import type { ContextDetailsState, ContextMenuState } from './conversation/contextMeter.js';
+import type { ContextDetailsState, ContextMenuState, ContextMeterActions } from './conversation/contextMeter.js';
 
 import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
 import { FileViews, quoteText } from './files/fileView.js';
@@ -449,7 +449,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       // A timeline drawn from the same inputs is left as it is, so an event that changes nothing in it, such as a list change, costs nothing here.
       if (drawn === undefined || !preactPanes.has(pane) || timelineInputs(state, view, at).some((one, index) => one !== drawn[index])) {
-        drawPane(pane, renderTimeline(state, view, at));
+        drawPane(pane, renderTimeline(state, view, at, timelineActions, cardActions));
         // After the draw, which opens the newest reply for good in `view.open` when it has to.
         timelineDrawn.set(pane, timelineInputs(state, view, at));
       }
@@ -858,12 +858,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   }));
 
   // ---- The composer ----
-  mount(composerHost, renderComposer());
+  mount(composerHost, renderComposer({ chip: { count: 0, hidden: true, go: () => undefined }, meter: null, mic: null }));
 
   const input = composerHost.querySelector('textarea')!;
   const send = composerHost.querySelector<HTMLButtonElement>('button.send')!;
   const menu = composerHost.querySelector<HTMLElement>('.composer-menu')!;
-  const micSlot = composerHost.querySelector<HTMLElement>('.composer-mic')!;
   const contextSlot = composerHost.querySelector<HTMLElement>('.context-meter')!;
   const liveWords = composerHost.querySelector<HTMLElement>('.live-words')!;
   const mirror = composerHost.querySelector<HTMLElement>('.live-mirror')!;
@@ -1519,25 +1518,19 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       void follow();
     }
   });
-  micSlot.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-voice="mic"]');
-
-    if (button === null) {
+  /** The mic starts dictation; not while a message is on its way: the box is read-only until the server answers, and taken, it empties. */
+  const startDictation = (): void => {
+    if (sending) {
       return;
     }
 
-    // Not while a message is on its way: the box is read-only until the server answers, and taken, it empties.
-    if (button.dataset['on'] === 'true') {
-      if (sending) {
-        return;
-      }
-
-      showError(null);
-      dictation.start();
-    } else {
-      dictation.stop();
-    }
-  });
+    showError(null);
+    dictation.start();
+  };
+  /** Whether the composer shows the mic: a session it can talk to, in a browser that takes dictation. */
+  let micShown = false;
+  /** The questions-waiting chip: how many questions wait, the card it goes to, and whether it hides. */
+  let waiting: { count: number; key: string | null; hidden: boolean } = { count: 0, key: null, hidden: true };
   // The context meter's menu (architecture.md § Context meter): closed, open, or asking to confirm Compact, which sends /compact as a chosen
   // slash command to the session the page shows, leaving the box's draft alone.
   let contextMenu: ContextMenuState = 'closed';
@@ -1545,6 +1538,29 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // the page shows another scope.
   let contextDetails: { key: string | null; scopeGen: number | null; sessionId: string; state: ContextDetailsState } | null = null;
   const detailsShown = (asked: { key: string | null; scopeGen: number | null; sessionId: string }): boolean => asked.key === state.key && asked.scopeGen === (state.scope?.scopeGen ?? null) && asked.sessionId === state.session?.id;
+  const contextActions: ContextMeterActions = {
+    toggle: () => setContextMenu(contextMenu === 'closed' ? 'open' : 'closed'),
+    compact: () => setContextMenu('confirm', 'compact-confirm'),
+    cancel: () => setContextMenu('open', 'compact'),
+    confirm: () => void compact(),
+    details: () => void showDetails(),
+    escape: () => setContextMenu('closed', 'toggle'),
+  };
+  /** Draws the composer's parts: the chip of questions waiting, the context meter and the mic. */
+  const drawComposer = (): void => {
+    const details = contextDetails?.state ?? { state: 'none' as const };
+    // New session in this work item…'s draft has no session whose context to show yet.
+    const full = state.connected && state.session?.conversation === 'full' && !draftShown();
+
+    mount(
+      composerHost,
+      renderComposer({
+        chip: { count: waiting.count, hidden: waiting.hidden, go: () => waiting.key !== null && gotoCard(waiting.key) },
+        meter: state.session === null ? null : { view: state.session.context, menu: contextMenu, compact: full, details, actions: contextActions },
+        mic: micShown ? { state: dictation.state, start: startDictation, stop: () => dictation.stop() } : null,
+      }),
+    );
+  };
   const drawContext = (): void => {
     // New session in this work item…'s draft has no session whose context to show yet.
     const full = state.connected && state.session?.conversation === 'full' && !draftShown();
@@ -1557,9 +1573,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       contextDetails = null;
     }
 
-    const details = contextDetails?.state ?? { state: 'none' as const };
-
-    mount(contextSlot, state.session === null ? null : renderShared(renderContextMeter(state.session.context, contextMenu, full, details)));
+    drawComposer();
   };
   const setContextMenu = (menu: ContextMenuState, focus: string | null = null): void => {
     contextMenu = menu;
@@ -1621,35 +1635,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     drawContext();
   };
 
-  // A click in the meter can redraw the element it hit, which then is no longer in the slot when the click reaches the document.
-  let slotClick: Event | null = null;
-
-  contextSlot.addEventListener('click', (event) => {
-    slotClick = event;
-    const which = (event.target as HTMLElement).closest<HTMLElement>('[data-context]')?.dataset['context'];
-
-    if (which === 'toggle') {
-      setContextMenu(contextMenu === 'closed' ? 'open' : 'closed');
-    } else if (which === 'compact') {
-      setContextMenu('confirm', 'compact-confirm');
-    } else if (which === 'cancel') {
-      setContextMenu('open', 'compact');
-    } else if (which === 'compact-confirm') {
-      void compact();
-    } else if (which === 'details') {
-      void showDetails();
-    }
-  });
-  contextSlot.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && contextMenu !== 'closed') {
-      event.stopPropagation();
-      setContextMenu('closed', 'toggle');
-    }
-  });
+  // A click in the meter can redraw the element it hit, which is still on the click's path.
   document.addEventListener(
     'click',
     (event) => {
-      if (contextMenu !== 'closed' && event !== slotClick && !contextSlot.contains(event.target as Node)) {
+      if (contextMenu !== 'closed' && !event.composedPath().includes(contextSlot)) {
         setContextMenu('closed');
       }
     },
@@ -1722,7 +1712,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       dictation.abort();
     }
 
-    mount(micSlot, live && dictation.supported ? renderShared(renderMicButton(dictation.state)) : null);
+    micShown = live && dictation.supported;
     drawContext();
     grow();
     refresh();
@@ -1904,27 +1894,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * pushed it up or another tab is shown (PRD R103).
    */
   const showWaiting = (): void => {
-    const chip = composerHost.querySelector<HTMLElement>('.question-waiting')!;
     // Every open question of the conversation counts, from the server, which reads back past the items the page holds; the chip goes to the oldest.
     const count = state.questions?.open ?? 0;
     const key = state.questions?.oldest ?? null;
-
     // Questions the page cannot answer, while the composer could not send, have no chip.
-    if (key === null || count === 0 || !state.connected || state.session?.conversation !== 'full') {
-      chip.hidden = true;
-      return;
+    const shown = key !== null && count > 0 && state.connected && state.session?.conversation === 'full';
+    const card = shown ? [...document.querySelectorAll<HTMLElement>('.question-card')].find((one) => one.dataset['cardKey'] === key) : undefined;
+    const next = shown ? { count, key, hidden: card !== undefined && inView(card, panel) } : { ...waiting, hidden: true };
+
+    if (next.count !== waiting.count || next.key !== waiting.key || next.hidden !== waiting.hidden) {
+      waiting = next;
+      drawComposer();
     }
-
-    const shown = questionsWaiting(count);
-
-    if (chip.dataset['targetCard'] !== key || chip.innerHTML !== shown) {
-      chip.dataset['targetCard'] = key;
-      chip.innerHTML = shown;
-    }
-
-    const card = [...document.querySelectorAll<HTMLElement>('.question-card')].find((one) => one.dataset['cardKey'] === key);
-
-    chip.hidden = card !== undefined && inView(card, panel);
   };
 
   /**
@@ -2386,11 +2367,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       frame = null;
     }
 
-    // A card is drawn anew from HTML, so the control that had the focus in it gets it back, with a Comment field's caret.
-    const focus = asked.focus();
-
     drawRegions();
-    asked.restoreFocus(focus);
 
     // Measured again after a draw that changed the tabs, since More and the tabs drawn may have changed; twice at most.
     for (let again = 0; again < 3 && fitStripTabs(); again++) {
@@ -2943,6 +2920,37 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     toEnd: () => toEnd(),
   });
 
+  /** Shows a card a link goes to; one whose reply is older than the items the page holds is read back to, as a row's waiting questions are. */
+  const gotoCard = (key: string): void => {
+    const workItemId = state.scope?.workItemId ?? null;
+
+    if (workItemId !== null && state.more && ![...document.querySelectorAll<HTMLElement>('.question-card')].some((card) => card.dataset['cardKey'] === key)) {
+      cardWanted = { workItemId, card: key, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: true };
+      showWantedCard();
+      return;
+    }
+
+    showLinked(conversationKind, () => [...document.querySelectorAll<HTMLElement>('.question-card')].find((card) => card.dataset['cardKey'] === key) ?? null);
+    [...document.querySelectorAll<HTMLElement>('.question-card.qc')].find((card) => card.dataset['cardKey'] === key)?.focus({ preventScroll: true });
+  };
+  /** The question cards' controls (interactions.ts), with links to another card or to the message that answered one. */
+  const cardActions: CardActions = {
+    ...asked.cards,
+    gotoCard,
+    gotoMessage: (id) => showLinked(conversationKind, () => [...document.querySelectorAll<HTMLElement>('.timeline li.message')].find((one) => one.dataset['id'] === id) ?? null),
+  };
+  const timelineActions: TimelineActions = {
+    // Back in the composer to read and send again; never sent from here, since the session may have it.
+    resend: (message) => giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
+    copyReply: (reply) => void navigator.clipboard?.writeText(reply.opening),
+    openReply: (id) => openReply(id),
+    earlier: () => void earlier(),
+    webLink: (url, name) => features.link(url, name),
+    promptKey: (key) => asked.pressPromptKey(key),
+    requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
+    answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
+  };
+
   // ---- Clicks ----
   /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
   const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
@@ -2986,7 +2994,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // A conversation's web link a feature opens itself (`PageFeature.link`), as in an embedded link tab; else it opens as links do.
-    const web = target.closest<HTMLAnchorElement>('.body a[href][target="_blank"]');
+    const web = event.defaultPrevented ? null : target.closest<HTMLAnchorElement>('.body a[href][target="_blank"]');
 
     if (web !== null && webLink(web.getAttribute('href') ?? '') && features.link(web.href, web.textContent ?? '')) {
       event.preventDefault();
@@ -3008,15 +3016,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       features.chosen();
       draw();
       saveTab();
-      return;
-    }
-
-    // A click or a tap anywhere on a folded reply's text opens it, as one on its fade does; a link, a button or a fold in it does its own thing,
-    // and a drag that selects text does nothing.
-    const foldedBody = target.closest<HTMLElement>('li.reply.folded > .body');
-
-    if (foldedBody !== null && target.closest('a, button, summary, details, input, textarea, select, label') === null && (document.getSelection()?.isCollapsed ?? true)) {
-      openReply(foldedBody.parentElement!.dataset['id']!);
       return;
     }
 
@@ -3081,16 +3080,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       case 'resume':
         void resume();
         break;
-      case 'earlier':
-        void earlier();
-        break;
-      case 'more':
-        // A link in the fade's visible lines opens as a link and leaves the reply folded.
-        if (target.closest('a') === null) {
-          openReply(button!.dataset['reply']!);
-        }
-
-        break;
       case 'tab-menu':
         view.tabMenu = !view.tabMenu;
         tabMenuFor = `${state.scope?.workItemId ?? ''} ${wide()}`;
@@ -3115,24 +3104,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         });
         break;
       }
-      case 'goto-card': {
-        const key = button!.dataset['targetCard']!;
-        const workItemId = state.scope?.workItemId ?? null;
-
-        // A card whose reply is older than the items the page holds is read back to, as a row's waiting questions are.
-        if (workItemId !== null && state.more && ![...document.querySelectorAll<HTMLElement>('.question-card')].some((card) => card.dataset['cardKey'] === key)) {
-          cardWanted = { workItemId, card: key, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: true };
-          showWantedCard();
-          break;
-        }
-
-        showLinked(conversationKind, () => [...document.querySelectorAll<HTMLElement>('.question-card')].find((card) => card.dataset['cardKey'] === key) ?? null);
-        [...document.querySelectorAll<HTMLElement>('.question-card.qc')].find((card) => card.dataset['cardKey'] === key)?.focus({ preventScroll: true });
-        break;
-      }
-      case 'goto-message':
-        showLinked(conversationKind, () => [...document.querySelectorAll<HTMLElement>('.timeline li.message')].find((one) => one.dataset['id'] === button!.dataset['target']) ?? null);
-        break;
       case 'anchor': {
         // A link to a place in the same Markdown (markdown.ts): the heading or footnote of that name in the same document.
         const place = [...(button!.closest('.body')?.querySelectorAll<HTMLElement>('[data-anchor]') ?? [])].find((one) => one.dataset['anchor'] === button!.dataset['target']);
@@ -3145,33 +3116,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         place?.scrollIntoView?.({ block: 'start' });
         break;
       }
-      case 'resend-message': {
-        // Back in the composer to read and send again; never sent from here, since Claude may have it.
-        const id = button!.closest<HTMLElement>('li[data-id]')?.dataset['id'];
-        const message = state.items.find((item) => item.id === id && item.type === 'message');
-
-        if (message?.type === 'message') {
-          giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice');
-        }
-
-        break;
-      }
       case 'copy-code':
-      case 'copy-reply': {
-        const id = button!.closest<HTMLElement>('li[data-id]')?.dataset['id'];
-        const reply = state.items.find((item) => item.id === id && item.type === 'reply');
-        const text = action === 'copy-code' ? (button!.parentElement?.querySelector('pre')?.textContent ?? '').replace(/\n$/, '') : reply?.type === 'reply' ? reply.opening : null;
-
-        if (text !== null) {
-          void navigator.clipboard?.writeText(text);
-        }
-
+        void navigator.clipboard?.writeText((button!.parentElement?.querySelector('pre')?.textContent ?? '').replace(/\n$/, ''));
         break;
-      }
       default:
-        // The cards' and requests' controls, then the features' (`PageFeature.click`), after the page's own links, tabs and replies, as History's
-        // States dialog shows web links.
-        if ((button !== null && asked.click(button, action ?? '')) || features.click(target, event)) {
+        // The features' controls (`PageFeature.click`), after the page's own links and tabs, as History's States dialog shows web links.
+        if (features.click(target, event)) {
           break;
         }
 
@@ -3194,13 +3144,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   }, { capture: true, signal: listening.signal });
   root.addEventListener('input', (event) => {
-    const field = event.target as HTMLInputElement;
-
-    if (repository.input(event.target)) {
-      return;
-    }
-
-    asked.input(field);
+    repository.input(event.target);
   }, { signal: listening.signal });
   // The dropdown closes on a press outside the header and on Escape, which gives the focus back to its button.
   document.addEventListener('pointerdown', (event) => {
@@ -3250,13 +3194,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   }, { signal: listening.signal });
   root.addEventListener('keydown', (event) => {
-    // A question card's keys while it has the focus (design § 6): 1–8 pick by place, Down and Up move between options, Enter goes on or sends
-    // (Shift+Enter adds a line to the comment), Backspace goes back.
-    // Not in the card's menu or on its button, whose keys are the menu's.
-    if (asked.key(event)) {
-      return;
-    }
-
     // Enter on a focused link to a place in the same Markdown goes there, as a click does.
     if (event.key === 'Enter' && event.target instanceof HTMLElement && event.target.matches('a.anchor-link[data-action="anchor"]')) {
       event.preventDefault();
@@ -3336,7 +3273,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // A console typing into its session stops its keys first (console.ts), so its Escape stays the session's.
       maximizePanel(false);
       event.stopImmediatePropagation();
-    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && (view.picker || view.actions || view.rowMenu !== null || view.tabMenu || cardAnchor !== null)) {
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.defaultPrevented && (view.picker || view.actions || view.rowMenu !== null || view.tabMenu || cardAnchor !== null)) {
       // Up and Down move between the open menu's enabled rows.
       const rows = [...(cardAnchor !== null ? cardAnchor.querySelectorAll<HTMLElement>('.qc-menu [role="menuitem"]:not(:disabled)') : view.rowMenu !== null ? list.querySelectorAll<HTMLElement>('.row-menu .menu-row:not(:disabled)') : view.tabMenu ? root.querySelectorAll<HTMLElement>('.tab-menu .menu-row') : head.querySelectorAll<HTMLElement>('.header .menu .menu-row:not(:disabled)'))];
       const at = rows.indexOf(document.activeElement as HTMLElement);
@@ -3353,15 +3290,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
     [...root.querySelectorAll<HTMLElement>('li.reply')].find((reply) => reply.dataset['id'] === id)?.focus();
   };
-  root.addEventListener('keydown', (event) => {
-    // A folded reply's fade is a button: Enter or Space opens the reply.
-    const fade = event.target instanceof HTMLElement && event.target.matches('.reply-fade') ? event.target : null;
-
-    if (fade !== null && (event.key === 'Enter' || event.key === ' ') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
-      event.preventDefault();
-      openReply(fade.dataset['reply']!);
-    }
-  }, { signal: listening.signal });
 
   // ---- New session in this work item… (architecture.md § Web page) ----
   /**

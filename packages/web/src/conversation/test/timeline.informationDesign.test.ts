@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EMPTY } from '../../shell/pageState.js';
-import { cardNote, renderPrompt } from '../timeline.js';
+import { h } from 'preact';
+import { cardNote, Prompt } from '../timeline.js';
 import { renderEndedNote } from '../composer.js';
 import { html } from '../../test/html.js';
 import type { PageState } from '../../shell/pageState.js';
@@ -94,7 +95,7 @@ describe('the conversation status row and question card', () => {
   it('says to answer here or in the terminal on a prompt card with options', () => {
     const card = document.createElement('div');
 
-    card.innerHTML = html(renderPrompt({ id: 'p1', lines: [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false }, 'Claude asks for permission', 'permission', false));
+    card.innerHTML = html(h(Prompt, { prompt: { id: 'p1', lines: [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false }, title: 'Claude asks for permission', waitingFor: 'permission', sending: false }));
     expect(card.querySelectorAll('.prompt-option:not(.secondary)')).toHaveLength(2);
     expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer here or in the terminal.');
   });
@@ -102,7 +103,7 @@ describe('the conversation status row and question card', () => {
   it('says to answer in the terminal on a prompt card without options', () => {
     const card = document.createElement('div');
 
-    card.innerHTML = html(renderPrompt({ id: 'p2', lines: [' Type your answer:'], options: [], next: false }, 'Claude asks you', 'question', false));
+    card.innerHTML = html(h(Prompt, { prompt: { id: 'p2', lines: [' Type your answer:'], options: [], next: false }, title: 'Claude asks you', waitingFor: 'question', sending: false }));
     expect(card.querySelectorAll('.prompt-option:not(.secondary)')).toHaveLength(0);
     expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer it in the terminal.');
   });

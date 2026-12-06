@@ -1,77 +1,102 @@
 // The Chat tab (architecture.md § Web page): the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
-import type { VNode } from 'preact';
+import { createContext } from 'preact';
+import { useContext } from 'preact/hooks';
+import type { ComponentChild, VNode } from 'preact';
 import { fullTime } from '../shell/formatTime.js';
-import { metaLine, stamped, voiceMark } from './messageMeta.js';
-import { detailsOf, hasDetails, replyBody } from './replyBody.js';
-import { answerBrief, questionBrief, stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
-import { plain } from '@switchboard/conversation/questions';
-import type { ArtifactView, LedgerCard, LedgerQuestion, MessageView, NativeRequest, QuestionsView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
-import { isAnswerMessage, renderAnswersBubble, renderQuestionCard } from './questionCard.js';
+import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
+import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
+import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
+import type { ArtifactView, CardDraft as SharedDraft, LedgerCard, LedgerQuestion, MessageView, NativeRequest, QuestionsView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import { CardActionsContext, QuestionCard } from './questionCard.js';
+import type { CardActions } from './questionCard.js';
+import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
 import type { PageState } from '../shell/pageState.js';
-import { copyButton, renderCardText, renderInline, renderMarkdown } from '../markdown/markdown.js';
+import { renderCardText, renderInline, renderMarkdown, webLink } from '../markdown/markdown.js';
 import { timeAgo as ago } from '@switchboard/core/time';
-import { dayLabel, deliveryMark, withoutQuestions } from './timelineText.js';
-import type { CardDraft } from './cardDraft.js';
+import { dayLabel, withoutQuestions } from './timelineText.js';
 import type { PageUiState } from '../shell/pageUiState.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
 import { backgroundLabel } from '@switchboard/core/group';
+
+/** What the timeline's controls do, given by the conversation that draws it; the cards' own are `CardActions`. */
+export interface TimelineActions {
+  /** Puts an unconfirmed message's text back in the composer, to read and send again; never sends it, since the session may have it. */
+  resend(message: MessageView): void;
+  copyReply(reply: ReplyView): void;
+  /** Opens a folded reply for good. */
+  openReply(id: string): void;
+  /** Reads the page of items before the oldest the page holds. */
+  earlier(): void;
+  /** A web link in a reply's text, which opens in a new tab; true when it was opened, as in an embedded link tab, so the browser does not. */
+  webLink(url: string, name: string): boolean;
+  /** Presses one key of the prompt a session waits on in its terminal. */
+  promptKey(key: string): void;
+  /** A request's option chosen, or its field typed in, by `<request ID>:<question ID>`. */
+  requestValue(field: string, value: string, draw: boolean): void;
+  /** Answers a request: a permission with its decision, questions (null) with every answer given. */
+  answerRequest(requestId: string, decision: string | null): void;
+}
+
+const NO_ACTIONS: TimelineActions = { resend() {}, copyReply() {}, openReply() {}, earlier() {}, webLink: () => false, promptKey() {}, requestValue() {}, answerRequest() {} };
+const TimelineActionsContext = createContext<TimelineActions>(NO_ACTIONS);
 
 /**
  * One of our messages: its bubble over its meta line. A failed delivery always shows; with
  * message details on, a dictated message's mark too. A message with no meta line has its time as the bubble's tooltip.
  */
 function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
+  const actions = useContext(TimelineActionsContext);
   // An answer message shows as the Answers bubble; any other message that answered questions, as one typed "slug B", quotes them above it.
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
-  const meta = metaLine([voiceMark(item, details), deliveryMark(item, !bubble)], item.at, shown);
+  const marks = [voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item))];
+  const meta = marks.some((mark) => mark !== null) || shown;
 
   return (
     <li class={`message${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
-      <div class="bubble" title={meta === '' ? fullTime(item.at) : undefined}>
+      <div class="bubble" title={meta ? undefined : fullTime(item.at)}>
         {bubble || answered.length === 0 ? null : <AnswerReference card={answered[0]!.card} lines={answered} />}
         {bubble ? (
-          <div class="box answers">{trusted(renderAnswersBubble(item.text, answered))}</div>
+          <div class="box answers">
+            <AnswersBubble text={item.text} answered={answered} />
+          </div>
         ) : (
           <div class={`box${/^\/[\w:.-]+(\s|$)/.test(item.text) ? ' command' : ''}`}>{item.text}</div>
         )}
-        {trusted(meta)}
+        <MetaLine marks={marks} at={item.at} shown={shown} />
       </div>
     </li>
   );
 }
 
-/** Above a message that answered questions: a quoted line per question, which goes to its card. */
-function AnswerReference({ card, lines: answered }: { card: string; lines: LedgerQuestion[] }) {
-  const lines = answered.map((one) => ({ question: plain(questionBrief(one.question)), answer: one.answer === null ? '' : answerBrief(one.question, one.answer.letters, one.answer.other, one.state === 'dismissed') }));
-
-  return (
-    <button type="button" class="answer-ref" data-action="goto-card" data-target-card={card} title="Show the questions">
-      {lines.map((line) => (
-        <span class="answer-ref-line">
-          <span class="answer-ref-mark" aria-hidden="true">
-            ↳
-          </span>
-          <span class="answer-ref-question">{line.question}</span>
-          <span class="answer-ref-answer">→ {line.answer}</span>
-        </span>
-      ))}
-    </button>
-  );
+/** A reply's question card as the reply draws it, each part a prop of its own, so a reply whose card did not change is not drawn again. */
+interface ReplyCard {
+  card: LedgerCard | null;
+  draft: SharedDraft | undefined;
+  canAnswer: boolean;
+  note: string | null;
+  sending: boolean;
+  error: string | null;
+  menuOpen: boolean;
 }
 
 /**
- * What a reply draws from the view: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
+ * What a reply draws from the view: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
  * reply, so a fold opened or closed draws it again.
  */
-type ReplyProps = { item: ReplyView; earlier: ReplyView | null; open: Set<string>; folds: string; stamped: boolean; card: string | null; foldReplyDetails: boolean; latest: boolean };
+type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open: Set<string>; folds: string; stamped: boolean; foldReplyDetails: boolean; latest: boolean };
 
-function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, foldReplyDetails, latest }: ReplyProps) {
-  const card = cardHtml === null ? null : trusted(cardHtml);
+/** The controls in a folded reply's fade, which a click still reaches but the keyboard skips, since the fade opens the reply for them. */
+const SKIPPED = /<(a|button|summary|input|select|textarea)(?=[\s>])/g;
+
+function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, ...asked }: ReplyProps) {
+  const actions = useContext(TimelineActionsContext);
+  const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, menuOpen: asked.menuOpen, inline: renderInline, block: renderCardText }} />;
+
   if (item.kind === 'note') {
     return (
       <li class="note" data-id={item.id}>
@@ -95,31 +120,64 @@ function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, fo
   // Opening a reply is for good: an open reply has nothing to fold it again. The newest reply is open until a newer reply makes it fold.
   const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
-  const markdownPart = (text: string, last: boolean): string => (card === null ? renderMarkdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, last));
+  const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
+    const markdown = (one: string): ComponentChild => trusted(skipped ? renderMarkdown(one).replace(SKIPPED, '<$1 tabindex="-1"') : renderMarkdown(one));
+
+    return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped);
+  };
   // With Fold reply details on, details that follow the primary response draw in the fade's box, opened or not, so opening the reply, or
   // folding the newest once a newer reply comes, moves none of its lines; only the box's height and mask change.
   const rest = folded && foldReplyDetails && passage !== null ? detailsOf(opening, passage) : null;
   const trailing = rest !== null && rest.trim() !== '';
-  const body = passage === null ? markdownPart(opening, true) : replyBody(opening, passage, !expanded || trailing, markdownPart);
-  const more = (expanded && !trailing) || passage === null ? '' : detailsPreview(opening, passage, markdownPart);
-  // The copy button comes first on the line under the reply, and the time at the right.
-  const meta = metaLine([item.provisional ? '' : copyButton('copy-reply', 'Copy reply')], item.at, shown);
+  const more = !((expanded && !trailing) || passage === null) && (detailsOf(opening, passage) ?? '').trim() !== '';
+  // A click or a tap anywhere on a folded reply's text opens it, as one on its fade does; a link, a button or a fold in it does its own thing,
+  // and a drag that selects text does nothing. A web link opens as links do.
+  const click = (event: MouseEvent): void => {
+    const target = event.target as HTMLElement;
+    const link = target.closest<HTMLAnchorElement>('a[href][target="_blank"]');
+
+    if (link !== null) {
+      if (webLink(link.getAttribute('href') ?? '') && actions.webLink(link.href, link.textContent ?? '')) {
+        event.preventDefault();
+      }
+
+      return;
+    }
+
+    if (expanded) {
+      return;
+    }
+
+    // A link or a button in the fade's visible lines does its own thing and leaves the reply folded.
+    if (target.closest('.reply-fade') !== null ? target.closest('a, button') === null : target.closest('a, button, summary, details, input, textarea, select, label') === null && (document.getSelection()?.isCollapsed ?? true)) {
+      actions.openReply(item.id);
+    }
+  };
+  // A folded reply's fade is a button: Enter or Space opens the reply.
+  const fadeKey = (event: KeyboardEvent): void => {
+    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
+      event.preventDefault();
+      actions.openReply(item.id);
+    }
+  };
 
   return (
     <li class={`reply ${item.kind}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
       <span class="dot"></span>
-      <div class="body">
-        {trusted(body)}
-        {more === '' ? null : expanded ? (
+      <div class="body" onClick={click}>
+        {passage === null ? part(false)(opening, true) : <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />}
+        {!more ? null : expanded ? (
           <div class="reply-more">
-            <div class="reply-more-text">{trusted(more)}</div>
+            <div class="reply-more-text">
+              <DetailsPreview opening={opening} primary={passage!} markdown={part(false)} />
+            </div>
           </div>
         ) : (
           // The fade is the reply's control, with no visible text: the fade alone says more follows. Its text is a glimpse hidden from screen
           // readers, whose links and controls a click still reaches but the keyboard skips, since the control opens the reply for them.
-          <div class="reply-more reply-fade" role="button" tabIndex={0} aria-expanded="false" aria-label="Show the rest of this reply" data-action="more" data-reply={item.id}>
+          <div class="reply-more reply-fade" role="button" tabIndex={0} aria-expanded="false" aria-label="Show the rest of this reply" data-reply={item.id} onKeyDown={fadeKey}>
             <div class="reply-more-text reply-fade-text" aria-hidden="true">
-              {trusted(more.replace(/<(a|button|summary|input|select|textarea)(?=[\s>])/g, '<$1 tabindex="-1"'))}
+              <DetailsPreview opening={opening} primary={passage!} markdown={part(true)} />
             </div>
           </div>
         )}
@@ -130,12 +188,13 @@ function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, fo
           </details>
         )}
       </div>
-      {trusted(meta)}
+      <MetaLine marks={[item.provisional ? null : <CopyReply onCopy={() => actions.copyReply(item)} />]} at={item.at} shown={shown} />
       {card}
     </li>
   );
 }
 
+const NO_CARD: ReplyCard = { card: null, draft: undefined, canAnswer: false, note: null, sending: false, error: null, menuOpen: false };
 const KeptMessage = kept(Message);
 const KeptReply = kept(Reply);
 const NONE: LedgerQuestion[] = [];
@@ -155,13 +214,6 @@ function foldsOf(open: ReadonlySet<string>, id: string, card: boolean): string {
   }
 
   return folds.join(' ');
-}
-
-/** The details a folded reply leaves out, for its fade. */
-function detailsPreview(opening: string, passage: string, markdownPart: (text: string, last: boolean) => string): string {
-  const details = detailsOf(opening, passage) ?? '';
-
-  return details.trim() === '' ? '' : `<div class="reply-details">${markdownPart(details, true)}</div>`;
 }
 
 /** An artifact's card in the conversation: its type's icon, its title and when it changed. */
@@ -257,32 +309,27 @@ export function cardNote(state: PageState): string | null {
   return session?.state === 'ended' && session.conversation === 'read-only' ? 'Resume the session to answer.' : (session?.reason ?? 'The session has ended.');
 }
 
-/** The card with this key, or null for a reply that asks no questions. */
-export function cardOf(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): VNode | null {
-  const html = cardHtml(key, questions, view, state, canAnswer);
+/** How the card with this key is drawn, null for a reply that asks no questions (`ReplyCard`). */
+function replyCard(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): ReplyCard {
+  const card = questions.cards.get(key) ?? null;
+  const ui = view.cards.get(key);
 
-  return html === null ? null : <>{trusted(html)}</>;
+  return {
+    card,
+    draft: ui?.local ?? state.questions?.drafts[key],
+    canAnswer,
+    note: card?.questions.some((one) => one.state === 'open') === true ? cardNote(state) : null,
+    sending: ui?.sending === true,
+    error: ui?.error ?? null,
+    menuOpen: ui?.menuOpen === true,
+  };
 }
 
-/** The HTML of the card with this key (`cardOf`); null for a reply that asks no questions. */
-function cardHtml(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): string | null {
-  const card = questions.cards.get(key);
+/** The card with this key, or null for a reply that asks no questions. */
+export function cardOf(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): VNode | null {
+  const { card, draft, ...render } = replyCard(key, questions, view, state, canAnswer);
 
-  if (card === undefined) {
-    return null;
-  }
-
-  const ui = view.cards.get(key);
-  const draft = ui?.local ?? state.questions?.drafts[key];
-  return renderQuestionCard(card, draft, {
-      canAnswer,
-      note: card.questions.some((one) => one.state === 'open') ? cardNote(state) : null,
-      sending: ui?.sending === true,
-      error: ui?.error ?? null,
-      menuOpen: ui?.menuOpen === true,
-      inline: renderInline,
-      block: renderCardText,
-    });
+  return card === null ? null : <QuestionCard card={card} draft={draft} render={{ ...render, inline: renderInline, block: renderCardText }} />;
 }
 
 /**
@@ -318,7 +365,21 @@ function startOfDay(at: number): number {
 }
 
 /** The Chat tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner. */
-export function renderTimeline(state: PageState, view: PageUiState, now: number = Date.now()): VNode {
+export function renderTimeline(state: PageState, view: PageUiState, now: number = Date.now(), actions: TimelineActions = NO_ACTIONS, cards?: CardActions): VNode {
+  return (
+    <TimelineActionsContext.Provider value={actions}>
+      {cards === undefined ? <Timeline state={state} view={view} now={now} /> : (
+        <CardActionsContext.Provider value={cards}>
+          <Timeline state={state} view={view} now={now} />
+        </CardActionsContext.Provider>
+      )}
+    </TimelineActionsContext.Provider>
+  );
+}
+
+function Timeline({ state, view, now }: { state: PageState; view: PageUiState; now: number }): VNode {
+  const actions = useContext(TimelineActionsContext);
+
   // New session in this work item…'s draft is empty until its first message starts its session (architecture.md § Web page).
   if (view.newDraft !== null && view.newDraft.workItemId === state.scope?.workItemId) {
     return <p class="empty new-draft">A new session in this work item. It starts when you send its first message; earlier sessions stay in the menu above.</p>;
@@ -340,9 +401,9 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
   const latest = newest?.type === 'reply' ? newest.item.id : null;
   const foldReplyDetails = state.foldReplyDetails;
   const replyRow = (item: ReplyView, earlier: ReplyView | null, shown: boolean, isLatest: boolean): VNode => {
-    const card = item.kind === 'reply' ? cardHtml(`reply:${item.id}`, links, view, state, canAnswer) : null;
+    const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, view, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} earlier={earlier} open={view.open} folds={foldsOf(view.open, item.id, card !== null)} stamped={shown} card={card} foldReplyDetails={foldReplyDetails} latest={isLatest} />;
+    return <KeptReply key={item.id} item={item} earlier={earlier} open={view.open} folds={foldsOf(view.open, item.id, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} />;
   };
   const rows = entries.flatMap((entry) => {
     if (entry.type === 'artifact') {
@@ -383,7 +444,7 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
       {state.session.reason === null || state.session.state === 'ended' ? null : <p class="notice">{state.session.reason}</p>}
       {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} view={view} state={state} canAnswer={canAnswer} />}
       {state.more ? (
-        <button class="earlier-items" type="button" data-action="earlier">
+        <button class="earlier-items" type="button" onClick={actions.earlier}>
           Show earlier messages
         </button>
       ) : null}
@@ -396,9 +457,9 @@ export function renderTimeline(state: PageState, view: PageUiState, now: number 
         </ol>
       )}
       {requests.length > 0
-        ? requests.map((request) => renderRequest(request, view.requestValues))
+        ? requests.map((request) => <Request key={request.id} request={request} values={view.requestValues} />)
         : shownPrompt?.prompt != null && terminalPrompt !== undefined
-          ? renderPrompt(shownPrompt.prompt, terminalPrompt.title, state.session.waitingFor, shownPrompt.sending)
+          ? <Prompt prompt={shownPrompt.prompt} title={terminalPrompt.title} waitingFor={state.session.waitingFor} sending={shownPrompt.sending} />
           : null}
     </>
   );
@@ -471,7 +532,9 @@ export function backgroundRow(session: PageState['session']): VNode | null {
  * under its provider's `title`: the prompt's lines, a button per numbered option, which presses its digit, Next (→) on a question form, and
  * Cancel (Esc). Typed answers stay in the terminal, so the note says to answer there only when no option shows.
  */
-export function renderPrompt(prompt: ScreenPrompt, title: string, waitingFor: string | null, sending: boolean): VNode {
+export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenPrompt; title: string; waitingFor: string | null; sending: boolean }): VNode {
+  const actions = useContext(TimelineActionsContext);
+
   return (
     <div class="request question-card prompt-card" data-key="prompt" key="prompt" role="group" aria-label={title}>
       <div class="request-title">
@@ -480,18 +543,18 @@ export function renderPrompt(prompt: ScreenPrompt, title: string, waitingFor: st
       <pre class="prompt-screen">{prompt.lines.join('\n')}</pre>
       <div class="prompt-options">
         {prompt.options.map((option) => (
-          <button type="button" class={`prompt-option${option.selected ? ' current' : ''}`} data-action="prompt-key" data-prompt-key={option.key} disabled={sending}>
+          <button type="button" class={`prompt-option${option.selected ? ' current' : ''}`} data-prompt-key={option.key} disabled={sending} onClick={() => actions.promptKey(option.key)}>
             <span class="question-letter">{option.key}</span> {option.label}
           </button>
         ))}
       </div>
       <div class="question-footer">
         {prompt.next ? (
-          <button type="button" class="prompt-option secondary" data-action="prompt-key" data-prompt-key="next" disabled={sending}>
+          <button type="button" class="prompt-option secondary" data-prompt-key="next" disabled={sending} onClick={() => actions.promptKey('next')}>
             Next →
           </button>
         ) : null}
-        <button type="button" class="prompt-option secondary" data-action="prompt-key" data-prompt-key="escape" disabled={sending}>
+        <button type="button" class="prompt-option secondary" data-prompt-key="escape" disabled={sending} onClick={() => actions.promptKey('escape')}>
           Cancel (Esc)
         </button>
         <span class="prompt-note">{prompt.options.length === 0 ? 'Answer it in the terminal.' : 'Answer here or in the terminal.'}</span>
@@ -504,7 +567,8 @@ export function renderPrompt(prompt: ScreenPrompt, title: string, waitingFor: st
  * A request a session asks through its provider's protocol: a permission with its decisions as buttons under the provider's labels, or questions
  * with their options and a field for a typed answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
  */
-export function renderRequest(request: NativeRequest, values: ReadonlyMap<string, string>): VNode {
+function Request({ request, values }: { request: NativeRequest; values: ReadonlyMap<string, string> }): VNode {
+  const actions = useContext(TimelineActionsContext);
   const head = (
     <div class="request-title">
       <span class={`codicon codicon-${request.kind === 'permission' ? 'shield' : 'question'}`} aria-hidden="true"></span> {request.title}
@@ -527,7 +591,7 @@ export function renderRequest(request: NativeRequest, values: ReadonlyMap<string
         {head}
         <div class="request-actions">
           {request.decisions.map((decision) => (
-            <button type="button" class="request-button" data-action="request-decision" data-request={request.id} data-decision={decision.id}>
+            <button type="button" class="request-button" data-decision={decision.id} onClick={() => actions.answerRequest(request.id, decision.id)}>
               {decision.label}
             </button>
           ))}
@@ -548,18 +612,18 @@ export function renderRequest(request: NativeRequest, values: ReadonlyMap<string
             <div class="question-text">{question.question}</div>
             <div class="question-options">
               {question.options.map((option) => (
-                <button type="button" class="question-option" role="radio" aria-checked={value === option} data-action="request-option" data-field={field} data-value={option}>
+                <button type="button" class="question-option" role="radio" aria-checked={value === option} data-value={option} onClick={() => actions.requestValue(field, option, true)}>
                   <Mark multi={false} checked={value === option} />
                   <span class="question-option-text">{option}</span>
                 </button>
               ))}
-              <input class="question-other request-field" type={(question.secret === true ? 'password' : 'text') as 'text'} data-field={field} placeholder={question.options.length === 0 ? 'Answer…' : 'Other…'} value={question.options.includes(value) ? '' : value} />
+              <input class="question-other request-field" type={(question.secret === true ? 'password' : 'text') as 'text'} data-field={field} placeholder={question.options.length === 0 ? 'Answer…' : 'Other…'} value={question.options.includes(value) ? '' : value} onInput={(event) => actions.requestValue(field, event.currentTarget.value, false)} />
             </div>
           </div>
         );
       })}
       <div class="question-footer">
-        <button type="button" class="question-submit" data-action="request-answer" data-request={request.id}>
+        <button type="button" class="question-submit" onClick={() => actions.answerRequest(request.id, null)}>
           Submit
         </button>
       </div>

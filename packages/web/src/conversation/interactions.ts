@@ -14,7 +14,7 @@ import type { PageState } from '../shell/pageState.js';
 import type { PageUiState } from '../shell/pageUiState.js';
 import type { CardDraft } from './cardDraft.js';
 import { cardKeyAction } from './questionCard.js';
-import { draftAnswers, moveStep, pickLetter, sendLabel, setComment } from './questionDisplay.js';
+import { draftAnswers, moveStep, pickLetter, setComment } from './questionDisplay.js';
 import { pageQuestions } from './timeline.js';
 
 /** How long typing in a card's Comment field pauses before the server hears it. */
@@ -207,36 +207,6 @@ export function interactions(inputs: InteractionInputs) {
       setDraft(key, pickLetter(card, cardDraftOf(key), slug, letter));
     }
   };
-  /** The control in a card that has the focus, to give it back after a draw. */
-  const cardFocus = (): { card: string; selector: string; start: number | null; end: number | null } | null => {
-    const active = document.activeElement as HTMLElement | null;
-    const card = active?.closest<HTMLElement>('.question-card.qc');
-
-    if (active === null || card == null) {
-      return null;
-    }
-
-    const key = card.dataset['card'] ?? '';
-    const data = ['action', 'slug', 'letter'].map((name) => (active.dataset[name] === undefined ? '' : `[data-${name}="${active.dataset[name]!.replace(/["\\]/g, (char) => `\\${char}`)}"]`)).join('');
-    const field = active instanceof HTMLTextAreaElement;
-
-    return { card: key, selector: field ? '.qc-comment' : data === '' ? '' : data, start: field ? active.selectionStart : null, end: field ? active.selectionEnd : null };
-  };
-  const restoreCardFocus = (focus: ReturnType<typeof cardFocus>): void => {
-    if (focus === null || document.activeElement?.closest('.question-card.qc') != null) {
-      return;
-    }
-
-    const card = [...root.querySelectorAll<HTMLElement>('.question-card.qc')].find((one) => one.dataset['card'] === focus.card);
-    const target = (focus.selector === '' ? null : card?.querySelector<HTMLElement>(focus.selector)) ?? card;
-
-    target?.focus({ preventScroll: true });
-
-    if (target instanceof HTMLTextAreaElement && focus.start !== null) {
-      target.setSelectionRange(focus.start, focus.end ?? focus.start);
-    }
-  };
-
   /** Answers a request: a permission with its decision, questions with every answer given; the server checks it is still pending. */
   const answerRequest = async (requestId: string, decision: string | null): Promise<void> => {
     const session = page().session;
@@ -343,174 +313,127 @@ export function interactions(inputs: InteractionInputs) {
   let flushing: Promise<unknown> | null = null;
 
   return {
-    /** A press on one of its controls, by the control's `data-action`; true when it was one. */
-    click(button: HTMLElement, action: string): boolean {
-      switch (action) {
-        case 'prompt-key':
-          void pressPromptKey(button.dataset['promptKey'] ?? '');
-          return true;
-        case 'card-pick':
-          pickCard(button.dataset['card']!, button.dataset['slug']!, button.dataset['letter']!);
-          return true;
-        case 'card-step':
-          stepCard(button.dataset['card']!, button.dataset['slug']!);
-          return true;
-        case 'card-back':
-          stepCard(button.dataset['card']!, 'back');
-          return true;
-        case 'card-next':
-          stepCard(button.dataset['card']!, 'next');
-          return true;
-        case 'card-send':
-          void sendCard(button.dataset['card']!);
-          return true;
-        case 'card-menu': {
-          const ui = cardUi(button.dataset['card']!);
+    /** What the question cards' controls do, but going to another card or message, which the conversation does. */
+    cards: {
+      pick: pickCard,
+      step: stepCard,
+      send: (key: string): void => void sendCard(key),
+      menu: (key: string): void => {
+        const ui = cardUi(key);
 
-          ui.menuOpen = !ui.menuOpen;
-          draw();
-          return true;
+        ui.menuOpen = !ui.menuOpen;
+        draw();
+      },
+      dismiss: (key: string, slug: string): void => {
+        const ui = cardUi(key);
+
+        ui.menuOpen = false;
+        draw();
+
+        const session = page().session;
+
+        if (session !== null) {
+          void callRoute(CARD_DISMISS, { scopeGen: page().scope?.scopeGen ?? -1, opId: newOp(), sessionId: session.id, card: key, slug }).then((answer) => {
+            if ('failed' in answer) {
+              ui.error = String(answer.failed.body['error'] ?? 'The question was not skipped.');
+              draw();
+            }
+          });
         }
-        case 'card-dismiss': {
-          const key = button.dataset['card']!;
-          const ui = cardUi(key);
+      },
+      /** Typing in a card's Comment field: the server hears it once the typing pauses. */
+      comment: (key: string, slug: string, text: string): void => {
+        const card = cardNow(key);
 
-          ui.menuOpen = false;
-          draw();
-
-          const session = page().session;
-
-          if (session !== null) {
-            void callRoute(CARD_DISMISS, { scopeGen: page().scope?.scopeGen ?? -1, opId: newOp(), sessionId: session.id, card: key, slug: button.dataset['slug']! }).then((answer) => {
-              if ('failed' in answer) {
-                ui.error = String(answer.failed.body['error'] ?? 'The question was not skipped.');
-                draw();
-              }
-            });
-          }
-
-          return true;
+        if (card === null) {
+          return;
         }
-        case 'request-option':
-          view.requestValues.set(button.dataset['field']!, button.dataset['value']!);
+
+        const before = cardDraftOf(key);
+        const draft = setComment(card, before, slug, text);
+        const ui = cardUi(key);
+        const target = cardTarget();
+
+        // Held as this page's until a card-draft carries it, whatever `questions` events come meanwhile.
+        ui.local = draft;
+        ui.unsent = true;
+
+        // Next and Send follow the comment, since a comment alone answers the question: the card draws again only when that changes, as the
+        // field already shows what was typed.
+        if (picked(before?.picks[slug]) !== picked(draft.picks[slug])) {
           draw();
-          return true;
-        case 'request-decision':
-        case 'request-answer':
-          void answerRequest(button.dataset['request']!, action === 'request-decision' ? button.dataset['decision']! : null);
-          return true;
-        default:
-          return false;
-      }
-    },
-    /** Typing in a request's field or a card's Comment field; true when it was one. */
-    input(field: HTMLInputElement): boolean {
-      if (field.classList?.contains('request-field')) {
-        view.requestValues.set(field.dataset['field']!, field.value);
-        return true;
-      }
+        }
 
-      if (!field.classList?.contains('qc-comment')) {
-        return false;
-      }
+        if (target === null) {
+          return;
+        }
 
-      // Typing a comment keeps the page undrawn, so the field keeps its caret; the server hears it once the typing pauses, and the buttons follow then.
-      const key = field.dataset['card']!;
-      const slug = field.dataset['slug']!;
-      const card = cardNow(key);
+        // Each card waits for its own pause and sends its newest text to the conversation it was typed in.
+        const id = `${target.sessionId} ${key}`;
 
-      if (card === null) {
-        return true;
-      }
+        clearTimeout(commentTimers.get(id)?.timer);
+        commentTimers.set(id, { target, key, timer: setTimeout(() => setDraft(key, cardUi(key).local ?? draft, true, target), COMMENT_SETTLE_MS) });
+      },
+      /** A key in a question card while it has the focus (design § 6): 1–8 pick by place, Down and Up move between options, Enter goes on or sends (Shift+Enter adds a line to the comment), Backspace goes back. */
+      key: (key: string, event: KeyboardEvent): void => {
+        const cardEl = event.currentTarget as HTMLElement;
 
-      const draft = setComment(card, cardDraftOf(key), slug, field.value);
-      const ui = cardUi(key);
-      const target = cardTarget();
+        if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
+          return;
+        }
 
-      // Held as this page's until a card-draft carries it, whatever `questions` events come meanwhile.
-      ui.local = draft;
-      ui.unsent = true;
-
-      // The page stays undrawn, so Next and Send follow the comment here: a comment alone answers the question.
-      const cardEl = field.closest<HTMLElement>('.question-card.qc');
-      const next = cardEl?.querySelector<HTMLButtonElement>('[data-action="card-next"]');
-      const send = cardEl?.querySelector<HTMLButtonElement>('[data-action="card-send"]');
-      const locked = ui.sending || !(page().connected && page().session?.conversation === 'full');
-
-      if (next != null) {
-        next.disabled = locked || !picked(draft.picks[slug]);
-      }
-
-      if (send != null && !ui.sending) {
-        const count = draftAnswers(card, draft).length;
-
-        send.disabled = locked || count === 0;
-        send.textContent = sendLabel(count, cardSteps(card).length);
-      }
-
-      if (target === null) {
-        return true;
-      }
-
-      // Each card waits for its own pause and sends its newest text to the conversation it was typed in.
-      const id = `${target.sessionId} ${key}`;
-
-      clearTimeout(commentTimers.get(id)?.timer);
-      commentTimers.set(id, { target, key, timer: setTimeout(() => setDraft(key, cardUi(key).local ?? draft, true, target), COMMENT_SETTLE_MS) });
-      return true;
-    },
-    /** A key in a question card while it has the focus; true when the card took it. */
-    key(event: KeyboardEvent): boolean {
-      const cardEl = event.target instanceof HTMLElement && event.target.closest('.qc-menu-anchor') === null ? event.target.closest<HTMLElement>('.question-card.qc') : null;
-
-      if (cardEl !== null && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
-        const key = cardEl.dataset['card']!;
         const card = cardNow(key);
         const inField = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
         const action = card === null || !(page().connected && page().session?.conversation === 'full') ? null : cardKeyAction(event.key, inField && event.key !== 'Enter');
         const step = card === null ? null : currentStep(card, cardDraftOf(key));
 
-        if (action !== null && step !== null && !(inField && event.key === 'Enter' && event.shiftKey)) {
-          // A button's own Enter clicks it.
-          if (action.type === 'forward' && event.target instanceof HTMLButtonElement && !event.target.matches('.qc-comment')) {
-            return true;
-          }
-
-          event.preventDefault();
-
-          if (action.type === 'move') {
-            const options = [...cardEl.querySelectorAll<HTMLButtonElement>('.qc-option')];
-            const at = options.indexOf(event.target as HTMLButtonElement);
-
-            options[at === -1 ? (action.by === 1 ? 0 : options.length - 1) : Math.min(options.length - 1, Math.max(0, at + action.by))]?.focus();
-          } else if (action.type === 'pick') {
-            const option = step.question.options[action.index];
-
-            if (option !== undefined) {
-              pickCard(key, step.question.slug, option.letter);
-            }
-          } else if (action.type === 'back') {
-            stepCard(key, 'back');
-          } else {
-            const steps = cardSteps(card!);
-
-            if (steps.indexOf(step) === steps.length - 1) {
-              setDraft(key, cardDraftOf(key) ?? { step: step.question.slug, picks: {} }, true);
-              void sendCard(key);
-            } else if ((cardDraftOf(key)?.picks[step.question.slug]?.letters.length ?? 0) > 0 || (cardDraftOf(key)?.picks[step.question.slug]?.other ?? '').trim() !== '') {
-              stepCard(key, 'next');
-            }
-          }
-
-          return true;
+        if (action === null || step === null || (inField && event.key === 'Enter' && event.shiftKey)) {
+          return;
         }
-      }
 
-      return false;
+        // A button's own Enter clicks it.
+        if (action.type === 'forward' && event.target instanceof HTMLButtonElement) {
+          return;
+        }
+
+        event.preventDefault();
+
+        if (action.type === 'move') {
+          const options = [...cardEl.querySelectorAll<HTMLButtonElement>('.qc-option')];
+          const at = options.indexOf(event.target as HTMLButtonElement);
+
+          options[at === -1 ? (action.by === 1 ? 0 : options.length - 1) : Math.min(options.length - 1, Math.max(0, at + action.by))]?.focus();
+        } else if (action.type === 'pick') {
+          const option = step.question.options[action.index];
+
+          if (option !== undefined) {
+            pickCard(key, step.question.slug, option.letter);
+          }
+        } else if (action.type === 'back') {
+          stepCard(key, 'back');
+        } else {
+          const steps = cardSteps(card!);
+
+          if (steps.indexOf(step) === steps.length - 1) {
+            setDraft(key, cardDraftOf(key) ?? { step: step.question.slug, picks: {} }, true);
+            void sendCard(key);
+          } else if ((cardDraftOf(key)?.picks[step.question.slug]?.letters.length ?? 0) > 0 || (cardDraftOf(key)?.picks[step.question.slug]?.other ?? '').trim() !== '') {
+            stepCard(key, 'next');
+          }
+        }
+      },
     },
+    pressPromptKey: (key: string): void => void pressPromptKey(key),
+    /** A request's option chosen, drawn at once, or its field typed in, left undrawn. */
+    requestValue: (field: string, value: string, redraw: boolean): void => {
+      view.requestValues.set(field, value);
+
+      if (redraw) {
+        draw();
+      }
+    },
+    answerRequest: (requestId: string, decision: string | null): void => void answerRequest(requestId, decision),
     closeMenus: closeCardMenus,
-    focus: cardFocus,
-    restoreFocus: restoreCardFocus,
     readPrompt,
     takeDrafts,
     /** A message this page sent that was not sent, with why: a card's answer goes back to its card; true when it was one. */

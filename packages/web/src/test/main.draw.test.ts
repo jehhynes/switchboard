@@ -93,13 +93,13 @@ describe('drawing the page', () => {
     const render = vi.spyOn(MarkdownIt.prototype, 'render');
     const inline = vi.spyOn(MarkdownIt.prototype, 'renderInline');
 
-    // The card is drawn from its HTML on each timeline draw, which renders its options' Markdown; a list change draws no timeline.
+    // A card draws again, rendering its options' Markdown, only when its inputs change; a list change draws no timeline.
     source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it now' })])] });
     expect(root.querySelector('.row-title')!.textContent).toBe('Fix it now');
     expect(render.mock.calls.length + inline.mock.calls.length).toBe(0);
 
-    // A session change is one of its inputs.
-    source.emit('session', { session: session({ reason: 'Paused by the server.' }) });
+    // Whether the session can be talked to is one of its inputs.
+    source.emit('session', { session: session({ conversation: 'read-only', reason: 'Paused by the server.' }) });
     expect(render.mock.calls.length + inline.mock.calls.length).toBeGreaterThan(0);
     expect(root.querySelector('#panel p.notice')!.textContent).toBe('Paused by the server.');
     page.close();
@@ -136,7 +136,7 @@ describe('drawing the page', () => {
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [reply('r1', 1), reply('r2', 2)], more: false, state: null, artifacts: [] });
     drawn();
 
-    root.querySelector<HTMLButtonElement>('button[data-voice="mic"]')!.click();
+    root.querySelector<HTMLButtonElement>('button.mic')!.click();
     FakeRecognition.last!.listen();
     drawn();
     // Live words show at once, with no draw.

@@ -1,17 +1,29 @@
 // The composer's parts (architecture.md § Web page): its box and footer, its `@` and `/` lists, its mic button and the ended session's note
 // above it.
-import type { VNode } from 'preact';
+import type { ComponentProps, VNode } from 'preact';
+import { QuestionsChip } from './cardLinks.js';
+import { ContextMeter } from './contextMeter.js';
+import { MicButton } from './voiceControls.js';
+
+/** The composer's parts drawn with it: the chip of questions waiting, the context meter, which a page with no session has none of, and the mic. */
+export interface ComposerParts {
+  chip: ComponentProps<typeof QuestionsChip> | null;
+  meter: ComponentProps<typeof ContextMeter> | null;
+  mic: ComponentProps<typeof MicButton> | null;
+}
 import type { PageState } from '../shell/pageState.js';
 import type { NewDraft } from './newDraft.js';
-import { providerMark } from '../shell/providerIcons.js';
-import { trusted } from '../markdown/trusted.js';
+import { ProviderMark } from '../shell/providerIcons.js';
 
-/** The composer: its Sent line over the box; in the box the lists, the chips, the text and live words, and the footer's controls. */
-export function renderComposer(): VNode {
+/**
+ * The composer: its Sent line over the box; in the box the lists, the chips, the text and live words, and the footer's controls. Drawn again
+ * with its parts, the chip of questions waiting, the context meter and the mic; the rest the page changes itself.
+ */
+export function renderComposer({ chip, meter, mic }: ComposerParts): VNode {
   return (
     <>
-      {/* While a card that can be answered is out of view, how many of its questions wait; the page fills it in (PRD R103). */}
-      <button class="question-waiting" type="button" data-action="goto-card" title="Go to the questions" hidden></button>
+      {/* While a card that can be answered is out of view, how many of its questions wait (PRD R103). */}
+      {chip === null ? null : <QuestionsChip {...chip} />}
       <div class="composer-sent" role="status" hidden>
         <span class="codicon codicon-check" aria-hidden="true"></span>
         <span>Sent. Its reply shows on the Chat tab.</span>
@@ -36,10 +48,10 @@ export function renderComposer(): VNode {
             <button class="composer-tool slash" type="button" title="Show slash commands (/)" aria-label="Show slash commands">
               <span class="slash-glyph">/</span>
             </button>
-            <span class="context-meter"></span>
+            <span class="context-meter">{meter === null ? null : <ContextMeter {...meter} />}</span>
           </div>
           <div class="composer-end">
-            <span class="composer-mic"></span>
+            <span class="composer-mic">{mic === null ? null : <MicButton {...mic} />}</span>
             <button class="send" type="button" title="Send (Enter)" aria-label="Send" disabled>
               <span class="codicon codicon-arrow-up"></span>
             </button>
@@ -83,11 +95,6 @@ export function renderComposerMenu(menu: ComposerMenu, active: number): VNode {
           ))}
     </>
   );
-}
-
-/** HTML of the mic button and the context meter, drawn by the conversation renderers. */
-export function renderShared(html: string): VNode {
-  return <>{trusted(html)}</>;
 }
 
 /**
@@ -144,7 +151,7 @@ export function renderDraftNote(draft: NewDraft): VNode {
         <div class="provider-switch" role="group" aria-label="Provider">
           {installed.map((one) => (
             <button type="button" class="provider-option" data-action="draft-provider" data-provider={one.id} aria-pressed={one.id === draft.provider} disabled={draft.sending}>
-              {trusted(providerMark(one.id, one, 'provider-option-mark'))}
+              <ProviderMark provider={one.id} mark={one} class="provider-option-mark" />
               <span>{one.label}</span>
             </button>
           ))}

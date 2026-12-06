@@ -299,7 +299,7 @@ describe('drawing', () => {
     const fade = li.querySelector('.body > .reply-fade')!;
 
     expect(li.classList.contains('folded')).toBe(true);
-    expect([fade.getAttribute('role'), fade.getAttribute('tabindex'), fade.getAttribute('aria-expanded'), fade.getAttribute('aria-label'), fade.getAttribute('data-action')]).toEqual(['button', '0', 'false', 'Show the rest of this reply', 'more']);
+    expect([fade.getAttribute('role'), fade.getAttribute('tabindex'), fade.getAttribute('aria-expanded'), fade.getAttribute('aria-label')]).toEqual(['button', '0', 'false', 'Show the rest of this reply']);
     expect(fade.textContent).not.toMatch(/Show (more|the rest)/);
     // The details show in order after the primary response, hidden from screen readers; a link in them takes a click but no keyboard focus.
     const glimpse = fade.querySelector('.reply-fade-text')!;
@@ -360,7 +360,7 @@ describe('drawing', () => {
     draw([first]);
     expect(host.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(false);
     expect(shape('r1')).toEqual(['reply-primary', 'reply-more']);
-    expect(host.querySelector('li[data-id="r1"] [data-action="more"]')).toBeNull();
+    expect(host.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
     expect(host.querySelector('li[data-id="r1"] .reply-primary')!.textContent!.trim()).toBe('Fixed it.');
     const details = host.querySelector('li[data-id="r1"] .reply-more .reply-details')!.outerHTML;
 
@@ -477,10 +477,10 @@ describe('drawing', () => {
 
     // Session bfd12580: the message stuck at the bottom with Thinking under it while background agents ran.
     expect(draw([message('m1', 1), reply('r1', 2, { answers: 'm1' }), lost]).querySelector('.working:not(.background)')).toBeNull();
-    expect(draw([message('m1', 1), reply('r1', 2, { answers: 'm1' }), lost]).querySelector('li[data-id="m2"] [data-action="resend-message"]')).not.toBeNull();
+    expect(draw([message('m1', 1), reply('r1', 2, { answers: 'm1' }), lost]).querySelector('li[data-id="m2"] .resend')).not.toBeNull();
     // A message sent after it still waits for its reply.
     expect(draw([message('m1', 1), reply('r1', 2, { answers: 'm1' }), lost, message('m3', 4)]).querySelector('.working:not(.background)')?.textContent).toBe('Thinking…');
-    expect(draw([message('m4', 1, { delivery: 'unconfirmed', text: '[answers]\n- pick: Pick: → A) x' })]).querySelector('[data-action="resend-message"]')).toBeNull();
+    expect(draw([message('m4', 1, { delivery: 'unconfirmed', text: '[answers]\n- pick: Pick: → A) x' })]).querySelector('.resend')).toBeNull();
   });
 
   it('says what the turn waits for: Starting or Thinking with the spinner, and the answer or permission the terminal asks for instead of Thinking', () => {

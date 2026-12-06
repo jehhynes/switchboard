@@ -1,9 +1,18 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { clockTime, contextLevel, contextLines, renderContextMeter, timeAgo, tokens, windowName } from '../contextMeter.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'preact';
+import { clockTime, ContextMeter, contextLevel, contextLines, timeAgo, tokens, windowName } from '../contextMeter.js';
+import type { ContextDetailsState, ContextMenuState, ContextMeterActions } from '../contextMeter.js';
 import type { ContextDetails, ContextView } from '@switchboard/protocol';
+import { html } from '../../test/html.js';
+
+const noActions = (): ContextMeterActions => ({ toggle: vi.fn(), details: vi.fn(), compact: vi.fn(), cancel: vi.fn(), confirm: vi.fn(), escape: vi.fn() });
+
+/** The meter's markup for a view, menu, Compact offer, details and time, with controls that do nothing. */
+const renderContextMeter = (view: ContextView | null, menu?: ContextMenuState, compact?: boolean, details?: ContextDetailsState, now?: number): string =>
+  html(<ContextMeter view={view} {...(menu === undefined ? {} : { menu })} {...(compact === undefined ? {} : { compact })} {...(details === undefined ? {} : { details })} {...(now === undefined ? {} : { now })} actions={noActions()} />);
 
 /** A Claude Sonnet 4.6 session's context: a 200k window that compacts by itself at 167k (mechanics M105). */
 const sonnet = (used: number): ContextView => ({ used, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' });
@@ -47,7 +56,7 @@ describe('contextLevel and contextLines', () => {
   });
 });
 
-describe('renderContextMeter', () => {
+describe('ContextMeter', () => {
   const attr = (html: string, name: string): string | null => new RegExp(`<button[^>]*\\s${name}="([^"]*)"`).exec(html)?.[1] ?? null;
   const actions = (html: string): string[] => [...html.matchAll(/data-context="([^"]+)"/g)].map((match) => match[1]!);
 
@@ -105,7 +114,7 @@ describe('renderContextMeter', () => {
       expect(actions(renderContextMeter(view, 'open', true, { state: 'loading' }, now))).toEqual(['toggle', 'compact']);
       const failed = renderContextMeter(view, 'open', true, { state: 'failed', error: 'Claude Code did not answer <b>' }, now);
 
-      expect(failed).toContain('<div class="context-error" role="alert">Claude Code did not answer &#60;b&#62;</div>');
+      expect(failed).toContain('<div class="context-error" role="alert">Claude Code did not answer &lt;b&gt;</div>');
       expect(failed).toContain('data-context="details">Try again</button>');
       expect(actions(renderContextMeter(view, 'open', true, { state: 'shown', details: claude }, now))).toEqual(['toggle', 'compact']);
       // Closed, the meter is the ring alone whatever the details hold.
@@ -163,7 +172,32 @@ describe('renderContextMeter', () => {
     });
   });
 
+  it('calls the action each control names, and Escape in the open menu closes it without reaching the page', () => {
+    const host = document.createElement('div');
+    const outer = vi.fn();
+    const press = (menu: ContextMenuState, control: string): string[] => {
+      const actions = noActions();
+
+      render(<ContextMeter view={sonnet(124_000)} menu={menu} compact details={{ state: 'none' }} actions={actions} />, host);
+      host.querySelector<HTMLButtonElement>(`[data-context="${control}"]`)!.click();
+      return Object.entries(actions).filter(([, action]) => vi.mocked(action).mock.calls.length > 0).map(([name]) => name);
+    };
+
+    host.addEventListener('keydown', outer);
+    expect([press('closed', 'toggle'), press('open', 'details'), press('open', 'compact'), press('confirm', 'compact-confirm'), press('confirm', 'cancel')]).toEqual([['toggle'], ['details'], ['compact'], ['confirm'], ['cancel']]);
+    const actions = noActions();
+
+    render(<ContextMeter view={sonnet(124_000)} menu="open" compact actions={actions} />, host);
+    host.querySelector('.context-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(vi.mocked(actions.escape)).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+  });
+
   it('escapes a model name in its details', () => {
-    expect(renderContextMeter(unknownModel(1, '<img src=x>'))).not.toContain('<img');
+    const host = document.createElement('div');
+
+    host.innerHTML = renderContextMeter(unknownModel(1, '<img src=x>'), 'open');
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.querySelector('.context-line')!.textContent).toContain('<img src=x>');
   });
 });

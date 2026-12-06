@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
-import { renderMicButton } from '../conversation/voiceControls.js';
 import { html } from './html.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { SEND_RETRY_MS } from '../main.js';
@@ -10,6 +9,14 @@ import { NAVIGATION_MS } from '../connection/request.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
+
+/** The composer's mic as drawn: its state's class, whether it is pressed and busy, and its glyph. */
+const micLook = (): Array<string | null> => {
+  const mic = document.querySelector<HTMLElement>('.composer-mic button.mic')!;
+
+  return [mic.className, mic.getAttribute('aria-pressed'), mic.getAttribute('aria-busy'), mic.querySelector('.mic-glyph .codicon')!.className];
+};
+
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -80,17 +87,17 @@ describe('the page in use', () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('lost words');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The holder did not answer.');
     // The composer's one voice control is the mic, off, before Send.
-    expect(root.querySelectorAll('.composer [data-voice]')).toHaveLength(1);
+    expect([root.querySelectorAll('.composer button.mic').length, root.querySelectorAll('.composer .composer-mic > *').length]).toEqual([1, 1]);
     expect(root.querySelector('.composer-footer > .composer-end > .composer-mic ~ .send')).not.toBeNull();
-    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('off'));
+    expect(micLook()).toEqual(['mic off', 'false', null, 'codicon codicon-mic']);
 
     // The click starts the browser's recognition; the server hears of neither the mic nor the box's focus.
     const earlier = posts.length;
 
-    click('.composer-mic [data-voice="mic"]');
-    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('starting'));
+    click('.composer-mic button.mic');
+    expect(micLook()).toEqual(['mic starting', 'true', 'true', 'codicon codicon-mic-filled']);
     FakeRecognition.last!.listen();
-    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('listening'));
+    expect(micLook()).toEqual(['mic listening', 'true', null, 'codicon codicon-mic-filled']);
 
     const box = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
@@ -109,7 +116,7 @@ describe('the page in use', () => {
     await flush();
     expect(root.querySelector('li[data-id="m7"] .delivery')!.textContent).toBe('Not confirmed');
     expect(root.querySelector('li[data-id="m7"] .delivery')!.getAttribute('title')).toBe("The session's record does not show this message.");
-    click('li[data-id="m7"] [data-action="resend-message"]');
+    click('li[data-id="m7"] .resend');
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('.composer textarea')!.value).toBe('lost words');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Check the terminal first: the session may already have this message.');
@@ -124,8 +131,8 @@ describe('the page in use', () => {
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
 
     hello(FakeSource.last!);
-    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('off'));
-    click('.composer-mic [data-voice="mic"]');
+    expect(micLook()).toEqual(['mic off', 'false', null, 'codicon codicon-mic']);
+    click('.composer-mic button.mic');
     expect(FakeRecognition.last!.started).toBe(true);
     page.close();
   });

@@ -950,7 +950,7 @@ function openTab(selector) {
 /** The steps that open the History tab from the Actions menu. */
 const HISTORY = ['[data-action=actions]', '.actions-menu [data-action=row-history]'];
 /** The composer's mic button while dictation is off, whose click turns it on. */
-const MIC_ON = 'button[data-voice="mic"][data-on="true"]';
+const MIC_ON = 'button.mic[aria-pressed="false"]';
 
 const OPEN = {
   // History opened as the operator asks for it, from the conversation header's Actions menu, which selects it; and opened, then closed by its close mark.
@@ -1162,7 +1162,7 @@ const CARD_LOOK = `(async () => {
   await new Promise((done) => setTimeout(done, 150));
   const card = document.querySelector('#panel .question-card.qc');
   const topic = card?.querySelector('.qc-topic');
-  const back = card?.querySelector('.qc-secondary[data-action="card-back"]');
+  const back = card?.querySelector('.qc-secondary.qc-back');
   if (!topic || !back) return null;
   const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   // A computed colour as RGBA, through a canvas, which reads every syntax the page's colour-mix gives.
@@ -1420,7 +1420,7 @@ const MIC = `(() => {
   const maximized = document.querySelector('#root.maximized') !== null;
   const pane = (maximized ? document.querySelector('.detail') : document.getElementById('panel')).getBoundingClientRect();
   const strip = maximized ? document.querySelector('.detail .tabs') : document.querySelector('.main .tabs');
-  return { shown: true, maximized, top: box.top, bottom: box.bottom, pane: pane.bottom, tab: strip?.querySelector('.tab.selected')?.dataset.id ?? null, mic: hit(composer.querySelector('button[data-voice="mic"]')), input: hit(composer.querySelector('textarea')) };
+  return { shown: true, maximized, top: box.top, bottom: box.bottom, pane: pane.bottom, tab: strip?.querySelector('.tab.selected')?.dataset.id ?? null, mic: hit(composer.querySelector('button.mic')), input: hit(composer.querySelector('textarea')) };
 })()`;
 
 /** Checks a mic view: the composer shows under the tab chosen, below its pane and nothing over it, its mic button and box taking a press. */

@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { ComponentChild } from 'preact';
-import { stampTime } from '../../conversation/messageMeta.js';
 import { mount } from '../../shell/island.js';
 import { EMPTY } from '../../shell/pageState.js';
 import type { PageState } from '../../shell/pageState.js';
 import { newView } from '../../shell/pageUiState.js';
-import { renderMicButton } from '../../conversation/voiceControls.js';
+import { MicButton } from '../../conversation/voiceControls.js';
 import { FileBody } from '../../files/fileView.js';
 import { renderHistory } from '../../history/history.js';
 import type { HistoryHead } from '../../history/history.js';
 import { renderTimeline } from '../../conversation/timeline.js';
 import { renderHeader } from '../../conversation/header.js';
-import { renderShared } from '../../conversation/composer.js';
 import { renderMarkdown } from '../markdown.js';
 import type { MessageView, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 
@@ -48,7 +46,7 @@ const HISTORY_HEAD: HistoryHead = { key: 'gh 1', title: 'Fix it', sourceKind: nu
 
 describe('HTML from the shared renderers', () => {
   it('is found when a part draws it as text', () => {
-    expect(markupText(<span>{stampTime(AT)}</span>)).toHaveLength(1);
+    expect(markupText(<span>{'<time class="stamp">9:03 PM</time>'}</span>)).toHaveLength(1);
     expect(markupText(<span>{'1 < 2 > 0'}</span>)).toEqual([]);
   });
 
@@ -84,7 +82,7 @@ describe('HTML from the shared renderers', () => {
     const view = { ...newView(), picker: true };
     expect(markupText(renderHeader(state(), view))).toEqual([]);
     for (const mic of ['off', 'starting', 'listening'] as const) {
-      expect(markupText(renderShared(renderMicButton(mic)))).toEqual([]);
+      expect(markupText(<MicButton state={mic} start={() => undefined} stop={() => undefined} />)).toEqual([]);
     }
     expect(markupText(<FileBody kind="markdown" name="A" html={renderMarkdown('# A\n\n\`\`\`\ncode\n\`\`\`')} />)).toEqual([]);
   });

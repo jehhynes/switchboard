@@ -1,0 +1,352 @@
+/**
+ * The question card (PRD R103, architecture.md § Conversation view): one question at a time, with progress dots, the topic, question and
+ * context, full-width options with their descriptions and no letters, a Comment field, Back and Next or Send; the questions already settled as
+ * rows under it. Its controls call the card's actions (`CardActions`). It never scrolls or handles touch itself, so a pan over it scrolls the
+ * conversation.
+ */
+import { createContext } from 'preact';
+import { useContext } from 'preact/hooks';
+import type { ComponentChild } from 'preact';
+import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
+import { cardSteps, currentStep, picked, plain } from '@switchboard/conversation/questions';
+import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
+import { trusted } from '../markdown/trusted.js';
+
+/** What a card's controls do, given by the conversation that draws it. */
+export interface CardActions {
+  /** Picks or drops an option's letter of a question. */
+  pick(card: string, slug: string, letter: string): void;
+  /** Moves to the step before or after, or to a question by its slug. */
+  step(card: string, to: 'back' | 'next' | string): void;
+  send(card: string): void;
+  /** Opens or closes the card's header menu. */
+  menu(card: string): void;
+  /** Skips a question; the session is told with the next answers. */
+  dismiss(card: string, slug: string): void;
+  /** The Comment field of a question was typed in. */
+  comment(card: string, slug: string, text: string, field: HTMLTextAreaElement): void;
+  /** A key pressed while the card has the focus (`cardKeyAction`). */
+  key(card: string, event: KeyboardEvent): void;
+  /** Shows a card, or the message that answered one. */
+  gotoCard(card: string): void;
+  gotoMessage(id: string): void;
+}
+
+const NO_ACTIONS: CardActions = { pick() {}, step() {}, send() {}, menu() {}, dismiss() {}, comment() {}, key() {}, gotoCard() {}, gotoMessage() {} };
+
+/** The card actions of the conversation that draws the cards. */
+export const CardActionsContext = createContext<CardActions>(NO_ACTIONS);
+
+/** What a card needs besides its ledger entry and draft. */
+export interface CardRender {
+  /** Whether the card takes answers: the composer could send. */
+  canAnswer: boolean;
+  /** Why it cannot, shown under it, such as an ended session; null for none. */
+  note?: string | null;
+  /** A Send is under way. */
+  sending?: boolean;
+  /** Why the last Send was refused; null for none. */
+  error?: string | null;
+  /** Its header menu is open. */
+  menuOpen?: boolean;
+  /** Inline Markdown as HTML, the page's own renderer. */
+  inline(text: string): string;
+  /** A context's or a description's Markdown as HTML, with paragraphs and lists; without it, they are drawn inline. */
+  block?(text: string): string;
+}
+
+/** A settled state's name, which its icon's tooltip and an assistive reader give, and its codicon. */
+const STATE: Record<LedgerQuestion['state'], [name: string, icon: string]> = {
+  open: ['Open', 'circle-large-outline'],
+  answered: ['Answered', 'check'],
+  withdrawn: ['Withdrawn', 'close'],
+  replaced: ['Replaced', 'arrow-swap'],
+  dismissed: ['Skipped', 'dash'],
+};
+
+/** A description as a sentence: its first letter in capitals, as the card shows it on a line of its own. */
+function sentenceCase(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A question's short form as an answer line starts it: "Port:", "The page has no menu:", or "Design first?" as it is. */
+export function briefLead(brief: string): string {
+  return /[?!:]$/.test(brief) ? brief : `${brief.replace(/\.$/, '')}:`;
+}
+
+/** What a settled question's row says: the chosen labels after its question on the same line, or its state's note under it. */
+function RowDetail({ one }: { one: LedgerQuestion }) {
+  const actions = useContext(CardActionsContext);
+
+  switch (one.state) {
+    case 'answered':
+      return <>{one.answer === null ? '' : answerBrief(one.question, one.answer.letters, one.answer.other) || '–'}</>;
+    case 'withdrawn':
+      return <>{one.reason === null ? 'Withdrawn by the session.' : `Withdrawn by the session: "${one.reason}"`}</>;
+    case 'replaced': {
+      const to = one.replacedBy?.split('#')[0];
+
+      return (
+        <>
+          {'Replaced by a newer version of this question. '}
+          {to === undefined ? null : (
+            <button type="button" class="qc-link" data-target-card={to} onClick={() => actions.gotoCard(to)}>
+              Go to it
+            </button>
+          )}
+        </>
+      );
+    }
+    case 'dismissed':
+      return <>{one.answer === null ? 'You skipped it; the session is told with your next answers.' : 'You skipped it; the session was told.'}</>;
+    default:
+      return null;
+  }
+}
+
+/** Whether a card has only answered questions, none still being sent: its header then says it all, and it shows no rows. */
+function allAnswered(card: LedgerCard): boolean {
+  return card.questions.every((one) => one.state === 'answered' && one.answer?.sending !== true);
+}
+
+/**
+ * The settled questions as rows, each with its state's icon: the question's short form (`questionBrief`), then the chosen labels on the same
+ * line, or struck through when withdrawn or replaced with its state's note under it; the whole question in its tooltip.
+ */
+function SettledRows({ rows, render }: { rows: readonly LedgerQuestion[]; render: CardRender }) {
+  if (rows.length === 0) {
+    return null;
+  }
+
+  return (
+    <ul class="qc-settled">
+      {rows.map((one) => {
+        const [name, icon] = one.answer?.sending === true ? ['Sending…', 'sync'] : STATE[one.state];
+        const struck = one.state === 'withdrawn' || one.state === 'replaced';
+        const whole = plain(one.question.text).replace(/\s+/g, ' ');
+        const brief = questionBrief(one.question);
+        const answered = one.state === 'answered';
+
+        return (
+          <li class={`qc-row qc-${one.state}`}>
+            <span class="qc-state" title={name}>
+              <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+              <span class="qc-sr">{name}</span>
+            </span>
+            <span class="qc-row-main" title={whole}>
+              <span class={`qc-row-question${struck ? ' qc-struck' : ''}`}>{trusted(render.inline(answered ? briefLead(brief) : brief))}</span>
+              {answered ? ' ' : null}
+              <span class="qc-row-detail">
+                <RowDetail one={one} />
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The header's line once every question is settled: "All 3 questions answered", and the Your answer link at its right. */
+function DoneHead({ card }: { card: LedgerCard }) {
+  const actions = useContext(CardActionsContext);
+  const total = card.questions.length;
+  const answered = card.questions.filter((one) => one.state === 'answered');
+  const message = answered.at(-1)?.answer?.messageId ?? null;
+  const what = answered.length === total ? (total === 1 ? 'Question answered' : `All ${total} questions answered`) : total === 1 ? 'Question closed' : `All ${total} questions closed`;
+
+  return (
+    <div class="qc-head qc-done">
+      <span class="qc-progress">{what}</span>
+      {message === null ? null : (
+        <button type="button" class="qc-link qc-cross-link" data-target={message} title="Show your answer" onClick={() => actions.gotoMessage(message)}>
+          Your answer
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** What a multi-choice question's card says under it. */
+const MULTI_HINT = 'Select all that apply';
+
+/** The words an assistive reader hears for a step: "Question 2 of 3: How should the source list look on a phone?" */
+export function stepAnnouncement(card: LedgerCard, draft: CardDraft | undefined): string {
+  const steps = cardSteps(card);
+  const current = currentStep(card, draft);
+
+  return current === null ? '' : `Question ${steps.indexOf(current) + 1} of ${steps.length}: ${withoutMultiAsk(current.question).replace(/[*_`]/g, '')}${current.question.multi ? ` ${MULTI_HINT}.` : ''}`;
+}
+
+/** A question card: the open stepper over the settled rows, or the settled summary once nothing is open. */
+export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft: CardDraft | undefined; render: CardRender }) {
+  const actions = useContext(CardActionsContext);
+  const key = card.key;
+  const steps = cardSteps(card);
+  const settled = card.questions.filter((one) => one.state !== 'open');
+  const later = cardLater(card);
+  const note = render.note == null ? null : <p class="qc-note">{render.note}</p>;
+
+  if (steps.length === 0) {
+    return (
+      <div class={`question-card qc qc-settled-card${allAnswered(card) ? ' qc-collapsed' : ''}`} data-card={key} data-card-key={key} role="group" aria-label="Questions, closed">
+        <DoneHead card={card} />
+        {allAnswered(card) ? null : <SettledRows rows={card.questions} render={render} />}
+      </div>
+    );
+  }
+
+  const current = currentStep(card, draft)!;
+  const at = steps.indexOf(current);
+  const question = current.question;
+  const slug = question.slug;
+  const pick = draft?.picks[slug];
+  const locked = !render.canAnswer || render.sending === true;
+  const dots = steps.map((one, index) => {
+    const done = picked(draft?.picks[one.question.slug]);
+
+    return (
+      <button
+        type="button"
+        class={`qc-dot${index === at ? ' qc-current' : ''}${done ? ' qc-filled' : ''}`}
+        data-slug={one.question.slug}
+        aria-label={`Question ${index + 1}${done ? ', answered' : ''}`}
+        aria-current={index === at ? 'step' : undefined}
+        onClick={() => actions.step(key, one.question.slug)}
+      ></button>
+    );
+  });
+  const menu = render.canAnswer ? (
+    <span class="qc-menu-anchor">
+      <button type="button" class="qc-menu-button" data-card={key} aria-haspopup="menu" aria-expanded={render.menuOpen === true ? 'true' : 'false'} title="More actions" onClick={() => actions.menu(key)}>
+        <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+      </button>
+      {render.menuOpen === true ? (
+        <span class="qc-menu" role="menu">
+          <button type="button" role="menuitem" class="qc-dismiss" data-slug={slug} title="Skip this question; the session is told with your next answers" onClick={() => actions.dismiss(key, slug)}>
+            Skip this question
+          </button>
+        </span>
+      ) : null}
+    </span>
+  ) : null;
+  const shown = withoutMultiAsk(question);
+  const hintId = `qc-hint-${key}-${slug}`;
+  const block = (text: string): ComponentChild => trusted(render.block === undefined ? render.inline(text) : render.block(text));
+  const role = question.multi ? 'checkbox' : 'radio';
+  const commentId = `qc-comment-${key}-${slug}`;
+  const count = draftAnswers(card, draft).length;
+  const last = at === steps.length - 1;
+
+  return (
+    <div
+      class="question-card qc"
+      data-card={key}
+      data-card-key={key}
+      data-step={slug}
+      role="group"
+      aria-label={`Questions: question ${at + 1} of ${steps.length}`}
+      tabIndex={-1}
+      onKeyDown={(event) => (event.target as Element).closest('.qc-menu-anchor') === null && actions.key(key, event)}
+    >
+      <div class="qc-head">
+        <span class="qc-progress">
+          {`Question ${at + 1} of ${steps.length}`}
+        </span>
+        {steps.length > 1 ? <span class="qc-dots">{dots}</span> : null}
+        {menu}
+      </div>
+      <span class="qc-sr" aria-live="polite">
+        {stepAnnouncement(card, draft)}
+      </span>
+      {question.topic === null ? null : <div class="qc-topic">{question.topic}</div>}
+      <div class="qc-question">{trusted(render.inline(shown))}</div>
+      {question.context === '' ? null : <div class="qc-context">{block(question.context)}</div>}
+      {question.multi ? (
+        <div class="qc-hint" id={hintId}>
+          {MULTI_HINT}
+        </div>
+      ) : null}
+      <div class="qc-options" role={question.multi ? 'group' : 'radiogroup'} aria-label={plain(shown)} aria-describedby={question.multi ? hintId : undefined}>
+        {/* The letters stay in the data only: an option shows a radio or check mark, and the keys 1 to 8 pick by position. */}
+        {question.options.map((option) => {
+          const on = pick?.letters.includes(option.letter) === true;
+
+          return (
+            <button type="button" class={`qc-option${on ? ' qc-selected' : ''}`} role={role} aria-checked={on ? 'true' : 'false'} data-slug={slug} data-letter={option.letter} disabled={locked} onClick={() => actions.pick(key, slug, option.letter)}>
+              <span class={`qc-mark qc-mark-${role}`} aria-hidden="true"></span>
+              <span class="qc-option-body">
+                <span class="qc-label">{trusted(render.inline(option.label))}</span>
+                {option.recommended ? <span class="qc-recommended">Recommended</span> : null}
+                {option.description === '' ? null : <span class="qc-desc">{block(sentenceCase(option.description))}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div class="qc-comment-box">
+        <label class="qc-comment-label" for={commentId}>
+          Comment
+        </label>
+        <textarea
+          id={commentId}
+          class="qc-comment"
+          data-slug={slug}
+          rows={2}
+          placeholder="Add to your choice, or answer in your own words"
+          disabled={locked}
+          value={pick?.other ?? ''}
+          onInput={(event) => actions.comment(key, slug, event.currentTarget.value, event.currentTarget)}
+        ></textarea>
+      </div>
+      {later === 0 ? null : (
+        <p class="qc-later">
+          {`${later} more question${later === 1 ? '' : 's'} after these`}
+        </p>
+      )}
+      {render.canAnswer ? (
+        <div class="qc-footer">
+          <button type="button" class="qc-secondary qc-back" disabled={locked || at === 0} onClick={() => actions.step(key, 'back')}>
+            Back
+          </button>
+          {render.error == null ? null : (
+            <span class="qc-error" role="alert">
+              {render.error}
+            </span>
+          )}
+          {last ? (
+            <button type="button" class="qc-primary qc-send" disabled={locked || count === 0} onClick={() => actions.send(key)}>
+              {render.sending === true ? 'Sending…' : sendLabel(count, steps.length)}
+            </button>
+          ) : (
+            <button type="button" class="qc-primary qc-next" disabled={locked || !picked(pick)} onClick={() => actions.step(key, 'next')}>
+              Next
+            </button>
+          )}
+        </div>
+      ) : null}
+      {note}
+      <SettledRows rows={settled} render={render} />
+    </div>
+  );
+}
+
+/**
+ * What a key pressed while a card has the focus does (design § 6): 1–8 pick the option at that place, since the card shows no letters, Down and
+ * Up move the focus between its options, Enter goes on or sends, Backspace goes back.
+ */
+export function cardKeyAction(key: string, inField: boolean): { type: 'pick'; index: number } | { type: 'move'; by: 1 | -1 } | { type: 'forward' } | { type: 'back' } | null {
+  if (inField) {
+    return null;
+  }
+
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    return { type: 'move', by: key === 'ArrowDown' ? 1 : -1 };
+  }
+
+  if (/^[1-8]$/.test(key)) {
+    return { type: 'pick', index: Number(key) - 1 };
+  }
+
+  return key === 'Enter' ? { type: 'forward' } : key === 'Backspace' ? { type: 'back' } : null;
+}

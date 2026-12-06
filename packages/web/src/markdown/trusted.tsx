@@ -1,4 +1,4 @@
-// Markup the page does not build itself: Markdown from markdown-it, with raw HTML off, and the HTML of the conversation renderers, which escape what they draw. It becomes Preact nodes, so it is patched with the rest of the page.
+// Markup the page does not build itself: Markdown from markdown-it, with raw HTML off. It becomes Preact nodes, so it is patched with the rest of the page.
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
 import { KEPT_CHARS, KEPT_ENTRIES, KEPT_LONGEST, textCache } from './lru.js';

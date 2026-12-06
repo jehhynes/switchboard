@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { providerMark } from '../shell/providerIcons.js';
+import { ProviderMark } from '../shell/providerIcons.js';
 import { mount } from '../shell/island.js';
 import { renderHeader } from '../conversation/header.js';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
@@ -222,7 +222,7 @@ describe('the label beside an icon', () => {
 describe("Claude's provider mark", () => {
   it('uses the declared mark colour except on a pressed button', () => {
     const host = document.createElement('div');
-    host.innerHTML = providerMark('acme', { label: 'Acme', icon: 'M0 0', color: { light: '#112233', dark: '#aabbcc' } });
+    mount(host, <ProviderMark provider="acme" mark={{ label: 'Acme', icon: 'M0 0', color: { light: '#112233', dark: '#aabbcc' } }} />);
     const property = /:is\(\.provider, \.provider-option-mark\)\[style\] \{ color: var\((--[\w-]+)\); \}/.exec(css)![1]!;
     expect(host.querySelector('span')!.style.getPropertyValue(property)).toBe('light-dark(#112233, #aabbcc)');
     expect(css).toContain('[aria-pressed="true"] :is(.provider, .provider-option-mark)[style] { color: inherit; }');

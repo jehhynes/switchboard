@@ -510,6 +510,9 @@ markdown.core.ruler.push('gfm_finish', finish);
 
 const defaultFence = markdown.renderer.rules.fence!;
 
+/** A code block's copy button, in its corner, shown on hover or focus. */
+const COPY_CODE = '<button class="copy" type="button" data-action="copy-code" title="Copy code" aria-label="Copy code to clipboard"><span class="codicon codicon-copy" aria-hidden="true"></span></button>';
+
 // A Mermaid block becomes a diagram once Mermaid loads; every other block sits in a frame with its copy button. Mermaid replaces the block's
 // contents with its drawing, so the block is keyed by its place and its source: a changed source is a new block, drawn afresh, never a
 // drawing left over its old source. A `diff` block colours its added and removed lines, as GitHub does.
@@ -526,20 +529,15 @@ markdown.renderer.rules.fence = (tokens, index, options, env, self) => {
     const kind = (line: string): string => (line.startsWith('@@') ? 'diff-hunk' : line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-del' : 'diff-line');
     const code = lines.map((line) => `<span class="${kind(line)}">${escape(line)}\n</span>`).join('');
 
-    return `<div class="code-block">${copyButton('copy-code', 'Copy code')}<pre><code class="language-diff">${code}</code></pre></div>`;
+    return `<div class="code-block">${COPY_CODE}<pre><code class="language-diff">${code}</code></pre></div>`;
   }
 
-  return `<div class="code-block">${copyButton('copy-code', 'Copy code')}${defaultFence(tokens, index, options, env, self)}</div>`;
+  return `<div class="code-block">${COPY_CODE}${defaultFence(tokens, index, options, env, self)}</div>`;
 };
 
 const defaultCode = markdown.renderer.rules.code_block!;
 
-markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${copyButton('copy-code', 'Copy code')}${defaultCode(...args)}</div>`;
-
-/** A copy button, in a code block's corner or under a reply, shown on hover or focus. */
-export function copyButton(action: 'copy-code' | 'copy-reply', label: string): string {
-  return `<button class="copy" type="button" data-action="${action}" title="${label}" aria-label="${label} to clipboard"><span class="codicon codicon-copy" aria-hidden="true"></span></button>`;
-}
+markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${COPY_CODE}${defaultCode(...args)}</div>`;
 
 /**
  * `renderMarkdown`'s HTML by its text, the least recently used first, within the bounds `trusted`'s HTML has (`textCache`), so a draw of a long
