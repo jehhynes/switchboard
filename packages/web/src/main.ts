@@ -61,6 +61,8 @@ import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs 
 import { fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
 import type { TabKind, TabView } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
+import { tabChoice } from './tabs/tabChoice.js';
+import { cardLinks } from './conversation/cardLinks.js';
 import { repositoryFeature } from './files/repositoryFeature.js';
 import { placeTreeMenus } from './files/repositoryView.js';
 import { historyFeature } from './history/historyFeature.js';
@@ -114,10 +116,6 @@ const CHAT_WIDTH = 'switchboard.chatWidth';
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
 export { LINK_ANSWER_MS } from './tabs/linksFeature.js';
-/** How long a press on a row's waiting questions waits for its work item's card to be drawn before it leaves the conversation where it opened. */
-const CARD_WAIT_MS = 5_000;
-/** At most this many earlier pages of the conversation are read to reach that card. */
-const CARD_PAGES_MAX = 20;
 /** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list (architecture.md § Web page). */
 const CONVERSATION_ENTRY = 'switchboardConversation';
 /** Where the page keeps the `opId` of each message sent without a settled answer, over a reload. */
@@ -278,40 +276,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const localPage = (): boolean => deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname);
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
-  /** The column's tab where no other applies: the first of its fallbacks that shows, else the last (`columnFallbacks`). */
-  const sideFallback = (): TabKind => columnFallbacks.find((kind) => kind.shows()) ?? columnFallbacks.at(-1)!;
-  /**
-   * The kind whose pane the conversation's pane shows: always the conversation while the column has its own place, and the conversation in place
-   * of a kind with nothing to show (`TabKind.shows`), but the kind's own fallback while that has something to show (`TabKind.fallback`).
-   */
-  const mainTab = (): TabKind => {
-    const fallback = tabKind.fallback?.();
-
-    return wide() ? conversationKind : tabKind.shows() ? tabKind : fallback?.shows() === true ? fallback : conversationKind;
-  };
-  /** Whether the operator has chosen a tab since the opened work item's tabs were chosen on its opening (`opened`). */
-  let tabChosen = false;
-  /**
-   * The tab a work item opens on where the column folds into the conversation's tabs: Chat, or the kind that opens in its place
-   * (`TabKind.opensFolded`), Browser for a work item with no session yet while it has links to show (PRD R109).
-   */
-  const foldedTab = (): TabKind => tabKinds.find((kind) => kind.opensFolded?.() === true) ?? conversationKind;
-  /**
-   * The tabs a work item opens on: the tab the server keeps for it while it still applies (`TabKind.saved`), Console or an artifact; otherwise
-   * the kind a work item opens on (`TabKind.opens`), Browser while History is closed or the work item has no state; otherwise the column's fallback (`sideFallback`). That is the
-   * column's tab; where the column folds into the conversation's tabs, the work item opens on the Chat tab, or on the kind that opens in its
-   * place (`foldedTab`) when the column opens on a kind of its own choosing.
-   */
+  /** Chooses the opened work item's tabs by the opening rules (`TabChoice.open`), from the tab the server keeps for it. */
   const openTabs = (): void => {
-    const saved = state.tabs?.workItemId === state.scope?.workItemId ? state.tabs?.tab : null;
-
-    // A kept artifact's kind shows it again (`reopen`).
     features.chosen();
-    const kept = saved == null ? undefined : tabKinds.find((kind) => typeof kind.saved === 'object' && kind.saved.reopen(saved));
-    const first = kept === undefined ? tabKinds.find((kind) => kind.opens?.() === true) : undefined;
-
-    sideKind = kept ?? first ?? sideFallback();
-    tabKind = wide() ? (kept ?? first ?? conversationKind) : first !== undefined ? foldedTab() : conversationKind;
+    choice.open(state.tabs?.workItemId === state.scope?.workItemId ? state.tabs?.tab : null);
   };
   /**
    * Keeps the operator's choice of Console or an artifact for the open work item in the server, for every device; History or Browser chosen keeps no
@@ -319,7 +287,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    */
   const saveTab = (): void => {
     const workItemId = state.scope?.workItemId ?? null;
-    const shown = wide() ? sideTab() : mainTab();
+    const shown = wide() ? choice.side() : choice.main();
 
     // A tab the server does not keep, as Changes, lasts as long as the page shows the work item.
     if (workItemId === null || shown.saved === undefined) {
@@ -335,45 +303,30 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     void callRoute(PAGE_TABS, { workItemId, tab });
   };
-  /** The kind whose pane the column right of the conversation shows: `sideFallback` in place of a kind with nothing to show (`TabKind.shows`). */
-  const sideTab = (): TabKind => (sideKind.shows() ? sideKind : sideFallback());
-  /**
-   * Chooses a tab of the column or of the conversation. A kind that is one choice in both layouts (`TabKind.everyLayout`), as Browser, is chosen
-   * in both, so a page that crosses the wide breakpoint keeps it; another tab chosen in one layout leaves it in the other.
-   */
+  /** Chooses a tab of the column or of the conversation (`TabChoice.choose`). */
   const chooseTab = (tab: TabKind): void => {
     // Where the tab left was is kept, for when it shows again.
     keepScroll();
     // A tab chosen is the work item's, which shows again in a pool ticket's place.
     listView.poolView.end();
-    tabChosen = true;
     // More closes for a tab chosen any way, a press, a key or its menu's row.
     view.tabMenu = false;
-    // The pane follows the tab: its state is sent again, whatever was sent before.
-
-    if (tab.everyLayout === true) {
-      sideKind = tab;
-      tabKind = tab;
-    } else if (wide()) {
-      sideKind = tab === conversationKind ? sideKind : tab;
-      tabKind = tabKind.everyLayout === true ? conversationKind : tabKind;
-    } else {
-      tabKind = tab;
-      // A tab of the column chosen here is the column's choice too; Chat leaves the column's choice, but a kind of both layouts gives way to `sideFallback`.
-      sideKind = tab !== conversationKind ? tab : sideKind.everyLayout === true ? sideFallback() : sideKind;
-    }
+    choice.choose(tab);
+  };
+  /** Shows the conversation's tab as the operator's choice, as for a link to a card or files dropped on another tab. */
+  const showHome = (): void => {
+    chooseTab(choice.home);
+    features.chosen();
+    draw();
+    saveTab();
   };
   /**
    * Shows what an answer links to, a card or the message that answered it (PRD R103): on the tab that holds it when no tab shown does, scrolled
    * into view and flashed for a moment.
    */
-  const showLinked = (tab: TabKind, find: () => HTMLElement | null): void => {
+  const showLinked = (find: () => HTMLElement | null): void => {
     if (find() === null) {
-      leaving(tab);
-      chooseTab(tab);
-      features.chosen();
-      draw();
-      saveTab();
+      showHome();
     }
 
     const target = find();
@@ -467,7 +420,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       return withScroll(places, conversationPlace(w), { id: first?.dataset['id'] ?? null, offset: first === undefined ? 0 : first.getBoundingClientRect().top - top, pinned, top: pane.scrollTop });
     },
-    choose: () => chooseTab(conversationKind),
+    choose: (kind) => chooseTab(kind),
   });
   // The page's features (feature.ts), whose hooks the page runs in the order registered.
   const features = pageFeatures();
@@ -550,7 +503,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     ahead: () => state.state === null || !historyKind.shows(),
     phone: () => isPhone(),
     listing: () => isPhone() && root.classList.contains('listing'),
-    shown: () => (wide() ? sideTab() : mainTab()),
+    shown: () => (wide() ? choice.side() : choice.main()),
     choose: (kind) => chooseTab(kind),
     show: (kind) => {
       leaving(kind);
@@ -570,7 +523,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.tabMenu = false;
     },
     ready: () => {
-      if (!tabChosen) openTabs();
+      if (!choice.chosen) openTabs();
     },
     offerExtension: () => header.openExtension(),
     hostFocus: (focused) => {
@@ -590,13 +543,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     now: () => deps.now(),
     views: fileViews,
     shownPath: (path) => shownPath(path),
-    fallback: () => sideFallback(),
+    fallback: () => choice.sideFallback(),
     choose: (kind) => chooseTab(kind),
     show: (kind) => {
       leaving(kind);
       chooseTab(kind);
     },
-    replaceColumn: (from, to) => sideKind === from && ((sideKind = to), true),
+    replaceColumn: (from, to) => choice.replaceColumn(from, to),
     saveTab: () => saveTab(),
     closeMore: () => void (view.tabMenu = false),
     closeTab: (id) => closeDoc(id),
@@ -622,13 +575,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     fallback: () => historyKind,
   })).kind;
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
-  /** The column's tab where no other applies (`sideFallback`): History while it is open, else the kind that opens as the column's fallback (`TabKind.openAsFallback`), Changes. */
-  const columnFallbacks: readonly TabKind[] = [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)];
-  /** The kind a name names (`TabKind.id`), as a kept tab set or a fixed tab gives it; null for none. */
-  const kindNamed = (id: string): TabKind | null => tabKinds.find((kind) => kind.id === id) ?? null;
-  /** The kind whose pane the conversation's pane shows, as chosen (`mainTab`), and the column's (`sideTab`). */
-  let tabKind: TabKind = conversationKind;
-  let sideKind: TabKind = historyKind;
+  // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
+  // (`TabKind.openAsFallback`), Changes.
+  const choice = tabChoice({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)], wide });
 
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
   opened.subscribe((item, left) => {
@@ -641,7 +590,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     }
 
-    tabChosen = false;
+    choice.chosen = false;
     openTabs();
     tabSets = readTabSets() ?? tabSets;
 
@@ -1048,7 +997,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // The maximized column shows a tab over the conversation, with the composer below it while the mic is on.
-    sentNote.hidden = mainTab() === conversationKind && !panelMaximized;
+    sentNote.hidden = choice.homeShown() && !panelMaximized;
 
     if (!sentNote.hidden) {
       sentTimer = setTimeout(() => void (sentNote.hidden = true), SENT_NOTE_MS);
@@ -1482,11 +1431,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       // Files dropped on another tab, where the tabs fold and the composer hides, show the Chat tab, so their chips show.
       if (root.classList.contains('off-conversation') && canAttach()) {
-        leaving(conversationKind);
-        chooseTab(conversationKind);
-        features.chosen();
-        draw();
-        saveTab();
+        showHome();
       }
 
       attachFiles([...(event.dataTransfer?.files ?? [])]);
@@ -1513,8 +1458,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** Whether the composer shows the mic: a session it can talk to, in a browser that takes dictation. */
   let micShown = false;
-  /** The questions-waiting chip: how many questions wait, the card it goes to, and whether it hides. */
-  let waiting: { count: number; key: string | null; hidden: boolean } = { count: 0, key: null, hidden: true };
   // The context meter's menu (architecture.md § Context meter): closed, open, or asking to confirm Compact, which sends /compact as a chosen
   // slash command to the session the page shows, leaving the box's draft alone.
   let contextMenu: ContextMenuState = 'closed';
@@ -1539,7 +1482,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     mount(
       composerHost,
       renderComposer({
-        chip: { count: waiting.count, hidden: waiting.hidden, go: () => waiting.key !== null && gotoCard(waiting.key) },
+        chip: cards.chip(),
         meter: state.session === null ? null : { view: state.session.context, menu: contextMenu, compact: full, details, actions: contextActions },
         mic: micShown ? { state: dictation.state, start: startDictation, stop: () => dictation.stop() } : null,
       }),
@@ -1856,13 +1799,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (mainTab() === conversationKind && next !== conversationKind && state.scope !== null && !wide()) {
+    if (choice.homeShown() && next !== choice.home && state.scope !== null && !wide()) {
       left = { conversation: `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`, pinned, top: panel.scrollTop };
     }
   };
   const atEnd = (): boolean => panel.scrollHeight - panel.scrollTop - panel.clientHeight < 24;
   const followEnd = (): void => {
-    if (mainTab() === conversationKind && state.scope !== null && pinned && panel.scrollTop < panel.scrollHeight - panel.clientHeight - 1) {
+    if (choice.homeShown() && state.scope !== null && pinned && panel.scrollTop < panel.scrollHeight - panel.clientHeight - 1) {
       panel.scrollTop = panel.scrollHeight;
       ownTop = panel.scrollTop;
     }
@@ -1873,116 +1816,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     followEnd();
   };
 
-  /**
-   * Shows the questions-waiting chip over the composer while the newest card that can be answered is not in view, as when the asides after it
-   * pushed it up or another tab is shown (PRD R103).
-   */
-  const showWaiting = (): void => {
-    // Every open question of the conversation counts, from the server, which reads back past the items the page holds; the chip goes to the oldest.
-    const count = state.questions?.open ?? 0;
-    const key = state.questions?.oldest ?? null;
-    // Questions the page cannot answer, while the composer could not send, have no chip.
-    const shown = key !== null && count > 0 && state.connected && state.session?.conversation === 'full';
-    const card = shown ? [...document.querySelectorAll<HTMLElement>('.question-card')].find((one) => one.dataset['cardKey'] === key) : undefined;
-    const next = shown ? { count, key, hidden: card !== undefined && inView(card, panel) } : { ...waiting, hidden: true };
+  // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
+  const cards = cardLinks({ page: () => state, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError, drawComposer: () => drawComposer() });
 
-    if (next.count !== waiting.count || next.key !== waiting.key || next.hidden !== waiting.hidden) {
-      waiting = next;
-      drawComposer();
-    }
-  };
-
-  /**
-   * The work item whose row's waiting questions were pressed, until its oldest open card is shown or `until` passes, or the card a link in the
-   * conversation shown goes to (`card`); `pages` counts the earlier pages read to reach the card, `reading` is set while one is read, and
-   * `selected` once its selection is past any comment it waited for. A new selection drops it (`select`, `selectSession`).
-   */
-  let cardWanted: { workItemId: number; until: number; pages: number; reading: boolean; selected: boolean; card?: string } | null = null;
-  /**
-   * Shows the card wanted: the oldest open card of the work item whose row's waiting questions were pressed, once its current session's questions
-   * have come, or the card a link goes to, reading earlier pages while the page does not hold its reply.
-   */
-  const showWantedCard = (): void => {
-    if (cardWanted === null) {
-      return;
-    }
-
-    // Its selection has not finished, or an earlier page is being read, which refreshes the deadline when it comes.
-    if (!cardWanted.selected || cardWanted.reading) {
-      return;
-    }
-
-    if (Date.now() > cardWanted.until) {
-      cardWanted = null;
-      return;
-    }
-
-    const scope = state.scope;
-    const session = scope?.workItemId === cardWanted.workItemId && scope.earlier !== true ? state.session : null;
-    const key = cardWanted.card ?? (session != null && state.questions?.sessionId === session.id ? state.questions.oldest : undefined);
-    const find = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>('.question-card')].find((card) => card.dataset['cardKey'] === key) ?? null;
-
-    // Its current session, or its questions, have not come yet.
-    if (key === undefined) {
-      return;
-    }
-
-    if (key === null) {
-      cardWanted = null;
-      return;
-    }
-
-    if (find() === null) {
-      // The conversation is shown first, then read back a page at a time while the card is older than the items the page holds.
-      if (mainTab() !== conversationKind) {
-        leaving(conversationKind);
-        chooseTab(conversationKind);
-        features.chosen();
-        draw();
-        saveTab();
-        return;
-      }
-
-      const wanting = cardWanted;
-
-      if (!state.more || wanting.pages >= CARD_PAGES_MAX) {
-        cardWanted = null;
-        return;
-      }
-
-      wanting.reading = true;
-      wanting.pages++;
-      void earlier().then(
-        (read) => read,
-        () => false,
-      ).then((read) => {
-        wanting.reading = false;
-
-        if (cardWanted !== wanting) {
-          return;
-        }
-
-        if (!read) {
-          cardWanted = null;
-          showError('Switchboard could not find the reply that asked these questions.');
-          return;
-        }
-
-        wanting.until = Date.now() + CARD_WAIT_MS;
-        showWantedCard();
-      });
-      return;
-    }
-
-    cardWanted = null;
-    showLinked(conversationKind, find);
-    [...document.querySelectorAll<HTMLElement>('.question-card.qc')].find((card) => card.dataset['cardKey'] === key)?.focus({ preventScroll: true });
-  };
-
-  panel.addEventListener('scroll', showWaiting);
-  window.addEventListener('resize', showWaiting, { signal: listening.signal });
+  panel.addEventListener('scroll', cards.showWaiting);
+  window.addEventListener('resize', cards.showWaiting, { signal: listening.signal });
   panel.addEventListener('scroll', () => {
-    if (mainTab() !== conversationKind || listView.poolView.shown() !== null) {
+    if (!choice.homeShown() || listView.poolView.shown() !== null) {
       return;
     }
 
@@ -2069,7 +1909,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       keepScroll();
       rememberTabs();
 
-      if (state.scope !== null && mainTab() === conversationKind) {
+      if (state.scope !== null && choice.homeShown()) {
         left = { conversation: `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`, pinned, top: panel.scrollTop };
       }
     }
@@ -2120,7 +1960,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     root.classList.toggle('dictating', micShown);
     // A pool ticket has no conversation, so no composer either.
-    root.classList.toggle('off-conversation', pool !== null || (state.scope !== null && pending === null && mainTab() !== conversationKind && !micShown));
+    root.classList.toggle('off-conversation', pool !== null || (state.scope !== null && pending === null && !choice.homeShown() && !micShown));
 
     // The hidden box gives up the focus.
     if (root.classList.contains('off-conversation') && composerHost.contains(document.activeElement)) {
@@ -2172,29 +2012,29 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // The column's fallback with nothing to show yet, as Changes while History is closed (`sideFallback`), whose list is read the first time it
     // shows, opens as a fallback (`TabKind.openAsFallback`); opening it draws the page, and is no choice of the operator's.
-    const openAsFallback = sideTab().shows() ? undefined : sideTab().openAsFallback;
+    const openAsFallback = choice.side().shows() ? undefined : choice.side().openAsFallback;
 
     if (side && openAsFallback !== undefined) {
-      const chosen = tabChosen;
+      const chosen = choice.chosen;
 
       openAsFallback();
-      tabChosen = chosen;
+      choice.chosen = chosen;
       return;
     }
 
     const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
 
     // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
-    features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? sideTab() : mainTab()).id, turnEnded);
+    features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? choice.side() : choice.main()).id, turnEnded);
     layers.sync();
-    mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, strip)]);
+    mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(choice.main().id, strip)]);
 
-    drawKind(panel, mainTab());
+    drawKind(panel, choice.main());
 
     if (side) {
       // A side tab shown anew comes back to its kept place.
-      mount(detailHead, renderSideSwitch(sideTab().id, strip, renderMaximize(panelMaximized)));
-      drawKind(detailBody, sideTab());
+      mount(detailHead, renderSideSwitch(choice.side().id, strip, renderMaximize(panelMaximized)));
+      drawKind(detailBody, choice.side());
     }
     // The composer first, so the conversation is scrolled against its final height.
     updateComposer();
@@ -2202,22 +2042,22 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // By work item and session, not scope generation, so a reconnect's new generation keeps the operator's place; a tab other than the
     // conversation by work item alone, so a new session of the work item keeps its place too.
     const conversation = `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`;
-    const showing = mainTab() === conversationKind ? `conversation ${conversation}` : `${mainTab().id} ${state.scope.workItemId ?? ''}`;
+    const showing = choice.homeShown() ? `conversation ${conversation}` : `${choice.main().id} ${state.scope.workItemId ?? ''}`;
 
     if (showing !== shown) {
       shown = showing;
 
       // The conversation comes back where the operator left it, while it is the same conversation; another tab or conversation starts afresh.
-      const kept = mainTab() === conversationKind && left !== null && left.conversation === conversation ? left : null;
+      const kept = choice.homeShown() && left !== null && left.conversation === conversation ? left : null;
 
       pinned = kept?.pinned ?? true;
-      panel.scrollTop = mainTab() !== conversationKind ? 0 : kept !== null && !kept.pinned ? kept.top : panel.scrollHeight;
+      panel.scrollTop = !choice.homeShown() ? 0 : kept !== null && !kept.pinned ? kept.top : panel.scrollHeight;
 
       // A conversation first shown in this page's life, as after a reload, comes back where it was, by the item that was first in view.
       const w = state.scope.workItemId;
-      const place = w == null || placedConversations.has(conversationPlace(w)) || mainTab() !== conversationKind ? undefined : scrollPlaces()[conversationPlace(w)];
+      const place = w == null || placedConversations.has(conversationPlace(w)) || !choice.homeShown() ? undefined : scrollPlaces()[conversationPlace(w)];
 
-      if (w != null && mainTab() === conversationKind) {
+      if (w != null && choice.homeShown()) {
         placedConversations.add(conversationPlace(w));
       }
 
@@ -2230,7 +2070,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       ownTop = panel.scrollTop;
 
-      if (mainTab() === conversationKind) {
+      if (choice.homeShown()) {
         left = null;
       }
     }
@@ -2244,8 +2084,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     followEnd();
     rememberTabs();
     checkSeen();
-    showWaiting();
-    showWantedCard();
+    cards.showWaiting();
+    cards.showWanted();
     features.drawn();
   };
   /**
@@ -2383,7 +2223,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** The route for what the page shows: its work item, and the part of the address of the kind whose pane shows, the column's on a wide page, else the conversation pane's (route.ts). */
   const routeOf = (): Route => {
-    const tab = wide() ? sideTab() : mainTab();
+    const tab = wide() ? choice.side() : choice.main();
     return { w: wanted(), ...tab.route() };
   };
   /** Puts the route in the address and keeps it on this device, once the work item asked for shows (route.ts). */
@@ -2440,10 +2280,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const kept = scrollPlaces();
-    let places = mainTab().pane.keep?.(kept, w, panel) ?? kept;
+    let places = choice.main().pane.keep?.(kept, w, panel) ?? kept;
 
     if (wide()) {
-      places = sideTab().pane.keep?.(places, w, detailBody) ?? places;
+      places = choice.side().pane.keep?.(places, w, detailBody) ?? places;
     }
 
     // Not kept without session storage.
@@ -2459,7 +2299,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const set: TabSet = { side: sideKind.id, tab: tabKind.id, ...features.keep() };
+    const set: TabSet = { ...choice.kept(), ...features.keep() };
     const key = tabSetKey(w);
 
     if (Object.keys(tabSets).at(-1) === key && JSON.stringify(tabSets[key]) === JSON.stringify(set)) {
@@ -2475,18 +2315,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const restoreTabs = (set: TabSet): void => {
     features.restore(set, state.scope?.workItemId ?? null);
 
-    const side = kindNamed(set.side);
-    const tab = kindNamed(set.tab);
-
-    // The column never shows the conversation, which keeps its own pane beside it.
-    if (side !== null && side !== conversationKind) {
-      sideKind = side;
-    }
-
-    // Where the column folds into the conversation's strip, every opening shows the Chat tab, or Browser for a work item with no session yet
-    // (PRD R109, `foldedTab`); the column's tab waits in `sideKind`.
-    tabKind = wide() && tab !== null ? tab : foldedTab();
-    tabChosen = true;
+    choice.restore(set);
   };
 
   window.addEventListener('pagehide', () => (keepScroll(), rememberTabs()), { signal: listening.signal });
@@ -2608,7 +2437,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const mine = selection.next();
     const flushing = asked.leave();
 
-    cardWanted = null;
+    cards.drop();
 
     // Nothing waiting: the choice goes on at once, in the same task.
     return flushing === null || flushing.then(() => selection.latest(mine));
@@ -2667,7 +2496,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Where the column folds into the conversation's tabs, the work item already open shows its Chat tab again; another opens on it
     // with its hello (`openTabs`), so a refused select leaves the open work item's tab as it was.
     if (state.scope?.workItemId === workItemId && !wide()) {
-      tabKind = foldedTab();
+      choice.fold();
     }
 
     selection.settle();
@@ -2874,11 +2703,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (!wide()) {
-      tabKind = foldedTab();
+      choice.fold();
 
       // A route that names no tab chose none, so the extension answering later still opens a work item with no session on Browser (`openTabs`).
       if (route.t === null) {
-        tabChosen = false;
+        choice.chosen = false;
       }
     }
   };
@@ -2918,24 +2747,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     toEnd: () => toEnd(),
   });
 
-  /** Shows a card a link goes to; one whose reply is older than the items the page holds is read back to, as a row's waiting questions are. */
-  const gotoCard = (key: string): void => {
-    const workItemId = state.scope?.workItemId ?? null;
-
-    if (workItemId !== null && state.more && ![...document.querySelectorAll<HTMLElement>('.question-card')].some((card) => card.dataset['cardKey'] === key)) {
-      cardWanted = { workItemId, card: key, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: true };
-      showWantedCard();
-      return;
-    }
-
-    showLinked(conversationKind, () => [...document.querySelectorAll<HTMLElement>('.question-card')].find((card) => card.dataset['cardKey'] === key) ?? null);
-    [...document.querySelectorAll<HTMLElement>('.question-card.qc')].find((card) => card.dataset['cardKey'] === key)?.focus({ preventScroll: true });
-  };
   /** The question cards' controls (interactions.ts), with links to another card or to the message that answered one. */
   const cardActions: CardActions = {
     ...asked.cards,
-    gotoCard,
-    gotoMessage: (id) => showLinked(conversationKind, () => [...document.querySelectorAll<HTMLElement>('.timeline li.message')].find((one) => one.dataset['id'] === id) ?? null),
+    gotoCard: (key) => cards.goto(key),
+    gotoMessage: (id) => showLinked(() => [...document.querySelectorAll<HTMLElement>('.timeline li.message')].find((one) => one.dataset['id'] === id) ?? null),
   };
   const timelineActions: TimelineActions = {
     // Back in the composer to read and send again; never sent from here, since the session may have it.
@@ -2952,7 +2768,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // ---- Clicks ----
   /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
   const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
-    stripTabs({ shown: (wide() ? sideTab() : mainTab()).id, layout: wide() ? 'wide' : 'narrow' }, tabKinds);
+    stripTabs({ shown: (wide() ? choice.side() : choice.main()).id, layout: wide() ? 'wide' : 'narrow' }, tabKinds);
   /**
    * Closes a tab with a close mark: History, a link, an artifact or a file (architecture.md § Web page), through its kind. Closing the tab shown
    * shows its neighbour in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
@@ -2971,7 +2787,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       const next = docs[at - 1] ?? docs[at + 1];
 
       if (next === undefined) {
-        chooseTab(wide() ? sideFallback() : conversationKind);
+        chooseTab(wide() ? choice.sideFallback() : choice.home);
       } else {
         next.kind.show?.(next);
       }
@@ -3001,7 +2817,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
     // A fixed tab, in the column's strip (`data-side`) or the conversation's (`data-tab`), chooses its kind, or opens it its own way.
     const fixed = target.closest<HTMLElement>('[data-side], [data-tab]');
-    const chosen = fixed === null ? null : kindNamed(fixed.dataset['side'] ?? fixed.dataset['tab'] ?? '');
+    const chosen = fixed === null ? null : choice.named(fixed.dataset['side'] ?? fixed.dataset['tab'] ?? '');
 
     if (chosen?.select !== undefined) {
       chosen.select();
@@ -3092,15 +2908,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         const workItemId = Number(button!.dataset['workItem']);
 
         listView.focusRow(`item:${workItemId}`);
-        const selection = select(workItemId);
-        const wanting = { workItemId, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: false };
-
-        cardWanted = wanting;
-        void selection.then(() => {
-          wanting.selected = true;
-          wanting.until = Date.now() + CARD_WAIT_MS;
-          showWantedCard();
-        });
+        cards.forRow(workItemId, select(workItemId));
         break;
       }
       case 'anchor': {
@@ -3311,7 +3119,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const draft: NewDraft = { workItemId, provider: state.session?.provider ?? state.scope?.workItem?.provider ?? '', installed: null, opId: newOp(), sending: false };
 
     view.newDraft = draft;
-    tabKind = conversationKind;
+    choice.showHome();
     input.value = '';
     keepNewDraft(workItemId, draft);
     box.reset();
@@ -3634,14 +3442,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // A kind that showed and shows nothing once the features took a `tabs` event or a `hello`, as the artifact shown closed on another device,
       // gives way in the choice too: History while open, else Changes, in the column, and the conversation in the conversation's pane. It keeps
       // no choice, so a later choice in the other layout does not bring it back.
-      const sideShowed = sideKind.shows();
-      const tabShowed = tabKind.shows();
-
-      features.event(type, before.state, data);
-
       if (type === 'tabs' || type === 'hello') {
-        sideKind = sideShowed && !sideKind.shows() ? sideFallback() : sideKind;
-        tabKind = tabShowed && !tabKind.shows() ? conversationKind : tabKind;
+        choice.giveWay(() => features.event(type, before.state, data));
+      } else {
+        features.event(type, before.state, data);
       }
 
       // A burst of events, such as a long history read, draws once per frame, not once per event. Live words are drawn above, outside the
@@ -3710,14 +3514,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 }
 
-
-/** Whether enough of an element shows in its scrolling area to be seen: all of it, or 40 px of a taller one. */
-function inView(element: HTMLElement, area: HTMLElement): boolean {
-  const box = element.getBoundingClientRect();
-  const shown = area.getBoundingClientRect();
-
-  return box.height > 0 && Math.min(box.bottom, shown.bottom) - Math.max(box.top, shown.top) >= Math.min(box.height, 40);
-}
 
 /** How long a card or a message an answer links to stays highlighted. */
 const FLASH_MS = 1_600;

@@ -12,21 +12,23 @@ export const conversationStrip: StripKind = {
 export interface ConversationTabInput {
   draw(host: HTMLElement): void;
   keep(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>;
-  choose(): void;
+  choose(kind: TabKind): void;
 }
 
 /** The conversation's kind: always something to show, named by an address with no tab. */
 export function conversationKind(input: ConversationTabInput): TabKind {
-  return {
+  const kind: TabKind = {
     ...conversationStrip,
     id: 'conversation',
     shows: () => true,
     pane: { draw: input.draw, keep: input.keep },
     open: (route) => {
       if (route.t !== null) return false;
-      input.choose();
+      input.choose(kind);
       return true;
     },
     route: () => ({ t: null }),
   };
+
+  return kind;
 }
