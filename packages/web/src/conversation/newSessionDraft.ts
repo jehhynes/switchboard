@@ -140,7 +140,10 @@ export function newSessionDraft(inputs: NewSessionInputs) {
       draft.sending = false;
 
       if ('value' in answer) {
-        keepNewDraft(draft.workItemId, null);
+        // A newer draft of the work item, opened while this one was sent, stays kept.
+        if (newDraftOf(draft.workItemId)?.opId === draft.opId) {
+          keepNewDraft(draft.workItemId, null);
+        }
 
         if (view.newDraft === draft) {
           view.newDraft = null;
