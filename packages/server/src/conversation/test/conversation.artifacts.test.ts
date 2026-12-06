@@ -30,7 +30,7 @@ import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRouteCalls.js';
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { declared } from '../../routes/test/declared.js';
-import { handleRoute } from '../../routes/http.js';
+import { handleRoute } from '../../routes/routeHandler.js';
 import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';

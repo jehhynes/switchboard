@@ -1,12 +1,17 @@
-// How the router sends a file route's and an artifact route's answers: the file's bytes under its media type, never JSON.
+// How the router sends files: a file route's and an artifact route's answers and the page's own files, each file's bytes under its media type and
+// its headers, never JSON.
+import { createHash } from 'node:crypto';
 import { closeSync, createReadStream } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
 import type { FileRoute } from '@switchboard/core/route';
 import { openFileSync } from '../files/openFile.js';
 import type { OpenedFd } from '../files/openFile.js';
 import { ARTIFACT_CSP } from '../files/artifactFiles.js';
+import { BROWSER_EXTENSION_ID } from '@switchboard/core';
+import { PAGE_CSP } from '../access/pageAccess.js';
+import { json, takesGzip } from './jsonReplies.js';
 
 /** A file a file route answers with: its bytes, or a file opened for it, streamed from its start and no further than `size`. */
 export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handle: FileHandle; size: number };
@@ -71,4 +76,47 @@ export function sendArtifact(response: ServerResponse, file: ArtifactFile | null
   }
 
   pipeline(createReadStream('', { fd: opened.fd, start: 0, end: opened.size - 1 }), response, () => {});
+}
+
+/** A file of the web page itself, as `PageRoutes.asset` finds it. */
+export interface PageAsset {
+  mime: string;
+  body: Buffer | string;
+  /** Never changes under its name, as the diff viewer's under its build, so the browser keeps it. */
+  immutable?: boolean;
+  gzip?: Buffer;
+}
+
+/**
+ * Sends a file of the page under the page's own headers: 404 for none. `index.html` carries the server's build, so the page can tell when a
+ * restarted server serves another page, and an `ETag` the browser asks with; `framed` lets the browser extension frame the page (PRD R125).
+ */
+export function sendPageAsset(request: IncomingMessage, response: ServerResponse, name: string, asset: PageAsset | null, build: string, framed: boolean): void {
+  if (asset === null) {
+    json(response, 404, { error: 'not found' });
+    return;
+  }
+
+  const gzip = asset.gzip !== undefined && takesGzip(request.headers['accept-encoding']);
+  const body = name === 'index.html' ? String(asset.body).replaceAll('{{build}}', build) : asset.body;
+  const csp = framed ? PAGE_CSP.replace("frame-ancestors 'none'", `frame-ancestors chrome-extension://${BROWSER_EXTENSION_ID}`) : PAGE_CSP;
+  // A 304 keeps the browser's cached CSP, so the validator must change with the framing policy too.
+  const etag = name === 'index.html' ? { ETag: `"${createHash('sha256').update(body).update(csp).digest('base64url').slice(0, 22)}"` } : {};
+
+  if (etag.ETag !== undefined && request.headers['if-none-match'] === etag.ETag) {
+    response.writeHead(304, { ...etag, 'Cache-Control': 'no-cache' });
+    response.end();
+    return;
+  }
+
+  response.writeHead(200, {
+    'Content-Type': asset.mime,
+    'Cache-Control': asset.immutable === true ? 'private, max-age=31536000, immutable' : 'no-cache',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': csp,
+    ...(asset.gzip === undefined ? {} : { Vary: 'Accept-Encoding' }),
+    ...(gzip ? { 'Content-Encoding': 'gzip' } : {}),
+    ...etag,
+  });
+  response.end(gzip ? asset.gzip : body);
 }

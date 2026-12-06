@@ -14,7 +14,7 @@ import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
-import type { RouteContext, RouteHandler } from '../routes/http.js';
+import type { RouteContext, RouteHandler } from '../routes/routeHandler.js';
 import { declared } from '../routes/test/declared.js';
 import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';

@@ -13,7 +13,7 @@ import { holdServerLock, releaseServerLock } from '../serverLock.js';
 import { PageAccess } from '../../access/pageAccess.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { runServer } from '../serve.js';
-import { handleRoute } from '../../routes/http.js';
+import { handleRoute } from '../../routes/routeHandler.js';
 import { controlRoute } from '../../routes/test/declared.js';
 import { handleExtensionRoute } from '../../routes/extension.js';
 import { readStopped } from '../supervise.js';

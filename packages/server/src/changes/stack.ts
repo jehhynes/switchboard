@@ -4,7 +4,7 @@ import type { CodeHost, Link, PullStack, StackPull, StackQuery, StackResult } fr
 import { isPullRequest, linkKey } from '@switchboard/core/linkKinds';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { BASE_REFS, etagOf } from './changes.js';
-import type { RouteReply } from '../routes/http.js';
+import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
 import { outOfScope, scopeChanged } from '../access/pageScopes.js';

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_GONE } from '../../access/pageScopes.js';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
-import type { RouteContext } from '../../routes/http.js';
+import type { RouteContext } from '../../routes/routeHandler.js';
 import { declared } from '../../routes/test/declared.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';

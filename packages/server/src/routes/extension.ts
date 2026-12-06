@@ -3,7 +3,7 @@
 import type { IncomingMessage } from 'node:http';
 import { REFUSAL } from '@switchboard/core';
 import type { ExtensionRoute } from '@switchboard/core';
-import type { Reply, RouteReply } from './http.js';
+import type { Reply, RouteReply } from './routeHandler.js';
 
 /** Where an extension route's request came: the extension port, or the web page's origin. */
 export interface ExtensionContext {

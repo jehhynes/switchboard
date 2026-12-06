@@ -1,7 +1,7 @@
 import type { LinuxShortcut, WindowsShortcut } from '@switchboard/core/pageRoutes';
 import { appShortcut, linuxAppShortcut } from '../install/appShortcut.js';
 import { zip } from '../install/browserExtension.js';
-import type { DownloadReply } from './http.js';
+import type { DownloadReply } from './routeHandler.js';
 
 export function shortcutDownload(options: WindowsShortcut | LinuxShortcut, origin: string): DownloadReply {
   try {

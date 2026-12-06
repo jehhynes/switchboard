@@ -16,7 +16,8 @@ import { clearHandover, ServerRestart, installedBuild, pendingHandover, RESTART_
 import type { Successor } from './restart.js';
 import { listenHttp } from '../routes/http.js';
 import { clearStopped, writeStopped } from './supervise.js';
-import type { PageRoutes, RouteHandler } from '../routes/http.js';
+import type { PageRoutes } from '../routes/http.js';
+import type { RouteHandler } from '../routes/routeHandler.js';
 
 /** What the server serves beyond its lifecycle: requests, the web page, and the sessions that keep it running. */
 export interface ServerApp {

@@ -7,7 +7,8 @@ import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { handleArtifact, handleFileRoute, handleRoute, handleUpload, listenHttp } from '../http.js';
+import { listenHttp } from '../http.js';
+import { handleArtifact, handleFileRoute, handleRoute, handleUpload } from '../routeHandler.js';
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/unzip.js';
 import type { HttpServer, PageRoutes } from '../http.js';

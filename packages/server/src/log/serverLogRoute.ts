@@ -5,8 +5,8 @@ import { booleanSchema, isObject, numberSchema, objectOf, stringSchema } from '@
 import type { Schema } from '@switchboard/core/schema';
 import { LOG_FILES, SERVER_LOG_LINES, SERVER_LOG_MAX_LINES } from './serverLog.js';
 import type { LogName, LogTail } from './serverLog.js';
-import { handleRoute } from '../routes/http.js';
-import type { RouteHandler, RouteReply } from '../routes/http.js';
+import { handleRoute } from '../routes/routeHandler.js';
+import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 
 /** `?lines=<1 to 20,000>&log=<server|holder>`, each optional: 500 lines of the server log when left out. */
 const tailQuery: Schema<{ lines: number; name: LogName }> = {

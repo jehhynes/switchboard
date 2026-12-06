@@ -1,188 +1,32 @@
 import type { LogLevel } from '@switchboard/core';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
-import { gzipSync } from 'node:zlib';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { BROWSER_EXTENSION_ID, REFUSAL } from '@switchboard/core';
-import { EXTENSION_PATH } from '@switchboard/core';
-import type { ServerIdentity, Route } from '@switchboard/core';
-import type { Access, ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@switchboard/core/route';
-import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
-import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
+import { EXTENSION_PATH, REFUSAL } from '@switchboard/core';
+import type { ServerIdentity } from '@switchboard/core';
+import type { Access, ArtifactRoute, ControlRoute } from '@switchboard/core/route';
 import { CONSOLE_STREAM } from '@switchboard/core/sessionInputRoutes';
-import type { Why } from './commandResult.js';
 import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PING } from '@switchboard/core/pageRoutes';
-import { Paused } from '../activity.js';
+import { PAGE_STREAM } from '@switchboard/protocol/events';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
-import { NO_ARTIFACT, sendArtifact, sendFile } from './fileReplies.js';
-import type { ArtifactFile, ServedFile } from './fileReplies.js';
-import { PAGE_DEVICES, PAGE_LINK, PAGE_PAIR, PAGE_REVOKE, RESTART, SERVER, SHUTDOWN, STATUS } from './controlRoutes.js';
-import { CONSOLE_QUEUE_BYTES, cookieValue, deviceId, deviceLabel, PAGE_COOKIE, PAGE_CSP, pageCookie, pageOrigin, PAIR_CSP, pairHtml, PUBLIC_PAGE_FILES, SIGNED_OUT_HTML } from '../access/pageAccess.js';
-import type { PageAccess, PageOrigin, RemoteAccess } from '../access/pageAccess.js';
+import { NO_ARTIFACT, sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
+import type { PageAsset } from './fileReplies.js';
+import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from './controlRoutes.js';
+import { cookieValue, deviceLabel, PAGE_COOKIE, pageCookie, pageOrigin, PUBLIC_PAGE_FILES } from '../access/pageAccess.js';
+import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
+import { deviceRoutes } from '../access/deviceRoutes.js';
+import { refuseSignedOut, signInPage } from '../access/pageSignIn.js';
+import { failed, json, jsonCompressed, queryOf, readJson, refuseHeld } from './jsonReplies.js';
+import { PageStreams } from './pageStreams.js';
+import { handleRoute, handleStream } from './routeHandler.js';
+import type { RefusalBody, Reply, ReplyTo, RouteContext, RouteHandler, StreamHandler } from './routeHandler.js';
 import { shortcutDownload } from './shortcutDownload.js';
-import { PAGE_STREAM, TICK } from '@switchboard/protocol/events';
-
-export interface Reply {
-  status: number;
-  body: unknown;
-  /** A `GET` answer's `ETag`, so the page's next read of an unchanged answer gets 304. */
-  etag?: string;
-  /** A file route's answer: the file under its media type, sent in place of `body`. */
-  file?: ServedFile;
-  /** An artifact route's answer: the artifact's file, sent in place of `body`. */
-  artifact?: ArtifactFile;
-  /** A download route's bytes, sent as an attachment. */
-  download?: Buffer;
-  /** Sent with `Cache-Control: no-store`, so the browser keeps no copy, as of a log that holds local paths. */
-  noStore?: true;
-}
-
-/**
- * What the router learned of a declared route's caller, never from its body: the page key it owns and whether it came through a remote host. A
- * route that names no page key, and a control-port route, get an empty key.
- */
-export interface RouteContext {
-  key: string;
-  remote: boolean;
-  /** The checked origin and sign-in for a download or a read with an optional cookie. */
-  page?: { origin: string; signedIn: boolean };
-}
-
-/** The statuses a route handler refuses with: any but 200, so only a body of the route's declared response answers 200. */
-export type RefusalStatus = 400 | 403 | 404 | 409 | 500 | 503;
-
-/**
- * A refusal's body: why, with the refusal's code when it has one, and any detail the page reads beside it, such as a change route's `stale`, or
- * each error of a settings draft.
- */
-export type RefusalBody = { error: string; code?: RefusalCode; [detail: string]: unknown } | { errors: string[] };
-
-/** A route handler's refusal, which carries no `ETag` and no file. */
-export type Refusal = { status: RefusalStatus; body: RefusalBody; etag?: never; file?: never; artifact?: never };
-
-/** A route handler's answer: the route's declared response with 200, and for a `GET` its `ETag`, or a refusal. */
-export type RouteReply<O> = { status: 200; body: O; etag?: string; noStore?: true } | Refusal;
-
-/** A command's answer: done, or 409 with why not. */
-export function doneOr(why: Why): RouteReply<{ done: true }> {
-  return why === null ? { status: 200, body: { done: true } } : { status: 409, body: typeof why === 'string' ? { error: why } : why };
-}
-
-/** A file route handler's answer: the file under its media type, or a refusal. */
-export type FileReply = { status: 200; body: null; file: ServedFile } | Refusal;
-
-export type DownloadReply = { status: 200; body: null; download: Buffer } | Refusal;
-
-/** A route handler's answer to `R`. */
-export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : R extends UploadRoute<infer _, infer O> ? RouteReply<O> : R extends ControlRoute<infer _, infer O> ? RouteReply<O> : never;
+import { receiveUpload, uploadLog } from './upload.js';
 
 /** A declared page route the router finds by its whole path: any but an artifact route or a control-port route. */
 type PageRouteHandler = Omit<RouteHandler<Reply | Promise<Reply>>, 'route'> & { route: Exclude<RouteHandler['route'], ArtifactRoute | ControlRoute<unknown, unknown>> };
-
-/** A declared route with the server's handler for its parsed input (architecture.md § Web page). */
-export interface RouteHandler<A = Promise<Reply>> {
-  route: Route<unknown, unknown> | FileRoute<unknown> | PublicReadRoute<unknown, unknown> | DownloadRoute<unknown> | UploadRoute<unknown, unknown> | ArtifactRoute | ControlRoute<unknown, unknown>;
-  /**
-   * Parses a body, or a `GET`'s or an upload's query, the router let through as the route's input, refusing a malformed one with 400 and the
-   * schema's reason, and answers it. An upload's `bytes` are its body, which the router read up to the route's limit. An artifact route's
-   * input is `{name}`, the name its address gives after the page key.
-   */
-  answer(body: unknown, context: RouteContext, bytes?: Buffer): A;
-}
-
-/**
- * Joins a declaration to the server's handler, which runs only on input the declaration parsed. `malformed` is told of a body the declaration
- * refuses, as a session's report refused is recorded for that session.
- */
-export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O>, handle: (input: I, context: RouteContext) => Promise<RouteReply<O>>, malformed?: (body: unknown, error: string) => void): RouteHandler;
-export function handleRoute<I, O>(route: PublicReadRoute<I, O>, handle: (input: I, context: RouteContext) => RouteReply<O>): RouteHandler<Reply>;
-export function handleRoute<I>(route: DownloadRoute<I>, handle: (input: I, context: RouteContext) => DownloadReply): RouteHandler<Reply>;
-export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O> | PublicReadRoute<I, O> | DownloadRoute<I>, handle: (input: I, context: RouteContext) => Reply | Promise<Reply>, malformed?: (body: unknown, error: string) => void): RouteHandler<Reply | Promise<Reply>> {
-  const answer = (body: unknown, context: RouteContext): Reply | Promise<Reply> => {
-    const input = route.input.parse(body);
-
-    if ('error' in input) {
-      malformed?.(body, input.error);
-      return { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } };
-    }
-
-    return handle(input.value, context);
-  };
-
-  return { route, answer: route.response === 'download' || route.access.cookie === 'optional' ? answer : async (body, context) => answer(body, context) };
-}
-
-/** What the router learned of a stream's caller: where it came from, its sign-in, and its page key, empty for a stream that names none. */
-interface StreamCaller {
-  request: IncomingMessage;
-  response: ServerResponse;
-  origin: PageOrigin;
-  signIn: string | null;
-  key: string;
-}
-
-/** A declared stream with the server's opener, for a caller the router let through. */
-interface StreamHandler {
-  route: StreamRoute<unknown>;
-  /** Parses the query as the stream's input and opens the stream; why the query is refused, or null once it opened. */
-  open(caller: StreamCaller, query: unknown): string | null;
-}
-
-/** Joins a stream's declaration to the server's opener, which runs only on a query the declaration parsed. */
-function handleStream<I>(route: StreamRoute<I>, open: (caller: StreamCaller, input: I) => void): StreamHandler {
-  return {
-    route,
-    open: (caller, query) => {
-      const input = route.input.parse(query);
-
-      if ('error' in input) {
-        return input.error;
-      }
-
-      open(caller, input.value);
-      return null;
-    },
-  };
-}
-
-/** Joins an upload route's declaration to the server's handler, which runs only on a query the declaration parsed, with the file's bytes. */
-export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
-  return {
-    route,
-    answer: async (query, context, bytes = Buffer.alloc(0)) => {
-      const input = route.input.parse(query);
-
-      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, bytes, context);
-    },
-  };
-}
-
-/** Joins a file route's declaration to the server's handler, which answers a file or a refusal. */
-export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, context: RouteContext) => Promise<FileReply>): RouteHandler {
-  return {
-    route,
-    answer: async (query, context) => {
-      const input = route.input.parse(query);
-
-      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
-    },
-  };
-}
-
-/** Joins an artifact route's declaration to the server's lookup of a name for a page key, null for any name it does not serve. */
-export function handleArtifact(route: ArtifactRoute, find: (name: string, context: RouteContext) => ArtifactFile | null): RouteHandler {
-  return {
-    route,
-    answer: async (body, context) => {
-      const input = route.input.parse(body);
-      const file = 'error' in input ? null : find(input.value.name, context);
-
-      return file === null ? NO_ARTIFACT : { status: 200, body: null, artifact: file };
-    },
-  };
-}
 
 export interface HttpServerOptions {
   identity: ServerIdentity;
@@ -237,16 +81,6 @@ export interface PageBrowser {
   /** The extension as a zip for a page on `origin`, an HTTPS origin for another device or null for this computer; null when none is installed. */
   download(origin: string | null): Buffer | null;
 }
-
-/** A byte count in whole megabytes, as a refusal of a file's size says it. */
-const megabytes = (bytes: number): number => Math.floor(bytes / (1024 * 1024));
-
-/** The least JSON body sent gzipped to a client that takes it. */
-const GZIP_MIN_BYTES = 1024;
-
-/** Why a pairing link cannot be made with no remote host and login. */
-export const REMOTE_OFF = 'Pairing a device needs remote access: turn on Tailscale, or set the allowed hosts and logins, on the Devices page of Settings, and run tailscale serve.';
-
 export interface HttpServer {
   pageUrl(): Promise<string>;
   port: number;
@@ -276,88 +110,10 @@ const CONTROL_CONTEXT: RouteContext = { key: '', remote: false };
 
 /** How often each stream hears from the server: a comment, or for a web page's stream a `tick` event, which its watchdog sees (architecture.md § Web page). */
 const HEARTBEAT_MS = 15_000;
-/** How long a page waits before it sends a `POST` the server held during a restart again. */
-const RETRY_AFTER_S = 2;
 /** How long the page's fixed port is tried again while taken. */
 const PAGE_PORT_WAIT_MS = 3_000;
-const BODY_LIMIT = 1024 * 1024;
-
-/** The JSON body of a request; an empty body is `{}` when `emptyOk`. */
-function readJson(request: IncomingMessage, emptyOk = false): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    let text = '';
-
-    request.setEncoding('utf8');
-    request.on('data', (chunk: string) => {
-      text += chunk;
-
-      if (text.length > BODY_LIMIT) {
-        reject(new Error('body too large'));
-        request.destroy();
-      }
-    });
-    request.on('end', () => {
-      try {
-        resolve(emptyOk && text === '' ? {} : JSON.parse(text));
-      } catch {
-        reject(new Error('body is not JSON'));
-      }
-    });
-    request.on('error', reject);
-  });
-}
-
-function json(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, { 'Content-Type': 'application/json' });
-  response.end(JSON.stringify(body));
-}
-
-/** A query as a route's input: each parameter's first value, as `URLSearchParams.get` and the router's own page key read it. */
-function queryOf(params: URLSearchParams): Record<string, string> {
-  return Object.fromEntries([...new Set(params.keys())].map((name) => [name, params.get(name)!]));
-}
-
-/** The 503 a client retries, for a `POST` while the server hands over or stops. */
-function refuseHeld(response: ServerResponse, reason: string): void {
-  response.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': String(RETRY_AFTER_S) });
-  response.end(JSON.stringify({ error: reason }));
-}
-
-/** A `POST` handler's failure: 503, as a held request's, for an operation refused while the server is paused for a restart; 500 otherwise. */
-function failed(response: ServerResponse, error: unknown): void {
-  if (error instanceof Paused) {
-    refuseHeld(response, error.message);
-  } else {
-    json(response, 500, { error: String(error) });
-  }
-}
-
-/** Whether an `Accept-Encoding` header takes gzip: it names gzip (or x-gzip) without `q=0`. */
-function takesGzip(header: string | undefined): boolean {
-  return (header ?? '').split(',').some((item) => {
-    const [coding, ...params] = item.split(';').map((part) => part.replace(/\s/g, '').toLowerCase());
-    const q = params.find((param) => param.startsWith('q='));
-
-    return (coding === 'gzip' || coding === 'x-gzip') && (q === undefined || Number(q.slice(2)) > 0);
-  });
-}
-
-/** A JSON answer gzipped when the client takes gzip and it is large enough to gain, with its `ETag`, and 304 for a matching `If-None-Match`. */
-function jsonCompressed(request: IncomingMessage, response: ServerResponse, reply: Reply & { etag?: string }): void {
-  const text = JSON.stringify(reply.body);
-  const gzip = text.length >= GZIP_MIN_BYTES && takesGzip(request.headers['accept-encoding']);
-  // A strong ETag names one set of bytes, so the gzipped answer has its own.
-  const etag = reply.etag === undefined ? {} : { ETag: `"${reply.etag}${gzip ? '-gzip' : ''}"` };
-
-  if (etag.ETag !== undefined && reply.status === 200 && request.headers['if-none-match'] === etag.ETag) {
-    response.writeHead(304, { ...etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
-    response.end();
-    return;
-  }
-
-  response.writeHead(reply.status, { 'Content-Type': 'application/json', 'Cache-Control': reply.noStore === true ? 'no-store' : 'no-cache', Vary: 'Accept-Encoding', ...etag, ...(gzip ? { 'Content-Encoding': 'gzip' } : {}) });
-  response.end(gzip ? gzipSync(text) : text);
-}
+/** Why a read or a command is refused once remote access no longer allows the device it came from. */
+const DEVICE_GONE: RefusalBody = { error: 'Remote access no longer allows this device.', code: REFUSAL.device };
 
 /**
  * Loopback HTTP server. `/server` is public identity; everything else requires the token from `server.json`.
@@ -366,11 +122,16 @@ function jsonCompressed(request: IncomingMessage, response: ServerResponse, repl
 export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   const token = randomBytes(32).toString('hex');
   const expected = Buffer.from(`Bearer ${token}`);
-  const now = options.now ?? Date.now;
-  // The open conversation streams.
-  const streams = new Set<ServerResponse>();
+  const page = options.page;
+  const remoteOf = (): RemoteAccess => page?.remote?.() ?? { hosts: [], logins: [] };
+  const streams = new PageStreams({
+    opened: (installed, remote, signIn) => page!.opened(installed, remote, signIn),
+    ...(options.conversation === undefined ? {} : { conversation: options.conversation }),
+    ...(page?.console === undefined ? {} : { console: page.console }),
+    ...(options.windowClosed === undefined ? {} : { windowClosed: options.windowClosed }),
+    now: options.now ?? Date.now,
+  });
 
-  let emptySince: number | null = now();
   let inFlight = 0;
   let held: string | null = null;
 
@@ -398,160 +159,16 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     return given.length === expected.length && timingSafeEqual(given, expected);
   };
 
-  // Set by stopViews and close: the app behind the streams may already be closed.
-  let closing = false;
-
-  /** A page's conversation stream (architecture.md § Conversation API); refused for a key no connected page holds. */
-  const openConversation = (request: IncomingMessage, response: ServerResponse, key: string): void => {
-    let pending: string[] | null = [];
-    const write = (frame: string): void => {
-      if (pending === null) {
-        response.write(frame);
-      } else {
-        pending.push(frame);
-      }
-    };
-    const stream = closing ? null : (options.conversation?.(key, write) ?? null);
-
-    if (stream === null) {
-      json(response, 403, pageClosed().body);
-      return;
-    }
-
-    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-
-    for (const frame of pending) {
-      response.write(frame);
-    }
-
-    pending = null;
-    streams.add(response);
-    emptySince = null;
-    request.on('close', () => {
-      stream.close();
-      streams.delete(response);
-
-      if (streams.size === 0) {
-        emptySince = now();
-      }
-    });
-  };
-
   // The control port and page port once their servers listen, or why the page port does not.
   let controlPort = 0;
   let pageServer: Server | null = null;
   let pagePort: number | null = null;
   let pageNotice: string | null = null;
   let pageReady: Promise<unknown> = Promise.resolve();
-  // Open page streams and the sign-in each opened with, so a revoke ends them all and a sign-in replaced ends its own.
-  const pageStreams = new Map<ServerResponse, string | null>();
-  // The open page and console streams of remote devices with the host and login each came through, so a change of remote access that no
-  // longer allows them ends them (architecture.md § Remote access).
-  const remoteStreams = new Map<ServerResponse, { host: string; login: string }>();
-  // Where each open page key's stream came from, this computer or a remote host and login, so its artifact links work only from there.
-  const pageKeyOrigins = new Map<string, string>();
-  const originOf = (origin: PageOrigin): string => (origin.host === null ? 'local' : `${origin.host} ${origin.login}`);
-  const page = options.page;
-
-  // The sign-in each open page key's stream opened with, so a page route names a key of its own sign-in (architecture.md § Remote access).
-  const pageKeySessions = new Map<string, string | null>();
+  // Set by stopViews and close, so the page's port no longer opens.
+  let closing = false;
   const extensionRoutes = extensionRoutesByPath(options.extensionRoutes ?? []);
 
-  /** Ends the open page streams of one sign-in, by its stored key, or of every sign-in. */
-  const endPages = (session?: string): void => {
-    for (const [stream, one] of pageStreams) {
-      if (session === undefined || one === session) {
-        stream.end();
-      }
-    }
-  };
-  /** A pairing link for the first remote host (architecture.md § Remote access), or why not while remote access is off. */
-  const pairing = (): RouteReply<Pairing> => {
-    const remote = page?.remote?.() ?? { hosts: [], logins: [] };
-    const host = remote.hosts[0];
-
-    return host === undefined || remote.logins.length === 0 || page === undefined ? { status: 409, body: { error: REMOTE_OFF } } : { status: 200, body: page.access.pair(host) };
-  };
-  /** The remembered sign-ins, with `current` on the caller's own, by its stored key, or on none for null. */
-  const devices = (current: string | null): RouteReply<{ devices: DeviceView[] }> => ({
-    status: 200,
-    body: { devices: (page?.access.devices() ?? []).map((one) => ({ ...one, current: current !== null && deviceId(current) === one.id })) },
-  });
-  /** Signs one device out by its ID and ends its open pages. */
-  const revokeDevice = (id: string): RouteReply<{ revoked: number }> => {
-    const hash = page?.access.revoke(id) ?? null;
-
-    if (hash === null) {
-      return { status: 404, body: { error: `No device has the ID ${id}.` } };
-    }
-
-    endPages(hash);
-    return { status: 200, body: { revoked: 1 } };
-  };
-  /** A page's console on a session (architecture.md § Web page), its events written as they come, until it ends or the page closes it. */
-  const openConsole = (caller: StreamCaller, { sessionId }: { sessionId: string }): void => {
-    const { request, response } = caller;
-    const send = (event: string, data: unknown): boolean => {
-      if (response.writableEnded) {
-        return false;
-      }
-
-      response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-      return response.writableLength <= CONSOLE_QUEUE_BYTES;
-    };
-    const end = (): void => {
-      pageStreams.delete(response);
-      remoteStreams.delete(response);
-      response.end();
-    };
-
-    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-    pageStreams.set(response, caller.signIn);
-
-    if (caller.origin.host !== null) {
-      remoteStreams.set(response, { host: caller.origin.host, login: caller.origin.login });
-    }
-
-    const opened = page!.console!(caller.key, sessionId, send, end);
-
-    if ('status' in opened) {
-      send('unavailable', { reason: opened.error });
-      end();
-      return;
-    }
-
-    request.on('close', () => {
-      pageStreams.delete(response);
-      remoteStreams.delete(response);
-      opened.close();
-    });
-  };
-  /** A page's own stream, which opens its page key, held by this sign-in from where it signed in until the stream closes. */
-  const openPageStream = (caller: StreamCaller, { installed }: { installed?: string }): void => {
-    const { request, response, origin } = caller;
-    let key: string | null = page!.opened(installed === '1', origin.host !== null, caller.signIn);
-
-    pageKeyOrigins.set(key, originOf(origin));
-    pageKeySessions.set(key, caller.signIn);
-    openConversation(request, response, key);
-    pageStreams.set(response, caller.signIn);
-
-    if (origin.host !== null) {
-      remoteStreams.set(response, { host: origin.host, login: origin.login });
-    }
-
-    request.on('close', () => {
-      pageStreams.delete(response);
-      remoteStreams.delete(response);
-
-      if (key !== null) {
-        pageKeyOrigins.delete(key);
-        pageKeySessions.delete(key);
-        options.windowClosed?.(key);
-        key = null;
-      }
-    });
-  };
   // The declared routes by path: the page's, among them the device routes the server answers itself, whose caller is the page key's sign-in, its
   // streams, its artifact routes by the start of their address, and the control port's, among them the routes of the server's identity and
   // lifecycle and of the page's links and sign-ins.
@@ -559,41 +176,26 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   const artifactRoutes: RouteHandler[] = [];
   const streamRoutes = new Map<string, StreamHandler>();
   const controlRoutes = new Map<string, RouteHandler & { route: ControlRoute<unknown, unknown> }>();
-  const pageRoutes = [
-    handleRoute(PAGE_PING, (_input, { page }) => ({ status: 200, body: { build: options.build ?? '', signedIn: page!.signedIn } })),
-    handleRoute(APP_SHORTCUT, (query, { page }) => shortcutDownload(query, page!.origin)),
+  const pageRoutes = page === undefined ? [] : [
+    handleRoute(PAGE_PING, (_input, { page: caller }) => ({ status: 200, body: { build: options.build ?? '', signedIn: caller!.signedIn } })),
+    handleRoute(APP_SHORTCUT, (query, { page: caller }) => shortcutDownload(query, caller!.origin)),
     handleRoute(EXTENSION_DOWNLOAD, (_query, { remote, page: caller }) => {
-      const download = page!.browser?.download(remote ? caller!.origin : null) ?? null;
+      const download = page.browser?.download(remote ? caller!.origin : null) ?? null;
 
       return download === null
         ? { status: 404, body: { error: 'This server has no browser extension to give. Build extensions/chrome, then run npm run install-local.' } }
         : { status: 200, body: null, download };
     }),
-    handleRoute(PAIR, async () => pairing()),
-    handleRoute(DEVICES, async (_input, { key }) => devices(pageKeySessions.get(key) ?? null)),
-    handleRoute(DEVICE_REVOKE, async ({ id }) => revokeDevice(id)),
+    ...deviceRoutes({ access: page.access, remote: remoteOf, signInOf: (key) => streams.signInOf(key), endSignIn: (signIn) => streams.endSignIn(signIn) }),
     // A one-time link to the web page, which `server.js web` hands out (architecture.md § Web page), on the page's fixed port once it is known
     // whether the page listens there.
     handleRoute(PAGE_LINK, async () => {
       await pageReady;
-      return { status: 200, body: { url: `http://127.0.0.1:${pagePort ?? controlPort}/page?t=${page!.access.token()}`, ...(pageNotice === null ? {} : { notice: pageNotice }) } };
+      return { status: 200, body: { url: `http://127.0.0.1:${pagePort ?? controlPort}/page?t=${page.access.token()}`, ...(pageNotice === null ? {} : { notice: pageNotice }) } };
     }),
-    // Signs every browser out of the web page and ends the open pages' streams (architecture.md § Web page); with `id`, that device only
-    // (architecture.md § Remote access).
-    handleRoute(PAGE_REVOKE, async ({ id }) => {
-      if (id !== undefined) {
-        return revokeDevice(id);
-      }
-
-      const revoked = page!.access.revokeAll();
-
-      endPages();
-      return { status: 200, body: { revoked } };
-    }),
-    handleRoute(PAGE_PAIR, async () => pairing()),
-    handleRoute(PAGE_DEVICES, async () => devices(null)),
+    handleStream(PAGE_STREAM, (caller, input) => streams.openPage(caller, input)),
+    ...(page.console === undefined ? [] : [handleStream(CONSOLE_STREAM, (caller, input) => streams.openConsole(caller, input))]),
   ];
-  const streamHandlers = [handleStream(PAGE_STREAM, openPageStream), ...(page?.console === undefined ? [] : [handleStream(CONSOLE_STREAM, openConsole)])];
   const lifecycleRoutes = [
     handleRoute(SERVER, async () => ({ status: 200, body: options.identity })),
     handleRoute(STATUS, async () => ({ status: 200, body: options.identity })),
@@ -606,7 +208,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   ];
   const isDeclared = (path: string): boolean => routes.has(path) || streamRoutes.has(path) || controlRoutes.has(path) || artifactRoutes.some((one) => one.route.path === path);
 
-  for (const handler of [...(options.routes ?? []), ...lifecycleRoutes, ...(page === undefined ? [] : [...pageRoutes, ...streamHandlers])]) {
+  for (const handler of [...(options.routes ?? []), ...lifecycleRoutes, ...pageRoutes]) {
     if (isDeclared(handler.route.path)) {
       throw new Error(`${handler.route.path} is declared twice.`);
     }
@@ -626,25 +228,14 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   const servePage = (request: IncomingMessage, response: ServerResponse, url: URL): boolean => {
     const path = url.pathname;
     const declared = routes.get(path);
-    // A declared upload, whose body is a file's bytes; its log names neither the file nor the sign-in.
+    // A declared upload, whose body is a file's bytes.
     const upload = request.method === 'POST' && declared !== undefined && 'request' in declared.route ? declared.route : null;
-    const isUpload = upload !== null;
-    const logUpload = (outcome: string, location: string, bytes: number): void => {
-      const from = location === 'remote' ? 'a paired device' : location === 'local' ? 'this computer' : 'an unknown page';
-      const retry = url.searchParams.get('retry') === '1' ? ', a retry' : '';
-      const size = bytes > upload!.maxBytes ? `over ${megabytes(upload!.maxBytes)} MB` : `${Math.ceil(bytes / 1024)} KB`;
-      const declared = request.headers['content-length'];
-      const mismatch = outcome === '200' && declared !== undefined && Number(declared) !== bytes;
-
-      options.log?.(outcome === '200'
-        ? `page: received an upload of ${size} from ${from}${retry}${mismatch ? `, though it declared ${declared} bytes` : ''}`
-        : `page: refused an upload from ${from}${retry} (${outcome})${bytes > 0 ? ` after ${size}` : ''}`, outcome === '200' && !mismatch ? 'debug' : 'warn');
-    };
+    const logUpload = upload === null ? null : uploadLog(request, url, upload, options.log);
     const artifactRoute = artifactRoutes.find((one) => path.startsWith(one.route.path));
     const stream = streamRoutes.get(path);
     const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path.startsWith(EXTENSION_PATH) || artifactRoute !== undefined || (request.method === 'GET' && (declared?.route.method === 'GET' || stream !== undefined));
     // A post with the page's cookie, or a declared upload, and without the server token is the page's: one of its commands, or 404.
-    const pagePost = request.method === 'POST' && request.headers.authorization === undefined && (request.headers.cookie !== undefined || isUpload);
+    const pagePost = request.method === 'POST' && request.headers.authorization === undefined && (request.headers.cookie !== undefined || upload !== null);
 
     if (page === undefined || (!isPageRoute && !pagePost) || controlRoutes.has(path)) {
       return false;
@@ -655,10 +246,10 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
     // Another name for this machine, as a DNS rebinding attack uses, never reaches the page, nor a proxied request that does not come from an
     // allowed remote host and login over HTTPS (architecture.md § Remote access). The port is the one the request came in on.
-    const origin = pageOrigin(request.headers, request.socket.remoteAddress, request.socket.localPort ?? 0, page.remote?.() ?? { hosts: [], logins: [] });
+    const origin = pageOrigin(request.headers, request.socket.remoteAddress, request.socket.localPort ?? 0, remoteOf());
 
     if ('refused' in origin) {
-      if (isUpload) logUpload('403', 'unknown', 0);
+      logUpload?.('403', 'unknown', 0);
       json(response, 403, { error: origin.refused, code: REFUSAL.address });
       return true;
     }
@@ -666,7 +257,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     const remote = origin.host !== null;
     // Whether remote access still allows this request's host and login once its body is read, since a change may have removed them meanwhile.
     const stillAllowed = (): boolean => {
-      const now = page.remote?.() ?? { hosts: [], logins: [] };
+      const now = remoteOf();
 
       return origin.host === null || (now.hosts.includes(origin.host) && now.logins.includes(origin.login));
     };
@@ -693,84 +284,18 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         // A malformed name is not found.
       }
 
-      const reply = page.isPage(key) && pageKeyOrigins.get(key) === originOf(origin) ? artifactRoute.answer({ name }, { key, remote }) : Promise.resolve(NO_ARTIFACT);
+      const reply = page.isPage(key) && streams.openedFrom(key, origin) ? artifactRoute.answer({ name }, { key, remote }) : Promise.resolve(NO_ARTIFACT);
 
       reply.then((answer) => sendArtifact(response, answer.status === 200 ? (answer.artifact ?? null) : null), (error: unknown) => failed(response, error));
       return true;
     }
 
     if (request.method === 'GET' && path === '/page') {
-      const previous = page.access.sessionOf(request.headers.cookie);
-      const code = remote ? url.searchParams.get('code') : null;
-      const label = deviceLabel(request.headers['user-agent']);
-
-      // A remote host with neither a link's token nor a code asks for the code.
-      if (remote && code === null && !url.searchParams.has('t')) {
-        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': PAIR_CSP });
-        response.end(pairHtml(false));
-        return true;
-      }
-
-      const cookie = code !== null ? page.access.exchangeCode(code, request.headers.cookie, origin, label) : page.access.exchange(url.searchParams.get('t') ?? '', request.headers.cookie, origin, label);
-
-      if (cookie === null && remote) {
-        response.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': PAIR_CSP });
-        response.end(pairHtml(true));
-        return true;
-      }
-
-      if (cookie === null) {
-        response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-        response.end('This link was used or has expired. Open a new one with server.js web.\n');
-        return true;
-      }
-
-      for (const [stream, session] of pageStreams) {
-        if (session !== null && session === previous) {
-          stream.end();
-        }
-      }
-
-      response.writeHead(303, { 'Set-Cookie': pageCookie(cookie, remote), Location: '/page/', 'Cache-Control': 'no-store' });
-      response.end();
+      signInPage(request, response, url, origin, page.access, (signIn) => streams.endSignIn(signIn));
       return true;
     }
 
-    /** A file of the page, under the page's own headers. */
-    const sendAsset = (name: string): void => {
-      const asset = page.asset(name);
-
-      if (asset === null) {
-        json(response, 404, { error: 'not found' });
-        return;
-      }
-
-      // A file that never changes under its name, as the diff viewer's under its build, is kept by the browser and goes gzipped when taken.
-      const gzip = asset.gzip !== undefined && takesGzip(request.headers['accept-encoding']);
-      // The page learns the build of the server that served it, so it can tell when a restarted server serves another page; its ETag lets the browser
-      // ask whether it changed.
-      const body = name === 'index.html' ? String(asset.body).replaceAll('{{build}}', options.build ?? '') : asset.body;
-      const csp = page.browser?.iframeEnabled?.() === true ? PAGE_CSP.replace("frame-ancestors 'none'", `frame-ancestors chrome-extension://${BROWSER_EXTENSION_ID}`) : PAGE_CSP;
-      // A 304 keeps the browser's cached CSP, so the validator must change with the framing policy too.
-      const etag = name === 'index.html' ? { ETag: `"${createHash('sha256').update(body).update(csp).digest('base64url').slice(0, 22)}"` } : {};
-
-      if (etag.ETag !== undefined && request.headers['if-none-match'] === etag.ETag) {
-        response.writeHead(304, { ...etag, 'Cache-Control': 'no-cache' });
-        response.end();
-        return;
-      }
-
-      response.writeHead(200, {
-        'Content-Type': asset.mime,
-        'Cache-Control': asset.immutable === true ? 'private, max-age=31536000, immutable' : 'no-cache',
-        'X-Frame-Options': 'DENY',
-        'Content-Security-Policy': csp,
-        ...(asset.gzip === undefined ? {} : { Vary: 'Accept-Encoding' }),
-        ...(gzip ? { 'Content-Encoding': 'gzip' } : {}),
-        ...etag,
-      });
-      response.end(gzip ? asset.gzip : body);
-    };
+    const sendAsset = (name: string): void => sendPageAsset(request, response, name, page.asset(name), options.build ?? '', page.browser?.iframeEnabled?.() === true);
 
     // The installed page's manifest, icons, service worker and offline page, which a browser fetches without the cookie.
     if (request.method === 'GET' && path.startsWith('/page/') && PUBLIC_PAGE_FILES.has(path.slice('/page/'.length))) {
@@ -783,15 +308,8 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     const signedIn = page.access.allows(request.headers.cookie, origin, optionalCookie ? undefined : deviceLabel(request.headers['user-agent']));
 
     if (!optionalCookie && !signedIn) {
-      if (isUpload) logUpload('401', remote ? 'remote' : 'local', 0);
-
-      if (request.method === 'GET' && path === '/page/') {
-        response.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': remote ? PAIR_CSP : PAGE_CSP });
-        response.end(remote ? pairHtml(false) : SIGNED_OUT_HTML);
-      } else {
-        json(response, 401, { error: 'unauthorized', code: REFUSAL.signedOut });
-      }
-
+      logUpload?.('401', remote ? 'remote' : 'local', 0);
+      refuseSignedOut(response, request.method === 'GET' && path === '/page/', remote);
       return true;
     }
 
@@ -823,13 +341,13 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
 
     const pageKey = url.searchParams.get('pageKey') ?? '';
-    // A page key must be held by an open page stream of the same sign-in and from the same place, so one device never reads what another
-    // device's page has open.
-    const owns = (key: string): boolean => pageKeyOrigins.get(key) === originOf(origin) && pageKeySessions.get(key) === page.access.sessionOf(request.headers.cookie);
 
-    /** Why a page key is refused, checked again once a body is read; null for this sign-in's own open page. */
+    /**
+     * Why a page key is refused, checked again once a body is read; null for this sign-in's own open page. A page key must be held by an open page
+     * stream of the same sign-in and from the same place, so one device never reads what another device's page has open.
+     */
     const keyRefusal = (key: unknown): RefusalBody | null =>
-      typeof key !== 'string' || !page.isPage(key) ? pageClosed().body : !owns(key) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
+      typeof key !== 'string' || !page.isPage(key) ? pageClosed().body : !streams.heldBy(key, origin, page.access.sessionOf(request.headers.cookie)) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
     /**
      * Why a declared route is refused before its input is read: a `POST` from another origin than the page's, or a local-only route from a paired
      * device; null otherwise. A read needs no `Origin`, which a browser leaves off a same-origin `GET`.
@@ -864,73 +382,6 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    /**
-     * A declared upload: a file's bytes as the body, from the page's own origin, for a page key of this sign-in's own stream, at most the
-     * route's limit, with or without its length.
-     */
-    const receiveUpload = (route: UploadRoute<unknown, unknown>, handler: PageRouteHandler): void => {
-      const length = request.headers['content-length'] === undefined ? null : Number(request.headers['content-length']);
-      const location = remote ? 'remote' : 'local';
-      const tooLarge = `${url.searchParams.get('name') || 'The file'} is larger than ${megabytes(route.maxBytes)} MB.`;
-      const refuse = (status: number, body: RefusalBody, bytes = 0): void => {
-        logUpload(String(status), location, bytes);
-        json(response, status, body);
-      };
-      // The body is not read, so the connection closes rather than wait for it.
-      const refuseUnread = (status: number, body: RefusalBody): void => {
-        response.setHeader('Connection', 'close');
-        refuse(status, body);
-      };
-      const refused = callerRefusal(route) ?? keyRefusal(pageKey);
-
-      if (refused !== null) {
-        refuseUnread(403, refused);
-      } else if (length !== null && (!Number.isSafeInteger(length) || length < 0)) {
-        refuseUnread(400, { error: 'The file length is invalid.', code: REFUSAL.invalidInput });
-      } else if (length !== null && length > route.maxBytes) {
-        refuseUnread(413, { error: tooLarge });
-      } else {
-        const chunks: Buffer[] = [];
-        let size = 0;
-
-        request.on('data', (chunk: Buffer) => {
-          size = Math.min(route.maxBytes + 1, size + chunk.length);
-
-          if (size <= route.maxBytes) {
-            chunks.push(chunk);
-          } else {
-            chunks.length = 0;
-          }
-        });
-        request.on('end', () => {
-          const now = keyRefusal(pageKey);
-
-          if (!stillAllowed()) {
-            refuse(403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device }, size);
-          } else if (now !== null) {
-            refuse(403, now, size);
-          } else if (size > route.maxBytes) {
-            refuse(413, { error: tooLarge }, size);
-          } else {
-            Promise.resolve(handler.answer(queryOf(url.searchParams), { key: pageKey, remote }, Buffer.concat(chunks))).then(
-              (reply) => {
-                logUpload(String(reply.status), location, size);
-                json(response, reply.status, reply.body);
-              },
-              (error: unknown) => {
-                logUpload('500', location, size);
-                failed(response, error);
-              },
-            );
-          }
-        });
-        request.on('error', () => {
-          logUpload('request error', location, size);
-          response.destroy();
-        });
-      }
-    };
-
     // A declared page command: checked against its access and the page key's owner before its body is parsed and its handler runs. Nothing else
     // under the page's commands is served.
     if (declared === undefined || request.method !== declared.route.method) {
@@ -938,7 +389,14 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    const refused = upload === null ? callerRefusal(declared.route) : null;
+    if (upload !== null) {
+      const refused = callerRefusal(upload) ?? keyRefusal(pageKey);
+
+      receiveUpload({ request, response, url, route: upload, answer: declared.answer, pageKey, remote, refused, keyRefusal: () => keyRefusal(pageKey), stillAllowed, log: logUpload! });
+      return true;
+    }
+
+    const refused = callerRefusal(declared.route);
 
     if (refused !== null) {
       json(response, 403, refused);
@@ -963,7 +421,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
             // A read that names no page key has no page stream that a revoke or a change of remote access ends, so its access is checked again
             // once it is answered.
             if (declared.route.access.scope === 'none' && !stillAllowed()) {
-              json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });
+              json(response, 403, DEVICE_GONE);
             } else if (route.access.scope === 'none' && !page.access.allows(request.headers.cookie, origin)) {
               json(response, 401, { error: 'unauthorized', code: REFUSAL.signedOut });
             } else if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
@@ -980,13 +438,11 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           json(response, answer.status, answer.body);
         }
       }
-    } else if (upload !== null) {
-      receiveUpload(upload, declared);
     } else {
       readJson(request).then(
         (body) => {
           const key = (body as { pageKey?: unknown } | null)?.pageKey;
-          const now = stillAllowed() ? keyRefusal(key) : { error: 'Remote access no longer allows this device.', code: REFUSAL.device };
+          const now = stillAllowed() ? keyRefusal(key) : DEVICE_GONE;
 
           if (typeof key === 'string' && now === null) {
             Promise.resolve(declared.answer(body, { key, remote })).then(
@@ -1051,12 +507,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
   });
 
-  // Each page stream gets a `tick` event, which its watchdog sees, rather than a comment, since a browser shows a page no comment.
-  const heartbeat = setInterval(() => {
-    for (const stream of streams) {
-      stream.write(`event: ${TICK.name}\ndata: {}\n\n`);
-    }
-  }, options.heartbeatMs ?? HEARTBEAT_MS);
+  const heartbeat = setInterval(() => streams.heartbeat(), options.heartbeatMs ?? HEARTBEAT_MS);
 
   heartbeat.unref();
 
@@ -1075,19 +526,9 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         pageUrl: () => pageReady.then(() => `http://127.0.0.1:${pagePort ?? controlPort}/page/`),
         port,
         token,
-        clients: () => streams.size,
-        emptySince: () => emptySince,
-        remoteChanged: () => {
-          const remote = page?.remote?.() ?? { hosts: [], logins: [] };
-
-          for (const [stream, from] of remoteStreams) {
-            if (!remote.hosts.includes(from.host) || !remote.logins.includes(from.login)) {
-              remoteStreams.delete(stream);
-              stream.end();
-            }
-          }
-
-        },
+        clients: () => streams.clients(),
+        emptySince: () => streams.emptySince(),
+        remoteChanged: () => streams.endDisallowed(remoteOf()),
         listenPage: (wanted, waitMs = PAGE_PORT_WAIT_MS) => {
           const listened = (async (): Promise<string | null> => {
             for (const deadline = Date.now() + waitMs; ; ) {
@@ -1122,6 +563,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         },
         stopViews: () => {
           closing = true;
+          streams.stopOpening();
         },
         inFlight: () => inFlight,
         hold: (reason) => {
@@ -1132,10 +574,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           new Promise<void>((done) => {
             closing = true;
             clearInterval(heartbeat);
-
-            for (const stream of streams) {
-              stream.end();
-            }
+            streams.close();
 
             let open = pageServer === null ? 1 : 2;
             const closed = (): void => {

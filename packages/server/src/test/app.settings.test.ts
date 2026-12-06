@@ -19,7 +19,7 @@ import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { openStream, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
-import type { Reply } from '../routes/http.js';
+import type { Reply } from '../routes/routeHandler.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { SEND } from '@switchboard/protocol/sessionRoutes';

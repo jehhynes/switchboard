@@ -23,7 +23,7 @@ import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes
 import type { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { operationKey, record, repeated } from '../routes/operations.js';
-import type { ReplyTo } from '../routes/http.js';
+import type { ReplyTo } from '../routes/routeHandler.js';
 import type { StreamEvent } from '@switchboard/core/event';
 import type { Artifact } from './artifacts.js';
 import type { ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, PromptKey, PromptScreen, TerminalPrompts, TitleReader } from '@switchboard/conversation';

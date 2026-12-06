@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findServer } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
 import { call } from '../http.js';
-import { handleRoute } from '../../routes/http.js';
+import { handleRoute } from '../../routes/routeHandler.js';
 import { controlRoute } from '../../routes/test/declared.js';
 import { holdServerLock, releaseServerLock } from '../serverLock.js';
 import { PageAccess } from '../../access/pageAccess.js';
