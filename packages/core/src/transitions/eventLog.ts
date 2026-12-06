@@ -12,11 +12,16 @@ import { editedPrompt, textOf } from './workItemCommands.js';
 
 const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment']);
 
+const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
+
 /**
- * Events logged even when they change nothing, because they record a request or a report (PRD R59). The rest, such as polls and
- * roster reads, are logged only when they change a row.
+ * Whether the event is logged even when it changes nothing, because it records a request, a report or an outcome (PRD R59): a stop that ended a
+ * resume is one, since the resume left the session ended with the outcome and status an earlier stop may have set already. The rest, such as
+ * polls and roster reads, are logged only when they change a row.
  */
-export const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
+export function alwaysLogged(event: FlowEvent): boolean {
+  return ALWAYS_LOGGED.has(event.type) || (event.type === 'stop-succeeded' && event.resuming === true);
+}
 
 function actorOf(type: FlowEvent['type']): Actor {
   if (OPERATOR_EVENTS.has(type)) {

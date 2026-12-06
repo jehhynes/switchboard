@@ -307,6 +307,23 @@ describe('History facts', () => {
     ]);
   });
 
+  it('stores the result of a stop that ended a resume, which may change no row of a session a stop settled before', () => {
+    const h = new Harness();
+    const sessionId = running(h);
+
+    h.act({ type: 'stop', workItemId: 1 });
+    h.act({ type: 'stop-succeeded', sessionId, reason: 'operator' });
+    // A resume leaves the outcome and the blocked status as they were, so a Stop that ends it settles nothing new; History still shows it ended.
+    h.act({ type: 'stop-succeeded', sessionId, reason: 'operator', resuming: true });
+
+    expect(history(h).events.slice(-3).map((event) => [event.type, event.fact])).toEqual([
+      ['stop', { type: 'stop-asked' }],
+      ['stop-succeeded', { type: 'stopped', reason: 'operator' }],
+      ['stop-succeeded', { type: 'stopped', reason: 'operator' }],
+    ]);
+    expect(history(h).events.at(-1)!.changes).toEqual([]);
+  });
+
   it('stores an event for its fact alone, advances the revision for a fact added later, and refuses a second fact or one outside an event', () => {
     const h = new Harness();
 

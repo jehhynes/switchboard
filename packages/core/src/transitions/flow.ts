@@ -39,7 +39,7 @@ import type { Store } from '../db/store.js';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';
 import type { TriageAction, TriageEvent } from './triage.js';
 import { applyTriageEnd, scheduleTriages } from './triageStore.js';
-import { ALWAYS_LOGGED, eventRecord, factOf, recordFact, recordRequest, requestFact } from './eventLog.js';
+import { alwaysLogged, eventRecord, factOf, recordFact, recordRequest, requestFact } from './eventLog.js';
 import { applyItemSession, applyMarkDone, applyReopen, applyRetry, applyStart as applyStartCommand } from './workItemCommandsStore.js';
 import type { WorkItemCommandEvent } from './workItemCommands.js';
 
@@ -133,7 +133,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
     const record = eventRecord(store, event, context.now);
     const known = factOf(store, event);
 
-    store.beginEvent(record, { logWithoutChanges: ALWAYS_LOGGED.has(event.type) && record.ticketId !== null });
+    store.beginEvent(record, { logWithoutChanges: alwaysLogged(event) && record.ticketId !== null });
 
     try {
       flow.apply(event);
