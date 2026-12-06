@@ -2169,3 +2169,11 @@ The offline startup limitation below is superseded by M145's verified-origin she
 - **Result:** the kill with no output yet waited out the 5 s close grace and ended the program by the tree kill; every kill after the pseudo-console's first output, `ESC[?9001h ESC[?1004h`, which it writes before the program prints anything, ended the program by the close in about 60 ms. With the close waiting for the first output, 25 kills right after `spawned` under load each took 68 to 94 ms.
 - **Not established:** why the close is lost, and whether a Linux pseudo-terminal loses a hang-up that comes before the program's first output.
 - **Current use:** on Windows the holder closes a pseudo-terminal only after its first output (`closeAfterOutput`, architecture.md § Ending a session).
+
+## M180. A PDF under the artifacts' sandbox CSP, 2026-12-06
+
+- **Versions:** Chrome and Edge (driven by playwright-core 1.65.1) and Firefox (`--headless --screenshot`) as installed on Windows 11 Pro 10.0.26300.
+- **Source:** a scratch loopback server, not committed, framed a one-page PDF as the file viewer does (`<iframe referrerpolicy="no-referrer">`), sent with `file-raw`'s headers (`Content-Type: application/pdf`, `Content-Disposition: inline`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`), once without a CSP and once with `ARTIFACT_CSP` (`sandbox allow-scripts; default-src 'none'; …`); in Chrome also a frame with `sandbox="allow-scripts"` and no CSP.
+- **Result:** with and without the CSP, all three browsers drew the PDF in their viewer. The frame with the `sandbox` attribute showed Chrome's broken-page icon.
+- **Not established:** Safari on iPhone.
+- **Current use:** `file-raw` sends every file, a PDF included, under the sandbox CSP, and the file viewer frames a PDF without a `sandbox` attribute (architecture.md § Web page, Requests and Artifacts).

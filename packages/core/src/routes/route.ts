@@ -100,8 +100,8 @@ export interface FileRoute<I> {
   input: Schema<I>;
   response: 'file';
   /**
-   * Which files go out under the artifacts' sandbox CSP: every file, or only an SVG, whose scripts then run with an opaque origin, so a PDF
-   * still opens in the browser's viewer, which does not run in a sandbox.
+   * Which files go out under the artifacts' sandbox CSP, whose scripts then run with an opaque origin: every file, or only an SVG. A PDF under
+   * it still opens in the browser's viewer (mechanics M180).
    */
   sandbox: 'every file' | 'svg';
   access: Access;
