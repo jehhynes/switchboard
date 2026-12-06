@@ -14,8 +14,8 @@ afterEach(async () => {
   server = undefined;
 });
 
-/** A loopback fake for Desk that answers each request in turn and records method, path and headers. */
-async function fakeDesk(...answers: { status: number; body?: unknown }[]) {
+/** A loopback stub for Desk that gives each request the next canned answer and records its method, path and headers. */
+async function stubDesk(...answers: { status: number; body?: unknown }[]) {
   const seen: { method: string; path: string; auth: string; org: string }[] = [];
 
   server = createServer((request, response) => {
@@ -35,7 +35,7 @@ const REQUIRED = { tokenCommand: 'print-token', scopeField: 'cf_queue', scopeVal
 
 describe('deskClient', () => {
   it('sends GETs with the token and org, reuses the token, and refreshes once on 401', async () => {
-    const { seen, config } = await fakeDesk({ status: 200, body: { a: 1 } }, { status: 401 }, { status: 200, body: { b: 2 } }, { status: 204 });
+    const { seen, config } = await stubDesk({ status: 200, body: { a: 1 } }, { status: 401 }, { status: 200, body: { b: 2 } }, { status: 204 });
     let minted = 0;
     const get = deskClient(config, async () => ({ token: `t${++minted}` }));
 
@@ -51,7 +51,7 @@ describe('deskClient', () => {
   });
 
   it('reports rate limits, HTTP errors, bad JSON, a refused token and a failed token command', async () => {
-    const { config } = await fakeDesk({ status: 429 }, { status: 500 }, { status: 200, body: 'not json' }, { status: 401 }, { status: 401 });
+    const { config } = await stubDesk({ status: 429 }, { status: 500 }, { status: 200, body: 'not json' }, { status: 401 }, { status: 401 });
     const get = deskClient(config, async () => ({ token: 't' }));
 
     expect(await get('/teams')).toEqual({ error: 'Zoho Desk rate-limited the read.', status: 429 });

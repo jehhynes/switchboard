@@ -10,7 +10,7 @@ describe('spawnGh', () => {
   });
 
   it("passes gh's error output through", async () => {
-    // Node stands in for gh and fails on the unknown script "api".
+    // Node runs as gh and fails on the unknown script "api".
     expect(await spawnGh(process.execPath)('query', {})).toEqual({ error: expect.stringMatching(/Cannot find module .*api/) });
   });
 });

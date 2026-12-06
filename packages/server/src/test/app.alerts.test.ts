@@ -274,7 +274,7 @@ describe('createServerApp', () => {
     expect(await postToServer(record, '/report', { sessionId: 's1', kind: 'stage', stage: 'x' }, 5000)).toMatchObject({ status: 409, error: expect.stringContaining('s1') });
     expect(await postToServer(record, '/report', { sessionId: 's1', kind: 'nope' }, 5000)).toMatchObject({ status: 400, error: expect.stringContaining('kind') });
 
-    // A server of this test's that drops each connection unanswered stands in for a server that is gone.
+    // A server of this test's drops each connection unanswered, as a server that is gone does.
     const gone = createNetServer((socket) => socket.destroy());
 
     await new Promise<void>((done) => gone.listen(0, '127.0.0.1', done));

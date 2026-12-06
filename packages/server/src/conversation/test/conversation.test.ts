@@ -434,7 +434,7 @@ describe('ConversationService', () => {
     mine.stream.close();
     expect(open(2).frames[0]).toMatchObject({ state: { headline: 'Done', body: '- the badge' } });
 
-    // A state of another session of the work item, or one the migration carried over, stands in for a session with none, never unread.
+    // A state of another session of the work item, or one the migration carried over, is taken for a session with none, never unread.
     store.sessions.insertSession(session({ id: 's9', workItemId: 3, cwd: 'D:/w3', state: 'ended', startedAt: NOW - 120_000 }) as StoredSession);
     store.conversations.setState({ id: 'other', sessionId: 's9', workItemId: 3, replyId: 'r9', at: NOW, headline: 'Earlier session', body: 'Unread there.' });
     expect(store.conversations.state('other')?.seenAt).toBeNull();
