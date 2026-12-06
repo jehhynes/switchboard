@@ -207,23 +207,6 @@
               "stage": false
             },
             {
-              "key": "6:t",
-              "at": 1791378240000,
-              "category": "ticket",
-              "icon": "issues",
-              "text": "report",
-              "lines": [],
-              "detail": null,
-              "shortId": null,
-              "links": [],
-              "tone": null,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            },
-            {
               "key": "7:t",
               "at": 1791378300000,
               "category": "you",

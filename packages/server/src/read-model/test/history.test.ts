@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { MESSAGES, MIGRATIONS, Store, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
+import { MESSAGES, MIGRATIONS, Store, handle, parsePlaybook, providerValues, recordRefusal, reportTools } from '@switchboard/core';
 import type { Change, FlowEvent, HistoryEvent, HistoryFact, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT } from '@switchboard/claude';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -348,6 +348,34 @@ describe('History model', () => {
 
     expect(sections.map((section) => section.key)).toEqual(['ticket']);
     expect(sections[0]!.entries.at(-1)).toMatchObject({ text: 'You deleted a work item', icon: 'trash', category: 'you', lines: [], refused: null });
+  });
+
+  it("shows no event of a deleted work item that changed nothing on the ticket, and heads no entry with an event's type (PRD R59, R120)", () => {
+    const base = approvedRun().history();
+    // Events an earlier server kept for a work item deleted since, as the live store holds them: no change rows.
+    const deleted = { ticketId: 1, workItemId: 2, refused: null, logged: [] };
+    const events: LoggedEvent[] = [
+      { ...deleted, id: 901, at: T0, type: 'triage-failed', actor: 'triage', sessionId: null, detail: { triageId: 2, error: 'API Error: Server is temporarily limiting requests.' } },
+      { ...deleted, id: 902, at: T0 + MINUTE, type: 'triage-succeeded', actor: 'triage', sessionId: null, detail: { triageId: 3, playbook: 'dev:question', immediacy: null, severity: null, model: null } },
+      { ...deleted, id: 903, at: T0 + 2 * MINUTE, type: 'marker', actor: 'server', sessionId: 's9', detail: { state: 'waiting', detail: null } },
+      { ...deleted, id: 904, at: T0 + 3 * MINUTE, type: 'stop-succeeded', actor: 'server', sessionId: 's9', detail: { reason: 'operator' } },
+    ];
+    const sections = historyView({ ...base, events: converted(events).events }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections;
+    const entries = sections.flatMap((section) => section.entries);
+
+    expect(entries.filter((entry) => events.some((event) => entry.text === event.type))).toEqual([]);
+    expect(sections.find((section) => section.key === 'ticket')?.entries ?? []).toEqual([]);
+  });
+
+  it('keeps a refusal that has nothing else to say, such as a stage report without its headline (PRD R59)', () => {
+    const run = approvedRun();
+
+    // As the report route records a body it could not read for the session it names.
+    run.store.transaction(() => recordRefusal(run.store, { type: 'report', sessionId: 's1', report: { kind: 'stage' } } as FlowEvent, run.now, 'Expected a stage headline.'));
+
+    const entries = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
+
+    expect(entries.filter((entry) => entry.refused !== null)).toEqual([expect.objectContaining({ text: 'Refused', refused: 'Expected a stage headline.', tone: 'error' })]);
   });
 
   it('shows a refusal, a snooze and its end, a reported link and a failed stop with their words and tones', () => {
@@ -882,14 +910,14 @@ describe('History model', () => {
     expect(entry({ ...triaged, fact: { type: 'triage-failed', error: 'Timed out.' } })).toMatchObject({ text: 'Triage failed', detail: 'Timed out.', tone: 'error', category: 'triage' });
   });
 
-  it('words an event with a stored fact this build does not know by its first change, or by its type', () => {
+  it('words an event with a stored fact this build does not know by its first change, and shows none without one', () => {
     const base = approvedRun().history();
     const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
     const event = { ...triaged, fact: { type: 'unknown-fact' } } as unknown as HistoryEvent;
     const entries = (one: HistoryEvent) => historyView({ ...base, events: [one] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries);
     const chose: Change = { ticketId: 1, workItemId: 1, sessionId: null, type: 'triage-chose', triageId: 1, playbook: 'dev:question' };
 
-    expect(entries({ ...event, changes: [] })).toEqual([expect.objectContaining({ text: 'triage-succeeded', lines: [] })]);
+    expect(entries({ ...event, changes: [] })).toEqual([]);
     expect(entries({ ...event, changes: [[chose]] })).toEqual([expect.objectContaining({ text: 'Triage chose dev:question', lines: [] })]);
   });
 

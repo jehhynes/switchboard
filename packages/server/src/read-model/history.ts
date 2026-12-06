@@ -417,8 +417,11 @@ class Builder {
     }
   }
 
-  /** The entry for an event's changes to one work item, or to the ticket when `workItemId` is null. */
-  entry(event: HistoryEvent, changes: Shown[], workItemId: number | null): Entry {
+  /**
+   * The entry for an event's changes to one work item, or to the ticket when `workItemId` is null; null when neither its fact, a change nor a
+   * refusal says anything there, such as an event of a deleted work item that changed nothing on the ticket (PRD R120).
+   */
+  entry(event: HistoryEvent, changes: Shown[], workItemId: number | null): Entry | null {
     this.eventId = event.id;
     const base: Entry = {
       key: `${event.id}:${workItemId ?? 't'}`,
@@ -464,7 +467,14 @@ class Builder {
     }
 
     if (entry.text === '') {
-      entry.text = lines.shift() ?? event.type;
+      const first = lines.shift();
+
+      // A refusal is kept even with nothing else to say, such as a stage report refused for its missing headline.
+      if (first === undefined && entry.refused === null) {
+        return null;
+      }
+
+      entry.text = first ?? 'Refused';
       entry.category = this.categoryOf(event, changes);
       entry.icon = entry.category === 'session' ? 'terminal' : entry.category === 'triage' ? 'filter' : 'issues';
     }
@@ -505,7 +515,7 @@ class Builder {
     return { category: 'ticket', icon: 'issues', text: 'Claim released when the reporting work item ended' };
   }
 
-  /** The fact's headline; none for a fact of a type this build does not know, so its first change heads the entry. */
+  /** The fact's headline; none for a fact of a type this build does not know, so its first change heads the entry, and with none there is no entry. */
   fact(event: HistoryEvent, fact: HistoryFact, workItemId: number | null, skip: Set<string>): Partial<Entry> {
     const line = factLine(fact, {
       ticketId: this.history.ticket.id,
@@ -625,7 +635,11 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
     }
 
     for (const [workItemId, changes] of groups) {
-      byItem.set(workItemId, [...(byItem.get(workItemId) ?? []), builder.entry(event, changes, workItemId)]);
+      const entry = builder.entry(event, changes, workItemId);
+
+      if (entry !== null) {
+        byItem.set(workItemId, [...(byItem.get(workItemId) ?? []), entry]);
+      }
     }
   }
 
