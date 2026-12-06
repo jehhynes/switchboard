@@ -2,7 +2,7 @@
  * The schema a new Switchboard folder's database gets: the tables, indexes and constraints the migrations in `store.ts` reach at
  * `SCHEMA_VERSION`, written as one current definition. A test keeps the two equal.
  */
-export const SCHEMA_VERSION = 111;
+export const SCHEMA_VERSION = 112;
 
 export const SCHEMA = `
   CREATE TABLE tickets (
@@ -54,7 +54,7 @@ export const SCHEMA = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ticketId INTEGER NOT NULL REFERENCES tickets(id),
     playbook TEXT,
-    status TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('triaging', 'unstarted', 'queued', 'setup', 'running', 'awaiting-approval', 'finished', 'blocked', 'failed', 'done')),
     taskPrompt TEXT,
     warning TEXT,
     error TEXT,
@@ -78,6 +78,7 @@ export const SCHEMA = `
   CREATE INDEX workItemsByStatus ON workItems (status);
   CREATE INDEX workItemsByDoneAt ON workItems (doneAt);
   CREATE INDEX workItemsDone ON workItems (status, doneAt);
+  CREATE UNIQUE INDEX workItemsOpenByTicket ON workItems (ticketId) WHERE status != 'done';
 
   CREATE TABLE historyRevisions (
     ticketId INTEGER PRIMARY KEY,
@@ -172,7 +173,7 @@ export const SCHEMA = `
     nativeSessionId TEXT,
     shortId TEXT,
     cwd TEXT NOT NULL,
-    state TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('starting', 'running', 'waiting', 'idle', 'failed', 'ended')),
     stateAt INTEGER NOT NULL,
     stateDetail TEXT,
     outcome TEXT CHECK (outcome IN ('done', 'failed', 'stopped', 'opened')),

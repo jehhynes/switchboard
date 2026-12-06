@@ -320,6 +320,8 @@ describe('conversation store', () => {
     store.conversations.setCheckpoint({ sessionId: 's1', transcript: 'a', offset: 1, lastUuid: null, lastAt: null });
     store.conversations.setState({ id: 'st1', sessionId: 's1', workItemId: item.id, replyId: 'r1', at: 1, headline: 'x', body: null });
     store.conversations.setState({ id: 'stage-1', sessionId: null, workItemId: item.id, replyId: null, at: 1, headline: 'x', body: null });
+    // A ticket has one work item that is not done.
+    store.work.updateWorkItem(item.id, { status: 'done', doneAt: 1, doneReason: 'operator' });
     const other = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 0 } as never);
     store.sessions.insertSession({ id: 's9', workItemId: other.id, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state: 'running', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
     store.conversations.setState({ id: 'st2', sessionId: 's9', workItemId: other.id, replyId: 'r9', at: 1, headline: 'y', body: null });
@@ -464,9 +466,9 @@ describe('conversation store', () => {
       db.exec(migration);
     }
     db.exec(`PRAGMA user_version = ${before}`);
-    db.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, snoozed, repoRoot) VALUES (1, 'adhoc', '1', 't', '', 1, 0, 0, '')");
+    db.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, snoozed, repoRoot) VALUES (1, 'adhoc', '1', 't', '', 1, 0, 0, ''), (2, 'adhoc', '2', 't', '', 1, 0, 0, ''), (3, 'adhoc', '3', 't', '', 1, 0, 0, ''), (4, 'adhoc', '4', 't', '', 1, 0, 0, '')");
     const item = (id: number, stage: string | null, stageAt: number | null) =>
-      db.prepare("INSERT INTO workItems (id, ticketId, playbook, status, stage, stageAt, createdAt, statusAt) VALUES (?, 1, NULL, 'running', ?, ?, 0, 5)").run(id, stage, stageAt);
+      db.prepare("INSERT INTO workItems (id, ticketId, playbook, status, stage, stageAt, createdAt, statusAt) VALUES (?, ?, NULL, 'running', ?, ?, 0, 5)").run(id, id, stage, stageAt);
     // 1: a stage newer than its status; 2: a stage older than its status; 3: a stage with no time and no status; 4: no stage.
     item(1, '2/5 fixing tests', 300);
     item(2, 'old stage', 50);

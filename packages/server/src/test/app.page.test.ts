@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exec } from '@switchboard/claude';
-import { MIGRATIONS, Store } from '@switchboard/core';
+import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { beforeLoggedHistoryConverted } from '../../../../tools/logged-history.js';
 import { describe, expect, it, vi } from 'vitest';
@@ -117,7 +117,6 @@ describe('createServerApp', () => {
     // Earlier events had no fact or subject IDs. Their logged rows attach them to each ticket and work item.
     const raw = new DatabaseSync(path);
     beforeLoggedHistoryConverted(raw);
-    raw.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
     const insertEvent = raw.prepare('INSERT INTO events (at, type, actor, detail) VALUES (?, ?, ?, ?)');
     const insertChange = raw.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     const at = Date.now();

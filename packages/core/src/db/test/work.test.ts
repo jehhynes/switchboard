@@ -283,9 +283,9 @@ describe('WorkQueries', () => {
     const work = new WorkQueries(db, recorder());
     const ticket = work.insertTicket(NEW_TICKET);
     const parent = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
-    const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'finished', readyAt: 12 });
 
     work.updateWorkItem(parent.id, { status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.' });
+    const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'finished', readyAt: 12 });
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7', 'fix-7', 'report');
 
     expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null });
@@ -402,7 +402,7 @@ describe('WorkQueries', () => {
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
-    const other = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const other = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: work.insertTicket({ ...NEW_TICKET, sourceKey: '8' }).id });
     const approval = { workItemId: item.id, prompt: '/publish', summary: 'Post the reply', draft: 'D:/acme/reply.md', state: 'none' as const, approved: false };
 
     log.changes.length = 0;
@@ -430,7 +430,7 @@ describe('WorkQueries', () => {
   it("reads the list's records of many work items and tickets at once, in ID order, and nothing of the others", () => {
     const work = new WorkQueries(db, recorder());
     const tickets = [1, 2, 3].map((n) => work.insertTicket({ ...NEW_TICKET, sourceKey: String(n), ref: `#${n}` }));
-    const items = tickets.flatMap((ticket) => [work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id }), work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id })]);
+    const items = tickets.flatMap((ticket) => [work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'done' }), work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id })]);
     const base = { context: null, playbook: null, model: null, endedAt: null, error: null, immediacy: null, severity: null, focus: null, startedAt: 1 };
 
     const triages = tickets.map((ticket, index) => [work.insertTriage({ ...base, ticketId: ticket.id, workItemId: null }).id, work.insertTriage({ ...base, ticketId: ticket.id, workItemId: items[index * 2]!.id }).id]);
@@ -468,11 +468,31 @@ describe('WorkQueries', () => {
     expect(work.workItemsAmong([e, 99, b]).map((item) => item.id)).toEqual([b, e]);
   });
 
+  it('refuses a second work item that is not done on a ticket, written past the transitions, and keeps any number of done ones (PRD R7, R86)', () => {
+    const work = new WorkQueries(db, recorder());
+    const ticket = work.insertTicket(NEW_TICKET);
+    const other = work.insertTicket({ ...NEW_TICKET, sourceKey: '8' });
+    const open = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'running' });
+    const done = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'done', doneAt: 2, doneReason: 'session' });
+    const unique = /UNIQUE constraint failed: workItems\.ticketId/;
+
+    work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'done', doneAt: 3, doneReason: 'operator' });
+    work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: other.id, status: 'queued' });
+    expect(() => work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'triaging' })).toThrow(unique);
+    expect(() => work.updateWorkItem(done.id, { status: 'queued', doneAt: null, doneReason: null })).toThrow(unique);
+    expect(work.workItemsForTicket(ticket.id).map((item) => item.status)).toEqual(['running', 'done', 'done']);
+
+    // Once the open one is done, another may open.
+    work.updateWorkItem(open.id, { status: 'done', doneAt: 4, doneReason: 'operator' });
+    work.updateWorkItem(done.id, { status: 'queued', doneAt: null, doneReason: null });
+    expect(work.workItemsForTicket(ticket.id).map((item) => item.status)).toEqual(['done', 'queued', 'done']);
+  });
+
   it('deletes a work item with its triages, comments and approval, and nothing else of the ticket', () => {
     const log = recorder();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
-    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'done' });
     const other = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const base = { ticketId: ticket.id, context: null, playbook: null, model: null, startedAt: 1, endedAt: null, error: null, immediacy: null, severity: null, focus: null };
 

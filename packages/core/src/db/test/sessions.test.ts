@@ -111,8 +111,8 @@ describe('SessionQueries', () => {
 
   beforeEach(() => {
     db = migrated.connect();
-    db.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'acme', '7', 'Fix the app', '', 1, '');
-      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1), (2, 1, 'running', 1);`);
+    db.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'acme', '7', 'Fix the app', '', 1, ''), (2, 'acme', '8', 'Fix the page', '', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1), (2, 2, 'running', 1);`);
   });
 
   afterEach(() => {

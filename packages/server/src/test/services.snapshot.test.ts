@@ -261,12 +261,14 @@ describe('Services', () => {
     expect(await services.reports.report({ sessionId: 'nope', kind: 'link', label: 'x', target: 'https://x' })).toEqual({ refused: 'Unknown session nope.' });
     expect(services.snapshot().workItems[0]).toMatchObject({ returned: 0, links: [{ label: 'PR #12', target: 'https://github.com/o/r/pull/12' }] });
 
-    // The started earlier work item is counted after it leaves the Done list; work item 2 started no session, so it is not.
-    // Work item 4 has another playbook, so the earlier started work item does not count for it.
+    // The started earlier work item is counted after it leaves the Done list; work item 2 started no session, so it is not. Work item 4 has
+    // another playbook, so the earlier started work item does not count for it. A ticket has one work item that is not done at a time, so
+    // work items 2 and 3 are done and still listed.
     const { id: _id, ...first } = store.work.workItem(1)!;
-    store.work.updateWorkItem(1, { status: 'done', doneAt: T0 - 30 * 86_400_000, doneReason: 'operator' });
-    store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
-    store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
+    const doneNow = { status: 'done', doneAt: T0, doneReason: 'operator' } as const;
+    store.work.updateWorkItem(1, { ...doneNow, doneAt: T0 - 30 * 86_400_000 });
+    store.work.updateWorkItem(store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 }).id, doneNow);
+    store.work.updateWorkItem(store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 }).id, doneNow);
     store.work.insertWorkItem({ ...first, playbook: 'dev:review', status: 'triaging', createdAt: T0 });
 
     expect(services.snapshot().workItems.map((item) => [item.id, item.playbook, item.returned, item.links.length])).toEqual([
@@ -284,6 +286,7 @@ describe('Services', () => {
 
     // Counting runs one way: a later dev:develop work item does not count the started dev:review one.
     store.sessions.insertSession({ id: 'review', workItemId: 4, shortId: 'def456', kind: 'task', provider: 'claude', nativeSessionId: null, cwd: 'C:/repo', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
+    store.work.updateWorkItem(4, doneNow);
     const later = store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
 
     expect(services.snapshot().workItems.find((item) => item.id === later.id)?.returned).toBe(1);

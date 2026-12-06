@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { MESSAGES, MIGRATIONS, Store, handle, parsePlaybook, providerValues, recordRefusal, reportTools } from '@switchboard/core';
+import { MESSAGES, Store, handle, parsePlaybook, providerValues, recordRefusal, reportTools } from '@switchboard/core';
 import type { Change, FlowEvent, HistoryEvent, HistoryFact, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT } from '@switchboard/claude';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -114,7 +114,6 @@ function converted(events: LoggedEvent[]): TicketHistory {
     store.close();
     const db = new DatabaseSync(template);
     beforeLoggedHistoryConverted(db);
-    db.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
     db.close();
   }
 

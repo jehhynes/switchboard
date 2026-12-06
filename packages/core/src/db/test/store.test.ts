@@ -7,6 +7,7 @@ import { ownersSql, storeOwners } from './owners.js';
 import { beforeClaims, beforeParentLinksDropped, beforeProviderColumnsDropped, beforeSnoozeCommentDropped, legacyDb, withPickAndBlocked } from './legacyDb.js';
 import { MIGRATIONS, Store } from '../store.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
+import type { SessionState, WorkItemStatus } from '../../model.js';
 import { migrated } from './migrated.js';
 
 describe('Store', () => {
@@ -177,15 +178,16 @@ describe('Store', () => {
     const path = join(dir, 'approved.db');
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, version).join(';'));
-    const report = (id: number, item: number, at: number, session = 'NULL') => `(${100 + id}, ${at}, 'report', 'session', 1, ${item}, ${session}, NULL, '{"type":"report","report":{"kind":"approval"}}')`;
-    const event = (type: string, fact: string) => (id: number, item: number, at: number, refused = 'NULL') => `(${100 + id}, ${at}, '${type}', 'operator', 1, ${item}, NULL, ${refused}, '{"type":"${fact}"}')`;
+    // Each work item is on the ticket of the same ID.
+    const report = (id: number, item: number, at: number, session = 'NULL') => `(${100 + id}, ${at}, 'report', 'session', ${item}, ${item}, ${session}, NULL, '{"type":"report","report":{"kind":"approval"}}')`;
+    const event = (type: string, fact: string) => (id: number, item: number, at: number, refused = 'NULL') => `(${100 + id}, ${at}, '${type}', 'operator', ${item}, ${item}, NULL, ${refused}, '{"type":"${fact}"}')`;
     const approve = event('approve', 'approved');
     const reopen = event('reopen', 'reopened');
     raw.exec(`PRAGMA user_version = ${version};
-      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '');
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES ${Array.from({ length: 11 }, (_, index) => `(${index + 1}, 'github', '${index + 1}', 'a', 'u', 1, '')`).join(', ')};
       INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES
-        (1, 1, 'awaiting-approval', 1, 1), (2, 1, 'queued', 1, 1), (3, 1, 'running', 1, 1), (4, 1, 'running', 1, 1), (5, 1, 'done', 1, 1),
-        (6, 1, 'failed', 1, 1), (7, 1, 'blocked', 1, 1), (8, 1, 'running', 1, 1), (9, 1, 'unstarted', 1, 1), (10, 1, 'queued', 1, 1), (11, 1, 'failed', 1, 1);
+        (1, 1, 'awaiting-approval', 1, 1), (2, 2, 'queued', 1, 1), (3, 3, 'running', 1, 1), (4, 4, 'running', 1, 1), (5, 5, 'done', 1, 1),
+        (6, 6, 'failed', 1, 1), (7, 7, 'blocked', 1, 1), (8, 8, 'running', 1, 1), (9, 9, 'unstarted', 1, 1), (10, 10, 'queued', 1, 1), (11, 11, 'failed', 1, 1);
       INSERT INTO approvals (workItemId, prompt, state) SELECT id, '/publish', 'none' FROM workItems;
       INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES
         ('old', 11, 'task', 'claude', '', 'ended', 1, 1, 1), ('new', 11, 'task', 'claude', '', 'ended', 3, 3, 1);
@@ -193,7 +195,7 @@ describe('Store', () => {
         ${report(1, 1, 1)}, ${report(2, 2, 1)}, ${report(3, 3, 1)}, ${approve(4, 3, 2)},
         ${report(5, 4, 1)}, ${approve(6, 4, 2)}, ${report(7, 4, 3)},
         ${report(8, 5, 1)}, ${approve(9, 5, 2)}, ${report(10, 6, 1)}, ${approve(11, 6, 2)}, ${report(12, 7, 1)}, ${approve(13, 7, 2, "'The work item is done.'")},
-        (114, 1, 'report', 'session', 1, 8, NULL, NULL, NULL), ${approve(15, 8, 2)},
+        (114, 1, 'report', 'session', 8, 8, NULL, NULL, NULL), ${approve(15, 8, 2)},
         ${report(16, 9, 1)}, ${approve(17, 9, 2)}, ${reopen(18, 9, 3)}, ${report(19, 10, 1)}, ${approve(20, 10, 2)}, ${reopen(21, 10, 3)},
         ${report(22, 11, 1, "'old'")}, ${approve(23, 11, 2)}, ${report(24, 11, 4, "'old'")};
       UPDATE events SET detail = '{"kind":"approval"}' WHERE id = 114;`);
@@ -284,23 +286,24 @@ describe('Store', () => {
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, version).join(';'));
     raw.exec(`PRAGMA user_version = ${version};
-      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', '', 1, ''), (2, 'adhoc', '2', 'Two', '', 1, '');
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', '', 1, ''), (2, 'github', '2', 'Two', '', 1, ''), (3, 'github', '3', 'Three', '', 1, ''),
+        (4, 'adhoc', '4', 'Four', '', 1, ''), (5, 'github', '5', 'Five', '', 1, ''), (6, 'github', '6', 'Six', '', 1, ''), (7, 'github', '7', 'Seven', '', 1, '');
       INSERT INTO workItems (id, ticketId, playbook, taskPrompt, status, error, createdAt, statusAt) VALUES
         (1, 1, NULL, NULL, 'failed', 'sources.github.triagePlaybook is not set.', 1, 5),
-        (2, 1, 'dev:question', NULL, 'failed', 'Workspace not trusted', 1, 6),
-        (3, 1, NULL, NULL, 'failed', 'Timed out.', 1, 7),
-        (4, 2, NULL, NULL, 'failed', 'Workspace not trusted', 1, 8),
-        (5, 1, NULL, NULL, 'unstarted', NULL, 1, 9),
-        (6, 1, 'dev:question', '/answer', 'failed', 'Triage playbook triage:github is not loaded.', 1, 12),
-        (7, 1, 'dev:question', '/answer', 'failed', 'Workspace not trusted', 1, 13);
-      INSERT INTO triages (ticketId, workItemId, startedAt, endedAt, playbook, error) VALUES (1, 3, 6, 7, NULL, 'Timed out.'), (1, 6, 2, 3, 'dev:question', NULL), (1, 7, 2, 3, 'dev:question', NULL);
-      INSERT INTO events (id, at, type, actor, ticketId, workItemId) VALUES (100, 11, 'retriage', 'operator', 1, 6), (101, 12, 'tick', 'server', 1, 6), (102, 11, 'start', 'operator', 1, 7), (103, 13, 'session-start-failed', 'session', 1, 7);
+        (2, 2, 'dev:question', NULL, 'failed', 'Workspace not trusted', 1, 6),
+        (3, 3, NULL, NULL, 'failed', 'Timed out.', 1, 7),
+        (4, 4, NULL, NULL, 'failed', 'Workspace not trusted', 1, 8),
+        (5, 5, NULL, NULL, 'unstarted', NULL, 1, 9),
+        (6, 6, 'dev:question', '/answer', 'failed', 'Triage playbook triage:github is not loaded.', 1, 12),
+        (7, 7, 'dev:question', '/answer', 'failed', 'Workspace not trusted', 1, 13);
+      INSERT INTO triages (ticketId, workItemId, startedAt, endedAt, playbook, error) VALUES (3, 3, 6, 7, NULL, 'Timed out.'), (6, 6, 2, 3, 'dev:question', NULL), (7, 7, 2, 3, 'dev:question', NULL);
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId) VALUES (100, 11, 'retriage', 'operator', 6, 6), (101, 12, 'tick', 'server', 6, 6), (102, 11, 'start', 'operator', 7, 7), (103, 13, 'session-start-failed', 'session', 7, 7);
       INSERT INTO changes (eventId, ticketId, workItemId, entity, entityId, op, fields) VALUES
-        (100, 1, 6, 'workItem', '6', 'update', '{"status":["finished","triaging"]}'),
-        (101, 1, 6, 'workItem', '6', 'update', '{"status":["triaging","failed"],"error":[null,"Triage playbook triage:github is not loaded."]}'),
-        (102, 1, 7, 'workItem', '7', 'update', '{"status":["unstarted","triaging"]}'),
-        (102, 1, 7, 'workItem', '7', 'update', '{"status":["queued","running"]}'),
-        (103, 1, 7, 'workItem', '7', 'update', '{"status":["running","failed"]}');`);
+        (100, 6, 6, 'workItem', '6', 'update', '{"status":["finished","triaging"]}'),
+        (101, 6, 6, 'workItem', '6', 'update', '{"status":["triaging","failed"],"error":[null,"Triage playbook triage:github is not loaded."]}'),
+        (102, 7, 7, 'workItem', '7', 'update', '{"status":["unstarted","triaging"]}'),
+        (102, 7, 7, 'workItem', '7', 'update', '{"status":["queued","running"]}'),
+        (103, 7, 7, 'workItem', '7', 'update', '{"status":["running","failed"]}');`);
     raw.close();
 
     const store = Store.open(path);
@@ -603,8 +606,8 @@ describe('Store', () => {
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, version).join(';'));
     raw.exec(`PRAGMA user_version = ${version};
-      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, '');
-      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt, readyAt, orderAt) VALUES (1, 1, 'finished', 1, 10, 10, 3), (2, 1, 'awaiting-approval', 1, 20, 20, NULL);
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, ''), (2, 'github', '2', 'Two', 'u2', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt, readyAt, orderAt) VALUES (1, 1, 'finished', 1, 10, 10, 3), (2, 2, 'awaiting-approval', 1, 20, 20, NULL);
       INSERT INTO events (id, at, type, actor, ticketId, workItemId, fact) VALUES (101, 30, 'move', 'operator', 1, 1, '{"type":"moved"}');
       INSERT INTO changes (eventId, ticketId, workItemId, entity, entityId, op, fields) VALUES (101, 1, 1, 'workItem', '1', 'update', '{"orderAt":[null,3]}');`);
     raw.close();
@@ -764,9 +767,9 @@ describe('Store', () => {
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, 11).join(';'));
     raw.exec('PRAGMA user_version = 11');
-    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, repoRoot) VALUES (1, 'zoho', '1', 'a', 'u', 0, 1, '')");
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, repoRoot) VALUES (1, 'zoho', '1', 'a', 'u', 0, 1, ''), (2, 'zoho', '2', 'b', 'u2', 0, 1, ''), (4, 'zoho', '4', 'd', 'u4', 0, 1, '')");
     raw.exec(
-      "INSERT INTO workItems (id, ticketId, playbook, status, failedStep, error, createdAt, statusAt, needsPick) VALUES (1, 1, 'support:case', 'blocked', 'pick', 'Stopped by you.', 1, 7, 1), (2, 1, 'support:case', 'setup', NULL, NULL, 1, 8, 1), (3, 1, 'support:case', 'done', NULL, NULL, 1, 9, 1), (4, 1, 'support:case', 'running', NULL, NULL, 1, 9, 0)",
+      "INSERT INTO workItems (id, ticketId, playbook, status, failedStep, error, createdAt, statusAt, needsPick) VALUES (1, 1, 'support:case', 'blocked', 'pick', 'Stopped by you.', 1, 7, 1), (2, 2, 'support:case', 'setup', NULL, NULL, 1, 8, 1), (3, 1, 'support:case', 'done', NULL, NULL, 1, 9, 1), (4, 4, 'support:case', 'running', NULL, NULL, 1, 9, 0)",
     );
     raw.close();
 
@@ -788,8 +791,8 @@ describe('Store', () => {
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, 3).join(';'));
     raw.exec('PRAGMA user_version = 3');
-    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, '')");
-    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'awaiting-approval', 1), (2, 1, 'awaiting-approval', 1), (3, 1, 'running', 1)");
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, ''), (2, 'github', '2', 'Two', 'u2', 1, ''), (3, 'github', '3', 'Three', 'u3', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'awaiting-approval', 1), (2, 2, 'awaiting-approval', 1), (3, 3, 'running', 1)");
     raw.exec("UPDATE workItems SET approvalPrompt = '/publish' WHERE id = 2");
     raw.close();
 
@@ -819,9 +822,9 @@ describe('Store', () => {
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, 5).join(';'));
     raw.exec('PRAGMA user_version = 5');
-    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', '1', 'a', '', 1, ''), (2, 'github', '2', 'b', 'u', 1, '')");
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', '1', 'a', '', 1, ''), (2, 'github', '2', 'b', 'u', 1, ''), (3, 'github', '3', 'c', 'u3', 1, '')");
     raw.exec(
-      "INSERT INTO workItems (id, ticketId, status, queuedAt, createdAt, doneAt) VALUES (1, 1, 'running', NULL, 10, NULL), (2, 2, 'blocked', NULL, 20, NULL), (3, 2, 'done', NULL, 5, 9), (4, 2, 'queued', 40, 30, NULL)",
+      "INSERT INTO workItems (id, ticketId, status, queuedAt, createdAt, doneAt) VALUES (1, 1, 'running', NULL, 10, NULL), (2, 2, 'blocked', NULL, 20, NULL), (3, 2, 'done', NULL, 5, 9), (4, 3, 'queued', 40, 30, NULL)",
     );
     raw.exec(
       "INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, endedAt, released) VALUES ('a', 1, 'task', 'claude', '', 'running', 12, 12, NULL, 0), ('b', 2, 'task', 'claude', '', 'ended', 25, 21, 25, 1), ('c', 4, 'task', 'claude', '', 'ended', 35, 31, 35, 1)",
@@ -1051,12 +1054,12 @@ describe('Store', () => {
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, 19).join(';'));
     raw.exec('PRAGMA user_version = 19');
-    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES ${Array.from({ length: 5 }, (_, index) => `(${index + 1}, 'github', '${index + 1}', 'a', 'u', 1, '')`).join(', ')}`);
     raw.exec(
       `INSERT INTO workItems (id, ticketId, status, error, createdAt, statusAt, approvalPrompt) VALUES
-        (1, 1, 'blocked', 'The session finished its turn.', 1, 10, NULL), (2, 1, 'blocked', 'The session ended.', 1, 20, NULL),
-        (3, 1, 'blocked', 'Stopped by you.', 1, 30, NULL), (4, 1, 'awaiting-approval', NULL, 1, 40, '/publish'),
-        (5, 1, 'running', NULL, 1, 50, '/publish'), (6, 1, 'done', NULL, 1, 60, '/publish')`,
+        (1, 1, 'blocked', 'The session finished its turn.', 1, 10, NULL), (2, 2, 'blocked', 'The session ended.', 1, 20, NULL),
+        (3, 3, 'blocked', 'Stopped by you.', 1, 30, NULL), (4, 4, 'awaiting-approval', NULL, 1, 40, '/publish'),
+        (5, 5, 'running', NULL, 1, 50, '/publish'), (6, 1, 'done', NULL, 1, 60, '/publish')`,
     );
     raw.close();
 
@@ -1078,29 +1081,31 @@ describe('Store', () => {
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, 15).join(';'));
     raw.exec('PRAGMA user_version = 15');
-    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, ''), (2, 'github', '2', 'b', 'u2', 1, '')");
     raw.exec(
       "INSERT INTO workItems (id, ticketId, status, createdAt, statusAt, parentId, doneReason) VALUES (1, 1, 'done', 1, 2, NULL, 'unassigned'), (2, 1, 'unstarted', 3, 4, 1, NULL), " +
-        "(3, 1, 'triaging', 5, 5, NULL, NULL), (4, 1, 'done', 6, 6, NULL, 'operator'), (5, 1, 'done', 7, 7, NULL, 'unassigned'), (6, 1, 'done', 8, 8, NULL, 'unassigned'), (7, 1, 'done', 9, 9, 6, 'operator')",
+        "(3, 2, 'triaging', 5, 5, NULL, NULL), (4, 1, 'done', 6, 6, NULL, 'operator'), (5, 1, 'done', 7, 7, NULL, 'unassigned'), (6, 1, 'done', 8, 8, NULL, 'unassigned'), (7, 1, 'done', 9, 9, 6, 'operator')",
     );
     raw.exec("INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'c', 'ended', 1, 1, 1)");
-    raw.exec("INSERT INTO triages (ticketId, workItemId, startedAt) VALUES (1, 1, 1), (1, 3, 5), (1, 5, 7)");
+    raw.exec("INSERT INTO triages (ticketId, workItemId, startedAt) VALUES (1, 1, 1), (2, 3, 5), (1, 5, 7)");
     raw.close();
 
     const store = Store.open(path);
 
     // Item 1 has a session and item 6 a child, so only item 5 is deleted, with its triage.
-    expect(store.work.workItemsForTicket(1).map((item) => item.id)).toEqual([1, 2, 3, 4, 6, 7]);
+    expect(store.work.workItemsForTicket(1).map((item) => item.id)).toEqual([1, 2, 4, 6, 7]);
     expect(store.work.triagesFor(5)).toEqual([]);
     expect(store.work.workItem(2)).toMatchObject({ status: 'unstarted', createdAt: 3, statusAt: 4 });
     expect(store.sessions.sessionsFor(1).map((session) => session.id)).toEqual(['s1']);
     expect(store.work.triagesFor(1)).toHaveLength(1);
 
+    expect(store.work.workItemsForTicket(2).map((item) => item.id)).toEqual([3]);
+    expect(store.work.triagesFor(3)).toHaveLength(1);
     store.deleteWorkItem(3);
     expect(store.work.workItem(3)).toBeNull();
     expect(store.work.triagesFor(3)).toEqual([]);
     const { id: _, ...base } = store.work.workItem(2)!;
-    expect(store.work.insertWorkItem(base).id).toBe(8);
+    expect(store.work.insertWorkItem({ ...base, status: 'done' }).id).toBe(8);
     const kept = store.sessions.sessionsFor(1)[0]!;
     store.deleteWorkItem(1);
     expect(store.work.workItem(1)).toBeNull();
@@ -1225,7 +1230,7 @@ describe('Store', () => {
     const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null }) as const;
 
-    store.work.insertWorkItem(item(1));
+    store.work.insertWorkItem({ ...item(1), status: 'done' });
 
     const newer = store.work.insertWorkItem(item(2));
 
@@ -1486,6 +1491,54 @@ describe('Store', () => {
         db.exec(`UPDATE sessions SET outcome = '${outcome}' WHERE id = 's2'`);
       }
       db.exec("UPDATE sessions SET kind = 'setup', outcome = NULL WHERE id = 's2'");
+    } finally {
+      db.close();
+    }
+  });
+
+  it("checks a work item's status and a session's state from migration 112 on, keeping every work item, session and row that refers to them", () => {
+    const version = 111;
+    const path = join(dir, 'status-checked.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    // Work item 3 is done on work item 1's ticket; work item 4 was deleted, so the next work item takes ID 5. Session s2's rowid leaves a gap.
+    raw.exec(`PRAGMA user_version = ${version};
+      ${ownersSql([1, 2], { s1: 1, s2: 2 })}
+      INSERT INTO workItems (id, ticketId, status, createdAt, doneAt, doneReason) VALUES (3, 1, 'done', 1, 2, 'session'), (4, 2, 'done', 1, 2, 'session');
+      DELETE FROM workItems WHERE id = 4;
+      UPDATE workItems SET status = 'awaiting-approval', playbook = 'dev:fix', taskPrompt = 'Fix it.', readyAt = 5 WHERE id = 1;
+      UPDATE sessions SET state = 'idle', outcome = 'done', question = '{"text":"Which branch?"}' WHERE id = 's1';
+      UPDATE sessions SET rowid = 7 WHERE id = 's2';
+      INSERT INTO approvals (workItemId, prompt, state) VALUES (1, '/publish', 'pending');
+      INSERT INTO doneChecks (sessionId) VALUES ('s1');
+      INSERT INTO comments (workItemId, at, text) VALUES (1, 3, 'Waits on design');`);
+    const rows = (db: DatabaseSync) => ['workItems', 'sessions', 'approvals', 'doneChecks', 'comments'].map((table) => db.prepare(`SELECT rowid, * FROM ${table} ORDER BY rowid`).all());
+    const before = rows(raw);
+    raw.close();
+
+    const store = Store.open(path);
+    store.close();
+    const db = new DatabaseSync(path);
+
+    try {
+      expect(rows(db)).toEqual(before);
+      db.exec('PRAGMA foreign_keys = ON');
+      expect(db.prepare("INSERT INTO workItems (ticketId, status, createdAt) VALUES (2, 'done', 1) RETURNING id").get()).toEqual({ id: 5 });
+      // The rows that refer to a work item or a session still go with it.
+      db.exec('DELETE FROM workItems WHERE id = 1');
+      expect(['sessions', 'approvals', 'doneChecks', 'comments'].map((table) => db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()!['count'])).toEqual([1, 0, 0, 0]);
+      // Every status and state the types name is stored, and any other value is refused.
+      const statuses = { triaging: true, unstarted: true, queued: true, setup: true, running: true, 'awaiting-approval': true, finished: true, blocked: true, failed: true, done: true } satisfies Record<WorkItemStatus, true>;
+      const states = { starting: true, running: true, waiting: true, idle: true, failed: true, ended: true } satisfies Record<SessionState, true>;
+      for (const status of Object.keys(statuses)) {
+        db.prepare('UPDATE workItems SET status = ? WHERE id = 2').run(status);
+      }
+      for (const state of Object.keys(states)) {
+        db.prepare("UPDATE sessions SET state = ? WHERE id = 's2'").run(state);
+      }
+      expect(() => db.exec("UPDATE workItems SET status = 'paused' WHERE id = 2")).toThrow(/CHECK constraint failed: status IN/);
+      expect(() => db.exec("UPDATE sessions SET state = 'paused' WHERE id = 's2'")).toThrow(/CHECK constraint failed: state IN/);
+      expect(() => db.exec("INSERT INTO workItems (ticketId, status, createdAt) VALUES (2, 'Running', 1)")).toThrow(/CHECK constraint failed: status IN/);
     } finally {
       db.close();
     }

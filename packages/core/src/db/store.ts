@@ -1175,6 +1175,79 @@ export const MIGRATIONS = [
   ALTER TABLE sessionsNew RENAME TO sessions;
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
+  // A work item's status and a session's state are checked, and a ticket has at most one work item that is not done, which every transition
+  // that inserts or reopens one already holds (PRD R7, R48, R82, R86).
+  `CREATE TABLE workItemsNew (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticketId INTEGER NOT NULL REFERENCES tickets(id),
+    playbook TEXT,
+    status TEXT NOT NULL CHECK (status IN ('triaging', 'unstarted', 'queued', 'setup', 'running', 'awaiting-approval', 'finished', 'blocked', 'failed', 'done')),
+    taskPrompt TEXT,
+    warning TEXT,
+    error TEXT,
+    unassignedAt INTEGER,
+    queuedAt INTEGER,
+    createdAt INTEGER NOT NULL,
+    doneAt INTEGER,
+    doneReason TEXT,
+    statusAt INTEGER NOT NULL DEFAULT 0,
+    runStartedAt INTEGER,
+    arrivedAt INTEGER,
+    readyAt INTEGER,
+    guidance TEXT,
+    provider TEXT,
+    interactive INTEGER NOT NULL DEFAULT 0,
+    titleOrigin TEXT,
+    lastProviderName TEXT,
+    model TEXT
+  );
+  INSERT INTO workItemsNew SELECT id, ticketId, playbook, status, taskPrompt, warning, error, unassignedAt, queuedAt, createdAt, doneAt, doneReason, statusAt,
+    runStartedAt, arrivedAt, readyAt, guidance, provider, interactive, titleOrigin, lastProviderName, model FROM workItems;
+  DELETE FROM sqlite_sequence WHERE name = 'workItemsNew';
+  INSERT INTO sqlite_sequence (name, seq) SELECT 'workItemsNew', seq FROM sqlite_sequence WHERE name = 'workItems';
+  DROP TABLE workItems;
+  ALTER TABLE workItemsNew RENAME TO workItems;
+  CREATE INDEX workItemsByTicket ON workItems (ticketId);
+  CREATE INDEX workItemsByStatus ON workItems (status);
+  CREATE INDEX workItemsByDoneAt ON workItems (doneAt);
+  CREATE INDEX workItemsDone ON workItems (status, doneAt);
+  CREATE UNIQUE INDEX workItemsOpenByTicket ON workItems (ticketId) WHERE status != 'done';
+  CREATE TABLE sessionsNew (
+    id TEXT PRIMARY KEY,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('setup', 'task')),
+    provider TEXT NOT NULL,
+    nativeSessionId TEXT,
+    shortId TEXT,
+    cwd TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('starting', 'running', 'waiting', 'idle', 'failed', 'ended')),
+    stateAt INTEGER NOT NULL,
+    stateDetail TEXT,
+    outcome TEXT CHECK (outcome IN ('done', 'failed', 'stopped', 'opened')),
+    outcomeDetail TEXT,
+    startedAt INTEGER NOT NULL,
+    endedAt INTEGER,
+    released INTEGER NOT NULL,
+    reports TEXT NOT NULL DEFAULT 'stage,worktree,done,approval,link',
+    releasing INTEGER NOT NULL DEFAULT 0,
+    question TEXT,
+    retiredIds TEXT NOT NULL DEFAULT '',
+    launchId TEXT,
+    lastTree TEXT,
+    promptless INTEGER NOT NULL DEFAULT 0,
+    rateLimit TEXT,
+    turnAt INTEGER,
+    providerRecord TEXT
+  );
+  -- A session keeps its rowid, which orders sessions started together.
+  INSERT INTO sessionsNew (rowid, id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail,
+    startedAt, endedAt, released, reports, releasing, question, retiredIds, launchId, lastTree, promptless, rateLimit, turnAt, providerRecord)
+    SELECT rowid, id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail,
+    startedAt, endedAt, released, reports, releasing, question, retiredIds, launchId, lastTree, promptless, rateLimit, turnAt, providerRecord FROM sessions;
+  DROP TABLE sessions;
+  ALTER TABLE sessionsNew RENAME TO sessions;
+  CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
+  CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
 ];
 
 /** The code a migration runs in its transaction before its SQL, by the version it migrates to. */

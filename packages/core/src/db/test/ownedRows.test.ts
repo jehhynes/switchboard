@@ -45,9 +45,10 @@ const KEYS: Record<string, (row: Record<string, unknown>) => string> = {
  * rows neither owns, and rows whose work item or session is already gone. Work item 1 has two sessions started together, `z1` stored first.
  */
 const OLD_ROWS = `
-  INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u1', 1, 'D:/acme'), (2, 'github', '2', 'Two', 'u2', 1, 'D:/acme');
+  INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u1', 1, 'D:/acme'), (2, 'github', '2', 'Two', 'u2', 1, 'D:/acme'),
+    (3, 'github', '3', 'Three', 'u3', 1, 'D:/acme');
   INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1), (2, 2, 'running', 1);
-  INSERT INTO workItems (id, ticketId, status, createdAt, parentId) VALUES (3, 2, 'unstarted', 2, 1);
+  INSERT INTO workItems (id, ticketId, status, createdAt, parentId) VALUES (3, 3, 'unstarted', 2, 1);
   INSERT INTO triages (id, ticketId, workItemId, startedAt) VALUES (1, 1, 1, 1), (2, 1, NULL, 1), (3, 2, 2, 1);
   UPDATE sqlite_sequence SET seq = 50 WHERE name = 'triages';
   INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES
@@ -161,7 +162,7 @@ describe('rows a work item owns', () => {
       sqlite_sequence: ['changes:202'],
       viewedFiles: ['9/src/c.ts'],
     });
-    expect(missing(after, before)).toEqual({ events: ['101', '102', '103'], historyRevisions: ['1:5', '2:4'] });
+    expect(missing(after, before)).toEqual({ events: ['101', '102', '103'], historyRevisions: ['1:5', '2:4', '3:1'] });
 
     const store = Store.open(path);
 

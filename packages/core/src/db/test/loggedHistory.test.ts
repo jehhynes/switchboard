@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { convertLoggedHistory } from '../loggedHistory.js';
-import { MIGRATIONS, Store } from '../store.js';
+import { Store } from '../store.js';
 import { Harness, issue } from '../../transitions/test/flowHarness.js';
 import { beforeLoggedHistoryConverted } from '../../../../../tools/logged-history.js';
 import { migrated } from './migrated.js';
@@ -29,7 +29,6 @@ describe('the last migration', () => {
       const db = new DatabaseSync(path);
       after.push(() => db.close());
       beforeLoggedHistoryConverted(db);
-      db.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
       const event = db.prepare('INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId, detail) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)');
       const row = db.prepare("INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, NULL, ?, ?, 'update', ?)");
       const at = h.now + 1;
