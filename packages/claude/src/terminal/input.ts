@@ -421,7 +421,7 @@ export async function pasteAndSubmit(text: string, io: SubmitIo, options: Submit
 }
 
 /**
- * What became of a typed message: `sent` once the transcript has it, or when the input box no longer holds it; `not-sent` when nothing was typed,
+ * What became of a typed message: `sent` once the transcript has it, or when the input box no longer holds it after an Enter; `not-sent` when nothing was typed,
  * or when Claude Code did not take it, with why.
  */
 export type InputOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string };
@@ -675,13 +675,14 @@ export class SessionInput {
 
   /**
    * Settles a typed message the transcript has not confirmed, from the input box, pasted no earlier than `since`. An empty box, or one holding
-   * other text, means the message went: it is sent, and its transcript line places it when it lands. A box holding exactly the message, with
+   * other text, means the message went: it is sent, and its transcript line places it when it lands; but with no Enter written (`entered`
+   * false) nothing submitted it, so it is not sent, with `unreadable`. A box holding exactly the message, with
    * no key typed in a terminal since `since`, is cleared with `CLEAR_LINE` one key at a time, each only while the box still holds what is
    * left of the message, no key was typed in a terminal and the session can take it, and the message is not sent. A box holding the message
-   * with more, or one a terminal typed into, is left as it is, and the message is not sent. The transcript is read again before and after each
+   * with more, or one a terminal typed into, is left as it is, and the message is not sent, with why the session cannot take it, if it cannot. The transcript is read again before and after each
    * key and after any failure, so a message Claude takes late is sent. A screen that cannot be read leaves it not sent, with `unreadable`.
    */
-  async #settle(pasted: string, since: number, check: () => string | null, unreadable: string, steps?: InputSteps, watch?: TranscriptWatch): Promise<InputOutcome> {
+  async #settle(pasted: string, since: number, check: () => string | null, unreadable: string, steps?: InputSteps, watch?: TranscriptWatch, entered = true): Promise<InputOutcome> {
     const sent = (): boolean => {
       const found = this.#sent(pasted, since, watch);
 
@@ -709,13 +710,18 @@ export class SessionInput {
     const typedSince = (keyAt: number | null): boolean => keyAt !== null && keyAt >= since;
 
     if (draft === '' || !boxHolds(draft, pasted)) {
+      if (!entered) {
+        return outcome(unreadable);
+      }
+
       this.deps.log(`session ${this.sessionId}: message counted as sent, but Claude Code's transcript does not show it yet`, 'warn');
       return { delivery: 'sent' };
     }
 
     if (!isMessage(draft, pasted) || typedSince(shown.keyAt)) {
       this.deps.log(`session ${this.sessionId}: a typed message Claude Code did not take shares the input box with other text; left as it is`, 'warn');
-      return outcome(NOT_CLEARED);
+      // A session that can no longer take it, as after a Stop took the lane, says why rather than to clear it in the terminal.
+      return outcome(check() ?? NOT_CLEARED);
     }
 
     let left = draft;
@@ -865,6 +871,8 @@ export class SessionInput {
     };
     // Once a write is sent, the session may have it, unless the holder refused it.
     let attempted = false;
+    // Likewise for an Enter: without one, nothing submitted the paste.
+    let entered = false;
     // What the last screen read showed, for why a paste was not seen before the first Enter.
     let shown = '';
 
@@ -904,9 +912,11 @@ export class SessionInput {
               }
 
               attempted = true;
+              entered ||= data === '\r';
               return rev;
             } catch (error) {
               attempted ||= !(error instanceof NotWritten);
+              entered ||= data === '\r' && !(error instanceof NotWritten);
               throw error;
             }
           },
@@ -943,7 +953,7 @@ export class SessionInput {
       return await this.#settle(pasted, since, check, UNREADABLE, steps, watch);
     } catch (error) {
       // Something was written, so the screen says whether the message went.
-      return attempted ? await this.#settle(pasted, since, check, (error as Error).message, steps, watch) : { delivery: 'not-sent', error: (error as Error).message };
+      return attempted ? await this.#settle(pasted, since, check, (error as Error).message, steps, watch, entered) : { delivery: 'not-sent', error: (error as Error).message };
     } finally {
       watch.close();
       ready.release();

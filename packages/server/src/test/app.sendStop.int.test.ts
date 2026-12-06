@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { heldRecord } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
+import { SUPERSEDED } from '@switchboard/conversation';
 import type { SessionRunner } from '@switchboard/core';
 import { ROW_ACTION } from '@switchboard/core/rowRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
@@ -92,11 +93,13 @@ describe('Stop while a message is being sent, through the page with the snapshot
     expect(launches).toEqual(['launch-1']);
     await vi.waitFor(() => expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
 
-    // The holder answers the paste late: the message settles from the screen, and no Enter follows the paste.
+    // The holder answers the paste late, and no Enter follows it.
     answer();
     await vi.waitFor(() => expect(store.conversations.message(message.id)?.delivery).not.toBe('open'), { timeout: 15_000 });
-    // The paste went and the box shows no text, so the message counts as sent and is never typed again.
-    expect(store.conversations.message(message.id)).toMatchObject({ delivery: 'sent' });
+    // No Enter submitted the paste and the transcript lacks it, so the message is not sent: it leaves the conversation, and the page that sent
+    // it gets its draft back with why.
+    expect(store.conversations.message(message.id)).toBeNull();
+    expect(await routeOf(app, SEND.path)({ pageKey: page, opId: 'send', scopeGen, sessionId: 's1', launch: 'launch-1', text: 'Hello' })).toEqual({ status: 409, body: { error: SUPERSEDED } });
     expect(writes).toEqual(['\u001b[200~Hello\u001b[201~']);
   });
 });

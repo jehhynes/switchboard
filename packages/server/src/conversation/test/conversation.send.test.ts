@@ -373,11 +373,11 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const { key } = open(2);
     const write = held.write.bind(held);
 
-    // The paste's answer did not come, and the input box does not hold it, so it counts as sent; its transcript line places it if it lands.
+    // The paste's answer did not come and no Enter followed it, so nothing submitted the message: it is not sent.
     held.write = () => Promise.reject(new HolderError('The terminal holder did not answer write within 5 seconds; it may have acted on it.'));
     await sendVia(service, body(key));
-    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
-    expect(store.conversations.message('m-1')?.error).toBeNull();
+    await settled(() => expect(store.conversations.message('m-1')).toBeNull());
+    expect(logs).toContain('session s2: message m-1 not-sent: The terminal holder did not answer write within 5 seconds; it may have acted on it.');
     expect(held.released).toBe(1);
 
     // A screen read that was not answered: nothing was typed.

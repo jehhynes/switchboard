@@ -296,6 +296,34 @@ describe('SessionInput', () => {
     expect(outcomes).toEqual([{ delivery: 'not-sent', error: SUPERSEDED }]);
   });
 
+  it('leaves a message not sent when a Stop took the lane before its Enter, whatever the input box shows', async () => {
+    const session = new FakeSession();
+    const lane = { current: true };
+    const { deps } = session.deps({ reserve: async () => ({ current: () => lane.current, release: () => undefined }) });
+    const outcomes: InputOutcome[] = [];
+
+    // The paste is written but not yet drawn, drawn after other text or not drawn but other text is, when the Stop takes the lane: no Enter
+    // submitted it, and why it was not sent is the Stop.
+    for (const box of ['', 'also Fix the build', 'something else']) {
+      deps.write = async (data) => {
+        session.writes.push(data);
+        session.box = box;
+        lane.current = false;
+        return { rev: ++session.rev };
+      };
+      lane.current = true;
+      session.box = '';
+      await new SessionInput('s1', deps).send('Fix the build', (outcome) => outcomes.push(outcome));
+    }
+
+    expect(session.writes.filter((data) => data === '\r')).toEqual([]);
+    expect(outcomes).toEqual([
+      { delivery: 'not-sent', error: SUPERSEDED },
+      { delivery: 'not-sent', error: SUPERSEDED },
+      { delivery: 'not-sent', error: SUPERSEDED },
+    ]);
+  });
+
   it('reports when each step happened, and counts the message sent as soon as the transcript has it, without waiting for the screen check', async () => {
     const session = new FakeSession();
     const { deps } = session.deps();
@@ -670,20 +698,36 @@ describe('SessionInput', () => {
       },
     });
     const gone = new FakeSession().deps({ write: async () => Promise.reject(new NotWritten('No session s1 is held.')) });
-    // A write whose answer was lost may have reached the session.
-    const lost = new FakeSession().deps({ write: async () => Promise.reject(new Error('The terminal holder closed the connection.')) });
+    // A write whose answer was lost may have reached the session: an Enter that reached it took the message, which its transcript lacks.
+    const reached = new FakeSession();
+    const lostEnter = reached.deps({
+      write: async (data: string) => {
+        const written = reached.write(data);
 
+        if (data === '\r') {
+          throw new Error('The terminal holder closed the connection.');
+        }
+
+        return written;
+      },
+    });
+    // A lost paste with no Enter after it was submitted by nothing.
+    const lostPaste = new FakeSession().deps({ write: async () => Promise.reject(new Error('The terminal holder closed the connection.')) });
+
+    reached.saves = false;
     await new SessionInput('s1', broken.deps).send('Hello', (outcome) => failed.push(outcome));
     await new SessionInput('s1', gone.deps).send('Hello', (outcome) => failed.push(outcome));
-    await new SessionInput('s1', lost.deps).send('Hello', (outcome) => failed.push(outcome));
-    // The pasted text still in the box could not be cleared, as the session ended; a lost write left the box empty, so it counts as sent.
+    await new SessionInput('s1', lostEnter.deps).send('Hello', (outcome) => failed.push(outcome));
+    await new SessionInput('s1', lostPaste.deps).send('Hello', (outcome) => failed.push(outcome));
+    // The pasted text still in the box could not be cleared, as the session ended; a lost Enter left the box empty, so it counts as sent.
     expect(failed).toEqual([
       { delivery: 'not-sent', error: 'Session s1 has ended.' },
       { delivery: 'not-sent', error: 'No session s1 is held.' },
       { delivery: 'sent' },
+      { delivery: 'not-sent', error: 'The terminal holder closed the connection.' },
     ]);
     expect(failing.box).toBe('Hello');
-    expect([gone.reservations, lost.reservations]).toEqual([{ taken: 1, released: 1 }, { taken: 1, released: 1 }]);
+    expect([gone.reservations, lostEnter.reservations, lostPaste.reservations]).toEqual([{ taken: 1, released: 1 }, { taken: 1, released: 1 }, { taken: 1, released: 1 }]);
     expect(broken.reservations).toEqual({ taken: 1, released: 1 });
   });
 });
