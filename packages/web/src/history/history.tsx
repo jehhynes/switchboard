@@ -140,9 +140,9 @@ export function historyAction(link: HistoryLink, local = true): Record<string, s
     return { 'data-action': 'history-folder' };
   }
 
-  if (open.type === 'open' && Number.isInteger(open['workItemId']) && typeof open['session'] === 'string') {
+  if (open.type === 'open' && Number.isInteger(open['workItemId']) && typeof open['session'] === 'string' && open['session'] !== '') {
     return {
-      'data-action': 'history-session',
+      'data-action': 'select-session',
       'data-work-item': String(open['workItemId']),
       'data-session': open['session'],
     };
@@ -155,11 +155,11 @@ export function historyAction(link: HistoryLink, local = true): Record<string, s
 function Link({ link, local }: { link: HistoryLink; local: boolean }) {
   const action = historyAction(link, local);
   // A session shows in the conversation here, not in the terminal or the panel the server's label names.
-  const label = action?.['data-action'] === 'history-session' ? 'Show session' : link.label;
+  const label = action?.['data-action'] === 'select-session' ? 'Show session' : link.label;
   const title =
     action?.['data-action'] === 'history-folder'
       ? `${link.title}\nOpens the work item in VS Code.`
-      : action?.['data-action'] === 'history-session'
+      : action?.['data-action'] === 'select-session'
         ? `${link.title}\nShows the session here.`
         : link.title;
 

@@ -941,6 +941,10 @@ describe('the page in use', () => {
     hello(source, { settings: { iframeBrowser: true }, groups: [groups[0]!, listGroup('unstarted', [bare])] }); await flush();
     expect(root.querySelector('.pool-head')).toBeNull();
     expect(root.querySelector('#panel .timeline')).not.toBeNull();
+    // The work item shown again keeps its places as the page goes.
+    sessionStorage.removeItem('switchboard.scroll');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sessionStorage.getItem('switchboard.scroll')).not.toBeNull();
     page.close();
   });
 

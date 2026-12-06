@@ -68,7 +68,6 @@ describe('the link tabs (linksFeature.ts)', () => {
       ready: () => void calls.push('ready'),
       offerExtension: () => void calls.push('offer'),
       hostFocus: () => {},
-      cover: () => {},
       ...patch,
     };
     const feature = linksFeature(inputs);

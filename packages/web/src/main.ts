@@ -525,7 +525,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openLink: (url, label) => links.openLink(url, label),
     openFile: (path) => documents.openFile(path),
     openFolder: () => void listView.runCommand(),
-    openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
   })).kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
   const links = features.add(linksFeature({
@@ -577,21 +576,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     hostFocus: (focused) => {
       hostFocused = focused;
       reportFocus(true);
-    },
-    cover: (key, anew) => {
-      if (anew) {
-        keepScroll();
-        rememberTabs();
-
-        if (state.scope !== null && mainTab() === conversationKind) {
-          left = { conversation: `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`, pinned, top: panel.scrollTop };
-        }
-      }
-
-      listView.focusRow(key);
-      listView.closeMenus();
-      view.picker = false;
-      listView.drawer.close();
     },
   }));
   const linksKind = links.kind;
@@ -2077,6 +2061,20 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** Draws the state; Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const drawRegions = (): void => {
     view.connection = dotView(connectionView(), deps.now());
+    // A pool ticket shown has its Browser pane alone, with no column beside it. As it comes in the work item's place, where the work item's
+    // panes were, and its tabs, are kept from the draw before.
+    const pool = listView.poolView.row();
+
+    if (pool !== null && !covered) {
+      keepScroll();
+      rememberTabs();
+
+      if (state.scope !== null && mainTab() === conversationKind) {
+        left = { conversation: `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`, pinned, top: panel.scrollTop };
+      }
+    }
+
+    covered = pool !== null;
     // More's menu lists the tabs of the work item and the strip it opened in: the column's on a wide page, else the conversation's.
     if (view.tabMenu && `${state.scope?.workItemId ?? ''} ${wide()}` !== tabMenuFor) {
       view.tabMenu = false;
@@ -2105,8 +2103,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
     // While another work item opens, the columns keep their widths and the conversation's composer its place (opening.css), so nothing moves when it comes.
     const pending = openingShown();
-    // A pool ticket shown has its Browser pane alone, with no column beside it.
-    const pool = listView.poolView.row();
     const side = wide() && pool === null && (state.scope !== null || pending !== null);
 
     // The maximized column restores for another work item's open, so its placeholder or why it failed shows, and for a pool ticket's pane.
@@ -2427,6 +2423,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     device.write(ROUTE_KEY, hash);
   };
   /** A conversation's place's key: by work item and session, so an earlier session shown keeps its own place and lends it to no other. */
+  /** Whether the last draw showed a pool ticket in the work item's place. */
+  let covered = false;
   const conversationPlace = (w: number): string => `${w} conversation ${state.session?.id ?? ''}`;
   /**
    * Keeps where each pane shown is, by work item and tab, for this tab's life and a reload, as its kind keeps it (`TabPane.keep`): the
@@ -2436,8 +2434,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const keepScroll = (): void => {
     const w = state.scope?.workItemId;
 
-    // A pool ticket shown covers the work item's panes, whose places were kept as it came (`pool.show`).
-    if (w == null || openingShown() !== null || restoringTabs || listView.poolView.shown() !== null) {
+    // A pool ticket drawn in the work item's place, whose panes' places were kept as it came (`drawRegions`).
+    if (w == null || openingShown() !== null || restoringTabs || covered) {
       return;
     }
 
@@ -2457,7 +2455,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const w = state.scope?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || listView.poolView.shown() !== null) {
+    if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || covered) {
       return;
     }
 

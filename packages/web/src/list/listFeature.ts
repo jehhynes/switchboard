@@ -287,6 +287,22 @@ export function listFeature(inputs: ListInputs) {
     view.linkMenu = false;
   };
   /**
+   * Shows a pool ticket in the work item's place (`pool.show`), at `url` for one of its links: the list's focus moves to its row, and the
+   * menus, the session dropdown and the drawer close. False where it does not show.
+   */
+  const showPool = (key: string, url: string | null = null): boolean => {
+    if (!pool.show(key, url)) {
+      return false;
+    }
+
+    listFocus = key;
+    closeMenus();
+    view.picker = false;
+    drawer.close();
+    draw();
+    return true;
+  };
+  /**
    * Opens a web link in its work item's embedded tab when enabled. Modified clicks use the default browser locally or an outside tab remotely.
    * Without embedding, ordinary clicks use the extension's tab group, then the installed app's default browser or a new tab.
    */
@@ -310,6 +326,12 @@ export function listFeature(inputs: ListInputs) {
       } else openNewTab(target);
       return;
     }
+
+    // A pool ticket's link shows in its own tab, with the ticket.
+    if (showPool(key, target)) {
+      return;
+    }
+
     openRowLink(key, row, target, () => {
       if (standalone() && localPage()) {
         openOnComputer(row, url);
@@ -505,7 +527,7 @@ export function listFeature(inputs: ListInputs) {
           const key = button.dataset['row'] ?? '';
 
           // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
-          if (rowByKey(key) !== null && pool.show(key)) {
+          if (showPool(key)) {
             return true;
           }
 

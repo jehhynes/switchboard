@@ -62,8 +62,6 @@ export interface HistoryInputs {
   openFile(path: string): void;
   /** Opens the work item's folder in VS Code. */
   openFolder(): void;
-  /** Shows a session of a work item in the conversation, an earlier one read-only. */
-  openSession(workItemId: number, sessionId: string): void;
 }
 
 /** The History feature as the page registers it (`PageFeature`), with its tab kind. */
@@ -468,17 +466,6 @@ export function historyFeature(inputs: HistoryInputs): History {
         case 'history-folder':
           inputs.openFolder();
           return true;
-        case 'history-session': {
-          const workItemId = Number(button.dataset['workItem']);
-          const sessionId = button.dataset['session'] ?? '';
-
-          // An earlier session shows read-only; the server shows the current one as the conversation.
-          if (Number.isInteger(workItemId) && sessionId !== '') {
-            inputs.openSession(workItemId, sessionId);
-          }
-
-          return true;
-        }
         default:
           return false;
       }

@@ -276,8 +276,9 @@ describe("the page's History (architecture.md § Web page)", () => {
     expect(historyAction({ label: 'f', icon: 'file', title: '', open: { type: 'openUrl', url: 'D:/report.md' } })).toEqual({ 'data-action': 'history-file', 'data-path': 'D:/report.md' });
     // A web link carries its label, which names its link tab.
     expect(historyAction({ label: 'PR #9', icon: 'git-pull-request', title: '', open: { type: 'openUrl', url: 'https://x.test/9' } })).toEqual({ 'data-action': 'history-open', 'data-url': 'https://x.test/9', 'data-label': 'PR #9' });
-    expect(historyAction({ label: 's', icon: 'terminal', title: '', open: { type: 'open', sessionId: 'native-1', session: 's1', workItemId: 4 } })).toEqual({ 'data-action': 'history-session', 'data-work-item': '4', 'data-session': 's1' });
+    expect(historyAction({ label: 's', icon: 'terminal', title: '', open: { type: 'open', sessionId: 'native-1', session: 's1', workItemId: 4 } })).toEqual({ 'data-action': 'select-session', 'data-work-item': '4', 'data-session': 's1' });
     expect(historyAction({ label: 's', icon: 'terminal', title: '', open: { type: 'open', sessionId: 'native-1' } })).toBeNull();
+    expect(historyAction({ label: 's', icon: 'terminal', title: '', open: { type: 'open', sessionId: 'native-1', session: '', workItemId: 4 } })).toBeNull();
     expect(historyAction({ label: 'x', icon: 'x', title: '', open: { type: 'javascript' } })).toBeNull();
   });
 
@@ -843,14 +844,14 @@ describe("the page's History tab in use", () => {
     hello(source);
     openTab();
     await flush();
-    expect(root.querySelector('[data-entry="l"] [data-action="history-session"]')?.textContent).toBe('Show session');
+    expect(root.querySelector('[data-entry="l"] [data-action="select-session"]')?.textContent).toBe('Show session');
     root.querySelector<HTMLElement>('[data-entry="l"] [data-action="history-file"]')!.click();
     await flush();
     expect(posts.some((one) => one.url.startsWith('/v1/conversation/local-file?') && one.url.includes(encodeURIComponent('D:/w/draft.md')))).toBe(true);
 
     historyTab()!.click();
     await flush();
-    root.querySelector<HTMLElement>('[data-entry="l"] [data-action="history-session"]')!.click();
+    root.querySelector<HTMLElement>('[data-entry="l"] [data-action="select-session"]')!.click();
     await flush();
     expect(posts.filter((one) => one.url === '/v1/conversation/select').at(-1)?.body).toMatchObject({ workItemId: 1, sessionId: 's0' });
 

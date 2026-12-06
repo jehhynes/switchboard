@@ -113,8 +113,6 @@ export interface LinksInputs {
   offerExtension(): void;
   /** The extension's host says whether it has the focus, for the page's seen marks. */
   hostFocus(focused: boolean): void;
-  /** A pool ticket's link tabs are to show in the work item's place: `anew` when nothing covered it, so the page keeps its places and tabs first. */
-  cover(key: string, anew: boolean): void;
 }
 
 /** A pool ticket shown in the work item's place (architecture.md § Web page, Row actions): its link tabs alone, with no conversation beside them. */
@@ -123,7 +121,10 @@ export interface Pool {
   shown(): string | null;
   /** The row of the pool ticket shown: while the list has it, still as a pool ticket, and the server has shown the page no other work item since. */
   row(): PageRow | null;
-  /** Shows a pool ticket's ticket, at `url` for one of its links, else at the tab it last showed; false where a pool ticket's click does not show it. */
+  /**
+   * Shows a pool ticket's ticket, at `url` for one of its links, else at the tab it last showed; false where a pool ticket's click or link does
+   * not show it. The caller draws the page.
+   */
   show(key: string, url?: string | null): boolean;
   /** A work item, one of its sessions or a tab was chosen: the work item shows again. */
   end(): void;
@@ -141,7 +142,7 @@ export interface Links extends PageFeature {
   readonly pool: Pool;
   /** Opens a web link's tab, named `name` when the work item has none for it, or selects the tab it has; without `chosen`, as for a route, never in a browser tab. */
   openLink(url: string, name?: string, chosen?: boolean): void;
-  /** Opens a row's web link: in its work item's link tab, a pool ticket's in its own (`pool.show`), else in the extension's tab group, else `otherwise`. */
+  /** Opens a row's web link: in its work item's link tab, else in the extension's tab group, else `otherwise`; a pool ticket's shows with `pool.show`. */
   openRowLink(key: string, row: PageRow, url: string, otherwise: () => void): void;
   /**
    * Opens a web link in Markdown text that would open in a new tab, as a reply's: in its own embedded tab, else in the extension's tab group when
@@ -264,16 +265,14 @@ export function linksFeature(inputs: LinksInputs): Links {
   const showPool = (key: string, url: string | null = null): boolean => {
     const row = inputs.rowByKey(key);
 
-    if (row === null || !poolOpens(row)) {
+    if (row === null || !poolOpens(row) || (url !== null && !frameUrl(url))) {
       return false;
     }
 
-    inputs.cover(key, poolRow() === null);
     poolKey = key;
     poolOver = workItemId();
     iframe.follow(row);
     iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(inputs.linkKinds, row)[0]!.url));
-    inputs.draw();
     return true;
   };
   const browserReady = (): boolean => iframe.available && inputs.scope() !== null;
@@ -482,11 +481,6 @@ export function linksFeature(inputs: LinksInputs): Links {
     openRowLink: (key, row, url, otherwise) => {
       if (inputs.enabled() && iframe.available && row.workItemId !== null && frameUrl(url)) {
         inputs.forRow(key, () => openBrowserLink(url), true);
-        return;
-      }
-
-      // A pool ticket's link shows in its own tab, with the ticket (`pool.show`).
-      if (frameUrl(url) && showPool(key, url)) {
         return;
       }
 
