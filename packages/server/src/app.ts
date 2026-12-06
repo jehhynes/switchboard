@@ -494,10 +494,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   };
   /**
    * Restart and resume (architecture.md § Restarting the holder): `detail`, the confirmation the operator accepted, must still be the one the view
-   * asks, so a session that started a turn while the operator read it is never interrupted unnamed.
+   * asks now, not in the last build the page was sent, so a session that started a turn while the operator read it is never interrupted unnamed.
    */
   const restartHolder = (detail: string): ReplyTo<typeof HOLDER_RESTART> => {
-    const asked = views().model.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
+    const asked = builder.current().model.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
     const refused = detail !== asked ? 'The held sessions changed since you were asked. Press Restart and resume again to see them.' : runtime.held.restart();
 
     return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
