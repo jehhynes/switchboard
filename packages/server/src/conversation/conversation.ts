@@ -833,13 +833,28 @@ export class ConversationService {
 
   /**
    * `card-dismiss` (`CARD_DISMISS`): the operator dismissed an open question, which stops counting and is told to the session with the next
-   * answer message. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a question that is not open.
+   * answer message. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a question that is not open. A repeated `opId` of the
+   * same sign-in, from the same page, the page reconnected under a new key or after a server restart, answers the first dismissal's result while
+   * the page shows the session; 409 for the same `opId` with another card or question.
    */
-  cardDismiss(pageKey: string, { scopeGen, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
+  cardDismiss(pageKey: string, { scopeGen, opId, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
     const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
 
     if (refused !== null) {
       return refused;
+    }
+
+    const actor = this.deps.actor?.(pageKey) ?? null;
+
+    if (actor === null) {
+      return pageClosed();
+    }
+
+    const operation = operationKey(actor, 'card-dismiss', opId, [sessionId, card, slug]);
+    const earlier = repeated<{ done: true }>(this.deps.store.operations, operation);
+
+    if (earlier !== null) {
+      return earlier;
     }
 
     const ledger = this.ledger(sessionId);
@@ -859,7 +874,12 @@ export class ConversationService {
       return { status: 409, body: { error: closedReason(one.state) } };
     }
 
-    this.deps.store.conversations.addDismissal(sessionId, one.replyId, one.question.slug, this.deps.now(), this.deps.store.conversations.conversation(sessionId, null, 1, false).items.at(-1)?.id ?? null);
+    const afterId = this.deps.store.conversations.conversation(sessionId, null, 1, false).items.at(-1)?.id ?? null;
+
+    this.deps.store.transaction(() => {
+      this.deps.store.conversations.addDismissal(sessionId, one.replyId, one.question.slug, this.deps.now(), afterId);
+      record(this.deps.store.operations, operation, { done: true }, this.deps.now());
+    });
 
     const drafts = this.drafts(sessionId).get(card);
 

@@ -35,8 +35,6 @@ import type { Route as Declared } from '@switchboard/core/route';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { RESUME } from '@switchboard/core/sessionInputRoutes';
-import { SEND } from '@switchboard/protocol/sessionRoutes';
-import { SEND_RETRY_MS } from './conversation/messageSends.js';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
@@ -1859,7 +1857,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view,
     page: () => state,
     callRoute,
-    sendAnswers: (build) => callRetrying(SEND, build, SEND_RETRY_MS),
+    callRetrying,
     takeUnsent: (messageId) => composer.takeUnsent(messageId),
     newOp: () => newOp(),
     showError: (text) => showError(text),

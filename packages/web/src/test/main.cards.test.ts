@@ -447,18 +447,27 @@ describe('the page in use', () => {
       expect(root.querySelector('.qc-error')!.textContent).toBe('That question was withdrawn.');
       expect(root.querySelector<HTMLButtonElement>('.qc-send')!.disabled).toBe(false);
 
-      // Dismiss is in the card's menu.
+      // Dismiss is in the card's menu; one whose answer was lost is tried again with the same opId.
+      const dismissals = () => posts.filter((post) => post.url.endsWith('/card-dismiss')).map((post) => post.body);
+
+      answers['/card-dismiss'] = { status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } };
       click('.qc-menu-button');
       click('.qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
-      expect(posts.find((post) => post.url.endsWith('/card-dismiss'))?.body).toMatchObject({ sessionId: 's', card: 'reply:r1', slug: 'keep-route', scopeGen: 3, opId: expect.stringMatching(/./) });
+      expect(dismissals()).toEqual([expect.objectContaining({ sessionId: 's', card: 'reply:r1', slug: 'keep-route', scopeGen: 3, opId: expect.stringMatching(/./) })]);
+      answers['/card-dismiss'] = { status: 200, body: { done: true } };
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(dismissals()).toHaveLength(2);
+      expect(dismissals()[1]!['opId']).toBe(dismissals()[0]!['opId']);
 
-      // A dismissal the server refuses shows its reason on the card.
+      // A dismissal the server refuses shows its reason on the card; another dismissal is another operation.
       answers['/card-dismiss'] = { status: 409, body: { error: 'That question was dismissed.' } };
       click('.qc-menu-button');
       click('.qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
       expect(root.querySelector('.qc-error')!.textContent).toBe('That question was dismissed.');
+      expect(dismissals()).toHaveLength(3);
+      expect(dismissals()[2]!['opId']).not.toBe(dismissals()[0]!['opId']);
       page.close();
     } finally {
       vi.useRealTimers();

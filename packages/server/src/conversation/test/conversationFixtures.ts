@@ -173,6 +173,8 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDep
       },
       newId: () => String(++id),
       log: (line) => logs.push(line),
+      // Every connected page is one sign-in's.
+      actor: (key) => (scopes.isPage(key) ? 'alex' : null),
       ...extra,
     }));
   const service = make();

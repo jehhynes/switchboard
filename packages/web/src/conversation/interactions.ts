@@ -1,8 +1,8 @@
 // What a session asks the operator, answered on the page (architecture.md § Web page): the question cards of its replies (PRD R103), whose drafts
 // the server keeps for every page, the requests its provider asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. The page composes it from the inputs below and reaches it through what it returns.
-import type { CardDraft as SharedDraft, LedgerCard, MessageView } from '@switchboard/protocol';
-import { CARD_DISMISS, CARD_DRAFT, PROMPT } from '@switchboard/protocol/sessionRoutes';
+import type { CardDraft as SharedDraft, LedgerCard } from '@switchboard/protocol';
+import { CARD_DISMISS, CARD_DRAFT, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import type { Send } from '@switchboard/protocol/sessionRoutes';
 import { ANSWER, PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
@@ -13,6 +13,7 @@ import type { Answer } from '../connection/request.js';
 import type { PageState } from '../shell/pageState.js';
 import type { PageUiState } from '../shell/pageUiState.js';
 import type { CardDraft } from './cardDraft.js';
+import { SEND_RETRY_MS } from './messageSends.js';
 import { cardKeyAction } from './questionCard.js';
 import { draftAnswers, moveStep, pickLetter, setComment } from './questionDisplay.js';
 import { pageQuestions } from './timeline.js';
@@ -30,8 +31,8 @@ export interface InteractionInputs {
   page(): PageState;
   /** Calls a declared route (call.ts) with the page key. */
   callRoute<I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>>;
-  /** Sends a card's answers as a message, trying again on a transient failure with the input `build` gives then. */
-  sendAnswers(build: () => Send): Promise<Called<{ message: MessageView }, Answer>>;
+  /** Calls a declared route whose `opId` makes a repeat harmless, trying again on a transient failure with the input `build` gives then. */
+  callRetrying<I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>>;
   /** Why a message the server reported not sent was not, taken from the page's record of it; undefined when it has none. */
   takeUnsent(messageId: string): string | undefined;
   newOp(): string;
@@ -44,7 +45,7 @@ export interface InteractionInputs {
 
 /** The interactions as the page composes them, with what the page runs of them. */
 export function interactions(inputs: InteractionInputs) {
-  const { root, view, page, callRoute, sendAnswers, takeUnsent, newOp, showError, draw, toEnd } = inputs;
+  const { root, view, page, callRoute, callRetrying, takeUnsent, newOp, showError, draw, toEnd } = inputs;
   // The server keeps each card's draft for every page and window; a page shows its own change at once, until the server's `questions` follows.
   const cardUi = (key: string): CardDraft => {
     let ui = view.cards.get(key);
@@ -177,7 +178,7 @@ export function interactions(inputs: InteractionInputs) {
 
     const op = newOp();
     const answers = given.map(({ one, pick }) => ({ card: key, slug: one.question.slug, letters: pick.letters, other: pick.other ?? '' }));
-    const answer = await sendAnswers(() => ({ scopeGen: page().scope?.scopeGen ?? -1, opId: op, sessionId: session.id, launch: session.launch, answers }));
+    const answer = await callRetrying(SEND, (): Send => ({ scopeGen: page().scope?.scopeGen ?? -1, opId: op, sessionId: session.id, launch: session.launch, answers }), SEND_RETRY_MS);
     const id = 'value' in answer ? answer.value.message.id : null;
     const late = id === null ? undefined : takeUnsent(id);
 
@@ -333,7 +334,10 @@ export function interactions(inputs: InteractionInputs) {
         const session = page().session;
 
         if (session !== null) {
-          void callRoute(CARD_DISMISS, { scopeGen: page().scope?.scopeGen ?? -1, opId: newOp(), sessionId: session.id, card: key, slug }).then((answer) => {
+          const op = newOp();
+
+          // Tried again with its opId after a lost answer, so a dismissal the server made is not refused as already dismissed.
+          void callRetrying(CARD_DISMISS, () => ({ scopeGen: page().scope?.scopeGen ?? -1, opId: op, sessionId: session.id, card: key, slug }), SEND_RETRY_MS).then((answer) => {
             if ('failed' in answer) {
               ui.error = String(answer.failed.body['error'] ?? 'The question was not skipped.');
               draw();
