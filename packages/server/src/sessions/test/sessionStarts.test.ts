@@ -215,24 +215,161 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     await vi.waitFor(() => expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'short-1' }]));
   });
 
-  it('ignores the late result of a start past its deadline once a later operation started, ending what it started when the session ended', async () => {
+  it('ignores the late result of a start past its deadline after a Console resize took its lane, which is no stop, and leaves it to the roster reads', async () => {
     const finishers: Array<(result: StartResult) => void> = [];
     const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))) });
     const lanes = new SessionLanes({ deadlines: { start: 5 } });
-    const { subject, sessions, sent, logs } = starts([session('s1'), session('s2')], { acme: acme.kind }, lanes);
+    const { subject, sent, logs } = starts([session('s1')], { acme: acme.kind }, lanes);
 
     await subject.start(action());
-    await subject.start(action({ sessionId: 's2' }));
-    // Stop ended s1 after the deadline; s2 runs again under another operation.
-    await lanes.run('s1', 'stop', async () => void sessions.set('s1', session('s1', { state: 'ended' })), () => {});
-    await lanes.run('s2', 'resume', async () => {}, () => {});
+    // The Console's resize takes the session's lane after the deadline and finds no process yet.
+    await lanes.run('s1', 'send', async () => {}, () => {});
     finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
-    finishers[1]!({ shortId: 'short-2', nativeSessionId: 'native-2' });
 
-    await vi.waitFor(() => expect(logs).toContain('session s2 finished starting after it was decided; its start was ignored'));
-    await vi.waitFor(() => expect(acme.stops).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'acme', shortId: 'short-1', reason: 'operator' }]));
-    expect(logs).toContain('session s1 finished starting after it ended; ended it');
+    await vi.waitFor(() => expect(logs).toContain('session s1 finished starting after it was decided; its start was ignored'));
+    expect(acme.stops).toEqual([]);
+    expect(subject.unsettled('s1')).toBe(true);
     expect(sent).toEqual([]);
+  });
+
+  it('ends what a start past its deadline started once a stop ended the session or ran for its launch without ending it yet', async () => {
+    const finishers: Array<(result: StartResult) => void> = [];
+    const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))) });
+    const lanes = new SessionLanes({ deadlines: { start: 5 } });
+    const { subject, sessions, sent, logs } = starts([session('s1'), session('s3')], { acme: acme.kind }, lanes);
+
+    await subject.start(action());
+    await subject.start(action({ sessionId: 's3' }));
+    // After the deadline: a Stop ended s1; a Stop ran for s3's launch and has not ended it, as one that found no process yet, failed or has not
+    // answered.
+    await lanes.run('s1', 'stop', async () => void sessions.set('s1', session('s1', { state: 'ended' })), () => {});
+    await lanes.run('s3', 'stop', async () => subject.stopping('s3', null)(), () => {});
+    finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1', launchId: 'launch-a' });
+    finishers[1]!({ shortId: 'short-3', nativeSessionId: 'native-3' });
+
+    await vi.waitFor(() => expect(acme.stops).toHaveLength(2));
+    expect(acme.stops).toEqual([
+      { type: 'stop-session', sessionId: 's1', provider: 'acme', shortId: 'short-1', launchId: 'launch-a', reason: 'operator' },
+      { type: 'stop-session', sessionId: 's3', provider: 'acme', shortId: 'short-3', reason: 'operator' },
+    ]);
+    expect(logs).toContain('session s1 finished starting after it ended; ended it');
+    expect(logs).toContain('session s3 finished starting after a stop reached it; ended it');
+    expect(sent).toEqual([]);
+  });
+
+  it('ignores a read asked before a stop ran for the awaited start, so the start ends what it spawned and no read holds the session', async () => {
+    const finishers: Array<(result: StartResult) => void> = [];
+    let answerRead: (answer: Reconciled[]) => void = () => {};
+    const acme = provider({
+      start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))),
+      reconcile: vi.fn(() => new Promise<Reconciled[]>((done) => (answerRead = done))),
+    });
+    const lanes = new SessionLanes({ deadlines: { start: 5 } });
+    const { subject, sent, logs } = starts([session('s1')], { acme: acme.kind }, lanes);
+
+    await subject.start(action());
+    // A roster read asks about the unsettled start; then a Stop runs for its launch and finds no process yet.
+    const read = subject.retry()!;
+
+    await lanes.run('s1', 'stop', async () => subject.stopping('s1', null)(), () => {});
+    // The start answers and its process is ended; the read, which saw the process before, answers after.
+    finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
+    await vi.waitFor(() => expect(acme.stops).toHaveLength(1));
+    answerRead([{ sessionId: 's1', started: { shortId: 'short-1', nativeSessionId: 'native-1' } }]);
+    await read;
+
+    expect(logs).toContain('session s1 finished starting after a stop reached it; ended it');
+    expect(sent).toEqual([]);
+  });
+
+  it('asks no provider about a session whose awaited start a stop ran for, so none holds it again, and the start then ends what it spawned', async () => {
+    const finishers: Array<(result: StartResult) => void> = [];
+    const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))) });
+    const lanes = new SessionLanes({ deadlines: { start: 5 } });
+    const { subject, sessions, sent } = starts([session('s1')], { acme: acme.kind }, lanes);
+
+    await subject.start(action());
+    // The Stop finished and ended the session while the start is still awaited; a read then finds its turn running and asks to hold it again.
+    await lanes.run('s1', 'stop', async () => {
+      subject.stopping('s1', null)();
+      sessions.set('s1', session('s1', { state: 'ended' }));
+    }, () => {});
+    await subject.reconcile([sessions.get('s1')!]);
+    expect(acme.kind.reconcile).not.toHaveBeenCalled();
+
+    finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
+    await vi.waitFor(() => expect(acme.stops).toHaveLength(1));
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps reads off a session until the stop that ends what its late start spawned has ended, so no read holds the process meanwhile', async () => {
+    const finishers: Array<(result: StartResult) => void> = [];
+    let endCleanup: () => void = () => {};
+    const ended: unknown[] = [];
+    const acme = provider({
+      start: vi.fn(() => new Promise<StartResult>((done) => finishers.push(done))),
+      stop: async (target: unknown, settle: (failure: StopFailure | null) => Promise<void>) => {
+        ended.push(target);
+        await new Promise<void>((done) => (endCleanup = done));
+        await settle(null);
+      },
+    });
+    const lanes = new SessionLanes({ deadlines: { start: 5 } });
+    const { subject, sessions } = starts([session('s1')], { acme: acme.kind }, lanes);
+
+    await subject.start(action());
+    await lanes.run('s1', 'stop', async () => {
+      subject.stopping('s1', null)();
+      sessions.set('s1', session('s1', { state: 'ended' }));
+    }, () => {});
+    finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
+
+    // The start answered and its cleanup stop is still ending what it spawned.
+    await vi.waitFor(() => expect(ended).toHaveLength(1));
+    expect(subject.leftOut('s1')).toBe(true);
+
+    endCleanup();
+    await vi.waitFor(() => expect(subject.leftOut('s1')).toBe(false));
+  });
+
+  it('gives a provider that settles its starts one by one a check that a session a stop ran for since the read asked fails', async () => {
+    const checks: boolean[] = [];
+    let subject!: SessionStarts;
+    const acme = provider({
+      start: vi.fn(() => new Promise<StartResult>(() => {})),
+      reconcile: vi.fn(async (asked: Session[], current?: (session: Session) => boolean) => {
+        checks.push(current!(asked[0]!));
+        // A Stop runs for s2's awaited start while the provider settles s1.
+        subject.stopping('s2', null);
+        checks.push(current!(asked[1]!));
+        return [];
+      }),
+    });
+    const lanes = new SessionLanes({ deadlines: { start: 5 } });
+    const built = starts([session('s1'), session('s2')], { acme: acme.kind }, lanes);
+
+    subject = built.subject;
+    await subject.start(action());
+    await subject.start(action({ sessionId: 's2' }));
+    await subject.retry();
+
+    expect(checks).toEqual([true, false]);
+  });
+
+  it('leaves a start that answered unconfirmed to the reads after a Stop that failed, so a read that finds no process fails it (PRD R43)', async () => {
+    const acme = provider({
+      start: vi.fn(async () => ({ shortId: 'short-1', nativeSessionId: 'native-1', pending: 'The holder did not confirm the start.' })),
+      reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'The terminal holder does not hold the session.' }))),
+    });
+    const lanes = new SessionLanes();
+    const { subject, sent } = starts([session('s1')], { acme: acme.kind }, lanes);
+
+    await subject.start(action());
+    // A Stop runs for the still-starting session and fails, leaving it starting.
+    await lanes.run('s1', 'stop', async () => subject.stopping('s1', null)(), () => {});
+    await subject.retry();
+
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: 'The terminal holder does not hold the session.' }]);
   });
 
   it('ends what a late start started when a roster read failed the start meanwhile, and ignores a late result for a session it started', async () => {
@@ -267,7 +404,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     expect(subject.unsettled('s1')).toBe(true);
 
     await subject.retry();
-    expect(acme.kind.reconcile).toHaveBeenCalledWith([session('s1')]);
+    expect(acme.kind.reconcile).toHaveBeenCalledWith([session('s1')], expect.any(Function));
     expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', shortId: 'short-1', nativeSessionId: 'native-1' }]);
     expect(subject.unsettled('s1')).toBe(false);
     expect(subject.retry()).toBeNull();
@@ -286,8 +423,8 @@ describe('SessionStarts at the server start (PRD R43, R93, R107)', () => {
     expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's3', message: 'The server stopped while the session was starting.' }]);
     expect(logs).toEqual(['session s3 did not start: The server stopped while the session was starting.']);
     expect(errorLines).toEqual(logs);
-    expect(acme.kind.reconcile).toHaveBeenCalledWith([stored[1]]);
-    expect(other.kind.reconcile).toHaveBeenCalledWith([stored[2]]);
+    expect(acme.kind.reconcile).toHaveBeenCalledWith([stored[1]], expect.any(Function));
+    expect(other.kind.reconcile).toHaveBeenCalledWith([stored[2]], expect.any(Function));
   });
 
   it('leaves an active session of a provider not registered as it is, and sends nothing when no start was left', async () => {

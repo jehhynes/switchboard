@@ -74,12 +74,12 @@ export function codexStopTarget(session: Session): StopTarget | null {
  * Settles the starting Codex sessions a stopped server left (PRD R43): a thread through the app-server runner, and a start an earlier server made
  * with codex exec fails, since nothing runs it now.
  */
-export async function codexReconcile(sessions: Session[], thread: Pick<SessionRunner, 'reconcile'>): Promise<Reconciled[]> {
+export async function codexReconcile(sessions: Session[], thread: Pick<SessionRunner, 'reconcile'>, current?: (session: Session) => boolean): Promise<Reconciled[]> {
   const starting = sessions.filter((one) => one.state === 'starting');
   const threads = starting.filter(isThread);
   const exec = starting.filter((one) => !isThread(one)).map((one) => ({ sessionId: one.id, failed: 'The server stopped while the session was starting.' }));
 
-  return [...exec, ...(threads.length === 0 ? [] : await thread.reconcile(threads))];
+  return [...exec, ...(threads.length === 0 ? [] : await (current === undefined ? thread.reconcile(threads) : thread.reconcile(threads, current)))];
 }
 
 /** Every Codex session runs as a thread of the server's app-server, under a launch chosen before its start (PRD R107). */
@@ -171,14 +171,14 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     stop: (action, settle) => stops.stop(action, settle),
     wake: () => stops.wake(),
     // A session that is not a thread is read by nothing, so one still active has ended.
-    observe: (sessions) => observeRunners([{ name: 'Codex app-server', runner: thread, sessions: sessions.filter(isThread) }], deps.reads.repeated),
+    observe: (sessions, current) => observeRunners([{ name: 'Codex app-server', runner: thread, sessions: sessions.filter(isThread) }], deps.reads.repeated, current),
     available: (settings) => onPath(codexSettings(settings).codexPath),
     models: async (settings) => ({ configured: codexSettings(settings).model, choices: withConfigured(await listModels(), codexSettings(settings).model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: codexSettings(settings).codexPath, env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
     prepare: (_settings, newUuid) => codexLaunch(newUuid),
     conversation: (ports) => new CodexConversationAdapter({ ...ports, ...deps.conversation }),
     start: (action) => thread.start(action),
-    reconcile: (sessions) => codexReconcile(sessions, thread),
+    reconcile: (sessions, current) => codexReconcile(sessions, thread, current),
     // A thread's state comes from the app-server, not from its hooks, so hooks being off refuses nothing.
     interactiveRefusal: () => null,
     followsTurns: () => true,

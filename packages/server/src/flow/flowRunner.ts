@@ -31,7 +31,7 @@ export interface FlowRunnerDeps {
   /** The report command prefix sessions run (architecture.md § Session reports). */
   reportCommand(): string;
   triage: Pick<TriageRunner, 'run'>;
-  starts: Pick<SessionStarts, 'start'>;
+  starts: Pick<SessionStarts, 'start' | 'stopping'>;
   /** Each session's lane, which a stop or release runs in. */
   lanes: Pick<SessionLanes, 'run' | 'pending' | 'resuming'>;
   /** Links worktrees setup sessions created without reporting them, before a stop's result decides a setup (PRD R25). */
@@ -178,11 +178,15 @@ export class FlowRunner {
         // launch it runs under goes with it, also for an ended session a resume runs for, so a write that lands late never ends a later launch.
         const session = this.deps.store.sessions.session(action.sessionId);
         const target = session === null ? null : provider.stopTarget(session);
+
+        // A start past its deadline may still spawn: what it spawns under this launch is ended when it answers, and reads leave the session out
+        // until this stop has ended too.
+        const ended = session?.state === 'starting' ? this.deps.starts.stopping(session.id, session.launchId ?? null) : () => {};
         const launch = session?.launchId == null ? {} : { launchId: session.launchId };
         const run: StopAction = { ...action, ...(target ?? {}), ...launch };
         const ignored = () => this.deps.log(`${action.reason === 'release' ? 'release' : 'stop'} of session ${action.sessionId} finished after a later operation started; its result was ignored`, 'warn');
 
-        return provider.stop(run, (failure) => (operation.current() ? this.settleStop(run, failure, () => operation.current() || (ignored(), false)) : Promise.resolve(ignored())));
+        return provider.stop(run, (failure) => (operation.current() ? this.settleStop(run, failure, () => operation.current() || (ignored(), false)) : Promise.resolve(ignored()))).finally(ended);
       },
       (deadlineMs) => this.settleStop(action, { error: `no answer within ${deadlineMs / 1000} seconds, so the session may still be running.` }),
     );

@@ -16,7 +16,7 @@ export interface RosterDeps {
   sessions: Pick<SessionQueries, 'session' | 'startedSessions' | 'activeSessions'>;
   work: Pick<WorkQueries, 'workItem' | 'ticket'>;
   providers: Pick<Registry<Pick<ProviderKind, 'observe' | 'stopTarget'>>, 'get' | 'all'>;
-  starts: Pick<SessionStarts, 'retry' | 'reconcile'>;
+  starts: Pick<SessionStarts, 'retry' | 'reconcile' | 'leftOut'>;
   lanes: Pick<SessionLanes, 'resumeInFlight' | 'pending'>;
   held: Pick<HeldSessions, 'read' | 'idleRead'>;
   sources: Pick<SourcesService, 'findWorktrees'>;
@@ -90,8 +90,24 @@ export class Roster {
       return Promise.resolve(null);
     }
 
+    // Decided when the provider is asked, since a stop can run while the read waits, as behind an earlier read or worktree discovery: a
+    // session whose late start a stop ran for (`SessionStarts.stopping`), or that ended, went or took another launch since it was read from the
+    // store, stays as it is, so the read never holds what the stop ended.
+    // A provider that reads its sessions one by one asks again as it reaches each.
+    const current = (session: Session) => {
+      const now = this.deps.sessions.session(session.id);
+
+      return !this.deps.starts.leftOut(session.id) && now !== null && (now.launchId ?? null) === (session.launchId ?? null) && !(now.state === 'ended' && session.state !== 'ended');
+    };
+    const ask = async (): Promise<Observations> => {
+      const left = sessions.filter((session) => !current(session)).map((session) => session.id);
+      const asked = sessions.filter((session) => !left.includes(session.id));
+      const read = asked.length > 0 ? await kind.observe(asked, current) : { sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] };
+
+      return left.length === 0 ? read : { ...read, unobserved: [...read.unobserved, ...left] };
+    };
     const before = this.observing.get(provider);
-    const read = before === undefined ? kind.observe(sessions) : before.then(() => kind.observe(sessions));
+    const read = before === undefined ? ask() : before.then(ask);
     const done = read.then(
       () => {},
       () => {},
@@ -125,8 +141,9 @@ export class Roster {
     if (retried !== null) await retried;
     if (this.deps.stopped()) return;
 
-    // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95).
-    const sessions = store.startedSessions().filter((session) => !lanes.resumeInFlight(session.id));
+    // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95); one whose
+    // late start a stop ran for is left to that stop and start.
+    const sessions = store.startedSessions().filter((session) => !lanes.resumeInFlight(session.id) && !this.deps.starts.leftOut(session.id));
 
     if (sessions.length === 0) {
       return;

@@ -52,8 +52,9 @@ export interface SessionRunner {
   /**
    * Liveness and state of the given started sessions; a session left out has ended. `identities` holds held processes' new IDs, which replace
    * their sessions'. `unobserved` names sessions the read found but could not tell the state of; they stay as they are. A failed read changes nothing.
+   * `current` is `ProviderKind.observe`'s.
    */
-  observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; identities?: IdentityChange[]; gone?: true; idle?: string[]; idleSince?: Record<string, number>; unobserved?: string[] } | { error: string }>;
+  observe(sessions: Session[], current?: (session: Session) => boolean): Promise<{ sessions: ObservedSession[]; identities?: IdentityChange[]; gone?: true; idle?: string[]; idleSince?: Record<string, number>; unobserved?: string[] } | { error: string }>;
   /** Fast readings of the given started sessions by native session ID, read without starting a process. */
   markers(sessions: Session[]): Map<string, MarkerReading>;
   /**
@@ -78,8 +79,8 @@ export interface SessionRunner {
   /** The Code Mode runner only: the members of a process tree that still run, matched by pid and creation time (PRD R95). */
   leftovers?(tree: Array<{ pid: number; created: string }>): Promise<Array<{ pid: number; created: string }> | { error: string }>;
   stop(target: SessionTarget, reason: StopReason): Promise<StopFailure | null>;
-  /** Settles the sessions a server that stopped left `starting`, after a restart (PRD R43). */
-  reconcile(sessions: Session[]): Promise<Reconciled[]>;
+  /** Settles the sessions a server that stopped left `starting`, after a restart (PRD R43); `current` is `ProviderKind.reconcile`'s. */
+  reconcile(sessions: Session[], current?: (session: Session) => boolean): Promise<Reconciled[]>;
   /** Installs Switchboard's hooks for the provider, and has the provider trust them when it must; returns the error to show, or null. */
   installHooks(): Promise<string | null>;
 }
@@ -113,7 +114,11 @@ export interface RepeatedWarnings {
  * A provider's observation from its runners' reads, each over its own sessions, named as the server log names them. A failed read leaves its
  * sessions as they are and is warned of once until it succeeds again; a read that finds the terminal holder gone ends its live sessions.
  */
-export async function observeRunners(reads: ReadonlyArray<{ name: string; runner: Pick<SessionRunner, 'observe'>; sessions: Session[] }>, repeated: RepeatedWarnings): Promise<Observations> {
+export async function observeRunners(
+  reads: ReadonlyArray<{ name: string; runner: Pick<SessionRunner, 'observe'>; sessions: Session[] }>,
+  repeated: RepeatedWarnings,
+  current?: (session: Session) => boolean,
+): Promise<Observations> {
   const all: Observations = { sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] };
 
   for (const { name, runner, sessions } of reads) {
@@ -121,7 +126,7 @@ export async function observeRunners(reads: ReadonlyArray<{ name: string; runner
       continue;
     }
 
-    const read = await runner.observe(sessions);
+    const read = await (current === undefined ? runner.observe(sessions) : runner.observe(sessions, current));
 
     if ('error' in read) {
       repeated.warn(`roster-${name}`, `sessions: could not list running ${name} sessions: ${read.error.replace(/\.$/, '')}; trying again`);

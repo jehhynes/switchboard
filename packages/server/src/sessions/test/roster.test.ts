@@ -9,18 +9,18 @@ function session(id: string, patch: Partial<Session> = {}): Session {
 }
 
 /** The roster over stored sessions of one provider, `acme`, whose read `observe` answers, built from its declared ports alone. */
-function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => Promise<Observations>) {
+function roster(stored: Map<string, Session>, observe: (sessions: Session[], current?: (session: Session) => boolean) => Promise<Observations>, leftOut: (sessionId: string) => boolean = () => false) {
   const providers = registry<Pick<ProviderKind, 'observe' | 'stopTarget'>>();
   const sent: FlowEvent[] = [];
   let reads = 0;
 
-  providers.add('acme', { observe: (sessions) => (reads++, observe(sessions)), stopTarget: () => null });
+  providers.add('acme', { observe: (sessions, current) => (reads++, observe(sessions, current)), stopTarget: () => null });
 
   const read = new Roster({
     sessions: { session: (id) => stored.get(id) ?? null, startedSessions: () => [...stored.values()], activeSessions: () => [...stored.values()] },
     work: { workItem: () => null, ticket: () => null },
     providers,
-    starts: { retry: () => null, reconcile: async () => [] },
+    starts: { retry: () => null, reconcile: async () => [], leftOut },
     lanes: { resumeInFlight: () => false, pending: () => false },
     held: { read: async () => {}, idleRead: () => {} },
     sources: { findWorktrees: async () => {} },
@@ -38,6 +38,94 @@ function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => 
 const observed = (sessions: Session[]): Observations => ({ sessions: sessions.map((one) => ({ sessionId: one.id, state: 'idle' as const, detail: null })), lost: [], idle: [], idleSince: {}, identities: [], unobserved: [] });
 
 describe('the session roster (PRD R43, R70)', () => {
+  it('asks no provider about a session whose late start a Stop ran for, so no read revives or ends it before that start and Stop are done', async () => {
+    // s1 ended by the Stop while its start is still awaited; the provider would find its late turn running.
+    const stored = new Map([['s1', session('s1', { state: 'ended' })], ['s2', session('s2')]]);
+    const asked: string[][] = [];
+    const r = roster(stored, async (sessions) => (asked.push(sessions.map((one) => one.id)), { ...observed(sessions), sessions: sessions.map((one) => ({ sessionId: one.id, state: 'running' as const, detail: null })) }), (id) => id === 's1');
+
+    await r.read.read();
+    expect(asked).toEqual([['s2']]);
+    expect(r.sent).toEqual([{ type: 'roster', sessions: [{ sessionId: 's2', state: 'running', detail: null }], checked: ['s2'] }]);
+  });
+
+  it('leaves out a session a Stop ran for while its read waited behind an earlier one, so the read neither holds nor decides it', async () => {
+    const stored = new Map([['s1', session('s1')], ['s2', session('s2')]]);
+    const left = new Set<string>();
+    const asked: string[][] = [];
+    let answerFirst: () => void = () => {};
+    const running = (sessions: Session[]) => ({ ...observed(sessions), sessions: sessions.map((one) => ({ sessionId: one.id, state: 'running' as const, detail: null })) });
+    const r = roster(
+      stored,
+      async (sessions) => {
+        asked.push(sessions.map((one) => one.id));
+        if (asked.length === 1) await new Promise<void>((done) => (answerFirst = done));
+        return running(sessions);
+      },
+      (id) => left.has(id),
+    );
+
+    // An earlier read of s1 holds the provider; the roster read of s1 and s2 waits behind it, and a Stop then runs for s1's late start.
+    const first = r.read.observe('acme', [stored.get('s1')!]);
+    const read = r.read.read();
+
+    await Promise.resolve();
+    left.add('s1');
+    answerFirst();
+    await first;
+    await read;
+
+    expect(asked).toEqual([['s1'], ['s2']]);
+    expect(r.sent).toEqual([{ type: 'roster', sessions: [{ sessionId: 's2', state: 'running', detail: null }], checked: ['s2'] }]);
+  });
+
+  it('leaves out a session that ended, went or took another launch while its read waited, so the read never holds what a Stop ended', async () => {
+    const stored = new Map([['s1', session('s1', { state: 'starting' })], ['s2', session('s2')], ['s3', session('s3')], ['s4', session('s4')], ['s5', session('s5', { state: 'ended' })]]);
+    const asked: string[][] = [];
+    let answerFirst: () => void = () => {};
+    const r = roster(stored, async (sessions) => {
+      asked.push(sessions.map((one) => one.id));
+      if (asked.length === 1) await new Promise<void>((done) => (answerFirst = done));
+      return observed(sessions);
+    });
+
+    // An earlier read holds the provider; the roster read waits behind it while a Stop and its cleanup end s1, Delete removes s2 and s3 is
+    // resumed under another launch. s5 was ended already and is still read, as one a stopped server may have resumed (PRD R95).
+    const first = r.read.observe('acme', [stored.get('s4')!]);
+    const read = r.read.read();
+
+    await Promise.resolve();
+    stored.set('s1', session('s1', { state: 'ended' }));
+    stored.delete('s2');
+    stored.set('s3', session('s3', { launchId: 'launch-2' }));
+    answerFirst();
+    await first;
+    await read;
+
+    expect(asked).toEqual([['s4'], ['s4', 's5']]);
+    expect(r.sent).toEqual([{ type: 'roster', sessions: [{ sessionId: 's4', state: 'idle', detail: null }, { sessionId: 's5', state: 'idle', detail: null }], checked: ['s4', 's5'] }]);
+  });
+
+  it('gives a provider that reads its sessions one by one a check that a session a Stop ended or ran for since the read began fails', async () => {
+    const stored = new Map([['s1', session('s1')], ['s2', session('s2')], ['s3', session('s3', { state: 'starting' })]]);
+    const left = new Set<string>();
+    const checks: boolean[] = [];
+    const r = roster(
+      stored,
+      async (sessions, current) => {
+        // While the provider reads s1, a Stop ends s2 and another runs for s3's late start.
+        stored.set('s2', session('s2', { state: 'ended' }));
+        left.add('s3');
+        checks.push(...sessions.map((one) => current!(one)));
+        return observed(sessions.slice(0, 1));
+      },
+      (id) => left.has(id),
+    );
+
+    await r.read.read();
+    expect(checks).toEqual([true, false, false]);
+  });
+
   it('leaves out a session a question was reported for while its provider read it, and reads again', async () => {
     const stored = new Map([['s1', session('s1')], ['s2', session('s2')]]);
     let first = true;

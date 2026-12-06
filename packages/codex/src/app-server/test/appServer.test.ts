@@ -199,6 +199,20 @@ describe('Codex app-server runner', () => {
     expect(p.sent.filter((m) => m['method'] === 'turn/interrupt' || m['method'] === 'thread/unsubscribe').map((m) => m['method'])).toEqual(['turn/interrupt', 'thread/unsubscribe']);
   });
 
+  it('asks whether each starting session is still one to settle as it reaches it, and neither joins nor answers for one a stop ran for meanwhile', async () => {
+    const stopped = new Set<string>();
+    const p = setup((method, params) => {
+      // A stop runs for s2's start while the reconcile joins s1's thread.
+      if (params['threadId'] === 'thread-1') stopped.add('s2');
+      return method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'sb-start-s1' }] }] } : { thread: { status: { type: 'idle' } } };
+    });
+    const a = { ...p.session, nativeSessionId: 'thread-1' };
+    const b = { ...a, id: 's2', nativeSessionId: 'thread-2' };
+
+    expect(await p.runner.reconcile([a, b], (session) => !stopped.has(session.id))).toEqual([{ sessionId: 's1', started: { shortId: 'thread-1', nativeSessionId: 'thread-1' } }]);
+    expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-2')).toBe(false);
+  });
+
   it('reconciles a confirmed start, refuses to resend an unconfirmed first prompt, and waits on unavailable history', async () => {
     const p = setup(method => method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'sb-start-s1' }] }] } : { thread: { status: { type: 'idle' } } });
     expect(await p.runner.reconcile([p.session])).toEqual([{ sessionId: 's1', failed: 'The server stopped before Codex returned its thread ID.' }]);
@@ -285,6 +299,22 @@ describe('Codex app-server runner', () => {
     });
     expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-3' && m['method'] === 'thread/read')).toBe(true);
     expect(p.sent.some(m => m['method'] === 'thread/resume')).toBe(false);
+  });
+
+  it('asks whether each session is still one to read as it reaches it, and neither joins nor reads one a stop ended while it read an earlier one', async () => {
+    let stopB = () => {};
+    const p = setup((_method, params) => {
+      // The stop ends s2 while the read joins s1's thread.
+      if (params['threadId'] === 'thread-1') stopB();
+      return { thread: { status: { type: 'active' } } };
+    });
+    const a = { ...p.session, nativeSessionId: 'thread-1', state: 'running' as const };
+    const b = { ...a, id: 's2', nativeSessionId: 'thread-2', state: 'starting' as const };
+    const ended = new Set<string>();
+    stopB = () => void ended.add('s2');
+
+    expect(await p.runner.observe([a, b], (session) => !ended.has(session.id))).toEqual({ sessions: [{ sessionId: 's1', state: 'running', detail: null }], unobserved: ['s2'] });
+    expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-2')).toBe(false);
   });
 
   it('names a session with a release pending unobserved without reading its thread, so the roster read leaves it to the release', async () => {

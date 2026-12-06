@@ -380,7 +380,7 @@ export class AppServerRunner implements SessionRunner {
     await this.deps.appServer.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments] }, check);
   }
 
-  async observe(sessions: Session[]): Promise<Awaited<ReturnType<SessionRunner['observe']>>> {
+  async observe(sessions: Session[], current?: (session: Session) => boolean): Promise<Awaited<ReturnType<SessionRunner['observe']>>> {
     try {
       const observed = [];
       const unobserved: string[] = [];
@@ -388,6 +388,8 @@ export class AppServerRunner implements SessionRunner {
         if (session.nativeSessionId === null) continue;
         // A pending release decides whether the session ends; it can still be cancelled by a new turn.
         if (session.releasing) { unobserved.push(session.id); continue; }
+        // Asked as the read reaches the session, since joining the thread would hold a turn a stop ended while the read went through earlier ones.
+        if (current?.(session) === false) { unobserved.push(session.id); continue; }
         if (session.state === 'ended' && this.deps.canRevive?.(session) !== true) continue;
         try {
         const thread = session.state === 'ended' || session.released
@@ -461,9 +463,11 @@ export class AppServerRunner implements SessionRunner {
     } catch (error) { return { error: `Codex ${reason} failed: ${String(error)}` }; }
   }
 
-  async reconcile(sessions: Session[]): Promise<Reconciled[]> {
+  async reconcile(sessions: Session[], current?: (session: Session) => boolean): Promise<Reconciled[]> {
     const results: Reconciled[] = [];
     for (const session of sessions) {
+      // Asked as it reaches the session, as `observe` does; a session that is not current gets no answer and stays as it is.
+      if (current?.(session) === false) continue;
       if (session.nativeSessionId === null) { results.push({ sessionId: session.id, failed: 'The server stopped before Codex returned its thread ID.' }); continue; }
       try {
         await this.follow(session);

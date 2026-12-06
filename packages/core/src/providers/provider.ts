@@ -230,8 +230,10 @@ export interface ProviderKind extends ProviderDeclaration {
   /**
    * Reads the given started sessions of its own, from the server's roster timer and for a session whose usage limit's next attempt is due; a
    * failed read leaves its sessions as they are (PRD R93, R94, R95). A turn end carries the limit it ended at (architecture.md § Rate limits).
+   * A read that joins a session, as Codex's, first asks `current` whether the session is still one to read, since a stop can end it meanwhile;
+   * one that is not stays as it is.
    */
-  observe(sessions: Session[]): Promise<Observations>;
+  observe(sessions: Session[], current?: (session: Session) => boolean): Promise<Observations>;
   /** Stops the timers and watches it started and closes its connections, once no operation of the server uses them; never ends a session. */
   close(): void;
   /** Whether the server finds its CLI. */
@@ -253,9 +255,10 @@ export interface ProviderKind extends ProviderDeclaration {
   /**
    * Settles its sessions a server that stopped left in flight, without sending a prompt again (PRD R43): a `starting` one, and an ended one a read
    * found running again under its stored launch, which it holds again before it first awaits, since the roster read that found it does not wait
-   * (PRD R95). It answers for the starting ones only.
+   * (PRD R95). It answers for the starting ones only. One that joins each session in turn, as Codex's, first asks `current` as `observe` does, and
+   * leaves out a session that is not.
    */
-  reconcile(sessions: Session[]): Promise<Reconciled[]>;
+  reconcile(sessions: Session[], current?: (session: Session) => boolean): Promise<Reconciled[]>;
   /** Installs Switchboard's hooks for it, and has its CLI trust them where it must; the error to show, or null. */
   installHooks(): Promise<string | null>;
   /** Why an interactive session cannot start in it now, such as while Install hooks is off; null when it can. */

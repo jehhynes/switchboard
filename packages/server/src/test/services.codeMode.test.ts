@@ -875,6 +875,76 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     services.stop();
   });
 
+  it.each(['the Stop within its deadline', 'the Stop past its deadline', 'a roster read that finds the spawn first', 'a roster read after the start answered, before the Stop answers'] as const)('ends what a start past its deadline spawned under a launch a Stop ran for, which found no process, with %s', async (variant) => {
+    const spawn = deferred();
+    const answer = deferred();
+    const stopping = deferred();
+    const codeMode = fakeRunner();
+    const start = codeMode.start;
+    const stop = codeMode.stop;
+    const { services, activity, store, logs } = setup(config(), () => T0, { codeMode }, undefined, {}, { deadlines: { start: 5, ...(variant === 'the Stop past its deadline' ? { stop: 5 } : {}) } });
+    // The processes in the holder by launch: a kill ends only the launch it names, and a reconcile finds a live one.
+    const live = new Set<string>();
+
+    codeMode.start = async (action) => {
+      await spawn.promise;
+      live.add(action.launchId!);
+      await answer.promise;
+      return { ...(await start(action)), launchId: action.launchId! };
+    };
+    codeMode.reconcile = async (sessions) =>
+      sessions.map((one) => (live.has(one.launchId ?? '') ? { sessionId: one.id, started: { shortId: `${one.id}-short`, nativeSessionId: `${one.id}-native`, launchId: one.launchId! } } : { sessionId: one.id, failed: 'The terminal holder does not hold the session.' }));
+    services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+    await activity.settled();
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'starting' });
+
+    const launch = store.sessions.session('s1')!.launchId!;
+    // The Stop's holder kill finds no process yet, and answers late.
+    const kills: boolean[] = [];
+
+    codeMode.stop = async (target, reason) => {
+      kills.push(live.delete(target.launchId ?? ''));
+
+      if (kills.length === 1) {
+        await stopping.promise;
+      }
+
+      return stop(target, reason);
+    };
+    expect(services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
+    await vi.waitFor(() => expect(kills).toEqual([false]));
+
+    if (variant === 'the Stop past its deadline') {
+      await vi.waitFor(() => expect(store.work.workItem(1)!.error).toMatch(/^Stop failed: /));
+    }
+
+    // The spawn appears while the Stop has not answered.
+    spawn.resolve();
+    await vi.waitFor(() => expect(live).toEqual(new Set([launch])));
+
+    if (variant === 'a roster read that finds the spawn first') {
+      await services.roster.read();
+    }
+
+    // The start answers: what it spawned is killed at once, while the Stop's own answer is still held.
+    answer.resolve();
+    await vi.waitFor(() => expect(kills).toEqual([false, true]));
+    expect(live.size).toBe(0);
+
+    if (variant === 'a roster read after the start answered, before the Stop answers') {
+      await services.roster.read();
+    }
+
+    stopping.resolve();
+    await activity.settled();
+
+    // The Stop's success settles the work item as stopped.
+    await vi.waitFor(() => expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' }));
+    expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
+    expect(logs).toContain('session s1 finished starting after a stop reached it; ended it');
+    services.stop();
+  });
+
   it('stops a session Stop asked for during its start by the IDs the start gave it, once the start finishes', async () => {
     const started = deferred();
     const codeMode = fakeRunner();
