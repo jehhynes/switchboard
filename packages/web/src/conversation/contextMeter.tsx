@@ -158,11 +158,7 @@ function DetailsRows({ details, now }: { details: ContextDetails; now: number })
         </div>
       )}
       {windows}
-      {windows.length > 0 || limit !== null ? null : details.windows === null ? (
-        <div class="context-line">Claude reports plan usage only at a limit; this session is not at one.</div>
-      ) : (
-        <div class="context-line">Codex sends its plan usage during a turn; none has come since Switchboard started.</div>
-      )}
+      {windows.length > 0 || limit !== null ? null : <div class="context-line">{details.usageNote}</div>}
     </div>
   );
 }

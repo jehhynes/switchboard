@@ -183,6 +183,7 @@ const details: Schema<ContextDetails> = viewOf<ContextDetails>({
   parts: nullOr(objectOf<ContextParts>({ cacheRead: numberSchema, cacheWrite: nullOr(numberSchema), input: numberSchema, output: numberSchema, reasoning: nullOr(numberSchema) })),
   compacted: nullOr(objectOf<NonNullable<ContextDetails['compacted']>>({ at: numberSchema, trigger: nullOr(oneOf('auto', 'manual')) })),
   windows: nullOr(arrayOf(objectOf<UsageWindow>({ minutes: nullOr(numberSchema), limit: nullOr(stringSchema), usedPercent: numberSchema, resetsAt: nullOr(numberSchema) }))),
+  usageNote: stringSchema,
   limit: nullOr(objectOf<NonNullable<ContextDetails['limit']>>({ kind: oneOf('usage', 'throttle'), resetsAt: nullOr(numberSchema) })),
 });
 

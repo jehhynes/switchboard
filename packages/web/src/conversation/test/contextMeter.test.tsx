@@ -104,6 +104,7 @@ describe('ContextMeter', () => {
         { minutes: 300, limit: null, usedPercent: 79, resetsAt: new Date(2026, 10, 26, 21, 50).getTime() },
         { minutes: 10_080, limit: 'Fable', usedPercent: 0.4, resetsAt: new Date(2026, 10, 28, 3, 0).getTime() },
       ],
+      usageNote: 'Claude: none until a limit.',
       limit: null,
     };
 
@@ -141,8 +142,8 @@ describe('ContextMeter', () => {
       expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: { ...claude, windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: null }] } }, now)).slice(-2)).toEqual(['Usage limit', '5-hour: 79%']);
     });
 
-    it("leaves out each row without data, says a Codex thread's usage has not come yet, and shows the limit the session is stopped at", () => {
-      const codex: ContextDetails = { provider: 'codex', model: null, effort: null, parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, compacted: null, windows: [], limit: null };
+    it("leaves out each row without data, says the provider's note while no usage shows, and shows the limit the session is stopped at", () => {
+      const codex: ContextDetails = { provider: 'codex', model: null, effort: null, parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, compacted: null, windows: [], usageNote: 'Codex: none yet.', limit: null };
 
       expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: codex }, now)).slice(1)).toEqual([
         'Last request',
@@ -151,17 +152,16 @@ describe('ContextMeter', () => {
         'Output: 2k',
         'Reasoning, in output: 500',
         'Usage limit',
-        'Codex sends its plan usage during a turn; none has come since Switchboard started.',
+        'Codex: none yet.',
       ]);
       const stopped = { ...codex, parts: null, limit: { kind: 'usage' as const, resetsAt: new Date(2026, 10, 26, 16, 20).getTime() } };
 
       expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: stopped }, now)).slice(1)).toEqual(['Usage limit', 'Usage limit reached · resets 4:20 PM']);
       expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: { ...stopped, limit: { kind: 'throttle', resetsAt: null } } }, now)).at(-1)).toBe('Rate limited · reset time unknown');
-      expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: { ...claude, windows: null, compacted: { at: now, trigger: null } } }, now)).slice(-3)).toEqual([
-        'Last compacted: just now',
-        'Usage limit',
-        'Claude reports plan usage only at a limit; this session is not at one.',
-      ]);
+      // The note is the provider's, whether it reads no usage (null) or has none to report (empty).
+      for (const windows of [null, []]) {
+        expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: { ...claude, windows, compacted: { at: now, trigger: null } } }, now)).slice(-3)).toEqual(['Last compacted: just now', 'Usage limit', 'Claude: none until a limit.']);
+      }
     });
 
     it('names a window by its length, and says a time and an age briefly', () => {

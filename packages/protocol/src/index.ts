@@ -40,7 +40,8 @@ export interface UsageWindow {
 /**
  * The context meter's details, which the page asks for on demand (`context-details`, architecture.md § Context meter): the model and effort,
  * the latest request's tokens by kind, the last compaction the server knows of, the plan usage windows, and the limit the session is stopped at.
- * `windows` is null when Switchboard does not read plan usage and empty when no usage windows have been reported.
+ * `windows` is null when Switchboard does not read plan usage and empty when no usage windows have been reported; `usageNote` is what the
+ * details say under Usage limit while neither a window nor the limit shows, in the provider's terms.
  */
 export interface ContextDetails {
   provider: string;
@@ -49,6 +50,7 @@ export interface ContextDetails {
   parts: ContextParts | null;
   compacted: { at: number; trigger: 'auto' | 'manual' | null } | null;
   windows: UsageWindow[] | null;
+  usageNote: string;
   limit: { kind: 'usage' | 'throttle'; resetsAt: number | null } | null;
 }
 

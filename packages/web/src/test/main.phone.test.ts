@@ -709,7 +709,7 @@ it('shows the context meter as one ring in the composer, its numbers in the tool
     await vi.waitFor(() => expect(menu()!.querySelector('.context-error')?.textContent).toBe('Claude Code did not answer the usage request; this version may not offer it.'));
     expect(posts.filter((post) => post.url.endsWith('/context-details')).map((post) => post.body)).toMatchObject([{ pageKey: 'pk', scopeGen: 3, sessionId: 's' }]);
 
-    answer = { status: 200, body: { details: { provider: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, compacted: null, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], limit: null } } };
+    answer = { status: 200, body: { details: { provider: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, compacted: null, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: 'none', limit: null } } };
     slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
     await flush();
     release();

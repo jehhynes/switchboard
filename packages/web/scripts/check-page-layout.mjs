@@ -290,7 +290,7 @@ const today = new Date();
 const resetToday = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59).getTime();
 const resetThisYear = new Date(today.getFullYear(), 8, today.getMonth() === 8 && today.getDate() === 30 ? 29 : 30, 3, 32).getTime();
 const resetNextYear = new Date(today.getFullYear() + 1, 8, 30, 3, 32).getTime();
-const contextDetails = { provider: 'claude', model: 'claude-opus-5-5', effort: 'medium', parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null }, compacted: { at: Date.now() - 7_200_000, trigger: 'auto' }, windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: resetToday }, { minutes: 10_080, limit: null, usedPercent: 63, resetsAt: resetThisYear }, { minutes: 10_080, limit: 'Fable', usedPercent: 4, resetsAt: resetNextYear }], limit: null };
+const contextDetails = { provider: 'claude', model: 'claude-opus-5-5', effort: 'medium', parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null }, compacted: { at: Date.now() - 7_200_000, trigger: 'auto' }, windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: resetToday }, { minutes: 10_080, limit: null, usedPercent: 63, resetsAt: resetThisYear }, { minutes: 10_080, limit: 'Fable', usedPercent: 4, resetsAt: resetNextYear }], usageNote: 'Claude reports plan usage only at a limit; this session is not at one.', limit: null };
 const items = [];
 for (let i = 0; view !== 'empty' && open && !loading && i < 30; i++) {
   items.push({ type: 'message', id: 'm' + i, sessionId: 's', workItemId: 1, at: now - 100000 + i * 2000, ord: i * 2, provisional: false, withdrawn: false, origin: 'typed', text: 'Message ' + i, delivery: 'sent', error: null });

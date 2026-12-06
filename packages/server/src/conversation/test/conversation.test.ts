@@ -507,6 +507,7 @@ describe('ConversationService', () => {
             parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null },
             compacted: { at: Date.parse('2026-11-26T20:00:00.000Z'), trigger: 'auto' },
             windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: 1_800_000_000_000 }],
+            usageNote: expect.any(String) as string,
             limit: null,
           },
         },

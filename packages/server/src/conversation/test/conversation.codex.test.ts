@@ -300,7 +300,7 @@ describe('Codex context details (architecture.md § Context meter)',()=>{
     const body={pageKey:p.key,scopeGen:p.body.scopeGen,opId:'o1',sessionId:'s1'};
     // Nothing read yet: the start's model, no tokens, no compaction and no windows.
     p.start({model:'gpt-a',effort:'medium',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
-    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{provider:'codex',model:'gpt-a',effort:'medium',parts:null,compacted:null,windows:[],limit:null}}});
+    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{provider:'codex',model:'gpt-a',effort:'medium',parts:null,compacted:null,windows:[],usageNote:expect.any(String) as string,limit:null}}});
 
     p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-1',turnId:'t1',tokenUsage:{total:{},last:{inputTokens:60_000,cachedInputTokens:50_000,outputTokens:2_000,reasoningOutputTokens:500,totalTokens:62_000},modelContextWindow:258_400}}});
     p.emit({method:'thread/settings/updated',params:{threadId:'thread-1',threadSettings:{model:'gpt-b',effort:'high',approvalPolicy:'never',approvalsReviewer:'user',sandboxPolicy:{type:'dangerFullAccess'},collaborationMode:{mode:'default'}}}});
@@ -313,6 +313,7 @@ describe('Codex context details (architecture.md § Context meter)',()=>{
       parts:{cacheRead:50_000,cacheWrite:null,input:10_000,output:2_000,reasoning:500},
       compacted:{at:5_000,trigger:null},
       windows:[{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}],
+      usageNote:expect.any(String) as string,
       limit:{kind:'throttle',resetsAt:null},
     }}});
     expect(await contextDetailsVia(p.service, {...body,pageKey:p.other})).toMatchObject({status:403});

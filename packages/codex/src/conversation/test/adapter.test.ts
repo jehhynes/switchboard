@@ -181,7 +181,7 @@ describe("Codex's conversation adapter (architecture.md § Codex runner)", () =>
     c.emit(settings('gpt-a'));
 
     expect(c.adapter.context(thread())).toEqual({ used: 62_000, window: 258_400, compactAt: null, model: null });
-    expect(c.adapter.details(thread())).toEqual({ provider: 'codex', model: 'gpt-a', effort: 'high', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, compacted: { at: 5_000, trigger: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }] });
+    expect(c.adapter.details(thread())).toEqual({ provider: 'codex', model: 'gpt-a', effort: 'high', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, compacted: { at: 5_000, trigger: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: expect.any(String) as string });
     expect(c.written).toEqual([
       's1 note The session\'s Codex settings changed outside Switchboard: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
       's1 note The session\'s Codex settings are back to those Switchboard started it with.',

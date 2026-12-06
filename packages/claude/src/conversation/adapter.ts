@@ -17,6 +17,8 @@ import { isHeld } from '../sessions/record.js';
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
 const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
+/** What the context meter's details say under Usage limit while Claude reports no window and the session is at no limit. */
+const CLAUDE_USAGE_NOTE = 'Claude reports plan usage only at a limit; this session is not at one.';
 /** How often, and how many times, a turn end waits for Claude Code to write the turn's last lines. */
 const TURN_END_POLL_MS = 50;
 const TURN_END_TRIES = 40;
@@ -160,7 +162,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       throw new Error(usage.error);
     }
 
-    return { provider: 'claude', ...transcriptDetails(this.#transcript(session)), windows: usage.windows };
+    return { provider: 'claude', ...transcriptDetails(this.#transcript(session)), windows: usage.windows, usageNote: CLAUDE_USAGE_NOTE };
   }
   async poll(sessions: Session[]): Promise<void> {
     const live = sessions.filter(session => this.supports(session) && session.nativeSessionId !== null && session.state !== 'starting');

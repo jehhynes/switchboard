@@ -77,6 +77,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       parts: this.#parts.get(session.id) ?? null,
       compacted: compacted === undefined ? null : { at: compacted, trigger: null },
       windows: this.deps.runner.usageWindows(),
+      usageNote: 'Codex sends its plan usage during a turn; none has come since Switchboard started.',
     };
   }
   requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.generation === this.deps.appServer.generation).map(r => r.view); }
