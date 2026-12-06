@@ -141,16 +141,15 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.services.stop();
     });
 
-    it('refuses a session the holder no longer lists until a roster read ends it, and one still listed by the roster', async () => {
+    it('refuses a session the holder no longer lists and reads the roster at once, which ends it, and refuses one still listed by the roster', async () => {
       const codeMode = resumer({ observe: async () => ({ sessions: [] }) });
       const context = await holding(codeMode);
 
       context.entries.splice(0, 1);
-      // Roster reads leave a session out while its resume runs in the lane, so the resume leaves the session to the next read.
-      expect(await resumeOf(context, 's1')).toEqual('Session s1-short is still ending; try again.');
+      // Roster reads leave a session out while its resume runs in the lane, so the refused resume reads the roster once it has left the lane.
+      expect(await resumeOf(context, 's1')).toEqual('Session s1-short is still ending; try again in a moment.');
       expect(codeMode.resumes).toEqual([]);
-      await context.services.roster.read();
-      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
+      await vi.waitFor(() => expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended' }));
       expect(await resumeOf(context, 's1')).toBeNull();
       expect(codeMode.resumes.map((resume) => resume.id)).toEqual(['s1']);
 
@@ -158,8 +157,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const other = await holding(still);
 
       other.entries.splice(0, 1);
-      expect(await resumeOf(other, 's1')).toEqual('Session s1-short is still ending; try again.');
+      expect(await resumeOf(other, 's1')).toEqual('Session s1-short is still ending; try again in a moment.');
       expect(still.resumes).toEqual([]);
+      // Joins the read the refusal started and repeats it; the roster still lists the session live, so neither ends it.
+      await other.services.roster.read();
+      expect(other.store.sessions.session('s1')).toMatchObject({ state: 'running' });
       context.services.stop();
       other.services.stop();
     });

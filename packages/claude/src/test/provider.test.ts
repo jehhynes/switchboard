@@ -135,6 +135,7 @@ describe("a Claude session's operations (PRD R95)", () => {
       runner: { leftovers: unused, resumeHeld: unused, newLaunchId: unused, stop: unused },
       hooks: () => true,
       guard: () => {},
+      readRoster: unused,
       send: (event) => void sent.push(event),
       run: (work) => work(),
       log: () => {},

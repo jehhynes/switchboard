@@ -20,6 +20,8 @@ export interface HeldResumePorts {
   hooks(): boolean;
   /** Records the leftover pids a resume was refused for, or clears them with null (PRD R95). */
   guard(sessionId: string, pids: number[] | null): void;
+  /** Reads every session's state again, which ends a session the holder no longer runs. */
+  readRoster(): Promise<void>;
   /** Tells the flow the session's resume starts, or that it is held again under a launch. */
   send(event: Extract<FlowEvent, { type: 'resuming' | 'resumed' }>): void;
   /** Runs a resume as an operation the server's restart waits for. */
@@ -29,6 +31,11 @@ export interface HeldResumePorts {
 
 /** A resume that found the session no longer ended under the launch it decided on, so it decides again. */
 const AGAIN = Symbol('again');
+
+/** A resume that found the session still starting or ending while the holder no longer runs it, which a roster read settles. */
+interface Unsettled {
+  unsettled: 'starting' | 'ending';
+}
 
 /** What a resume's deadline needs to know of its spawn: the launch it spawns under, once stored, and whether the deadline passed. */
 interface Spawning {
@@ -59,8 +66,8 @@ export class HeldResume {
     const name = first.shortId ?? sessionId;
     const spawning: Spawning = { launchId: null, late: false };
 
-    return this.ports.run(() =>
-      this.ports.lanes.resume(sessionId, (operation) => this.#resume(sessionId, name, operation, spawning), (deadlineMs) => {
+    return this.ports.run(async () => {
+      const answer = await this.ports.lanes.resume<string | null | Unsettled>(sessionId, (operation) => this.#resume(sessionId, name, operation, spawning), (deadlineMs) => {
         const why = `The resume did not finish within ${deadlineMs / 1000} seconds`;
 
         // Its checks, while they still run, start no spawn once this has answered.
@@ -74,15 +81,25 @@ export class HeldResume {
         this.ports.send({ type: 'resumed', sessionId, launchId: spawning.launchId });
 
         return `${why}; it may still start. Try again in a moment.`;
-      }, () => `Session ${name} was stopped while it resumed.`),
-    );
+      }, () => `Session ${name} was stopped while it resumed.`);
+
+      if (answer === null || typeof answer === 'string') {
+        return answer;
+      }
+
+      // Roster reads leave the session out while its resume runs, so one starts now that the resume has left the lane, and a resend goes ahead
+      // once it ends the session. Not awaited, since a read asked for during a pass repeats the pass before the shared promise resolves.
+      this.ports.readRoster().catch((error: unknown) => this.ports.log(`session ${sessionId}: reading the roster after its resume was refused failed: ${(error as Error).message}`, 'warn'));
+
+      return `Session ${name} is still ${answer.unsettled}; try again in a moment.`;
+    });
   }
 
   /**
    * Decides and spawns in the lane. Once a Stop takes the lane, or the deadline passes, the lane has answered for the resume, so it does nothing
    * more before its spawn and its answer is not read.
    */
-  async #resume(sessionId: string, name: string, operation: SessionOperation, spawning: Spawning): Promise<string | null> {
+  async #resume(sessionId: string, name: string, operation: SessionOperation, spawning: Spawning): Promise<string | null | Unsettled> {
     const changed = `Session ${name} changed while it resumed; try again.`;
     // The deadline leaves the lane to the next operation, but `current()` stays true until one starts.
     const answered = () => !operation.current() || spawning.late;
@@ -122,9 +139,9 @@ export class HeldResume {
         return `No session ${sessionId}.`;
       }
 
-      // Roster reads leave a session out while its resume runs, so one the holder no longer runs ends at the first read after this refusal.
+      // Roster reads leave a session out while its resume runs, so `resume` reads the roster once the lane has answered.
       if (session.state !== 'ended') {
-        return `Session ${name} is still ${session.state === 'starting' ? 'starting' : 'ending'}; try again.`;
+        return { unsettled: session.state === 'starting' ? 'starting' : 'ending' };
       }
 
       if (!this.ports.hooks()) {

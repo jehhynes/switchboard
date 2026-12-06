@@ -82,6 +82,7 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
         sessions.set(event.sessionId, { ...sessions.get(event.sessionId)!, state: 'idle', released: false, launchId: event.launchId });
       }
     },
+    readRoster: async () => {},
     run: (work) => work(),
     log: (line) => logs.push(line),
     ...patch,
@@ -168,11 +169,33 @@ describe('HeldResume resume (PRD R95)', () => {
     expect(await new HeldResume(ports(session(), { launch: () => null }).ports).resume('s1')).toEqual('No work item holds session native-1.');
   });
 
-  it('refuses a session still running that the holder no longer lists', async () => {
-    const h = ports(session({ state: 'running' }));
+  it('refuses a session still running that the holder no longer lists, and reads the roster once the resume has left its lane', async () => {
+    // The roster read ends the session, as the roster does for a session the holder no longer runs; it skips a session whose resume runs.
+    const readRoster = vi.fn(async () => {
+      if (!h.resuming.has('s1')) h.sessions.set('s1', session({ state: 'ended' }));
+    });
+    const h = ports(session({ state: 'running' }), { readRoster });
 
-    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still ending; try again.');
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still ending; try again in a moment.');
     expect(h.runner.resumeHeld).not.toHaveBeenCalled();
+    expect(readRoster).toHaveBeenCalledTimes(1);
+    expect(await new HeldResume(h.ports).resume('s1')).toBeNull();
+    expect(h.runner.resumeHeld).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a session the holder no longer lists even when the roster read after it fails', async () => {
+    const h = ports(session({ state: 'starting' }), { readRoster: async () => Promise.reject(new Error('no roster')) });
+
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still starting; try again in a moment.');
+    await vi.waitFor(() => expect(h.logs).toContain('session s1: reading the roster after its resume was refused failed: no roster'));
+  });
+
+  it('answers a refused resume without waiting for the roster read it starts', async () => {
+    const readRoster = vi.fn(() => new Promise<void>(() => {}));
+    const h = ports(session({ state: 'running' }), { readRoster });
+
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still ending; try again in a moment.');
+    expect(readRoster).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a resume while processes of the last run still run, and records their pids', async () => {
