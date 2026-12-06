@@ -1,7 +1,35 @@
+import qrcode from 'qrcode-generator';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../fields.js';
 import { type Answer, CHECK_DELAY_MS, settings } from '../settings.js';
 import { config, issue } from './settingsConfig.js';
+
+/** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centred in any quiet zone. */
+const encodes = (svg: SVGElement, text: string): boolean => {
+  const size = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+  const dark = new Set([...svg.querySelector('path')!.getAttribute('d')!.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(([, x, y]) => `${x},${y}`));
+
+  return (['L', 'M', 'Q', 'H'] as const).some((level) => {
+    const qr = qrcode(0, level);
+
+    qr.addData(text);
+    qr.make();
+
+    const count = qr.getModuleCount();
+    const quiet = (size - count) / 2;
+    const expected = new Set<string>();
+
+    for (let row = 0; row < count; row++) {
+      for (let col = 0; col < count; col++) {
+        if (qr.isDark(row, col)) {
+          expected.add(`${col + quiet},${row + quiet}`);
+        }
+      }
+    }
+
+    return quiet >= 0 && expected.size === dark.size && [...expected].every((one) => dark.has(one));
+  });
+};
 
 describe('Settings on the web page (architecture.md § Web page)', () => {
   let host: HTMLElement;
@@ -277,11 +305,14 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(host.querySelector('.settings-devices .settings-error')?.textContent).toBe('Pairing a device needs remote access.');
     expect(host.querySelector('.settings-devices .pair')).toBeNull();
 
-    answers['page-pair'] = { status: 200, body: { url: 'https://pc.tail.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
+    const url = 'https://pc.tail.ts.net/page?t=' + 'a'.repeat(64);
+
+    answers['page-pair'] = { status: 200, body: { url, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
     button('Pair a device…').click();
     await settle();
     expect(host.querySelector('.settings-devices .settings-error')).toBeNull();
-    expect(host.querySelector('.settings-devices .pair-qr')).not.toBeNull();
+    // The QR code holds the pairing link, sign-in token included.
+    expect(encodes(host.querySelector<SVGElement>('.settings-devices .pair-qr')!, url)).toBe(true);
     expect(host.querySelector('.settings-devices .pair-code')?.textContent).toBe('ABCD-EFGH');
     expect(host.querySelector('.settings-devices .pair-address .pair-url')?.textContent).toBe('https://pc.tail.ts.net/');
     expect(host.querySelector('.settings-devices .pair-address button')?.textContent).toBe('Copy');
