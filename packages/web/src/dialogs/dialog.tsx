@@ -7,30 +7,36 @@ import { firstSnoozeDay, formReady, hasMainText } from './dialogModel.js';
 import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
 
-/** Every row dialog's frame; its backdrop and X send `dialog-cancel`. */
-function Frame({ title, subtitle, children, buttons }: { title: string; subtitle?: string | undefined; children: ComponentChildren; buttons: ComponentChildren }) {
+/** What a row dialog's buttons do: Cancel, also its backdrop's, and its action. */
+export interface DialogActions {
+  cancel(): void;
+  go(): void;
+}
+
+/** Every row dialog's frame; its backdrop cancels it. */
+function Frame({ title, subtitle, children, buttons, cancel }: { title: string; subtitle?: string | undefined; children: ComponentChildren; buttons: ComponentChildren; cancel: () => void }) {
   return (
-    <ModalFrame title={title} subtitle={subtitle} titleId="dialog-title" dismiss="dialog-cancel" buttons={buttons}>
+    <ModalFrame title={title} subtitle={subtitle} titleId="dialog-title" dismiss={cancel} buttons={buttons}>
       {children}
     </ModalFrame>
   );
 }
 
 /** The dialog over the page, or nothing: a form with Cancel and its action. */
-export function renderDialog(dialog: FormDialog | null, acting: boolean): VNode | null {
+export function renderDialog(dialog: FormDialog | null, acting: boolean, actions: DialogActions): VNode | null {
   if (dialog === null) {
     return null;
   }
 
   const cancel = (
-    <button type="button" class="dialog-button secondary" data-action="dialog-cancel" data-dismiss>
+    <button type="button" class="dialog-button secondary" data-action="dialog-cancel" data-dismiss onClick={actions.cancel}>
       Cancel
     </button>
   );
   const go = (label: string, disabled: boolean, danger = false) => (
     <>
       {cancel}
-      <button type="button" class={`dialog-button primary${danger ? ' danger' : ''}`} data-action="dialog-go" disabled={disabled}>
+      <button type="button" class={`dialog-button primary${danger ? ' danger' : ''}`} data-action="dialog-go" disabled={disabled} onClick={actions.go}>
         {label}
       </button>
     </>
@@ -39,7 +45,7 @@ export function renderDialog(dialog: FormDialog | null, acting: boolean): VNode 
   const { form } = dialog;
 
   return (
-    <Frame title={form.question} subtitle={form.subtitle ?? undefined} buttons={go(form.action, acting || !formReady(dialog), form.danger)}>
+    <Frame title={form.question} subtitle={form.subtitle ?? undefined} cancel={actions.cancel} buttons={go(form.action, acting || !formReady(dialog), form.danger)}>
       {form.detail === null ? null : <p class="dialog-detail">{form.detail}</p>}
       {form.fields.map((field, index) => formField(dialog, field, index))}
       {hasMainText(form) ? <p class="dialog-note keys">Ctrl+Enter to {form.action.toLowerCase().replace(/…$/, '')}.</p> : null}

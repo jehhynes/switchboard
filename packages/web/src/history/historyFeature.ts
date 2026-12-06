@@ -65,6 +65,8 @@ export interface HistoryInputs {
   closeTab(id: string, focused: boolean): void;
   openLink(url: string, label: string): void;
   openFile(path: string): void;
+  /** Shows a session of a work item in the conversation, read-only when earlier. */
+  openSession(workItemId: number, sessionId: string): void;
   /** Opens the work item's folder in VS Code. */
   openFolder(): void;
 }
@@ -84,6 +86,10 @@ export interface History extends PageFeature {
   event(type: string, before: StateView | null): void;
   /** A `hello` showed the work item `shownItem`: History a row's menu chose for it before its `hello` opens now that its kept tabs are back. */
   hello(shownItem: number | null): void;
+  /** A row menu's History: the row's work item's History tab; the header's menu names the open work item, a row's in the list opens its row first. */
+  openForRow(row: string): void;
+  /** The header's History for a work item open without a row in the list. */
+  openHere(): void;
   /** Handles a press on a History control; true when it was one. */
   click(target: HTMLElement): boolean;
   /** The States dialog's keys: Escape closes it, and Left and Right step older and newer except in its picker. True when handled. */
@@ -362,35 +368,32 @@ export function historyFeature(inputs: HistoryInputs): History {
         queueMicrotask(() => inputs.scope()?.workItemId === asked && openTab());
       }
     },
+    openForRow: (row) =>
+      inputs.forRow(
+        row,
+        () => {
+          inputs.closeMenus();
+          const w = inputs.scope()?.workItemId;
+
+          // A row's menu runs this once its work item's scope comes; its `hello` then puts its kept tabs back, so History opens after that.
+          if (w != null && w !== inputs.opened.item()) {
+            onHello = w;
+            inputs.draw();
+          } else {
+            openTab();
+          }
+        },
+        true,
+      ),
+    openHere: () => {
+      inputs.closeMenus();
+      openTab();
+    },
     click: (target) => {
       const button = target.closest<HTMLElement>('[data-action]');
       const now = shown;
 
       switch (button?.dataset['action']) {
-        case 'row-history':
-          // The menu's work item's History tab: the header's menu names the open work item; a row's menu in the list opens its row first (forRow).
-          inputs.forRow(
-            button.dataset['row'] ?? '',
-            () => {
-              inputs.closeMenus();
-              const w = inputs.scope()?.workItemId;
-
-              // A row's menu runs this once its work item's scope comes; its `hello` then puts its kept tabs back, so History opens after that.
-              if (w != null && w !== inputs.opened.item()) {
-                onHello = w;
-                inputs.draw();
-              } else {
-                openTab();
-              }
-            },
-            true,
-          );
-          return true;
-        case 'open-history':
-          // The header's History for a work item open without a row in the list.
-          inputs.closeMenus();
-          openTab();
-          return true;
         case 'close-history':
           inputs.closeTab(kind.id, button.closest('.history-tab')?.contains(document.activeElement) === true);
           return true;
@@ -472,6 +475,9 @@ export function historyFeature(inputs: HistoryInputs): History {
           return true;
         case 'history-folder':
           inputs.openFolder();
+          return true;
+        case 'history-session':
+          inputs.openSession(Number(button.dataset['workItem']), button.dataset['session'] ?? '');
           return true;
         default:
           return false;

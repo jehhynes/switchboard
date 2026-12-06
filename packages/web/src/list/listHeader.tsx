@@ -39,10 +39,12 @@ export interface ListHeaderDeps {
   /** Whether the page is the one on this computer, which may pair devices, open Settings and restart the holder (architecture.md § Remote access); false on a paired device. */
   local?: boolean;
   /**
-   * Whether the list is pinned as a column rather than a drawer (architecture.md § Web page), for its pin button, whose click the page takes;
+   * Whether the list is pinned as a column rather than a drawer (architecture.md § Web page), for its pin button;
    * undefined where the pin would change nothing, which leaves the pin out.
    */
   pinned?(): boolean | undefined;
+  /** The pin button: pins the list as a column, or unpins it into the drawer. */
+  pin?(pinned: boolean): void;
   /** Shows why the header's action failed in the page's toast (toast.tsx), or hides a refusal shown there with null. */
   refused(text: string | null): void;
   /** The connection's dot beside the title (connectionView.tsx). */
@@ -1518,6 +1520,9 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
       case 'list-search-clear':
         setFilter('');
         host.querySelector<HTMLInputElement>('.search-box')?.focus();
+        break;
+      case 'list-pin':
+        deps.pin?.(view.pinned !== true);
         break;
       case 'list-range':
         view.menu = view.menu === 'range' ? null : 'range';

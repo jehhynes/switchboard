@@ -3,6 +3,7 @@ import { act } from 'preact/test-utils';
 import type { PageRow } from '@switchboard/protocol';
 import { renderList } from '../list.js';
 import { mount, unmount } from '../../shell/island.js';
+import { inertControls } from '../../test/html.js';
 
 const row = (id: number, band: string | null = 'Today'): PageRow => ({ workItemId: id, ticketId: id, title: `Item ${id}`, priority: null, time: null, ticket: `gh ${id}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band, history: null });
 
@@ -20,7 +21,7 @@ describe('Done windowing', () => {
   const scrollIntoView = vi.fn();
   const rows = Array.from({ length: 1000 }, (_, i) => row(i + 1));
   const draw = (shown = rows, selected: number | null = null, collapsed = new Set<string>(), bands = new Map<string, boolean>(), filtering = false, key = 'done'): void => {
-    act(() => mount(host, renderList([{ key, title: key, glyph: '', empty: null, rows: shown }], selected, collapsed, filtering, null, bands)));
+    act(() => mount(host, inertControls(renderList([{ key, title: key, glyph: '', empty: null, rows: shown }], selected, collapsed, filtering, null, bands))));
   };
   const scroll = (value: number): void => {
     top = value;

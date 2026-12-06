@@ -55,6 +55,7 @@ describe('the History feature (historyFeature.ts)', () => {
       openLink: noop,
       openFile: noop,
       openFolder: noop,
+      openSession: noop,
     };
     const feature = historyFeature(inputs);
 

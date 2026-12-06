@@ -56,7 +56,7 @@ export function artifactFileSpec(key: string, artifact: ArtifactView, doc: { htm
     markdown: kind === 'markdown' ? doc?.html : undefined,
     ...(read ? {} : { rawUrl: url }),
     note: kind !== 'code' ? null : doc === undefined ? 'Loading…' : doc.text == null ? 'This artifact could not be read.' : null,
-    open: artifact.type === 'markdown' ? { action: 'artifact-window' } : { href: url },
+    open: artifact.type === 'markdown' ? 'window' : { href: url },
     artifact: artifact.path,
   };
 }

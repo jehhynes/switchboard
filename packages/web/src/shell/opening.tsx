@@ -3,6 +3,7 @@
 import type { VNode } from 'preact';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
+import { HeaderActionsContext } from '../conversation/header.js';
 
 /** The work item being opened, and why it could not be, or null while it opens. */
 export interface Opening {
@@ -12,12 +13,18 @@ export interface Opening {
 }
 
 export function renderOpeningHead(opening: Opening, dot: DotView | null | undefined): VNode {
+  return <OpeningHead opening={opening} dot={dot} />;
+}
+
+function OpeningHead({ opening, dot }: { opening: Opening; dot: DotView | null | undefined }) {
+  const actions = HeaderActionsContext.use();
+
   return (
     <header class="header opening-head">
-      <button type="button" class="icon back-toggle" data-action="back" title="Back to work items" aria-label="Back to work items">
+      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <button type="button" class="icon list-toggle" data-action="drawer" title="Work items" aria-label="Work items" aria-controls="list">
+      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list">
         <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
       </button>
       {/* Drawn as the picker the work item's own head has, so the head keeps its height. */}

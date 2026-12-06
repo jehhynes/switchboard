@@ -7,6 +7,24 @@ import { SourceLogo, themeColor } from './listHeader.js';
 import type { SourceIcon } from '@switchboard/core';
 import { WindowRows } from './windowRows.js';
 import { kept } from '../shell/island.js';
+import { handlersContext } from '../shell/handlersContext.js';
+
+/** What the list's rows, headings and pills do, by the row's key (`rowKey`), given by the list feature. */
+export interface ListActions {
+  /** A work item's row: opens it. */
+  open(row: string, workItemId: number): void;
+  /** A row's waiting questions: opens its work item at its oldest open card. */
+  questions(row: string, workItemId: number): void;
+  /** A pool ticket's row: shows its ticket, or opens its menu. */
+  poolRow(row: string): void;
+  /** A pill with a link: opens it, `external` in a browser tab outside the page. */
+  openLink(row: string, which: string, external: boolean): void;
+  /** Opens or closes a group, or a band by `<group>:<band>`. */
+  group(key: string): void;
+  band(key: string): void;
+}
+
+export const ListActionsContext = handlersContext<ListActions>('A list control');
 
 /** The codicon Returned's pill shows. */
 const RETURNED_GLYPH = '\u{eae2}';
@@ -16,9 +34,9 @@ const RETURNED_GLYPH = '\u{eae2}';
  * hides the text from view only, so it stays the pill's accessible name. `opens` makes a pill with a link open it; without it the pill is a
  * label, a click on it the row's, while the browser pane shows the links.
  */
-function Pill({ classes, glyph, logo, label, text, title, opens, style }: { classes: string; glyph?: string; logo?: VNode; label?: string; text: string; title: string; opens?: Record<string, string>; style?: Record<string, string> | undefined }) {
+function Pill({ classes, glyph, logo, label, text, title, opens, style }: { classes: string; glyph?: string; logo?: VNode; label?: string; text: string; title: string; opens?: Opens | undefined; style?: Record<string, string> | undefined }) {
   return (
-    <span class={`pill ${classes}`} style={style} title={title} role={opens?.['data-action'] ? 'link' : undefined} tabIndex={opens?.['data-action'] ? 0 : undefined} {...opens}>
+    <span class={`pill ${classes}`} style={style} title={title} role={opens ? 'link' : undefined} tabIndex={opens ? 0 : undefined} {...opens}>
       {logo ?? (glyph === undefined ? null : <span class="codicon" aria-hidden="true">{glyph}</span>)}
       <span class="pill-text">
         {label === undefined ? null : <span class="key-label">{label}</span>}
@@ -27,6 +45,9 @@ function Pill({ classes, glyph, logo, label, text, title, opens, style }: { clas
     </span>
   );
 }
+
+/** A pill's link: its attributes and its click, which opens the link rather than the row. */
+type Opens = { 'data-action': string; 'data-row': string; 'data-link': string; onClick: (event: MouseEvent) => void };
 
 /** The style that gives a pill or link tab icon its link's colour in each theme (list.css, `.link-color`); undefined for none. */
 export function linkColor(color: { dark: string; light: string } | null): Record<string, string> | undefined {
@@ -41,6 +62,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * details, a muted " · " between them, in their tones. The row's stripe is on its left edge.
  */
 function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }: { row: PageRow; selected: boolean; menu: ComponentChildren | null; menuPoint: { x: number; y: number } | undefined; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>> }) {
+  const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
   // The questions waiting on the operator: an icon after the title on line 1, where only the title gives up room, so it is never cut or left out;
   // its name and tooltip say how many.
@@ -62,13 +84,25 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }:
   const key = rowKey(row);
   const hasMenu = row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || row.workItemId !== null;
   // Without the browser pane a pill with a link opens it instead of the row's click (PRD R52).
-  const opens = (which: string): Record<string, string> => (pillsOpen ? { 'data-action': 'open-link', 'data-row': key, 'data-link': which } : {});
+  const opens = (which: string): Opens | undefined =>
+    pillsOpen
+      ? {
+          'data-action': 'open-link',
+          'data-row': key,
+          'data-link': which,
+          onClick: (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            actions.openLink(key, which, event.ctrlKey || event.metaKey);
+          },
+        }
+      : undefined;
   // The key's source logo stands for its label, such as `gh`, which is left in for screen readers.
   const icon = icons[row.sourceKind];
   const number = icon !== undefined && row.ticketNumber !== undefined && row.ticket.endsWith(row.ticketNumber) ? row.ticketNumber : null;
   // The link pills and Returned, each with an icon it shrinks to where line 2 is narrow.
   // A link's name before its badge and a space, such as `gh ` of `gh 18941`, is read with it but hidden from view, as the link's icon stands for it.
-  const pills: { classes: string; glyph: string; label?: string; text: string; title: string; opens?: Record<string, string>; style?: Record<string, string> | undefined }[] = [
+  const pills: { classes: string; glyph: string; label?: string; text: string; title: string; opens?: Opens | undefined; style?: Record<string, string> | undefined }[] = [
     ...row.links.map((link, index) => ({ classes: `link ${link.kind}${link.color === null ? '' : ' link-color'}${link.mentioned ? ' mentioned' : ''}`, glyph: link.glyph, style: linkColor(link.color), ...(link.label.endsWith(` ${link.badge}`) ? { label: link.label.slice(0, -link.badge.length) } : {}), text: link.badge, title: `${link.label}${link.mentioned ? ', named in the ticket' : ''}\n${link.url}`, opens: opens(String(index)) })),
     ...(row.returned > 0 ? [{ classes: 'returned', glyph: RETURNED_GLYPH, text: String(row.returned), title: `Returned ${row.returned} ${row.returned === 1 ? 'time' : 'times'}: this ticket's work with this playbook was done before` }] : []),
   ];
@@ -77,19 +111,23 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }:
     <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`} title={detail.title ?? undefined}>{detail.text}</span>,
   ]);
   // A pool ticket has no conversation to open, so its click shows its ticket in the Browser pane, or without one opens its menu under it (listFeature.ts).
+  const workItemId = row.workItemId;
   const click: Record<string, string> =
-    row.workItemId === null
+    workItemId === null
       ? { 'data-action': 'pool-menu', 'data-row': key, ...(selected ? { 'aria-current': 'true' } : {}) }
-      : { 'data-action': 'select', 'data-work-item': String(row.workItemId), 'aria-current': String(selected) };
+      : { 'data-action': 'select', 'data-work-item': String(workItemId), 'aria-current': String(selected) };
 
   return (
     <li class="list-row" data-window-row={index === undefined ? undefined : key} aria-posinset={index === undefined ? undefined : index + 1} aria-setsize={total}>
-      <div role="group" aria-label={row.title} aria-description="Press Enter to open" tabIndex={0} class={classes} data-row={key} {...click} title={row.title}>
+      <div role="group" aria-label={row.title} aria-description="Press Enter to open" tabIndex={0} class={classes} data-row={key} {...click} title={row.title} onClick={() => (workItemId === null ? actions.poolRow(key) : actions.open(key, workItemId))}>
         <span class="row-head">
           {row.priority === null ? null : <span class="priority" role="img" title={row.priority} aria-label={row.priority}></span>}
           <span class="row-title">{row.title}</span>
           {waiting === 0 ? null : (
-            <span class="questions" role="button" tabIndex={-1} aria-label={waitingText} aria-description="Opens the work item at its questions" title={`${waitingText}\nOpens the work item at its questions`} data-action="goto-questions" data-work-item={String(row.workItemId)}>
+            <span class="questions" role="button" tabIndex={-1} aria-label={waitingText} aria-description="Opens the work item at its questions" title={`${waitingText}\nOpens the work item at its questions`} data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
+                event.stopPropagation();
+                actions.questions(key, row.workItemId!);
+              }}>
               <span class="codicon codicon-question" aria-hidden="true"></span>
             </span>
           )}
@@ -98,7 +136,7 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }:
         <span class="row-line">
           {row.comment === null ? null : <span class="codicon comment" role="img" title={row.comment.title} aria-label="Comments">{row.comment.glyph}</span>}
           {playbook}
-          <Pill classes={`ticket${icon?.keyColor === undefined ? '' : ' key-color'}`} style={icon?.keyColor === undefined ? undefined : themeColor('key', icon.keyColor)} logo={<SourceLogo enabled={true} icon={icon} />} {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })} text={number ?? row.ticket} title={row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`} opens={row.url === '' ? {} : opens('ticket')} />
+          <Pill classes={`ticket${icon?.keyColor === undefined ? '' : ' key-color'}`} style={icon?.keyColor === undefined ? undefined : themeColor('key', icon.keyColor)} logo={<SourceLogo enabled={true} icon={icon} />} {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })} text={number ?? row.ticket} title={row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`} opens={row.url === '' ? undefined : opens('ticket')} />
           {pills.length === 0 ? null : (
             <span class="row-links">
               {pills.map((pill) => (
@@ -172,10 +210,18 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * hover and an open row menu never move it, and the focus shows only as the focus ring (list.css).
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menu: { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menu: Menu = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Switchboard starts one.</p>;
   }
+
+  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menu={menu} bands={bands} pillsOpen={pillsOpen} icons={icons} />;
+}
+
+type Menu = { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null;
+
+function WorkList({ groups, selected, collapsed, filtering, menu, bands, pillsOpen, icons }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menu: Menu; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>> }) {
+  const actions = ListActionsContext.use();
 
   return (
     <nav class="work-list" aria-label="Work items">
@@ -199,7 +245,7 @@ export function renderList(groups: readonly PageGroup[], selected: number | stri
 
         return (
           <section class="group" data-group={group.key} key={group.key}>
-            <button type="button" class="group-head" data-action="group" data-group={group.key} aria-expanded={open}>
+            <button type="button" class="group-head" data-action="group" data-group={group.key} aria-expanded={open} onClick={() => actions.group(group.key)}>
               <span class={`codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>
               <span class="codicon group-icon" aria-hidden="true">{group.glyph}</span>
               <span class="group-title">{group.title}</span>
@@ -217,7 +263,7 @@ export function renderList(groups: readonly PageGroup[], selected: number | stri
 
                   return (
                     <div class="band" key={key}>
-                      <button type="button" class="band-head" data-action="band" data-band={key} aria-expanded={shown}>
+                      <button type="button" class="band-head" data-action="band" data-band={key} aria-expanded={shown} onClick={() => actions.band(key)}>
                         <span class={`codicon codicon-chevron-${shown ? 'down' : 'right'}`} aria-hidden="true"></span>
                         <span class="band-title">{run.band}</span>
                         <span class="band-count" aria-label={`${run.rows.length} work items`}>

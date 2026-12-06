@@ -30,7 +30,7 @@ function viewer(patch: Partial<FileViewsDeps> = {}) {
   return { views: new FileViews(deps), deps, mounted };
 }
 
-const spec = (patch: Partial<FileSpec> = {}): FileSpec => ({ id: 'file:D:/w/docs/plan.md', version: 'v1', kind: 'markdown', title: 'plan.md', path: 'D:/w/docs/plan.md', shown: 'docs/plan.md', line: null, changed: 60_000, contents: '# Plan', markdown: renderMarkdown('# Plan'), note: null, open: { action: 'artifact-window' }, ...patch });
+const spec = (patch: Partial<FileSpec> = {}): FileSpec => ({ id: 'file:D:/w/docs/plan.md', version: 'v1', kind: 'markdown', title: 'plan.md', path: 'D:/w/docs/plan.md', shown: 'docs/plan.md', line: null, changed: 60_000, contents: '# Plan', markdown: renderMarkdown('# Plan'), note: null, open: 'window', ...patch });
 
 describe('the file viewer', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -57,7 +57,7 @@ describe('the file viewer', () => {
   it('shows file tools only where they apply and in one order', () => {
     const host = document.createElement('div');
 
-    mount(host, <FileHead kind="markdown" title="a.md" path="a.md" line={null} quote={{ action: 'q' }} extra={<button data-action="extra" />} source={{ on: true, action: 's' }} wrap={{ on: true, action: 'w' }} open={{ action: 'artifact-window' }} />);
+    mount(host, <FileHead kind="markdown" title="a.md" path="a.md" line={null} quote={{ action: 'q' }} extra={<button data-action="extra" />} source={{ on: true, action: 's' }} wrap={{ on: true, action: 'w' }} open="window" />);
     expect([...host.querySelectorAll<HTMLElement>('.file-tools [data-action]')].map((one) => one.dataset['action'])).toEqual(['q', 'extra', 's', 'w', 'viewer-copy-path', 'artifact-window']);
     expect(host.querySelector('[data-action="s"]')!.getAttribute('aria-pressed')).toBe('true');
     expect(host.querySelector('[data-action="artifact-window"]')!.getAttribute('data-title')).toBe('a.md');

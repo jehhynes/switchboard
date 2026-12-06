@@ -80,7 +80,7 @@ describe('the conversation status row and question card', () => {
   it('says send or resume in the ended note for a session that takes messages', () => {
     const note = document.createElement('div');
 
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false));
+    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false, { resume: () => {}, showCurrent: () => {} }));
     expect(note.querySelector('.session-note-text')!.textContent).toBe('The session has ended. Send a message or press Resume to continue it.');
     expect(note.querySelector('[data-action="resume"]')!.textContent).toBe('Resume');
   });
@@ -88,7 +88,7 @@ describe('the conversation status row and question card', () => {
   it('says resume to send in the ended note for a read-only session', () => {
     const note = document.createElement('div');
 
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' }), false));
+    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' }), false, { resume: () => {}, showCurrent: () => {} }));
     expect(note.querySelector('.session-note-text')!.textContent).toBe('The session has ended. Resume it to send a message.');
     expect(note.querySelector('[data-action="resume"]')).not.toBeNull();
   });

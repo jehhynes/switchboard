@@ -14,6 +14,7 @@ import type { ComponentChild } from 'preact';
 import type { ArtifactView, SessionView } from '@switchboard/protocol';
 import { LINK_KINDS } from './linkKinds.js';
 import { ZOHO_ICON } from './pageFixtures.js';
+import { inertControls } from './html.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
 /** Room for `n` tabs of 100 px beside a 50 px More. */
@@ -27,7 +28,7 @@ const changes = { ...newChanges(), list: { total: 2, rows: [] } as never };
 function draw(tree: ComponentChild): HTMLElement {
   const host = document.createElement('div');
 
-  mount(host, tree);
+  mount(host, inertControls(tree));
   return host;
 }
 

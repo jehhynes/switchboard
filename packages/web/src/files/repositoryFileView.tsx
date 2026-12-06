@@ -80,7 +80,7 @@ export class RepositoryFileView {
           extra={extra}
           source={renderer?.source === true ? { on: file.source, action: 'file-source' } : null}
           wrap={code ? { on: wrapped, action: 'changes-wrap', className: 'icon changes-file-wrap' } : null}
-          open={kind === 'markdown' && !code ? { action: 'artifact-window' } : raw === null ? null : { href: raw }}
+          open={kind === 'markdown' && !code ? 'window' : raw === null ? null : { href: raw }}
         />
       </span>
     );

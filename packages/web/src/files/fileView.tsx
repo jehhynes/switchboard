@@ -14,6 +14,7 @@ import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
+import { openMarkdownWindow } from './markdownWindow.js';
 
 /** A file of code or text as the diff viewer's file view draws it. */
 /** The text a quote of lines puts in the composer: the path and lines, the side and the revision, and the lines in a fence. */
@@ -172,8 +173,8 @@ export function FileBody({ kind, ...input }: BodyInput & { kind: ViewKind }): VN
   return rendererOf(kind).body?.(input) ?? <p class="empty">This kind of file cannot be shown here. Open it in a new window.</p>;
 }
 
-/** Where Open in new window goes: a file's own address in a browser tab, or the page's action that opens a Markdown document as drawn. */
-export type OpenTarget = { href: string } | { action: string };
+/** Where Open in new window goes: a file's own address in a browser tab, or a window of the Markdown document as drawn (`openMarkdownWindow`). */
+export type OpenTarget = { href: string } | 'window';
 
 /** What a file's head shows and offers. */
 export interface HeadInput {
@@ -199,9 +200,9 @@ export interface HeadInput {
   open?: OpenTarget | null;
 }
 
-function HeadButton({ action, icon, label, pressed, data = {} }: { action: string; icon: string; label: string; pressed?: boolean; data?: Record<string, string> }): VNode {
+function HeadButton({ action, icon, label, pressed, data = {}, onClick }: { action: string; icon: string; label: string; pressed?: boolean; data?: Record<string, string>; onClick?: (event: MouseEvent) => void }): VNode {
   return (
-    <button class="icon" type="button" data-action={action} {...data} title={label} aria-label={label} aria-pressed={pressed}>
+    <button class="icon" type="button" data-action={action} {...data} title={label} aria-label={label} aria-pressed={pressed} onClick={onClick}>
       <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
     </button>
   );
@@ -244,12 +245,12 @@ export function FileHead(input: HeadInput): VNode {
         {input.source == null ? null : <HeadButton action={input.source.action} icon="code" label={input.source.on ? 'Show the preview' : 'Show the source'} pressed={input.source.on} data={view(input.source)} />}
         {input.wrap == null ? null : <WrapButton wrapped={input.wrap.on} action={input.wrap.action} className={input.wrap.className ?? 'icon'} />}
         {input.copy === false ? null : <HeadButton action="viewer-copy-path" icon="copy" label="Copy path" data={{ 'data-path': full }} />}
-        {input.open == null ? null : 'href' in input.open ? (
+        {input.open == null ? null : input.open !== 'window' ? (
           <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" title="Open in new window" aria-label="Open in new window">
             <span class="codicon codicon-link-external" aria-hidden="true"></span>
           </a>
         ) : (
-          <HeadButton action={input.open.action} icon="link-external" label="Open in new window" data={{ 'data-title': input.title }} />
+          <HeadButton action="artifact-window" icon="link-external" label="Open in new window" data={{ 'data-title': input.title }} onClick={(event) => openMarkdownWindow(event.currentTarget as HTMLElement)} />
         )}
       </span>
     </>

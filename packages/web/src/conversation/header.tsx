@@ -8,6 +8,7 @@ import { LINK_LABEL_MAX, rowKey } from '../list/listState.js';
 import type { PageUiState } from '../shell/pageUiState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { PageAction, PageRow } from '@switchboard/protocol';
+import { handlersContext } from '../shell/handlersContext.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */
 const MENU_LINKS = 2;
@@ -26,6 +27,56 @@ export function Codicon({ icon, text, tone }: { icon: string; text: string; tone
 
 const Separator = () => <li class="menu-separator" role="separator"></li>;
 
+/** What the header's own controls do, given by the page: also the back and list buttons of a pool ticket's head and an opening work item's. */
+export interface HeaderActions {
+  /** Back to work items, on a narrow page. */
+  back(): void;
+  /** Opens or closes the list's drawer. */
+  drawer(): void;
+  /** Opens or closes the session dropdown, or the work item's actions menu. */
+  picker(): void;
+  actions(): void;
+  /** Shows the work item's current session. */
+  open(workItemId: number): void;
+  /** Shows an earlier session of the work item, read-only. */
+  openSession(workItemId: number, sessionId: string): void;
+  /** New session in this work item…. */
+  newSession(): void;
+  /** The History tab of a work item open without a row in the list. */
+  history(): void;
+}
+
+export const HeaderActionsContext = handlersContext<HeaderActions>('A header control');
+
+/** What a row menu's items do, by the row's key (`rowKey`), in the list and in the header alike. */
+export interface RowMenuActions {
+  /** A row control by its id, with its form first where it has one. */
+  act(row: string, id: string): void;
+  /** Open in VS Code. */
+  command(row: string): void;
+  /** Open report: a report file in a file tab. */
+  report(row: string, file: string): void;
+  /** History: the row's work item's History tab. */
+  history(row: string): void;
+  /** Opens the row's ticket (`ticket`) or a link by its index, `external` in a browser tab outside the page. */
+  openLink(row: string, which: string, external: boolean): void;
+  /** Opens or closes the Open link submenu. */
+  linkMenu(): void;
+}
+
+export const RowMenuActionsContext = handlersContext<RowMenuActions>('A row menu');
+
+/** A row menu's item: a `menu-row` button that runs `press` with the row's handlers. */
+function MenuItem({ attrs, press, disabled, title, children }: { attrs: Record<string, string>; press: (actions: RowMenuActions, event: MouseEvent) => void; disabled: boolean; title: string | undefined; children: ComponentChildren }) {
+  const actions = RowMenuActionsContext.use();
+
+  return (
+    <button type="button" role="menuitem" {...attrs} disabled={disabled} title={title} onClick={(event) => press(actions, event)}>
+      {children}
+    </button>
+  );
+}
+
 /**
  * A row's menu, as rows of a `menu` list (architecture.md § Web page), grouped: the main control, the work controls, the
  * state controls, Add comment…, the order controls, what the row opens (Open in VS Code and Open report, History for a work item's row, Open ticket and its
@@ -42,31 +93,45 @@ export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkM
   const actions = row.actions;
   const commands = row.opens;
   const key = rowKey(row);
-  const item = (attrs: Record<string, string>, icon: string | null, label: string, after: ComponentChildren = null, classes = ''): VNode => (
+  const item = (attrs: Record<string, string>, press: (actions: RowMenuActions, event: MouseEvent) => void, icon: string | null, label: string, after: ComponentChildren = null, classes = ''): VNode => (
     <li role="none">
-      <button type="button" class={`menu-row${classes === '' ? '' : ` ${classes}`}`} role="menuitem" data-row={key} {...attrs} disabled={waiting(view)} title={offlineTitle(view) ?? attrs['title']}>
+      <MenuItem attrs={{ class: `menu-row${classes === '' ? '' : ` ${classes}`}`, 'data-row': key, ...attrs }} press={press} disabled={waiting(view)} title={offlineTitle(view) ?? attrs['title']}>
         <span class="menu-gutter" aria-hidden="true">{icon === null ? null : <span class={`codicon codicon-${icon}`}></span>}</span>
         <span class="title">{label}</span>
         {after}
-      </button>
+      </MenuItem>
     </li>
   );
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, action.icon, action.label);
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, (on) => on.act(key, action.id), action.icon, action.label);
   const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).map(act);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
-    item({ 'data-action': 'open-link', 'data-link': which, ...(label.length > LINK_LABEL_MAX ? { title: label } : {}) }, icon, clipLabel(label), null, classes);
+    item(
+      { 'data-action': 'open-link', 'data-link': which, ...(label.length > LINK_LABEL_MAX ? { title: label } : {}) },
+      (on, event) => {
+        event.preventDefault();
+        on.openLink(key, which, event.ctrlKey || event.metaKey);
+      },
+      icon,
+      clipLabel(label),
+      null,
+      classes,
+    );
   const submenu = [
-    item({ 'data-action': 'link-menu', 'aria-haspopup': 'true', 'aria-expanded': String(view.linkMenu) }, 'link-external', 'Open link', <span class={`codicon codicon-chevron-${view.linkMenu ? 'down' : 'right'}`} aria-hidden="true"></span>),
+    item({ 'data-action': 'link-menu', 'aria-haspopup': 'true', 'aria-expanded': String(view.linkMenu) }, (on) => on.linkMenu(), 'link-external', 'Open link', <span class={`codicon codicon-chevron-${view.linkMenu ? 'down' : 'right'}`} aria-hidden="true"></span>),
     ...(view.linkMenu ? row.links.map((one, index) => link(String(index), one.label, null, 'submenu-row')) : []),
   ];
   const opens = [
     // Open report opens its draft in a file tab of the page; Open in VS Code asks the server to start VS Code.
-    ...commands.map((one) => item(one.file === undefined ? { 'data-action': 'row-command' } : { 'data-action': 'row-report', 'data-file': one.file, title: one.file }, one.icon, one.label)),
+    ...commands.map((one) =>
+      one.file === undefined
+        ? item({ 'data-action': 'row-command' }, (on) => on.command(key), one.icon, one.label)
+        : item({ 'data-action': 'row-report', 'data-file': one.file, title: one.file }, (on) => on.report(key, one.file!), one.icon, one.label),
+    ),
     // History, which opens the work item's History tab and shows it, in the header's menu and a row's (operator decision 2026-11-27: History is
     // a tab only on request), for every work item, since the tab shows its state without a ticket's History too; a pool ticket has no work item
     // open, so no tab to show it in.
-    ...(row.workItemId === null ? [] : [item({ 'data-action': 'row-history' }, 'history', 'History')]),
+    ...(row.workItemId === null ? [] : [item({ 'data-action': 'row-history' }, (on) => on.history(key), 'history', 'History')]),
     ...(row.url === '' ? [] : [link('ticket', 'Open ticket', 'link-external')]),
     ...(row.links.length > MENU_LINKS ? submenu : row.links.map((one, index) => link(String(index), `Open ${one.label}`, 'link-external'))),
   ];
@@ -80,13 +145,15 @@ export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkM
  * ellipsis; nothing when the row offers none. A work item open without a row in the list still has History, so its menu holds that alone.
  */
 function Actions({ row, view, workItem }: { row: PageRow | null; view: PageUiState; workItem: boolean }) {
+  const header = HeaderActionsContext.use();
+  const rowActions = RowMenuActionsContext.use();
   const rows =
     row !== null
       ? menuRows(row, view)
       : workItem
         ? [
             <li role="none">
-              <button type="button" class="menu-row" role="menuitem" data-action="open-history">
+              <button type="button" class="menu-row" role="menuitem" data-action="open-history" onClick={header.history}>
                 <span class="menu-gutter" aria-hidden="true"><span class="codicon codicon-history"></span></span>
                 <span class="title">History</span>
               </button>
@@ -103,13 +170,13 @@ function Actions({ row, view, workItem }: { row: PageRow | null; view: PageUiSta
   return (
     <>
       {main === undefined ? null : (
-        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(view)} title={offlineTitle(view) ?? main.label}>
+        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(view)} title={offlineTitle(view) ?? main.label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
           <span class="row-main-label">{main.label}</span>
         </button>
       )}
       <div class="menu-anchor actions-anchor">
-        <button type="button" class="actions" data-action="actions" aria-haspopup="menu" aria-expanded={view.actions} title="Work item actions" aria-label="Work item actions">
+        <button type="button" class="actions" data-action="actions" onClick={header.actions} aria-haspopup="menu" aria-expanded={view.actions} title="Work item actions" aria-label="Work item actions">
           <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
         </button>
         {view.actions ? (
@@ -138,12 +205,13 @@ function SessionMark({ provider, state }: { provider: string | undefined; state:
  * shows it; choosing it opens it read-only. `SessionLabel` draws it, as it draws the dropdown's button while the page shows it.
  */
 function SessionRowButton({ entry, one, state, now }: { entry: Entry; one: SessionRow; state: PageState; now: number }) {
+  const actions = HeaderActionsContext.use();
   const shown = state.scope?.earlier === true && state.scope.sessionId === one.sessionId;
   const icon = shown ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : stateIcon(one.state);
 
   return (
     <li role="none" key={one.sessionId}>
-      <button type="button" class="menu-row conversation-row session-row" role="menuitemradio" aria-checked={shown} data-action="select-session" data-work-item={String(entry.workItemId)} data-session={one.sessionId} title={`${one.title}, started ${ago(one.startedAt, now)}`}>
+      <button type="button" class="menu-row conversation-row session-row" role="menuitemradio" aria-checked={shown} data-action="select-session" data-work-item={String(entry.workItemId)} data-session={one.sessionId} onClick={() => actions.openSession(entry.workItemId, one.sessionId)} title={`${one.title}, started ${ago(one.startedAt, now)}`}>
         <SessionLabel icon={icon} mark={<SessionMark provider={one.provider} state={state} />} title={one.title} />
         <span class="menu-note">{ago(one.startedAt, now)}</span>
       </button>
@@ -203,6 +271,11 @@ function ConversationLabel({ entry, state }: { entry: Entry; state: PageState })
 
 /** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
 export function renderHeader(state: PageState, view: PageUiState, now = Date.now()): VNode {
+  return <Header state={state} view={view} now={now} />;
+}
+
+function Header({ state, view, now }: { state: PageState; view: PageUiState; now: number }) {
+  const actions = HeaderActionsContext.use();
   const scope = state.scope!;
   const selected = scope.workItem;
   const earlier = scope.earlier === true ? (selected?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
@@ -217,7 +290,7 @@ export function renderHeader(state: PageState, view: PageUiState, now = Date.now
       <ul class="glass menu conversation-menu" role="menu" aria-label="Sessions">
         {selected === null ? null : <>
           <li role="none">
-            <button type="button" class="menu-row conversation-row" role="menuitemradio" aria-checked={scope.earlier !== true && !drafting} data-action="select" data-work-item={String(selected.workItemId)}>
+            <button type="button" class="menu-row conversation-row" role="menuitemradio" aria-checked={scope.earlier !== true && !drafting} data-action="select" data-work-item={String(selected.workItemId)} onClick={() => actions.open(selected.workItemId)}>
               <ConversationLabel entry={selected} state={state} />
             </button>
           </li>
@@ -225,7 +298,7 @@ export function renderHeader(state: PageState, view: PageUiState, now = Date.now
         </>}
         <Separator />
         <li role="none">
-          <button type="button" class="menu-row new-row" role="menuitem" data-action="new-conversation">
+          <button type="button" class="menu-row new-row" role="menuitem" data-action="new-conversation" onClick={actions.newSession}>
             <span class="menu-gutter" aria-hidden="true">
               <span class="codicon codicon-add"></span>
             </span>
@@ -236,14 +309,14 @@ export function renderHeader(state: PageState, view: PageUiState, now = Date.now
     ) : null;
   return (
     <header class="header">
-      <button type="button" class="icon back-toggle" data-action="back" title="Back to work items" aria-label="Back to work items">
+      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <button type="button" class="icon list-toggle" data-action="drawer" title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>
+      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>
         <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
       </button>
       <div class="menu-anchor picker-anchor">
-        <button type="button" class="picker" data-action="picker" aria-haspopup="menu" aria-expanded={view.picker} title={drafting ? `New session · ${title}` : tooltip}>
+        <button type="button" class="picker" data-action="picker" onClick={actions.picker} aria-haspopup="menu" aria-expanded={view.picker} title={drafting ? `New session · ${title}` : tooltip}>
           {drafting ? (
             <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} title={title} session="New session" />
           ) : earlier !== null ? (
@@ -268,9 +341,15 @@ export function renderHeader(state: PageState, view: PageUiState, now = Date.now
  * conversation, and its row's actions.
  */
 export function renderPoolHead(row: PageRow, view: PageUiState): VNode {
+  return <PoolHead row={row} view={view} />;
+}
+
+function PoolHead({ row, view }: { row: PageRow; view: PageUiState }) {
+  const actions = HeaderActionsContext.use();
+
   return (
     <header class="header pool-head">
-      <button type="button" class="icon list-toggle" data-action="drawer" title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>
+      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>
         <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
       </button>
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}

@@ -241,19 +241,25 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
   );
 }
 
+/** What the note above the composer offers: Resume, and the current session from an earlier one. */
+export interface EndedNoteActions {
+  resume(): void;
+  showCurrent(workItemId: number): void;
+}
+
 /**
  * The note above the composer while the session has ended, with Resume; a session the page cannot talk to at all
  * (`none`) gets only its reason. A session that still takes a message (`full`, a Codex app-server thread) resumes on one, so the note says
  * either works; a read-only one resumes only by Resume.
  */
-export function renderEndedNote(session: PageState['session'], resuming: boolean, earlierOf: number | null = null): VNode | null {
+export function renderEndedNote(session: PageState['session'], resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null): VNode | null {
   // An earlier session of work item `earlierOf` is only read, so it offers no Resume, ended or not, but a way back to the current one.
   if (earlierOf !== null && session !== null) {
     return (
       <div class="session-note" role="status">
         <span class="codicon codicon-history state-icon tone-muted" aria-hidden="true"></span>
         <span class="session-note-text">Earlier session, read-only.</span>
-        <button type="button" class="session-resume" data-action="select" data-work-item={String(earlierOf)}>
+        <button type="button" class="session-resume" data-action="select" data-work-item={String(earlierOf)} onClick={() => actions.showCurrent(earlierOf)}>
           Show current session
         </button>
       </div>
@@ -271,7 +277,7 @@ export function renderEndedNote(session: PageState['session'], resuming: boolean
       <span class="codicon codicon-stop-circle state-icon tone-muted" aria-hidden="true"></span>
       <span class="session-note-text">{session.conversation === 'full' ? 'The session has ended. Send a message or press Resume to continue it.' : resumable ? 'The session has ended. Resume it to send a message.' : (session.reason ?? 'The session has ended.')}</span>
       {resumable ? (
-        <button type="button" class="session-resume" data-action="resume" disabled={resuming}>
+        <button type="button" class="session-resume" data-action="resume" disabled={resuming} onClick={actions.resume}>
           {resuming ? 'Resuming…' : 'Resume'}
         </button>
       ) : null}

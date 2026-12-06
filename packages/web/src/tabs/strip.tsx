@@ -32,6 +32,10 @@ export interface TabStripOptions {
   fit?: TabFit | Readable<TabFit>;
   menu: boolean;
   kinds: readonly StripKind[];
+  /** Opens or closes the More menu. */
+  toggleMenu(): void;
+  /** Closes the More menu as one of its rows is chosen, before the row's own handler, which draws the page. */
+  closeMenu(): void;
 }
 
 /** A row of the More menu: its icon, its label, with the unread dot while `unread`, and its age in a column; `type`, what it opens, names it for screen readers only. */
@@ -82,12 +86,12 @@ function MoreMenu({ hidden, closed, strip }: { hidden: TabView[]; closed: Readon
 
   return (
     <span class="tab-more">
-      <button class={`tab tab-more-button${strip.menu ? ' open' : ''}`} type="button" data-action="tab-menu" aria-haspopup="menu" aria-expanded={strip.menu} aria-label={`${title}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} title={title}>
+      <button class={`tab tab-more-button${strip.menu ? ' open' : ''}`} type="button" data-action="tab-menu" onClick={strip.toggleMenu} aria-haspopup="menu" aria-expanded={strip.menu} aria-label={`${title}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} title={title}>
         <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
         {unreadCount > 0 ? <span class="unread-dot" aria-hidden="true"></span> : null}
       </button>
       {strip.menu ? (
-        <div class="menu glass tab-menu" role="menu" aria-label="More tabs">
+        <div class="menu glass tab-menu" role="menu" aria-label="More tabs" onClickCapture={(event) => (event.target as Element).closest('.menu-row') !== null && strip.closeMenu()}>
           {hidden.map((tab) => tab.row())}
           {hidden.length > 0 && closed.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
           {closed.map((one) => one.row())}
@@ -139,11 +143,11 @@ export function renderSideSwitch(shown: string, strip: TabStripOptions, end: Com
 }
 
 /** The column's maximize button, at its strip's end: it covers the whole page with the column, or restores it. */
-export function renderMaximize(maximized: boolean): VNode {
+export function renderMaximize(maximized: boolean, toggle: () => void): VNode {
   const label = maximized ? 'Restore panel' : 'Maximize panel';
 
   return (
-    <button type="button" class="tab panel-max" data-action="panel-max" title={label} aria-label={label} aria-controls="detail">
+    <button type="button" class="tab panel-max" data-action="panel-max" onClick={toggle} title={label} aria-label={label} aria-controls="detail">
       <span class={`codicon codicon-${maximized ? 'screen-normal' : 'screen-full'}`} aria-hidden="true"></span>
     </button>
   );

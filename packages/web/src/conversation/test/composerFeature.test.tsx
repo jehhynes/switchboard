@@ -40,6 +40,7 @@ function start(patch: Partial<PageState> = {}, fetch: typeof globalThis.fetch = 
     newOp: () => 'op-1',
     chip: () => ({ count: 0, hidden: true, go: () => {} }),
     resuming: () => false,
+    ended: { resume: vi.fn(), showCurrent: vi.fn() },
     showError,
     say: vi.fn(),
     offConversation: () => false,

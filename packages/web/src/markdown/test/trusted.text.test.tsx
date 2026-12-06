@@ -9,8 +9,8 @@ import { renderHeader } from '../../conversation/header.js';
 import { FileBody } from '../../files/fileView.js';
 import { worktreeMarkdown } from '../../changes/changesMarkdown.js';
 import { localMarkdown } from '../../files/localLinks.js';
-import { cardHandlers, listRow, markdownHandlers, timelineOf } from '../../test/pageFixtures.js';
-import { MarkdownLinksContext } from '../markdownLinks.js';
+import { cardHandlers, listRow, timelineOf } from '../../test/pageFixtures.js';
+import { inertControls } from '../../test/html.js';
 import { renderList } from '../../list/list.js';
 import { CardActionsContext, QuestionCard } from '../../conversation/questionCard.js';
 import { questionLedger } from '@switchboard/conversation/questions';
@@ -25,7 +25,7 @@ const TRICKY = `<img src=x onerror="alert(1)"> & "double" 'single' </b>`;
 function drawn(tree: ComponentChild): HTMLElement {
   const host = document.createElement('div');
 
-  mount(host, <MarkdownLinksContext.Provider value={markdownHandlers()}>{tree}</MarkdownLinksContext.Provider>);
+  mount(host, inertControls(tree));
   return host;
 }
 

@@ -387,7 +387,7 @@ export class LocalFilesController {
       markdown: kind === 'markdown' && data !== null ? localMarkdown(key, data) : undefined,
       ...(raw === undefined ? {} : { rawUrl: raw }),
       note: localNote(tab.entry),
-      open: kind === 'markdown' ? { action: 'artifact-window' } : raw === undefined ? null : { href: raw },
+      open: kind === 'markdown' ? 'window' : raw === undefined ? null : { href: raw },
     });
   }
 

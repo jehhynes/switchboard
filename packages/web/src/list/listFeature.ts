@@ -4,11 +4,14 @@ import type { PageAction, PageRow } from '@switchboard/protocol';
 import type { Route as Declared } from '@switchboard/core/route';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
-import type { VNode } from 'preact';
+import { h } from 'preact';
+import type { ComponentChild, VNode } from 'preact';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import { menuRows, renderPoolHead } from '../conversation/header.js';
+import { HeaderActionsContext, menuRows, renderPoolHead, RowMenuActionsContext } from '../conversation/header.js';
+import type { HeaderActions, RowMenuActions } from '../conversation/header.js';
 import { renderDialog } from '../dialogs/dialog.js';
+import type { DialogActions } from '../dialogs/dialog.js';
 import { formDialog, formReady, formSent, hasMainText } from '../dialogs/dialogModel.js';
 import { device } from '../shell/deviceStorage.js';
 import type { PageFeature } from '../shell/feature.js';
@@ -21,10 +24,10 @@ import { barFrame } from '../shell/shell.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Pool } from '../tabs/linksFeature.js';
 import { renderPoolTabs } from '../tabs/strip.js';
-import type { TabFit } from '../tabs/tabs.js';
-import type { Readable } from '../shell/store.js';
+import type { TabStripOptions } from '../tabs/strip.js';
 import { listDrawer } from './drawer.js';
-import { renderList, renderListPane, sourceIcons } from './list.js';
+import { ListActionsContext, renderList, renderListPane, sourceIcons } from './list.js';
+import type { ListActions } from './list.js';
 import type { ListHeader } from './listHeader.js';
 import { bandOpen, GROUPS_KEY, rowKey } from './listState.js';
 import type { RowControlSlice } from './rowControl.js';
@@ -70,6 +73,12 @@ export interface ListInputs {
   openNewTab(url: string): void;
   /** Opens a report file of the open work item's. */
   openFile(path: string): void;
+  /** Opens a row's work item's History tab, from its menu. */
+  openHistory(row: string): void;
+  /** Opens a work item at its oldest open question card. */
+  gotoQuestions(workItemId: number): void;
+  /** What the header's controls do, for a pool ticket's head. */
+  headerActions: HeaderActions;
   /** Syncs the page's layers once the list's dialogs are drawn. */
   layered(): void;
   draw(): void;
@@ -473,106 +482,99 @@ export function listFeature(inputs: ListInputs) {
   /** The row the list draws selected: the pool ticket shown, else the work item opening or open. */
   const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (selection.pending() ?? page().scope?.workItemId ?? null));
 
+  /** What a row menu's items do, in the list and in the header (header.tsx `menuRows`). */
+  const rowMenuActions: RowMenuActions = {
+    act: (key, id) => forRow(key, () => chooseAction(key, id)),
+    command: (key) => forRow(key, () => void runCommand()),
+    report: (key, file) =>
+      forRow(key, () => {
+        closeMenus();
+        openFile(file);
+      }, true),
+    history: (key) => inputs.openHistory(key),
+    openLink: (key, which, external) => openLink(key, which, external),
+    linkMenu: () => {
+      view.linkMenu = !view.linkMenu;
+      draw();
+    },
+  };
+  /** What the list's rows, headings and pills do (list.tsx). */
+  const listActions: ListActions = {
+    open: (key, workItemId) => {
+      listFocus = key;
+      void select(workItemId);
+    },
+    // A row's waiting questions open its work item at its oldest open card (PRD R103).
+    questions: (key, workItemId) => {
+      listFocus = key;
+      inputs.gotoQuestions(workItemId);
+    },
+    poolRow: (key) => {
+      // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
+      if (showPool(key)) {
+        return;
+      }
+
+      // The menu is fixed to the viewport and flips up where the row has no room under it (`fitMenus`), so the list does not scroll for it.
+      if (view.rowMenu === key) { closeMenus(); draw(); } else { openRowMenu(key); }
+    },
+    openLink: (key, which, external) => openLink(key, which, external),
+    group: (group) => {
+      if (!view.collapsed.delete(group)) {
+        view.collapsed.add(group);
+      }
+
+      keepGroup(group, !view.collapsed.has(group));
+      draw();
+    },
+    band: (band) => {
+      view.bands.set(band, !bandOpen(band, view.bands));
+      draw();
+    },
+  };
+  const dialogActions: DialogActions = {
+    cancel: () => {
+      view.dialog = null;
+      draw();
+    },
+    go: () => void dialogGo(),
+  };
+  /** The list's drawer opened or closed by the header's list button. */
+  const toggleDrawer = (): void => {
+    if (view.drawer === null) {
+      drawer.open('open');
+    } else {
+      drawer.close();
+    }
+  };
+
   const feature = {
     // Pills that a draw left clipped onto line 2's hidden wrap stop being keyboard stops.
     pageDrawn: fitListLinks,
-    click: (target: HTMLElement, event: MouseEvent): boolean => {
-      const button = target.closest<HTMLElement>('[data-action]');
-
-      switch (button?.dataset['action']) {
-        case 'drawer':
-          if (view.drawer === null) {
-            drawer.open('open');
-          } else {
-            drawer.close();
-          }
-
-          return true;
-        case 'group': {
-          const group = button.dataset['group']!;
-
-          if (!view.collapsed.delete(group)) {
-            view.collapsed.add(group);
-          }
-
-          keepGroup(group, !view.collapsed.has(group));
-          draw();
-          return true;
-        }
-        case 'band': {
-          const band = button.dataset['band']!;
-
-          view.bands.set(band, !bandOpen(band, view.bands));
-          draw();
-          return true;
-        }
-        case 'row-action':
-          forRow(button.dataset['row'] ?? '', () => chooseAction(button.dataset['row'] ?? '', button.dataset['id'] ?? ''));
-          return true;
-        case 'row-command':
-          forRow(button.dataset['row'] ?? '', () => void runCommand());
-          return true;
-        case 'open-link':
-          event.preventDefault();
-          openLink(button.dataset['row'] ?? '', button.dataset['link'] ?? '', event.ctrlKey || event.metaKey);
-          return true;
-        case 'row-report':
-          forRow(button.dataset['row'] ?? '', () => {
-            closeMenus();
-            openFile(button.dataset['file'] ?? '');
-          }, true);
-          return true;
-        case 'row-menu':
-        case 'pool-menu': {
-          const key = button.dataset['row'] ?? '';
-
-          // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
-          if (showPool(key)) {
-            return true;
-          }
-
-          // The menu is fixed to the viewport and flips up where the row has no room under it (`fitMenus`), so the list does not scroll for it.
-          if (view.rowMenu === key) { closeMenus(); draw(); } else { openRowMenu(key); }
-          return true;
-        }
-        case 'link-menu':
-          view.linkMenu = !view.linkMenu;
-          draw();
-          return true;
-        case 'dialog-cancel':
-          // A press on the dialog itself is not one on its backdrop.
-          if (!button.classList.contains('dialog-backdrop') || target === button) {
-            view.dialog = null;
-            draw();
-          }
-
-          return true;
-        case 'dialog-go':
-          void dialogGo();
-          return true;
-        default:
-          return false;
-      }
-    },
   } satisfies PageFeature;
+
+  /** A tree whose row menus run the list's row controls. */
+  const rowControls = (tree: ComponentChild): ComponentChild => h(RowMenuActionsContext.Provider, { value: rowMenuActions }, tree);
 
   return {
     ...feature,
     drawer,
+    toggleDrawer,
+    rowMenuActions,
     /** Draws the list's header, its rows and the row control's form, keeping the focus where it was in the list. */
     draw: (): void => {
       drawer.draw();
       header.draw(page().header, page().groups);
       // A search shows only the rows that match, in every group, open (PRD R63).
       const listed = header.list(page().groups);
-      mount(dialogHost, renderDialog(view.dialog, view.acting));
+      mount(dialogHost, renderDialog(view.dialog, view.acting, dialogActions));
 
       layered();
       const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
       const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
       const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
       if (listFocus !== null && !page().groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus))) listFocus = null;
-      mount(list, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenu(), view.bands, true, sourceIcons(page().header)), header.end(listed.groups)));
+      mount(list, rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenu(), view.bands, true, sourceIcons(page().header)), header.end(listed.groups)))));
       if (focusedRow !== undefined && document.activeElement !== focused) {
         const group = page().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
         const row = listRowElement(focusedRow);
@@ -619,8 +621,8 @@ export function listFeature(inputs: ListInputs) {
       /** A work item, one of its sessions or a tab was chosen: the work item shows again. */
       end: (): void => pool.end(),
       /** Draws its head, with its link tabs alone, and its Browser pane. */
-      draw: (row: PageRow, fit: TabFit | Readable<TabFit>): void => {
-        mount(head, [barFrame(renderPoolHead(row, view)), renderPoolTabs({ fit, menu: view.tabMenu, kinds: [pool.strip] })]);
+      draw: (row: PageRow, strip: Omit<TabStripOptions, 'kinds'>): void => {
+        mount(head, [h(HeaderActionsContext.Provider, { value: inputs.headerActions }, rowControls(barFrame(renderPoolHead(row, view)))), renderPoolTabs({ ...strip, kinds: [pool.strip] })]);
         pool.draw(panel, row);
       },
     },

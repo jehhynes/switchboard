@@ -16,7 +16,8 @@ import { device, tabStorage } from './shell/deviceStorage.js';
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
 import { sourceIcons } from './list/list.js';
-import { renderHeader } from './conversation/header.js';
+import { HeaderActionsContext, renderHeader, RowMenuActionsContext } from './conversation/header.js';
+import type { HeaderActions } from './conversation/header.js';
 import { renderMaximize, renderSideSwitch, renderTabs } from './tabs/strip.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './shell/layout.js';
 import { renderTimeline, timelineInputs } from './conversation/timeline.js';
@@ -150,6 +151,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const toastBox = toast(shell.toast, { open: (workItemId) => void select(workItemId) });
   /** The work item and layout More's menu opened in. */
   let tabMenuFor = '';
+  /** Opens or closes the More menu, for the work item and layout it opened in. */
+  const toggleMenu = (): void => {
+    view.tabMenu = !view.tabMenu;
+    tabMenuFor = `${state.scope?.workItemId ?? ''} ${wide()}`;
+    draw();
+  };
+  /** A More menu row does what its tab does, and the menu closes. */
+  const closeTabMenu = (): void => {
+    view.tabMenu = false;
+  };
   // The open work item takes the room first (layout.ts): the list is a column while the operator keeps it pinned, and a drawer otherwise;
   // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise.
   let layout: Layout | null = null;
@@ -416,7 +427,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // the floating layers the website frame lies under.
   const layers = pageLayers(root, { drawer: () => (view.drawer !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
-  const historyKind: TabKind = features.add(historyFeature({
+  const historyTab = features.add(historyFeature({
     store,
     post: (name, body, options) => post(name, body, false, options),
     root,
@@ -448,7 +459,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openLink: (url, label) => links.openLink(url, label),
     openFile: (path) => documents.openFile(path),
     openFolder: () => void listView.runCommand(),
-  })).kind;
+    openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
+  }));
+  const historyKind: TabKind = historyTab.kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
   const links = features.add(linksFeature({
     store,
@@ -712,6 +725,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     connection: () => dotView(connectionView(), deps.now()),
     // The pin shows only where it changes the list: with no work item open the list is a column either way.
     pinned: () => (listView.drawer.pinWorks() ? listPinned : undefined),
+    pin: (pin) => pinList(pin),
   });
   /** Calls a declared route (call.ts) with the page key. */
   const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
@@ -721,6 +735,47 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    */
   const callRetrying = <I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>> =>
     call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
+
+  /**
+   * Shows a work item's current session: the dropdown's row or the note's button of the shown work item shows it in place, from an earlier
+   * session; another work item opens.
+   */
+  const openWorkItem = (workItemId: number): void => {
+    listView.focusRow(null);
+
+    if (state.scope?.workItemId === workItemId && state.scope.earlier === true) {
+      void selectSession(workItemId, null);
+    } else {
+      void select(workItemId);
+    }
+  };
+  const headerActions: HeaderActions = {
+    back: () => back(),
+    drawer: () => listView.toggleDrawer(),
+    picker: () => {
+      view.picker = !view.picker;
+      // One header menu at a time.
+      view.actions = false;
+      draw();
+    },
+    actions: () => {
+      view.actions = !view.actions;
+      view.linkMenu = false;
+      view.rowMenu = null;
+      view.picker = false;
+      draw();
+    },
+    open: (workItemId) => openWorkItem(workItemId),
+    // An earlier session of the shown work item, read-only.
+    openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
+    newSession: () => {
+      view.picker = false;
+      composer.newSession();
+    },
+    history: () => historyTab.openHere(),
+  };
+  /** A head drawn with the header's controls and the open work item's row menu. */
+  const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, h(RowMenuActionsContext.Provider, { value: listView.rowMenuActions }, tree));
 
   // The list (listFeature.ts): its header's rows, row menus and controls, the drawer and a pool ticket's view in the work item's place.
   const listView: List = features.add(listFeature({
@@ -752,6 +807,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openRowLink: (key, row, url, otherwise) => links.openRowLink(key, row, url, otherwise),
     openNewTab: (url) => openNewTab(url),
     openFile: (path) => documents.openFile(path),
+    openHistory: (key) => historyTab.openForRow(key),
+    // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
+    gotoQuestions: (workItemId) => cards.forRow(workItemId, select(workItemId)),
+    headerActions,
     layered: () => layers.sync(),
     draw: () => draw(),
   }));
@@ -773,6 +832,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     newOp: () => newOp(),
     chip: () => cards.chip(),
     resuming: () => resuming,
+    ended: { resume: () => void resume(), showCurrent: (workItemId) => openWorkItem(workItemId) },
     showError,
     say: (text) => toastBox.show(text, 'info'),
     offConversation: () => root.classList.contains('off-conversation'),
@@ -841,91 +901,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }),
     { signal: listening.signal },
   );
-  /**
-   * Opens the Markdown document of the view whose Open in new window was pressed, as drawn, in a window of its own, with the page's styles and
-   * without its buttons: a file tab's, an artifact's or the Changes tab's.
-   */
-  const artifactWindow = (button: HTMLElement): void => {
-    const shown = button.closest<HTMLElement>('.artifact-view, .diff-view');
-    const doc = shown?.querySelector<HTMLElement>('.artifact-doc');
-
-    if (shown === null || shown === undefined || doc === null || doc === undefined) {
-      return;
-    }
-
-    const copy = doc.cloneNode(true) as HTMLElement;
-
-    copy.querySelectorAll('.copy').forEach((button) => button.remove());
-    // A blob: document has no base for the page's own paths, so its pictures and links name the server in full.
-    copy.querySelectorAll<HTMLElement>('[src^="/"], [href^="/"]').forEach((node) => {
-      for (const name of ['src', 'href']) {
-        const value = node.getAttribute(name);
-
-        if (value?.startsWith('/') === true && !value.startsWith('//')) {
-          node.setAttribute(name, `${location.origin}${value}`);
-        }
-      }
-
-      node.removeAttribute('data-action');
-    });
-    // The window has no route in its address, so a link to a place in the document is a plain fragment link to an id there.
-    copy.querySelectorAll<HTMLElement>('[data-anchor]').forEach((node) => (node.id = node.dataset['anchor']!));
-    copy.querySelectorAll<HTMLElement>('a.anchor-link').forEach((node) => {
-      node.setAttribute('href', `#${node.dataset['target'] ?? ''}`);
-      node.removeAttribute('data-action');
-    });
-
-    // The window's document is built from nodes, so the title and the copied Markdown go in as they are, escaped by the serializer.
-    const page = document.implementation.createHTMLDocument(button.dataset['title'] ?? shown.querySelector('.artifact-title')?.textContent ?? '');
-    const meta = (attributes: Record<string, string>): void => {
-      const node = page.createElement('meta');
-
-      Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
-      page.head.append(node);
-    };
-
-    page.documentElement.lang = 'en';
-    meta({ charset: 'utf-8' });
-    // At the device's width, so a phone draws it at the page's text size rather than zoomed out.
-    meta({ name: 'viewport', content: 'width=device-width, initial-scale=1' });
-    meta({ name: 'referrer', content: 'no-referrer' });
-
-    for (const sheet of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
-      if (!/^\/page\/(?:theme|codicon|page)-[0-9a-f]{16}\.css$/.test(new URL(sheet.href).pathname)) continue;
-
-      const link = page.createElement('link');
-
-      link.rel = 'stylesheet';
-      link.href = sheet.href;
-      page.head.append(link);
-    }
-
-    const view = page.createElement('div');
-    const head = page.createElement('div');
-    const title = page.createElement('span');
-
-    page.body.className = 'artifact-window';
-    view.className = 'artifact-view';
-    head.className = 'artifact-head';
-    title.className = 'artifact-title';
-    title.textContent = page.title;
-    // The window is not redrawn, so it shows when the artifact changed as the full time rather than an age that would go stale.
-    const time = shown.querySelector('.artifact-age')?.cloneNode(true) as HTMLElement | undefined;
-
-    if (time !== undefined) {
-      time.textContent = time.title;
-    }
-
-    head.append(...[shown.querySelector('.artifact-head > .artifact-type')?.cloneNode(true)].filter((node): node is Node => node !== undefined), title, ...(time === undefined ? [] : [time]));
-    view.append(head, page.importNode(copy, true));
-    page.body.append(view);
-
-    const html = `<!doctype html>${page.documentElement.outerHTML}`;
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-
-    window.open(url, '_blank', 'noopener');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  };
 
   // Whether the conversation follows its end, set by the operator's own scrolling, and where the page itself last scrolled it.
   let pinned = true;
@@ -1123,7 +1098,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       features.follow(null, turnEnded);
       layers.sync();
       paneClasses(panel, ['browser-pane']);
-      listView.poolView.draw(pool, tabFit.fit);
+      listView.poolView.draw(pool, { fit: tabFit.fit, menu: view.tabMenu, toggleMenu, closeMenu: closeTabMenu });
       // The work item's panes are drawn anew, at their kept places, when it shows again.
       shown = null;
       composer.update();
@@ -1133,9 +1108,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (state.scope === null || pending !== null) {
       features.follow(null, turnEnded);
       layers.sync();
-      mount(head, pending === null ? null : [barFrame(renderOpeningHead(pending, view.connection)), side ? null : renderOpeningTabs(false)]);
+      mount(head, pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, view.connection))), side ? null : renderOpeningTabs(false)]);
       paneClasses(panel, []);
-      drawPane(panel, pending === null ? renderNoWorkItem(state.connected, firstBlocked()) : renderOpening(pending, openingActions));
+      drawPane(panel, pending === null ? renderNoWorkItem(state.connected, firstBlocked(), openWorkItem) : renderOpening(pending, openingActions));
 
       if (side && pending !== null) {
         mount(detailHead, renderOpeningTabs(true));
@@ -1160,18 +1135,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
+    const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds, toggleMenu, closeMenu: closeTabMenu };
 
     // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
     features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? choice.side() : choice.main()).id, turnEnded);
     layers.sync();
-    mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(choice.main().id, strip)]);
+    mount(head, [headControls(barFrame(renderHeader(state, view, deps.now()))), side ? null : renderTabs(choice.main().id, strip)]);
 
     drawKind(panel, choice.main());
 
     if (side) {
       // A side tab shown anew comes back to its kept place.
-      mount(detailHead, renderSideSwitch(choice.side().id, strip, renderMaximize(panelMaximized)));
+      mount(detailHead, renderSideSwitch(choice.side().id, strip, renderMaximize(panelMaximized, () => maximizePanel(!panelMaximized))));
       drawKind(detailBody, choice.side());
     }
     // The composer first, so the conversation is scrolled against its final height.
@@ -1939,11 +1914,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   root.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
 
-    // A More menu row does what its tab does, and the menu closes.
-    if (view.tabMenu && target.closest('.tab-menu .menu-row') !== null) {
-      view.tabMenu = false;
-    }
-
     // A fixed tab, in the column's strip (`data-side`) or the conversation's (`data-tab`), chooses its kind, or opens it its own way.
     const fixed = target.closest<HTMLElement>('[data-side], [data-tab]');
     const chosen = fixed === null ? null : choice.named(fixed.dataset['side'] ?? fixed.dataset['tab'] ?? '');
@@ -1963,82 +1933,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const button = target.closest<HTMLElement>('[data-action]');
-    const action = button?.dataset['action'];
+    // The features' controls (`PageFeature.click`), after the page's own tabs, as History's States dialog shows web links.
+    if (features.click(target, event)) {
+      return;
+    }
 
-    switch (action) {
-      case 'select': {
-        const workItemId = Number(button!.dataset['workItem']);
-
-        listView.focusRow(button!.dataset['row'] ?? null);
-        // The dropdown's row or the note's button of the shown work item shows its current session in place; a list row opens the work item.
-        if (button!.dataset['row'] === undefined && state.scope?.workItemId === workItemId && state.scope.earlier === true) {
-          void selectSession(workItemId, null);
-        } else {
-          void select(workItemId);
-        }
-
-        break;
-      }
-      case 'select-session':
-        // An earlier session of the shown work item, read-only.
-        void selectSession(Number(button!.dataset['workItem']), button!.dataset['session'] ?? null);
-        break;
-      case 'list-pin':
-        pinList(!listPinned);
-        break;
-      case 'panel-max':
-        maximizePanel(!panelMaximized);
-        break;
-      case 'back':
-        back();
-        break;
-      case 'new-conversation':
-        view.picker = false;
-        composer.newSession();
-        break;
-      case 'picker':
-        view.picker = !view.picker;
-        // One header menu at a time.
-        view.actions = false;
-        draw();
-        break;
-      case 'actions':
-        view.actions = !view.actions;
-        view.linkMenu = false;
-        view.rowMenu = null;
-        view.picker = false;
-        draw();
-        break;
-      case 'resume':
-        void resume();
-        break;
-      case 'tab-menu':
-        view.tabMenu = !view.tabMenu;
-        tabMenuFor = `${state.scope?.workItemId ?? ''} ${wide()}`;
-        draw();
-        break;
-      case 'artifact-window':
-        artifactWindow(button!);
-        break;
-      case 'goto-questions': {
-        // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
-        const workItemId = Number(button!.dataset['workItem']);
-
-        listView.focusRow(`item:${workItemId}`);
-        cards.forRow(workItemId, select(workItemId));
-        break;
-      }
-      default:
-        // The features' controls (`PageFeature.click`), after the page's own links and tabs, as History's States dialog shows web links.
-        if (features.click(target, event)) {
-          break;
-        }
-
-        if (view.picker && target.closest('.header') === null) {
-          view.picker = false;
-          draw();
-        }
+    // The dropdown closes on a click outside the header, as a key's press on a control there.
+    if (view.picker && target.closest('.header') === null) {
+      view.picker = false;
+      draw();
     }
   }, { signal: listening.signal });
   root.addEventListener('toggle', (event) => {

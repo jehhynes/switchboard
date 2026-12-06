@@ -108,7 +108,7 @@ export function drawnKinds(state: PageState, browser: boolean, strip: DrawnStrip
   });
 }
 
-const options = (state: PageState, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), menu: strip.menu, kinds: strip.kinds ?? drawnKinds(state, browser, strip, console) });
+const options = (state: PageState, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), menu: strip.menu, kinds: strip.kinds ?? drawnKinds(state, browser, strip, console), toggleMenu: () => {}, closeMenu: () => {} });
 
 /** The column's strip (`renderSideSwitch`) over these inputs. */
 export function drawSideSwitch(shown: string, state: PageState, browser = false, strip: DrawnStrip = NONE, console = true, end: ComponentChildren = null): VNode {

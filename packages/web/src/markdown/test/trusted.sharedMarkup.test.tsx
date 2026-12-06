@@ -13,6 +13,7 @@ import { renderMarkdown } from '../markdown.js';
 import { markdownHandlers, timelineOf } from '../../test/pageFixtures.js';
 import type { MessageView, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 import { MarkdownLinksContext } from '../markdownLinks.js';
+import { inertControls } from '../../test/html.js';
 
 // The shared parts (messageMeta, replyBody, voiceControls, providerIcons) draw components, and the page's Markdown is drawn through `trusted`;
 // HTML given to JSX as a child would show as text such as "<time class=…".
@@ -22,7 +23,7 @@ const MARKUP = /<\/?[a-z][\w-]*[\s/>]/i;
 function markupText(tree: ComponentChild): string[] {
   const host = document.createElement('div');
 
-  mount(host, <MarkdownLinksContext.Provider value={markdownHandlers()}>{tree}</MarkdownLinksContext.Provider>);
+  mount(host, inertControls(tree));
   const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
   const found: string[] = [];
 

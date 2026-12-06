@@ -16,7 +16,7 @@ import { attachments } from './attachments.js';
 import type { Attached } from './attachments.js';
 import type { QuestionsChip } from './cardLinks.js';
 import { Composer, DraftNote, renderEndedNote } from './composer.js';
-import type { ComposerActions } from './composer.js';
+import type { ComposerActions, EndedNoteActions } from './composer.js';
 import { composerInput, mentionOf, sentTexts } from './composerInput.js';
 import { composerList } from './composerList.js';
 import { contextMenu } from './contextMenu.js';
@@ -52,6 +52,8 @@ export interface ComposerInputs {
   chip(): ComponentProps<typeof QuestionsChip>;
   /** Whether the ended session's Resume is on its way. */
   resuming(): boolean;
+  /** Resume and Show current session in the note above the composer. */
+  ended: EndedNoteActions;
   /** Shows why something was refused or failed in the toast, or with null hides a refusal shown there. */
   showError(text: string | null): void;
   /** Says something in the toast. */
@@ -256,7 +258,7 @@ export function composerFeature(inputs: ComposerInputs) {
           }}
         />
       ) : (
-        renderEndedNote(state.session, inputs.resuming(), state.scope?.earlier === true ? (state.scope.workItemId ?? null) : null)
+        renderEndedNote(state.session, inputs.resuming(), inputs.ended, state.scope?.earlier === true ? (state.scope.workItemId ?? null) : null)
       ),
     );
   };
