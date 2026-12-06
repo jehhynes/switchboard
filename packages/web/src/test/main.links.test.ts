@@ -601,6 +601,34 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("opens a web link in a reply's text in a link tab of its own, and leaves it to the browser where the page has none", async () => {
+    window.innerWidth = 1920;
+    const sent: Record<string, unknown>[] = [];
+    const answer = (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as typeof globalThis.fetch;
+    const items = [reply('r1', 2, { opening: 'See [the log](https://example.com/log).' })];
+    const follow = (): MouseEvent => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+      root.querySelector('li[data-id="r1"] .body a[href="https://example.com/log"]')!.dispatchEvent(event);
+      return event;
+    };
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: answer, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, toExtension: async (_id, message) => { sent.push(message); return { ok: true }; } });
+
+    hello(FakeSource.last!, { settings: { iframeBrowser: true }, items }); await flush();
+    expect(follow().defaultPrevented).toBe(true);
+    await flush();
+    expect(root.querySelector('#detail [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url')).toBe('https://example.com/log');
+    expect(sent.filter((message) => message['type'] === 'iframe-launch').map((message) => message['url'])).toEqual(['https://example.com/log']);
+    page.close();
+
+    // Without the extension the browser follows the link itself.
+    const plain = startPage(root, { linkKinds: LINK_KINDS, fetch: answer, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+
+    hello(FakeSource.last!, { settings: { iframeBrowser: true }, items }); await flush();
+    expect(follow().defaultPrevented).toBe(false);
+    plain.close();
+  });
+
   it('uses the local default browser for Ctrl or Meta pill clicks without selecting or calling the extension, and shows refusals', async () => {
     const sent = vi.fn(async () => ({ ok: true }));
     const page = startPage(root, {

@@ -2945,7 +2945,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     copyReply: (reply) => void navigator.clipboard?.writeText(reply.opening),
     openReply: (id) => openReply(id),
     earlier: () => void earlier(),
-    webLink: (url, name) => features.link(url, name),
+    openTextLink: (url, name) => links.openTextLink(url, name),
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
@@ -2993,10 +2993,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.tabMenu = false;
     }
 
-    // A conversation's web link a feature opens itself (`PageFeature.link`), as in an embedded link tab; else it opens as links do.
-    const web = event.defaultPrevented ? null : target.closest<HTMLAnchorElement>('.body a[href][target="_blank"]');
+    // A web link in other Markdown text, as History's or a document's, opens as the conversation's does (`openTextLink`); the timeline's
+    // replies open their own.
+    const web = target.closest('.timeline') !== null ? null : target.closest<HTMLAnchorElement>('.body a[href][target="_blank"]');
 
-    if (web !== null && webLink(web.getAttribute('href') ?? '') && features.link(web.href, web.textContent ?? '')) {
+    if (web !== null && webLink(web.getAttribute('href') ?? '') && links.openTextLink(web.href, web.textContent ?? '')) {
       event.preventDefault();
       return;
     }

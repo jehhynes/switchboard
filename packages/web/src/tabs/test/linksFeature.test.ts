@@ -84,14 +84,14 @@ describe('the link tabs (linksFeature.ts)', () => {
 
     expect(sent).toEqual([{ type: 'links' }]);
     await tick();
-    expect(feature.link!(docs, 'Docs')).toBe(true);
+    expect(feature.openTextLink(docs, 'Docs')).toBe(true);
     await tick();
     expect(sent.at(-1)).toEqual({ type: 'open', url: docs, until: 10_000 + 2_000 - 500 });
     expect(opened).toEqual([]);
 
     // The extension did not open it, so the page does.
     answers.opened = false;
-    expect(feature.link!(docs, 'Docs')).toBe(true);
+    expect(feature.openTextLink(docs, 'Docs')).toBe(true);
     await tick();
     expect(opened).toEqual([docs]);
   });
@@ -103,7 +103,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       const { feature, opened, page } = build((message) => (message['type'] === 'links' ? { links: true } : new Promise(() => {})));
 
       await vi.advanceTimersByTimeAsync(0);
-      expect(feature.link!(docs, 'Docs')).toBe(true);
+      expect(feature.openTextLink(docs, 'Docs')).toBe(true);
       page.abort();
       await vi.advanceTimersByTimeAsync(5_000);
       expect(opened).toEqual([]);
@@ -116,7 +116,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     const { feature, sent, opened } = build();
 
     await tick();
-    expect(feature.link!(docs, 'Docs')).toBe(false);
+    expect(feature.openTextLink(docs, 'Docs')).toBe(false);
     expect(sent).toEqual([{ type: 'links' }]);
     expect(opened).toEqual([]);
   });
@@ -135,7 +135,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     expect(tabUrls(feature.kind)).toEqual([issue]);
 
     calls.length = 0;
-    expect(feature.link!(docs, 'Docs')).toBe(true);
+    expect(feature.openTextLink(docs, 'Docs')).toBe(true);
     expect(calls).toEqual(['show browser', 'save']);
     expect(tabUrls(feature.kind)).toEqual([issue, docs]);
     expect(feature.kind.route()).toEqual({ t: 'link', with: { u: docs } });

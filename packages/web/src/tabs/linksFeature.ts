@@ -143,6 +143,11 @@ export interface Links extends PageFeature {
   openLink(url: string, name?: string, chosen?: boolean): void;
   /** Opens a row's web link: in its work item's link tab, a pool ticket's in its own (`pool.show`), else in the extension's tab group, else `otherwise`. */
   openRowLink(key: string, row: PageRow, url: string, otherwise: () => void): void;
+  /**
+   * Opens a web link in Markdown text that would open in a new tab, as a reply's: in its own embedded tab, else in the extension's tab group when
+   * it answers; false when neither can, so the browser opens it.
+   */
+  openTextLink(url: string, name: string): boolean;
   /** A work item was chosen: what the extension's host asked to show for another waits no more. */
   selected(workItemId: number): void;
   /** The work item's select was refused: what the extension's host asked to show for it waits no more. */
@@ -505,8 +510,7 @@ export function linksFeature(inputs: LinksInputs): Links {
         iframe.follow(inputs.row(), inputs.review());
       }
     },
-    // A link in the conversation's text opens in its own embedded tab, else in the extension's tab group when it answers, else as links do.
-    link: (url, name) => {
+    openTextLink: (url, name) => {
       if (!(browserReady() || extensionLinks)) {
         return false;
       }

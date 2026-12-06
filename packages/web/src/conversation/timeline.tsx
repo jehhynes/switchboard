@@ -32,7 +32,7 @@ export interface TimelineActions {
   /** Reads the page of items before the oldest the page holds. */
   earlier(): void;
   /** A web link in a reply's text, which opens in a new tab; true when it was opened, as in an embedded link tab, so the browser does not. */
-  webLink(url: string, name: string): boolean;
+  openTextLink(url: string, name: string): boolean;
   /** Presses one key of the prompt a session waits on in its terminal. */
   promptKey(key: string): void;
   /** A request's option chosen, or its field typed in, by `<request ID>:<question ID>`. */
@@ -41,7 +41,7 @@ export interface TimelineActions {
   answerRequest(requestId: string, decision: string | null): void;
 }
 
-const NO_ACTIONS: TimelineActions = { resend() {}, copyReply() {}, openReply() {}, earlier() {}, webLink: () => false, promptKey() {}, requestValue() {}, answerRequest() {} };
+const NO_ACTIONS: TimelineActions = { resend() {}, copyReply() {}, openReply() {}, earlier() {}, openTextLink: () => false, promptKey() {}, requestValue() {}, answerRequest() {} };
 const TimelineActionsContext = createContext<TimelineActions>(NO_ACTIONS);
 
 /**
@@ -137,7 +137,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
     const link = target.closest<HTMLAnchorElement>('a[href][target="_blank"]');
 
     if (link !== null) {
-      if (webLink(link.getAttribute('href') ?? '') && actions.webLink(link.href, link.textContent ?? '')) {
+      if (webLink(link.getAttribute('href') ?? '') && actions.openTextLink(link.href, link.textContent ?? '')) {
         event.preventDefault();
       }
 

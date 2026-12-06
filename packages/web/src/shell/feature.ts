@@ -15,11 +15,6 @@ export interface PageFeature {
   follow?(shown: string | null, turnEnded: boolean): void;
   /** A press the page's own controls, links and tabs did not take, which the page offers last; true when it was one of the feature's. */
   click?(target: HTMLElement, event: MouseEvent): boolean;
-  /**
-   * A press on a web link in the conversation's text that opens in a new tab, offered before the page's own controls, which may hold the link,
-   * as a folded reply's fade does; true when the feature opened it, so the browser does not.
-   */
-  link?(url: string, name: string): boolean;
   /** A key the page's tab strips did not take; true when the feature handled it. */
   key?(event: KeyboardEvent): boolean;
   /** A stream event the page applied (`data`), after all else it does for the event but draw, with the pinned state before it. */
@@ -42,7 +37,7 @@ export interface PageFeature {
   pageDrawn?(): void;
 }
 
-/** The features the page registers, each hook run feature by feature in the order registered; a press, a link or a key stops at the first that takes it. */
+/** The features the page registers, each hook run feature by feature in the order registered; a press or a key stops at the first that takes it. */
 export function pageFeatures() {
   const features: PageFeature[] = [];
 
@@ -51,7 +46,6 @@ export function pageFeatures() {
     add: <F extends PageFeature>(feature: F): F => (features.push(feature), feature),
     follow: (shown: string | null, turnEnded = false): void => features.forEach((one) => one.follow?.(shown, turnEnded)),
     click: (target: HTMLElement, event: MouseEvent): boolean => features.some((one) => one.click?.(target, event) === true),
-    link: (url: string, name: string): boolean => features.some((one) => one.link?.(url, name) === true),
     key: (event: KeyboardEvent): boolean => features.some((one) => one.key?.(event) === true),
     event: (type: string, before: StateView | null, data: PageEvent): void => features.forEach((one) => one.event?.(type, before, data)),
     hello: (shownItem: number | null): void => features.forEach((one) => one.hello?.(shownItem)),

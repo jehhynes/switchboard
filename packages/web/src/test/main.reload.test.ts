@@ -590,11 +590,10 @@ describe('the page in use', () => {
 
     const first = open(true);
 
-    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups });
+    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
     await flush();
     // A web link of the conversation opens a link tab of its own, named by its link.
-    root.querySelector('#panel .timeline')!.insertAdjacentHTML('beforeend', `<li><div class="body"><a href="${docs}" target="_blank">Guide</a></div></li>`);
-    root.querySelector<HTMLElement>(`#panel a[href="${docs}"]`)!.click();
+    root.querySelector<HTMLElement>(`#panel .timeline a[href="${docs}"]`)!.click();
     await flush();
     expect(selected()).toBe(docs);
     // The ticket's link tab closed.
