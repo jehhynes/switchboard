@@ -105,8 +105,6 @@ export interface LinksInputs {
   draw(): void;
   /** Runs at once a draw asked for and not yet run. */
   flush(): void;
-  /** Closes More. */
-  closeMore(): void;
   /** The extension's host answered that it shows link tabs, the first time since it stopped: the work item opens on its opening tabs again unless a tab was chosen (`openTabs`). */
   ready(): void;
   /** Offers the browser extension's download (Get the browser extension). */
@@ -297,8 +295,6 @@ export function linksFeature(inputs: LinksInputs): Links {
    * kept among the work item's link tabs and selected, with or without the extension, never opened in a browser tab.
    */
   const openLink = (url: string, name = '', chosen = true): void => {
-    inputs.closeMore();
-
     const w = workItemId();
 
     if (!chosen) {
@@ -328,7 +324,6 @@ export function linksFeature(inputs: LinksInputs): Links {
         iframe.select(url);
       }
 
-      inputs.closeMore();
       inputs.draw();
     } else {
       openLink(url);

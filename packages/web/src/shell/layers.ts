@@ -36,6 +36,13 @@ export function controlOf(target: EventTarget | null, root: ParentNode): HTMLEle
     return null;
   }
 
+  // A `Menu` (menu.tsx), its button or anything it opened, as the bell's notices: its button.
+  const anchor = target.closest('[data-menu]');
+
+  if (anchor !== null) {
+    return anchor.querySelector<HTMLElement>('[aria-expanded]');
+  }
+
   const menu = target.closest('[role="menu"]');
 
   if (menu !== null) {

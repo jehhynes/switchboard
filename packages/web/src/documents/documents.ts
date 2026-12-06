@@ -81,8 +81,6 @@ export interface DocumentsInputs {
   replaceColumn(from: TabKind, to: TabKind): boolean;
   /** Keeps the tab shown as the operator's choice for the work item, in the server (`page-tabs`). */
   saveTab(): void;
-  /** Closes More. */
-  closeMore(): void;
   /** Closes a tab by its ID and shows its neighbour when it showed (`closeDoc`). */
   closeTab(id: string): void;
   /** Opens a folder a link named in the Changes tab's explorer. */
@@ -231,8 +229,6 @@ export function documents(inputs: DocumentsInputs): Documents {
    * it keeps nothing in the server and opens no closed artifact again.
    */
   const openArtifactTab = (path: string, choice = true): void => {
-    inputs.closeMore();
-
     if (!choice && closedNow().has(path)) {
       inputs.draw();
       return;
@@ -254,7 +250,6 @@ export function documents(inputs: DocumentsInputs): Documents {
   };
 
   const openFileTab = (path: string, line: number | null = null, choice = true): void => {
-    inputs.closeMore();
     files.open(path, line, choice);
   };
 

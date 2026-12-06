@@ -67,7 +67,6 @@ describe('the link tabs (linksFeature.ts)', () => {
       takePane: () => {},
       draw: () => void calls.push('draw'),
       flush: () => {},
-      closeMore: () => {},
       ready: () => void calls.push('ready'),
       offerExtension: () => void calls.push('offer'),
       hostFocus: () => {},

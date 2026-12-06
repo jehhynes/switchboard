@@ -65,7 +65,7 @@ export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyR
 /** Markdown link handlers that open nothing, leaving web links to the browser. */
 export const markdownHandlers = (): MarkdownLinks => ({ openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => false) });
 /** Question card handlers that do nothing. */
-export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), menu: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
+export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
 /** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */
 const HISTORY_CATEGORIES = [

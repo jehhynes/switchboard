@@ -2,6 +2,7 @@
 // tabs the kinds give (each kind in its feature's folder).
 import { cloneElement } from 'preact';
 import type { ComponentChildren, VNode } from 'preact';
+import { Menu } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
 import type { Readable } from '../shell/store.js';
 import { fitTabs, stripTabs, UNMEASURED } from './tabs.js';
@@ -26,16 +27,13 @@ export function UnreadDot({ label = 'Unread' }: { label?: string }) {
   return <span class="unread-dot" role="img" title={label} aria-label={label}></span>;
 }
 
-/** How a strip draws: the room its tabs have, whether the More menu is open, and the page's kinds of tab, in strip order. */
+/** How a strip draws: the room its tabs have, the list row whose tabs it shows, and the page's kinds of tab, in strip order. */
 export interface TabStripOptions {
   /** The strip's room (`fitTabs`), unmeasured by default, which shows every tab: as measured, which the strip follows (`fitting`), or fixed. */
   fit?: TabFit | Readable<TabFit>;
-  menu: boolean;
+  /** The list row whose tabs the strip shows (`rowKey`), a work item's or a pool ticket's: More's menu closes when another shows. */
+  row: string;
   kinds: readonly StripKind[];
-  /** Opens or closes the More menu. */
-  toggleMenu(): void;
-  /** Closes the More menu as one of its rows is chosen, before the row's own handler, which draws the page. */
-  closeMenu(): void;
 }
 
 /** A row of the More menu: its icon, its label, with the unread dot while `unread`, and its age in a column; `type`, what it opens, names it for screen readers only. */
@@ -77,27 +75,34 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
 /**
  * More, at the strip's end while some tabs do not fit or a kind has rows of its own for it (`StripKind.more`), as the closed artifacts: its icon,
  * with the unread dot on its corner while a row is unread, as a tab's, and how many rows it holds in its name and tooltip. Its menu lists each tab
- * the strip does not show, in strip order, then the kinds' own rows; a row does what its tab does.
+ * the strip does not show, in strip order, then the kinds' own rows; a row does what its tab does. The menu closes as a row is chosen, when
+ * another tab or another row's tabs show, and with More, so a More shown later starts closed.
  */
-function MoreMenu({ hidden, closed, strip }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; strip: TabStripOptions }) {
+function MoreMenu({ hidden, closed, closeOn }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; closeOn: string }) {
   const count = hidden.length + closed.length;
   const title = `${count} more ${count === 1 ? 'tab' : 'tabs'}`;
   const unreadCount = [...hidden, ...closed].filter((one) => one.unread).length;
 
   return (
-    <span class="tab-more">
-      <button class={`tab tab-more-button${strip.menu ? ' open' : ''}`} type="button" data-action="tab-menu" onClick={strip.toggleMenu} aria-haspopup="menu" aria-expanded={strip.menu} aria-label={`${title}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} title={title}>
-        <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-        {unreadCount > 0 ? <span class="unread-dot" aria-hidden="true"></span> : null}
-      </button>
-      {strip.menu ? (
-        <div class="menu glass tab-menu" role="menu" aria-label="More tabs" onClickCapture={(event) => (event.target as Element).closest('.menu-row') !== null && strip.closeMenu()}>
+    <Menu
+      as="span"
+      class="tab-more"
+      closeOn={closeOn}
+      button={(open, toggle) => (
+        <button class={`tab tab-more-button${open ? ' open' : ''}`} type="button" data-action="tab-menu" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`${title}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} title={title}>
+          <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+          {unreadCount > 0 ? <span class="unread-dot" aria-hidden="true"></span> : null}
+        </button>
+      )}
+    >
+      {(close) => (
+        <div class="menu glass tab-menu" role="menu" aria-label="More tabs" onClickCapture={(event) => (event.target as Element).closest('.menu-row') !== null && close()}>
           {hidden.map((tab) => tab.row())}
           {hidden.length > 0 && closed.length > 0 ? <div class="menu-separator" role="separator"></div> : null}
           {closed.map((one) => one.row())}
         </div>
-      ) : null}
-    </span>
+      )}
+    </Menu>
   );
 }
 
@@ -119,7 +124,7 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
   return (
     <>
       {fitted.map((tab) => cloneElement(tab.tab(), { key: tab.id, 'data-id': tab.id }))}
-      {hidden.length + shut.length > 0 ? <MoreMenu hidden={hidden} closed={shut} strip={strip} /> : null}
+      {hidden.length + shut.length > 0 ? <MoreMenu hidden={hidden} closed={shut} closeOn={`${strip.row} ${tabs.find((tab) => tab.selected)?.id ?? ''}`} /> : null}
     </>
   );
 }

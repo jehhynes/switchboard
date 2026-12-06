@@ -975,14 +975,14 @@ describe('the Console tab', () => {
 
   it('is the last tab, after Changes, in both strips', () => {
     const state = { ...EMPTY, connected: true, scope, session: session() };
-    const opened = { openArtifactPath: null, menu: false, now: 0, history: true };
+    const opened = { openArtifactPath: null, now: 0, history: true };
 
     expect([...html(drawTabs('conversation', state, false, opened)).matchAll(/data-tab="(\w+)"/g)].map((match) => match[1])).toEqual(['conversation', 'history', 'console']);
     expect([...html(drawSideSwitch('console', state, false, opened)).matchAll(/data-side="(\w+)"/g)].map((match) => match[1])).toEqual(['history', 'console']);
     expect(html(drawSideSwitch('console', state, false, opened))).toMatch(/aria-selected="true"[^>]*aria-label="Console"[ >]/);
     expect([...html(drawSideSwitch('browser', state, true, opened)).matchAll(/data-side="(\w+)"/g)].map((match) => match[1])).toEqual(['history', 'browser', 'console']);
     // After Changes, and before the column's end, as the maximize button.
-    const strip = { openArtifactPath: null, menu: false, now: 0, changes: newChanges() };
+    const strip = { openArtifactPath: null, now: 0, changes: newChanges() };
 
     expect(html(drawSideSwitch('history', state, false, strip, true, h('i', { class: 'end' })))).toMatch(/changes-tab[\s\S]*data-side="console"[\s\S]*class="end"/);
     expect(html(drawTabs('conversation', state, false, strip))).toMatch(/changes-tab[\s\S]*data-tab="console"/);

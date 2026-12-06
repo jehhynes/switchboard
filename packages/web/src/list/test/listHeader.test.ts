@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { PAGE_ASSETS } from '@switchboard/web';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
@@ -442,6 +443,111 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('.settings')).toBeNull();
     expect(root.querySelector('[inert]')).toBeNull();
 
+    page.close();
+  });
+
+  /** A key pressed where the focus is, as the keyboard sends it. */
+  const key = (name: string, target: Element = document.activeElement!) => act(() => void target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
+
+  it('takes Escape, Up and Down in each of its menus, Escape giving the focus back to the button that opened it', () => {
+    const { page, source } = start();
+
+    hello(source, { header: header({ notices: [orphans] }) });
+    click('.search-toggle');
+
+    for (const [opener, menu] of [['.source-toggle[data-kind="zoho"]', '.source-menu'], ['.more-actions', '.more-menu'], ['.search-range', '.range-menu']] as const) {
+      click(opener);
+      root.querySelector<HTMLElement>(opener)!.focus();
+
+      const rows = [...root.querySelectorAll<HTMLElement>(`${menu} .menu-row`)];
+
+      expect(rows.length).toBeGreaterThan(1);
+      // Down from the button takes the first row, then the next; Up goes back and stops at the first; Down stops at the last.
+      key('ArrowDown');
+      expect(document.activeElement).toBe(rows[0]);
+      key('ArrowDown');
+      expect(document.activeElement).toBe(rows[1]);
+      key('ArrowUp');
+      key('ArrowUp');
+      expect(document.activeElement).toBe(rows[0]);
+      key('ArrowUp');
+      for (const _ of rows) key('ArrowDown');
+      expect(document.activeElement).toBe(rows.at(-1));
+      key('Escape');
+      expect(root.querySelector(menu)).toBeNull();
+      expect(document.activeElement).toBe(root.querySelector(opener));
+    }
+
+    // Up from the button takes the last row.
+    click('.more-actions');
+    key('ArrowUp', root.querySelector('.more-actions')!);
+    expect(document.activeElement).toBe([...root.querySelectorAll('.more-menu .menu-row')].at(-1));
+    // An Escape with the focus fallen to the page's body closes the open menu too.
+    (document.activeElement as HTMLElement).blur();
+    key('Escape', document.body);
+    expect(root.querySelector('.more-menu')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('.more-actions'));
+
+    // The bell's notices hold no menu rows: Escape closes them and gives the focus back to the bell.
+    click('.notice-bell');
+    root.querySelector<HTMLElement>('[data-action="list-notice-dismiss-all"]')!.focus();
+    key('Escape');
+    expect(root.querySelector('.notice-panel')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
+
+    // An Escape a part already used closes nothing.
+    click('.more-actions');
+    root.querySelector<HTMLElement>('.more-menu .menu-row')!.addEventListener('keydown', (event) => event.preventDefault());
+    key('Escape', root.querySelector('.more-menu .menu-row')!);
+    expect(root.querySelector('.more-menu')).not.toBeNull();
+    page.close();
+  });
+
+  it("moves Up and Down past More's source rows on a page wider than a phone's, whose stylesheet hides them there", () => {
+    const style = document.createElement('style');
+
+    style.textContent = PAGE_ASSETS['page.css']!.body;
+    document.head.append(style);
+    onTestFinished(() => style.remove());
+    window.innerWidth = 1440;
+
+    const { page, source } = start();
+
+    hello(source);
+    expect(document.documentElement.classList.contains('phone')).toBe(false);
+    click('.more-actions');
+    key('ArrowDown', root.querySelector('.more-actions')!);
+    expect(document.activeElement).toBe(root.querySelector('.more-menu [data-action="list-later-held"]'));
+    key('ArrowUp');
+    expect(document.activeElement).toBe(root.querySelector('.more-menu [data-action="list-later-held"]'));
+    page.close();
+  });
+
+  it('gives the focus back to the bell when a dialog a notice opened closes', async () => {
+    const { page, source } = start();
+    const press = (selector: string) => {
+      act(() => void root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+      click(selector);
+    };
+
+    hello(source, { header: header({ notices: [orphans] }) });
+    press('.notice-bell');
+    press('[data-action="list-notice-action"][data-kind="held"]');
+    await flush();
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Held sessions');
+    press('#list-dialog .dialog-close');
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
+
+    // Chosen by the keyboard too.
+    click('.notice-bell');
+    root.querySelector<HTMLElement>('[data-action="list-notice-action"][data-kind="held"]')!.focus();
+    key('Enter');
+    click('[data-action="list-notice-action"][data-kind="held"]');
+    await flush();
+    key('Escape', root.querySelector('#list-dialog .dialog')!);
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
     page.close();
   });
 

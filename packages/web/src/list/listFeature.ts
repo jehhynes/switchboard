@@ -294,7 +294,6 @@ export function listFeature(inputs: ListInputs) {
   /** Closes the header's actions menu and the list's row menu. */
   const closeMenus = (): void => {
     view.actions = false;
-    view.tabMenu = false;
     view.rowMenu = null;
     view.linkMenu = false;
   };

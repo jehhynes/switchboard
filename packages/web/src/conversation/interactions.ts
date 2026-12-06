@@ -51,7 +51,7 @@ export function interactions(inputs: InteractionInputs) {
     let ui = view.cards.get(key);
 
     if (ui === undefined) {
-      ui = { local: null, pending: 0, sending: false, error: null, menuOpen: false };
+      ui = { local: null, pending: 0, sending: false, error: null };
       view.cards.set(key, ui);
     }
 
@@ -298,19 +298,6 @@ export function interactions(inputs: InteractionInputs) {
     draw();
     void readPrompt();
   };
-  /** Closes each question card's open menu but the one whose anchor is `keep`; true when one closed. */
-  const closeCardMenus = (keep: Element | null): boolean => {
-    let closed = false;
-
-    for (const button of root.querySelectorAll<HTMLElement>('.qc-menu-button[aria-expanded="true"]')) {
-      if (keep === null || !keep.contains(button)) {
-        cardUi(button.dataset['card']!).menuOpen = false;
-        closed = true;
-      }
-    }
-
-    return closed;
-  };
   let flushing: Promise<unknown> | null = null;
 
   return {
@@ -319,18 +306,8 @@ export function interactions(inputs: InteractionInputs) {
       pick: pickCard,
       step: stepCard,
       send: (key: string): void => void sendCard(key),
-      menu: (key: string): void => {
-        const ui = cardUi(key);
-
-        ui.menuOpen = !ui.menuOpen;
-        draw();
-      },
       dismiss: (key: string, slug: string): void => {
         const ui = cardUi(key);
-
-        ui.menuOpen = false;
-        draw();
-
         const session = page().session;
 
         if (session !== null) {
@@ -437,7 +414,6 @@ export function interactions(inputs: InteractionInputs) {
       }
     },
     answerRequest: (requestId: string, decision: string | null): void => void answerRequest(requestId, decision),
-    closeMenus: closeCardMenus,
     readPrompt,
     takeDrafts,
     /** A message this page sent that was not sent, with why: a card's answer goes back to its card; true when it was one. */

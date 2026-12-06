@@ -1,4 +1,5 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
@@ -47,6 +48,11 @@ describe('the page in use', () => {
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
   const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  /** Opens or closes a menu, whose component draws it, and runs the microtasks after that draw: the page paints only after them. */
+  const toggleMenu = async (selector: string) => {
+    act(() => click(selector));
+    for (let turn = 0; turn < 4; turn++) await Promise.resolve();
+  };
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
     const panel = root.querySelector('#panel')!.cloneNode(true) as Element;
@@ -105,12 +111,12 @@ describe('the page in use', () => {
     expect(last()).toMatchObject({ left: 1000, holes: [], dim: 0, modal: false });
 
     // The More menu over the Browser tab is cut out of the frame, which stays.
-    click('#detail [data-action="tab-menu"]');
-    // At the end of the draw that opened it, before the page paints it.
+    await toggleMenu('#detail [data-action="tab-menu"]');
+    // Before the page paints it.
     expect(last()).toMatchObject({ left: 1000, holes: [{ left: 1400, top: 100, width: 480, height: 400 }], modal: false });
     await flush();
     expect(last()).toMatchObject({ left: 1000, holes: [{ left: 1400, top: 100, width: 480, height: 400 }], modal: false });
-    click('#detail [data-action="tab-menu"]');
+    await toggleMenu('#detail [data-action="tab-menu"]');
     await flush();
     expect(last()).toMatchObject({ left: 1000, holes: [] });
 
@@ -175,7 +181,7 @@ describe('the page in use', () => {
     page.close();
   }, 20_000);
 
-  it('cuts a menu out of the embedded browser where it is placed, flipped to fit, in the draw that opens it', async () => {
+  it('cuts a menu out of the embedded browser where it is placed, flipped to fit, before the page paints it', async () => {
     vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
     const postMessage = vi.mocked(window.parent.postMessage);
     window.innerWidth = 1920;
@@ -211,7 +217,7 @@ describe('the page in use', () => {
     await flush();
     const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1);
 
-    click('#detail [data-action="tab-menu"]');
+    await toggleMenu('#detail [data-action="tab-menu"]');
     expect(root.querySelector('#detail .tab-menu')!.classList.contains('flip-x')).toBe(true);
     expect(last()).toMatchObject({ holes: [{ left: 1420, top: 120, width: 480, height: 400 }] });
     page.close();

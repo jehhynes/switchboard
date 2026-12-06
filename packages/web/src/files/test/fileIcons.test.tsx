@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileIcon, fileIconClass, iconOf, iconStyles, languageOf, resetFileIcons, registerFileIconLoader } from '../fileIcons.js';
 import type { FileIconMap } from '../fileIcons.js';
+import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { html } from '../../test/html.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
@@ -207,7 +208,7 @@ describe('the page', () => {
 
     const narrow = vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue({ width: 1 } as DOMRect);
     strip.querySelector<HTMLElement>('[data-side="history"], [data-tab="history"]')!.click();
-    root.querySelector<HTMLElement>('.tab-more-button')!.click();
+    act(() => root.querySelector<HTMLElement>('.tab-more-button')!.click());
     expect([...root.querySelectorAll('.tab-menu [data-action="artifact"] .menu-gutter > span')].map((icon) => icon.className)).toEqual(shown);
     // Measured unmeasured again, the strip shows every tab, Changes among them.
     narrow.mockRestore();

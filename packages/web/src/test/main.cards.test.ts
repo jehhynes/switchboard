@@ -51,7 +51,8 @@ describe('the page in use', () => {
     return { page, source: FakeSource.last!, mermaid, opened };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  // In `act`, so a component's own state drawn after the click, as a menu's, shows at once.
+  const click = (selector: string) => void act(() => root.querySelector<HTMLElement>(selector)!.click());
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
     const panel = root.querySelector('#panel')!.cloneNode(true) as Element;
@@ -546,16 +547,16 @@ describe('the page in use', () => {
     // A letter there is the menu's, not an answer.
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
     expect(root.querySelector('[data-letter="A"]')!.getAttribute('aria-checked')).toBe('false');
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
     expect(menuOpen()).toBe(false);
     expect(root.classList.contains('maximized')).toBe(true);
     expect(document.activeElement).toBe(root.querySelector('.qc-menu-button'));
 
     // A press inside keeps it, one outside closes it.
     click('.qc-menu-button');
-    root.querySelector('.qc-menu')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => void root.querySelector('.qc-menu')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(menuOpen()).toBe(true);
-    root.querySelector('.qc-head')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => void root.querySelector('.qc-head')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(menuOpen()).toBe(false);
 
     // Placed in the conversation's box (top 100, bottom 400 on a 600 px page): its button 30 px above the box's bottom opens it upward.

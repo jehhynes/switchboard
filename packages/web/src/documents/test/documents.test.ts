@@ -70,7 +70,6 @@ describe('the documents (documents.ts)', () => {
       show: (kind) => void (chosen.push(kind.id), (now.shown = kind)),
       replaceColumn: (from, to) => now.column === from && ((now.column = to), true),
       saveTab: () => void now.saves++,
-      closeMore: () => {},
       closeTab: (id) => void closedTabs.push(id),
       openFolder: () => {},
       draw: () => void now.draws++,

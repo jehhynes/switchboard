@@ -15,6 +15,7 @@ import { EMPTY } from '../../shell/pageState.js';
 import type { PageState } from '../../shell/pageState.js';
 import { newView } from '../../shell/pageUiState.js';
 import { mount } from '../../shell/island.js';
+import { act } from 'preact/test-utils';
 import { frameLink } from '../iframeBrowser.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -123,7 +124,7 @@ describe('stripTabs', () => {
 
 describe('the strips drawn from stripTabs', () => {
   const state: PageState = { ...EMPTY, artifacts: full.artifacts as ArtifactView[] };
-  const strip = { links, link: links[1]!.url, openArtifactPath: null, menu: false, now: 0, files: full.files, changes: newChanges() };
+  const strip = { links, link: links[1]!.url, openArtifactPath: null, now: 0, files: full.files, changes: newChanges() };
   const open = { ...strip, history: true };
   const draw = (tree: ReturnType<typeof drawTabs>): HTMLElement[] => {
     const host = document.createElement('div');
@@ -255,10 +256,12 @@ describe('a kind of tab the strip does not know', () => {
       })),
   };
   // Listed after the links.
-  const drawn = { links, link: links[1]!.url, openArtifactPath: null, menu: true, now: 0, files: full.files, changes: newChanges(), history: true };
+  const drawn = { links, link: links[1]!.url, openArtifactPath: null, now: 0, files: full.files, changes: newChanges(), history: true };
   const page = drawnKinds(state, true, drawn, true);
   const kinds = [...page.slice(0, 5), acme, ...page.slice(5)];
   const strip = { ...drawn, kinds };
+  /** Opens the strip's More menu as a press does. */
+  const openMore = (host: HTMLElement): void => void act(() => host.querySelector<HTMLElement>('.tab-more-button')!.click());
 
   it('draws an unknown tab kind in its order with its own markup', () => {
     const host = document.createElement('div');
@@ -274,6 +277,7 @@ describe('a kind of tab the strip does not know', () => {
     const fit: TabFit = { width: 250, more: 50, plain: 100, closable: 100, measured: {} };
 
     mount(host, drawSideSwitch('history', state, true, { ...strip, fit }, true));
+    openMore(host);
     // Its fit of -1 keeps it before Changes.
     expect([...host.querySelectorAll<HTMLElement>('nav > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(['history', 'acme:one']);
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu [data-acme]')].map((row) => row.dataset['acme'])).toEqual(['two']);
@@ -288,7 +292,7 @@ describe('a kind of tab the strip does not know', () => {
     const writer = new Store().own<'tabFit', TabFit>('tabFit', UNMEASURED);
     const host = document.createElement('div');
 
-    mount(host, drawSideSwitch('history', state, true, { ...strip, menu: false, fit: { get: writer.get, subscribe: writer.subscribe } }, true));
+    mount(host, drawSideSwitch('history', state, true, { ...strip, fit: { get: writer.get, subscribe: writer.subscribe } }, true));
     expect(host.querySelector('.tab-more')).toBeNull();
     writer.set({ width: 350, more: 50, plain: 100, closable: 100, measured: {} });
     await Promise.resolve();
@@ -303,6 +307,7 @@ describe('a kind of tab the strip does not know', () => {
 
     // The closed artifact is the artifact kind's row; with that kind left out, More neither lists nor counts it.
     mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, unread: () => false, closeTab: () => {} }), parked] }, true));
+    openMore(host);
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['x']);
     expect(host.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('1 more tab, 1 unread');
     mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, unread: () => false, closeTab: () => {} }), artifactsStrip({ artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));

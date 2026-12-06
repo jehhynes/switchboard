@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from 'preact';
+import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { briefLead, CardActionsContext, cardKeyAction, QuestionCard, stepAnnouncement } from '../questionCard.js';
 import type { CardActions, CardRender } from '../questionCard.js';
@@ -26,7 +27,7 @@ const NEW = [
   '   - B) Build directly',
 ].join('\n');
 const reply = (id: string, opening: string): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, rewrittenBy: null, withdrawn: false, at: 10 });
-const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), menu: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
+const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 /** A card drawn into a host of its own, with the actions given. */
 const drawCard = (card: LedgerCard, draft: CardDraft | undefined, options: CardRender, actions: CardActions = noActions()): HTMLElement => {
   const div = document.createElement('div');
@@ -150,11 +151,12 @@ describe('the question card (design § 6)', () => {
   });
 
   it('offers Dismiss in the header menu, for the current question', () => {
-    const view = drawCard(card, { step: 'phone-layout', picks: {} }, { canAnswer: true, menuOpen: true });
+    const view = drawCard(card, { step: 'phone-layout', picks: {} }, { canAnswer: true });
 
+    expect(view.querySelector('.qc-dismiss')).toBeNull();
+    act(() => view.querySelector<HTMLButtonElement>('.qc-menu-button')!.click());
     expect(view.querySelector('.qc-menu-button')?.getAttribute('aria-expanded')).toBe('true');
     expect(view.querySelector('.qc-dismiss')?.getAttribute('data-slug')).toBe('phone-layout');
-    expect(drawCard(card, undefined, { canAnswer: true }).querySelector('.qc-dismiss')).toBeNull();
   });
 
   it('shows withdrawn and replaced questions as struck rows under the stepper, with the reason and a link to the new question', () => {
@@ -229,14 +231,13 @@ describe('the question card (design § 6)', () => {
 
   it("calls the card's actions from its controls with the card, the question and the option", () => {
     const actions = noActions();
-    const view = drawCard(card, { step: 'phone-layout', picks: { 'phone-layout': { letters: ['B'], other: null } } }, { canAnswer: true, menuOpen: true }, actions);
+    const view = drawCard(card, { step: 'phone-layout', picks: { 'phone-layout': { letters: ['B'], other: null } } }, { canAnswer: true }, actions);
 
+    act(() => view.querySelector<HTMLButtonElement>('.qc-menu-button')!.click());
     view.querySelector<HTMLButtonElement>('.qc-option[data-letter="A"]')!.click();
     view.querySelector<HTMLButtonElement>('.qc-next')!.click();
     view.querySelector<HTMLButtonElement>('.qc-back')!.click();
     view.querySelector<HTMLButtonElement>('.qc-dot[data-slug="design-first"]')!.click();
-    view.querySelector<HTMLButtonElement>('.qc-dismiss')!.click();
-    view.querySelector<HTMLButtonElement>('.qc-menu-button')!.click();
     const comment = view.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
 
     comment.value = 'both';
@@ -244,11 +245,13 @@ describe('the question card (design § 6)', () => {
     view.querySelector('.qc-option')!.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
     // A key in the header menu is the menu's, not the card's.
     view.querySelector('.qc-dismiss')!.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+    // Skipping closes the menu.
+    act(() => view.querySelector<HTMLButtonElement>('.qc-dismiss')!.click());
+    expect(view.querySelector('.qc-menu')).toBeNull();
 
     expect(vi.mocked(actions.pick).mock.calls).toEqual([['reply:r1', 'phone-layout', 'A']]);
     expect(vi.mocked(actions.step).mock.calls).toEqual([['reply:r1', 'next'], ['reply:r1', 'back'], ['reply:r1', 'design-first']]);
     expect(vi.mocked(actions.dismiss).mock.calls).toEqual([['reply:r1', 'phone-layout']]);
-    expect(vi.mocked(actions.menu).mock.calls).toEqual([['reply:r1']]);
     expect(vi.mocked(actions.comment).mock.calls).toEqual([['reply:r1', 'phone-layout', 'both', comment]]);
     expect(vi.mocked(actions.key).mock.calls.map(([key, event]) => [key, event.key])).toEqual([['reply:r1', '2']]);
 

@@ -37,10 +37,8 @@ export interface PageUiState {
   newDraft: NewDraft | null;
   /** The prompt the session waits on in its terminal, as last read, for the session it was read for; a key being sent waits. */
   prompt: { sessionId: string; prompt: ScreenPrompt | null; sending: boolean } | null;
-  /** Whether the shown strip's More menu is open. */
-  tabMenu: boolean;
   /** The connection's dot in the conversation's head (connectionView.tsx); none before the page first connected. */
   connection?: DotView | null;
 }
 
-export const newView = (): PageUiState => ({ open: new Set(), picker: false, cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null, tabMenu: false });
+export const newView = (): PageUiState => ({ open: new Set(), picker: false, cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null });

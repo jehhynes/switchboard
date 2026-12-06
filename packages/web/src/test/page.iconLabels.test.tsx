@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ProviderMark } from '../shell/providerIcons.js';
-import { mount } from '../shell/island.js';
+import { mount, unmount } from '../shell/island.js';
+import { act } from 'preact/test-utils';
 import { renderHeader } from '../conversation/header.js';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { newChanges } from '../changes/changes.js';
@@ -25,10 +26,20 @@ const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it'
 const state: PageState = { ...EMPTY, connected: true, scope, session, artifacts: [1, 2, 3, 4].map(artifact), state: { id: 'st', sessionId: 's', at: 1, headline: 'Done', body: null, stale: null, unread: true } };
 const changes = { ...newChanges(), list: { total: 2, rows: [] } as never };
 
-function draw(tree: ComponentChild): HTMLElement {
+/** Draws a tree into a host of its own; with `press`, then clicks the control it selects, as a menu's button. */
+/** The hosts drawn with a menu opened, which listens on the document until its component ends. */
+const opened: HTMLElement[] = [];
+
+afterEach(() => opened.splice(0).forEach(unmount));
+
+function draw(tree: ComponentChild, press?: string): HTMLElement {
   const host = document.createElement('div');
 
   mount(host, inertControls(tree));
+  if (press !== undefined) {
+    opened.push(host);
+    act(() => host.querySelector<HTMLElement>(press)!.click());
+  }
   return host;
 }
 
@@ -42,8 +53,8 @@ function labelSelector(): string {
 
 describe('the tab strips', () => {
   const strips = [
-    draw(drawTabs('conversation', state, true, { openArtifactPath: null, menu: false, now: 0, changes, history: true }, true)),
-    draw(drawSideSwitch('history', state, true, { openArtifactPath: 'chat/a2.md', fit: room(7), menu: false, now: 0, changes, history: true }, true)),
+    draw(drawTabs('conversation', state, true, { openArtifactPath: null, now: 0, changes, history: true }, true)),
+    draw(drawSideSwitch('history', state, true, { openArtifactPath: 'chat/a2.md', fit: room(7), now: 0, changes, history: true }, true)),
   ];
 
   it('shows an icon on every tab', () => {
@@ -91,8 +102,8 @@ describe('the tab strips', () => {
     const declared: PageState = { ...state, header: { notices: [], sources: [{ kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] } };
 
     for (const strip of [
-      draw(drawTabs('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, menu: false, now: 0, changes }, true)),
-      draw(drawSideSwitch('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, menu: false, now: 0, changes }, true)),
+      draw(drawTabs('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, now: 0, changes }, true)),
+      draw(drawSideSwitch('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, now: 0, changes }, true)),
     ]) {
       const tabs = [...strip.querySelectorAll<HTMLElement>('.link-tab .tab-open')];
 
@@ -188,7 +199,7 @@ describe('the tab strips', () => {
   });
 
   it('counts link tabs as the strip\'s own children', () => {
-    const strip = draw(drawTabs('browser', state, true, { openArtifactPath: null, menu: false, now: 0, links: [frameLink(LINK_KINDS, 'https://github.com/o/r/issues/1', 'Ticket'), frameLink(LINK_KINDS, 'https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
+    const strip = draw(drawTabs('browser', state, true, { openArtifactPath: null, now: 0, links: [frameLink(LINK_KINDS, 'https://github.com/o/r/issues/1', 'Ticket'), frameLink(LINK_KINDS, 'https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
 
     expect([...strip.querySelectorAll(':scope .tabs > .link-tab')].map((tab) => tab.textContent)).toEqual(['#1', '#2']);
   });
@@ -198,7 +209,7 @@ describe('the label beside an icon', () => {
   it('trims every text beside an icon to its cap height', () => {
     const selector = labelSelector();
     const hosts = [
-      draw(drawTabs('conversation', state, true, { openArtifactPath: null, fit: room(3), menu: true, now: 0, changes }, true)),
+      draw(drawTabs('conversation', state, true, { openArtifactPath: null, fit: room(3), now: 0, changes }, true), '.tab-more-button'),
       draw(renderHeader(state, { ...newView(), picker: true })),
       draw(renderHeader(state, { ...newView(), actions: true })),
     ];

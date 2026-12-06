@@ -4,7 +4,7 @@ import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
 import { MarkdownLinksContext } from './markdown/markdownLinks.js';
 import type { MarkdownLinks } from './markdown/markdownLinks.js';
-import { collapsedGroups, GROUPS_KEY } from './list/listState.js';
+import { collapsedGroups, GROUPS_KEY, rowKey } from './list/listState.js';
 import { hasMainText } from './dialogs/dialogModel.js';
 import { newView } from './shell/pageUiState.js';
 import type { PageUiState } from './shell/pageUiState.js';
@@ -158,18 +158,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The list header's dialogs (listHeader.tsx), at the page's root like the others, so no column's stacking or display hides them.
   const listDialog = shell.listDialog;
   const toastBox = toast(shell.toast, { open: (workItemId) => void select(workItemId) });
-  /** The work item and layout More's menu opened in. */
-  let tabMenuFor = '';
-  /** Opens or closes the More menu, for the work item and layout it opened in. */
-  const toggleMenu = (): void => {
-    view.tabMenu = !view.tabMenu;
-    tabMenuFor = `${state.scope?.workItemId ?? ''} ${wide()}`;
-    draw();
-  };
-  /** A More menu row does what its tab does, and the menu closes. */
-  const closeTabMenu = (): void => {
-    view.tabMenu = false;
-  };
   // The open work item takes the room first (layout.ts): the list is a column while the operator keeps it pinned, and a drawer otherwise;
   // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise.
   let layout: Layout | null = null;
@@ -299,8 +287,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     keepScroll();
     // A tab chosen is the work item's, which shows again in a pool ticket's place.
     listView.poolView.end();
-    // More closes for a tab chosen any way, a press, a key or its menu's row.
-    view.tabMenu = false;
     choice.choose(tab);
   };
   /** Shows the conversation's tab as the operator's choice, as for a link to a card or files dropped on another tab. */
@@ -514,9 +500,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     flush: () => {
       if (frame !== null) draw();
     },
-    closeMore: () => {
-      view.tabMenu = false;
-    },
     ready: () => {
       if (!choice.chosen) openTabs();
     },
@@ -547,7 +530,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     replaceColumn: (from, to) => choice.replaceColumn(from, to),
     saveTab: () => saveTab(),
-    closeMore: () => void (view.tabMenu = false),
     closeTab: (id) => closeDoc(id),
     openFolder: (path) => repository.openFolder(path),
     draw: () => draw(),
@@ -1056,10 +1038,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     covered = pool !== null;
-    // More's menu lists the tabs of the work item and the strip it opened in: the column's on a wide page, else the conversation's.
-    if (view.tabMenu && `${state.scope?.workItemId ?? ''} ${wide()}` !== tabMenuFor) {
-      view.tabMenu = false;
-    }
 
     // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
     const listing = view.list || wanted() === null;
@@ -1123,7 +1101,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       moments.shown.announce({ tab: null, turnEnded });
       layers.sync();
       paneClasses(panel, ['browser-pane']);
-      listView.poolView.draw(pool, { fit: tabFit.fit, menu: view.tabMenu, toggleMenu, closeMenu: closeTabMenu });
+      listView.poolView.draw(pool, { fit: tabFit.fit, row: rowKey(pool) });
       // The work item's panes are drawn anew, at their kept places, when it shows again.
       shown = null;
       composer.update();
@@ -1160,7 +1138,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds, toggleMenu, closeMenu: closeTabMenu };
+    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: state.scope.workItemId, ticketId: null }), kinds: tabKinds };
 
     // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
     moments.shown.announce({ tab: isPhone() && root.classList.contains('listing') ? null : (side ? choice.side() : choice.main()).id, turnEnded });
@@ -1226,34 +1204,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     cards.showWanted();
     moments.panesDrawn.announce();
   };
-  /**
-   * Opens a question card's menu above its button where the conversation's visible room below it is short and the room above is longer
-   * (`menuPlace`, measured in the conversation's box as far as the viewport shows it, since that box clips the card). The card never scrolls, so
-   * its menu, a row or two, keeps its height.
-   */
-  const placeCardMenus = (): void => {
-    for (const cardMenu of panel.querySelectorAll<HTMLElement>('.qc-menu')) {
-      cardMenu.classList.remove('flip-y');
-
-      const box = panel.getBoundingClientRect();
-      const top = Math.max(box.top, 0);
-      const bottom = Math.min(box.bottom, document.documentElement.clientHeight);
-
-      if (bottom <= top || cardMenu.parentElement === null) {
-        continue;
-      }
-
-      const inBox = (rect: DOMRect) => ({ left: rect.left - box.left, right: rect.right - box.left, top: rect.top - top, bottom: rect.bottom - top, width: rect.width, height: rect.height });
-      const place = menuPlace(inBox(cardMenu.parentElement.getBoundingClientRect()), inBox(cardMenu.getBoundingClientRect()), { width: box.width, height: bottom - top });
-
-      cardMenu.classList.toggle('flip-y', place.flipY);
-    }
-  };
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
   // A menu may set a wider max-width of its own, as the More menu does for its kind column.
   const fitMenus = (): void => {
     listView.placeRowMenus();
-    placeCardMenus();
     placeMenus(root, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
@@ -1349,11 +1303,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Measured again after a draw that changed the tabs, since More and the tabs drawn may have changed; twice at most.
     for (let again = 0; again < 3 && fitStripTabs(); again++) {
       drawRegions();
-    }
-
-    // A strip drawn without More, as once every tab fits, closes its menu, so a More shown later starts closed.
-    if (view.tabMenu && root.querySelector('.tab-more') === null) {
-      view.tabMenu = false;
     }
 
     fitMenus();
@@ -1902,7 +1851,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const tab = docs[at];
 
     tab?.kind.close?.(tab);
-    view.tabMenu = false;
 
     if (tab?.selected === true) {
       const next = docs[at - 1] ?? docs[at + 1];
@@ -1962,16 +1910,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   }, { capture: true, signal: listening.signal });
   // The dropdown closes on a press outside the header and on Escape, which gives the focus back to its button.
   document.addEventListener('pointerdown', (event) => {
-    if (view.tabMenu && !(event.target instanceof Element && event.target.closest('.tab-more') !== null)) {
-      view.tabMenu = false;
-      draw();
-    }
-
-    // A question card's menu closes on a press outside it and its button; the button's own click toggles it.
-    if (asked.closeMenus(event.target instanceof Element ? event.target.closest('.qc-menu-anchor') : null)) {
-      draw();
-    }
-
     if ((view.picker || view.actions) && !(event.target instanceof Node && head.querySelector('.header')?.contains(event.target) === true)) {
       view.picker = false;
       view.actions = false;
@@ -1981,15 +1919,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the page's
   // menus close when its window loses the focus, as a desktop app's menus do. Dialogs stay.
   window.addEventListener('blur', () => {
-    const open = view.picker || view.actions || view.rowMenu !== null || view.tabMenu;
-    const closed = asked.closeMenus(null);
-
-    if (open) {
+    if (view.picker || view.actions || view.rowMenu !== null) {
       view.picker = false;
       listView.closeMenus();
-    }
-
-    if (open || closed) {
       draw();
     }
   }, { signal: listening.signal });
@@ -2020,18 +1952,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     let changesClosed: 'files' | 'more' | 'options' | null = null;
-    let cardMenu: HTMLElement | null = null;
-    // A question card's open menu that holds the focus, or whose button does, for Up and Down.
-    const cardAnchor = document.activeElement instanceof HTMLElement && document.activeElement.closest('.qc-menu-anchor')?.querySelector('.qc-menu') != null ? document.activeElement.closest<HTMLElement>('.qc-menu-anchor') : null;
 
     if (event.key === 'Escape' && view.dialog !== null) {
       view.dialog = null;
       draw();
-      event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && view.tabMenu) {
-      view.tabMenu = false;
-      draw();
-      root.querySelector<HTMLElement>('.tab-more-button')?.focus();
       event.stopImmediatePropagation();
     } else if (event.key === 'Escape' && listView.closeRowMenu()) {
       event.stopImmediatePropagation();
@@ -2042,13 +1966,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.actions = false;
       draw();
       head.querySelector<HTMLElement>(opener)?.focus();
-      event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && (cardMenu = root.querySelector<HTMLElement>('.qc-menu-button[aria-expanded="true"]')) !== null) {
-      const card = cardMenu.dataset['card']!;
-
-      asked.closeMenus(null);
-      draw();
-      [...root.querySelectorAll<HTMLElement>('.qc-menu-button')].find((button) => button.dataset['card'] === card)?.focus();
       event.stopImmediatePropagation();
     } else if (event.key === 'Escape' && (changesClosed = repository.escape()) !== null) {
       draw();
@@ -2061,9 +1978,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // A console typing into its session stops its keys first (console.ts), so its Escape stays the session's.
       maximizePanel(false);
       event.stopImmediatePropagation();
-    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.defaultPrevented && (view.picker || view.actions || view.rowMenu !== null || view.tabMenu || cardAnchor !== null)) {
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.defaultPrevented && (view.picker || view.actions || view.rowMenu !== null)) {
       // Up and Down move between the open menu's enabled rows.
-      const rows = [...(cardAnchor !== null ? cardAnchor.querySelectorAll<HTMLElement>('.qc-menu [role="menuitem"]:not(:disabled)') : view.rowMenu !== null ? list.querySelectorAll<HTMLElement>('.row-menu .menu-row:not(:disabled)') : view.tabMenu ? root.querySelectorAll<HTMLElement>('.tab-menu .menu-row') : head.querySelectorAll<HTMLElement>('.header .menu .menu-row:not(:disabled)'))];
+      const rows = [...(view.rowMenu !== null ? list.querySelectorAll<HTMLElement>('.row-menu .menu-row:not(:disabled)') : head.querySelectorAll<HTMLElement>('.header .menu .menu-row:not(:disabled)'))];
       const at = rows.indexOf(document.activeElement as HTMLElement);
 
       if (rows.length > 0) {
@@ -2350,6 +2267,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       listView.drawer.drop();
       dropFileIcons();
       unmount(shell.sideHead);
+      // The tab strips' More menus listen on the document while open.
+      unmount(head);
+      unmount(detailHead);
       unmount(listDialog);
       toastBox.close();
       connection.close();

@@ -3,7 +3,7 @@ import type { CardDraft as SharedDraft } from '@switchboard/protocol';
 
 /**
  * What the page keeps of a question card beside the server's draft (PRD R103): a draft it changed whose `card-draft` the server has not echoed yet, a
- * Send under way, why the last was refused, and whether its header menu is open.
+ * Send under way and why the last was refused.
  */
 export interface CardDraft {
   /** The draft as this page changed it, shown until the server's `questions` event follows; null once it has. */
@@ -20,5 +20,4 @@ export interface CardDraft {
   /** The message the answer became, once the server took it. */
   sentId?: string | null;
   error: string | null;
-  menuOpen: boolean;
 }

@@ -81,7 +81,6 @@ interface ReplyCard {
   note: string | null;
   sending: boolean;
   error: string | null;
-  menuOpen: boolean;
 }
 
 /**
@@ -92,7 +91,7 @@ type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open
 
 function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
-  const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, menuOpen: asked.menuOpen }} />;
+  const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error }} />;
 
   if (item.kind === 'note') {
     return (
@@ -182,7 +181,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
   );
 }
 
-const NO_CARD: ReplyCard = { card: null, draft: undefined, canAnswer: false, note: null, sending: false, error: null, menuOpen: false };
+const NO_CARD: ReplyCard = { card: null, draft: undefined, canAnswer: false, note: null, sending: false, error: null };
 const KeptMessage = kept(Message);
 const KeptReply = kept(Reply);
 const NONE: LedgerQuestion[] = [];
@@ -311,7 +310,6 @@ function replyCard(key: string, questions: PageQuestions, view: PageUiState, sta
     note: card?.questions.some((one) => one.state === 'open') === true ? cardNote(state) : null,
     sending: ui?.sending === true,
     error: ui?.error ?? null,
-    menuOpen: ui?.menuOpen === true,
   };
 }
 

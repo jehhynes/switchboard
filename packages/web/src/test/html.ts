@@ -1,4 +1,5 @@
 import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
 import type { ComponentChild } from 'preact';
 import { HeaderActionsContext, RowMenuActionsContext } from '../conversation/header.js';
 import type { HeaderActions, RowMenuActions } from '../conversation/header.js';
@@ -18,10 +19,17 @@ export function inertControls(tree: ComponentChild): ComponentChild {
   return h(MarkdownLinksContext.Provider, { value: NO_LINKS }, h(HeaderActionsContext.Provider, { value: NO_HEADER }, h(RowMenuActionsContext.Provider, { value: NO_ROW_MENU }, h(ListActionsContext.Provider, { value: NO_LIST }, tree))));
 }
 
-/** The HTML a Preact tree draws, for tests that read a part's markup. */
-export function html(tree: ComponentChild): string {
+/** The HTML a Preact tree draws, for tests that read a part's markup; with `press`, after a click on the control it selects, as a menu's button. */
+export function html(tree: ComponentChild, press?: string): string {
   const host = document.createElement('div');
 
   render(inertControls(tree), host);
-  return host.innerHTML;
+
+  try {
+    if (press !== undefined) act(() => host.querySelector<HTMLElement>(press)!.click());
+    return host.innerHTML;
+  } finally {
+    // An open menu listens on the document until its component ends.
+    render(null, host);
+  }
 }

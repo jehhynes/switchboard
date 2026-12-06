@@ -6,6 +6,8 @@
  */
 import type { ComponentChild } from 'preact';
 import { handlersContext } from '../shell/handlersContext.js';
+import { Menu } from '../shell/menu.js';
+import { menuPlace } from '../shell/menuPlace.js';
 import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@switchboard/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
@@ -20,8 +22,6 @@ export interface CardActions {
   /** Moves to the step before or after, or to a question by its slug. */
   step(card: string, to: 'back' | 'next' | string): void;
   send(card: string): void;
-  /** Opens or closes the card's header menu. */
-  menu(card: string): void;
   /** Skips a question; the session is told with the next answers. */
   dismiss(card: string, slug: string): void;
   /** The Comment field of a question was typed in. */
@@ -46,8 +46,29 @@ export interface CardRender {
   sending?: boolean;
   /** Why the last Send was refused; null for none. */
   error?: string | null;
-  /** Its header menu is open. */
-  menuOpen?: boolean;
+}
+
+/**
+ * Opens a card's menu above its button where the visible room below it in the box that scrolls the card is short and the room above is longer
+ * (`menuPlace`, measured in that box as far as the viewport shows it, since the box clips the card). The card never scrolls, so its menu, a row
+ * or two, keeps its height.
+ */
+function placeCardMenu(anchor: HTMLElement): void {
+  const menu = anchor.querySelector<HTMLElement>('.qc-menu');
+  const scroller = anchor.closest<HTMLElement>('.scroll');
+
+  if (menu === null || scroller === null) return;
+  menu.classList.remove('flip-y');
+
+  const box = scroller.getBoundingClientRect();
+  const top = Math.max(box.top, 0);
+  const bottom = Math.min(box.bottom, document.documentElement.clientHeight);
+
+  if (bottom <= top) return;
+
+  const inBox = (rect: DOMRect) => ({ left: rect.left - box.left, right: rect.right - box.left, top: rect.top - top, bottom: rect.bottom - top, width: rect.width, height: rect.height });
+
+  menu.classList.toggle('flip-y', menuPlace(inBox(anchor.getBoundingClientRect()), inBox(menu.getBoundingClientRect()), { width: box.width, height: bottom - top }).flipY);
 }
 
 /** A settled state's name, which its icon's tooltip and an assistive reader give, and its codicon. */
@@ -212,18 +233,34 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
     );
   });
   const menu = render.canAnswer ? (
-    <span class="qc-menu-anchor">
-      <button type="button" class="qc-menu-button" data-card={key} aria-haspopup="menu" aria-expanded={render.menuOpen === true ? 'true' : 'false'} title="More actions" onClick={() => actions.menu(key)}>
-        <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-      </button>
-      {render.menuOpen === true ? (
+    <Menu
+      as="span"
+      class="qc-menu-anchor"
+      place={placeCardMenu}
+      button={(open, toggle) => (
+        <button type="button" class="qc-menu-button" data-card={key} aria-haspopup="menu" aria-expanded={open ? 'true' : 'false'} title="More actions" onClick={toggle}>
+          <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+        </button>
+      )}
+    >
+      {(close) => (
         <span class="qc-menu" role="menu">
-          <button type="button" role="menuitem" class="qc-dismiss" data-slug={slug} title="Skip this question; the session is told with your next answers" onClick={() => actions.dismiss(key, slug)}>
+          <button
+            type="button"
+            role="menuitem"
+            class="qc-dismiss"
+            data-slug={slug}
+            title="Skip this question; the session is told with your next answers"
+            onClick={() => {
+              close();
+              actions.dismiss(key, slug);
+            }}
+          >
             Skip this question
           </button>
         </span>
-      ) : null}
-    </span>
+      )}
+    </Menu>
   ) : null;
   const shown = withoutMultiAsk(question);
   const hintId = `qc-hint-${key}-${slug}`;

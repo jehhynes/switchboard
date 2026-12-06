@@ -3,6 +3,7 @@
 import type { NoticeAction, PageHeader, PageNotice } from '@switchboard/protocol';
 import { timeAgo, timeAt } from '@switchboard/core/time';
 import { fullTime } from '../shell/formatTime.js';
+import { Menu } from '../shell/menu.js';
 
 /** The notice actions only this computer's page runs (architecture.md § Remote access); a paired device's page leaves their buttons out. */
 const LOCAL_ACTIONS: ReadonlySet<NoticeAction['kind']> = new Set(['settings', 'holder-restart']);
@@ -27,18 +28,17 @@ export interface NoticeBellProps {
   /** Whether the page is this computer's, which runs every notice's action. */
   local: boolean;
   now: number;
-  /** Whether the notices show. */
-  open: boolean;
-  /** The bell's press, which opens or closes the notices. */
-  toggle(event: MouseEvent): void;
-  /** A notice's action, which this page offers. */
+  /** A notice's action, which this page offers; the notices close first. */
   act(action: NoticeAction): void;
-  /** × on the notice `id`, or Dismiss all with null. */
+  /** × on the notice `id`, or Dismiss all with null, which closes the notices. */
   dismiss(id: string | null): void;
 }
 
-/** The bell, with the count of action notices; it opens the notices, then Dismiss all. Nothing while no action notice is there. */
-export function NoticeBell({ header, local, now, open, toggle, act, dismiss }: NoticeBellProps) {
+/**
+ * The bell, with the count of action notices; it opens the notices, then Dismiss all, as a menu (menu.tsx) that holds no menu rows. Nothing while
+ * no action notice is there.
+ */
+export function NoticeBell({ header, local, now, act, dismiss }: NoticeBellProps) {
   const notices = header?.notices ?? [];
   const count = notices.filter((one) => one.class === 'action').length;
 
@@ -49,20 +49,30 @@ export function NoticeBell({ header, local, now, open, toggle, act, dismiss }: N
   const label = `Notices: ${count}`;
 
   return (
-    <div class="menu-anchor notice-anchor" data-key="notices">
-      <button type="button" class="icon notice-bell" data-action="list-notices" aria-haspopup="dialog" aria-expanded={open} title={label} aria-label={label} onClick={toggle}>
-        <span class="codicon codicon-bell" aria-hidden="true"></span>
-        <span class="notice-count" aria-hidden="true">
-          {count}
-        </span>
-      </button>
-      {open ? (
+    <Menu
+      class="menu-anchor notice-anchor"
+      attrs={{ 'data-key': 'notices' }}
+      button={(open, toggle) => (
+        <button type="button" class="icon notice-bell" data-action="list-notices" aria-haspopup="dialog" aria-expanded={open} title={label} aria-label={label} onClick={toggle}>
+          <span class="codicon codicon-bell" aria-hidden="true"></span>
+          <span class="notice-count" aria-hidden="true">
+            {count}
+          </span>
+        </button>
+      )}
+    >
+      {(close) => (
         <div class="glass menu notice-panel" role="dialog" aria-label="Notices">
           <div class="notice-head">
             <span class="codicon codicon-bell" aria-hidden="true"></span>
             <h2 class="notice-title">Notices</h2>
             {notices.some((one) => one.dismissible) ? (
-              <button type="button" class="notice-link" data-action="list-notice-dismiss-all" onClick={() => dismiss(null)}>
+              <button type="button" class="notice-link" data-action="list-notice-dismiss-all"
+                onClick={() => {
+                  close();
+                  dismiss(null);
+                }}
+              >
                 Dismiss all
               </button>
             ) : null}
@@ -81,7 +91,12 @@ export function NoticeBell({ header, local, now, open, toggle, act, dismiss }: N
                         {noticeTime(notice.at, now)}
                       </time>
                       {action === null ? null : (
-                        <button type="button" class="notice-link" data-action="list-notice-action" data-id={notice.id} data-kind={action.kind} onClick={() => act(action)}>
+                        <button type="button" class="notice-link" data-action="list-notice-action" data-id={notice.id} data-kind={action.kind}
+                          onClick={() => {
+                            close();
+                            act(action);
+                          }}
+                        >
                           {action.label}
                         </button>
                       )}
@@ -97,7 +112,7 @@ export function NoticeBell({ header, local, now, open, toggle, act, dismiss }: N
             })}
           </ul>
         </div>
-      ) : null}
-    </div>
+      )}
+    </Menu>
   );
 }

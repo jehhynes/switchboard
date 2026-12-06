@@ -4,6 +4,7 @@ import { renderList, sourceIcons } from '../list/list.js';
 import { html } from './html.js';
 import { CHAT_MAX, CHAT_MIN, loadMermaid, SIDE_MAX, SIDE_MIN, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
+import { act } from 'preact/test-utils';
 import type { DiffModule } from '../diff/types.js';
 import type { ConsoleModule } from '../console/consoleFeature.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, GITHUB_ICON, serverAnswer, ZOHO_ICON } from './pageFixtures.js';
@@ -49,7 +50,8 @@ describe('the page in use', () => {
     return { page, source: FakeSource.last!, mermaid, opened };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  // In `act`, so a component's own state drawn after the click, as a menu's, shows at once.
+  const click = (selector: string) => void act(() => root.querySelector<HTMLElement>(selector)!.click());
   /** Opens History from the conversation header's ··· menu. */
   const openHistory = () => {
     click('[data-action="actions"]');
@@ -506,13 +508,15 @@ describe('the page in use', () => {
     expect(document.activeElement).toBe(menuRows()[1]);
     menuRows()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(document.activeElement).toBe(menuRows()[0]);
-    menuRows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(() => void menuRows()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(root.querySelector('#detail .tab-menu')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('#detail .tab-more-button'));
     click('#detail [data-action="tab-menu"]');
-    root.querySelector('#panel')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-    root.querySelector('#panel')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    root.querySelector('#panel')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    act(() => {
+      root.querySelector('#panel')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      root.querySelector('#panel')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      root.querySelector('#panel')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
     expect(root.querySelector('#detail .tab-menu')).toBeNull();
 
     // A narrower strip keeps the chosen tab and Changes, the rest going into More.
@@ -608,15 +612,16 @@ describe('the page in use', () => {
     const menu = () => root.querySelector('#detail .tab-menu');
     const more = () => root.querySelector<HTMLElement>('#detail [data-action="tab-menu"]')!;
     const openMore = () => {
-      more().click();
+      act(() => more().click());
       expect(menu()).not.toBeNull();
     };
     /** A mouse's or a finger's press: pointerdown, then the click. */
-    const press = (target: Element) => {
-      target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-      target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-      (target as HTMLElement).click();
-    };
+    const press = (target: Element) =>
+      act(() => {
+        target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        (target as HTMLElement).click();
+      });
     const selected = () => root.querySelector<HTMLElement>('#detail .tabs > .tab.selected, #detail .tabs > .selected')!.dataset['id'];
 
     openHistory();
@@ -659,16 +664,16 @@ describe('the page in use', () => {
     press(root.querySelector('#panel')!);
     expect(menu()).toBeNull();
     openMore();
-    window.dispatchEvent(new Event('blur'));
+    act(() => void window.dispatchEvent(new Event('blur')));
     expect(menu()).toBeNull();
 
     // Escape closes it, giving the focus back to More; More's button closes it again.
     openMore();
-    more().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(() => void more().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(menu()).toBeNull();
     expect(document.activeElement).toBe(more());
     openMore();
-    more().click();
+    act(() => more().click());
     expect(menu()).toBeNull();
 
     // Another work item, opened from its row by a key or by the server, closes it.
@@ -702,7 +707,15 @@ describe('the page in use', () => {
     source.emit('artifact', { artifact: { ...artifacts[0]!, updatedAt: 20_001 } });
     expect(root.querySelector('#detail .tab-more')).not.toBeNull();
     expect(menu()).toBeNull();
+
+    // The page closing with More open ends its menu, which takes no key after.
+    openMore();
     page.close();
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+    document.body.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
   });
 
   it('measures hidden tabs again when the strip crosses the 480 px breakpoint, so a tab measured under the other padding neither overflows nor hides', () => {

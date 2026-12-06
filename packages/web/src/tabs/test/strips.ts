@@ -77,7 +77,6 @@ export interface DrawnStrip {
   link?: string;
   openArtifactPath: string | null;
   fit?: TabFit | Readable<TabFit>;
-  menu: boolean;
   now: number;
   closedArtifactPaths?: ReadonlySet<string>;
   unreadArtifactPaths?: ReadonlySet<string>;
@@ -87,7 +86,7 @@ export interface DrawnStrip {
   kinds?: readonly StripKind[];
 }
 
-const NONE: DrawnStrip = { openArtifactPath: null, menu: false, now: 0 };
+const NONE: DrawnStrip = { openArtifactPath: null, now: 0 };
 
 /** The kinds of a drawn strip over a page's state, whether the Browser tab shows, the strip's inputs and whether the session has a console. */
 export function drawnKinds(state: PageState, browser: boolean, strip: DrawnStrip, console: boolean): StripKind[] {
@@ -111,7 +110,7 @@ export function drawnKinds(state: PageState, browser: boolean, strip: DrawnStrip
   });
 }
 
-const options = (state: PageState, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), menu: strip.menu, kinds: strip.kinds ?? drawnKinds(state, browser, strip, console), toggleMenu: () => {}, closeMenu: () => {} });
+const options = (state: PageState, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), row: 'item:1', kinds: strip.kinds ?? drawnKinds(state, browser, strip, console) });
 
 /** The column's strip (`renderSideSwitch`) over these inputs. */
 export function drawSideSwitch(shown: string, state: PageState, browser = false, strip: DrawnStrip = NONE, console = true, end: ComponentChildren = null): VNode {
