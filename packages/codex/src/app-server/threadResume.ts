@@ -138,8 +138,8 @@ export class ThreadResume {
     // A newer session that started meanwhile, as by Approve, continues the work, and a later operation past this one's deadline decided the
     // session, so this thread is left again unless the session runs.
     if (!this.ports.latest(after) || !operation.current()) {
-      // A newer resume, running after a Stop or past this one's deadline, joins the thread itself.
-      if (after.state === 'ended' && !(!operation.current() && this.ports.lanes.resuming(sessionId))) {
+      // A newer join that wrote its resume after a Stop or this one's deadline holds the thread; one yet to write joins it after the leave.
+      if (after.state === 'ended' && !(this.#joins.get(sessionId) ?? []).some((one) => one !== join)) {
         // A Stop asked for during the join also ends a turn started in the thread meanwhile, which a release would leave running.
         await this.#leave(sessionId, after.nativeSessionId, stopped() ? 'operator' : 'release', after.launchId ?? null);
       }

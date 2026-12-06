@@ -127,6 +127,7 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
       }, () => {});
       return null;
     },
+    readRoster: async () => {},
     kill: async (terminal) => {
       kills.push(terminal);
       exit(terminal);
@@ -302,6 +303,35 @@ describe('held sessions (PRD R94)', () => {
       expect(h.resumed).toEqual(['s1', 's2']);
       expect(h.held.state()?.restart).toEqual({ state: 'done', at: T0, resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'Claude Code did not start.' }], error: null });
       expect(h.logs).toContain('holder restart: session s2 did not resume: Claude Code did not start.');
+    });
+
+    it('ends with a roster read a session whose process exited before its stop, before it resumes the sessions', async () => {
+      const h = older();
+      const connected = h.link.connected!;
+      let lists = 0;
+      const states: string[] = [];
+
+      h.stored.delete('s2');
+      h.entries.push(entry('s1'));
+      // The process exits between the restart's read and the stop's own, so the stop is refused and the session stays active.
+      h.link.connected = { ...connected, list: async () => (++lists === 2 && h.entries.splice(0, 1, entry('s1', true)), [...h.entries]) };
+      h.link.found = { holder: h.link.connected } as HolderFound;
+      h.link.restart = async () => ({ holder: h.link.connected! });
+      // A roster read ends the session the holder no longer runs.
+      h.deps.readRoster = async () => void h.stored.set('s1', { ...h.stored.get('s1')!, state: 'ended' });
+      h.ops.set('s1', {
+        resume: async () => {
+          states.push(h.stored.get('s1')!.state);
+          return null;
+        },
+      });
+
+      expect(h.held.restart()).toBeNull();
+      await Promise.all(h.tracked.map((one) => one.done));
+
+      expect(h.flowStops).toEqual([]);
+      expect(states).toEqual(['ended']);
+      expect(h.held.state()?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [] });
     });
 
     it('resumes the stopped sessions in the old holder when it still holds a session after 3 rounds', async () => {

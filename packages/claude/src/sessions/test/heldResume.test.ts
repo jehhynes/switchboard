@@ -30,9 +30,11 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   const logs: string[] = [];
   const guarded = new Map<string, number[] | null>();
   const resuming = new Set<string>();
-  let end: Promise<void> | null = null;
-  // The session's lane runs one resume at a time, in the order asked.
+  // The session's lane runs one resume at a time, in the order asked; a stop answers the running one at once and ends its turn in the lane.
   let lane: Promise<unknown> = Promise.resolve();
+  let stopRunning = (): void => undefined;
+  // Past its deadline the lane answers the running resume and goes on, but no later operation has started, so `current()` stays true.
+  let expireRunning = (): void => undefined;
   let lookup: HolderLookup = { holder: { list: async () => entries, spawn: async () => ({ session: 's', pid: 1 }), kill: async () => 0, screen: async () => ({ head: '', text: '' }) } };
   const resumes: Array<Parameters<NonNullable<SessionRunner['resumeHeld']>>> = [];
   const runner = {
@@ -49,31 +51,29 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
     session: (id) => sessions.get(id) ?? null,
     launch: () => LAUNCH,
     lanes: {
-      ending: () => end !== null,
-      afterEnd: async () => {
-        while (end !== null) {
-          await end;
-        }
-      },
       resumeInFlight: (id) => resuming.has(id),
-      resume: (id, work) => {
-        const run = lane.then(async () => {
-          resuming.add(id);
+      resume: (id, work, late, stopped) => {
+        const run = lane.then(
+          () =>
+            new Promise((resolve, reject) => {
+              let current = true;
 
-          try {
-            return await work({ current: () => true });
-          } finally {
-            resuming.delete(id);
-          }
-        });
+              resuming.add(id);
+              stopRunning = () => {
+                current = false;
+                resolve(stopped());
+              };
+              expireRunning = () => resolve(late(60_000));
+              work({ current: () => current }).then(resolve, reject).finally(() => resuming.delete(id));
+            }),
+        );
 
         lane = run.catch(() => undefined);
-        return run;
+        return run as ReturnType<typeof work>;
       },
     },
     runner,
     hooks: () => true,
-    readRoster: async () => {},
     guard: (id, pids) => guarded.set(id, pids),
     send: (event) => {
       events.push(event);
@@ -90,7 +90,8 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   return {
     ports: all, sessions, entries, events, logs, guarded, resuming, runner, resumes,
     holderIs: (value: HolderLookup) => (lookup = value),
-    ending: (promise: Promise<void> | null) => (end = promise),
+    stop: () => stopRunning(),
+    expire: () => expireRunning(),
   };
 }
 
@@ -167,12 +168,11 @@ describe('HeldResume resume (PRD R95)', () => {
     expect(await new HeldResume(ports(session(), { launch: () => null }).ports).resume('s1')).toEqual('No work item holds session native-1.');
   });
 
-  it('refuses a session still running that the holder no longer lists once a roster read did not end it', async () => {
-    const roster = vi.fn(async () => {});
-    const h = ports(session({ state: 'running' }), { readRoster: roster });
+  it('refuses a session still running that the holder no longer lists', async () => {
+    const h = ports(session({ state: 'running' }));
 
     expect(await new HeldResume(h.ports).resume('s1')).toEqual('Session native-1 is still ending; try again.');
-    expect(roster).toHaveBeenCalledTimes(1);
+    expect(h.runner.resumeHeld).not.toHaveBeenCalled();
   });
 
   it('refuses a resume while processes of the last run still run, and records their pids', async () => {
@@ -184,23 +184,35 @@ describe('HeldResume resume (PRD R95)', () => {
     expect(h.runner.resumeHeld).not.toHaveBeenCalled();
   });
 
-  it('waits for an end in progress before it decides', async () => {
-    const h = ports(session({ state: 'idle' }));
-    let finish = (): void => undefined;
-    const end = new Promise<void>((resolve) => (finish = resolve)).then(() => {
-      h.ending(null);
-    });
+  it.each(['the holder list', 'the leftovers check'])('runs its checks in the lane, so a Stop during %s ends the resume before its spawn', async (phase) => {
+    const h = ports(session());
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const lookup: HolderLookup = { holder: { list: async () => (phase === 'the holder list' ? (h.stop(), await held, []) : []), spawn: async () => ({ session: 's', pid: 1 }), kill: async () => 0, screen: async () => ({ head: '', text: '' }) } };
 
-    h.ending(end);
+    h.holderIs(lookup);
+    h.runner.leftovers.mockImplementationOnce(async () => (phase === 'the leftovers check' ? (h.stop(), await held, []) : []));
 
     const resume = new HeldResume(h.ports).resume('s1');
 
+    expect(await resume).toEqual('Session native-1 was stopped while it resumed.');
+    release();
     await new Promise((resolve) => setImmediate(resolve));
     expect(h.runner.resumeHeld).not.toHaveBeenCalled();
-    h.sessions.set('s1', session());
-    finish();
-    expect(await resume).toEqual(null);
-    expect(h.runner.resumeHeld).toHaveBeenCalledTimes(1);
+    expect(h.events).toEqual([]);
+  });
+
+  it('starts no spawn once its deadline passed during its checks, though no later operation started', async () => {
+    const h = ports(session());
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+
+    h.runner.leftovers.mockImplementationOnce(async () => (h.expire(), await held, []));
+    expect(await new HeldResume(h.ports).resume('s1')).toEqual('The resume did not finish within 60 seconds; try again.');
+    release();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(h.runner.resumeHeld).not.toHaveBeenCalled();
+    expect(h.events).toEqual([]);
   });
 
   it('ends the resumed process and refuses the resume when Delete removed the session during the spawn', async () => {

@@ -45,7 +45,8 @@ describe('SessionLanes (target-architecture.md § 8.3)', () => {
     await tick();
     expect([start.operation.began, resume.operation.began, other.operation.began]).toEqual([true, false, true]);
     expect(own.pending('s1', ['resume'])).toBe(true);
-    expect(own.resuming('s1')).toBe(false);
+    // A resume that waits is one a Stop ends, as one that runs is.
+    expect(own.resuming('s1')).toBe(true);
     start.finish('start');
     await first;
     await tick();
@@ -147,6 +148,44 @@ describe('SessionLanes (target-architecture.md § 8.3)', () => {
     void own.run('s2', 'stop', other.work, unused);
     await tick();
     expect(other.operation.began).toBe(false);
+  });
+
+  it('ends with a stop the resumes waiting before it, which never begin, and runs a resume asked for after the stop once the stop ends', async () => {
+    const { lanes: own, changes } = lanes();
+    const release = held();
+    const waiting = held();
+    const stop = held();
+    const after = held();
+    const send = held();
+
+    void own.run('s1', 'release', release.work, unused);
+
+    const ended = own.run('s1', 'resume', waiting.work, unused, () => 'stopped');
+
+    void own.run('s1', 'send', send.work, unused, () => 'stopped');
+    // Told once the resume enters the lane, before it runs, so the row offers Stop from the request on.
+    expect(changes).toEqual([true]);
+    expect(own.resumingIds()).toEqual(['s1']);
+    void own.run('s1', 'stop', stop.work, unused);
+    expect(await ended).toBe('stopped');
+    expect(changes).toEqual([true, false]);
+
+    const resumed = own.run('s1', 'resume', after.work, unused, () => 'stopped');
+
+    release.finish('released');
+    await tick();
+    expect(stop.operation.began).toBe(true);
+    stop.finish('stopped');
+    await tick();
+    // Only resumes end with the stop; a send waiting keeps its turn, after the stop.
+    expect(send.operation.began).toBe(true);
+    send.finish('sent');
+    await tick();
+    expect(after.operation.began).toBe(true);
+    after.finish('resumed');
+    expect(await resumed).toBe('resumed');
+    expect(waiting.operation.began).toBe(false);
+    expect(changes).toEqual([true, false, true, false]);
   });
 
   it('keeps the late result of an operation past its deadline current while no later operation of the session started', async () => {

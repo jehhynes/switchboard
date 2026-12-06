@@ -30,7 +30,7 @@ export interface ProviderPortsDeps {
   reports: Pick<ReportService, 'sessionContract'>;
   holder: Pick<HolderLink, 'find' | 'onGone'>;
   held: Pick<HeldSessions, 'screen' | 'live' | 'read' | 'guard'>;
-  lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'resumeInFlight'>;
+  lanes: Pick<SessionLanes, 'run' | 'pending' | 'resuming' | 'resumeInFlight'>;
   readRoster(): Promise<void>;
   send(event: FlowEvent): void;
   activity: Pick<Activity, 'run'>;
@@ -104,7 +104,6 @@ export function providerPorts(deps: ProviderPortsDeps, id: string, declaration: 
       resume: (sessionId, work, late, stopped) => lanes.run(sessionId, 'resume', work, late, stopped),
       terminal: (sessionId, work, late, stopped) => lanes.run(sessionId, 'terminal', work, late, stopped),
       ending: (sessionId) => lanes.pending(sessionId, ENDS),
-      afterEnd: (sessionId) => lanes.settled(sessionId, ENDS),
       resuming: (sessionId) => lanes.resuming(sessionId),
       resumeInFlight: (sessionId) => lanes.resumeInFlight(sessionId),
     },

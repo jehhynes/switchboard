@@ -32,6 +32,8 @@ interface Entry {
   begin(): void;
   /** Once begun, for an operation a stop takes the lane from: answers it as `stopped` says and starts the stop. */
   yieldTo?: () => void;
+  /** Before it begins, for a resume a stop ends: answers it as `stopped` says, and it never begins. */
+  cancel?: () => void;
 }
 
 interface Lane {
@@ -43,21 +45,23 @@ interface Lane {
   late: number;
   /** Resumes a stop took the lane from that still run, whose process the stop has yet to see. */
   stoppedResumes: number;
+  /** What `resuming` last told `changed`. */
+  resuming: boolean;
   /** Called at each change of the lane, which `settled` waits for. */
   changes: Array<() => void>;
 }
 
 /**
  * One ordered lane per session for every operation the server issues on it (target-architecture.md § 8.3). An operation runs once those admitted before it end
- * or pass their deadline; a stop goes ahead of the operations waiting that are not stops, and takes the lane at once from a running operation
- * that gives `stopped`, such as a resume. An operation past its deadline, or one a stop took the lane from, answers as its caller's `late` or
- * `stopped` says, the lane goes on, and its own late result applies only while no later operation of the session has started (`current`).
+ * or pass their deadline; a stop goes ahead of the operations waiting that are not stops, ends the resumes waiting, and takes the lane at once
+ * from a running operation that gives `stopped`, such as a resume. An operation past its deadline, or one a stop took the lane from or ended,
+ * answers as its caller's `late` or `stopped` says, the lane goes on, and its own late result applies only while no later operation of the session has started (`current`).
  */
 export class SessionLanes {
   readonly #lanes = new Map<string, Lane>();
   readonly #deadlines: Readonly<Record<OperationKind, number>>;
 
-  /** `changed` is told when a resume of a session starts or leaves its lane, which changes what `resuming` says. */
+  /** `changed` is told when a resume of a session enters or leaves its lane, which changes what `resuming` says. */
   constructor(private readonly deps: { deadlines?: Partial<Record<OperationKind, number>> | undefined; changed?: () => void } = {}) {
     this.#deadlines = { ...DEADLINES, ...deps.deadlines };
   }
@@ -154,7 +158,23 @@ export class SessionLanes {
         },
       };
 
+      if (kind === 'resume' && stopped !== undefined) {
+        entry.cancel = () => {
+          try {
+            resolve(stopped());
+          } catch (error) {
+            reject(error);
+          }
+        };
+      }
+
       if (kind === 'stop') {
+        // A resume asked for before the stop ends with it, whether it waits or runs, so it never starts the session the stop ends.
+        const ended = lane.waiting.filter((one) => one.cancel !== undefined);
+
+        lane.waiting = lane.waiting.filter((one) => one.cancel === undefined);
+        ended.forEach((one) => one.cancel!());
+
         const at = lane.waiting.findIndex((one) => one.kind !== 'stop');
 
         lane.waiting.splice(at === -1 ? lane.waiting.length : at, 0, entry);
@@ -168,6 +188,8 @@ export class SessionLanes {
       } else {
         this.#changed(lane);
       }
+
+      this.#tellResuming(lane);
     });
   }
 
@@ -185,9 +207,11 @@ export class SessionLanes {
     }
   }
 
-  /** Whether a resume of the session runs now, which Stop ends (target-architecture.md § 8.3). */
+  /** Whether a resume of the session runs or waits, which Stop ends (target-architecture.md § 8.3). */
   resuming(sessionId: string): boolean {
-    return this.#lanes.get(sessionId)?.running?.kind === 'resume';
+    const lane = this.#lanes.get(sessionId);
+
+    return lane !== undefined && this.#resuming(lane);
   }
 
   /** The sessions `resuming` names. */
@@ -225,7 +249,7 @@ export class SessionLanes {
     let lane = this.#lanes.get(sessionId);
 
     if (lane === undefined) {
-      lane = { running: null, waiting: [], started: 0, late: 0, stoppedResumes: 0, changes: [] };
+      lane = { running: null, waiting: [], started: 0, late: 0, stoppedResumes: 0, resuming: false, changes: [] };
       this.#lanes.set(sessionId, lane);
     }
 
@@ -234,17 +258,25 @@ export class SessionLanes {
 
   /** Starts the lane's next operation. */
   #next(sessionId: string, lane: Lane): void {
-    const resumed = lane.running?.kind === 'resume';
-
     lane.running = lane.waiting.shift() ?? null;
     this.#drop(sessionId, lane);
     this.#changed(lane);
+    this.#tellResuming(lane);
+    lane.running?.begin();
+  }
 
-    if (resumed || lane.running?.kind === 'resume') {
+  #resuming(lane: Lane): boolean {
+    return [lane.running, ...lane.waiting].some((entry) => entry?.kind === 'resume');
+  }
+
+  /** Tells `changed` when what `resuming` says of the lane changed. */
+  #tellResuming(lane: Lane): void {
+    const resuming = this.#resuming(lane);
+
+    if (resuming !== lane.resuming) {
+      lane.resuming = resuming;
       this.deps.changed?.();
     }
-
-    lane.running?.begin();
   }
 
   /** A lane with no operation left, none of them still running past its deadline, goes. */

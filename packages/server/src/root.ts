@@ -209,6 +209,7 @@ export function composeServices(parts: ServiceParts): Services {
     ops: (session) => sessionOpsOf(providers, session),
     holds: (session) => sessionViewOf(providers.all(), session).held,
     stop: (session) => flow.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
+    readRoster: (): Promise<void> => roster.read(),
     kill: (terminal) => holder.kill(terminal),
     track,
     changed,

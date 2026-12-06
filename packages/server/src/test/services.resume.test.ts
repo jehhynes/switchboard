@@ -141,11 +141,16 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.services.stop();
     });
 
-    it('ends a session the holder no longer lists with a roster read before resuming it, and refuses one still listed by the roster', async () => {
+    it('refuses a session the holder no longer lists until a roster read ends it, and one still listed by the roster', async () => {
       const codeMode = resumer({ observe: async () => ({ sessions: [] }) });
       const context = await holding(codeMode);
 
       context.entries.splice(0, 1);
+      // Roster reads leave a session out while its resume runs in the lane, so the resume leaves the session to the next read.
+      expect(await resumeOf(context, 's1')).toEqual('Session s1-short is still ending; try again.');
+      expect(codeMode.resumes).toEqual([]);
+      await context.services.roster.read();
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
       expect(await resumeOf(context, 's1')).toBeNull();
       expect(codeMode.resumes.map((resume) => resume.id)).toEqual(['s1']);
 
@@ -296,7 +301,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.services.stop();
     });
 
-    it('waits for a Stop that starts while the resume looks up the holder, then resumes the stopped session', async () => {
+    it('ends the resume with a Stop that starts while the resume looks up the holder; a resume asked for after it resumes the session', async () => {
       const looking = deferred();
       const found = deferred();
       const killed = deferred();
@@ -335,8 +340,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       expect(codeMode.resumes).toEqual([]);
       reported.resolve();
 
-      expect(await resuming).toBeNull();
+      expect(await resuming).toEqual('Session s1-short was stopped while it resumed.');
       await context.activity.settled();
+      expect(codeMode.resumes).toEqual([]);
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' });
+      // A resume asked for after the Stop resumes the stopped session.
+      expect(await resumeOf(context, 's1')).toBeNull();
       expect(codeMode.resumes.map((resume) => resume.id)).toEqual(['s1']);
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
       context.services.stop();

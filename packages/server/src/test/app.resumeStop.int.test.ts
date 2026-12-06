@@ -93,3 +93,114 @@ describe('Stop while a resume runs, through the page with the snapshot worker (t
     await vi.waitFor(() => expect(runner.stops).toEqual(['s1', 's1']));
   });
 });
+
+/** The point of a resume's checks before its spawn that a test holds it at. */
+type Phase = 'an end in progress' | 'the holder list' | 'the leftovers check';
+
+describe('Stop while a resume checks the session before its spawn, through the page with the snapshot worker (architecture.md § Resume serialization)', () => {
+  it.each<Phase>(['an end in progress', 'the holder list', 'the leftovers check'])('offers and accepts Stop while the resume waits on %s, ends the resume and spawns nothing', async (phase) => {
+    writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+
+    const tree = [{ pid: 77, created: '2026-12-06T00:00:00.000Z' }];
+    const hold = deferred();
+    const held_ = deferred();
+    let holding: Phase | null = null;
+    // The leftovers of the last run block a first resume, which makes the row offer their Stop, the end the resume then waits on.
+    let left = phase === 'an end in progress' ? tree : [];
+    const runner: SessionRunner & { stops: string[] } = fakeRunner({
+      leftovers: async () => {
+        if (holding === 'the leftovers check') {
+          held_.resolve();
+          await hold.promise;
+        }
+
+        return left;
+      },
+      newLaunchId: () => 'launch-2',
+      resumeHeld: vi.fn(async (_session, _mode, _model, _label, launchId) => ({ launchId: launchId! })),
+    });
+    const stop = runner.stop;
+
+    runner.stop = async (target, reason) => {
+      if (target.lastTree !== undefined) {
+        held_.resolve();
+        await hold.promise;
+        left = [];
+      }
+
+      return stop(target, reason);
+    };
+
+    const entries = [held('s1', true)];
+    const connection = {
+      welcome: { protocol: 3, build: 'b', pid: 4243 },
+      compatible: true,
+      list: async () => {
+        if (holding === 'the holder list') {
+          held_.resolve();
+          await hold.promise;
+        }
+
+        return entries;
+      },
+      kill: async () => 0,
+      onClose: () => {},
+      close: () => {},
+    } as unknown as HolderConnection;
+
+    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
+    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+
+    const { script, contributions } = await testRoot('builtInRoot.mjs');
+    const app = await createServerApp({
+      contributions: { ...contributions, providers: fakeProviders(runner) },
+      sourcePlugins: BUILT_IN_PLUGINS,
+      codeHosts: BUILT_IN_CODE_HOSTS,
+      home: temp.home,
+      log: () => {},
+      deps: { exec: noCli, osHome: temp.home, newSessionId: () => 's1', holder: { connect: async () => connection, lockHeld: async () => true } },
+      snapshotWorker: script,
+    });
+
+    closers.push(() => app.close());
+    closers.push(() => hold.resolve());
+
+    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+
+    closers.push(() => store.close());
+    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: true });
+    await app.activity.settled();
+    store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true, lastTree: tree });
+
+    const page = app.page!.opened();
+    const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select', workItemId: 1 })).body as { scopeGen: number };
+    const offers = async () => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: { rows: { workItemId: number | null; actions: { id: string }[] }[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!.actions.map((action) => action.id);
+    let ops = 0;
+    const resume = () => routeOf(app, RESUME.path)({ pageKey: page, opId: `resume-${++ops}`, scopeGen, sessionId: 's1' });
+    const pressStop = () => routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: `stop-${++ops}`, workItemId: 1, id: 'stop' });
+
+    await vi.waitFor(async () => expect(await offers()).not.toContain('stop'));
+
+    if (phase === 'an end in progress') {
+      expect(await resume()).toEqual({ status: 409, body: { error: 'Session s1-short still has 1 process from its previous run (pid 77). Stop them or wait for them to end.' } });
+      await vi.waitFor(async () => expect(await offers()).toContain('stop'));
+      expect(await pressStop()).toEqual({ status: 200, body: { done: true } });
+    } else {
+      holding = phase;
+    }
+
+    const resumed = resume();
+
+    await held_.promise;
+    // Held before its spawn, the resume runs: the page's row offers Stop, and the page's Stop is accepted and ends the resume.
+    expect(await offers()).toContain('stop');
+    expect(await pressStop()).toEqual({ status: 200, body: { done: true } });
+    hold.resolve();
+    expect(await resumed).toEqual({ status: 409, body: { error: 'Session s1-short was stopped while it resumed.' } });
+    await vi.waitFor(() => expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
+    await app.activity.settled();
+    expect(runner.resumeHeld).not.toHaveBeenCalled();
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', launchId: 'launch-1' });
+    await vi.waitFor(async () => expect(await offers()).not.toContain('stop'));
+  });
+});

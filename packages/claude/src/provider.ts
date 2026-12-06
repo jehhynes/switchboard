@@ -234,7 +234,7 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
   return {
     exec: ports.exec,
     settingsPath,
-    held: { holder: ports.holder, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, readRoster: ports.readRoster, guard: ports.guard, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
+    held: { holder: ports.holder, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, guard: ports.guard, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
     stops: { session: sessions.session, idleMs: ports.idleMs, now: ports.now, log: ports.log },
     signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
     markers: { switchboardFolder: ports.switchboardFolder, nativeSessionIds: sessions.nativeIds, active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },

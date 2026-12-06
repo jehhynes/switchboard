@@ -49,6 +49,8 @@ export interface HeldSessionsDeps {
   holds(session: Session): boolean;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
   stop(session: Session): string | null;
+  /** Reads every session's state again, which ends a session the holder no longer runs. */
+  readRoster(): Promise<void>;
   /** Ends a held terminal in the holder directly, as for an orphan; why not, or null. */
   kill(terminal: string): Promise<{ error: string } | null>;
   /** Runs `work` as an operation the restart and stop wait for, named by `reason`. */
@@ -191,6 +193,11 @@ export class HeldSessions {
 
     if (error !== null) {
       this.deps.log(`holder restart failed: ${error}`, 'warn');
+    }
+
+    // A session whose process exited before its stop is still active; a resume, which roster reads leave out, refuses it until a read ends it.
+    if ([...keys.keys()].some((session) => store.sessions.session(session)?.state !== 'ended')) {
+      await this.deps.readRoster();
     }
 
     // Each stopped session is resumed even when the restart failed, into whichever holder runs.

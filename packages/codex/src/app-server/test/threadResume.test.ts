@@ -220,6 +220,15 @@ describe('ThreadResume (PRD R107)', () => {
     expect(h.events).toEqual([]);
   });
 
+  it('leaves the thread a Stop took the lane from while a newer resume only waits in the lane, which may never join it', async () => {
+    const { h, threads } = stoppable(async (h) => {
+      h.ports.lanes.resuming = () => true;
+    });
+
+    expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed; try again.');
+    expect(h.runner.stop).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'operator');
+  });
+
   it('leaves the thread as a stop when Delete removed the session after a Stop took the lane from its join', async () => {
     const { h, threads } = stoppable(async (h) => void h.sessions.delete('s1'));
 
