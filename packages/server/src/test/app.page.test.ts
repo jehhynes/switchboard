@@ -2,6 +2,8 @@ import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { createServer } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exec } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
@@ -20,7 +22,11 @@ import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
-import { routeOf, temp, closers, noCli, fakeProviders, writeSettings, start } from './appFixtures.js';
+import { routeOf, temp, closers, noCli, fakeProviders, writeSettings, start, runningSession } from './appFixtures.js';
+import { heldRecord } from '@switchboard/claude';
+import { recordPath } from '@switchboard/holder';
+import type { SessionEntry } from '@switchboard/holder';
+import type { HolderConnection } from '../sessions/holder.js';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { CONSOLE_INPUT, RESUME } from '@switchboard/core/sessionInputRoutes';
@@ -344,6 +350,80 @@ describe('createServerApp', () => {
 
     expect(app.routes.some((one) => one.route.path === CONSOLE_INPUT.path)).toBe(true);
     expect(await routeOf(app, CONSOLE_INPUT.path)({ pageKey: page, opId: 'k', scopeGen, sessionId: 'u1', launch: null, data: 'x' })).toEqual({ status: 409, body: { error: NOT_HELD } });
+  });
+
+  it("opens the console on an earlier held session the page shows and types its keys into it, not the current one's (architecture.md § Web page, Earlier sessions)", async () => {
+    writeSettings({ sources: { adhoc: { repoRoot: temp.home } } });
+
+    const live = (session: string): SessionEntry => ({ session, label: 'l', pid: 900, cwd: temp.home, startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false });
+    const typed: Array<[string, string, boolean | undefined]> = [];
+    const connection = {
+      welcome: { protocol: 2, build: 'b', pid: 4243 },
+      compatible: true,
+      list: async () => [live('old'), live('new')],
+      write: async (session: string, data: string, key?: boolean) => (typed.push([session, data, key]), { rev: 1 }),
+      kill: async () => 0,
+      onClose: () => {},
+      close: () => {},
+    } as unknown as HolderConnection;
+
+    // The holder's view connection, on a test-owned loopback port: each session's screen is its own ID.
+    const sockets = new Set<Socket>();
+    const holder = createServer((socket) => {
+      let buffer = '';
+
+      sockets.add(socket);
+
+      socket.on('data', (chunk) => {
+        buffer += chunk.toString('utf8');
+
+        for (let index = buffer.indexOf('\n'); index !== -1; index = buffer.indexOf('\n')) {
+          const message = JSON.parse(buffer.slice(0, index)) as { type: string; session?: string };
+
+          buffer = buffer.slice(index + 1);
+
+          if (message.type === 'hello') {
+            socket.write(JSON.stringify({ type: 'welcome', protocol: 2, build: 'b', pid: 4243 }) + '\n');
+          } else if (message.type === 'view') {
+            for (const line of [{ type: 'resized', cols: 80, rows: 24 }, { type: 'replay', data: `screen of ${message.session}` }, { type: 'replayed' }]) {
+              socket.write(JSON.stringify(line) + '\n');
+            }
+          }
+        }
+      });
+    });
+
+    await new Promise<void>((done) => holder.listen(0, '127.0.0.1', done));
+    closers.push(() => new Promise<void>((done) => (holder.close(() => done()), sockets.forEach((socket) => socket.destroy()))));
+    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: (holder.address() as AddressInfo).port, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+
+    const app = await createServerApp({ contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => connection, lockHeld: async () => true } } });
+
+    closers.push(() => app.close());
+
+    // A held session still waiting at a permission prompt, and the newer session a Retry started beside it.
+    runningSession(app, temp.home, 'old');
+    app.store.sessions.insertSession({
+      id: 'new', workItemId: 1, kind: 'task', provider: 'claude', cwd: temp.home, state: 'running', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1,
+      endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'new-native', shortId: 'new-short', providerRecord: heldRecord(true), launchId: 'launch-2',
+    });
+    await app.services.held.read();
+
+    const page = app.page!.opened(false, false, 'sign-in-a');
+    const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1, sessionId: 'old' })).body as { scopeGen: number };
+    const events: Array<[string, unknown]> = [];
+    const opened = app.page!.console!(page, 'old', (event, data) => (events.push([event, data]), true), () => undefined);
+
+    expect('close' in opened).toBe(true);
+    // The earlier session's own screen, not the current one's.
+    await vi.waitFor(() => expect(events.map(([event]) => event)).toEqual(['terminal', 'size', 'data', 'replayed']));
+    expect(events[2]).toEqual(['data', { data: 'screen of old' }]);
+    expect(await routeOf(app, CONSOLE_INPUT.path)({ pageKey: page, opId: 'k', scopeGen, sessionId: 'old', launch: 'launch-1', data: '1' })).toEqual({ status: 200, body: { done: true } });
+    expect(typed).toEqual([['old', '1', true]]);
+    // The page shows the earlier session, so the current one is outside its scope.
+    expect((await routeOf(app, CONSOLE_INPUT.path)({ pageKey: page, opId: 'n', scopeGen, sessionId: 'new', launch: 'launch-2', data: '1' })).status).toBe(403);
+    expect(typed).toHaveLength(1);
+    ('close' in opened ? opened : { close: () => undefined }).close();
   });
 
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now (architecture.md § Web page)", async () => {

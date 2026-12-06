@@ -138,7 +138,7 @@ class FakeTerm implements ConsoleTerm {
 
 const tick = (ms = 0): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-function mounted(type: ConsoleOptions['type'] = async () => null, readOnly = false) {
+function mounted(type: ConsoleOptions['type'] = async () => null) {
   const host = document.createElement('div');
   const terms: FakeTerm[] = [];
   const typed: Array<{ data: string; size: { cols: number; rows: number } }> = [];
@@ -163,7 +163,6 @@ function mounted(type: ConsoleOptions['type'] = async () => null, readOnly = fal
         return type(data, size);
       },
       copy: (text) => copied.push(text),
-      readOnly,
     },
   );
 
@@ -368,17 +367,6 @@ describe('the console', () => {
     term.press('y');
     await tick();
     expect(typed).toHaveLength(sent);
-    expect(host.classList.contains('typing')).toBe(false);
-  });
-
-  it('only watches a read-only console, as an earlier session shows: focus neither types nor resizes the session', async () => {
-    const { host, term, typed } = mounted(async () => null, true);
-
-    term.textarea!.dispatchEvent(new Event('focus'));
-    await tick();
-    term.press('y');
-    await tick();
-    expect(typed).toEqual([]);
     expect(host.classList.contains('typing')).toBe(false);
   });
 
@@ -1049,6 +1037,37 @@ describe('the Console tab', () => {
     expect(loadConsole).toHaveBeenCalledTimes(1);
     page.close();
     expect(mounts[1]!.disposed).toBe(true);
+  });
+
+  it('shows an earlier session the page chose in the Console and types into it, as an older held session at a prompt needs', async () => {
+    const root = document.createElement('div');
+    const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const terms: FakeTerm[] = [];
+    // The console itself, on a fake xterm.js terminal.
+    const loadConsole = vi.fn(async (): Promise<ConsoleModule | null> => ({ mount: (host, options) => mountConsole(host, (created) => (terms.push(new FakeTerm(created)), terms.at(-1)!), options) }));
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init, { done: true }), text: async () => '' } as unknown as Response;
+    });
+
+    document.body.replaceChildren(root);
+
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+    const earlier = { ...scope, scopeGen: 4, sessionId: 's0', earlier: true };
+
+    // The earlier session still waits at a permission prompt; the server shows its conversation read-only.
+    FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope: earlier, sessions: [session({ id: 's0', launch: 'L0', state: 'waiting', waitingFor: 'permission', conversation: 'read-only', reason: 'This is an earlier session of the work item, shown read-only.' })], items: [], more: false, status: null, artifacts: [] });
+    root.querySelector<HTMLElement>('[data-tab="console"]')!.click();
+    await tick();
+    expect(FakeSource.all.map((one) => one.url)).toContain('/v1/conversation/console?pageKey=pk&sessionId=s0');
+    // A click into it types: it takes the session's size, then the key that answers the prompt.
+    terms[0]!.textarea!.dispatchEvent(new Event('focus'));
+    await tick();
+    terms[0]!.press('1');
+    await tick();
+    expect(root.querySelector('.console')!.classList.contains('typing')).toBe(true);
+    expect(posts.filter((post) => post.url === '/v1/conversation/console-input').map((post) => [post.body['sessionId'], post.body['launch'], post.body['scopeGen'], post.body['data']])).toEqual([['s0', 'L0', 4, ''], ['s0', 'L0', 4, '1']]);
+    page.close();
   });
 
   it('keeps the same console across a layout change, from the tab to the column and back', async () => {

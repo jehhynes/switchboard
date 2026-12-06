@@ -48,8 +48,6 @@ export interface ConsoleOptions {
   type(data: string, size: { cols: number; rows: number }): Promise<string | null>;
   /** Puts the selected text on the clipboard. */
   copy?(text: string): void;
-  /** Only watches, never typing or resizing, as for an earlier session of the work item the page shows read-only. */
-  readOnly?: boolean;
 }
 
 export interface MountedConsole {
@@ -497,10 +495,6 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   }
 
   const onFocus = (): void => {
-    if (options.readOnly === true) {
-      return;
-    }
-
     typing = true;
     sizeWanted = true;
     // The focus border is drawn over the console's box by a pseudo-element, which takes no room. The keys bar a touch screen shows does take

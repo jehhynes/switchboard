@@ -329,6 +329,15 @@ describe('the page console keys', () => {
     ]);
   });
 
+  it('types the keys into an earlier session the page shows, as into its current one', async () => {
+    const t = setup();
+
+    current = t.pageConsole;
+    t.scopes.set('page-1', { sessionId: 's1', scopeGen: 3, earlier: true });
+    expect(await consoleInputVia(t.pageConsole, keys)).toEqual({ status: 200, body: { done: true } });
+    expect(t.calls).toEqual(['reserve s1 L1', 'write s1 "\\u001b"', 'release s1']);
+  });
+
   it('types a repeated opId once, and one page\'s keys in the order sent', async () => {
     const t = setup();
 

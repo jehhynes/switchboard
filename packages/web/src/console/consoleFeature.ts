@@ -72,7 +72,7 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
   inputs.signal.addEventListener('abort', end);
 
   /**
-   * Draws the Console tab: the selected conversation's held session, mounted once per page key, scope generation, session and launch, and
+   * Draws the Console tab: the held session the page shows, current or earlier, mounted once per page key, scope generation, session and launch, and
    * moved, not mounted again, when another pane shows it.
    */
   const draw = (pane: HTMLElement): void => {
@@ -142,7 +142,6 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
           return 'value' in answer ? null : String(answer.failed.body['error'] ?? `The keys were not sent to the session (status ${answer.failed.status}).`);
         },
         copy: (text) => void navigator.clipboard?.writeText(text).catch(() => undefined),
-        readOnly: inputs.scope()?.earlier === true,
       });
     });
   };

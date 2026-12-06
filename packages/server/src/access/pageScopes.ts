@@ -42,10 +42,10 @@ export function scopeChanged(): { status: 409; body: { error: string; code: Refu
 export const EARLIER_SESSION = 'This is an earlier session of the work item, shown read-only.';
 
 /**
- * Why a command is refused: a session outside the window's scope, a scope generation that is no longer the window's, or, unless it only `reads`,
- * a command for an earlier session the page shows.
+ * Why a command is refused: a session outside the window's scope, a scope generation that is no longer the window's, or, unless it is one an
+ * earlier session takes (`earlierTakes`: the reads, and the Console's keys), a command for an earlier session the page shows.
  */
-export function refusal(page: { known: boolean; scope: PageScope | null }, scopeGen: number, sessionId: string | null, reads = false): { status: 403 | 409; body: { error: string; code?: RefusalCode } } | null {
+export function refusal(page: { known: boolean; scope: PageScope | null }, scopeGen: number, sessionId: string | null, earlierTakes = false): { status: 403 | 409; body: { error: string; code?: RefusalCode } } | null {
   const { scope } = page;
 
   if (!page.known || scope === null || (sessionId !== null && scope.sessionId !== sessionId)) {
@@ -56,7 +56,7 @@ export function refusal(page: { known: boolean; scope: PageScope | null }, scope
     return scopeChanged();
   }
 
-  return sessionId !== null && !reads && scope.earlier === true ? { status: 409, body: { error: EARLIER_SESSION } } : null;
+  return sessionId !== null && !earlierTakes && scope.earlier === true ? { status: 409, body: { error: EARLIER_SESSION } } : null;
 }
 
 /** What a web page may see: its selected work item and session (architecture.md § Window scope). */

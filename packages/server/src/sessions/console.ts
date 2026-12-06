@@ -32,7 +32,7 @@ export interface PageConsoleDeps {
 export type ConsoleSend = (event: string, data: unknown) => boolean;
 
 /**
- * The web page's console (architecture.md § Web page): a page's view of its selected conversation's held session, streamed from the terminal
+ * The web page's console (architecture.md § Web page): a page's view of the held session it shows, current or earlier, streamed from the terminal
  * holder without attaching, so it never changes the session's size, and the keys the operator types in it, written through the holder's `write`
  * with the checks of the page's prompt keys. Only a console that types resizes the session, to its own size.
  */
@@ -48,7 +48,7 @@ export class PageConsole {
   }
 
   /**
-   * Opens a page's console on its selected conversation's current session: `size`, `data`, `replayed`, `exited` and `closed` events, or one
+   * Opens a page's console on the session it shows, current or earlier: `size`, `data`, `replayed`, `exited` and `closed` events, or one
    * `unavailable` event with why and the end; a refusal, with no stream, for a key that is not a page's or a session it does not show.
    */
   open(key: string, sessionId: string, send: ConsoleSend, end: () => void): { close(): void } | { status: number; error: string } {
@@ -161,8 +161,8 @@ export class PageConsole {
   }
 
   /**
-   * `console-input` (`CONSOLE_INPUT`) types the keys of the page's console into its selected
-   * conversation's current Code Mode session, under the launch the page showed and the session's input reservation, as `prompt-key` does, and
+   * `console-input` (`CONSOLE_INPUT`) types the keys of the page's console into the session it shows, current or earlier,
+   * under the launch the page showed and the session's input reservation, as `prompt-key` does, and
    * with `cols` and `rows` first resizes the session to the console that types; `data` may be empty to resize alone. Refused as `history` is,
    * and with 409 for another launch or an ended session. A repeated `opId` answers the first result; one page's keys are typed in order.
    */
@@ -195,9 +195,12 @@ export class PageConsole {
     return answer;
   }
 
-  /** Why the keys cannot go to the session now: the page's scope, the session and the launch the page showed; null when they can. */
+  /**
+   * Why the keys cannot go to the session now: the page's scope, the session and the launch the page showed; null when they can. An earlier
+   * session the page shows takes them, so an older held session still in a turn or at a prompt is answered from the page.
+   */
   #refused(pageKey: string, scopeGen: number, sessionId: string, launch: string | null): Refusal | null {
-    const refused = refusal({ known: this.deps.isPage(pageKey), scope: this.deps.isPage(pageKey) ? this.deps.scope(pageKey) : null }, scopeGen, sessionId);
+    const refused = refusal({ known: this.deps.isPage(pageKey), scope: this.deps.isPage(pageKey) ? this.deps.scope(pageKey) : null }, scopeGen, sessionId, true);
 
     if (refused !== null) {
       return refused;
