@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { builtInSource, reportTools, spawnExec, sessionFolderKey, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { providerDescriptor, providerValues, SESSION_ENDED, sessionViewOf, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
-import type { LogLevel, CodeHost, FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
+import type { LogLevel, CodeHost, FlowEvent, ProviderSessionView, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import type { Contributions } from './contributions.js';
 import { Activity } from './activity.js';
 import { DoneSearch } from './read-model/doneSearch.js';
@@ -432,8 +432,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
       return pageHeader(built.model, notices.header(built.model.notices));
     },
-    // The page's Resume: the session's provider resumes it without a terminal.
-    resumeSession: async (sessionId) => resumeOf(sessionId) ?? 'This session resumes only in Claude.',
+    // The page's Resume: the session's provider resumes it without a terminal; one it cannot reach says why, as its view does.
+    resumeSession: async (sessionId) => resumeOf(sessionId) ?? cannotResume(sessionViewOf(runtime.providers.all(), store.sessions.session(sessionId)!)),
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => runtime.flow.questionsSettled(sessionId),
     // The focused page raises needs-you alerts (architecture.md § Web page).
@@ -854,6 +854,11 @@ const REPORTING = 'a session report is being handled';
 /** A report command's answer: its result, or 409 with the refusal. */
 function refusedOr<O extends object>(result: O | { refused: string }): RouteReply<O> {
   return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
+}
+
+/** Why the page cannot resume a session its provider has no resume for: the reason its view gives for taking no messages. */
+function cannotResume(view: ProviderSessionView): string {
+  return view.noMessages ?? 'Switchboard cannot resume this session from the page.';
 }
 
 /** Open work items per playbook, so deleting a playbook can say what still uses it. */

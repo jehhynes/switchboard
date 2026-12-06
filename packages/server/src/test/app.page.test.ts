@@ -23,6 +23,8 @@ import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, temp, closers, noCli, fakeProviders, writeSettings, start } from './appFixtures.js';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
+import { RESUME } from '@switchboard/core/sessionInputRoutes';
+import { NOT_HELD } from '@switchboard/claude';
 import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
 import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
@@ -299,6 +301,27 @@ describe('createServerApp', () => {
     // No new work item: the conversation stays the one the operator had selected.
     expect(writer.work.workItem(2)).toBeNull();
     writer.close();
+  });
+
+  it("refuses the page's Resume of an ended session its provider cannot reach with the reason the provider's view gives (PRD R95)", async () => {
+    writeSettings({ sources: { adhoc: { repoRoot: temp.home } } });
+    const app = await start();
+    const page = app.page!.opened(false, false, 'sign-in-a');
+
+    app.runtime.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
+
+    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+
+    // A Claude session Switchboard never held in its terminal holder, which its provider has no resume for.
+    writer.sessions.insertSession({
+      id: 'u1', workItemId: 1, kind: 'task', provider: 'claude', cwd: temp.home, state: 'ended', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0,
+      endedAt: 0, released: true, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'u1-native', shortId: 'u1-short', providerRecord: null, launchId: null,
+    });
+    writer.close();
+
+    const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
+
+    expect(await routeOf(app, RESUME.path)({ pageKey: page, opId: 'r', scopeGen, sessionId: 'u1' })).toEqual({ status: 409, body: { error: NOT_HELD } });
   });
 
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now (architecture.md § Web page)", async () => {
