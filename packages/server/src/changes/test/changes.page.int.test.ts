@@ -7,7 +7,7 @@ import type { ChangesView } from '../changes.js';
 import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
 import type { PageScope } from '../../access/pageScopes.js';
-import { busyRepo, isolateGit, lines, removeRepos, twoCommits } from './gitFixture.js';
+import { busyRepo, isolateGit, lines, makeRepo, removeRepos, twoCommits } from './gitFixture.js';
 import { CHANGES, DIFF, FILE, MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
 
@@ -73,6 +73,43 @@ describe('PageChanges', gitTimeout, () => {
     const startingSession = new PageChanges({ isPage: () => true, scope: () => scope(repo.root, gen++) });
 
     expect(await startingSession.changes('p1')).toMatchObject({ status: 200, body: { shown: 8 } });
+  });
+
+  it("answers the first session's folder when the work item's first session started in another folder while git read", async () => {
+    const checkout = busyRepo();
+    const worktree = makeRepo({ 'only.md': 'one\n' });
+    /** The page's folder, which `moves` changes during each list read, and the folders git read the list in. */
+    const page = { folder: checkout.root, generation: 1, moves: [] as string[] };
+    const read: string[] = [];
+    const git: Git = (args, cwd, options) => {
+      if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') {
+        read.push(cwd);
+        const next = page.moves.shift();
+
+        if (next !== undefined) {
+          page.folder = next;
+          page.generation++;
+        }
+      }
+
+      return nodeGit(args, cwd, options);
+    };
+    const changes = new PageChanges({ isPage: () => true, scope: () => scope(page.folder, page.generation), git });
+
+    worktree.write('only.md', 'two\n');
+    // The page read the checkout before the first session; the session then started in its worktree.
+    page.moves = [worktree.root];
+
+    expect(declared(CHANGES, await changes.changes('p1'))).toMatchObject({ status: 200, body: { scopeGen: 2, shown: 1, rows: [{ path: 'only.md' }] } });
+    expect(read).toEqual([checkout.root, worktree.root]);
+
+    // A folder that moves again during the second read is refused, not read a third time.
+    read.length = 0;
+    page.folder = checkout.root;
+    page.moves = [worktree.root, checkout.root];
+
+    expect(await changes.changes('p1')).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(read).toEqual([checkout.root, worktree.root]);
   });
 });
 

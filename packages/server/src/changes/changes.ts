@@ -1081,6 +1081,14 @@ export class PageChanges {
     return { read, value: 'error' in read ? null : await use(read, false) };
   }
 
+  /** Reads the list for the page's scope and range, kept for its diff and file reads. */
+  #readList(key: string, scope: PageScope, range: ChangeRange): Promise<WorktreeChanges | { error: string; stale?: true }> {
+    const reading = readChanges(scope.cwd!, this.deps.git, true, range);
+
+    this.#keep(key, scope, range, reading);
+    return reading;
+  }
+
   /**
    * `GET /v1/conversation/changes?pageKey=<page key>[&from=<point>][&to=<point>]`: the selected conversation's worktree's `ChangesView` for the range
    * (`parseRange`), every change since the base by default; 400 for another `from` or `to`, 409 with `stale` for a commit no longer on the branch.
@@ -1092,20 +1100,28 @@ export class PageChanges {
       return RANGE_REFUSED;
     }
 
-    const scope = unscoped(this.deps, key);
+    let scope = unscoped(this.deps, key);
 
     if ('status' in scope) {
       return scope;
     }
 
-    const reading = readChanges(scope.cwd!, this.deps.git, true, range);
+    let read = await this.#readList(key, scope, range);
 
-    this.#keep(key, scope, range, reading);
-
-    const read = await reading;
-
+    // The work item's first session started in another folder, such as its worktree, while git read: the list is read again there, once.
     if (!same(this.deps, key, scope)) {
-      return scopeChanged();
+      const now = this.deps.scope(key);
+
+      if (now === null || now.cwd === null || now.workItemId !== scope.workItemId) {
+        return scopeChanged();
+      }
+
+      scope = now;
+      read = await this.#readList(key, scope, range);
+
+      if (!same(this.deps, key, scope)) {
+        return scopeChanged();
+      }
     }
 
     if ('error' in read) {
