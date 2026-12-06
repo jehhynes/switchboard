@@ -43,6 +43,8 @@ export class SnapshotBuilder {
   /** The generation of the latest published build. */
   #published = 0;
   #latest: Built | null = null;
+  /** The latest build given to the windows. */
+  #delivered: Built | null = null;
   #closed = false;
   #failed = false;
   /** Builds the worker has not answered, by request ID; a worker that fails settles them on the main thread. */
@@ -81,6 +83,41 @@ export class SnapshotBuilder {
     this.#published = generation;
 
     return built;
+  }
+
+  /**
+   * The latest build when it reflects every change, else a build now on the main thread, for a check that must see the state as it is now: a
+   * worker build lands only after it runs, so a state shorter than a build, such as a resume, would never reach the check otherwise.
+   */
+  current(): Built {
+    return this.#latest !== null && this.#published === this.#generation ? this.#latest : this.buildNow();
+  }
+
+  /**
+   * Builds now on the main thread and gives it to the windows, for a change they must see before a worker build could land; a build or its
+   * delivery that fails is logged and left to a scheduled build, as a worker build's failure is.
+   */
+  publishNow(): void {
+    if (this.#closed) {
+      return;
+    }
+
+    let built: Built;
+
+    try {
+      built = this.buildNow();
+    } catch (error) {
+      this.options.log(`snapshot build failed: ${String(error)}`, 'warn');
+      this.schedule();
+      return;
+    }
+
+    try {
+      this.#deliver(built);
+    } catch (error) {
+      this.options.log(`snapshot delivery failed: ${String(error)}`, 'warn');
+      this.schedule();
+    }
   }
 
   /** Asks for a build; builds that are asked for during one run once after it. */
@@ -124,7 +161,7 @@ export class SnapshotBuilder {
 
         // A build on demand published meanwhile still reaches the windows, which get no build on demand otherwise.
         if (generation < this.#published && !this.#closed) {
-          this.options.onBuilt(this.#latest!);
+          this.#deliver(this.#latest!);
         }
 
         continue;
@@ -140,10 +177,18 @@ export class SnapshotBuilder {
         this.#published = generation;
       }
 
-      this.options.onBuilt(this.#latest!);
+      this.#deliver(this.#latest!);
     }
 
     this.#building = false;
+  }
+
+  /** Gives the windows `built`, once it has reached them. */
+  #deliver(built: Built): void {
+    if (built !== this.#delivered) {
+      this.options.onBuilt(built);
+      this.#delivered = built;
+    }
   }
 
   #build(inputs: SnapshotInputs): Promise<Omit<Built, 'ms'>> {

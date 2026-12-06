@@ -85,7 +85,7 @@ export class Runtime {
   readonly limits: LimitContinue;
   private readonly hooks: HookInstalls;
   private config: Config;
-  private listeners = new Set<() => void>();
+  private listeners = new Set<(now: boolean) => void>();
   /** The roster and wake timers. */
   private timers: NodeJS.Timeout[] = [];
   /** Set by `start`, once the startup's recovery is done, and by `stop`, so a pending recheck does not read a source after the store closes. */
@@ -119,7 +119,8 @@ export class Runtime {
     // Made now, so retention carries unresolved questions from the first item it deletes (`QuestionIndex`).
     questionIndex(store);
     this.holder = new HolderLink({ switchboardFolder, nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone.forEach((listener) => listener()), ...deps.holder });
-    this.lanes = new SessionLanes({ deadlines: deps.deadlines, changed: () => this.changed() });
+    // A resume can end before a worker build lands, so the page is given its start and end at once, for Stop to be offered while it runs.
+    this.lanes = new SessionLanes({ deadlines: deps.deadlines, changed: () => this.changed(true) });
     // Built before the other services, so a provider that fails changes nothing they would write. Each provider's parts are built from the same ports; the root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
     try {
       for (const [id, contribution] of deps.providers) {
@@ -187,7 +188,8 @@ export class Runtime {
 
   }
 
-  onChange(listener: () => void): () => void {
+  /** Calls `listener` at each change; `now` is set for one the page must see before a worker build could land. */
+  onChange(listener: (now: boolean) => void): () => void {
     this.listeners.add(listener);
 
     return () => this.listeners.delete(listener);
@@ -283,9 +285,9 @@ export class Runtime {
     };
   }
 
-  private changed(): void {
+  private changed(now = false): void {
     for (const listener of this.listeners) {
-      listener();
+      listener(now);
     }
   }
 

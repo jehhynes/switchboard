@@ -165,6 +165,114 @@ describe('SnapshotBuilder', () => {
     await builder.close();
   });
 
+  it('gives the current build: the latest one while it reflects every change, else one built on the main thread, which the older worker build never replaces', async () => {
+    const store = storeWithItem();
+    const script = join(dir, 'slow.cjs');
+    const built: Built[] = [];
+    const go = join(dir, 'go');
+    let reads = 0;
+
+    // A worker that answers each request once the test writes `go`, with a snapshot that says it came from the worker.
+    writeFileSync(
+      script,
+      "const { existsSync } = require('node:fs');\nconst { parentPort } = require('node:worker_threads');\n" +
+        `parentPort.on('message', ({ id }) => { const answer = () => existsSync(${JSON.stringify(go)}) ? parentPort.postMessage({ id, snapshot: JSON.stringify({ from: 'worker' }), model: '{}' }) : setTimeout(answer, 10); answer(); });`,
+    );
+
+    const builder = new SnapshotBuilder({
+      // Each read names itself in `configDir`, so a build shows which read it used.
+      inputs: () => (reads++, { ...inputs(), configDir: `read-${reads}` }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) }),
+      onBuilt: (one) => built.push(one),
+      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
+      now: Date.now,
+      log: () => undefined,
+    });
+
+    writeFileSync(go, '');
+    builder.schedule();
+    await until(() => built.length === 1);
+    // Nothing changed since the worker's build, so it is the current one.
+    expect(builder.current()).toBe(built[0]);
+    rmSync(go);
+
+    // A change whose worker build has begun but not landed: the current build is made now, with the inputs read now.
+    builder.schedule();
+    await until(() => reads === 2);
+
+    const current = builder.current();
+
+    expect(current.snapshot.configDir).toBe('read-3');
+    expect(builder.current()).toBe(current);
+    writeFileSync(go, '');
+    await until(() => built.length === 2);
+    expect(builder.latest()).toBe(current);
+    expect(builder.current().snapshot.configDir).toBe('read-3');
+    await builder.close();
+  });
+
+  it('gives the windows a build published now once, though an older worker build answers after it, and logs a build or delivery that fails for a scheduled build to replace', async () => {
+    const store = storeWithItem();
+    const script = join(dir, 'slow.cjs');
+    const built: Built[] = [];
+    const logs: string[] = [];
+    const go = join(dir, 'go');
+    let reads = 0;
+    let fail = false;
+    let refuse = false;
+
+    writeFileSync(
+      script,
+      "const { existsSync } = require('node:fs');\nconst { parentPort } = require('node:worker_threads');\n" +
+        `parentPort.on('message', ({ id }) => { const answer = () => existsSync(${JSON.stringify(go)}) ? parentPort.postMessage({ id, snapshot: JSON.stringify({ from: 'worker' }), model: '{}' }) : setTimeout(answer, 10); answer(); });`,
+    );
+
+    const builder = new SnapshotBuilder({
+      inputs: () => (reads++, inputs()),
+      inThread: (given) => {
+        if (fail) {
+          throw new Error('unreadable');
+        }
+
+        return { snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), model: readModel(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w', LINK_KINDS, WORK_ACTIONS) };
+      },
+      onBuilt: (one) => {
+        if (refuse) {
+          refuse = false;
+          throw new Error('page gone');
+        }
+
+        built.push(one);
+      },
+      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
+      now: Date.now,
+      log: (line, level) => logs.push(`${level}: ${line}`),
+    });
+
+    builder.schedule();
+    await until(() => reads === 1);
+    builder.publishNow();
+    expect(built).toHaveLength(1);
+    expect(built[0]!.snapshot).not.toEqual({ from: 'worker' });
+
+    // A build now that fails asks for a worker build, which runs after the older one; the older one's answer is not given to the windows again.
+    fail = true;
+    builder.publishNow();
+    expect(logs).toEqual(['warn: snapshot build failed: Error: unreadable']);
+    writeFileSync(go, '');
+    await until(() => built.length === 2);
+    expect(built[1]!.snapshot).toEqual({ from: 'worker' });
+
+    // A build now the windows could not take is logged and replaced by a worker build.
+    fail = false;
+    refuse = true;
+    builder.publishNow();
+    expect(logs.at(-1)).toBe('warn: snapshot delivery failed: Error: page gone');
+    await until(() => built.length === 3);
+    expect(built[2]!.snapshot).toEqual({ from: 'worker' });
+    await builder.close();
+  });
+
   it('gives the windows a build made on demand when the worker build that began before it answers with an error', async () => {
     const store = storeWithItem();
     const script = join(dir, 'fails.cjs');

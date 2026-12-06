@@ -510,9 +510,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
     return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
   };
-  const rowCommands = listedRowCommands({ pageScopes: scopes, views, workActions, send: (event) => runtime.flow.send(event).refused, launch, windows, log: deps.log });
+  // A row command is checked against the state as it is now, not the last build the page was sent (architecture.md § Web page).
+  const rowCommands = listedRowCommands({ pageScopes: scopes, views: () => builder.current(), workActions, send: (event) => runtime.flow.send(event).refused, launch, windows, log: deps.log });
 
-  runtime.onChange(() => builder.schedule());
+  // A change the page must see at once is built on the main thread after the operation that made it.
+  runtime.onChange((now) => (now ? queueMicrotask(() => builder.publishNow()) : builder.schedule()));
   runtime.flow.setConversationReader({ read: (sessionIds) => conversation.readNow(sessionIds), catchUp: (sessionId) => conversation.catchUp(sessionId), continueAfterLimit: (sessionId, text, guard) => conversation.continueAfterLimit(sessionId, text, guard) });
 
   await runtime.startup();
