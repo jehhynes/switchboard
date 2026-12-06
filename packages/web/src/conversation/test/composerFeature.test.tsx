@@ -1,43 +1,111 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MessageView } from '@switchboard/protocol';
+import { failureOf } from '../../connection/request.js';
+import type { Answer } from '../../connection/request.js';
 import { EMPTY } from '../../shell/pageState.js';
 import type { PageState } from '../../shell/pageState.js';
 import { newView } from '../../shell/pageUiState.js';
 import type { SelectionSlice } from '../../shell/selection.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
-import { message, scope, session } from '../../test/pageFixtures.js';
-import { composerFeature } from '../composerFeature.js';
+import { message, PROVIDERS, scope, sendAnswer, session } from '../../test/pageFixtures.js';
+import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
+import type { ComposerInputs } from '../composerFeature.js';
 import { MIC_LISTENING_TIP, MIC_OFF_TIP, MIC_STARTING_TIP } from '../voiceControls.js';
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const flush = async () => {
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+};
 const timers = { setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
 
-/** A composer over the session `patch` gives, its page draws calling its update as main.ts does; sends wait until the test answers them. */
-function start(patch: Partial<PageState> = {}, fetch: typeof globalThis.fetch = vi.fn()) {
+/** A route the composer called: its name, the input it sent, and, while it is held, its answer. */
+interface Called {
+  route: string;
+  body: Record<string, unknown>;
+  answer(value: unknown): void;
+  fail(status: number, error: string): void;
+}
+
+type Reply = { value: unknown } | { failed: Answer };
+
+interface Options extends Partial<ComposerInputs> {
+  fetch?: typeof globalThis.fetch;
+  /** The routes whose answers wait until the test gives them; null answers every one at once. */
+  hold?: RegExp | null;
+  /** Answers by route name; a send not held is taken, and any other route is refused. */
+  answers?: Record<string, Reply>;
+}
+
+/** A fetch whose answers wait until the test gives them; a request its signal ends fails. */
+function heldFetch() {
+  const waiting: Array<{ url: string; body: unknown; type: string | undefined; answer(status: number, body: unknown): void }> = [];
+  const fetch = vi.fn(
+    (url: string, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        waiting.push({ url, body: init?.body, type: (init?.headers as Record<string, string> | undefined)?.['Content-Type'], answer: (status, body) => resolve(new Response(JSON.stringify(body), { status })) });
+      }),
+  );
+
+  return { fetch: fetch as unknown as typeof globalThis.fetch, waiting };
+}
+
+/**
+ * A composer over the session `patch` gives, its page draws calling its update as main.ts does. Each route it calls is recorded by name; the
+ * routes `hold` names wait until the test answers them (sends by default).
+ */
+function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, ...overrides }: Options = {}) {
   const host = document.createElement('div');
   const note = document.createElement('div');
   const closing = new AbortController();
-  const sends: Array<{ body: Record<string, unknown>; answer(value: { message: MessageView }): void }> = [];
+  const calls: Called[] = [];
+  const pending: Called[] = [];
   const page = { state: { ...EMPTY, key: 'pk', connected: true, scope, session: session(), ...patch } as PageState };
+  const view = newView();
   const showError = vi.fn();
-  // The page's selection, which only New session in this work item… and the `@` list consult.
-  const selection = { choice: () => 0, latest: () => true, followCurrent: () => {} } as unknown as SelectionSlice;
+  let ops = 0;
+  let taken = 0;
+  // The page's choices of a work item or session, which only New session in this work item… and the `@` list consult.
+  let chosen = 0;
+  const selection = { choice: () => chosen, latest: (one: number) => one === chosen, followCurrent: () => {} } as unknown as SelectionSlice;
+  const route = (declared: { path: string }, body: Record<string, unknown>) =>
+    new Promise((resolve) => {
+      const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
+      const called: Called = {
+        route: name,
+        body,
+        answer: (value) => resolve({ value }),
+        fail: (status, error) => resolve({ failed: { status, body: { error }, failure: failureOf(status) } }),
+      };
+
+      calls.push(called);
+
+      if (hold?.test(name) === true) {
+        pending.push(called);
+      } else if (answers[name] !== undefined) {
+        resolve(answers[name]);
+      } else if (name === 'send') {
+        called.answer(sendAnswer(`m${++taken}`));
+      } else {
+        called.fail(404, `No answer for ${name}.`);
+      }
+    });
 
   document.body.append(note, host);
 
   const composer = composerFeature({
     host,
     note,
-    view: newView(),
+    view,
     page: () => page.state,
     selection,
     wanted: () => 1,
     connection: () => 'live',
     requests: { ...timers, fetch },
-    callRoute: vi.fn(),
-    callRetrying: ((_route: unknown, build: () => Record<string, unknown>) =>
-      new Promise((resolve) => sends.push({ body: build(), answer: (value) => resolve({ value }) }))) as never,
-    newOp: () => 'op-1',
+    callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
+    callRetrying: ((declared: { path: string }, build: () => Record<string, unknown>) => route(declared, build())) as never,
+    newOp: () => `op-${++ops}`,
     chip: () => ({ count: 0, hidden: true, go: () => {} }),
     resuming: () => false,
     ended: { resume: vi.fn(), showCurrent: vi.fn() },
@@ -52,6 +120,7 @@ function start(patch: Partial<PageState> = {}, fetch: typeof globalThis.fetch = 
     toEnd: () => {},
     draw: () => composer.update(),
     signal: closing.signal,
+    ...overrides,
   });
 
   composer.update();
@@ -64,14 +133,35 @@ function start(patch: Partial<PageState> = {}, fetch: typeof globalThis.fetch = 
 
   return {
     host,
+    note,
+    view,
     composer,
     page,
-    sends,
+    calls,
+    pending,
     showError,
+    /** The last refusal the composer showed, or null. */
+    error: (): string | null => (showError.mock.lastCall?.[0] as string | null | undefined) ?? null,
     box,
     type,
+    /** Types `text` into the box as the operator does, the caret at its end. */
+    typeIn: (text: string): void => {
+      box.value = text;
+      box.setSelectionRange(text.length, text.length);
+      box.dispatchEvent(new Event('input'));
+    },
+    /** Presses a key in the box; false when the composer marked it used. */
+    key: (name: string, init: KeyboardEventInit = {}): boolean => box.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })),
+    /** The inputs of the sends made so far. */
+    sends: () => calls.filter((one) => one.route === 'send').map((one) => one.body),
+    /** The page chooses another work item or session, as a click in the list does. */
+    choose: (): void => {
+      chosen += 1;
+      composer.leave();
+    },
     send: () => host.querySelector<HTMLButtonElement>('button.send')!,
     mic: () => host.querySelector<HTMLButtonElement>('button.mic'),
+    menu: () => host.querySelector<HTMLElement>('.composer-menu')!,
     close: () => {
       composer.close();
       closing.abort();
@@ -82,6 +172,7 @@ function start(patch: Partial<PageState> = {}, fetch: typeof globalThis.fetch = 
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   localStorage.clear();
   delete (window as { SpeechRecognition?: unknown }).SpeechRecognition;
   FakeRecognition.made = [];
@@ -89,7 +180,7 @@ afterEach(() => {
 
 describe('the composer', () => {
   it('sends what was typed on Enter to the session shown, read-only until the server answers, then empties the box and drops its draft', async () => {
-    const { box, type, send, sends, host, close } = start();
+    const { box, type, send, pending, host, close } = start();
 
     expect(send().disabled).toBe(true);
     type('fix the bug');
@@ -101,14 +192,14 @@ describe('the composer', () => {
 
     box.dispatchEvent(newLine);
     expect(newLine.defaultPrevented).toBe(false);
-    expect(sends).toHaveLength(0);
+    expect(pending).toHaveLength(0);
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
-    expect(sends.map((one) => one.body)).toMatchObject([{ scopeGen: 3, opId: 'op-1', sessionId: 's', launch: 'L', text: 'fix the bug' }]);
+    expect(pending.map((one) => one.body)).toMatchObject([{ scopeGen: 3, opId: 'op-1', sessionId: 's', launch: 'L', text: 'fix the bug' }]);
     expect(box.readOnly).toBe(true);
     expect(host.classList.contains('sending')).toBe(true);
     expect(send().disabled).toBe(true);
 
-    sends[0]!.answer({ message: message('m1', 1, { text: 'fix the bug' }) });
+    pending[0]!.answer({ message: message('m1', 1, { text: 'fix the bug' }) });
     await flush();
     expect(box.value).toBe('');
     expect(box.readOnly).toBe(false);
@@ -139,7 +230,7 @@ describe('the composer', () => {
   it('attaches a pasted file as a chip that holds Send until it arrives, sends its path after the text, and drops a removed one, focusing the box', async () => {
     let arrive!: (response: Response) => void;
     const fetch = vi.fn(() => new Promise<Response>((resolve) => (arrive = resolve)));
-    const { box, type, send, sends, host, close } = start({}, fetch as unknown as typeof globalThis.fetch);
+    const { box, type, send, pending, host, close } = start({}, { fetch: fetch as unknown as typeof globalThis.fetch });
     const paste = (...files: File[]): void => {
       const event = new Event('paste', { cancelable: true });
 
@@ -175,7 +266,7 @@ describe('the composer', () => {
     expect(document.activeElement).toBe(box);
 
     send().click();
-    expect(sends.map((one) => one.body.text)).toEqual(['see @"C:/Temp/shot.png"']);
+    expect(pending.map((one) => one.body['text'])).toEqual(['see @"C:/Temp/shot.png"']);
     close();
   });
 
@@ -215,6 +306,810 @@ describe('the composer', () => {
     page.state = { ...page.state, session: session({ conversation: 'read-only', reason: 'Ended.' }) };
     composer.update();
     expect(mic()).toBeNull();
+    close();
+  });
+});
+
+describe("the composer's sends", () => {
+  it('sends and empties the box when storage refuses every call', async () => {
+    // A browser that blocks site data throws on every call; the composer keeps nothing and still sends.
+    for (const call of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, call).mockImplementation(() => {
+        throw new DOMException('Access is denied.', 'SecurityError');
+      });
+    }
+
+    const { box, type, key, sends, pending, error, close } = start();
+
+    type('first words');
+    key('Enter');
+    await flush();
+    expect(sends().map((one) => one['text'])).toEqual(['first words']);
+    pending.shift()!.answer(sendAnswer('m1'));
+    await flush();
+    expect(box.value).toBe('');
+
+    // A refused send gives the text back to the box.
+    type('second words');
+    key('Enter');
+    await flush();
+    pending.shift()!.fail(409, 'The session ended.');
+    await flush();
+    expect(box.value).toBe('second words');
+    expect(error()).toBe('The session ended.');
+    close();
+  });
+
+  it('keeps a message refused before its send answered, and puts one refused after the page moved on back in its own draft', async () => {
+    const { box, type, key, pending, error, composer, page, close } = start();
+    const notSent = (id: string, error: string, text: string) => composer.notSent(message(id, 9, { workItemId: 1, delivery: 'not-sent', error, text }), error, false);
+
+    type('first words');
+    key('Enter');
+    notSent('m1', 'The holder did not answer.', 'first words');
+    pending.shift()!.answer(sendAnswer('m1'));
+    await flush();
+    expect(box.value).toBe('first words');
+    expect(error()).toBe('The holder did not answer.');
+
+    type('second words');
+    key('Enter');
+    pending.shift()!.answer(sendAnswer('m2'));
+    await flush();
+    expect(box.value).toBe('');
+    page.state = { ...page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 } };
+    composer.update();
+    notSent('m2', 'The session ended.', 'second words');
+    expect(box.value).toBe('');
+    page.state = { ...page.state, scope: { ...scope, scopeGen: 5 } };
+    composer.update();
+    expect(box.value).toBe('second words');
+    expect(error()).toBe('The session ended.');
+    close();
+  });
+
+  it('sends a draft that holds dictated words as dictated and a typed one as not, and stops dictation on Send (architecture.md § Dictation)', async () => {
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+
+    const { host, box, typeIn, key, sends, pending, composer, page, close } = start();
+    const mic = () => host.querySelector<HTMLElement>('button.mic')!;
+
+    mic().click();
+    FakeRecognition.last!.listen();
+    typeIn('Also,');
+    FakeRecognition.last!.hear(['fix it', true]);
+    expect(box.value).toBe('Also, fix it');
+    key('Enter');
+    await flush();
+    // Send stops dictation at once, so words heard after it are not part of the message, and the server tags the message from `dictated`.
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
+    expect(sends().at(-1)).toEqual({ scopeGen: 3, opId: expect.any(String), sessionId: 's', launch: 'L', text: 'Also, fix it', dictated: true });
+
+    // Refused, the box keeps its text, still dictated.
+    pending.shift()!.fail(409, 'The session ended.');
+    await flush();
+    expect(box.value).toBe('Also, fix it');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'Also, fix it', dictated: true });
+
+    // Taken, the box empties and its next message, typed, is not dictated.
+    pending.shift()!.answer(sendAnswer('m5'));
+    await flush();
+    expect(box.value).toBe('');
+    typeIn('typed');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'typed' });
+    expect(sends().at(-1)).not.toHaveProperty('dictated');
+    pending.shift()!.answer(sendAnswer('m6'));
+    await flush();
+
+    // A box emptied after dictation holds no dictated words.
+    mic().click();
+    FakeRecognition.last!.hear(['scratch that', true]);
+    mic().click();
+    typeIn('');
+    typeIn('typed again');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).not.toHaveProperty('dictated');
+    pending.shift()!.answer(sendAnswer('m7'));
+    await flush();
+
+    // Dictated words belong to their work item's draft: another work item stops dictation, and its typed message is not dictated.
+    mic().click();
+    FakeRecognition.last!.hear(['check the logs', true]);
+    const first = FakeRecognition.last!;
+
+    page.state = { ...page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) };
+    composer.update();
+    expect(first.aborted).toBe(true);
+    first.hear(['too late', true]);
+    expect(box.value).toBe('');
+    typeIn('two');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'two' });
+    expect(sends().at(-1)).not.toHaveProperty('dictated');
+    pending.shift()!.answer(sendAnswer('m8'));
+    await flush();
+    page.state = { ...page.state, scope: { ...scope, scopeGen: 5 }, session: session() };
+    composer.update();
+    expect(box.value).toBe('check the logs');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
+    close();
+  });
+
+  it('keeps a draft dictated over a reload, and a dictated message given back stays dictated', async () => {
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+
+    const first = start();
+
+    first.mic()!.click();
+    FakeRecognition.last!.hear(['check the logs', true]);
+    first.close();
+
+    // The reloaded page has the draft back, still dictated.
+    const { box, key, sends, pending, composer, close } = start();
+    const givenBack = (id: string, ord: number, origin: MessageView['origin'], text: string) =>
+      composer.notSent(message(id, ord, { workItemId: 1, origin, delivery: 'not-sent', error: 'The holder did not answer.', text }), 'The holder did not answer.', true);
+
+    expect(box.value).toBe('check the logs');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
+    pending.shift()!.answer(sendAnswer('m5'));
+    await flush();
+
+    // A dictated message a stopped server left unsent comes back dictated; a typed one does not.
+    givenBack('m9', 9, 'voice', 'run the tests');
+    expect(box.value).toBe('run the tests');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'run the tests', dictated: true });
+    pending.shift()!.answer(sendAnswer('m6'));
+    await flush();
+    givenBack('m10', 10, 'typed', 'typed words');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'typed words' });
+    expect(sends().at(-1)).not.toHaveProperty('dictated');
+    close();
+  });
+
+  it('says Sent in the toast after a send that ends off the Chat tab, and shows the Chat tab for files dropped there', async () => {
+    const say = vi.fn();
+    const showHome = vi.fn();
+    const { fetch, waiting } = heldFetch();
+    const { host, type, key, sends, close } = start({}, { fetch, hold: null, offConversation: () => true, say, showHome });
+
+    type('From the status');
+    key('Enter');
+    await flush();
+    expect(sends().map((one) => one['text'])).toEqual(['From the status']);
+    // The folded tabs hide the composer off the Chat tab, so the toast says it went, not the composer's own line.
+    expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
+    expect(say).toHaveBeenCalledWith('Sent. Its reply shows on the Chat tab.');
+    expect(SENT_NOTE_MS).toBe(4_000);
+
+    // Files dropped on another tab show the Chat tab, where the composer shows their chips.
+    const dropped = new Event('drop', { bubbles: true, cancelable: true });
+
+    Object.defineProperty(dropped, 'dataTransfer', { value: { types: ['Files'], files: [new File(['d'], 'report.pdf', { type: 'application/pdf' })] } });
+    document.body.dispatchEvent(dropped);
+    expect(dropped.defaultPrevented).toBe(true);
+    expect(showHome).toHaveBeenCalledTimes(1);
+    expect(waiting.map((one) => one.url)).toEqual(['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=report.pdf']);
+    close();
+  });
+});
+
+describe('the composer list', () => {
+  const commands = { value: { commands: [{ name: 'compact', description: 'Compact it' }, { name: 'clear', description: '' }] } };
+
+  it('lists files after @ and commands after /, inserts the choice, and walks earlier messages with Up', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ files: [{ path: 'src/my file.ts', dir: false }] }), { status: 200 }));
+    const answers = { commands: { value: { commands: [{ name: 'review', description: 'Review it' }, { name: 'clear', description: '' }] } } };
+    const { box: input, menu, sends, close } = start({ items: [message('m1', 1)] }, { fetch: fetch as unknown as typeof globalThis.fetch, hold: null, answers });
+
+    input.value = 'see @my';
+    input.setSelectionRange(7, 7);
+    input.dispatchEvent(new Event('input'));
+    await flush();
+    expect((fetch.mock.calls as unknown as Array<[string]>).some(([url]) => url === '/v1/conversation/files?pageKey=pk&q=my')).toBe(true);
+    expect(menu().textContent).toContain('src/my file.ts');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(input.value).toBe('see @"src/my file.ts" ');
+
+    input.value = '/re';
+    input.setSelectionRange(3, 3);
+    input.dispatchEvent(new Event('input'));
+    await flush();
+    expect(menu().textContent).toContain('/review');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(input.value).toBe('/review ');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await flush();
+    expect(sends()[0]).toMatchObject({ text: '/review ', command: true });
+
+    input.value = '';
+    input.setSelectionRange(0, 0);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(input.value).toBe('text m1');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(input.value).toBe('');
+    close();
+  });
+
+  it('closes only the list on an Escape in the box, marking that Escape used, and leaves a later Escape to the page', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ files: [{ path: 'src/a.ts', dir: false }] }), { status: 200 }));
+    const { typeIn, key, menu, close } = start({}, { fetch: fetch as unknown as typeof globalThis.fetch });
+
+    typeIn('@a');
+    await flush();
+    expect(menu().hidden).toBe(false);
+    // The first Escape closes the list alone, and the page's own Escape does not run.
+    expect(key('Escape')).toBe(false);
+    expect(menu().hidden).toBe(true);
+    // With nothing left in the composer, Escape is the page's.
+    expect(key('Escape')).toBe(true);
+    close();
+  });
+
+  it('sends a /name recalled or typed again by hand escaped, and the chosen one as a command while the text starts with it (architecture.md § Slash commands)', async () => {
+    const { box: input, typeIn, key, sends, pending, close } = start({ items: [message('m1', 1, { text: '/compact' })] }, { hold: /commands/ });
+    const choose = async () => {
+      typeIn('/co');
+      pending.shift()!.answer(commands.value);
+      await flush();
+      key('Tab');
+      expect(input.value).toBe('/compact ');
+    };
+
+    // Chosen, then emptied: an earlier /compact recalled goes as a message.
+    await choose();
+    typeIn('');
+    key('ArrowUp');
+    expect(input.value).toBe('/compact');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: '/compact' });
+    expect(sends().at(-1)).not.toHaveProperty('command');
+
+    // Chosen, a walk up and back down: the draft comes back still chosen.
+    await choose();
+    key('ArrowUp');
+    expect(input.value).toBe('/compact');
+    key('ArrowDown');
+    expect(input.value).toBe('/compact ');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: '/compact ', command: true });
+
+    // Chosen, emptied and typed again by hand: a message.
+    await choose();
+    typeIn('');
+    typeIn('/compact');
+    pending.shift()!.answer({ commands: [] });
+    await flush();
+    key('Escape');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: '/compact' });
+    expect(sends().at(-1)).not.toHaveProperty('command');
+    expect(sends()).toHaveLength(3);
+    close();
+  });
+
+  it("drops the composer list's answer that comes after Escape, dictated words or another selection, and closes an open list on a selection", async () => {
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+
+    const { fetch, waiting } = heldFetch();
+    const { box, typeIn, key, menu, mic, pending, send, choose, composer, page, close } = start({}, { fetch, hold: /commands/ });
+    const files = { files: [{ path: 'src/a.ts', dir: false }] };
+
+    typeIn('/co');
+    key('Escape');
+    pending.shift()!.answer(commands.value);
+    await flush();
+    expect(menu().hidden).toBe(true);
+
+    // A window blur also drops an answer still on its way.
+    typeIn('/co');
+    window.dispatchEvent(new Event('blur'));
+    pending.shift()!.answer(commands.value);
+    await flush();
+    expect(menu().hidden).toBe(true);
+
+    // Dictated words change the text the answer was for.
+    mic()!.click();
+    typeIn('/co');
+    FakeRecognition.last!.hear(['now', true]);
+    expect(box.value).toBe('/co now');
+    pending.shift()!.answer(commands.value);
+    await flush();
+    expect(menu().hidden).toBe(true);
+
+    // A list already open closes on dictated words, so Enter sends the text rather than picking for the text before it.
+    typeIn('/co');
+    pending.shift()!.answer(commands.value);
+    await flush();
+    expect(menu().hidden).toBe(false);
+    FakeRecognition.last!.hear(['more', true]);
+    expect(menu().hidden).toBe(true);
+    expect(box.value).toBe('/co more');
+    mic()!.click();
+
+    // Another work item chosen before its scope comes.
+    typeIn('see @sr');
+    choose();
+    waiting.shift()!.answer(200, files);
+    await flush();
+    expect(menu().hidden).toBe(true);
+
+    page.state = { ...page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 } };
+    composer.update();
+
+    // Sending closes a list open for the text sent, and drops one still on its way.
+    typeIn('/co');
+    pending.shift()!.answer(commands.value);
+    await flush();
+    expect(menu().hidden).toBe(false);
+    send().click();
+    expect(menu().hidden).toBe(true);
+    await flush();
+    typeIn('/co');
+    send().click();
+    pending.shift()!.answer(commands.value);
+    await flush();
+    expect(menu().hidden).toBe(true);
+
+    // A list already open closes at once.
+    page.state = { ...page.state, scope: { ...scope, scopeGen: 5 } };
+    composer.update();
+    typeIn('see @sr');
+    waiting.shift()!.answer(200, files);
+    await flush();
+    expect(menu().hidden).toBe(false);
+    choose();
+    expect(menu().hidden).toBe(true);
+    close();
+  });
+
+  it('picks from the composer list only on a bare Enter or Tab, and leaves keys an input method composes with to it', async () => {
+    const { box: input, typeIn, key, menu, sends, pending, close } = start({}, { hold: /commands/ });
+
+    typeIn('/co');
+    pending.shift()!.answer(commands.value);
+    await flush();
+    expect(menu().hidden).toBe(false);
+
+    // Shift+Enter and Shift+Tab keep their own meaning, a new line and the focus moving back.
+    expect(key('Enter', { shiftKey: true })).toBe(true);
+    expect(key('Tab', { shiftKey: true })).toBe(true);
+    // Ctrl, Alt or Meta with Enter or Tab do nothing.
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+      expect(key('Enter', { [modifier]: true })).toBe(false);
+      expect(key('Tab', { [modifier]: true })).toBe(false);
+    }
+
+    // An input method's Enter, marked as composing or only by key code 229, is its own, with the list open or not.
+    key('Enter', { isComposing: true });
+    key('Enter', { keyCode: 229 });
+    expect(input.value).toBe('/co');
+    expect(menu().hidden).toBe(false);
+    key('Escape');
+    key('Enter', { isComposing: true });
+    key('Enter', { keyCode: 229 });
+    await flush();
+    expect(input.value).toBe('/co');
+    expect(sends()).toEqual([]);
+    close();
+  });
+
+  it("names the composer list and its active option for screen readers, as the box's list", async () => {
+    const { box: input, typeIn, key, menu: list, pending, close } = start({}, { hold: /commands/ });
+    const menu = list();
+    const selected = () => [...menu.querySelectorAll('[role="option"]')].map((option) => option.getAttribute('aria-selected'));
+
+    expect(input.getAttribute('aria-autocomplete')).toBe('list');
+    expect(input.getAttribute('aria-controls')).toBe(menu.id);
+    expect(menu.getAttribute('role')).toBe('listbox');
+    typeIn('/c');
+    pending.shift()!.answer(commands.value);
+    await flush();
+    expect(menu.getAttribute('aria-label')).toBe('Slash commands');
+    expect(selected()).toEqual(['true', 'false']);
+    expect(document.getElementById(input.getAttribute('aria-activedescendant')!)!.textContent).toContain('/compact');
+    key('ArrowDown');
+    expect(selected()).toEqual(['false', 'true']);
+    expect(document.getElementById(input.getAttribute('aria-activedescendant')!)!.textContent).toContain('/clear');
+    key('Escape');
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+
+    // Nothing found is an option that cannot be chosen, and no option is active.
+    typeIn('/z');
+    pending.shift()!.answer({ commands: [] });
+    await flush();
+    expect(menu.querySelector('[role="option"]')!.getAttribute('aria-disabled')).toBe('true');
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    close();
+  });
+});
+
+describe('New session in this work item…', () => {
+  const providers = (defaultProvider: string) => ({ value: { defaultProvider, providers: PROVIDERS, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } });
+
+  it('opens New session in this work item… as an empty draft in the shown work item, starting nothing until its first message is sent', async () => {
+    const { box: input, type: typed, note, view, composer, calls, pending, error, send, close } = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: providers('codex') } });
+    const draftPosts = () => calls.filter((one) => one.route === 'page-session');
+    const click = (selector: string) => note.querySelector<HTMLElement>(selector)!.click();
+
+    typed('The work item draft');
+    composer.newSession();
+    await flush();
+
+    // An empty draft in the same work item, its composer focused, its provider the shown conversation's; nothing is made.
+    expect(note.querySelector('.draft-note')!.textContent).toContain('It starts when you send the first message.');
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect([...note.querySelectorAll('.draft-note .provider-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
+    expect(draftPosts()).toEqual([]);
+
+    // Cancel leaves it, starting nothing, with the work item's own draft back.
+    click('.draft-note .session-resume');
+    expect(note.querySelector('.draft-note')).toBeNull();
+    expect(input.value).toBe('The work item draft');
+    expect(draftPosts()).toEqual([]);
+
+    // Another selection leaves it too.
+    composer.newSession();
+    await flush();
+    typed('Never sent');
+    composer.leave();
+    expect(note.querySelector('.draft-note')).toBeNull();
+    expect(draftPosts()).toEqual([]);
+
+    // A refused send keeps the draft and its text, with why.
+    composer.newSession();
+    await flush();
+    click('.draft-note .provider-option[data-provider="codex"]');
+    typed('Why did it fail?');
+    send().click();
+    await flush();
+    expect(draftPosts().at(-1)?.body).toMatchObject({ scopeGen: 3, provider: 'codex', text: 'Why did it fail?' });
+    expect(draftPosts().at(-1)?.body).not.toHaveProperty('workItemId');
+    pending.shift()!.fail(409, 'A session of this work item is in a turn.');
+    await flush();
+    expect(error()).toBe('A session of this work item is in a turn.');
+    expect(note.querySelector('.draft-note')).not.toBeNull();
+    expect(input.value).toBe('Why did it fail?');
+
+    // Sent: the server starts the session with the message and shows it; the draft goes and the work item's own draft comes back.
+    const refused = draftPosts().at(-1)!.body['opId'];
+
+    send().click();
+    pending.shift()!.answer({ workItemId: 1, sessionId: 's2' });
+    await flush();
+    expect(draftPosts()).toHaveLength(2);
+    expect(draftPosts().at(-1)!.body['opId']).toBe(refused);
+    expect(note.querySelector('.draft-note')).toBeNull();
+    expect(view.newDraft).toBeNull();
+    expect(input.value).toBe('The work item draft');
+    close();
+  });
+
+  it("presets New session in this work item…'s provider to the session shown, an earlier one included, not to the work item's current one", async () => {
+    const { note, composer, close } = start({ session: session({ provider: 'codex' }) }, { answers: { providers: providers('claude') } });
+
+    composer.newSession();
+    await flush();
+    expect(note.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
+    close();
+  });
+
+  it("keeps New session in this work item…'s draft over a reload, with its provider and text, until it is cancelled", async () => {
+    const answers = { providers: providers('claude') };
+    const first = start({}, { answers });
+
+    first.composer.newSession();
+    await flush();
+    first.note.querySelector<HTMLElement>('.draft-note .provider-option[data-provider="codex"]')!.click();
+    first.type('Start over');
+    first.close();
+
+    const second = start({}, { answers });
+
+    await flush();
+    expect(second.view.newDraft).not.toBeNull();
+    expect(second.box.value).toBe('Start over');
+    expect(second.note.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
+    second.note.querySelector<HTMLElement>('.draft-note .session-resume')!.click();
+    expect(second.note.querySelector('.draft-note')).toBeNull();
+    second.close();
+
+    // Cancelled, it is gone after a reload too.
+    const third = start({}, { answers });
+
+    await flush();
+    expect(third.note.querySelector('.draft-note')).toBeNull();
+    expect(third.box.value).toBe('');
+    third.close();
+  });
+});
+
+describe('attaching files from the composer', () => {
+  const chipNames = (host: HTMLElement) => [...host.querySelectorAll('.attachment')].map((chip) => [chip.querySelector('.attachment-name')?.textContent, chip.querySelector('.codicon')?.className]);
+  const pick = (host: HTMLElement, files: File[]) => {
+    const picker = host.querySelector<HTMLInputElement>('input.attach-input')!;
+
+    Object.defineProperty(picker, 'files', { value: files, configurable: true });
+    picker.dispatchEvent(new Event('change'));
+  };
+  /** A paste or drop event carrying files, as a browser builds one. */
+  const carrying = (type: 'paste' | 'drop' | 'dragover', field: 'clipboardData' | 'dataTransfer', files: File[], types = ['Files']) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+
+    Object.defineProperty(event, field, { value: { files, types, dropEffect: 'none' } });
+    return event;
+  };
+
+  it('puts + left of /, sends picked files to the server as chips, and sends their paths as mentions after the text once all have arrived', async () => {
+    const { fetch, waiting: uploads } = heldFetch();
+    const { host: composer, box: input, send: button, sends, close } = start({}, { fetch, hold: null });
+    const send = button();
+
+    expect([...composer.querySelectorAll('.composer-controls > button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Attach files', 'Show slash commands']);
+
+    const opened = vi.spyOn(composer.querySelector<HTMLInputElement>('input.attach-input')!, 'click').mockImplementation(() => {});
+
+    composer.querySelector<HTMLButtonElement>('button.attach')!.click();
+    expect(opened).toHaveBeenCalledTimes(1);
+
+    const notes = new File(['hello'], 'notes one.txt', { type: 'text/plain' });
+    const picture = new File([new Uint8Array([0x89, 0x50])], 'shot.png', { type: 'image/png' });
+
+    pick(composer, [notes, picture]);
+    expect(uploads.map((call) => [call.url, call.body, call.type])).toEqual([
+      ['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=notes%20one.txt', notes, 'text/plain'],
+      ['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=shot.png', picture, 'image/png'],
+    ]);
+    expect(chipNames(composer)).toEqual([['notes one.txt', 'codicon codicon-loading codicon-modifier-spin'], ['shot.png', 'codicon codicon-loading codicon-modifier-spin']]);
+    input.value = 'Look at these';
+    input.dispatchEvent(new Event('input'));
+    // Nothing goes while a file is still on its way.
+    expect(send.disabled).toBe(true);
+
+    uploads[0]!.answer(200, { path: 'C:\\Temp\\switchboard-pasted\\attached-1-notes_one.txt', image: false });
+    uploads[1]!.answer(200, { path: 'C:\\Temp\\switchboard-pasted\\pasted-1.png', image: true });
+    await flush();
+    expect(chipNames(composer)).toEqual([['notes one.txt', 'codicon codicon-file'], ['shot.png', 'codicon codicon-file-media']]);
+    expect(send.disabled).toBe(false);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flush();
+    expect(sends()[0]).toMatchObject({ scopeGen: 3, sessionId: 's', launch: 'L', text: 'Look at these @"C:/Temp/switchboard-pasted/attached-1-notes_one.txt" @"C:/Temp/switchboard-pasted/pasted-1.png"' });
+    expect(chipNames(composer)).toEqual([]);
+    expect(composer.querySelector<HTMLElement>('.attachments')!.hidden).toBe(true);
+    expect(JSON.parse(localStorage.getItem('switchboard.attachments') ?? '{}')).toEqual({});
+
+    // Files alone make a message.
+    pick(composer, [notes]);
+    uploads[2]!.answer(200, { path: 'C:\\Temp\\a.txt', image: false });
+    await flush();
+    expect(input.value).toBe('');
+    expect(send.disabled).toBe(false);
+    send.click();
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: '@"C:/Temp/a.txt"' });
+    close();
+  });
+
+  it("removes a chip and ends its upload, refuses a file too large or empty without sending it, says the server's refusal, and keeps chips per work item over a reload", async () => {
+    const { fetch, waiting: uploads } = heldFetch();
+    const first = start({}, { fetch });
+    const composer = first.host;
+    const error = first.error;
+
+    pick(composer, [new File(['a'], 'a.txt')]);
+    expect(uploads[0]!.type).toBe('application/octet-stream');
+    composer.querySelector<HTMLButtonElement>('.attachment-remove')!.click();
+    expect(chipNames(composer)).toEqual([]);
+    await flush();
+    // The upload ended with its chip, so its late answer adds nothing.
+    uploads[0]!.answer(200, { path: 'C:\\Temp\\a.txt', image: false });
+    await flush();
+    expect(chipNames(composer)).toEqual([]);
+    expect(error()).toBeNull();
+
+    const big = new File(['x'], 'big.bin');
+
+    Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
+    pick(composer, [big, new File([], 'empty.txt')]);
+    expect(error()).toBe('big.bin is larger than 10 MB. empty.txt is empty.');
+    expect(uploads).toHaveLength(1);
+
+    pick(composer, [new File(['no'], 'fake.png', { type: 'image/png' })]);
+    uploads[1]!.answer(400, { error: 'fake.png is not a PNG, JPEG, GIF or WebP image.' });
+    await flush();
+    expect(chipNames(composer)).toEqual([]);
+    expect(error()).toBe('fake.png is not a PNG, JPEG, GIF or WebP image.');
+
+    pick(composer, Array.from({ length: 11 }, (_, index) => new File(['c'], `c${index}.txt`)));
+    expect(uploads).toHaveLength(12);
+    expect(error()).toBe('A message takes at most 10 files.');
+    uploads.slice(2).forEach((upload, index) => upload.answer(200, { path: `C:\\Temp\\c${index}.txt`, image: false }));
+    await flush();
+    expect(chipNames(composer)).toHaveLength(10);
+    first.close();
+
+    // A reload shows the work item's chips again; another work item has none.
+    const second = start({}, { fetch });
+
+    expect(chipNames(second.host).map(([name]) => name)).toEqual(Array.from({ length: 10 }, (_, index) => `c${index}.txt`));
+    second.page.state = { ...second.page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 } };
+    second.composer.update();
+    expect(chipNames(second.host)).toEqual([]);
+    second.close();
+  });
+
+  it('attaches files pasted without text and dropped from the computer, and none for a session the page cannot talk to', async () => {
+    const { fetch, waiting: uploads } = heldFetch();
+    const { host: composer, box: input, page, composer: feature, close } = start({}, { fetch });
+    const file = new File(['p'], 'image.png', { type: 'image/png' });
+    const pasted = carrying('paste', 'clipboardData', [file]);
+
+    input.dispatchEvent(pasted);
+    expect(pasted.defaultPrevented).toBe(true);
+    expect(uploads).toHaveLength(1);
+
+    // Text copied with a picture, as from a web page, pastes as text.
+    const withText = carrying('paste', 'clipboardData', [file], ['text/plain', 'text/html', 'Files']);
+
+    input.dispatchEvent(withText);
+    expect(withText.defaultPrevented).toBe(false);
+    expect(uploads).toHaveLength(1);
+
+    const over = carrying('dragover', 'dataTransfer', []);
+
+    document.body.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    expect(composer.classList.contains('drop-target')).toBe(true);
+
+    const dropped = carrying('drop', 'dataTransfer', [new File(['d'], 'report.pdf', { type: 'application/pdf' })]);
+
+    document.body.dispatchEvent(dropped);
+    expect(dropped.defaultPrevented).toBe(true);
+    expect(composer.classList.contains('drop-target')).toBe(false);
+    expect(uploads.map((call) => call.url)).toEqual(['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=image.png', '/v1/conversation/upload?pageKey=pk&scopeGen=3&name=report.pdf']);
+
+    // A session the page cannot talk to takes no file, and a drop still does not open the file in the tab.
+    page.state = { ...page.state, session: session({ conversation: 'read-only', reason: 'The session is unobserved: sessions.installHooks is off.' }) };
+    feature.update();
+    expect(composer.querySelector<HTMLButtonElement>('button.attach')!.disabled).toBe(true);
+
+    const refused = carrying('drop', 'dataTransfer', [file]);
+
+    document.body.dispatchEvent(refused);
+    expect(refused.defaultPrevented).toBe(true);
+    expect(uploads).toHaveLength(2);
+    // Text dragged within the page is no file drop.
+    const text = carrying('drop', 'dataTransfer', [], ['text/plain']);
+
+    document.body.dispatchEvent(text);
+    expect(text.defaultPrevented).toBe(false);
+    close();
+  });
+});
+
+describe("the context meter's menu", () => {
+  it('shows the context meter as one ring in the composer, its numbers in the tooltip, and sends /compact from its menu only after Compact is confirmed (architecture.md § Context meter)', async () => {
+    const context = { used: 150_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' };
+    const { host, box: input, sends, page, composer, close } = start({ session: session({ context }) }, { hold: null });
+    const slot = host.querySelector<HTMLElement>('.composer-controls .context-meter')!;
+    const ring = () => slot.querySelector<HTMLButtonElement>('button.context-ring')!;
+
+    expect(ring().textContent).toBe('');
+    expect(ring().classList.contains('warn')).toBe(true);
+    expect(ring().title).toContain('Context: 75% · 150k / 200k tokens');
+    expect(slot.querySelector('.context-menu')).toBeNull();
+    page.state = { ...page.state, session: session({ context: { ...context, used: 20_000 } }) };
+    composer.update();
+    expect(ring().classList.contains('ok')).toBe(true);
+
+    input.value = 'my draft';
+    input.dispatchEvent(new Event('input'));
+    ring().click();
+    expect(ring().getAttribute('aria-expanded')).toBe('true');
+    expect(slot.querySelector('.context-menu')!.textContent).toContain('Context: 10% · 20k / 200k tokens');
+    slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
+    expect(sends()).toEqual([]);
+    expect(document.activeElement).toBe(slot.querySelector('[data-context="compact-confirm"]'));
+    slot.querySelector<HTMLButtonElement>('[data-context="cancel"]')!.click();
+    expect(slot.querySelector('[data-context="compact-confirm"]')).toBeNull();
+    slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
+    slot.querySelector<HTMLButtonElement>('[data-context="compact-confirm"]')!.click();
+    await flush();
+    expect(sends()).toMatchObject([{ scopeGen: 3, sessionId: 's', launch: 'L', text: '/compact', command: true }]);
+    expect(slot.querySelector('.context-menu')).toBeNull();
+    expect(input.value).toBe('my draft');
+
+    // Escape and a click elsewhere close the menu.
+    ring().click();
+    slot.querySelector('.context-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(slot.querySelector('.context-menu')).toBeNull();
+    ring().click();
+    document.body.click();
+    expect(slot.querySelector('.context-menu')).toBeNull();
+    close();
+  });
+
+  it('reads the context details once on Show details, shows them while loading, a refusal with Try again, and drops them when the menu closes (architecture.md § Context meter)', async () => {
+    const context = { used: 20_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' };
+    const { host, calls, pending, page, composer, close } = start({ session: session({ context }) }, { hold: /context-details/ });
+    const slot = host.querySelector<HTMLElement>('.context-meter')!;
+    const menu = () => slot.querySelector<HTMLElement>('.context-menu');
+    const details = { details: { provider: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, compacted: null, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: 'none', limit: null } };
+
+    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
+    // Opening the menu reads nothing.
+    expect(calls.some((one) => one.route === 'context-details')).toBe(false);
+    expect(menu()!.querySelector('.context-details')).toBeNull();
+    slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
+    await flush();
+    expect(menu()!.querySelector('[role="status"]')!.textContent).toBe('Loading details…');
+    expect(slot.querySelector('[data-context="details"]')).toBeNull();
+    pending.shift()!.fail(409, 'Claude Code did not answer the usage request; this version may not offer it.');
+    await vi.waitFor(() => expect(menu()!.querySelector('.context-error')?.textContent).toBe('Claude Code did not answer the usage request; this version may not offer it.'));
+    expect(calls.filter((one) => one.route === 'context-details').map((one) => one.body)).toMatchObject([{ scopeGen: 3, sessionId: 's' }]);
+
+    slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
+    await flush();
+    pending.shift()!.answer(details);
+    await vi.waitFor(() => expect(menu()!.querySelector('.context-details')).not.toBeNull());
+    expect(menu()!.querySelector('.context-details')!.textContent).toContain('Cache read15k');
+    expect(menu()!.querySelector('.context-details')!.textContent).toContain('5-hour12%');
+    expect(slot.querySelector('[data-context="compact"]')).not.toBeNull();
+
+    // An answer that comes after the page moved to another conversation is dropped, also once the page comes back.
+    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
+    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
+    slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
+    await flush();
+    page.state = { ...page.state, scope: { ...scope, workItemId: 2, sessionId: 's2', scopeGen: 4 }, session: session({ id: 's2' }) };
+    composer.update();
+    pending.shift()!.answer(details);
+    await flush();
+    page.state = { ...page.state, scope: { ...scope, scopeGen: 5 }, session: session({ context }) };
+    composer.update();
+    if (menu() === null) slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
+    expect(menu()!.querySelector('.context-details')).toBeNull();
+    expect(slot.querySelector('[data-context="details"]')).not.toBeNull();
+    slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
+    await flush();
+    pending.shift()!.answer(details);
+    await vi.waitFor(() => expect(menu()!.querySelector('.context-details')).not.toBeNull());
+
+    // Closed and opened again, the menu asks anew.
+    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
+    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
+    expect(menu()!.querySelector('.context-details')).toBeNull();
+    expect(slot.querySelector('[data-context="details"]')).not.toBeNull();
+    close();
+  });
+
+  it('shows an unknown context as the empty ring, and offers no Compact for a session the composer cannot talk to', () => {
+    const { host, close } = start({ session: session({ conversation: 'read-only', reason: 'Ended.' }) });
+    const slot = host.querySelector<HTMLElement>('.context-meter')!;
+
+    expect(slot.querySelector('button')!.classList.contains('unknown')).toBe(true);
+    slot.querySelector('button')!.click();
+    expect(slot.querySelector('.context-menu')!.textContent).toContain('Context size unknown');
+    expect(slot.querySelector('[data-context="compact"]')).toBeNull();
     close();
   });
 });

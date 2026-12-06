@@ -1,7 +1,6 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
 import { startPage } from '../main.js';
-import { SENT_NOTE_MS } from '../conversation/composerFeature.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
@@ -166,11 +165,9 @@ describe('the page', () => {
     await flush();
     expect(posts.some((post) => post.url.endsWith('/send') && post.body['text'] === 'From the status')).toBe(true);
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab')).toBe('history');
-    // The folded tabs hide the composer off the Chat tab, so the toast says it went, not the composer's own line.
+    // The folded tabs hide the composer off the Chat tab, so the toast says it went.
     expect(root.classList.contains('off-conversation')).toBe(true);
-    expect(composer.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
     expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Sent. Its reply shows on the Chat tab.');
-    expect(SENT_NOTE_MS).toBe(4_000);
 
     // Files dropped on another tab show the Chat tab, where the composer shows their chips.
     const dropped = new Event('drop', { bubbles: true, cancelable: true });

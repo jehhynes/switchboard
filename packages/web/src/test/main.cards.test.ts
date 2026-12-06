@@ -1362,46 +1362,6 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('lists files after @ and commands after /, inserts the choice, and walks earlier messages with Up', async () => {
-    const { page, source } = start();
-
-    hello(source);
-
-    const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
-
-    answers['/files'] = { status: 200, body: { files: [{ path: 'src/my file.ts', dir: false }] } };
-    input.value = 'see @my';
-    input.setSelectionRange(7, 7);
-    input.dispatchEvent(new Event('input'));
-    await flush();
-    await flush();
-    expect(posts.some((post) => post.url === '/v1/conversation/files?pageKey=pk&q=my')).toBe(true);
-    expect(root.querySelector('.composer-menu')!.textContent).toContain('src/my file.ts');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(input.value).toBe('see @"src/my file.ts" ');
-
-    answers['/commands'] = { status: 200, body: { commands: [{ name: 'review', description: 'Review it' }, { name: 'clear', description: '' }] } };
-    input.value = '/re';
-    input.setSelectionRange(3, 3);
-    input.dispatchEvent(new Event('input'));
-    await flush();
-    await flush();
-    expect(root.querySelector('.composer-menu')!.textContent).toContain('/review');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
-    expect(input.value).toBe('/review ');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    await flush();
-    expect(posts.find((post) => post.url.endsWith('/send'))?.body).toMatchObject({ text: '/review ', command: true });
-
-    input.value = '';
-    input.setSelectionRange(0, 0);
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
-    expect(input.value).toBe('text m1');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
-    expect(input.value).toBe('');
-    page.close();
-  });
-
   it('closes only the composer list on an Escape in the composer, leaving the maximized column for a later Escape', async () => {
     const width = window.innerWidth;
 

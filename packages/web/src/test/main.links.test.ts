@@ -366,7 +366,7 @@ describe('the page in use', () => {
     click('[data-action="new-conversation"]');
     await flush();
 
-    // An empty draft in the same work item, its composer focused, its provider the shown conversation's; nothing is made.
+    // An empty draft in the same work item, its composer focused; nothing is made.
     expect(root.querySelector('.conversation-menu')).toBeNull();
     expect(root.querySelector('#panel .new-draft')!.textContent).toContain('It starts when you send its first message');
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
@@ -374,23 +374,13 @@ describe('the page in use', () => {
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('New session · Fix it');
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
-    expect([...root.querySelectorAll('.draft-note .provider-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
     expect(draftPosts()).toEqual([]);
 
     // Dictation for the session shown never fills the draft, which is no session's.
     source.emit('draft', { text: 'spoken words', sessionId: 's' });
     expect(input.value).toBe('');
 
-    // Cancel leaves it, starting nothing, with the work item's own draft back.
-    click('.draft-note .session-resume');
-    expect(root.querySelector('.draft-note')).toBeNull();
-    expect(input.value).toBe('The work item draft');
-    expect(draftPosts()).toEqual([]);
-
-    // Another selection leaves it too.
-    click('[data-action="picker"]');
-    click('[data-action="new-conversation"]');
-    await flush();
+    // Another selection leaves it, starting nothing.
     typed('Never sent');
     click('#list [data-work-item="2"]');
     expect(root.querySelector('.draft-note')).toBeNull();
@@ -398,46 +388,18 @@ describe('the page in use', () => {
     click('#list [data-work-item="1"]');
     await flush();
 
-    // A refused send keeps the draft and its text, with why.
-    answers['/page-session'] = { status: 409, body: { error: 'A session of this work item is in a turn.' } };
+    // Sent: the server starts the session with the message and shows it; the draft goes and the work item's own draft comes back.
     click('[data-action="picker"]');
     click('[data-action="new-conversation"]');
     await flush();
-    click('.draft-note .provider-option[data-provider="codex"]');
-    typed('Why did it fail?');
+    typed('First message');
     click('button.send');
     await flush();
     await flush();
-    expect(draftPosts().at(-1)?.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, provider: 'codex', text: 'Why did it fail?' });
-    expect(draftPosts().at(-1)?.body).not.toHaveProperty('workItemId');
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('A session of this work item is in a turn.');
-    expect(root.querySelector('.draft-note')).not.toBeNull();
-    expect(input.value).toBe('Why did it fail?');
-
-    // Sent: the server starts the session with the message and shows it; the draft goes and the work item's own draft comes back.
-    const refused = draftPosts().at(-1)!.body['opId'];
-
-    answers['/page-session'] = { status: 200, body: { workItemId: 1, sessionId: 's2' } };
-    click('button.send');
-    await flush();
-    await flush();
-    expect(draftPosts()).toHaveLength(2);
-    expect(draftPosts().at(-1)!.body['opId']).toBe(refused);
+    expect(draftPosts().map((post) => post.body)).toMatchObject([{ pageKey: 'pk', scopeGen: 3, provider: 'claude', text: 'First message' }]);
     expect(root.querySelector('.draft-note')).toBeNull();
     expect(root.querySelector('#panel .new-draft')).toBeNull();
     expect(input.value).toBe('The work item draft');
-    page.close();
-  });
-
-  it("presets New session in this work item…'s provider to the session shown, an earlier one included, not to the work item's current one", async () => {
-    const { page, source } = start();
-
-    answers['/providers'] = { status: 200, body: { defaultProvider: 'claude', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } };
-    hello(source, { sessions: [session({ provider: 'codex' })] });
-    click('[data-action="picker"]');
-    click('[data-action="new-conversation"]');
-    await flush();
-    expect(root.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
     page.close();
   });
 

@@ -73,18 +73,10 @@ describe('the page against late answers', () => {
     pending.shift()!.resolve({ status: 200, body: sendAnswer('m1') });
     await flush();
     expect(input.value).toBe('');
-
-    // A refused send gives the text back to the box.
-    type('second words');
-    await flush();
-    pending.shift()!.resolve({ status: 409, body: { error: 'The session ended.' } });
-    await flush();
-    expect(input.value).toBe('second words');
-    expect(root.textContent).toContain('The session ended.');
     page.close();
   });
 
-  it('keeps a message refused before its send answered, and puts one refused after the page moved on back in its own draft', async () => {
+  it('keeps a message refused before its send answered, with why in the toast', async () => {
     const { page, source } = start(/send/);
 
     helloFor(source, 1, 3);
@@ -94,17 +86,6 @@ describe('the page against late answers', () => {
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('first words');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The holder did not answer.');
-
-    type('second words');
-    pending.shift()!.resolve({ status: 200, body: sendAnswer('m2') });
-    await flush();
-    expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('');
-    helloFor(source, 2, 4);
-    source.emit('message', { message: message('m2', 10, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: 'second words' }) });
-    expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('');
-    helloFor(source, 1, 5);
-    expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('second words');
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The session ended.');
     page.close();
   });
 
@@ -192,232 +173,26 @@ describe('the page against late answers', () => {
     input.dispatchEvent(new Event('input'));
   };
   const key = (name: string, init: KeyboardEventInit = {}) => root.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
-  const commands = { status: 200, body: { commands: [{ name: 'compact', description: 'Compact it' }, { name: 'clear', description: '' }] } };
-  const sends = () => posts.filter((post) => post.url.endsWith('/send')).map((post) => post.body);
 
-  it('sends a /name recalled or typed again by hand escaped, and the chosen one as a command while the text starts with it (architecture.md § Slash commands)', async () => {
-    const { page, source } = start(/commands/);
-    const input = root.querySelector('textarea')!;
-
-    helloFor(source, 1, 3, [message('m1', 1, { text: '/compact' })]);
-    const choose = async () => {
-      typeIn('/co');
-      pending.shift()!.resolve(commands);
-      await flush();
-      key('Tab');
-      expect(input.value).toBe('/compact ');
-    };
-
-    // Chosen, then emptied: an earlier /compact recalled goes as a message.
-    await choose();
-    typeIn('');
-    key('ArrowUp');
-    expect(input.value).toBe('/compact');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: '/compact' });
-    expect(sends().at(-1)).not.toHaveProperty('command');
-
-    // Chosen, a walk up and back down: the draft comes back still chosen.
-    await choose();
-    key('ArrowUp');
-    expect(input.value).toBe('/compact');
-    key('ArrowDown');
-    expect(input.value).toBe('/compact ');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: '/compact ', command: true });
-
-    // Chosen, emptied and typed again by hand: a message.
-    await choose();
-    typeIn('');
-    typeIn('/compact');
-    pending.shift()!.resolve({ status: 200, body: { commands: [] } });
-    await flush();
-    key('Escape');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: '/compact' });
-    expect(sends().at(-1)).not.toHaveProperty('command');
-    expect(sends()).toHaveLength(3);
-    page.close();
-  });
-  it("drops the composer list's answer that comes after Escape, dictated words or another selection, and closes an open list on a selection", async () => {
-    speech();
-    const { page, source } = start(/commands|files/);
+  it("drops the composer list's answer that comes after another work item is chosen in the list, and closes an open list then", async () => {
+    const { page, source } = start(/files/);
     const menu = root.querySelector<HTMLElement>('.composer-menu')!;
+    const files = { status: 200, body: { files: [{ path: 'src/a.ts', dir: false }] } };
 
     helloFor(source, 1, 3);
-    typeIn('/co');
-    key('Escape');
-    pending.shift()!.resolve(commands);
-    await flush();
-    expect(menu.hidden).toBe(true);
-
-    // A window blur also drops an answer still on its way.
-    typeIn('/co');
-    window.dispatchEvent(new Event('blur'));
-    pending.shift()!.resolve(commands);
-    await flush();
-    expect(menu.hidden).toBe(true);
-
-    // Dictated words change the text the answer was for.
-    click('button.mic');
-    typeIn('/co');
-    FakeRecognition.last!.hear(['now', true]);
-    expect(root.querySelector('textarea')!.value).toBe('/co now');
-    pending.shift()!.resolve(commands);
-    await flush();
-    expect(menu.hidden).toBe(true);
-
-    // A list already open closes on dictated words, so Enter sends the text rather than picking for the text before it.
-    typeIn('/co');
-    pending.shift()!.resolve(commands);
-    await flush();
-    expect(menu.hidden).toBe(false);
-    FakeRecognition.last!.hear(['more', true]);
-    expect(menu.hidden).toBe(true);
-    expect(root.querySelector('textarea')!.value).toBe('/co more');
-    click('button.mic');
-
-    // Another work item chosen before its scope comes.
     typeIn('see @sr');
     click('#list .row[data-work-item="2"]');
-    pending.shift()!.resolve({ status: 200, body: { files: [{ path: 'src/a.ts', dir: false }] } });
+    pending.shift()!.resolve(files);
     await flush();
     expect(menu.hidden).toBe(true);
 
     helloFor(source, 2, 4);
-
-    // Sending closes a list open for the text sent, and drops one still on its way.
-    typeIn('/co');
-    pending.shift()!.resolve(commands);
-    await flush();
-    expect(menu.hidden).toBe(false);
-    root.querySelector<HTMLButtonElement>('.composer button.send')!.click();
-    expect(menu.hidden).toBe(true);
-    await flush();
-    typeIn('/co');
-    root.querySelector<HTMLButtonElement>('.composer button.send')!.click();
-    pending.shift()!.resolve(commands);
-    await flush();
-    expect(menu.hidden).toBe(true);
-
-    // A list already open closes at once.
-    helloFor(source, 1, 5);
     typeIn('see @sr');
-    pending.shift()!.resolve({ status: 200, body: { files: [{ path: 'src/a.ts', dir: false }] } });
+    pending.shift()!.resolve(files);
     await flush();
     expect(menu.hidden).toBe(false);
-    click('#list .row[data-work-item="2"]');
+    click('#list .row[data-work-item="1"]');
     expect(menu.hidden).toBe(true);
-    page.close();
-  });
-  it('picks from the composer list only on a bare Enter or Tab, and leaves keys an input method composes with to it', async () => {
-    const { page, source } = start(/commands/);
-    const input = root.querySelector('textarea')!;
-    const menu = root.querySelector<HTMLElement>('.composer-menu')!;
-
-    helloFor(source, 1, 3);
-    typeIn('/co');
-    pending.shift()!.resolve(commands);
-    await flush();
-    expect(menu.hidden).toBe(false);
-
-    // Shift+Enter and Shift+Tab keep their own meaning, a new line and the focus moving back.
-    expect(key('Enter', { shiftKey: true })).toBe(true);
-    expect(key('Tab', { shiftKey: true })).toBe(true);
-    // Ctrl, Alt or Meta with Enter or Tab do nothing.
-    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
-      expect(key('Enter', { [modifier]: true })).toBe(false);
-      expect(key('Tab', { [modifier]: true })).toBe(false);
-    }
-
-    // An input method's Enter, marked as composing or only by key code 229, is its own, with the list open or not.
-    key('Enter', { isComposing: true });
-    key('Enter', { keyCode: 229 });
-    expect(input.value).toBe('/co');
-    expect(menu.hidden).toBe(false);
-    key('Escape');
-    key('Enter', { isComposing: true });
-    key('Enter', { keyCode: 229 });
-    await flush();
-    expect(input.value).toBe('/co');
-    expect(sends()).toEqual([]);
-    page.close();
-  });
-  it('sends a draft that holds dictated words as dictated and a typed one as not, and stops dictation on Send (architecture.md § Dictation)', async () => {
-    speech();
-    const { page, source } = start(/send/);
-    const input = root.querySelector('textarea')!;
-    const mic = () => root.querySelector<HTMLElement>('button.mic')!;
-
-    helloFor(source, 1, 3);
-    mic().click();
-    FakeRecognition.last!.listen();
-    typeIn('Also,');
-    FakeRecognition.last!.hear(['fix it', true]);
-    expect(input.value).toBe('Also, fix it');
-    key('Enter');
-    await flush();
-    // Send stops dictation at once, so words heard after it are not part of the message, and the server tags the message from `dictated`.
-    expect(FakeRecognition.last!.aborted).toBe(true);
-    expect(mic().getAttribute('aria-pressed')).toBe('false');
-    expect(sends().at(-1)).toEqual({ scopeGen: 3, pageKey: 'pk', opId: expect.any(String), sessionId: 's1', launch: 'L', text: 'Also, fix it', dictated: true });
-
-    // Refused, the box keeps its text, still dictated.
-    pending.shift()!.resolve({ status: 409, body: { error: 'The session ended.' } });
-    await flush();
-    expect(input.value).toBe('Also, fix it');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'Also, fix it', dictated: true });
-
-    // Taken, the box empties and its next message, typed, is not dictated.
-    pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
-    await flush();
-    expect(input.value).toBe('');
-    typeIn('typed');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'typed' });
-    expect(sends().at(-1)).not.toHaveProperty('dictated');
-    pending.shift()!.resolve({ status: 200, body: sendAnswer('m6') });
-    await flush();
-
-    // A box emptied after dictation holds no dictated words.
-    mic().click();
-    FakeRecognition.last!.hear(['scratch that', true]);
-    mic().click();
-    typeIn('');
-    typeIn('typed again');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).not.toHaveProperty('dictated');
-    pending.shift()!.resolve({ status: 200, body: sendAnswer('m7') });
-    await flush();
-
-    // Dictated words belong to their work item's draft: another work item stops dictation, and its typed message is not dictated.
-    mic().click();
-    FakeRecognition.last!.hear(['check the logs', true]);
-    const first = FakeRecognition.last!;
-
-    helloFor(source, 2, 4);
-    expect(first.aborted).toBe(true);
-    first.hear(['too late', true]);
-    expect(input.value).toBe('');
-    typeIn('two');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'two' });
-    expect(sends().at(-1)).not.toHaveProperty('dictated');
-    pending.shift()!.resolve({ status: 200, body: sendAnswer('m8') });
-    await flush();
-    helloFor(source, 1, 5);
-    expect(input.value).toBe('check the logs');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
     page.close();
   });
   it("shows dictation's words that may still change dimmed after the box's text, adds the final words after what was typed, and says why dictation stopped", () => {
@@ -490,79 +265,11 @@ describe('the page against late answers', () => {
     expect(FakeRecognition.made).toHaveLength(made + 1);
     page.close();
   });
-  it('keeps a draft dictated over a reload, and a dictated message given back stays dictated', async () => {
-    speech();
-    const first = start(/send/);
-
-    helloFor(first.source, 1, 3);
-    root.querySelector<HTMLElement>('button.mic')!.click();
-    FakeRecognition.last!.hear(['check the logs', true]);
-    first.page.close();
-
-    // The reloaded page has the draft back, still dictated.
-    root = document.createElement('div');
-    document.body.replaceChildren(root);
-    const { page, source } = start(/send/);
-    const input = root.querySelector('textarea')!;
-
-    helloFor(source, 1, 3);
-    expect(input.value).toBe('check the logs');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
-    pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
-    await flush();
-
-    // A dictated message a stopped server left unsent comes back dictated; a typed one does not.
-    source.emit('message', { message: message('m9', 9, { workItemId: 1, origin: 'voice', delivery: 'not-sent', error: 'The holder did not answer.', text: 'run the tests' }), giveBack: true });
-    expect(input.value).toBe('run the tests');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'run the tests', dictated: true });
-    pending.shift()!.resolve({ status: 200, body: sendAnswer('m6') });
-    await flush();
-    source.emit('message', { message: message('m10', 10, { workItemId: 1, delivery: 'not-sent', error: 'The holder did not answer.', text: 'typed words' }), giveBack: true });
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'typed words' });
-    expect(sends().at(-1)).not.toHaveProperty('dictated');
-    page.close();
-  });
   it('offers no mic button where the browser has no speech recognition', () => {
     const { page, source } = start(/send/);
 
     helloFor(source, 1, 3);
     expect(root.querySelector('.composer-mic')!.innerHTML).toBe('');
-    page.close();
-  });
-  it("names the composer list and its active option for screen readers, as the box's list", async () => {
-    const { page, source } = start(/commands/);
-    const input = root.querySelector('textarea')!;
-    const menu = root.querySelector<HTMLElement>('.composer-menu')!;
-    const selected = () => [...menu.querySelectorAll('[role="option"]')].map((option) => option.getAttribute('aria-selected'));
-
-    helloFor(source, 1, 3);
-    expect(input.getAttribute('aria-autocomplete')).toBe('list');
-    expect(input.getAttribute('aria-controls')).toBe(menu.id);
-    expect(menu.getAttribute('role')).toBe('listbox');
-    typeIn('/c');
-    pending.shift()!.resolve(commands);
-    await flush();
-    expect(menu.getAttribute('aria-label')).toBe('Slash commands');
-    expect(selected()).toEqual(['true', 'false']);
-    expect(document.getElementById(input.getAttribute('aria-activedescendant')!)!.textContent).toContain('/compact');
-    key('ArrowDown');
-    expect(selected()).toEqual(['false', 'true']);
-    expect(document.getElementById(input.getAttribute('aria-activedescendant')!)!.textContent).toContain('/clear');
-    key('Escape');
-    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
-
-    // Nothing found is an option that cannot be chosen, and no option is active.
-    typeIn('/z');
-    pending.shift()!.resolve({ status: 200, body: { commands: [] } });
-    await flush();
-    expect(menu.querySelector('[role="option"]')!.getAttribute('aria-disabled')).toBe('true');
-    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
     page.close();
   });
 });

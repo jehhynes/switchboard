@@ -631,43 +631,6 @@ describe('the page in use', () => {
     }
   });
 
-  it("keeps New session in this work item…'s draft over a reload, with its provider and text, until it is cancelled", async () => {
-    answers['/providers'] = { status: 200, body: { defaultProvider: 'claude', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } };
-    history.replaceState(null, '', '#w=1');
-
-    const first = start();
-    const input = () => root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
-
-    hello(first.source);
-    click('[data-action="picker"]');
-    click('[data-action="new-conversation"]');
-    await flush();
-    click('.draft-note .provider-option[data-provider="codex"]');
-    input().value = 'Start over';
-    input().dispatchEvent(new Event('input'));
-    first.page.close();
-
-    const second = start();
-
-    hello(second.source);
-    await flush();
-    expect(root.querySelector('#panel .new-draft')).not.toBeNull();
-    expect(input().value).toBe('Start over');
-    expect(root.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
-    click('.draft-note .session-resume');
-    expect(root.querySelector('.draft-note')).toBeNull();
-    second.page.close();
-
-    // Cancelled, it is gone after a reload too.
-    const third = start();
-
-    hello(third.source);
-    await flush();
-    expect(root.querySelector('.draft-note')).toBeNull();
-    expect(input().value).toBe('');
-    third.page.close();
-  });
-
   it("gives a reload of the current session its own place, not an earlier session's, and brings History back to its place", async () => {
     window.innerWidth = 375;
     history.replaceState(null, '', '#w=1');
