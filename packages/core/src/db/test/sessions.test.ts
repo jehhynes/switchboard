@@ -222,7 +222,8 @@ describe('SessionQueries', () => {
     const sessions = new SessionQueries(db, recorder());
 
     sessions.insertSession(NEW_SESSION);
-    db.exec(`UPDATE sessions SET ${column} = 'paused'`);
+    // The table checks the outcome, as a database written another way would not.
+    db.exec(`PRAGMA ignore_check_constraints = ON; UPDATE sessions SET ${column} = 'paused'`);
     expect(() => sessions.session('s1')).toThrow(`A sessions row's ${column} "paused" is not one of `);
   });
 });

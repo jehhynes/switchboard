@@ -1117,7 +1117,7 @@ export const MIGRATIONS = [
   ALTER TABLE workItems DROP COLUMN reportedPrompt;`,
   // The activity log as earlier servers wrote it: `convertLoggedHistory` runs first and gives each event its fact and each logged row its
   // recorded changes, so the rows and each event's logged detail go, with the event that marked where the log began, which nothing reads.
-  // Every event has a fact (target-architecture.md § 4.3).
+  // Every event has a fact (target-architecture.md § 4.3). A session's kind and outcome are checked.
   `DROP TABLE changes;
   DELETE FROM events WHERE type = 'recording';
   CREATE TABLE eventsNew (
@@ -1140,7 +1140,41 @@ export const MIGRATIONS = [
   ALTER TABLE eventsNew RENAME TO events;
   CREATE INDEX eventsByTicket ON events (ticketId);
   -- An open History tab reads each ticket's History again.
-  INSERT INTO historyRevisions (ticketId, revision) SELECT id, 1 FROM tickets WHERE true ON CONFLICT (ticketId) DO UPDATE SET revision = revision + 1;`,
+  INSERT INTO historyRevisions (ticketId, revision) SELECT id, 1 FROM tickets WHERE true ON CONFLICT (ticketId) DO UPDATE SET revision = revision + 1;
+  -- The retired kind pick and outcome blocked were rewritten by an earlier migration.
+  CREATE TABLE sessionsNew (
+    id TEXT PRIMARY KEY,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('setup', 'task')),
+    provider TEXT NOT NULL,
+    nativeSessionId TEXT,
+    shortId TEXT,
+    cwd TEXT NOT NULL,
+    state TEXT NOT NULL,
+    stateAt INTEGER NOT NULL,
+    stateDetail TEXT,
+    outcome TEXT CHECK (outcome IN ('done', 'failed', 'stopped', 'opened')),
+    outcomeDetail TEXT,
+    startedAt INTEGER NOT NULL,
+    endedAt INTEGER,
+    released INTEGER NOT NULL,
+    reports TEXT NOT NULL DEFAULT 'stage,worktree,done,approval,link',
+    releasing INTEGER NOT NULL DEFAULT 0,
+    question TEXT,
+    retiredIds TEXT NOT NULL DEFAULT '',
+    launchId TEXT,
+    lastTree TEXT,
+    promptless INTEGER NOT NULL DEFAULT 0,
+    rateLimit TEXT,
+    turnAt INTEGER,
+    providerRecord TEXT
+  );
+  INSERT INTO sessionsNew SELECT id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail,
+    startedAt, endedAt, released, reports, releasing, question, retiredIds, launchId, lastTree, promptless, rateLimit, turnAt, providerRecord FROM sessions;
+  DROP TABLE sessions;
+  ALTER TABLE sessionsNew RENAME TO sessions;
+  CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
+  CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
 ];
 
 /** The code a migration runs in its transaction before its SQL, by the version it migrates to. */

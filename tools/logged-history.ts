@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 
 /**
  * Restores the activity log's shape before its last migration: the `changes` table of rows earlier servers logged, empty, and each event's
- * logged detail, null, with its fact optional, as a server that recorded every event's fact and changes left them.
+ * logged detail, null, with its fact optional, as a server that recorded every event's fact and changes left them; and the sessions table
+ * without its checks of a session's kind and outcome, which the same migration adds.
  */
 export function beforeLoggedHistoryConverted(db: DatabaseSync): void {
   db.exec(`CREATE TABLE changes (
@@ -23,4 +24,17 @@ export function beforeLoggedHistoryConverted(db: DatabaseSync): void {
     DROP TABLE events;
     ALTER TABLE eventsBefore RENAME TO events;
     CREATE INDEX eventsByTicket ON events (ticketId);`);
+  const sessions = String(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'sessions'").get()!['sql']);
+  const unchecked = sessions.slice(sessions.indexOf('(')).replace(" CHECK (kind IN ('setup', 'task'))", '').replace(" CHECK (outcome IN ('done', 'failed', 'stopped', 'opened'))", '');
+
+  if (unchecked.includes('CHECK')) {
+    throw new Error(`The sessions table's checks were not removed: ${unchecked}`);
+  }
+
+  db.exec(`CREATE TABLE sessionsBefore ${unchecked};
+    INSERT INTO sessionsBefore SELECT * FROM sessions;
+    DROP TABLE sessions;
+    ALTER TABLE sessionsBefore RENAME TO sessions;
+    CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
+    CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`);
 }

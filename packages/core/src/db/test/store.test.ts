@@ -1457,4 +1457,37 @@ describe('Store', () => {
     store.close();
   });
 
+  it("checks a session's kind and outcome from migration 111 on, keeping each session and the rows that refer to it", () => {
+    const version = 110;
+    const path = join(dir, 'sessions-checked.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      ${ownersSql([1, 2], { s1: 1, s2: 2 })}
+      UPDATE sessions SET kind = 'setup', outcome = 'opened', outcomeDetail = 'Opened in Claude.', question = '{"text":"Which branch?"}' WHERE id = 's1';
+      INSERT INTO doneChecks (sessionId) VALUES ('s1'), ('s2');`);
+    const before = raw.prepare("SELECT * FROM sessions ORDER BY id").all();
+    raw.close();
+
+    const store = Store.open(path);
+    store.close();
+    const db = new DatabaseSync(path);
+
+    try {
+      expect(db.prepare('SELECT * FROM sessions ORDER BY id').all()).toEqual(before);
+      // The rows that refer to a session still go with it.
+      db.exec("PRAGMA foreign_keys = ON; DELETE FROM sessions WHERE id = 's1'");
+      expect(db.prepare('SELECT sessionId FROM doneChecks').all().map((one) => one['sessionId'])).toEqual(['s2']);
+      // The retired values, and any other, are refused.
+      expect(() => db.exec("UPDATE sessions SET kind = 'pick' WHERE id = 's2'")).toThrow(/CHECK constraint/);
+      expect(() => db.exec("UPDATE sessions SET outcome = 'blocked' WHERE id = 's2'")).toThrow(/CHECK constraint/);
+      expect(() => db.exec("UPDATE sessions SET kind = 'Task' WHERE id = 's2'")).toThrow(/CHECK constraint/);
+      for (const outcome of ['done', 'failed', 'stopped', 'opened']) {
+        db.exec(`UPDATE sessions SET outcome = '${outcome}' WHERE id = 's2'`);
+      }
+      db.exec("UPDATE sessions SET kind = 'setup', outcome = NULL WHERE id = 's2'");
+    } finally {
+      db.close();
+    }
+  });
 });

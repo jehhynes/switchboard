@@ -167,7 +167,7 @@ export const SCHEMA = `
   CREATE TABLE sessions (
     id TEXT PRIMARY KEY,
     workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('setup', 'task')),
     provider TEXT NOT NULL,
     nativeSessionId TEXT,
     shortId TEXT,
@@ -175,7 +175,7 @@ export const SCHEMA = `
     state TEXT NOT NULL,
     stateAt INTEGER NOT NULL,
     stateDetail TEXT,
-    outcome TEXT,
+    outcome TEXT CHECK (outcome IN ('done', 'failed', 'stopped', 'opened')),
     outcomeDetail TEXT,
     startedAt INTEGER NOT NULL,
     endedAt INTEGER,
