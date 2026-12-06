@@ -424,13 +424,14 @@ describe('Runtime', () => {
     const path = join(dir, 'switchboard.db');
     const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN providerRecord'));
     const raw = new DatabaseSync(path);
-    raw.exec(`${MIGRATIONS.slice(0, version).join(';')}; PRAGMA user_version = ${version};
+    raw.exec(`BEGIN; ${MIGRATIONS.slice(0, version).join(';')}; PRAGMA user_version = ${version};
       INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, ''), (2, 'github', '2', 'b', 'u', 1, ''), (3, 'github', '3', 'c', 'u', 1, '');
       INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', ${T0}, ${T0}), (2, 2, 'running', ${T0}, ${T0}), (3, 3, 'running', ${T0}, ${T0});
       INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released, codeMode, withoutCodeMode, execution, instructionsHash, launchId) VALUES
         ('s1', 1, 'task', 'claude', 's1-uuid', NULL, 'D:/git/widgets', 'starting', ${T0}, ${T0}, 0, 1, 1, NULL, NULL, 'launch-1'),
         ('s2', 2, 'task', 'codex', 's2-thread', 's2-thread', 'D:/git/widgets', 'starting', ${T0}, ${T0}, 0, 0, 0, 'app-server', 'hash-2', 'launch-2'),
-        ('s3', 3, 'task', 'codex', NULL, NULL, 'D:/git/widgets', 'starting', ${T0}, ${T0}, 0, 0, 0, NULL, NULL, NULL);`);
+        ('s3', 3, 'task', 'codex', NULL, NULL, 'D:/git/widgets', 'starting', ${T0}, ${T0}, 0, 0, 0, NULL, NULL, NULL);
+      COMMIT;`);
     raw.close();
     const codeMode = fakeRunner({ reconcile: settles('codeMode') });
     const codexAppServer = fakeRunner({ reconcile: settles('codexAppServer') });
