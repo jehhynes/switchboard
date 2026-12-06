@@ -26,14 +26,17 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   writeFileSync(join(dir, 'acme.mjs'), `
     import { readFileSync } from 'node:fs';
     export default {
-      kind: 'acme', label: 'Acme requests', fields: ${JSON.stringify(fields)},
-      optionsError: (options) => ['inbox', 'backlog'].includes(options.queue)
-        ? null : { key: 'queue', message: 'Choose inbox or backlog.' },
-      create: (name, settings) => ({ source: {
+      kind: 'acme', label: 'Acme requests',
+      settings: {
+        fields: ${JSON.stringify(fields)},
+        parse: (options) => ['inbox', 'backlog'].includes(options.queue)
+          ? { value: options, issues: [] } : { value: null, issues: [{ path: 'queue', message: 'queue must be inbox or backlog.' }] },
+      },
+      create: (name, options) => ({
         name,
-        poll: async () => JSON.parse(readFileSync(settings.options.payload, 'utf8')),
+        poll: async () => JSON.parse(readFileSync(options.payload, 'utf8')),
         context: async (ticket) => ({ context: 'Acme request ' + ticket.sourceKey })
-      } })
+      })
     };
   `);
   const assigned: PolledTicket = { sourceKey: 'a', ref: 'A-a', repo: '', sourceId: null, title: 'Assigned request', url: 'https://acme.example/requests/a', assigned: true, pool: false, sortAt: null, enteredAt: null };
@@ -92,10 +95,10 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
 
   const invalid = { ...settings, sources: { requests: { ...settings.sources.requests, queue: 'unknown' } } };
   expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: invalid })).toEqual({ status: 200, body: {
-    issues: [{ path: 'sources.requests.queue', message: 'Choose inbox or backlog.', scope: 'source' }],
+    issues: [{ path: 'sources.requests.queue', message: 'sources.requests.queue must be inbox or backlog.', scope: 'source' }],
   } });
   const version = (await read()).body as { settings: { version: string }; configDir: string };
-  expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: invalid, version: version.settings.version, configDir: version.configDir })).toMatchObject({ status: 409, body: { errors: ['Choose inbox or backlog.'] } });
+  expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: invalid, version: version.settings.version, configDir: version.configDir })).toMatchObject({ status: 409, body: { errors: ['sources.requests.queue must be inbox or backlog.'] } });
   expect(await read()).toMatchObject({ body: { settings: { value: settings } } });
 
   // A malformed result must fail the whole poll, without removing or partly replacing current tickets.

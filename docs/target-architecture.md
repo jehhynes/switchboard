@@ -223,13 +223,13 @@ Sessions call report tools through `server.js report <tool> <session> …`, as t
 ## 6. Sources
 
 ```ts
-interface SourceKind {
+interface SourceKind<T> {
   label: string;                         // list header, Settings
   icon?: SourceIcon;                     // path data, fill or outline, colour per theme and key pill colour; a plugin without one gets the plug mark (R5)
   keyLabel?: string;                     // what keys of the source named as the kind start with, such as `gh`; that name without it
-  settings: SettingsSchema<unknown>;
+  settings: { parse(options): { value: T; issues: [] } | { value: null; issues: SourceOptionsIssue[] }; fields: readonly Field[] };
   describe?(options: Record<string, unknown>): SourceIdentity; // default repository, repository labels, exclusive claims; none without it
-  create(name: string, settings: unknown, ports: SourcePorts): Source;
+  create(name: string, value: T, ports: SourcePorts): Source;
 }
 
 interface Source {
@@ -241,7 +241,7 @@ interface Source {
 }
 ```
 
-`keyOfBranch` is optional. The optional `describe` gives shared code the default repository, repository labels and board claim from the source's options. The settings check validates the identity, rejects two sources with the same claim, and stores the identity on each loaded source's settings, where core reads it ([config.ts](../packages/server/src/settings/config.ts), [repo.ts](../packages/core/src/git/repo.ts)); no code tests `kind === 'github'` for it.
+A source kind's `settings` is §5.1's schema narrowed to a source's own keys: its parse gives the value `create` takes, or no value and at least one issue, since a source with invalid keys is disabled rather than run on defaults. Each issue's `path` is the key under the source, such as `repo` or `labels.acme/app`, and its `message` a sentence that starts with that path; the server puts `sources.<name>.` before both, so a kind's parse needs no source name and the same declaration serves every source of the kind. `keyOfBranch` is optional. The optional `describe` gives shared code the default repository, repository labels and board claim from the source's options. The settings check validates the identity, rejects two sources with the same claim, and stores the identity on each loaded source's settings, where core reads it ([config.ts](../packages/server/src/settings/config.ts), [repo.ts](../packages/core/src/git/repo.ts)); no code tests `kind === 'github'` for it.
 
 Adapters parse what they read. A poll or a confirming read whose response lacks the fields that decide scope is an error, not an empty result: today an empty JSON object from Zoho's search and from its confirming read counts as a ticket leaving ([zoho source.ts:165](../packages/zoho/src/source.ts#L165)), which breaks R88.
 

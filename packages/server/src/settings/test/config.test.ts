@@ -2,7 +2,7 @@ import { BUILT_IN_PLUGINS, TEST_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkSettings, fileVersion, loadConfig, readSettingsFile, saveSettings, sourceOptionsError } from '../config.js';
+import { checkSettings, fileVersion, loadConfig, readSettingsFile, saveSettings, sourceIssues } from '../config.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import type { SourcePlugin } from '@switchboard/core';
@@ -30,9 +30,13 @@ function write(path: string, text: string): void {
 const FORUM: SourcePlugin = {
   kind: 'forum',
   label: 'Forum',
-
-  optionsError: (options, name) => (typeof options['userId'] === 'string' ? null : `sources.${name}.userId must be set.`),
-  create: () => ({ error: 'not built in this test' }),
+  settings: {
+    fields: [{ key: 'userId', label: 'User ID', type: 'text' }],
+    parse: (options) => (typeof options['userId'] === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', message: 'userId must be set.' }] }),
+  },
+  create: () => {
+    throw new Error('not built in this test');
+  },
 };
 
 const FORUM_PLUGINS = pluginSet([['D:/plugins/forum.js', { plugin: FORUM }]], BUILT_IN_PLUGINS);
@@ -157,25 +161,51 @@ describe('checkSettings', () => {
   });
 });
 
-describe('sourceOptionsError', () => {
-  it('uses each source’s own check, with the path of the key it names, or the source’s for a message alone, as an issue that disables the source', () => {
-    expect(sourceOptionsError('github', 'github', GITHUB, TEST_PLUGINS)).toBeNull();
-    expect(sourceOptionsError('zoho', 'zoho', { orgId: '1' }, TEST_PLUGINS)).toEqual({ message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', path: 'sources.zoho.agentId', scope: 'source' });
-    expect(sourceOptionsError('tools', 'github', { ...GITHUB, project: {} }, TEST_PLUGINS)).toEqual({ message: 'sources.tools.project must give owner and number.', path: 'sources.tools.project', scope: 'source' });
-    expect(sourceOptionsError('forum', 'forum', { userId: '7' }, FORUM_PLUGINS)).toBeNull();
-    expect(sourceOptionsError('forum', 'forum', {}, FORUM_PLUGINS)).toEqual({ message: 'sources.forum.userId must be set.', path: 'sources.forum', scope: 'source' });
-    // A message alone goes at the declared field whose path it names, the longest one, and on the source when it names none.
-    const fielded = (message: string) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, fields: [{ key: 'board', label: 'Board', type: 'text' }, { key: 'limit', label: 'Limit', type: 'integer' }, { key: 'limit.max', label: 'Most', type: 'integer' }], optionsError: () => message } }]], BUILT_IN_PLUGINS);
-    expect(sourceOptionsError('help', 'forum', {}, fielded('sources.help.limit must be a number.'))).toEqual({ message: 'sources.help.limit must be a number.', path: 'sources.help.limit', scope: 'source' });
-    expect(sourceOptionsError('help', 'forum', {}, fielded('sources.help.limit.max must be at least sources.help.board.'))).toMatchObject({ path: 'sources.help.limit.max' });
-    expect(sourceOptionsError('help', 'forum', {}, fielded('sources.help.limits are wrong; see sources.help.limitless.'))).toMatchObject({ path: 'sources.help' });
-    expect(sourceOptionsError('forum', 'forum', { userId: '7' }, TEST_PLUGINS)).toEqual({ message: 'sources.forum: Switchboard has no source kind forum.', path: 'sources.forum', scope: 'source' });
+describe('sourceIssues', () => {
+  it('gives each issue of the source’s own parse at its key’s path, with the source’s path before its message, as issues that disable the source', () => {
+    expect(sourceIssues('github', 'github', GITHUB, TEST_PLUGINS)).toEqual([]);
+    expect(sourceIssues('zoho', 'zoho', { orgId: '1' }, TEST_PLUGINS)).toEqual([{ message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', path: 'sources.zoho.agentId', scope: 'source' }]);
+    expect(sourceIssues('tools', 'github', { ...GITHUB, project: {} }, TEST_PLUGINS)).toEqual([{ message: 'sources.tools.project must give owner and number.', path: 'sources.tools.project', scope: 'source' }]);
+    expect(sourceIssues('forum', 'forum', { userId: '7' }, FORUM_PLUGINS)).toEqual([]);
+    expect(sourceIssues('forum', 'forum', {}, FORUM_PLUGINS)).toEqual([{ message: 'sources.forum.userId must be set.', path: 'sources.forum.userId', scope: 'source' }]);
+    expect(sourceIssues('forum', 'forum', { userId: '7' }, TEST_PLUGINS)).toEqual([{ message: 'sources.forum: Switchboard has no source kind forum.', path: 'sources.forum', scope: 'source' }]);
   });
 
-  it("refuses a plugin's answer that is neither text nor a key and message", () => {
-    const odd = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, optionsError: () => ({ key: 7 }) as never } }]], BUILT_IN_PLUGINS);
+  it('gives every issue a parse gives', () => {
+    const two = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => ({ value: null, issues: [{ path: 'board', message: 'board must be set.' }, { path: 'limit.max', message: 'limit.max must be a number.' }] }) } } }]], BUILT_IN_PLUGINS);
 
-    expect(sourceOptionsError('forum', 'forum', {}, odd)).toEqual({ message: "sources.forum: the forum plugin's optionsError must give text or {key, message}.", path: 'sources.forum', scope: 'source' });
+    expect(sourceIssues('help', 'forum', {}, two)).toEqual([
+      { message: 'sources.help.board must be set.', path: 'sources.help.board', scope: 'source' },
+      { message: 'sources.help.limit.max must be a number.', path: 'sources.help.limit.max', scope: 'source' },
+    ]);
+  });
+
+  it('places the issue for an empty key at that key, as the file names it', () => {
+    expect(sourceIssues('work', 'github', { ...GITHUB, '': 1 }, TEST_PLUGINS)).toEqual([{ message: 'sources.work. is not a setting.', path: 'sources.work.', scope: 'source' }]);
+  });
+
+  it.each([
+    ['no issues', {}],
+    ['no value', { issues: [] }],
+    ['a value with issues', { value: {}, issues: [{ path: 'board', message: 'board must be set.' }] }],
+    ['an issue without a path', { value: null, issues: [{ message: 'board must be set.' }] }],
+    ['an issue without a message', { value: null, issues: [{ path: 'board' }] }],
+    ['a message that does not start with its path', { value: null, issues: [{ path: 'limit', message: 'board must be set.' }] }],
+    ['a message that starts with a longer path', { value: null, issues: [{ path: 'limit', message: 'limits must be set.' }] }],
+    ['a missing issue', { value: null, issues: new Array(1) }],
+    ['no answer', undefined],
+  ])("refuses a plugin's parse that gives %s", (_name, answer) => {
+    const odd = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => answer as never } } }]], BUILT_IN_PLUGINS);
+
+    expect(sourceIssues('forum', 'forum', {}, odd)).toEqual([
+      { message: "sources.forum: the forum plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a message starting with it.", path: 'sources.forum', scope: 'source' },
+    ]);
+  });
+
+  it("gives a plugin's parse that throws as an issue on the source", () => {
+    const throwing = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => { throw new Error('no board'); } } } }]], BUILT_IN_PLUGINS);
+
+    expect(sourceIssues('forum', 'forum', {}, throwing)).toEqual([{ message: "sources.forum: the forum plugin's settings.parse failed: no board", path: 'sources.forum', scope: 'source' }]);
   });
 });
 

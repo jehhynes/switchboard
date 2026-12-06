@@ -201,7 +201,7 @@ export class FakeSource implements Source {
   /** GitHub's own keying, with its default branch pattern. */
   keyOfBranch(branch: string, repo: string): string | null {
     this.branchRepos.push(repo);
-    return new GithubSource({ ...GITHUB.config, repo: this.defaultRepository }, async () => { throw new Error('unexpected gh call'); }).keyOfBranch(branch, repo);
+    return new GithubSource({ ...GITHUB, repo: this.defaultRepository }, async () => { throw new Error('unexpected gh call'); }).keyOfBranch(branch, repo);
   }
 }
 
@@ -209,11 +209,11 @@ export class FakeSource implements Source {
 const GITHUB = (() => {
   const parsed = parseGithubConfig({ repo: 'acme/widgets', logins: ['alice'], project: { owner: 'acme', number: 1 } });
 
-  if ('error' in parsed) {
-    throw new Error(parsed.error);
+  if (parsed.value === null) {
+    throw new Error(parsed.issues[0]!.message);
   }
 
-  return parsed;
+  return parsed.value;
 })();
 
 export const issue = (key: string): PolledTicket => ({ sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title: `Issue ${key}`, url: `u/${key}`, assigned: true, pool: false, sortAt: null, enteredAt: null });

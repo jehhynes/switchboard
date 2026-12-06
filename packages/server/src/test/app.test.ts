@@ -652,10 +652,10 @@ describe('createServerApp', () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });
     const module = (kind: string) =>
-      `export default { kind: '${kind}', label: 'Forum ${kind}', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, fields: [{ key: 'userId', label: 'User ID', type: 'text' }], ` +
-      `optionsError: (options, name) => (typeof options.userId === 'string' ? null : 'sources.' + name + '.userId must be set.'), ` +
-      `create: (name) => ({ source: { name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
-      `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: 'Topic 7', url: 'https://forum.example/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) } }) };`;
+      `export default { kind: '${kind}', label: 'Forum ${kind}', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, ` +
+      `settings: { fields: [{ key: 'userId', label: 'User ID', type: 'text' }], parse: (options) => (typeof options.userId === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', message: 'userId must be set.' }] }) }, ` +
+      `create: (name) => ({ name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
+      `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: 'Topic 7', url: 'https://forum.example/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) }) };`;
     writeFileSync(join(plugins, 'forum.mjs'), module('forum'));
     writeFileSync(join(plugins, 'desk.mjs'), module('desk'));
     writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
@@ -700,11 +700,11 @@ describe('createServerApp', () => {
     mkdirSync(plugins, { recursive: true });
     writeFileSync(
       join(plugins, 'board.mjs'),
-      `export default { kind: 'board', label: 'Board', optionsError: () => null, ` +
+      `export default { kind: 'board', label: 'Board', settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, ` +
         `describe: (options) => ({ defaultRepository: typeof options.defaultRepository === 'string' ? { repository: options.defaultRepository, setting: 'defaultRepository' } : null, ` +
         `labels: Object.entries(options.short ?? {}).map(([repository, label]) => ({ repository, label, setting: 'short.' + repository })), ` +
         `claims: typeof options.board === 'string' ? [{ name: 'board ' + options.board, setting: 'board' }] : [] }), ` +
-        `create: (name) => ({ source: { name, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) } }) };`,
+        `create: (name) => ({ name, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) }) };`,
     );
     const value = { plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, sources: { board: { repoRoot: 'D:/git/{name}', defaultRepository: 'acme/app', board: 'acme/1' } } };
     writeSettings(value);
@@ -732,10 +732,10 @@ describe('createServerApp', () => {
     // The ticket's title carries what the finder found in a text naming an issue twice, a pull request and a help page.
     writeFileSync(
       join(plugins, 'forum.mjs'),
-      `export default { kind: 'forum', label: 'Forum', optionsError: () => null, create: (name, settings, context) => { ` +
-        `const found = context.findLinks(['https://github.com/Acme/App/issues/3 https://example.com/help', '<a href="https://github.com/acme/app/pull/4">https://github.com/acme/app/issues/3</a>']); ` +
-        `return { source: { name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
-        `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: JSON.stringify(found), url: 'https://example.com/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) } }; } };`,
+      `export default { kind: 'forum', label: 'Forum', settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, create: (name, options, ports) => { ` +
+        `const found = ports.findLinks(['https://github.com/Acme/App/issues/3 https://example.com/help', '<a href="https://github.com/acme/app/pull/4">https://github.com/acme/app/issues/3</a>']); ` +
+        `return { name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
+        `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: JSON.stringify(found), url: 'https://example.com/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) }; } };`,
     );
     writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: {} } });
     const app = await start();

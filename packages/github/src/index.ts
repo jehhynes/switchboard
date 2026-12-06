@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
-import type { Source, SourcePlugin, SourceSettings } from '@switchboard/core';
-import { describeGithub, GITHUB_FIELDS, parseGithubConfig } from './config.js';
+import type { SourcePlugin } from '@switchboard/core';
+import { describeGithub, GITHUB_SETTINGS } from './config.js';
+import type { GithubConfig } from './config.js';
 import { spawnGh } from './gh.js';
 import { readRolesFile } from './source/roles.js';
 import { GithubSource } from './source/source.js';
@@ -13,17 +14,10 @@ export * from './source/roles.js';
 export * from './source/source.js';
 export * from './code-host/stack.js';
 
-/** The GitHub source `name`, or why its settings are incomplete. */
-export function githubSource(name: string, settings: SourceSettings): { source: Source } | { error: string } {
-  const parsed = parseGithubConfig(settings.options, name);
-
-  return 'error' in parsed ? parsed : { source: new GithubSource(parsed.config, spawnGh(parsed.config.ghPath), (path) => readRolesFile(path, homedir()), name) };
-}
-
 /** GitHub's mark, in GitHub's colour for each theme, which its ticket key pills take too. */
 const GITHUB_COLOR = { dark: '#f0f6fc', light: '#1f2328' };
 
-export const githubPlugin: SourcePlugin = {
+export const githubPlugin: SourcePlugin<GithubConfig> = {
   kind: 'github',
   label: 'GitHub',
   icon: {
@@ -33,12 +27,7 @@ export const githubPlugin: SourcePlugin = {
     keyColor: GITHUB_COLOR,
   },
   keyLabel: 'gh',
-  fields: GITHUB_FIELDS,
-  optionsError: (options, name) => {
-    const parsed = parseGithubConfig(options, name);
-
-    return 'error' in parsed ? { key: parsed.key, message: parsed.error } : null;
-  },
+  settings: GITHUB_SETTINGS,
   describe: describeGithub,
-  create: (name, settings) => githubSource(name, settings),
+  create: (name, config) => new GithubSource(config, spawnGh(config.ghPath), (path) => readRolesFile(path, homedir()), name),
 };

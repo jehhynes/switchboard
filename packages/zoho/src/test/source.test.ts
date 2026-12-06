@@ -30,8 +30,8 @@ const CONFIG = (
     poolTeams: TEAMS,
     automationAgentIds: ['8000000000000000002'],
     contextFields: ['cf_queue', 'cf_user_id', 'cf_account_id', 'cf_page_url'],
-  }) as { config: ZohoConfig }
-).config;
+  }) as { value: ZohoConfig }
+).value;
 
 /** Answers Desk paths from fixtures; fails on an unexpected path. */
 function desk(overrides: Record<string, DeskResult> = {}) {

@@ -126,8 +126,8 @@ const DESK_TICKET: PolledTicket = { sourceKey: '7', ref: 'D-7', repo: '', source
 const DESK: SourcePlugin = {
   kind: 'acme-desk',
   label: 'Acme desk',
-  optionsError: () => null,
-  create: (name) => ({ source: { name, poll: async () => ({ tickets: [DESK_TICKET] }), context: async (ticket) => ({ context: `Ticket ${ticket.ref}: ${ticket.title}` }) } }),
+  settings: { fields: [], parse: () => ({ value: null, issues: [] }) },
+  create: (name) => ({ name, poll: async () => ({ tickets: [DESK_TICKET] }), context: async (ticket) => ({ context: `Ticket ${ticket.ref}: ${ticket.title}` }) }),
 };
 
 afterEach(() => {

@@ -11,7 +11,7 @@ import {
   TRIAGE_VARIABLES,
 } from '@switchboard/core';
 import type { Issue, Json, Playbook, PlaybookError, Provider, ProviderDeclarations, Result, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
-import { noKind, pluginSet } from '../sources/plugins.js';
+import { noKind, parseOptions, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 
 export interface Config {
@@ -30,35 +30,17 @@ export function settingsPath(configDir: string): string {
   return join(configDir, 'settings.json');
 }
 
-/**
- * Why a source's own keys are invalid, which disables it, or null. A plugin's message alone, the form plugins written before `{key, message}`
- * give, is placed at the declared field whose path it names, or on the source.
- */
-export function sourceOptionsError(name: string, kind: string, options: Record<string, unknown>, plugins: PluginSet = pluginSet()): Issue | null {
+/** Why a source's own keys are invalid, which disables it: each issue its kind's parse gives, or that it has no kind. */
+export function sourceIssues(name: string, kind: string, options: Record<string, unknown>, plugins: PluginSet = pluginSet()): Issue[] {
   const plugin = plugins.get(kind);
-  const source = (message: string, path = `sources.${name}`): Issue => ({ path, message, scope: 'source' });
 
   if (plugin === undefined) {
-    return source(`sources.${name}: ${noKind(kind, plugins)}`);
+    return [{ path: `sources.${name}`, message: `sources.${name}: ${noKind(kind, plugins)}`, scope: 'source' }];
   }
 
-  const error = plugin.optionsError(options, name);
+  const parsed = parseOptions(plugin, name, options);
 
-  if (error === null || typeof error === 'string') {
-    return error === null ? null : source(error, namedPath(error, `sources.${name}`, plugin.fields ?? []) ?? `sources.${name}`);
-  }
-
-  // A plugin module is outside code, so its answer is read as far as it holds text.
-  return typeof error.message === 'string' && typeof error.key === 'string' ? source(error.message, `sources.${name}.${error.key}`) : source(`sources.${name}: the ${kind} plugin's optionsError must give text or {key, message}.`);
-}
-
-/** The path under `parent` of the declared field a message names standing alone, the longest when several match; null for none. */
-function namedPath(message: string, parent: string, fields: readonly { key: string }[]): string | null {
-  // Not part of a longer path, though a sentence's final period may follow it.
-  const names = (path: string): boolean => new RegExp(`(^|[^\\w.])${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w.]|\\.(\\s|$))`).test(message);
-  const paths = fields.map((field) => `${parent}.${field.key}`).filter(names);
-
-  return paths.sort((a, b) => b.length - a.length)[0] ?? null;
+  return 'issues' in parsed ? parsed.issues : [];
 }
 
 const NO_IDENTITY: SourceIdentity = { defaultRepository: null, labels: [], claims: [] };
@@ -241,10 +223,9 @@ export function checkIssues(value: unknown, providers: ProviderDeclarations, ena
     }
 
     const source = parsed.settings.sources[name];
-    const error = source !== undefined && enabled.has(name) ? sourceOptionsError(name, source.kind, source.options, plugins) : null;
 
-    if (error !== null) {
-      errors.push(error);
+    if (source !== undefined && enabled.has(name)) {
+      errors.push(...sourceIssues(name, source.kind, source.options, plugins));
     }
   }
 

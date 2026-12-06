@@ -1,5 +1,5 @@
 // The settings.json sections the server owns (PRD R54): one declaration of each key, which the server's parse and the web page's Settings
-// both read. Sources' and providers' own keys come from their declarations (`SourcePlugin.fields`, `ProviderSettings.fields`).
+// both read. Sources' and providers' own keys come from their declarations (`SourcePlugin.settings.fields`, `ProviderSettings.fields`).
 import type { Field } from './field.js';
 
 /**

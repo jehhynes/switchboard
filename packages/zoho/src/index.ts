@@ -1,5 +1,6 @@
-import type { Source, SourcePlugin, SourcePluginContext, SourceSettings } from '@switchboard/core';
-import { parseZohoConfig, ZOHO_FIELDS } from './config.js';
+import type { SourcePlugin } from '@switchboard/core';
+import { ZOHO_SETTINGS } from './config.js';
+import type { ZohoConfig } from './config.js';
 import { commandToken, deskClient } from './desk.js';
 import { ZohoSource } from './source.js';
 
@@ -8,17 +9,10 @@ export * from './desk.js';
 export * from './source.js';
 export * from './text.js';
 
-/** The Zoho Desk source `name`, or why its settings are incomplete. The context's `bash` runs the token command. */
-export function zohoSource(name: string, settings: SourceSettings, context: SourcePluginContext): { source: Source } | { error: string } {
-  const parsed = parseZohoConfig(settings.options, name);
-
-  return 'error' in parsed ? parsed : { source: new ZohoSource(parsed.config, deskClient(parsed.config, commandToken(parsed.config.tokenCommand, context.bash)), Date.now, name, context.findLinks) };
-}
-
 /** Zoho Desk's green, for each theme, which its outline and its ticket key pills take; darker in light, to keep a mark's 3:1 on the selected row. */
 const ZOHO_COLOR = { dark: '#089949', light: '#07803c' };
 
-export const zohoPlugin: SourcePlugin = {
+export const zohoPlugin: SourcePlugin<ZohoConfig> = {
   kind: 'zoho',
   label: 'Zoho Desk',
   icon: {
@@ -28,11 +22,7 @@ export const zohoPlugin: SourcePlugin = {
     outline: true,
     keyColor: ZOHO_COLOR,
   },
-  fields: ZOHO_FIELDS,
-  optionsError: (options, name) => {
-    const parsed = parseZohoConfig(options, name);
-
-    return 'error' in parsed ? { key: parsed.key, message: parsed.error } : null;
-  },
-  create: zohoSource,
+  settings: ZOHO_SETTINGS,
+  // The ports' bash runs the token command.
+  create: (name, config, ports) => new ZohoSource(config, deskClient(config, commandToken(config.tokenCommand, ports.bash)), Date.now, name, ports.findLinks),
 };

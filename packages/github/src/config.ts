@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import type { Field, SourceIdentity } from '@switchboard/core';
+import type { Field, SourceIdentity, SourceOptionsParse, SourceSettingsSchema } from '@switchboard/core';
 
 export interface GithubConfig {
   ghPath: string;
@@ -25,9 +25,6 @@ export interface GithubConfig {
 }
 
 const REPO = /^[\w.-]+\/[\w.-]+$/;
-
-/** The `key` is the setting an error names, under `sources.<name>`. */
-export type ConfigResult = { config: GithubConfig } | { error: string; key: string };
 
 /** A GitHub source's settings, in the order the Settings editor shows them. */
 export const GITHUB_FIELDS: readonly Field[] = [
@@ -76,11 +73,10 @@ export function describeGithub(options: Record<string, unknown>): SourceIdentity
   };
 }
 
-/** Reads the GitHub keys of the source `name`. The source refuses to poll until repo, logins and project are set. */
-export function parseGithubConfig(options: Record<string, unknown>, name = 'github'): ConfigResult {
-  const path = `sources.${name}`;
+/** Reads a GitHub source's own keys. The source refuses to poll until repo, logins and project are set. */
+export function parseGithubConfig(options: Record<string, unknown>): SourceOptionsParse<GithubConfig> {
   const unknown = Object.keys(options).filter((key) => !KEYS.has(key));
-  const issue = (key: string, message: string): ConfigResult => ({ error: `${path}.${message}`, key });
+  const issue = (path: string, message: string): SourceOptionsParse<GithubConfig> => ({ value: null, issues: [{ path, message }] });
 
   if (unknown.length > 0) {
     return issue(unknown[0]!, `${unknown[0]} is not a setting.`);
@@ -172,7 +168,8 @@ export function parseGithubConfig(options: Record<string, unknown>, name = 'gith
   }
 
   return {
-    config: {
+    issues: [],
+    value: {
       ghPath,
       repo: repo.toLowerCase(),
       labels: Object.fromEntries(Object.entries(labels as Record<string, string>).map(([key, label]) => [key.toLowerCase(), label])),
@@ -188,3 +185,6 @@ export function parseGithubConfig(options: Record<string, unknown>, name = 'gith
     },
   };
 }
+
+/** A GitHub source's settings: its fields and its parse. */
+export const GITHUB_SETTINGS: SourceSettingsSchema<GithubConfig> = { fields: GITHUB_FIELDS, parse: parseGithubConfig };

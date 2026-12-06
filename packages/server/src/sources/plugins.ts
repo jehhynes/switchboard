@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { registry } from '@switchboard/core';
-import type { Result, Schema, SourcePlugin, SourceSettings } from '@switchboard/core';
+import type { Issue, Result, Schema, Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin, SourceSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { findBash } from './bash.js';
@@ -27,8 +27,8 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
     return { error: 'its kind must be lowercase letters, digits and hyphens.' };
   }
 
-  if (typeof plugin.label !== 'string' || plugin.label === '' || typeof plugin.optionsError !== 'function' || typeof plugin.create !== 'function') {
-    return { error: 'it needs a label, optionsError and create.' };
+  if (typeof plugin.label !== 'string' || plugin.label === '' || typeof plugin.settings?.parse !== 'function' || typeof plugin.create !== 'function') {
+    return { error: 'it needs a label, settings with a parse, and create.' };
   }
 
   if (plugin.describe !== undefined && typeof plugin.describe !== 'function') {
@@ -43,8 +43,8 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
     return { error: 'its keyLabel must be text without spaces.' };
   }
 
-  if (plugin.fields !== undefined && (!Array.isArray(plugin.fields) || !plugin.fields.every(isField))) {
-    return { error: 'its fields must each have a key, a label, a type of text, integer, boolean, list, map, path or select, and optional string help and hint, a default of the field\'s type, boolean advanced, and for a select its options as strings.' };
+  if (!Array.isArray(plugin.settings.fields) || !plugin.settings.fields.every(isField)) {
+    return { error: 'its settings.fields must list fields, each with a key, a label, a type of text, integer, boolean, list, map, path or select, and optional string help and hint, a default of the field\'s type, boolean advanced, and for a select its options as strings.' };
   }
 
   return { value: plugin as SourcePlugin };
@@ -159,11 +159,25 @@ export class PluginRegistry {
     this.current = pluginSet([], initial);
   }
 
-  /** Builds a source with its registered kind and the server's source ports. */
-  makeSource(name: string, settings: SourceSettings, linkKinds: LinkKinds) {
+  /** Builds a source with its registered kind, from the value its kind's parse gives, and the server's source ports; or why its keys are invalid. */
+  makeSource(name: string, settings: SourceSettings, linkKinds: LinkKinds): { source: Source } | { error: string } {
     const plugin = this.current.get(settings.kind);
 
-    return plugin === undefined ? { error: noKind(settings.kind, this.current) } : plugin.create(name, settings, { bash: BASH, findLinks: (texts) => linksIn(linkKinds, texts) });
+    if (plugin === undefined) {
+      return { error: noKind(settings.kind, this.current) };
+    }
+
+    const parsed = parseOptions(plugin, name, settings.options);
+
+    if ('issues' in parsed) {
+      return { error: parsed.issues.map((issue) => issue.message).join(' ') };
+    }
+
+    try {
+      return { source: plugin.create(name, parsed.value, { bash: BASH, findLinks: (texts) => linksIn(linkKinds, texts) }) };
+    } catch (error) {
+      return { error: `sources.${name}: the ${settings.kind} plugin's create failed: ${(error as Error).message}` };
+    }
   }
 
   kindInfo(kind: string) {
@@ -205,6 +219,34 @@ export class PluginRegistry {
       return { error: `it could not be loaded: ${(error as Error).message}` };
     }
   }
+}
+
+/**
+ * A source's own keys as its kind's parse reads them: the value, or each issue at its settings path, with the message after `sources.<name>.`.
+ * A plugin module is outside code, so a parse that throws, or an answer that is not a value with no issues or null with issues that each give a
+ * path and a message starting with it, is an issue on the source.
+ */
+export function parseOptions(plugin: SourcePlugin, name: string, options: Record<string, unknown>): { value: unknown } | { issues: Issue[] } {
+  const path = `sources.${name}`;
+  const refused = (why: string): { issues: Issue[] } => ({ issues: [{ path, message: `${path}: the ${plugin.kind} plugin's settings.parse ${why}`, scope: 'source' }] });
+  let parsed: Partial<SourceOptionsParse<unknown>> | null;
+
+  try {
+    parsed = plugin.settings.parse(options) as Partial<SourceOptionsParse<unknown>> | null;
+  } catch (error) {
+    return refused(`failed: ${(error as Error).message}`);
+  }
+
+  const issues = typeof parsed === 'object' && parsed !== null && 'value' in parsed && Array.isArray(parsed.issues) ? Array.from(parsed.issues) : null;
+  // An issue's message starts with its path, then ends or goes on after a space or a colon, so the field Settings marks is the one it names.
+  const named = (issue: SourceOptionsIssue | undefined): boolean =>
+    typeof issue?.path === 'string' && typeof issue.message === 'string' && issue.message.startsWith(issue.path) && /^($|[\s:])/.test(issue.message.slice(issue.path.length));
+
+  if (issues === null || (issues.length > 0 && parsed!.value !== null) || !issues.every(named)) {
+    return refused('must give a value and no issues, or null and issues that each give a path and a message starting with it.');
+  }
+
+  return issues.length === 0 ? { value: parsed!.value } : { issues: issues.map((issue) => ({ path: `${path}.${issue.path}`, message: `${path}.${issue.message}`, scope: 'source' })) };
 }
 
 /** Why a source has no plugin, with why each plugin the settings name failed to load. */

@@ -46,29 +46,23 @@ const CASES: Record<string, Record<string, unknown>> = {
   'message-alone plugin limit not a number': { plugins: ['D:/plugins/forum.js'], sources: { forum: { ...FORUM_OPTIONS, limit: 'many' } } },
 };
 
-/** Why a forum source's keys are invalid, as a message alone, which Settings placed at the declared field it names. */
-const forumError = (options: Record<string, unknown>, name: string): string | null =>
-  typeof options['userId'] !== 'string'
-    ? `sources.${name}.userId must be set.`
-    : options['limit'] !== undefined && !Number.isInteger(options['limit'])
-      ? `sources.${name}.limit must be a whole number.`
-      : null;
-
-/** A plugin module's source kind whose check gives a message alone. */
-const FORUM: SourcePlugin = {
+/** A plugin module's source kind whose check gave a message alone, which Settings placed at the declared field the message named. */
+const FORUM: SourcePlugin<{ userId: string; limit: number }> = {
   kind: 'forum',
   label: 'Forum',
-  fields: [
-    { key: 'userId', label: 'User ID', type: 'text' },
-    { key: 'limit', label: 'Limit', type: 'integer', default: 10 },
-  ],
-  optionsError: forumError,
-  create: (name, settings) => {
-    const error = forumError(settings.options, name);
-    const config = { userId: settings.options['userId'], limit: settings.options['limit'] ?? 10 };
-
-    return error === null ? { source: { name, config, poll: async () => ({ tickets: [] }), context: async () => ({ context: '' }) } as never } : { error };
+  settings: {
+    fields: [
+      { key: 'userId', label: 'User ID', type: 'text' },
+      { key: 'limit', label: 'Limit', type: 'integer', default: 10 },
+    ],
+    parse: ({ userId, limit = 10 }) =>
+      typeof userId !== 'string'
+        ? { value: null, issues: [{ path: 'userId', message: 'userId must be set.' }] }
+        : !Number.isInteger(limit)
+          ? { value: null, issues: [{ path: 'limit', message: 'limit must be a whole number.' }] }
+          : { value: { userId, limit: limit as number }, issues: [] },
   },
+  create: (name, config) => ({ name, config, poll: async () => ({ tickets: [] }), context: async () => ({ context: '' }) }) as never,
 };
 
 let temp: ReturnType<typeof tempHome>;

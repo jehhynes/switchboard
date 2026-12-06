@@ -26,7 +26,7 @@ async function stubDesk(...answers: { status: number; body?: unknown }[]) {
   });
   await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
   const port = (server!.address() as { port: number }).port;
-  const config = (parseZohoConfig({ ...REQUIRED, orgId: '700000001', agentId: '1', apiBase: `http://127.0.0.1:${port}/api/v1/` }) as { config: ZohoConfig }).config;
+  const config = (parseZohoConfig({ ...REQUIRED, orgId: '700000001', agentId: '1', apiBase: `http://127.0.0.1:${port}/api/v1/` }) as { value: ZohoConfig }).value;
 
   return { seen, config };
 }
@@ -71,7 +71,7 @@ describe('deskClient without a server', () => {
 
     try {
       const port = (dropping.address() as AddressInfo).port;
-      const config = (parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', apiBase: `http://127.0.0.1:${port}/api/v1` }) as { config: ZohoConfig }).config;
+      const config = (parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', apiBase: `http://127.0.0.1:${port}/api/v1` }) as { value: ZohoConfig }).value;
 
       expect(await deskClient(config, async () => ({ token: 't' }))('/teams')).toEqual({ error: expect.stringMatching(/^Zoho Desk could not be reached: /) });
     } finally {
@@ -83,7 +83,8 @@ describe('deskClient without a server', () => {
 describe('parseZohoConfig', () => {
   it('applies defaults and requires the IDs, the token command and the scope', () => {
     expect(parseZohoConfig({ ...REQUIRED, orgId: '700000001', agentId: '8000000000000000001' })).toEqual({
-      config: {
+      issues: [],
+      value: {
         tokenCommand: 'print-token',
         apiBase: 'https://desk.zoho.com/api/v1',
         orgId: '700000001',
@@ -99,19 +100,19 @@ describe('parseZohoConfig', () => {
       },
     });
     expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', scopeHistoryField: 'Queue', historyFields: ['Status'], contextFields: [] })).toMatchObject({
-      config: { scopeHistoryField: 'Queue', historyFields: ['Queue', 'Status'], contextFields: [] },
+      value: { scopeHistoryField: 'Queue', historyFields: ['Queue', 'Status'], contextFields: [] },
     });
-    expect(parseZohoConfig({ ...REQUIRED, agentId: '1' })).toEqual({ error: 'sources.zoho.orgId must be set to the Desk organization ID, as a string.', key: 'orgId' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: 8000000000000000001 })).toEqual({ error: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', key: 'agentId' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', credentialsPath: 'x' })).toEqual({ error: 'sources.zoho.credentialsPath is not a setting.', key: 'credentialsPath' });
+    expect(parseZohoConfig({ ...REQUIRED, agentId: '1' })).toEqual({ value: null, issues: [{ path: 'orgId', message: 'orgId must be set to the Desk organization ID, as a string.' }] });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: 8000000000000000001 })).toEqual({ value: null, issues: [{ path: 'agentId', message: 'agentId must be set to your Zoho agent ID, as a string.' }] });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', credentialsPath: 'x' })).toEqual({ value: null, issues: [{ path: 'credentialsPath', message: 'credentialsPath is not a setting.' }] });
     for (const key of ['tokenCommand', 'scopeField', 'scopeValue'] as const) {
-      expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', [key]: undefined })).toEqual({ error: `sources.zoho.${key} must be a non-empty string.`, key });
+      expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', [key]: undefined })).toEqual({ value: null, issues: [{ path: key, message: `${key} must be a non-empty string.` }] });
     }
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', tokenCommand: '' })).toEqual({ error: 'sources.zoho.tokenCommand must be a non-empty string.', key: 'tokenCommand' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', scopeHistoryField: 1 })).toEqual({ error: 'sources.zoho.scopeHistoryField must be a string.', key: 'scopeHistoryField' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', automationAgentIds: [1] })).toEqual({ error: 'sources.zoho.automationAgentIds must list agent IDs as strings.', key: 'automationAgentIds' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', poolTeams: [''] })).toEqual({ error: 'sources.zoho.poolTeams must list names as non-empty strings.', key: 'poolTeams' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', contextFields: 'cf_queue' })).toEqual({ error: 'sources.zoho.contextFields must list names as non-empty strings.', key: 'contextFields' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', maxPages: 0 })).toEqual({ error: 'sources.zoho.maxPages must be a whole number of at least 1.', key: 'maxPages' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', tokenCommand: '' })).toEqual({ value: null, issues: [{ path: 'tokenCommand', message: 'tokenCommand must be a non-empty string.' }] });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', scopeHistoryField: 1 })).toEqual({ value: null, issues: [{ path: 'scopeHistoryField', message: 'scopeHistoryField must be a string.' }] });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', automationAgentIds: [1] })).toEqual({ value: null, issues: [{ path: 'automationAgentIds', message: 'automationAgentIds must list agent IDs as strings.' }] });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', poolTeams: [''] })).toEqual({ value: null, issues: [{ path: 'poolTeams', message: 'poolTeams must list names as non-empty strings.' }] });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', contextFields: 'cf_queue' })).toEqual({ value: null, issues: [{ path: 'contextFields', message: 'contextFields must list names as non-empty strings.' }] });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', maxPages: 0 })).toEqual({ value: null, issues: [{ path: 'maxPages', message: 'maxPages must be a whole number of at least 1.' }] });
   });
 });

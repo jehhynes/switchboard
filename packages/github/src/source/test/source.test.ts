@@ -20,7 +20,7 @@ const CONFIG = parseGithubConfig({
   assignedStatuses: ['🎁 Assigned', '⚒️ Dev', '🔍 Review'],
 });
 
-const config = (patch: Partial<GithubConfig> = {}): GithubConfig => ({ ...(CONFIG as { config: GithubConfig }).config, ...patch });
+const config = (patch: Partial<GithubConfig> = {}): GithubConfig => ({ ...(CONFIG as { value: GithubConfig }).value, ...patch });
 
 /** A fake gh that answers each call in turn and fails on an unexpected call. */
 function fakeGh(...answers: GhResult[]) {

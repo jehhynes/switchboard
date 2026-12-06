@@ -1,4 +1,4 @@
-import type { Field } from '@switchboard/core';
+import type { Field, SourceOptionsParse, SourceSettingsSchema } from '@switchboard/core';
 
 export interface ZohoConfig {
   /** Prints a Desk access token on stdout, such as a runner script. Switchboard never reads the credentials. */
@@ -23,9 +23,6 @@ export interface ZohoConfig {
   maxPages: number;
 }
 
-/** The `key` is the setting an error names, under `sources.<name>`. */
-export type ConfigResult = { config: ZohoConfig } | { error: string; key: string };
-
 /** A Zoho Desk source's settings, in the order the Settings editor shows them. */
 export const ZOHO_FIELDS: readonly Field[] = [
   { key: 'orgId', label: 'Organization ID', type: 'text' },
@@ -49,10 +46,9 @@ const ID = /^\d+$/;
 
 const strings = (value: unknown, pattern = /./): value is string[] => Array.isArray(value) && value.every((entry) => typeof entry === 'string' && pattern.test(entry));
 
-/** Reads the Zoho keys of the source `name`. IDs are strings, because 19-digit numbers do not fit a JavaScript number. */
-export function parseZohoConfig(options: Record<string, unknown>, name = 'zoho'): ConfigResult {
-  const path = `sources.${name}`;
-  const issue = (key: string, message: string): ConfigResult => ({ error: `${path}.${message}`, key });
+/** Reads a Zoho source's own keys. IDs are strings, because 19-digit numbers do not fit a JavaScript number. */
+export function parseZohoConfig(options: Record<string, unknown>): SourceOptionsParse<ZohoConfig> {
+  const issue = (path: string, message: string): SourceOptionsParse<ZohoConfig> => ({ value: null, issues: [{ path, message }] });
   const unknown = Object.keys(options).filter((key) => !KEYS.has(key));
 
   if (unknown.length > 0) {
@@ -109,7 +105,8 @@ export function parseZohoConfig(options: Record<string, unknown>, name = 'zoho')
   const history = historyFields as string[];
 
   return {
-    config: {
+    issues: [],
+    value: {
       tokenCommand: tokenCommand as string,
       apiBase: (apiBase as string).replace(/\/+$/, ''),
       orgId,
@@ -126,3 +123,6 @@ export function parseZohoConfig(options: Record<string, unknown>, name = 'zoho')
     },
   };
 }
+
+/** A Zoho Desk source's settings: its fields and its parse. */
+export const ZOHO_SETTINGS: SourceSettingsSchema<ZohoConfig> = { fields: ZOHO_FIELDS, parse: parseZohoConfig };

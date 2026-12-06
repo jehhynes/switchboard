@@ -1,5 +1,5 @@
 import type { Field } from '../settings/field.js';
-import type { SourceIdentity, SourceSettings } from '../settings/settings.js';
+import type { SourceIdentity } from '../settings/settings.js';
 import type { Source, SourceLink } from './source.js';
 
 /** A colour for each of the page's themes. */
@@ -23,10 +23,23 @@ export interface SourceIcon {
   keyColor?: ThemeColor;
 }
 
-/** Why a source's keys are invalid, and the key that is, such as `project` or `labels.acme/app`. */
+/**
+ * A source's own key at fault: its path under the source, such as `project` or `labels.acme/app`, and a sentence that starts with that path,
+ * such as `repo must be set to owner/name.`, which the server shows after `sources.<name>.`.
+ */
 export interface SourceOptionsIssue {
-  key: string;
+  path: string;
   message: string;
+}
+
+/** A source's own keys read: the value `create` takes, or each key at fault, at least one. */
+export type SourceOptionsParse<T> = { value: T; issues: readonly [] } | { value: null; issues: readonly SourceOptionsIssue[] };
+
+/** A source kind's settings, declared once: the parse that load, check and save use, and the fields the Settings editor draws. */
+export interface SourceSettingsSchema<T> {
+  /** Reads the keys settings.json holds beside the source's common keys. */
+  parse(options: Record<string, unknown>): SourceOptionsParse<T>;
+  fields: readonly Field[];
 }
 
 /** What the server gives a plugin to build a source. */
@@ -38,10 +51,10 @@ export interface SourcePluginContext {
 }
 
 /**
- * A source plugin (PRD R1): a built-in one, or the default export of a module that `plugins` names. The server builds each source whose kind
- * is the plugin's with `create`, and checks its keys with `optionsError`.
+ * A source plugin (PRD R1): a built-in one, or the default export of a module that `plugins` names. The server reads a source's own keys with
+ * `settings.parse` and builds a source whose keys are valid with `create`.
  */
-export interface SourcePlugin {
+export interface SourcePlugin<T = unknown> {
   /** Lowercase letters, digits and hyphens, such as `github`. */
   kind: string;
   /** The name the page shows, such as `GitHub`. */
@@ -49,10 +62,9 @@ export interface SourcePlugin {
   icon?: SourceIcon;
   /** What ticket keys of the source named after the kind start with in place of its name, such as `gh` in `gh 18941`. */
   keyLabel?: string;
-  fields?: readonly Field[];
-  /** Null when the source's own keys are valid; a message alone names no key. */
-  optionsError(options: Record<string, unknown>, name: string): SourceOptionsIssue | string | null;
+  settings: SourceSettingsSchema<T>;
   /** The default repository, repository labels and claims these keys give, also when they are invalid; a kind without it gives none. */
   describe?(options: Record<string, unknown>): SourceIdentity;
-  create(name: string, settings: SourceSettings, context: SourcePluginContext): { source: Source } | { error: string };
+  /** The source `name`, from the value `settings.parse` gave. */
+  create(name: string, value: T, ports: SourcePluginContext): Source;
 }

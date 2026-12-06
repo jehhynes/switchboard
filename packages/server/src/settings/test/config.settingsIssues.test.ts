@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Issue, SourcePlugin } from '@switchboard/core';
-import { checkErrors, loadConfig, sourceOptionsError } from '../config.js';
+import { checkErrors, loadConfig, sourceIssues } from '../config.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { tempHome } from '../../test/helpers.js';
@@ -24,17 +24,25 @@ const CASES = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'set
   disabled: Array<Issue & { name: string }>;
 }>;
 
-/** A plugin source kind whose check gives a message alone for a missing board and names the key of a limit that is not a number. */
+/** A plugin source kind that needs a board and a limit that is a number. */
 const FORUM: SourcePlugin = {
   kind: 'forum',
   label: 'Forum',
-  fields: [
-    { key: 'board', label: 'Board', type: 'text' },
-    { key: 'limit', label: 'Limit', type: 'integer' },
-  ],
-  optionsError: (options, name) =>
-    typeof options['board'] !== 'string' ? `sources.${name}.board must be set.` : options['limit'] !== undefined && typeof options['limit'] !== 'number' ? { key: 'limit', message: `sources.${name}.limit must be a number.` } : null,
-  create: () => ({ error: 'not built in this test' }),
+  settings: {
+    fields: [
+      { key: 'board', label: 'Board', type: 'text' },
+      { key: 'limit', label: 'Limit', type: 'integer' },
+    ],
+    parse: (options) =>
+      typeof options['board'] !== 'string'
+        ? { value: null, issues: [{ path: 'board', message: 'board must be set.' }] }
+        : options['limit'] !== undefined && typeof options['limit'] !== 'number'
+          ? { value: null, issues: [{ path: 'limit', message: 'limit must be a number.' }] }
+          : { value: options, issues: [] },
+  },
+  create: () => {
+    throw new Error('not built in this test');
+  },
 };
 
 const PLUGINS = {
@@ -62,11 +70,7 @@ describe('settings.json issues with their paths and scopes', () => {
     writeFileSync(join(dir, 'settings.json'), entry.text ?? JSON.stringify(entry.value, null, 2));
 
     const loaded = loadConfig(dir, BUILT_IN_PROVIDERS, undefined, recorded, plugins);
-    const disabled = Object.entries(loaded.settings.sources).flatMap(([name, source]) => {
-      const issue = name === 'adhoc' ? null : sourceOptionsError(name, source.kind, source.options, plugins);
-
-      return issue === null ? [] : [{ name, ...issue }];
-    });
+    const disabled = Object.entries(loaded.settings.sources).flatMap(([name, source]) => (name === 'adhoc' ? [] : sourceIssues(name, source.kind, source.options, plugins).map((issue) => ({ name, ...issue }))));
 
     expect({ settings: loaded.settings, settingsError: loaded.settingsError, settingsWarnings: loaded.settingsWarnings, playbooks: [...loaded.playbooks.values()], playbookErrors: loaded.playbookErrors }).toEqual(entry.load);
     expect(disabled).toEqual(entry.disabled);

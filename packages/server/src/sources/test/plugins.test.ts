@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PluginRegistry, sourcePlugin } from '../plugins.js';
 import { tempHome } from '../../test/helpers.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 let temp: ReturnType<typeof tempHome>;
 
@@ -26,7 +27,7 @@ function writePlugin(name: string, body: string): string {
 }
 
 const plugin = (kind: string, extra = '') =>
-  `export default { kind: '${kind}', label: 'Forum', ${extra} optionsError: () => null, create: (name) => ({ source: { name, poll: async () => ({ tickets: [] }), context: async () => ({ context: '' }), keyOfBranch: () => null } }) };`;
+  `export default { kind: '${kind}', label: 'Forum', ${extra} settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, create: (name) => ({ name, poll: async () => ({ tickets: [] }), context: async () => ({ context: '' }), keyOfBranch: () => null }) };`;
 
 describe('PluginRegistry', () => {
   it('has the built-in plugins with no plugins setting', async () => {
@@ -48,12 +49,31 @@ describe('PluginRegistry', () => {
 
     expect(set.errors).toEqual([]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'forum', 'desk']);
-    expect(set.get('forum')!.create('support', { kind: 'forum', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, { bash: 'bash', findLinks: () => [] })).toMatchObject({ source: { name: 'support' } });
+    expect(registry.makeSource('support', { kind: 'forum', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
+  });
+
+  it("gives why a source cannot be built: its keys' issues, a parse answer with no value, or a create that throws", async () => {
+    const answers: Record<string, unknown> = {
+      issues: { value: null, issues: [{ path: 'board', message: 'board must be set.' }, { path: 'limit', message: 'limit must be a number.' }] },
+      novalue: { issues: [] },
+      throws: { value: {}, issues: [] },
+    };
+    const registry = new PluginRegistry(temp.home, async (url) => {
+      const kind = url.slice(url.lastIndexOf('/') + 1, -'.mjs'.length);
+
+      return { default: { kind, label: kind, settings: { fields: [], parse: () => answers[kind] }, create: () => { throw new Error('no connection'); } } };
+    }, BUILT_IN_PLUGINS);
+    await registry.use(['D:/plugins/issues.mjs', 'D:/plugins/novalue.mjs', 'D:/plugins/throws.mjs'].map((path) => (process.platform === 'win32' ? path : path.slice(2))));
+    const make = (kind: string) => registry.makeSource('help', { kind, pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS);
+
+    expect(make('issues')).toEqual({ error: 'sources.help.board must be set. sources.help.limit must be a number.' });
+    expect(make('novalue')).toEqual({ error: "sources.help: the novalue plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a message starting with it." });
+    expect(make('throws')).toEqual({ error: "sources.help: the throws plugin's create failed: no connection" });
   });
 
   it('reports a missing module, a bad export and a kind already taken, and leaves those kinds out', async () => {
     const missing = join(temp.home, 'plugins', 'missing.mjs');
-    const bad = writePlugin('bad', 'export default { kind: "Bad Kind", label: "x", optionsError() {}, create() {} };');
+    const bad = writePlugin('bad', 'export default { kind: "Bad Kind", label: "x", settings: { fields: [], parse() {} }, create() {} };');
     const github = writePlugin('github', plugin('github'));
     const first = writePlugin('forum', plugin('forum'));
     const second = writePlugin('forum2', plugin('forum'));
@@ -90,7 +110,7 @@ describe('PluginRegistry', () => {
     const imported: string[] = [];
     const registry = new PluginRegistry(temp.home, async (url) => {
       imported.push(url);
-      return { default: { kind: 'forum', label: 'Forum', optionsError: () => null, create: () => ({ error: 'x' }) } };
+      return { default: { kind: 'forum', label: 'Forum', settings: { fields: [], parse: () => ({ value: null, issues: [] }) }, create: () => null } };
     }, BUILT_IN_PLUGINS);
 
     // An absolute path on this platform, and its file URL.
@@ -107,6 +127,8 @@ describe('PluginRegistry', () => {
   });
 });
 
+const SETTINGS = { fields: [], parse: () => ({ value: null, issues: [] }) };
+
 /** Why `value` is not a source plugin, or null. */
 function pluginError(value: unknown): string | null {
   const parsed = sourcePlugin.parse(value);
@@ -116,7 +138,7 @@ function pluginError(value: unknown): string | null {
 
 describe('sourcePlugin', () => {
   it('accepts filled path icons and rejects malformed icon metadata', () => {
-    const check = (icon: unknown) => pluginError({ kind: 'forum', label: 'Forum', icon, optionsError: () => null, create: () => null });
+    const check = (icon: unknown) => pluginError({ kind: 'forum', label: 'Forum', icon, settings: SETTINGS, create: () => null });
     const icon = { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' };
 
     expect(check(icon)).toBeNull();
@@ -127,7 +149,7 @@ describe('sourcePlugin', () => {
   });
 
   it('accepts an outline icon with theme colors and a key label, and rejects a key label with spaces', () => {
-    const plugin = { kind: 'forum', label: 'Forum', optionsError: () => null, create: () => null };
+    const plugin = { kind: 'forum', label: 'Forum', settings: SETTINGS, create: () => null };
     const icon = { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z', color: { dark: '#ffffff', light: '#000' }, outline: true, keyColor: { dark: '#0a0', light: '#070' } };
 
     expect(pluginError({ ...plugin, icon, keyLabel: 'fo' })).toBeNull();
@@ -138,19 +160,20 @@ describe('sourcePlugin', () => {
 
   it('names what a default export lacks', () => {
     expect(pluginError(undefined)).toBe('its default export is not a source plugin.');
-    expect(pluginError({ kind: 'forum', label: '', optionsError: () => null, create: () => null })).toBe('it needs a label, optionsError and create.');
-    expect(pluginError({ kind: 'forum', label: 'Forum', optionsError: () => null })).toBe('it needs a label, optionsError and create.');
-    expect(pluginError({ kind: 'forum', label: 'Forum', optionsError: () => null, create: () => null })).toBeNull();
-    expect(pluginError({ kind: 'forum', label: 'Forum', optionsError: () => null, describe: {}, create: () => null })).toBe('its describe must be a function.');
-    const withFields = (fields: unknown) => pluginError({ kind: 'forum', label: 'Forum', fields, optionsError: () => null, create: () => null });
+    for (const lacking of [{ label: '' }, { create: undefined }, { settings: undefined }, { settings: { fields: [] } }, { settings: { fields: [], parse: {} } }]) {
+      expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, create: () => null, ...lacking })).toBe('it needs a label, settings with a parse, and create.');
+    }
+    expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, create: () => null })).toBeNull();
+    expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, describe: {}, create: () => null })).toBe('its describe must be a function.');
+    const withFields = (fields: unknown) => pluginError({ kind: 'forum', label: 'Forum', settings: { ...SETTINGS, fields }, create: () => null });
     expect(withFields([{ key: 'userId', label: 'User ID', type: 'text', help: 'h', hint: '1', advanced: true }])).toBeNull();
     // The declaration GitHub and Zoho use: a default of the field's type, a hint, and a map only settings.json sets.
     expect(withFields([{ key: 'host', label: 'Host', type: 'text', default: 'example.com', hint: 'e.g. example.com' }, { key: 'pages', label: 'Pages', type: 'integer', default: 5 }, { key: 'closed', label: 'Closed', type: 'boolean', default: false }, { key: 'teams', label: 'Teams', type: 'list', default: ['Ada'] }, { key: 'labels', label: 'Labels', type: 'map' }])).toBeNull();
     // A provider's kinds too: a path, and a select with its options.
     expect(withFields([{ key: 'bin', label: 'Program', type: 'path', default: 'forum' }, { key: 'mode', label: 'Mode', type: 'select', default: 'quiet', options: ['quiet', 'loud'] }])).toBeNull();
     const mistyped = [{ type: 'path', default: false }, { type: 'select', default: 'quiet' }, { type: 'select', options: ['quiet', 2] }, { type: 'select', default: 1, options: ['quiet'] }, { type: 'text', default: 5 }, { type: 'integer', default: '5' }, { type: 'integer', default: 1.5 }, { type: 'boolean', default: 'true' }, { type: 'list', default: [1] }, { type: 'map', default: {} }, { type: 'text', hint: 3 }];
-    for (const fields of [{}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null], ...mistyped.map((field) => [{ key: 'a', label: 'A', ...field }])]) {
-      expect(withFields(fields)).toMatch(/^its fields must each have a key/);
+    for (const fields of [undefined, {}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null], ...mistyped.map((field) => [{ key: 'a', label: 'A', ...field }])]) {
+      expect(withFields(fields)).toMatch(/^its settings.fields must list fields, each with a key/);
     }
   });
 });
