@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { sessionFolderKey, isSessionFolder } from '@switchboard/core';
 import { SKIPPED } from '../files/filePicker.js';
+import { folderRefusal } from '../sessions/sessionStarts.js';
 
 /**
  * A folder as the server records it: its real path, which resolves links and, on Windows, the case of each name, so every spelling of one folder
@@ -77,7 +78,11 @@ export function allowedFolder(path: string, roots: readonly string[] | null): { 
   const folder = typed !== '' && isAbsolute(typed) ? canonicalFolder(typed) : null;
 
   if (folder === null) {
-    return { error: `${typed === '' ? 'The folder' : typed} is not a folder a session can run in.` };
+    // On this computer's page a missing folder or a file is refused in the words a start and a resume use (`folderRefusal`); a paired device
+    // gets one text for both, so it cannot tell what exists outside its roots.
+    const refused = roots === null && typed !== '' && isAbsolute(typed) ? folderRefusal(typed) : null;
+
+    return { error: refused ?? `${typed === '' ? 'The folder' : typed} is not a folder a session can run in.` };
   }
 
   if (roots !== null && !roots.some((root) => {

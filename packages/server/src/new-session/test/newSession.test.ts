@@ -125,7 +125,15 @@ describe("the New session form's routes (PRD R122)", () => {
       expect(await answer(NEW_SESSION.path, { opId: 's6', folder, provider: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, provider, model?, prompt?, run?}.', code: 'invalid-input' } });
     }
     expect(await answer(NEW_SESSION.path, { opId: 's6', folder, provider: 'gpt' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
-    expect(await answer(NEW_SESSION.path, { opId: 's8', folder: join(dir, 'gone'), provider: 'claude' })).toEqual({ status: 400, body: { error: `${join(dir, 'gone')} is not a folder a session can run in.` } });
+    // A folder deleted after the form listed it, and a file, are each refused in the words a start and a resume use.
+    const gone = join(dir, 'gone');
+    const file = join(dir, 'notes.txt');
+
+    mkdirSync(gone);
+    rmSync(gone, { recursive: true });
+    writeFileSync(file, 'notes');
+    expect(await answer(NEW_SESSION.path, { opId: 's8', folder: gone, provider: 'claude' })).toEqual({ status: 400, body: { error: `The folder ${gone} does not exist.` } });
+    expect(await answer(NEW_SESSION.path, { opId: 's8', folder: file, provider: 'claude' })).toEqual({ status: 400, body: { error: `${file} is not a folder.` } });
     expect((await answer(NEW_SESSION.path, { opId: 's9', folder: 'work', provider: 'claude' })).status).toBe(400);
     expect(await answer(NEW_SESSION.path, { opId: 's10', folder, provider: 'claude', prompt: 'refuse' })).toEqual({ status: 409, body: { error: 'Code Mode sessions need hooks.' } });
     expect(created).toHaveLength(6);
@@ -154,6 +162,10 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(await answer(NEW_SESSION.path, { opId: 'r2', folder: outside, provider: 'claude', remote: false }, remote)).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not in a recent folder, a repo root or a worktree') } });
     expect((await answer(NEW_SESSION.path, { opId: 'r3', folder: join(root, 'away'), provider: 'claude' }, remote)).status).toBe(400);
     expect((await answer(NEW_SESSION.path, { opId: 'r4', folder: join(root, 'src'), provider: 'claude' }, remote)).status).toBe(200);
+    // A paired device gets one text for a missing folder and a file, so it cannot learn which exists.
+    for (const [opId, path] of [['r5', join(dir, 'missing')], ['r6', join(root, 'README.md')]] as const) {
+      expect(await answer(NEW_SESSION.path, { opId, folder: path, provider: 'claude' }, remote)).toEqual({ status: 400, body: { error: `${path} is not a folder a session can run in.` } });
+    }
     expect(created).toHaveLength(2);
 
     // The starting places: folders that exist, and the home folder and drives on this computer's page only.
