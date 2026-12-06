@@ -1329,7 +1329,57 @@
             "1 session, 5m"
           ],
           "prompt": null,
-          "entries": []
+          "entries": [
+            {
+              "key": "12:2",
+              "at": 1791378720000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
+              "lines": [
+                "Task session starting in D:/git/app"
+              ],
+              "detail": null,
+              "shortId": "rrr00000",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "12:t",
+              "at": 1791378720000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
         }
       ]
     },

@@ -834,6 +834,25 @@
           "prompt": null,
           "entries": [
             {
+              "key": "2:1",
+              "at": 1791378000000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
+              "lines": [
+                "Task session starting in D:/git/app"
+              ],
+              "detail": null,
+              "shortId": "native",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            },
+            {
               "key": "6:1",
               "at": 1791378300000,
               "category": "you",
@@ -846,6 +865,36 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "body": null,
+              "stage": false
+            }
+          ]
+        },
+        {
+          "key": "ticket",
+          "workItemId": null,
+          "title": "Ticket",
+          "status": "",
+          "tone": null,
+          "facts": [
+            "Assignment, pool, snoozes and worktree"
+          ],
+          "prompt": null,
+          "entries": [
+            {
+              "key": "2:t",
+              "at": 1791378000000,
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Switchboard first saw the ticket, assigned to you",
+              "lines": [],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": null,
               "refused": null,
               "stateChange": false,
               "stateId": null,

@@ -387,7 +387,7 @@ class Builder {
         return says('outcome') || change.outcome?.[1] == null ? [] : [`Outcome: ${change.outcome[1]}${detail ? `, ${oneLine(outcomeText(detail))}` : ''}`];
       }
       case 'released':
-        return says('released') || !change.released ? [] : ['Background process released'];
+        return says('released') ? [] : [change.released ? 'Background process released' : 'Background process held again'];
       case 'triage-attached':
         return says('workItemId') ? [] : ['Pool triage attached to the work item'];
       case 'triage-chose':

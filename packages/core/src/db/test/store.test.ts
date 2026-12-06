@@ -236,8 +236,8 @@ describe('Store', () => {
 
     const db = new DatabaseSync(path, { readOnly: true });
     expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'pastes'").get()).toBeUndefined();
-    // The reconstructed link (15) goes with the last migration, which drops every reconstructed fact.
-    expect(db.prepare('SELECT id FROM events WHERE id >= 10 ORDER BY id').all().map((row) => row['id'])).toEqual([11, 14, 16]);
+    // The last migration deletes the reconstructed link (15) and the poll (14), whose rows left no change to show.
+    expect(db.prepare('SELECT id FROM events WHERE id >= 10 ORDER BY id').all().map((row) => row['id'])).toEqual([11, 16]);
     expect(db.prepare('SELECT eventId, change FROM eventChanges').all().map((row) => [row['eventId'], row['change']])).toEqual([[11, '{"type":"link-added","label":"PR"}']]);
     expect(db.prepare('SELECT draft FROM approvals WHERE workItemId = 1').get()?.['draft']).toBe('approval.md');
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);

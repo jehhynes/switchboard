@@ -94,7 +94,7 @@ describe('createServerApp', () => {
     expect((app.services.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
 
-  it('shows legacy endings from pre-fact History after the last migration converts them, drops registrations, and offers to open none of the sessions (PRD R81, R93, R107)', async () => {
+  it('shows legacy endings from pre-fact History after the last migration converts them, registrations by their changes alone, and offers to open none of the sessions (PRD R81, R93, R107)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const path = join(temp.home, '.switchboard', 'switchboard.db');
     const first = await reopened();
@@ -148,9 +148,9 @@ describe('createServerApp', () => {
       const { sections } = (reply.body as { view: HistoryView }).view;
       const section = sections.find((section) => section.workItemId === workItemId)!;
       const entries = section.entries;
-      // History has no words for a registration, so the migration drops it with its rows.
+      // No fact words a registration now, so its entry is headed by its first change.
       expect(entries.find((entry) => entry.shortId === `${id}-sh`)).toEqual(cause === null
-        ? undefined
+        ? expect.objectContaining({ category: 'session', text: 'Work item created: Running', lines: ['Task session starting in D:/scratch'] })
         : expect.objectContaining({ category: 'session', text: `session ${id}-sh: running → ended`, lines: [`Outcome: stopped, ${cause}`, 'Background process released'] }));
       expect(sections.flatMap((section) => section.entries.flatMap((entry) => entry.links)).filter((link) => link.label.startsWith('Open in'))).toEqual([]);
     }

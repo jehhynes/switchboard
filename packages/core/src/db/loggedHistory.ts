@@ -28,13 +28,14 @@ interface LoggedEvent {
   fact: string | null;
 }
 
-/** Commands earlier servers logged, and events only they wrote, which no current fact words. */
+/** Commands earlier servers logged, and events only they wrote, which no current fact words: History shows only their changes. */
 const UNWORDED = new Set(['register', 'retriage', 'answer', 'open-question', 'background', 'reconstructed', 'session-resumed', 'resume-failed', 'move-cancelled', 'reply-failed']);
 
 /** Fact types, by the type of the event that records them, whose fact holds nothing beyond its type. */
 const PLAIN_FACTS: Record<string, HistoryFact['type']> = {
   adhoc: 'adhoc-created',
   'run-schedule': 'schedule-run',
+  'item-session': 'item-session-asked',
   approve: 'approved',
   retry: 'retried',
   'mark-done': 'marked-done',
@@ -358,8 +359,9 @@ export interface LoggedHistoryCounts {
 /**
  * Converts the activity log earlier servers wrote, in its migration's transaction: gives each event without a fact the one its type and
  * detail record now, or `changed` when they record none, and records each logged row as the changes History words the same way. An event
- * no current fact words is deleted with its rows, as is a row no current change holds. Events go in History's order, oldest first, so a
- * marker's change of its question alone keeps the state the session had.
+ * of a type no current fact words gets `changed` too, keeping its changes; a field no current change holds is dropped, and an event
+ * with neither a fact that words it nor a change left is deleted. Events go in History's order, oldest first, so a marker's change of its question
+ * alone keeps the state the session had.
  */
 export function convertLoggedHistory(db: DatabaseSync): LoggedHistoryCounts {
   const counts: LoggedHistoryCounts = { facts: 0, rows: 0, changes: 0, droppedEvents: 0, droppedRows: 0 };
@@ -381,7 +383,6 @@ export function convertLoggedHistory(db: DatabaseSync): LoggedHistoryCounts {
   const setFact = db.prepare('UPDATE events SET fact = ? WHERE id = ?');
   const insert = db.prepare('INSERT INTO eventChanges (eventId, write, ticketId, workItemId, triageId, change) VALUES (?, ?, ?, ?, ?, ?)');
   const drop = db.prepare('DELETE FROM events WHERE id = ?');
-  const dropChanges = db.prepare('DELETE FROM eventChanges WHERE eventId = ?');
   // Each session's state as History last saw it.
   const states = new Map<string, string>();
 
@@ -392,21 +393,22 @@ export function convertLoggedHistory(db: DatabaseSync): LoggedHistoryCounts {
     const unworded = UNWORDED.has(event.type) || (event.fact === null && event.type === 'stop-succeeded' && event.detail['reason'] === 'open');
     const fact = event.fact !== null || unworded ? null : loggedFact(event, logged, states, workItems, tickets.get(row.ticketId ?? -1)?.repoRoot ?? '');
     const released = Array.isArray(event.detail['claimReleased']) ? (event.detail['claimReleased'] as unknown[]) : [];
-    const kept = (unworded ? [] : logged)
+    const kept = logged
       .map((one) => ({ row: one, changes: rowChanges(one, builtInSource(tickets.get(one.ticketId)?.source ?? '')?.scheduledRuns === true, released.includes(one.ticketId)) }))
       .filter((one) => one.changes !== null);
 
     counts.droppedRows += logged.length - kept.length;
 
-    // An event whose every row is dropped and whose fact words nothing has nothing left to show.
-    if (unworded || (event.fact === null && fact === null && logged.length > 0 && kept.length === 0 && !recorded.has(event.id))) {
-      // Foreign keys are off during migrations, so the event's recorded changes go first.
-      dropChanges.run(event.id);
+    // An event shown only by its changes has nothing to show once no row is left with one.
+    const bare = unworded || (event.fact === null && fact === null && logged.length > 0);
+
+    if (bare && !kept.some((one) => one.changes!.length > 0) && !recorded.has(event.id)) {
       drop.run(event.id);
       counts.droppedEvents++;
+      counts.droppedRows += kept.length;
     } else {
-      if (event.fact === null) {
-        setFact.run(JSON.stringify(fact ?? { type: 'changed' }), event.id);
+      if (event.fact === null || unworded) {
+        setFact.run(JSON.stringify(unworded ? { type: 'changed' } : (fact ?? { type: 'changed' })), event.id);
         counts.facts++;
       }
 

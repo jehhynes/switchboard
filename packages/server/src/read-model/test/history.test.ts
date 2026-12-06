@@ -424,7 +424,8 @@ describe('History model', () => {
     expect(opens(null)).toEqual([]);
   });
 
-  // The last migration words each event an earlier server logged by a fact and changes, and drops each one it cannot word (null).
+  // The last migration words each event an earlier server logged by a fact and changes; an event of a type no fact words keeps only its
+  // changes, and one with none goes (null).
   it('words every event and report an earlier server logged, and every logged field, after the last migration converts them', () => {
     const base = approvedRun().history();
     let id = 100;
@@ -450,22 +451,27 @@ describe('History model', () => {
       [event('session-start-failed', 'server', { message: 'Untrusted folder' }, [change('session', 'update', { state: ['starting', 'ended'], outcome: [null, 'failed'] }, { sessionId: 's1' }), change('workItem', 'update', { status: ['running', 'failed'], error: [null, 'Untrusted folder'] })]), { text: 'The session failed to start', detail: 'Untrusted folder', lines: ['Status: Running → Failed', 'Error: Untrusted folder'], tone: 'error' }],
       [event('stop-succeeded', 'server', { reason: 'release' }, [change('session', 'update', { state: ['idle', 'ended'], released: [false, true] }, { sessionId: 's1' })]), { text: 'Switchboard ended session abc12345 after its turn', lines: [] }],
       [event('stop-succeeded', 'server', { reason: 'operator' }, [change('session', 'update', { outcome: [null, 'stopped'], outcomeDetail: [null, 'Stopped by you.'] }, { sessionId: 's1' })]), { text: 'Session abc12345 stopped', lines: ['Outcome: stopped, Stopped by you.'] }],
-      [event('stop-succeeded', 'server', { reason: 'open' }, [change('session', 'update', { state: ['waiting', 'ended'], outcome: [null, 'opened'] }, { sessionId: 's1' })]), null],
+      [event('stop-succeeded', 'server', { reason: 'open' }, [change('session', 'update', { state: ['waiting', 'ended'], outcome: [null, 'opened'] }, { sessionId: 's1' })]), { text: 'session abc12345: waiting → ended', lines: ['Outcome: opened'], category: 'session' }],
       [event('stop-failed', 'server', { reason: 'open', message: 'exit 1' }, [change('workItem', 'update', { error: [null, 'Stop failed: exit 1'] })]), { text: 'Stopping the session failed', detail: 'exit 1', lines: [], tone: 'error' }],
-      [event('reply-failed', 'server', { message: 'no such session' }, [change('workItem', 'update', { error: [null, 'Answer failed: no such session'] })]), null],
+      [event('reply-failed', 'server', { message: 'no such session' }, [change('workItem', 'update', { error: [null, 'Answer failed: no such session'] })]), { text: 'Error: Answer failed: no such session', lines: [], category: 'session' }],
       [event('answer', 'operator', { answer: 'Birch\n bark' }, [], null), null],
       [event('open-question', 'operator', null, [], null), null],
       [event('background', 'operator', null, [], null), null],
       [
         event('session-resumed', 'server', { shortId: 'abc12345' }, [change('session', 'update', { released: [true, false], shortId: ['abc12345', 'abc12345'] }, { sessionId: 's1' })]),
-        null,
+        { text: 'Background process held again', lines: [], category: 'session' },
       ],
       [
         event('resume-failed', 'server', { message: 'Claude started a copy as 4df6b678.' }, [
           change('session', 'update', { state: ['running', 'ended'], outcome: [null, 'failed'], released: [true, true] }, { sessionId: 's1' }),
           change('workItem', 'update', { status: ['running', 'blocked'], error: [null, 'Continue in Background failed: Claude started a copy as 4df6b678.'] }),
         ]),
-        null,
+        {
+          text: 'session abc12345: running → ended',
+          lines: ['Outcome: failed', 'Background process released', 'Status: Running → Blocked', 'Error: Continue in Background failed: Claude started a copy as 4df6b678.'],
+          category: 'session',
+          tone: 'warning',
+        },
       ],
       [
         event('held-resumed', 'server', { launchId: 'launch-2' }, [change('session', 'update', { state: ['ended', 'idle'], released: [true, false], endedAt: [5, null] }, { sessionId: 's1' })]),
@@ -687,7 +693,7 @@ describe('History model', () => {
       ),
     ).toMatchObject({
       text: 'Setup session starting in D:/git/widgets',
-      lines: ['session abc12345: running → waiting, Why?', 'session abc12345: waiting → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'Reports offered: done → done, link'],
+      lines: ['session abc12345: running → waiting, Why?', 'session abc12345: waiting → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'Background process held again', 'Reports offered: done → done, link'],
     });
 
     // A headline that says every field leaves out every line but a session's start; one that says a field leaves out that field's line.
