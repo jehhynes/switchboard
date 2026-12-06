@@ -696,7 +696,7 @@ describe('PageStack caching and refusals', gitTimeout, () => {
 
     const reading = stack.stack('p');
 
-    move({ scopeGen: 2 });
+    move({ scopeGen: 2, workItemId: 8 });
     expect(await reading).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
 });

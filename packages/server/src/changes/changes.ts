@@ -943,11 +943,14 @@ async function topOf(folder: string, git: Git): Promise<{ root: string } | { err
   return (process.platform === 'win32' ? realRoot.toLowerCase() === realFolder.toLowerCase() : realRoot === realFolder) ? { root } : { error: `${folder} is not the top of its git repository, ${root}.` };
 }
 
-/** Whether the page still shows the conversation it asked for, after the reads. */
+/**
+ * Whether the page still shows the work item and folder it asked about, after the reads. A new scope generation alone, as a work item's first
+ * session raises, changes nothing a read answers.
+ */
 export function same(deps: PageChangesDeps, key: string, scope: PageScope): boolean {
   const now = deps.scope(key);
 
-  return now !== null && now.scopeGen === scope.scopeGen && now.cwd === scope.cwd && now.workItemId === scope.workItemId;
+  return now !== null && now.cwd === scope.cwd && now.workItemId === scope.workItemId;
 }
 
 /** How many pages' reads of their changes are kept (`PageChanges`). */
@@ -1329,7 +1332,8 @@ export class PageChanges {
 
     const read = await readChanges(scope.cwd!, this.deps.git, false, range);
 
-    if (!same(this.deps, pageKey, scope)) {
+    // A command, unlike a read, is refused for a scope generation that ended while git read.
+    if (!same(this.deps, pageKey, scope) || this.deps.scope(pageKey)?.scopeGen !== scopeGen) {
       return scopeChanged();
     }
 

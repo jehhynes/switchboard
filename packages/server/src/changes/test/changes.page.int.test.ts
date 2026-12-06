@@ -63,12 +63,16 @@ describe('PageChanges', gitTimeout, () => {
     expect((await changes(true, scope(null))).status).toBe(409);
   });
 
-  it('refuses the answer when the page moved to another conversation while git read', async () => {
+  it('refuses the answer when the page moved to another work item while git read, and answers one a new session of the same work item and folder raised the generation of', async () => {
     const repo = busyRepo();
     let gen = 1;
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root, gen++) });
+    const moving = new PageChanges({ isPage: () => true, scope: () => ({ ...scope(repo.root, gen), workItemId: 6 + gen++ }) });
 
-    expect(await changes.changes('p1')).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await moving.changes('p1')).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+
+    const startingSession = new PageChanges({ isPage: () => true, scope: () => scope(repo.root, gen++) });
+
+    expect(await startingSession.changes('p1')).toMatchObject({ status: 200, body: { shown: 8 } });
   });
 });
 
@@ -237,6 +241,25 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
 
 describe('viewed ticks', gitTimeout, () => {
   const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
+
+  it('refuses a tick whose scope generation ended while git read, as when the page pinned another session of the work item, and keeps nothing', async () => {
+    const repo = busyRepo();
+    const ticks = new Map<string, string>();
+    const told: unknown[] = [];
+    let gen = 1;
+    const changes = new PageChanges({
+      isPage: () => true,
+      scope: () => scope(repo.root, gen),
+      viewed: { list: () => new Map(ticks), set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) },
+      viewedChanged: (id, from, payload) => told.push([id, from, payload]),
+      git: (args, cwd, options) => ((gen = 2), nodeGit(args, cwd, options)),
+    });
+    const hash = repo.git('hash-object', '--no-filters', 'edited.md').trim();
+
+    expect(await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash, viewed: true })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(ticks.size).toBe(0);
+    expect(told).toEqual([]);
+  });
 
   it("gives each row its content's blob ID, or deleted, and marks a row viewed only at the hash it was ticked at", { timeout: 30_000 }, async () => {
     const repo = busyRepo();

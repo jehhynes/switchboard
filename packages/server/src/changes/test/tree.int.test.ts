@@ -74,7 +74,7 @@ describe('PageTree.tree', gitTimeout, () => {
 
   it('refuses another page and a conversation that changed meanwhile', async () => {
     const made = repo();
-    const { tree, move } = page(made.root, { git: async (args, cwd) => (move({ scopeGen: 2 }), nodeGit(args, cwd)) });
+    const { tree, move } = page(made.root, { git: async (args, cwd) => (move({ scopeGen: 2, workItemId: 8 }), nodeGit(args, cwd)) });
 
     expect((await tree.tree('other')).status).toBe(403);
     expect(await tree.tree('p')).toMatchObject({ status: 409 });
@@ -82,7 +82,7 @@ describe('PageTree.tree', gitTimeout, () => {
 
   it('refuses a conversation that changed while the shown folders were read', async () => {
     const made = repo();
-    const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2 }), ['.wip']) });
+    const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2, workItemId: 8 }), ['.wip']) });
 
     expect(await tree.tree('p')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
@@ -153,7 +153,7 @@ describe('PageTree.tree, ignored entries', gitTimeout, () => {
   it("refuses a folder read for a conversation that changed meanwhile, instead of answering for the old worktree's folders", async () => {
     const made = ignoring();
     // dist is not shown, so the old scope's answer would be 404.
-    const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2 }), ['.wip']) });
+    const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2, workItemId: 8 }), ['.wip']) });
 
     expect(await tree.tree('p', 'dist')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
@@ -300,7 +300,7 @@ describe('PageTree.search', gitTimeout, () => {
 
   it('refuses a search for a conversation that changed while git read, and another page', async () => {
     const made = repo();
-    const { tree, move } = page(made.root, { spawnGit: (command, args, options) => (move({ scopeGen: 2 }), spawn(command, args, options)) });
+    const { tree, move } = page(made.root, { spawnGit: (command, args, options) => (move({ scopeGen: 2, workItemId: 8 }), spawn(command, args, options)) });
 
     expect(await search(tree, 'alpha')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect((await tree.search('other', new URLSearchParams({ q: 'a', gen: '1' }))).status).toBe(403);

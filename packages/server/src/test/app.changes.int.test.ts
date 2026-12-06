@@ -75,6 +75,31 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     expect(await tick({ pageKey: other, scopeGen: 0, opId: 't4', path: 'src/a.ts', hash, viewed: false })).toEqual(notShown);
   });
 
+  it("answers a new work item's changes read while its first session starts, as its first session changes nothing they show", async () => {
+    const repo = makeRepo({ 'a.txt': 'a\n' });
+    const app = await start();
+
+    app.services.flow.send({ type: 'adhoc', prompt: 'Fix alpha', repoRoot: repo.root, start: false });
+    await app.activity.settled();
+
+    const page = app.page!.opened();
+    const read = (path: string) => routeOf(app, path)({}, { key: page, remote: false });
+
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200, body: { scopeGen: 1 } });
+
+    const reading = [read(CHANGES.path), read(TREE.path), read(STACK.path)];
+
+    // The start makes the work item's first session, in the same folder, which raises the page's scope generation while git reads.
+    app.services.flow.send({ type: 'start', workItemId: 1 });
+    expect(app.services.snapshot().workItems[0]!.sessions).toHaveLength(1);
+
+    const [changes, tree, stack] = await Promise.all(reading);
+
+    expect(changes).toMatchObject({ status: 200, body: { rows: [] } });
+    expect(tree).toMatchObject({ status: 200, body: { paths: ['a.txt'] } });
+    expect(stack).toMatchObject({ status: 200 });
+  });
+
   it("shows the selected work item's linked pull request stack from the registered code host", async () => {
     const repo = makeRepo({ 'a.txt': 'a\n' });
     repo.git('branch', 'foundation');

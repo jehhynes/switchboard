@@ -506,7 +506,7 @@ export class PageStack {
     const answer = await this.#read(scope, refresh === '1');
     const now = this.deps.scope(key);
 
-    if (now === null || now.scopeGen !== scope.scopeGen || now.cwd !== scope.cwd || now.workItemId !== scope.workItemId) {
+    if (now === null || now.cwd !== scope.cwd || now.workItemId !== scope.workItemId) {
       return scopeChanged();
     }
 
