@@ -197,7 +197,7 @@ describe('contract hook', () => {
   });
 
   it('prints nothing and exits 0 for another session, a subagent, bad input, or a server that is gone', async () => {
-    reply = { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } };
+    reply = { status: 404, body: { error: 'No contract is available for this session ID.' } };
     expect(await run(compact)).toEqual({ status: 0, stdout: '' });
 
     reply = { status: 200, body: { contract: 'C' } };

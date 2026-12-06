@@ -1111,7 +1111,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     restarted.tick(false);
     expect(items().find((item) => (item as { id: string }).id === never)).toMatchObject({ withdrawn: true });
     expect(items().find((item) => (item as { id: string }).id === later)).toMatchObject({ withdrawn: false });
-    expect(logs).toContain("session s1: removed a reply read from the screen, because Claude Code's transcript did not confirm it");
+    expect(logs).toContain("session s1: removed a reply read from the screen, because its transcript did not confirm it");
   });
 
   it('grows the newest screen copy a stopped server left in place, and lets a tagged transcript copy replace one by its opening', () => {

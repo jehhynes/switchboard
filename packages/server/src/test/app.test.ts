@@ -305,10 +305,10 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
     expect(await routeOf(app, '/report')({ kind: 'stage' })).toEqual({ status: 400, body: { error: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.', code: 'invalid-input' } });
-    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
+    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n' })).toEqual({ status: 404, body: { error: 'No contract is available for this session ID.' } });
     expect(await routeOf(app, '/contract')({ sessionId: 'n' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.', code: 'invalid-input' } });
     expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'startup' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.', code: 'invalid-input' } });
-    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
+    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No contract is available for this session ID.' } });
     expect(app.busy()).toBe(false);
     expect((app.services.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
 

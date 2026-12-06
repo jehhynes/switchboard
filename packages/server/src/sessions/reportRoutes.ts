@@ -48,7 +48,7 @@ export function reportRoutes({ reports, tools, activity, sessions, providers }: 
         }
       }
 
-      return contract === null ? { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } } : { status: 200, body: { contract } };
+      return contract === null ? { status: 404, body: { error: 'No contract is available for this session ID.' } } : { status: 200, body: { contract } };
     }),
     handleRoute(claimRoute(tools), async (report) => refusedOr(await activity.run(REPORTING, () => reports.claim(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.environment)))),
   ];
