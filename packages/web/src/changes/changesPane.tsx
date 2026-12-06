@@ -109,8 +109,6 @@ export function ChangesPane({ pane, changes, ports }: { pane: HTMLElement; chang
   const bar = (shown: Shown, treeButton: VNode | null) => {
     const handlers: ChangesBarHandlers = {
       back: changes.back,
-      goTo: changes.goTo,
-      more: changes.more,
       open: (path) => changes.openChanges(path),
       viewed: (path) => void changes.toggleViewed(path),
       hideViewed: changes.hideViewed,
@@ -120,6 +118,7 @@ export function ChangesPane({ pane, changes, ports }: { pane: HTMLElement; chang
       layout: changes.layout,
       whitespace: changes.whitespace,
       commitDate: changes.commitDate,
+      compareClose: changes.compareClose,
       compareFilter: changes.compareFilter,
       comparePick: (point) => changes.comparePick(point, pinnedIn(pane)),
     };
@@ -170,7 +169,6 @@ export function ChangesPane({ pane, changes, ports }: { pane: HTMLElement; chang
             fileDiff: (path, range) => changes.treeFile(path, range, pinned),
             fileChange: (path) => changes.treeFile(path, UNCOMMITTED, pinned),
             viewed: (path) => void changes.tickUncommitted(path),
-            menu: changes.treeMenu,
             compare: (point) => changes.compare(point, pinned),
           }}
         >
@@ -179,7 +177,6 @@ export function ChangesPane({ pane, changes, ports }: { pane: HTMLElement; chang
       )}
       viewKey={changes.viewKey}
       rowToggled={changes.rowToggled}
-      press={changes.press}
       drawn={(element, shown) => changes.drawn(element, shown, header)}
     >
       {note === null ? null : <p class="empty">{note}</p>}

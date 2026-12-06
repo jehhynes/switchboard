@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { patchLines } from '../../changes/changes.js';
 import { quoteText } from '../fileView.js';
 import { treePinned } from '../repositoryModel.js';
@@ -49,7 +50,7 @@ describe('the repository tree', () => {
     expect(fixture.rows().map(([label]) => label)).toEqual(['CHANGES', 'COMMITS', '202-ui', '201-exact-scan', 'drop HNSW rebuild job', '200-match-table', 'main']);
 
     // Text search is the Files tab's, with its own box.
-    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
     expect(fixture.tree().querySelector('[data-option="text"]')).toBeNull();
     await fixture.openFilesTab();
 
@@ -59,7 +60,7 @@ describe('the repository tree', () => {
     files.value = 'hnsw';
     files.dispatchEvent(new Event('input', { bubbles: true }));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
     fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click();
     fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
     vi.useRealTimers();
@@ -92,7 +93,7 @@ describe('the repository tree', () => {
     expect(button().getAttribute('aria-label')).toBe('Search options');
     expect(button().querySelector('.tree-options-count')).toBeNull();
 
-    button().click();
+    act(() => button().click());
     await fixture.flush();
     expect(button().getAttribute('aria-expanded')).toBe('true');
     expect(menu()!.getAttribute('role')).toBe('menu');
@@ -105,9 +106,9 @@ describe('the repository tree', () => {
     ]);
 
     // Choosing an option keeps the menu open, ticks it, and the button counts it without growing.
-    menu()!.querySelector<HTMLElement>('[data-option="word"]')!.click();
+    act(() => menu()!.querySelector<HTMLElement>('[data-option="word"]')!.click());
     await fixture.flush();
-    menu()!.querySelector<HTMLElement>('[data-option="regex"]')!.click();
+    act(() => menu()!.querySelector<HTMLElement>('[data-option="regex"]')!.click());
     await fixture.flush();
     expect(menu()).not.toBeNull();
     expect(checked()).toEqual([
@@ -121,28 +122,28 @@ describe('the repository tree', () => {
     expect(button().querySelector('.tree-options-count')?.textContent).toBe('2');
 
     // A press inside the menu keeps it; Escape closes it and gives the focus back to the button.
-    menu()!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => void menu()!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     await fixture.flush();
     expect(menu()).not.toBeNull();
     menu()!.querySelector<HTMLElement>('[data-option="word"]')!.focus();
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     await fixture.flush();
     expect(menu()).toBeNull();
     expect(document.activeElement).toBe(button());
 
     // A press outside closes it too, keeping the options chosen.
-    button().click();
+    act(() => button().click());
     await fixture.flush();
     expect(menu()).not.toBeNull();
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     await fixture.flush();
     expect(menu()).toBeNull();
     expect(button().getAttribute('aria-label')).toBe('Search options, 2 on');
 
     // Up and Down move along the open menu's rows, from its button too.
-    const key = (name: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+    const key = (name: string) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
 
-    button().click();
+    act(() => button().click());
     await fixture.flush();
     button().focus();
     key('ArrowDown');
@@ -160,7 +161,7 @@ describe('the repository tree', () => {
     await fixture.flush();
     document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
     await fixture.flush();
-    button().click();
+    act(() => button().click());
     await fixture.flush();
     menu()!.querySelector<HTMLElement>('[data-option="text"]')!.focus();
     key('Escape');
@@ -172,12 +173,17 @@ describe('the repository tree', () => {
     await fixture.flush();
     expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
 
-    // The menu left open when the tree closes does not come back with the tree.
+    // The menu open when a press on the tree's button closes the tree does not come back with the tree.
     document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
     await fixture.flush();
-    button().click();
+    act(() => button().click());
     await fixture.flush();
-    document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
+    act(() => {
+      const flyout = document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!;
+
+      flyout.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      flyout.click();
+    });
     await fixture.flush();
     document.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
     await fixture.flush();
@@ -284,7 +290,7 @@ describe('the repository tree', () => {
   it('fills the Files tree when a text search answers after the Changes tab shows', async () => {
     fixture.start();
     await fixture.openFilesTab();
-    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
     fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
     await fixture.flush();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -366,7 +372,7 @@ describe('the repository tree', () => {
     fixture.searchAnswers.push({ body: { scopeGen: 3, files: [{ path: 'src/match/pool.ts', matches: [{ line: 7, text: 'const pool = exact();' }] }], more: true } });
     fixture.start();
     await fixture.openFilesTab();
-    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
     fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
@@ -441,10 +447,10 @@ describe('the repository tree', () => {
     expect(fixture.root.querySelector('.diff-view .changes-bar')).not.toBeNull();
   });
 
-  it("leaves the Changes tab's search options open, and the focus where it was, when Escape is pressed while the Files tab shows", async () => {
+  it("closes the Changes tab's search options with their tab, and leaves the focus where it was when Escape is pressed while the Files tab shows", async () => {
     fixture.start();
     await fixture.openTab();
-    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
     await fixture.openFilesTab();
 
     const filesTab = fixture.root.querySelector<HTMLElement>('[data-side="files"], [data-tab="files"]')!;
@@ -454,7 +460,8 @@ describe('the repository tree', () => {
     await fixture.flush();
     expect(document.activeElement).toBe(filesTab);
     await fixture.openTab();
-    expect(fixture.root.querySelector('.diff-view:not(.files-view) .tree-options-menu')).not.toBeNull();
+    expect(fixture.root.querySelector('.diff-view:not(.files-view) .tree-options-menu')).toBeNull();
+    expect(fixture.tree().querySelector('[data-action="tree-options"]')!.getAttribute('aria-expanded')).toBe('false');
   });
 
   it("keeps the Changes tab's tree flyout open when the operator presses in the Files tab", async () => {

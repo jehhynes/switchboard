@@ -1,9 +1,9 @@
 // The tree both repository tabs draw (architecture.md § Web page, Changes and Files): its head, its search box and its options, and in the Files
 // tab the worktree's files as an explorer and the text search's results; the Changes tab gives its own sections (changesTree.tsx).
 import type { ComponentChildren, VNode } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
 import { FileIcon } from './fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
+import { Menu } from '../shell/menu.js';
 import { markScroll, menuPlace } from '../shell/menuPlace.js';
 import { baseName, dirName, matches, isOpen, folderEntries, ignoredSet, isIgnored } from './repositoryModel.js';
 import type { TreeMode, TreeOption, TreeState, IgnoredSet } from './repositoryModel.js';
@@ -13,8 +13,7 @@ export interface TreeHandlers {
   /** Opens or closes a row by its key; a commit's row names its commit. */
   toggle(key: string, sha?: string): void;
   pin(): void;
-  /** Opens or closes the search box's options menu, and turns one of its options on or off. */
-  options(): void;
+  /** Turns one of the search box's options on or off. */
   option(name: TreeOption): void;
   /** The search box's text changed. */
   search(query: string): void;
@@ -140,49 +139,28 @@ function SearchBox({ state, mode }: { state: TreeState; mode: TreeMode }): VNode
   const named = mode === 'files' ? 'Search files' : 'Search changed files and commits';
   const label = on === 0 ? 'Search options' : `Search options, ${on} on`;
   const handlers = TreeHandlersContext.use();
-  const menu = useRef<HTMLUListElement>(null);
-
-  // The tree clips its menu, so the menu fits in the tree as far as the viewport shows it, after each draw while it is open, and again on a
-  // resize or a scroll, which moves its button; the page's own placing of menus leaves it alone (`placeMenus`).
-  useLayoutEffect(() => {
-    if (menu.current !== null) {
-      placeTreeMenu(menu.current);
-    }
-  });
-  useLayoutEffect(() => {
-    if (!state.options) {
-      return;
-    }
-
-    const place = (event: Event): void => {
-      if (menu.current !== null && event.target !== menu.current) {
-        placeTreeMenu(menu.current);
-      }
-    };
-
-    window.addEventListener('resize', place);
-    document.addEventListener('scroll', place, { capture: true });
-    return () => {
-      window.removeEventListener('resize', place);
-      document.removeEventListener('scroll', place, { capture: true });
-    };
-  }, [state.options]);
 
   return (
     <div class="tree-search">
       <span class="codicon codicon-search" aria-hidden="true"></span>
       <input type="search" data-tree-search="1" value={state.query} placeholder={named} aria-label={named} onInput={(event) => handlers.search(event.currentTarget.value)} />
-      <div class="menu-anchor tree-options">
-        <button class={`tree-options-button${on > 0 ? ' active' : ''}`} type="button" data-action="tree-options" aria-haspopup="menu" aria-expanded={state.options} title={label} aria-label={label} onClick={handlers.options}>
-          <span class="codicon codicon-filter" aria-hidden="true"></span>
-          {on > 0 ? (
-            <span class="tree-options-count" aria-hidden="true">
-              {on}
-            </span>
-          ) : null}
-        </button>
-        {state.options ? (
-          <ul class="glass menu tree-options-menu placed-in-box" role="menu" aria-label="Search options" ref={menu}>
+      {/* The tree clips its menu, so the menu fits in the tree as far as the viewport shows it; the page's own placing of menus leaves it alone. */}
+      <Menu
+        class="menu-anchor tree-options"
+        place={placeTreeMenu}
+        button={(open, toggle) => (
+          <button class={`tree-options-button${on > 0 ? ' active' : ''}`} type="button" data-action="tree-options" aria-haspopup="menu" aria-expanded={open} title={label} aria-label={label} onClick={toggle}>
+            <span class="codicon codicon-filter" aria-hidden="true"></span>
+            {on > 0 ? (
+              <span class="tree-options-count" aria-hidden="true">
+                {on}
+              </span>
+            ) : null}
+          </button>
+        )}
+      >
+        {() => (
+          <ul class="glass menu tree-options-menu placed-in-box" role="menu" aria-label="Search options">
             {options.map(({ name, label: text, glyph }) => (
               <li role="none">
                 <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={state[name]} data-action="tree-option" data-option={name} onClick={() => handlers.option(name)}>
@@ -199,19 +177,20 @@ function SearchBox({ state, mode }: { state: TreeState; mode: TreeMode }): VNode
               </li>
             ))}
           </ul>
-        ) : null}
-      </div>
+        )}
+      </Menu>
     </div>
   );
 }
 
 /** Fits the search options menu in its tree as far as the viewport shows it (`menuPlace`), since the tree clips it. */
-function placeTreeMenu(treeMenu: HTMLElement): void {
-  const box = treeMenu.closest('.changes-tree')?.getBoundingClientRect();
+function placeTreeMenu(anchor: HTMLElement): void {
+  const treeMenu = anchor.querySelector<HTMLElement>('.tree-options-menu');
+  const box = treeMenu?.closest('.changes-tree')?.getBoundingClientRect();
   const top = Math.max(box?.top ?? 0, 0);
   const bottom = Math.min(box?.bottom ?? 0, document.documentElement.clientHeight);
 
-  if (box === undefined || bottom <= top || treeMenu.parentElement === null) {
+  if (treeMenu === null || box === undefined || bottom <= top || treeMenu.parentElement === null) {
     return;
   }
 

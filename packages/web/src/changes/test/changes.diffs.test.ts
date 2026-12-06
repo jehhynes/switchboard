@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import type { ChangesList } from '../changes.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
@@ -268,7 +269,7 @@ describe('the Changes list', () => {
   const openList = async () => {
     button().click();
     await flush();
-    goToButton().click();
+    act(() => goToButton().click());
     await flush();
   };
 
@@ -276,13 +277,18 @@ describe('the Changes list', () => {
   const rangeButton = () => root.querySelector<HTMLElement>('.changes-range')!;
   /** Chooses a range from the tree: the uncommitted changes, every change (the bar's way back), or a commit by its subject. */
   const pick = async (text: string) => {
-    if (text === 'All changes') {
-      root.querySelector<HTMLElement>('[data-action="changes-back"]')!.click();
-    } else if (text === 'Uncommitted changes') {
-      root.querySelector<HTMLElement>('.changes-tree [data-action="tree-range"][data-from="HEAD"]')!.click();
-    } else {
-      [...root.querySelectorAll<HTMLElement>('.changes-tree .tree-item.commit')].find((one) => one.querySelector('.tree-label')!.textContent!.includes(text))!.querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
-    }
+    const target =
+      text === 'All changes'
+        ? root.querySelector<HTMLElement>('[data-action="changes-back"]')!
+        : text === 'Uncommitted changes'
+          ? root.querySelector<HTMLElement>('.changes-tree [data-action="tree-range"][data-from="HEAD"]')!
+          : [...root.querySelectorAll<HTMLElement>('.changes-tree .tree-item.commit')].find((one) => one.querySelector('.tree-label')!.textContent!.includes(text))!.querySelector<HTMLElement>('[data-action="tree-range"]')!;
+
+    // A press, as a pointer gives one, before the click: the open Go to menu closes on it.
+    act(() => {
+      target.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      target.click();
+    });
 
     await flush();
   };
@@ -900,7 +906,7 @@ describe('the Changes list', () => {
 
     await openList();
     await pick('Second change');
-    goToButton().click();
+    act(() => goToButton().click());
 
     const boxes = () => [...root.querySelectorAll<HTMLInputElement>('.change-viewed input')].map((box) => box.checked);
 

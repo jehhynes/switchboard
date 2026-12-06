@@ -15,6 +15,7 @@
 .changes-goto:hover, .changes-goto.open { background: var(--sb-toolbar-hover); }
 .changes-goto .codicon { font-size: 14px; }
 .changes-goto .codicon-chevron-down { font-size: 12px; }
+.changes-bar > [data-menu] { display: contents; }
 .changes-menu { position: absolute; z-index: 30; top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: 4px; border-radius: 8px; font-size: 13px; }
 .changes-spacer { flex: 1; }
 .changes-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

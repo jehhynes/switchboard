@@ -35,9 +35,11 @@ export interface MenuProps {
   place?(anchor: HTMLElement): void;
   /** The menu closes when this changes, as More's when another tab shows. */
   closeOn?: string;
+  /** The rows Up and Down move between, where they are not menu items by role. */
+  rows?: string;
 }
 
-export function Menu({ as: Tag = 'div', class: classes, attrs, button, children, place = placeInView, closeOn = '' }: MenuProps) {
+export function Menu({ as: Tag = 'div', class: classes, attrs, button, children, place = placeInView, closeOn = '', rows: rowSelector = ROWS }: MenuProps) {
   // The `closeOn` it opened at, null while closed: once `closeOn` changes, it is closed in the same draw.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const open = openedAt === closeOn;
@@ -64,7 +66,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
       close(true);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       const menu = anchor.current;
-      const rows = [...menu.querySelectorAll<HTMLElement>(ROWS)].filter((row) => !row.matches(':disabled') && shows(row, menu));
+      const rows = [...menu.querySelectorAll<HTMLElement>(rowSelector)].filter((row) => !row.matches(':disabled') && shows(row, menu));
       const at = rows.indexOf(document.activeElement as HTMLElement);
       const step = event.key === 'ArrowDown' ? 1 : -1;
 

@@ -1951,8 +1951,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    let changesClosed: 'files' | 'more' | 'options' | null = null;
-
     if (event.key === 'Escape' && view.dialog !== null) {
       view.dialog = null;
       draw();
@@ -1966,10 +1964,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.actions = false;
       draw();
       head.querySelector<HTMLElement>(opener)?.focus();
-      event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && (changesClosed = repository.escape()) !== null) {
-      draw();
-      root.querySelector<HTMLElement>(changesClosed === 'options' ? '.tree-options-button' : changesClosed === 'more' ? '.changes-more' : '.changes-goto')?.focus();
       event.stopImmediatePropagation();
     } else if (event.key === 'Escape' && view.drawer !== null) {
       listView.drawer.close();

@@ -93,7 +93,6 @@ export function repositoryFeature(inputs: RepositoryInputs) {
       changes.openChanges(path);
     },
     refresh: () => void changes.refresh(true),
-    closeChangesMenus: () => changes.closeMenu(),
   });
   /**
    * Follows the work item shown (`followed`), as the file tabs do: a reconnect's new page key or scope generation keeps it, and so does a new
@@ -123,8 +122,6 @@ export function repositoryFeature(inputs: RepositoryInputs) {
     ports,
   );
   const filesTab: TabKind = filesKind(files, () => void followItem(), inputs.drawPane, ports);
-  /** The tab of the two whose view the page shows, if one is. */
-  const showing = () => (changes.inPage() ? changes : files.inPage() ? files : null);
 
   // Each draw: the tabs follow the work item shown, and an open tab reads its list again once the session may have changed the worktree.
   inputs.moments.shown.subscribe(({ tab: tabShown, turnEnded }) => {
@@ -210,8 +207,5 @@ export function repositoryFeature(inputs: RepositoryInputs) {
 
       files.exploreFolder(root ? '' : relative);
     },
-
-    // Escape closes only the shown tab's menus: a hidden tab keeps its own, and Escape goes on to the page.
-    escape: (): 'files' | 'more' | 'options' | null => showing()?.escape() ?? null,
   };
 }

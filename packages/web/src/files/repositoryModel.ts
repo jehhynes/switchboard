@@ -24,7 +24,7 @@ export interface TreeReads {
   readonly peeks: ReadonlyMap<string, ChangesList | { readonly error: string } | 'loading'>;
 }
 
-/** What one tab's tree chooses over the shared reads: its open rows, its search and its menus. */
+/** What one tab's tree chooses over the shared reads: its open rows and its search. */
 export interface TreeChoices {
   /** The rows open: `files`, `commits`, `branch`, `commit:<sha>`, `link:<name>`, `dir:<path>`; and those closed that start open. */
   readonly open: ReadonlySet<string>;
@@ -37,10 +37,6 @@ export interface TreeChoices {
   readonly regex: boolean;
   readonly search: SearchData | 'running' | null;
   readonly searchError: string | null;
-  /** The row whose `…` menu is open. */
-  readonly menu: string | null;
-  /** Whether the search box's options menu is open. */
-  readonly options: boolean;
 }
 
 /** A tab's tree as it draws: the shared reads and its own choices. */
@@ -52,7 +48,7 @@ export type TreeOption = 'text' | 'matchCase' | 'word' | 'regex';
 export const PEEKS_KEPT = 20;
 
 export const newReads = (): TreeReads => ({ stack: null, stackError: null, tree: null, ignored: new Map(), uncommitted: null, peeks: new Map() });
-export const newChoices = (): TreeChoices => ({ open: new Set(), closed: new Set(), query: '', text: false, matchCase: false, word: false, regex: false, search: null, searchError: null, menu: null, options: false });
+export const newChoices = (): TreeChoices => ({ open: new Set(), closed: new Set(), query: '', text: false, matchCase: false, word: false, regex: false, search: null, searchError: null });
 /** A tree with nothing read or chosen, whose folders read are a map of its own to fill. */
 export const newTree = (): TreeState & { ignored: Map<string, readonly string[] | { readonly error: string } | 'loading'> } => ({ ...newReads(), ...newChoices(), ignored: new Map() });
 export const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);

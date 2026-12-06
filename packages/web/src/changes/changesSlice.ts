@@ -1,5 +1,5 @@
-// The Changes tab's slice (PRD R118, architecture.md § Web page, Changes tab): what the tab shows of the repository's list, its menus and
-// toggles, which files are collapsed, and the commands its controls run, with the diff viewer and the diff reads the tab's view mounts. Only
+// The Changes tab's slice (PRD R118, architecture.md § Web page, Changes tab): what the tab shows of the repository's list, its toggles
+// and the Compare picker, which files are collapsed, and the commands its controls run, with the diff viewer and the diff reads the tab's view mounts. Only
 // this module writes the slice; the tab's component draws it (changesPane.tsx).
 import { largeReason } from './changesWindow.js';
 import { DiffScheduler } from './diffScheduler.js';
@@ -23,9 +23,6 @@ import type { Called } from '../connection/call.js';
 import type { ChangesMount, DiffModule } from '../diff/types.js';
 
 interface ChangesTabView extends TabView {
-  /** Whether the Go to menu and the bar's `⋯` menu are open. */
-  readonly menu: boolean;
-  readonly more: boolean;
   /** Whether the tab leaves out the files ticked viewed. */
   readonly hideViewed: boolean;
   /** Whether the diffs ignore whitespace (`ws=ignore`). */
@@ -44,7 +41,7 @@ interface ChangesTabView extends TabView {
   readonly collapseViewed: boolean;
 }
 
-const newView = (): ChangesTabView => ({ ...newTabView(), menu: false, more: false, hideViewed: false, ignoreSpace: false, compare: null, focusPath: null, collapsed: new Set(), viewedCollapsed: new Set(), largeSeen: new Set(), collapseViewed: false });
+const newView = (): ChangesTabView => ({ ...newTabView(), hideViewed: false, ignoreSpace: false, compare: null, focusPath: null, collapsed: new Set(), viewedCollapsed: new Set(), largeSeen: new Set(), collapseViewed: false });
 
 export interface ChangesDeps extends TabDeps {
   /** Shows the Changes tab, in the side column on a wide screen and in the conversation's strip on a narrower one. */
@@ -317,7 +314,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
   const openChanges = (path: string | null): void => {
     const opening = !slice.get().open;
 
-    update({ ...(path === null ? {} : { focusPath: path }), ...(opening ? { collapseViewed: true } : {}), open: true, menu: false, file: null });
+    update({ ...(path === null ? {} : { focusPath: path }), ...(opening ? { collapseViewed: true } : {}), open: true, file: null });
 
     if (path !== null) {
       // A file hidden as viewed shows again when picked.
@@ -522,15 +519,15 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     comparePoints,
     treeCommits,
 
-    /** The tab as its strip and bar draw it: the repository's list and range, and the tab's own menus and toggles. */
+    /** The tab as its strip and bar draw it: the repository's list and range, and the tab's own toggles. */
     tabView(): ChangesView {
       const { list, loading, error, for: shownFor, range } = repository.get();
-      const { menu, hideViewed, more, ignoreSpace, compare, open } = slice.get();
+      const { hideViewed, ignoreSpace, compare, open } = slice.get();
 
-      return { menu, hideViewed, more, ignoreSpace, compare, tab: open, list, loading, error, for: shownFor, range };
+      return { hideViewed, ignoreSpace, compare, tab: open, list, loading, error, for: shownFor, range };
     },
 
-    /** The conversation changed: the diffs, the tab and its menus go. */
+    /** The conversation changed: the diffs, the tab and its picker go. */
     reset(): void {
       diffs.clear();
       hunk = null;
@@ -543,11 +540,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     listRead(): void {
       diffs.retry();
       syncRows();
-    },
-
-    /** Closes the Go to menu, as a way into another tab of the column does. */
-    closeMenu(): void {
-      update({ menu: false });
     },
 
     /** Another device ticked a file or cleared its tick: the list follows it while the file's content is the one ticked. */
@@ -621,16 +613,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       deps.draw();
     },
 
-    goTo(): void {
-      update({ menu: !slice.get().menu, more: false });
-      deps.draw();
-    },
-
-    more(): void {
-      update({ more: !slice.get().more, menu: false });
-      deps.draw();
-    },
-
     layout(choice: 'auto' | 'split' | 'stacked'): void {
       device.write(LAYOUT_KEY, choice);
       deps.draw();
@@ -638,19 +620,17 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     commitDate(): void {
       setUseCommitterDate(!usesCommitterDate());
-      update({ more: false });
       deps.draw();
     },
 
     whitespace(): void {
-      update({ ignoreSpace: !slice.get().ignoreSpace, more: false });
+      update({ ignoreSpace: !slice.get().ignoreSpace });
       // Every cached diff was read with the other mode; the view reads them again for this one.
       syncRows();
       deps.draw();
     },
 
     refreshAll(): void {
-      update({ more: false });
       void refresh(true);
     },
 
@@ -675,7 +655,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     /** A tree row's link: shows a range's diffs. */
     treeRange(range: ChangeRange, pinned: boolean): void {
-      commands.closeMenus({ menu: null });
       closeFlyout(pinned);
       setRange(sameRange(range, UNCOMMITTED) ? UNCOMMITTED : sameRange(range, ALL_CHANGES) ? ALL_CHANGES : range);
       openChanges(null);
@@ -688,17 +667,15 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       openChanges(path);
     },
 
-    /** Opens or closes a point's `…` menu in the tree. */
-    treeMenu(point: string): void {
-      commands.closeMenus({ menu: slice.get().tree.menu === point ? null : point });
+    /** Opens the Compare picker under the bar for a point, over the diffs: the tree's flyout and a file shown over the diffs step aside for it. */
+    compare(point: string, pinned: boolean): void {
+      update({ compare: { point, query: '' }, file: null, selection: null });
+      closeFlyout(pinned);
       deps.draw();
     },
 
-    /** Opens the Compare picker under the bar for a point, over the diffs: the tree's flyout and a file shown over the diffs step aside for it. */
-    compare(point: string, pinned: boolean): void {
-      commands.closeMenus({ menu: null });
-      update({ menu: false, more: false, compare: { point, query: '' }, file: null, selection: null });
-      closeFlyout(pinned);
+    compareClose(): void {
+      update({ compare: null });
       deps.draw();
     },
 
@@ -899,70 +876,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       }
 
       return true;
-    },
-
-    /** Closes the Go to menu, the `⋯` menu, the Compare picker, a row's menu, the search's options menu or the tree's flyout on a press outside it and its button; true when one closed. */
-    press(target: EventTarget | null, pinned: boolean): boolean {
-      const inside = (selector: string) => target instanceof Element && target.closest(selector) !== null;
-      const now = slice.get();
-      const change: { flyout?: false; compare?: null; menu?: false; more?: false } = {};
-      const tree: { menu?: null; options?: false } = {};
-
-      if (now.tree.menu !== null && !inside('.tree-more')) {
-        tree.menu = null;
-      }
-
-      if (now.tree.options && !inside('.tree-options')) {
-        tree.options = false;
-      }
-
-      if (now.flyout && !pinned && !inside('.changes-tree, .changes-tree-button')) {
-        change.flyout = false;
-      }
-
-      // The picker opens from a row's menu, so a press there leaves it to the click.
-      if (now.compare !== null && !inside('.compare-menu, .tree-more')) {
-        change.compare = null;
-      }
-
-      if ((now.menu || now.more) && !inside('.changes-menu, .changes-goto, .changes-more')) {
-        change.menu = false;
-        change.more = false;
-      }
-
-      if (Object.keys(change).length === 0 && Object.keys(tree).length === 0) {
-        return false;
-      }
-
-      update({ ...change, tree: { ...now.tree, ...tree } });
-      return true;
-    },
-
-    /** Closes the search's options menu, the Compare picker, the Go to menu, the `⋯` menu or a row's menu on Escape: which button takes the focus back, or null. */
-    escape(): 'files' | 'more' | 'options' | null {
-      const now = slice.get();
-
-      if (now.tree.options) {
-        commands.closeMenus({ options: false });
-        return 'options';
-      }
-
-      if (now.compare !== null) {
-        update({ compare: null });
-        return 'files';
-      }
-
-      if (now.tree.menu !== null) {
-        commands.closeMenus({ menu: null });
-        return 'more';
-      }
-
-      if (!now.menu && !now.more) {
-        return null;
-      }
-
-      update({ menu: false, more: false });
-      return now.more ? 'more' : 'files';
     },
   };
 }

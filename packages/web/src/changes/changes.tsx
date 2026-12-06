@@ -6,18 +6,18 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
+import { Menu } from '../shell/menu.js';
 import { ALL_CHANGES, rangeOf, sameRange, short } from '../files/repositoryModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData } from '@switchboard/protocol';
 
 export type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo } from '@switchboard/protocol';
 
-/** What the Changes tab's strip and bar draw: the list as last read, a read on its way or why one failed, whether its Go to menu is open, and the tab. */
+/** What the Changes tab's strip and bar draw: the list as last read, a read on its way or why one failed, and the tab. */
 export interface ChangesView {
   readonly list: ChangesList | null;
   readonly loading: boolean;
   readonly error: string | null;
-  readonly menu: boolean;
   /** The work item the list was read for. */
   readonly for: string | null;
   /** Whether the Changes tab was opened since the page came to the conversation: its list is read again when a turn ends. */
@@ -26,8 +26,6 @@ export interface ChangesView {
   readonly hideViewed: boolean;
   /** What the list and the tab compare, every change since the base until the operator picks another; it lasts until the page leaves the conversation. */
   readonly range: ChangeRange;
-  /** Whether the bar's `⋯` menu is open. */
-  readonly more: boolean;
   /** Whether the diffs ignore whitespace (`ws=ignore`). */
   readonly ignoreSpace: boolean;
   /** The picker of what to compare a commit or base with, open under the bar: the point chosen first and the picker's filter. */
@@ -43,7 +41,7 @@ export interface ComparePoint {
   valid: boolean;
 }
 
-export const newChanges = (): ChangesView => ({ list: null, loading: false, error: null, menu: false, for: null, tab: false, hideViewed: false, range: ALL_CHANGES, more: false, ignoreSpace: false, compare: null });
+export const newChanges = (): ChangesView => ({ list: null, loading: false, error: null, for: null, tab: false, hideViewed: false, range: ALL_CHANGES, ignoreSpace: false, compare: null });
 
 /** The range a list's viewed ticks are kept under in the server: empty for a range to disk, else `<from>..<to>` by commit IDs. */
 export function tickRange(list: ChangesList): string {
@@ -152,9 +150,6 @@ function Counts({ row }: { row: ChangeRow }) {
 export interface ChangesBarHandlers {
   /** The way back: from a file shown over the diffs, else from another range to every change since the base. */
   back(): void;
-  /** Opens or closes the Go to menu, and the `⋯` menu. */
-  goTo(): void;
-  more(): void;
   /** Shows a changed file's diff, from the Go to menu. */
   open(path: string): void;
   /** Ticks a file viewed, or clears its tick. */
@@ -167,7 +162,8 @@ export interface ChangesBarHandlers {
   layout(choice: 'auto' | 'split' | 'stacked'): void;
   whitespace(): void;
   commitDate(): void;
-  /** The Compare picker's filter changed, and a point was picked in it. */
+  /** The Compare picker closed, its filter changed, and a point was picked in it. */
+  compareClose(): void;
   compareFilter(query: string): void;
   comparePick(point: string): void;
 }
@@ -185,7 +181,7 @@ function ViewedBox({ row }: { row: ChangeRow }): VNode {
   );
 }
 
-function Row({ row }: { row: ChangeRow }): VNode {
+function Row({ row, close }: { row: ChangeRow; close: () => void }): VNode {
   const slash = row.path.lastIndexOf('/');
   const name = row.path.slice(slash + 1);
   const dir = slash === -1 ? '' : row.path.slice(0, slash);
@@ -193,7 +189,10 @@ function Row({ row }: { row: ChangeRow }): VNode {
 
   return (
     <li class={`change-item${row.viewed === true ? ' viewed' : ''}`}>
-      <button class={`change-row status-${row.status}`} type="button" data-action="diff-open" data-path={row.path} title={rowTitle(row)} onClick={() => handlers.open(row.path)}>
+      <button class={`change-row status-${row.status}`} type="button" data-action="diff-open" data-path={row.path} title={rowTitle(row)} onClick={() => {
+        close();
+        handlers.open(row.path);
+      }}>
       <FileIcon path={row.path} />
       <span class={`change-name${row.status === 'D' ? ' deleted' : ''}`}>{name}</span>
       <span class="change-dir">{dir}</span>
@@ -259,7 +258,7 @@ function HeadButton({ action, icon, label, pressed, disabled, onClick }: { actio
 }
 
 /** The Go to menu's rows, or why there are none. */
-function GoToMenu({ changes }: { changes: ChangesView }): VNode {
+function GoToMenu({ changes, close }: { changes: ChangesView; close: () => void }): VNode {
   const list = changes.list;
   let body: ComponentChildren;
 
@@ -273,7 +272,7 @@ function GoToMenu({ changes }: { changes: ChangesView }): VNode {
     body = (
       <ul class="changes-rows" aria-label="Changed files">
         {list.rows.map((row) => (
-          <Row row={row} />
+          <Row row={row} close={close} />
         ))}
       </ul>
     );
@@ -281,6 +280,9 @@ function GoToMenu({ changes }: { changes: ChangesView }): VNode {
 
   return <div class="glass changes-menu">{body}</div>;
 }
+
+/** The bar's menus hang under the bar, where its CSS puts them. */
+const inBar = (): void => undefined;
 
 const RANGE_ICONS: Record<RangeKind, string> = { all: 'diff-multiple', uncommitted: 'diff-modified', commit: 'git-commit', compare: 'git-compare' };
 
@@ -314,17 +316,49 @@ export interface BarTree {
 }
 
 /** The Compare picker under the bar: every other commit and base of the branch, filtered as typed; choosing one shows the changes between them. */
-function CompareMenu({ query, label, points }: { query: string; label: string; points: ComparePoint[] }): VNode {
+function CompareMenu({ query, label, points, goTo }: { query: string; label: string; points: ComparePoint[]; goTo: { readonly current: HTMLElement | null } }): VNode {
   const needle = query.trim().toLowerCase();
   const shown = needle === '' ? points : points.filter((one) => `${one.label} ${one.sub}`.toLowerCase().includes(needle));
   const handlers = ChangesBarHandlersContext.use();
   const filter = useRef<HTMLInputElement>(null);
+  const element = useRef<HTMLDivElement>(null);
+  const latest = useRef(handlers);
 
-  // The picker opens with its filter focused.
-  useLayoutEffect(() => filter.current?.focus(), []);
+  latest.current = handlers;
+
+  // The picker opens with its filter focused, and closes on a press outside it or when the page's window loses the focus.
+  useLayoutEffect(() => {
+    filter.current?.focus();
+
+    const press = (event: Event): void => {
+      if (!(event.target instanceof Node && element.current?.contains(event.target) === true)) latest.current.compareClose();
+    };
+    const blur = (): void => latest.current.compareClose();
+
+    document.addEventListener('pointerdown', press);
+    window.addEventListener('blur', blur);
+    return () => {
+      document.removeEventListener('pointerdown', press);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+
+  // Escape closes it and gives the focus to Go to.
+  const keyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    handlers.compareClose();
+    goTo.current?.focus();
+  };
+
+  // The focus moving out of it closes it, and stays where it went.
+  const focusOut = (event: FocusEvent): void => {
+    if (event.relatedTarget instanceof Node && element.current?.contains(event.relatedTarget) !== true) handlers.compareClose();
+  };
 
   return (
-    <div class="glass changes-menu compare-menu" role="dialog" aria-label={`Compare ${label} with`}>
+    <div class="glass changes-menu compare-menu" role="dialog" aria-label={`Compare ${label} with`} ref={element} onKeyDown={keyDown} onFocusOut={focusOut}>
       <div class="compare-head">
         Compare <strong>{label}</strong> with
       </div>
@@ -344,8 +378,13 @@ function CompareMenu({ query, label, points }: { query: string; label: string; p
 }
 
 /** The bar's `⋯` menu: the layout, Ignore whitespace, which date commits show, and on a phone the bar's toggles, which the bar has no room for there. */
-function MoreMenu({ changes, wrapped, tree, empty }: { changes: ChangesView; wrapped: boolean; tree: BarTree; empty: boolean }): VNode {
+function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesView; wrapped: boolean; tree: BarTree; empty: boolean; close: () => void }): VNode {
   const handlers = ChangesBarHandlersContext.use();
+  // Refresh, Ignore whitespace and the commit dates close the menu; the rest leave it open to choose again.
+  const then = (act: () => void) => () => {
+    close();
+    act();
+  };
   const layout = (value: 'auto' | 'split' | 'stacked', label: string) => (
     <button type="button" class="menu-option" data-action="changes-layout" data-layout={value} aria-pressed={tree.layout === value} onClick={() => handlers.layout(value)}>
       <span class={`codicon codicon-${tree.layout === value ? 'check' : 'blank'}`} aria-hidden="true"></span>
@@ -366,7 +405,7 @@ function MoreMenu({ changes, wrapped, tree, empty }: { changes: ChangesView; wra
       {layout('split', 'Split')}
       {layout('stacked', 'Stacked')}
       <div class="menu-heading">Diffs</div>
-      <button type="button" class="menu-option" data-action="changes-whitespace" aria-pressed={changes.ignoreSpace} onClick={handlers.whitespace}>
+      <button type="button" class="menu-option" data-action="changes-whitespace" aria-pressed={changes.ignoreSpace} onClick={then(handlers.whitespace)}>
         <span class={`codicon codicon-${changes.ignoreSpace ? 'check' : 'blank'}`} aria-hidden="true"></span>
         <span class="menu-option-text">Ignore whitespace</span>
       </button>
@@ -374,9 +413,9 @@ function MoreMenu({ changes, wrapped, tree, empty }: { changes: ChangesView; wra
       {item('changes-collapse-all', () => handlers.collapseAll(true), 'Collapse all', undefined, empty)}
       {item('changes-expand-all', () => handlers.collapseAll(false), 'Expand all', undefined, empty)}
       {item('changes-wrap', handlers.wrap, 'Wrap long lines', wrapped, empty)}
-      {item('changes-refresh', handlers.refresh, 'Refresh', undefined, changes.loading)}
+      {item('changes-refresh', then(handlers.refresh), 'Refresh', undefined, changes.loading)}
       <div class="menu-heading">Commits</div>
-      <button type="button" class="menu-option" data-action="changes-commit-date" aria-pressed={tree.useCommitterDate === true} title="Unchecked, commits show their author dates, which a rebase or amend keeps" onClick={handlers.commitDate}>
+      <button type="button" class="menu-option" data-action="changes-commit-date" aria-pressed={tree.useCommitterDate === true} title="Unchecked, commits show their author dates, which a rebase or amend keeps" onClick={then(handlers.commitDate)}>
         <span class={`codicon codicon-${tree.useCommitterDate === true ? 'check' : 'blank'}`} aria-hidden="true"></span>
         <span class="menu-option-text">Show commit dates as committed</span>
       </button>
@@ -397,6 +436,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
   const title = rangeTitle(changes.range, commits, base);
   const treeButton = tree.treeButton;
   const handlers = ChangesBarHandlersContext.use();
+  const goTo = useRef<HTMLButtonElement>(null);
 
   // A file shown over the diffs keeps only what applies to it: the tree's button, the way back, then the file viewer's head, as a file tab
   // shows it. The diffs' controls return with the diffs.
@@ -422,12 +462,15 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
     ) : null,
-    <button class={`changes-goto${changes.menu ? ' open' : ''}`} type="button" data-action="changes-menu" aria-expanded={changes.menu} title="Go to a changed file" aria-label="Go to" onClick={handlers.goTo}>
-      <span class="changes-goto-label">Go to</span>
-      <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-    </button>,
-    changes.menu ? <GoToMenu changes={changes} /> : null,
-    changes.compare !== null && tree.compare !== null ? <CompareMenu query={changes.compare.query} label={tree.compare.label} points={tree.compare.points} /> : null,
+    <Menu as="span" class="changes-goto-anchor" place={inBar} rows=".change-row" button={(open, toggle) => (
+      <button class={`changes-goto${open ? ' open' : ''}`} type="button" data-action="changes-menu" aria-expanded={open} title="Go to a changed file" aria-label="Go to" ref={goTo} onClick={toggle}>
+        <span class="changes-goto-label">Go to</span>
+        <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
+      </button>
+    )}>
+      {(close) => <GoToMenu changes={changes} close={close} />}
+    </Menu>,
+    changes.compare !== null && tree.compare !== null ? <CompareMenu query={changes.compare.query} label={tree.compare.label} points={tree.compare.points} goTo={goTo} /> : null,
     // What the diffs compare, which the tree chooses.
     <span class="changes-range" title={`Comparing: ${title}`}>
       <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
@@ -443,10 +486,13 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     <button class="icon" type="button" data-action="changes-refresh" title="Refresh" aria-label="Refresh" disabled={changes.loading} onClick={handlers.refresh}>
       <span class={`codicon codicon-refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
     </button>,
-    <button class={`icon changes-more${changes.more ? ' open' : ''}`} type="button" data-action="changes-more" title="More" aria-label="More" aria-expanded={changes.more} onClick={handlers.more}>
-      <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-    </button>,
-    changes.more ? <MoreMenu changes={changes} wrapped={wrapped} tree={tree} empty={empty} /> : null,
+    <Menu as="span" class="changes-more-anchor" place={inBar} rows=".menu-option" button={(open, toggle) => (
+      <button class={`icon changes-more${open ? ' open' : ''}`} type="button" data-action="changes-more" title="More" aria-label="More" aria-expanded={open} onClick={toggle}>
+        <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+      </button>
+    )}>
+      {(close) => <MoreMenu changes={changes} wrapped={wrapped} tree={tree} empty={empty} close={close} />}
+    </Menu>,
       ]}
     </>
   );

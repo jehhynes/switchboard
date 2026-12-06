@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { patchLines } from '../changes.js';
 import { quoteText } from '../../files/fileView.js';
 import { treePinned } from '../../files/repositoryModel.js';
@@ -196,8 +197,8 @@ describe('the Changes tree', () => {
 
     // From the newer commit: the picker lists every other commit and base, newest first, and the default branch; a base's commit that is its
     // fork point shows once, by the base's name.
-    menu('query the match pool by exact distance').click();
-    fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click();
+    act(() => menu('query the match pool by exact distance').click());
+    act(() => fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click());
     expect(picker()!.querySelector('.compare-head')!.textContent).toBe('Compare query the match pool by exact distance with');
     expect(document.activeElement).toBe(picker()!.querySelector('input[data-compare-filter]'));
     expect(options()).toEqual([
@@ -219,11 +220,98 @@ describe('the Changes tree', () => {
     expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?pageKey=pk&from=${C2}&to=${C3}`);
     expect(picker()).toBeNull();
 
-    menu('drop HNSW rebuild job').click();
-    fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click();
+    act(() => menu('drop HNSW rebuild job').click());
+    act(() => fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click());
     expect(picker()).not.toBeNull();
-    picker()!.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(() => void picker()!.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(picker()).toBeNull();
+  });
+
+  it("takes Escape in the Go to, ⋯ and a row's … menus, giving the focus back to the button that opened each, and Up and Down in the row's menu", async () => {
+    fixture.start();
+    await fixture.openTab();
+
+    const key = (name: string) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
+    const opened = (selector: string) => {
+      const button = fixture.root.querySelector<HTMLElement>(selector)!;
+
+      act(() => button.click());
+      button.focus();
+      return button;
+    };
+
+    for (const [selector, menu, row] of [
+      ['[data-action="changes-menu"]', '.changes-bar .changes-menu:not(.changes-more-menu)', '.change-row'],
+      ['[data-action="changes-more"]', '.changes-more-menu', '.menu-option'],
+    ] as const) {
+      const button = opened(selector);
+
+      expect(fixture.root.querySelector(menu)).not.toBeNull();
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+
+      const rows = [...fixture.root.querySelector(menu)!.querySelectorAll<HTMLElement>(row)].filter((one) => !one.matches(':disabled'));
+
+      key('ArrowDown');
+      expect(document.activeElement).toBe(rows[0]);
+      key('ArrowUp');
+      expect(document.activeElement).toBe(rows[0]);
+      key('ArrowUp');
+      expect(document.activeElement).toBe(rows[0]);
+      key('Escape');
+      expect(fixture.root.querySelector(menu)).toBeNull();
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(button);
+    }
+
+    const more = opened('.tree-item.commit [data-action="tree-menu"]');
+    const items = [...fixture.tree().querySelectorAll<HTMLElement>('.tree-menu [role="menuitem"]')];
+
+    expect(items.map((one) => one.textContent!.trim())).toEqual(['Changes since this', 'Compare with…']);
+    key('ArrowDown');
+    expect(document.activeElement).toBe(items[0]);
+    key('ArrowDown');
+    expect(document.activeElement).toBe(items[1]);
+    key('ArrowDown');
+    expect(document.activeElement).toBe(items[1]);
+    key('ArrowUp');
+    expect(document.activeElement).toBe(items[0]);
+    key('Escape');
+    expect(fixture.tree().querySelector('.tree-menu')).toBeNull();
+    expect(document.activeElement).toBe(more);
+
+    // The Compare picker, opened from a row's menu, gives the focus to Go to on Escape, and closes when the focus moves out of it.
+    opened('.tree-item.commit [data-action="tree-menu"]');
+    act(() => fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click());
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.focus());
+    expect(fixture.root.querySelector('.compare-menu')).toBeNull();
+    expect(document.activeElement).toBe(fixture.root.querySelector('[data-action="changes-more"]'));
+
+    opened('.tree-item.commit [data-action="tree-menu"]');
+    act(() => fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click());
+    expect(document.activeElement).toBe(fixture.root.querySelector('.compare-menu input'));
+    key('Escape');
+    expect(fixture.root.querySelector('.compare-menu')).toBeNull();
+    expect(document.activeElement).toBe(fixture.root.querySelector('[data-action="changes-menu"]'));
+  });
+
+  it("closes a commit's … menu when a refresh puts another commit in its row", async () => {
+    const C4 = sha('4');
+    const newest = { sha: C4, parent: C3, subject: 'scan the pool once', authored: NOW - 600, committed: NOW - 600 };
+
+    fixture.start();
+    await fixture.openTab();
+    act(() => fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-menu"]')!.click());
+    expect(fixture.tree().querySelector('.tree-menu [data-action="tree-range"]')!.getAttribute('data-from')).toBe(C3);
+
+    fixture.changesAnswers.push({ ...LIST, head: C4, commits: [newest, ...COMMITS] });
+    fixture.stackAnswers.push({ ...STACK, head: C4, commitIds: [C4, C3, C2], infos: [{ ...newest, files: ['src/match/pool.ts'] }, ...(STACK.infos ?? [])] });
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click());
+    await fixture.flush();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.rows().map(([label]) => label)).toContain('scan the pool once');
+    // No menu stays open on a commit other than the one it was opened for.
+    expect([...fixture.tree().querySelectorAll('.tree-menu [data-action="tree-range"]')].map((one) => one.getAttribute('data-from'))).not.toContain(C4);
   });
 
   it('updates a stale notice age on redraw without reading the stack again', async () => {
@@ -347,14 +435,14 @@ describe('the Changes tree', () => {
   it('keeps Ignore whitespace and the layout in the ⋯ menu, reading the diffs again for whitespace', async () => {
     fixture.start();
     await fixture.openTab();
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-option-text')].map((one) => one.textContent)).toEqual(['Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Hide viewed files', 'Collapse all', 'Expand all', 'Wrap long lines', 'Refresh', 'Show commit dates as committed']);
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     expect(localStorage.getItem('switchboard.diffLayoutChoice')).toBe('stacked');
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click());
     expect(fixture.root.querySelector('.changes-more-menu')).toBeNull();
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     expect(fixture.root.querySelector('[data-action="changes-whitespace"]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -368,7 +456,7 @@ describe('the Changes tree', () => {
     expect(fixture.row('query the match pool by exact distance').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C3}\nquery the match pool by exact distance\nAuthored ${at(NOW - 3 * 3600)} · Committed ${at(NOW - 3600)}`);
     // Dates that agree are named once.
     expect(fixture.row('drop HNSW rebuild job').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C2}\ndrop HNSW rebuild job\nAuthored ${at(NOW - 4 * 3600)}`);
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-pressed')).toBe('false');
     expect(localStorage.getItem('switchboard.commitDate')).toBeNull();
   });
@@ -380,16 +468,16 @@ describe('the Changes tree', () => {
     const at = (seconds: number) => fullTime(seconds * 1000);
     const compareSub = (label: string) => [...fixture.root.querySelectorAll<HTMLElement>('.changes-bar .compare-menu [data-action="tree-compare-pick"]')].find((one) => one.querySelector('.menu-option-text')!.textContent === label)!.querySelector('.compare-sub')!.textContent;
     const openCompare = () => {
-      fixture.row('drop HNSW rebuild job').querySelector<HTMLElement>('[data-action="tree-menu"]')!.click();
-      fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click();
+      act(() => fixture.row('drop HNSW rebuild job').querySelector<HTMLElement>('[data-action="tree-menu"]')!.click());
+      act(() => fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click());
     };
 
     openCompare();
     expect(compareSub('query the match pool by exact distance')).toBe('3333333 · 3 h ago');
-    fixture.root.querySelector<HTMLElement>('.changes-bar .compare-menu input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(() => void fixture.root.querySelector<HTMLElement>('.changes-bar .compare-menu input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
 
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click());
     expect(fixture.root.querySelector('.changes-more-menu')).toBeNull();
     expect(localStorage.getItem('switchboard.commitDate')).toBe('committed');
     expect(fixture.rows().find(([label]) => label === 'query the match pool by exact distance')![1]).toBe('1 h ago');
@@ -397,10 +485,10 @@ describe('the Changes tree', () => {
     expect(fixture.row('drop HNSW rebuild job').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C2}\ndrop HNSW rebuild job\nCommitted ${at(NOW - 4 * 3600)}`);
     openCompare();
     expect(compareSub('query the match pool by exact distance')).toBe('3333333 · 1 h ago');
-    fixture.root.querySelector<HTMLElement>('.changes-bar .compare-menu input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
+    act(() => void fixture.root.querySelector<HTMLElement>('.changes-bar .compare-menu input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-pressed')).toBe('true');
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
 
     // A stacked base's commit follows the choice too.
     fixture.row('200-match-table').querySelector<HTMLElement>('.tree-row')!.click();
@@ -408,8 +496,8 @@ describe('the Changes tree', () => {
     expect(fixture.row('add match table').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C1}\nadd match table\nCommitted ${at(NOW - 3 * 3600)} · Authored ${at(NOW - 5 * 3600)}`);
 
     // Unchecked, author dates again.
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click());
     expect(localStorage.getItem('switchboard.commitDate')).toBe('authored');
     expect(fixture.rows().find(([label]) => label === 'query the match pool by exact distance')![1]).toBe('3 h ago');
     expect(fixture.rows().find(([label]) => label === 'add match table')![1]).toBe('5 h ago');
@@ -446,8 +534,8 @@ describe('the Changes tree', () => {
     const diffs = () => fixture.gets.filter((url) => url.startsWith('/v1/conversation/diff'));
 
     expect(diffs()).toEqual(['/v1/conversation/diff?pageKey=pk&path=src%2Fmatch%2Fpool.ts&sides=0']);
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click());
     await fixture.flush();
     expect(diffs().at(-1)).toBe('/v1/conversation/diff?pageKey=pk&path=src%2Fmatch%2Fpool.ts&sides=0&ws=ignore');
   });
@@ -491,7 +579,7 @@ describe('the Changes tree', () => {
 
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 1300 });
     Object.defineProperty(host, 'clientWidth', { configurable: true, value: 880 });
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-pinned')).toBe(true);
     expect(fixture.layouts.at(-1)).toBe('stacked');
   });

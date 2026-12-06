@@ -39,7 +39,7 @@ export interface TabDeps {
 }
 
 /**
- * The commands both tabs run over their own slice's view (`get` and `update`, the owner's): the tree's rows, search and menus, the flyout, and
+ * The commands both tabs run over their own slice's view (`get` and `update`, the owner's): the tree's rows, search and its options, the flyout, and
  * the file view's file, its reads and its selection.
  */
 export function tabCommands<V extends TabView>(get: () => V, update: (change: Partial<TabView>) => void, deps: TabDeps) {
@@ -162,11 +162,6 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
       void search();
     },
 
-    options(): void {
-      tree({ options: !get().tree.options });
-      deps.draw();
-    },
-
     /** Searches as the tree's search box changes: the typed text filters what the tree has read at once; a text search waits for a pause in typing. */
     typed(query: string): void {
       tree({ query });
@@ -183,11 +178,6 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
       }
 
       deps.draw();
-    },
-
-    /** Opens or closes the tree's menus: a row's `…` menu and the search box's options menu. */
-    closeMenus(change: Partial<Pick<TreeChoices, 'menu' | 'options'>>): void {
-      tree(change);
     },
 
     flyout(open: boolean): void {

@@ -33,8 +33,6 @@ export interface FilesDeps extends TabDeps {
   openDiff(path: string, range: ChangeRange): void;
   /** Reads the list and the trees again, past the stack's caches, as Refresh does. */
   refresh(): void;
-  /** Closes the Changes tab's menus, as a way into another tab of the column does. */
-  closeChangesMenus(): void;
 }
 
 /** Adds the Files tab's slice to the store and gives its selectors and commands. */
@@ -47,8 +45,6 @@ export function filesSlice(store: Store, deps: FilesDeps) {
 
   /** Shows the Files tab: its first showing in a conversation reads the tree, which the Changes tab shares. The file it showed stays. */
   const openFiles = (): void => {
-    deps.closeChangesMenus();
-
     if (!slice.get().open || deps.repository.get().reads.tree === null) {
       void deps.repository.readTree();
     }
@@ -173,34 +169,6 @@ export function filesSlice(store: Store, deps: FilesDeps) {
     /** Whether an ignored folder is open in the tree, so a read of the tree reads it again. */
     folderOpen: (dir: string): boolean => slice.get().tree.open.has(`dir:${dir}`),
 
-    /** Closes the search's options menu or the tree's flyout on a press outside it and its button; true when one closed. */
-    press(target: EventTarget | null, pinned: boolean): boolean {
-      const inside = (selector: string) => target instanceof Element && target.closest(selector) !== null;
-      const now = slice.get();
-      const options = now.tree.options && !inside('.tree-options');
-      const flyout = now.flyout && !pinned && !inside('.changes-tree, .changes-tree-button');
-
-      if (options) {
-        commands.closeMenus({ options: false });
-      }
-
-      if (flyout) {
-        update({ flyout: false });
-      }
-
-      return options || flyout;
-    },
-
-    /** Closes the search's options menu on Escape: which button takes the focus back, or null for none. */
-    escape(): 'options' | null {
-      if (!slice.get().tree.options) {
-        return null;
-      }
-
-      commands.closeMenus({ options: false });
-      return 'options';
-    },
-
     /** Shows the changed file shown in the Changes tab, at its diff; the file stays in the Files tab for the way back. */
     openDiff(): void {
       const path = slice.get().file?.path ?? '';
@@ -265,7 +233,6 @@ export function FilesPane({ pane, files, ports }: { pane: HTMLElement; files: Fi
         </ExplorerHandlersContext.Provider>
       )}
       rowToggled={files.rowToggled}
-      press={files.press}
       drawn={files.drawn}
     >
       <p class="empty">Choose a file in the tree to show it here.</p>

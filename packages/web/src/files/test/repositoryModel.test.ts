@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
 describe('repository helpers', () => {
   it('lists a folder’s folders and files, each sorted', () => {
@@ -201,7 +202,7 @@ describe('repository reads', () => {
 
     fixture.start();
     await fixture.openFilesTab();
-    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
     fixture.searchAnswers.push({ body: found('older.ts'), gate: new Promise<void>((done) => (release = done)) }, { body: found('newer.ts') });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
@@ -209,10 +210,10 @@ describe('repository reads', () => {
 
     box.value = 'old';
     box.dispatchEvent(new Event('input', { bubbles: true }));
-    fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-option="text"]')!.click());
     vi.useRealTimers();
     await fixture.flush();
-    fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click());
     await vi.waitFor(() => expect(fixture.rows().map(([label]) => label)).toEqual(['newer.ts', 'newer.ts']));
     release();
     await fixture.handled((url) => url.startsWith('/v1/conversation/search') && url.includes('&case=0'));
@@ -230,8 +231,8 @@ describe('repository reads', () => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
     vi.advanceTimersByTime(1000);
     vi.useRealTimers();
-    fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click();
-    fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click();
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-action="tree-options"]')!.click());
+    act(() => fixture.tree().querySelector<HTMLElement>('[data-option="matchCase"]')!.click());
     await fixture.flush();
     expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/search'))).toEqual([]);
     expect(fixture.rows().slice(1).map(([label]) => label)).toEqual(['pool.ts', 'pool.bench.ts']);

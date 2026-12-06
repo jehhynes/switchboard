@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { fileKind, fileAt } from '../../files/repositoryModel.js';
 import { compareValid, emptyNote, listBase, listNote, rowTitle, rangeKind, rangeLabel, tickRange } from '../changes.js';
 import { diffNote, listRef } from '../diffScheduler.js';
@@ -272,7 +273,7 @@ describe('the Changes list', () => {
   const openList = async () => {
     button().click();
     await flush();
-    goToButton().click();
+    act(() => goToButton().click());
     await flush();
   };
 
@@ -283,7 +284,7 @@ describe('the Changes list', () => {
     expect(gets).toEqual([]);
 
     button().click();
-    goToButton().click();
+    act(() => goToButton().click());
     expect(root.querySelector('.changes-menu')!.textContent).toContain('Reading the changes');
     await flush();
 
@@ -316,16 +317,17 @@ describe('the Changes list', () => {
     await flush();
     expect(listGets()).toHaveLength(2);
 
-    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    goToButton().focus();
+    act(() => void goToButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(root.querySelector('.changes-menu')).toBeNull();
     expect(document.activeElement).toBe(goToButton());
 
-    goToButton().click();
+    act(() => goToButton().click());
     await flush();
     expect(root.querySelector('.changes-menu')).not.toBeNull();
-    root.querySelector<HTMLElement>('.change-row')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => void root.querySelector<HTMLElement>('.change-row')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(root.querySelector('.changes-menu')).not.toBeNull();
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(root.querySelector('.changes-menu')).toBeNull();
   });
 
@@ -333,13 +335,18 @@ describe('the Changes list', () => {
   const rangeButton = () => root.querySelector<HTMLElement>('.changes-range')!;
   /** Chooses a range from the tree: the uncommitted changes, every change (the bar's way back), or a commit by its subject. */
   const pick = async (text: string) => {
-    if (text === 'All changes') {
-      root.querySelector<HTMLElement>('[data-action="changes-back"]')!.click();
-    } else if (text === 'Uncommitted changes') {
-      root.querySelector<HTMLElement>('.changes-tree [data-action="tree-range"][data-from="HEAD"]')!.click();
-    } else {
-      [...root.querySelectorAll<HTMLElement>('.changes-tree .tree-item.commit')].find((one) => one.querySelector('.tree-label')!.textContent!.includes(text))!.querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
-    }
+    const target =
+      text === 'All changes'
+        ? root.querySelector<HTMLElement>('[data-action="changes-back"]')!
+        : text === 'Uncommitted changes'
+          ? root.querySelector<HTMLElement>('.changes-tree [data-action="tree-range"][data-from="HEAD"]')!
+          : [...root.querySelectorAll<HTMLElement>('.changes-tree .tree-item.commit')].find((one) => one.querySelector('.tree-label')!.textContent!.includes(text))!.querySelector<HTMLElement>('[data-action="tree-range"]')!;
+
+    // A press, as a pointer gives one, before the click: the open Go to menu closes on it.
+    act(() => {
+      target.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      target.click();
+    });
 
     await flush();
   };
@@ -374,7 +381,7 @@ describe('the Changes list', () => {
     expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=HEAD&to=worktree');
     expect(rangeButton().textContent).toBe('Uncommitted');
     expect(rangeButton().querySelector('.codicon-diff-modified')).not.toBeNull();
-    goToButton().click();
+    act(() => goToButton().click());
     expect(root.querySelectorAll('.change-row')).toHaveLength(2);
     expect(root.querySelector<HTMLElement>('.changes-note')!.title).toBe('Uncommitted changes, against the last commit');
     expect(button().getAttribute('aria-label')).toBe('Changes, 1 of 2 uncommitted files viewed');
@@ -417,7 +424,7 @@ describe('the Changes list', () => {
 
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
     await flush();
-    goToButton().click();
+    act(() => goToButton().click());
     expect(root.querySelector('.changes-empty')!.textContent).toBe('This commit changes no files. Choose another range in the tree.');
   });
 
@@ -430,7 +437,7 @@ describe('the Changes list', () => {
 
     expect(listGets().slice(-2)).toEqual([`/v1/conversation/changes?pageKey=pk&from=${BASE}&to=${FIRST}`, '/v1/conversation/changes?pageKey=pk']);
     expect(rangeButton().textContent).toBe('All changes');
-    goToButton().click();
+    act(() => goToButton().click());
     expect(root.querySelectorAll('.change-row')).toHaveLength(3);
   });
 
