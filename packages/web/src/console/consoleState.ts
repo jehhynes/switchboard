@@ -15,5 +15,6 @@ export function consoleNote(session: PageState['session']): string | null {
     return 'No session has started yet.';
   }
 
-  return session.conversation === 'none' ? "This session is not a held session, so it has no console here." : null;
+  // The server says why, such as for a session whose start failed.
+  return session.conversation === 'none' ? (session.reason ?? "This session is not a held session, so it has no console here.") : null;
 }

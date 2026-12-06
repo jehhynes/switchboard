@@ -19,6 +19,7 @@ import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 import { heldRecord } from '@switchboard/claude';
+import { threadRecord } from '@switchboard/codex';
 
 describe('standalone sessions on the page (architecture.md § Window scope)', () => {
   function setup(transcriptReadBytes?: number) {
@@ -673,6 +674,17 @@ describe('sessionView', () => {
     // A session Switchboard did not hold has no conversation and cannot be resumed, ended or not.
     expect(sessionView(session({ state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'ended' })), true, true)).toMatchObject({ conversation: 'none' });
     expect(sessionView(session({ state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'idle' })), true, true)).toMatchObject({ conversation: 'none' });
+  });
+
+  it('offers no Resume for a session that ended before its start gave it an ID, of either provider', () => {
+    const view = (patch: Partial<StoredSession>) => sessionView(session(patch), sessionViewOf(BUILT_IN_PROVIDERS, session(patch)), true, true);
+    const never = { conversation: 'none', reason: 'The session never started.' };
+
+    expect(view({ providerRecord: heldRecord(true), state: 'ended', outcome: 'failed', nativeSessionId: null, shortId: null })).toMatchObject(never);
+    expect(view({ provider: 'codex', providerRecord: threadRecord(null), state: 'ended', outcome: 'failed', nativeSessionId: null, shortId: null })).toMatchObject(never);
+    // One that started takes its Resume, and one still starting has no ID yet.
+    expect(view({ provider: 'codex', providerRecord: threadRecord(null), state: 'ended', nativeSessionId: 'thread-1' })).toMatchObject({ conversation: 'full' });
+    expect(view({ providerRecord: heldRecord(true), state: 'starting', nativeSessionId: null })).toMatchObject({ conversation: 'full', reason: null });
   });
 
   it('counts the background work a turn left running, from the state detail of its Stop (mechanics M124)', () => {

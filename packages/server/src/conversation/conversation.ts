@@ -142,6 +142,9 @@ export function stateView(state: ConversationState, session: Session | null, sho
   };
 }
 
+/** Why the page offers no Resume for an ended session whose start never gave it an ID. */
+const NEVER_STARTED = 'The session never started.';
+
 function sessionType(kind: Session['kind'], interactive: boolean): string {
   return kind === 'setup' ? 'Setup session' : interactive ? 'Interactive session' : 'Task session';
 }
@@ -155,10 +158,12 @@ export function sessionView(session: Session, shown: ProviderSessionView, curren
   const waitingFor = shown.waitsOn;
   // A message to an ended session may resume it first (PRD R107); an ended session the terminal holder held resumes through the page's Resume.
   const resumable = shown.messageResumes;
-  const conversation = shown.noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || !tracked ? 'read-only' : 'full';
+  // An ended session its start never gave an ID has nothing to resume, so the page offers no Resume.
+  const noMessages = shown.noMessages ?? (session.state === 'ended' && session.nativeSessionId === null ? NEVER_STARTED : null);
+  const conversation = noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || !tracked ? 'read-only' : 'full';
   const reason =
-    shown.noMessages !== null
-      ? shown.noMessages
+    noMessages !== null
+      ? noMessages
       : session.state === 'ended' && !resumable
         ? // The page's Resume resumes a session the terminal holder held (PRD R109); any other has nothing to resume.
           shown.console?.session !== undefined

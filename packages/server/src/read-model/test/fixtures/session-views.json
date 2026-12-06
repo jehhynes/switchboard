@@ -1436,8 +1436,8 @@
         "waitingFor": null,
         "launch": null,
         "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended.",
+        "conversation": "none",
+        "reason": "The session never started.",
         "limit": null,
         "background": null
       },
@@ -1450,8 +1450,8 @@
         "waitingFor": null,
         "launch": null,
         "current": true,
-        "conversation": "read-only",
-        "reason": "The session has ended.",
+        "conversation": "none",
+        "reason": "The session never started.",
         "limit": null,
         "background": null
       },
