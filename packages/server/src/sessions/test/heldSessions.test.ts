@@ -7,8 +7,8 @@ import { HolderClient, HolderError, parseClientMessage, recordPath } from '@swit
 import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import type { Session, SessionOps, SessionTerminal, Ticket, WorkItem } from '@switchboard/core';
-import { afterEach, describe, expect, it } from 'vitest';
-import { HeldSessions } from '../heldSessions.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HeldSessions, ROSTER_WAIT_MS } from '../heldSessions.js';
 import type { HeldSessionsDeps } from '../heldSessions.js';
 import type { HolderConnection, HolderFound, HolderRestart } from '../holder.js';
 import { ENDING, SessionLanes } from '../lanes.js';
@@ -617,11 +617,56 @@ describe("a held session in the page's console (architecture.md § Web page)", (
     await h.held.write('s1', 'q', false, 6);
     expect(calls.slice(-2)).toEqual(['write s1 p false if 5', 'write s1 q false if 6']);
 
-    // A write the client never sent delivered nothing; one whose connection closed after it was sent may have.
+    // A write the client never sent delivered nothing; one whose connection closed after it was sent may have. Neither reads the roster.
+    const reads = vi.fn(async () => {});
+
+    h.deps.readRoster = reads;
     holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
     await expect(h.held.write('s1', 'k')).rejects.toBeInstanceOf(NotWritten);
     holder.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.'));
     await expect(h.held.write('s1', 'k')).rejects.not.toBeInstanceOf(NotWritten);
+    expect(reads).not.toHaveBeenCalled();
+
+    // A write the holder refused, as for a process that exited, reads the roster before it answers, which ends such a session.
+    let order: string[] = [];
+
+    h.deps.readRoster = async () => void order.push('roster read');
+    holder.write = () => Promise.reject(new HolderError('Session s1 has ended.', true));
+    await h.held.write('s1', 'k').catch((error: unknown) => order.push(`refused: ${(error as Error).message} ${String(error instanceof NotWritten)}`));
+    expect(order).toEqual(['roster read', 'refused: Session s1 has ended. true']);
+
+    // A roster read that fails is logged, and the write is still refused.
+    order = [];
+    h.deps.readRoster = async () => Promise.reject(new Error('no list'));
+    await expect(h.held.write('s1', 'k')).rejects.toThrow(new NotWritten('Session s1 has ended.'));
+    expect(h.logs).toContain('session s1: reading the roster after the holder refused input failed: no list');
+
+    // A refusal tied to a screen, as one that changed since it was read, answers at once.
+    const screenReads = vi.fn(async () => {});
+
+    h.deps.readRoster = screenReads;
+    holder.write = () => Promise.reject(new HolderError('The terminal changed since its screen was read.', true));
+    await expect(h.held.write('s1', 'k', false, 3)).rejects.toBeInstanceOf(NotWritten);
+    expect(screenReads).not.toHaveBeenCalled();
+
+    // A roster read that hangs, as behind a slow provider, holds the refusal for at most ROSTER_WAIT_MS.
+    vi.useFakeTimers();
+
+    try {
+      h.deps.readRoster = () => new Promise(() => {});
+      holder.write = () => Promise.reject(new HolderError('Session s1 has ended.', true));
+
+      let settled: unknown = null;
+      const refused = h.held.write('s1', 'k').catch((error: unknown) => (settled = error));
+
+      await vi.advanceTimersByTimeAsync(ROSTER_WAIT_MS - 1);
+      expect(settled).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      await refused;
+      expect(settled).toBeInstanceOf(NotWritten);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

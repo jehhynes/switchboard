@@ -23,6 +23,9 @@ export function holderCannotView(stopAll: string): string {
   return `The terminal holder is from an older build and cannot show the session's console here. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
 
+/** How long a refused write waits for the roster read it starts, which a slow provider's read could otherwise hold for its own deadline. */
+export const ROSTER_WAIT_MS = 5_000;
+
 /** Why a message cannot be typed into a session (architecture.md § Typing a message). */
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
 
@@ -328,6 +331,17 @@ export class HeldSessions {
     try {
       return await holder.write(this.typedTerminal(session), data, key, ifRev);
     } catch (error) {
+      // A refusal of input not tied to a screen can mean the process exited, as after `/exit` in the Console, so the roster is read before the
+      // refusal answers, for at most `ROSTER_WAIT_MS`: the session then ends at once, rather than at the next timed read, and the page offers
+      // Resume instead of a Send every resend is refused.
+      if (error instanceof HolderError && error.refused && ifRev === undefined) {
+        const read = this.deps.readRoster().catch((failure: unknown) => this.deps.log(`session ${session}: reading the roster after the holder refused input failed: ${(failure as Error).message}`, 'warn'));
+        let timer: NodeJS.Timeout | undefined;
+
+        await Promise.race([read, new Promise<void>((done) => (timer = setTimeout(done, ROSTER_WAIT_MS)).unref?.())]);
+        clearTimeout(timer);
+      }
+
       // A refusal or a request never sent did nothing; a connection lost after the request may have delivered the input.
       throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;
     }

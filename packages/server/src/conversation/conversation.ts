@@ -2147,6 +2147,9 @@ export class ConversationService {
 
       const gone = { ...message, delivery: 'not-sent' as const, error: outcome.error, provisional: false };
 
+      // A refusal may come with the session's end, as when its process exited, so the windows see the ended session before the draft comes back.
+      this.#sendSessions();
+
       // A window that closed while the message was settled gets it when a window shows the session again.
       if (giveBack && this.deps.pageScopes.showing(message.sessionId).every((key) => !this.#streams.has(key))) {
         this.#toGiveBack.set(message.sessionId, [...(this.#toGiveBack.get(message.sessionId) ?? []), gone]);
