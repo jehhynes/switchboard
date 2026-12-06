@@ -2,12 +2,12 @@
 // scroller, and its screen stays inside the pane, for sessions larger than the pane, drawn there at once or after the pane narrows.
 // --shots <dir> saves a screenshot of the pane with its output in each scenario, dark and light.
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PAGE_ASSETS } from '../dist/index.js';
-import { launchBrowser, removeTemp, stopBrowser } from './browser-process.mjs';
+import { openChrome, removeTemp, stopBrowser } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
@@ -108,8 +108,7 @@ window.checked = location.hash === '#shots' ? null : (async () => {
  * each scheme on its own and saves the pane's screenshot.
  */
 async function inBrowser(url) {
-  const profile = join(dir, 'profile');
-  const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, `--user-data-dir=${profile}`, `--force-device-scale-factor=${SCALE}`, '--window-size=2000,1400', 'about:blank']);
+  const { launch, socket } = await openChrome(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, `--force-device-scale-factor=${SCALE}`, '--window-size=2000,1400', 'about:blank'], dir);
 
   try {
     const deadline = Date.now() + (shots === null ? 60_000 : 300_000);
@@ -123,31 +122,6 @@ async function inBrowser(url) {
 
       return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
     };
-    let port = null;
-
-    while (port === null) {
-      if (launch.ended !== null) throw new Error(`${launch.ended.message} before it opened a DevTools port`);
-      if (Date.now() > deadline) throw new Error(`${browsers[0]} opened no DevTools port`);
-      try {
-        port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
-      } catch {
-        await new Promise((done) => setTimeout(done, 100));
-      }
-    }
-
-    let target;
-
-    while (target === undefined) {
-      if (Date.now() > deadline) throw new Error('The browser opened no page');
-      // DevTools can refuse a connection for a moment after it writes its port.
-      target = (await bounded(fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json()), 'listing pages').catch(() => [])).find((one) => one.type === 'page');
-      if (target === undefined) await new Promise((done) => setTimeout(done, 100));
-    }
-
-    const socket = new WebSocket(target.webSocketDebuggerUrl);
-
-    await bounded(new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); }), 'connecting to DevTools');
-
     const replies = new Map();
     let id = 0;
 

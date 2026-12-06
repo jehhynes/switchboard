@@ -17,6 +17,13 @@ export function stopBrowser(
   exited: Promise<unknown>,
   deps?: { platform?: string; run?: (command: string, args: string[], options: object) => unknown; warn?: (line: string) => void },
 ): Promise<void>;
+export function startTwice<T>(command: string, start: () => Promise<T>, options?: { log?: (line: string) => void; signal?: AbortSignal }): Promise<T>;
+export function openChrome(
+  command: string,
+  args: string[],
+  dir: string,
+  options?: { deadlineMs?: number; log?: (line: string) => void; fetch?: (url: string, init?: object) => Promise<{ json(): Promise<unknown> }> },
+): Promise<{ launch: ReturnType<typeof launchBrowser>; socket: WebSocket }>;
 export function removeTemp(dir: string, deps?: { rm?: (dir: string, options: object) => void; warn?: (line: string) => void }): void;
 export const UNDECLARED: RegExp;
 export function undeclaredAnswer(message: { id?: number; method?: string; params?: { type?: string; args?: Array<{ value?: unknown }> } }): string | null;

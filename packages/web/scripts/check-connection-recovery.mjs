@@ -5,14 +5,13 @@
 // The offline banner, Signed out and Update ready show at each size check-page-layout.mjs draws, in both schemes (sizes).
 // Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --only <a,b> and --skip <a,b> run only those scenarios or
 // all but those; --assets <dist/index.js> runs against another build of the page, as the one before a change. Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
+import { openChrome, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
-import { checkWait } from './check-wait.mjs';
 import { GITHUB_ICON } from './source-icons.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -187,7 +186,7 @@ await new Promise((done) => httpServer.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + httpServer.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-offline-check-'));
-const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
+let launch = null;
 const PHONE = { width: 393, height: 793, deviceScaleFactor: 2, mobile: true };
 /** check-page-layout.mjs's sizes: an iPhone upright and on its side, an iPad on its side and the 1800 and 1920 px desktops with a mouse. */
 const SIZES = {
@@ -201,34 +200,13 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 let failed = 0;
 
 try {
-  const deadline = Date.now() + 60_000;
-  let port;
+  let socket;
 
-  while (port === undefined) {
-    if (launch.ended !== null) throw new Error(launch.ended.message + ' before it opened a DevTools port');
-    if (Date.now() > deadline) throw new Error(browsers[0] + ' opened no DevTools port');
-    try {
-      port = readFileSync(join(dir, 'profile', 'DevToolsActivePort'), 'utf8').split('\n')[0];
-    } catch {
-      await wait(100);
-    }
-  }
+  ({ launch, socket } = await openChrome(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, 'about:blank'], dir));
 
-  const target = await checkWait('waiting for the browser page', async (signal) => {
-    for (;;) {
-      signal.throwIfAborted();
-      const page = (await fetch('http://127.0.0.1:' + port + '/json', { signal }).then((answer) => answer.json()).catch(() => [])).find((one) => one.type === 'page');
-
-      if (page !== undefined) return page;
-      await wait(100);
-    }
-  });
-
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
   const replies = new Map();
   let id = 0;
 
-  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
   /** The first answer or event of the fake server that the page could not read by its declaration, which fails the scenario it came in. */
   let undeclared = null;
 
@@ -865,7 +843,7 @@ try {
 
   socket.close();
 } finally {
-  await stopBrowser(launch.browser, launch.exited);
+  if (launch !== null) await stopBrowser(launch.browser, launch.exited);
   httpServer.close();
   removeTemp(dir);
 }

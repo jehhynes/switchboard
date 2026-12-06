@@ -97,8 +97,9 @@ await withExtensionBrowser({
     return ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port=0'];
   },
   respond, portFile: 'WebDriverBiDiServer.json', readPort: (text) => JSON.parse(text).ws_port,
-}, async (port, onClose) => {
-  const socket = new WebSocket('ws://127.0.0.1:' + port + '/session');
-  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
-  await run(socket, onClose);
-});
+  async connect(port) {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/session');
+    await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('WebDriver BiDi refused the connection')); });
+    return socket;
+  },
+}, run);

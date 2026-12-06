@@ -142,8 +142,8 @@ await withExtensionBrowser({
     '--user-data-dir=' + profile, '--disable-extensions-except=' + dist, '--load-extension=' + dist, 'about:blank',
   ],
   respond, portFile: 'DevToolsActivePort', readPort: (text) => Number(text.split('\n')[0]),
-}, async (port, onClose) => {
-  const browser = await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 8_000 });
+  connect: (port) => chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 8_000 }),
+}, async (browser, onClose) => {
   onClose(async () => (await browser.newBrowserCDPSession()).send('Browser.close'));
   await check(browser.contexts()[0]);
 });

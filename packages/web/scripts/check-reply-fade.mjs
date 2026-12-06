@@ -5,12 +5,12 @@
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install. --shots <dir> saves each size's
 // conversation folded and opened, the long reply alone, and the newest reply before and after a newer one comes; --linear draws the fade's
 // box with a linear mask instead, to compare; --report prints the measurements.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PAGE_ASSETS } from '../dist/index.js';
-import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
+import { openChrome, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 import { GITHUB_ICON } from './source-icons.mjs';
 
@@ -149,44 +149,18 @@ await new Promise((done) => httpServer.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + httpServer.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-fade-check-'));
-const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
+let launch = null;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 let failed = 0;
 
 try {
-  const deadline = Date.now() + 60_000;
-  let port;
+  let socket;
 
-  while (port === undefined) {
-    if (launch.ended !== null) throw new Error(launch.ended.message + ' before it opened a DevTools port');
-    if (Date.now() > deadline) throw new Error(browsers[0] + ' opened no DevTools port');
-    try {
-      port = readFileSync(join(dir, 'profile', 'DevToolsActivePort'), 'utf8').split('\n')[0];
-    } catch {
-      await wait(100);
-    }
-  }
+  ({ launch, socket } = await openChrome(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, 'about:blank'], dir));
 
-  let target;
-  // Headless Chrome on a slow runner can start without its about:blank page; after 5 seconds the check opens one.
-  const askAt = Date.now() + 5_000;
-  let asked = false;
-
-  while (target === undefined) {
-    if (Date.now() > deadline) throw new Error('The browser opened no page');
-    target = (await fetch('http://127.0.0.1:' + port + '/json').then((answer) => answer.json()).catch(() => [])).find((one) => one.type === 'page');
-    if (target === undefined && !asked && Date.now() > askAt) {
-      asked = true;
-      await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', { method: 'PUT' }).catch(() => undefined);
-    }
-    if (target === undefined) await wait(100);
-  }
-
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
   const replies = new Map();
   let id = 0;
 
-  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
   /**
    * The first answer or event of the fake server that the page could not read by its declaration, which fails the check; it also fails each DevTools command
    * waiting then or sent later, as a page that could not read its answer may never draw what a wait looks for.
@@ -344,7 +318,7 @@ try {
   if (undeclared !== null) throw new Error(undeclared);
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
-  await stopBrowser(launch.browser, launch.exited);
+  if (launch !== null) await stopBrowser(launch.browser, launch.exited);
   httpServer.close();
   removeTemp(dir);
 }

@@ -38,7 +38,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from '../dist/index.js';
 import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
-import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
+import { openChrome, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 import { checkWait } from './check-wait.mjs';
 import { GITHUB_ICON, ZOHO_ICON } from './source-icons.mjs';
@@ -1686,7 +1686,7 @@ const base = 'http://127.0.0.1:' + httpServer.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-shell-check-'));
 // No back-forward cache, so each view's document is unloaded rather than kept when the next one opens: a document of an earlier view that
 // still runs hears the next view's clear of the artifacts seen (the fake) and writes its own record back over it.
-const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', '--disable-features=BackForwardCache', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
+let launch = null;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 /** How long the page stays quiet after a step, and before a view is measured, in ms. */
 const STEP_QUIET = 30;
@@ -1738,39 +1738,13 @@ const FILE_VIEW_SCROLL = `[...document.querySelectorAll('.diff-host.file-view')]
 let failed = 0;
 
 try {
-  const deadline = Date.now() + 60_000;
-  let port;
+  let socket;
 
-  while (port === undefined) {
-    if (launch.ended !== null) throw new Error(launch.ended.message + ' before it opened a DevTools port');
-    if (Date.now() > deadline) throw new Error(browsers[0] + ' opened no DevTools port');
-    try {
-      port = readFileSync(join(dir, 'profile', 'DevToolsActivePort'), 'utf8').split('\n')[0];
-    } catch {
-      await wait(100);
-    }
-  }
+  ({ launch, socket } = await openChrome(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', '--disable-features=BackForwardCache', ...pinArgs, 'about:blank'], dir));
 
-  let target;
-  // Headless Chrome on a slow runner can start without its about:blank page; after 5 seconds the check opens one.
-  const askAt = Date.now() + 5_000;
-  let asked = false;
-
-  while (target === undefined) {
-    if (Date.now() > deadline) throw new Error('The browser opened no page');
-    target = (await fetch('http://127.0.0.1:' + port + '/json').then((answer) => answer.json()).catch(() => [])).find((one) => one.type === 'page');
-    if (target === undefined && !asked && Date.now() > askAt) {
-      asked = true;
-      await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', { method: 'PUT' }).catch(() => undefined);
-    }
-    if (target === undefined) await wait(100);
-  }
-
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
   const replies = new Map();
   let id = 0;
 
-  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
   /**
    * The first answer or event of the fake server that the page could not read by its declaration, which fails the check; it also fails each DevTools command
    * waiting then or sent later, as a page that could not read its answer may never draw what a wait looks for.
@@ -2390,7 +2364,7 @@ try {
   if (undeclared !== null) throw new Error(undeclared);
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
-  await stopBrowser(launch.browser, launch.exited);
+  if (launch !== null) await stopBrowser(launch.browser, launch.exited);
   httpServer.close();
   removeTemp(dir);
 }
