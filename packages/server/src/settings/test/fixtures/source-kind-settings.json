@@ -1,0 +1,402 @@
+{
+  "github valid": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "github": {
+          "name": "github",
+          "config": {
+            "ghPath": "gh",
+            "repo": "acme/widgets",
+            "labels": {
+              "acme/dash": "dash"
+            },
+            "logins": [
+              "me"
+            ],
+            "requireAssignee": true,
+            "waitForBlockers": false,
+            "includeClosed": false,
+            "project": {
+              "owner": "acme",
+              "number": 3,
+              "statusField": "Status"
+            },
+            "assignedStatuses": [
+              "Dev"
+            ],
+            "branchPattern": "^(\\d+)-",
+            "maxPages": 5,
+            "rolesFile": null
+          }
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": []
+  },
+  "github missing logins": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "github": {
+          "error": "sources.github.logins must list at least one login."
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.github.logins",
+        "message": "sources.github.logins must list at least one login.",
+        "scope": "source"
+      }
+    ]
+  },
+  "github maxPages not a number": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "github": {
+          "error": "sources.github.maxPages must be a whole number of at least 1."
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.github.maxPages",
+        "message": "sources.github.maxPages must be a whole number of at least 1.",
+        "scope": "source"
+      }
+    ]
+  },
+  "github unknown key": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "github": {
+          "error": "sources.github.token is not a setting."
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.github.token",
+        "message": "sources.github.token is not a setting.",
+        "scope": "source"
+      }
+    ]
+  },
+  "zoho valid": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "zoho": {
+          "name": "zoho",
+          "config": {
+            "tokenCommand": "bash ~/token.sh",
+            "apiBase": "https://desk.zoho.com/api/v1",
+            "orgId": "700000001",
+            "agentId": "8000000000000000001",
+            "scopeField": "cf_tier",
+            "scopeValue": "Tier 2",
+            "scopeHistoryField": "",
+            "poolTeams": [],
+            "automationAgentIds": [],
+            "contextFields": [
+              "cf_tier"
+            ],
+            "historyFields": [
+              "Status",
+              "Case Owner",
+              "Team"
+            ],
+            "maxPages": 20
+          }
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": []
+  },
+  "zoho missing agentId": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "zoho": {
+          "error": "sources.zoho.agentId must be set to your Zoho agent ID, as a string."
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.zoho.agentId",
+        "message": "sources.zoho.agentId must be set to your Zoho agent ID, as a string.",
+        "scope": "source"
+      }
+    ]
+  },
+  "zoho poolTeams not a list": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "zoho": {
+          "error": "sources.zoho.poolTeams must list names as non-empty strings."
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.zoho.poolTeams",
+        "message": "sources.zoho.poolTeams must list names as non-empty strings.",
+        "scope": "source"
+      }
+    ]
+  },
+  "zoho unknown key": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "zoho": {
+          "error": "sources.zoho.credentialsPath is not a setting."
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.zoho.credentialsPath",
+        "message": "sources.zoho.credentialsPath is not a setting.",
+        "scope": "source"
+      }
+    ]
+  },
+  "adhoc valid": {
+    "load": {
+      "settingsError": null,
+      "sources": {},
+      "adhoc": {
+        "repoRoot": "D:/work",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": []
+  },
+  "adhoc without repoRoot, which it does not need": {
+    "load": {
+      "settingsError": null,
+      "sources": {},
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": []
+  },
+  "adhoc repoRoot not text": {
+    "load": {
+      "settingsError": "sources.adhoc.repoRoot must be a string.",
+      "sources": {},
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.adhoc.repoRoot",
+        "message": "sources.adhoc.repoRoot must be a string.",
+        "scope": "file"
+      }
+    ]
+  },
+  "adhoc unknown key": {
+    "load": {
+      "settingsError": null,
+      "sources": {},
+      "adhoc": {
+        "repoRoot": "D:/work",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": []
+  },
+  "schedule valid": {
+    "load": {
+      "settingsError": null,
+      "sources": {},
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {
+        "daily": {
+          "playbook": "ops:report",
+          "repoRoot": "D:/work",
+          "every": "day",
+          "day": null,
+          "at": 540
+        }
+      }
+    },
+    "check": []
+  },
+  "schedule missing playbook": {
+    "load": {
+      "settingsError": "schedules.daily.playbook must name a task playbook.",
+      "sources": {},
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "schedules.daily.playbook",
+        "message": "schedules.daily.playbook must name a task playbook.",
+        "scope": "file"
+      }
+    ]
+  },
+  "schedule at not text": {
+    "load": {
+      "settingsError": "schedules.daily.at must be a time from 00:00 to 23:59, such as 09:00.",
+      "sources": {},
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "schedules.daily.at",
+        "message": "schedules.daily.at must be a time from 00:00 to 23:59, such as 09:00.",
+        "scope": "file"
+      }
+    ]
+  },
+  "schedule unknown key": {
+    "load": {
+      "settingsError": "schedules.daily.hour is not a setting.",
+      "sources": {},
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "schedules.daily.hour",
+        "message": "schedules.daily.hour is not a setting.",
+        "scope": "file"
+      }
+    ]
+  },
+  "message-alone plugin valid": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "forum": {
+          "name": "forum",
+          "config": {
+            "userId": "7",
+            "limit": 20
+          }
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": []
+  },
+  "message-alone plugin missing userId": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "forum": {
+          "error": "sources.forum.userId must be set."
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.forum.userId",
+        "message": "sources.forum.userId must be set.",
+        "scope": "source"
+      }
+    ]
+  },
+  "message-alone plugin limit not a number": {
+    "load": {
+      "settingsError": null,
+      "sources": {
+        "forum": {
+          "error": "sources.forum.limit must be a whole number."
+        }
+      },
+      "adhoc": {
+        "repoRoot": "",
+        "order": 0
+      },
+      "schedules": {}
+    },
+    "check": [
+      {
+        "path": "sources.forum.limit",
+        "message": "sources.forum.limit must be a whole number.",
+        "scope": "source"
+      }
+    ]
+  }
+}
