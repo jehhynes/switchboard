@@ -131,5 +131,9 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
       return { category: 'ticket', icon: 'circle-small', text: '' };
   }
 
+  // A fact type with no case fails the typecheck here: History leaves out an entry with no headline, so a missed type would vanish silently.
+  // A stored type this build does not know still reaches this line at run time.
+  void (fact satisfies never);
+
   return undefined;
 }
