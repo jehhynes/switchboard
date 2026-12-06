@@ -1,141 +1,23 @@
-import { heldSessions as createHeldSessions, HeldDialog } from '../console/heldSessions.js';
-import type { HeldSessionsDialog } from '../console/heldSessions.js';
-import { ListDialogFrame as Frame } from './listDialogFrame.js';
-import type { ComponentChildren, VNode } from 'preact';
-import { ProviderMark } from '../shell/providerIcons.js';
-import { mount } from '../shell/island.js';
-import { LogViewer } from '../log/logViewer.js';
-import { GrowingText } from '../dialogs/grow.js';
-import { AppShortcut } from './appShortcut.js';
-import { EXTENSION_DOWNLOAD } from '@switchboard/core/pageRoutes';
-import type { ProviderDescriptor, SourceIcon, ThemeColor } from '@switchboard/core';
-import { fullTime } from '../shell/formatTime.js';
-import { timeAgo, timeAt } from '@switchboard/core/time';
-import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
-import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
-import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
-import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
-import { HOLDER_RESTART } from '@switchboard/core/heldRoutes';
+// The list's header (architecture.md § Web page, List header): its title row of source icons, the bell, Search, New session, More actions and the
+// pin, and the search row under it, with their menus. Which menu is open is the header's own state; the search, the dialogs and the sources are
+// the server's and the slices'.
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { SourceIcon, ThemeColor } from '@switchboard/core';
+import type { NoticeAction, PageGroup, PageHeader, SourceGroup } from '@switchboard/protocol';
+import { NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import type { HeldSessions } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
+import type { Post } from '../connection/call.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
-import { device } from '../shell/deviceStorage.js';
-
-type Answer = { status: number; body: Record<string, unknown> };
-
-export interface ListHeaderDeps {
-  fetch?: typeof fetch;
-  /** Posts a page command with the page key, as the page's other commands do, giving up after `timeout` when given. */
-  post(name: string, body: Record<string, unknown>, options?: { timeout: number }): Promise<Answer>;
-  /** Draws the page again after the header changed what it shows. */
-  redraw(): void;
-  /** Opens a work item's conversation, as a click on its row does. */
-  select(workItemId: number): void;
-  /** Opens Settings (architecture.md § Web page), at `page` when given. */
-  openSettings?(page?: string): void;
-  /** Reloads the page, for an installed app with no browser reload. */
-  reload?(): void;
-  now(): number;
-  /** Whether the page is the one on this computer, which may pair devices, open Settings and restart the holder (architecture.md § Remote access); false on a paired device. */
-  local?: boolean;
-  /**
-   * Whether the list is pinned as a column rather than a drawer (architecture.md § Web page), for its pin button;
-   * undefined where the pin would change nothing, which leaves the pin out.
-   */
-  pinned?(): boolean | undefined;
-  /** The pin button: pins the list as a column, or unpins it into the drawer. */
-  pin?(pinned: boolean): void;
-  /** Shows why the header's action failed in the page's toast (toast.tsx), or hides a refusal shown there with null. */
-  refused(text: string | null): void;
-  /** The connection's dot beside the title (connectionView.tsx). */
-  connection?(): DotView | null;
-}
-
-
-/** How long after the last key the New session form asks the server about a typed folder. */
-export const FOLDER_CHECK_MS = 300;
-/** The search box searches once it holds this many characters (PRD R63). */
-export const SEARCH_MINIMUM = 3;
-/** And this long after the last key. */
-export const SEARCH_DELAY_MS = 250;
-/** The searched ranges, as the range menu names them; the first is the Done list's two weeks, which the page has, the others ask the server. */
-export const RANGES = ['Last 2 weeks', 'Last month', 'Last 3 months', 'All time'] as const;
-
-/** A key without `gh`, `PR` or `#`, in lower case, so `#107` and `PR #107` name the row whose key is `gh 107`. */
-export function bareKey(key: string): string {
-  let bare = key.trim().toLowerCase();
-
-  for (const prefix of ['gh ', 'pr ']) {
-    if (bare.startsWith(prefix)) {
-      bare = bare.slice(prefix.length).trimStart();
-    }
-  }
-
-  return bare.replace(/^#+/, '');
-}
-
-/** Whether the text is a number, or a shown row's ticket key or link key, older Done rows the server found included, which the search takes at once rather than after the delay. */
-export function isKey(text: string, groups: readonly PageGroup[]): boolean {
-  const bare = bareKey(text);
-
-  return (bare !== '' && /^[0-9]+$/.test(bare)) || groups.some((group) => group.rows.some((row) => bareKey(row.ticket) === bare || row.links.some((link) => bareKey(link.label) === bare)));
-}
-
-/** Whether a row's search text holds every word of the filter, ignoring case. */
-export function matches(search: string, filter: string): boolean {
-  const text = search.toLocaleLowerCase();
-
-  return filter.toLocaleLowerCase().split(/\s+/).filter((word) => word !== '').every((word) => text.includes(word));
-}
-
-/** The epoch milliseconds a range searches from: a month or three months back, or 0 for all time. */
-export function rangeSince(range: number, now: number): number {
-  if (range >= RANGES.length - 1) {
-    return 0;
-  }
-
-  // As .NET's AddMonths: a day the target month lacks becomes its last day, so March 31 less a month is February 28, not March 3.
-  const since = new Date(now);
-  const day = since.getDate();
-
-  since.setDate(1);
-  since.setMonth(since.getMonth() - (range === 1 ? 1 : 3));
-  since.setDate(Math.min(day, new Date(since.getFullYear(), since.getMonth() + 1, 0).getDate()));
-  return since.getTime();
-}
-
-/**
- * The list a search shows (PRD R63): Done's rows, then those the server found before them, and in every group only the rows that match, groups with
- * none left out. Without a search, the list as it is.
- */
-export function filterGroups(groups: readonly PageGroup[], filter: string, older: readonly PageRow[]): PageGroup[] {
-  if (filter.trim() === '') {
-    return [...groups];
-  }
-
-  return groups.flatMap((group) => {
-    const listed = new Set(group.rows.map((row) => row.workItemId));
-    const all = group.key === 'done' ? [...group.rows, ...older.filter((row) => !listed.has(row.workItemId))] : group.rows;
-    const rows = all.filter((row) => matches(row.search, filter));
-
-    return rows.length === 0 ? [] : [{ ...group, rows }];
-  });
-}
-
-/** The search's state: the box, what it applied, its range, and the rows the server found before the Done list. */
-export interface SearchView {
-  open: boolean;
-  /** The box's text. */
-  query: string;
-  /** The text the list is filtered by; empty for none. */
-  filter: string;
-  /** An index of `RANGES`. */
-  range: number;
-  older: PageRow[];
-  more: boolean;
-  pending: boolean;
-  error: string | null;
-}
+import type { HeaderDialog } from './headerDialog.js';
+import type { RestartHolder } from './holderRestart.js';
+import type { NewSession } from './newSession.js';
+import { bellShows, NoticeBell } from './noticeBell.js';
+import { MENU_MAX_WIDTH, placeMenus } from '../shell/menuPlace.js';
+import { RANGES } from './search.js';
+import type { ListSearch } from './search.js';
 
 /** A colour as dark and light CSS properties named `prefix`: one colour serves both themes. */
 export function themeColor(prefix: string, color: string | ThemeColor | undefined): Record<string, string> {
@@ -170,217 +52,42 @@ function Gutter({ checked }: { checked: boolean }) {
   return <span class="menu-gutter" aria-hidden="true">{checked ? <span class="codicon codicon-check"></span> : null}</span>;
 }
 
-/** What a form says when the server finds no provider's CLI and gives no reason. */
-export const NO_PROVIDER = 'No provider is installed.';
-
-/** How the New session form runs a first message (PRD R122): an interactive session now, a task when there is room, or a task that waits for Start. */
-export type RunAs = 'now' | 'queue' | 'wait';
-
-/** The Run as choices, in the form's order. */
-export const RUN_AS: ReadonlyArray<{ value: RunAs; label: string }> = [
-  { value: 'now', label: 'Interactive, start now' },
-  { value: 'queue', label: 'Task, start when there is room' },
-  { value: 'wait', label: 'Task, wait for me to start it' },
-];
-
-/** Where this device keeps the Run as chosen last, which the form offers next time. */
-export const RUN_AS_KEY = 'switchboard.newSession.run';
-
-/** The Model list's value for Other…, which shows a text box. */
-export const OTHER_MODEL = ':other';
-
-/** The folder browser over the form: a folder's subfolders, or the starting places while `path` is null. */
-export interface FolderBrowser {
-  path: string | null;
-  parent: string | null;
-  folders: { name: string; path: string }[];
-  more: boolean;
-  busy: boolean;
-  error: string | null;
-}
-
-/** The New session form (PRD R122). `opId` stays the same for the form's retries, so the server creates once. */
-export interface NewSessionDialog {
-  kind: 'new';
-  opId: string;
-  folder: string;
-  /** Why the server refuses the typed folder, or null. */
-  folderError: string | null;
-  /** Whether the folder list under the field is open. */
-  folderOpen: boolean;
-  places: FolderPlaces | null;
-  browser: FolderBrowser | null;
-  provider: string;
-  /** The providers whose CLI the server finds, in its order; null while they load. */
-  installed: ProviderDescriptor[] | null;
-  /** Each provider's configured model, which Default names. */
-  models: Record<string, string>;
-  choices: Record<string, Array<{ id: string; label: string }>>;
-  /** The chosen model: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
-  model: string;
-  otherModel: string;
-  prompt: string;
-  run: RunAs;
-  more: boolean;
-  /** The schedule Run a schedule now runs, or '' for none. */
-  schedule: string;
-  busy: boolean;
-  error: string | null;
-}
-
-/**
- * A dialog the header opens over the page: the New session form, or one of More Actions' dialogs.
- */
-export type HeaderDialog =
-  | NewSessionDialog
-  | { kind: 'log' }
-  | HeldSessionsDialog
-  | { kind: 'extension'; remote: boolean }
-  | { kind: 'shortcut' }
-  | { kind: 'holder'; busy: boolean; error: string | null };
-
-/**
- * What the header has open: a source kind's menu (`source:<kind>`), the range menu (`range`), More Actions (`more`), the bell's notices
- * (`notices`), or nothing; and a dialog over the page.
- */
-export interface HeaderView {
-  menu: string | null;
-  search: SearchView;
-  dialog: HeaderDialog | null;
-  /** Whether the page is this computer's, which offers Pair a device, Open Settings and Restart and resume; false on a paired device. */
-  local?: boolean;
-  /** The connection's dot beside the title; none before the page first connected. */
-  connection?: DotView | null;
-  /** Whether the list is pinned, for the pin button at the header's end; left out, the header has no pin. */
-  pinned?: boolean;
-}
-
-/** The notice actions only this computer's page runs (architecture.md § Remote access); a paired device's page leaves their buttons out. */
-const LOCAL_ACTIONS: ReadonlySet<NoticeAction['kind']> = new Set(['settings', 'holder-restart']);
-
-/** A notice's action as this page offers it, or null where it offers none. */
-export function noticeAction(notice: PageNotice, local: boolean): NoticeAction | null {
-  return notice.action === undefined || (!local && LOCAL_ACTIONS.has(notice.action.kind)) ? null : notice.action;
-}
-
-/** The holder notice's Restart and resume, with what it asks first, while the server offers it; null otherwise. */
-export function holderRestart(header: PageHeader | null): Extract<NoticeAction, { kind: 'holder-restart' }> | null {
-  for (const notice of header?.notices ?? []) {
-    if (notice.action?.kind === 'holder-restart') {
-      return notice.action;
-    }
-  }
-
-  return null;
-}
-
-/** When a notice first showed, as the bell lists it: how long ago (`timeAgo`) within a day, else when (`timeAt`). */
-export function noticeTime(at: number, now: number): string {
-  return now - at < 24 * 60 * 60_000 ? timeAgo(Math.min(at, now), now) : timeAt(at, now);
-}
-
-/**
- * The bell (architecture.md § Web page, List header): shown only while an action notice is there, with their count; it opens the notices, each
- * with its time, its action and, where the server allows it, ×, then Dismiss all. A transient notice is listed but not counted.
- */
-function NoticeBell({ header, view, now }: { header: PageHeader | null; view: HeaderView; now: number }) {
-  const notices = header?.notices ?? [];
-  const count = notices.filter((one) => one.class === 'action').length;
-
-  if (count === 0) {
-    return null;
-  }
-
-  const open = view.menu === 'notices';
-  const label = `Notices: ${count}`;
-
-  return (
-    <div class="menu-anchor notice-anchor" data-key="notices">
-      <button type="button" class="icon notice-bell" data-action="list-notices" aria-haspopup="dialog" aria-expanded={open} title={label} aria-label={label}>
-        <span class="codicon codicon-bell" aria-hidden="true"></span>
-        <span class="notice-count" aria-hidden="true">
-          {count}
-        </span>
-      </button>
-      {open ? <NoticePanel notices={notices} local={view.local === true} now={now} /> : null}
-    </div>
-  );
-}
-
-/** The bell's dropdown: its title and Dismiss all, then each notice. */
-function NoticePanel({ notices, local, now }: { notices: PageNotice[]; local: boolean; now: number }) {
-  return (
-    <div class="glass menu notice-panel" role="dialog" aria-label="Notices">
-      <div class="notice-head">
-        <span class="codicon codicon-bell" aria-hidden="true"></span>
-        <h2 class="notice-title">Notices</h2>
-        {notices.some((one) => one.dismissible) ? (
-          <button type="button" class="notice-link" data-action="list-notice-dismiss-all">
-            Dismiss all
-          </button>
-        ) : null}
-      </div>
-      <ul class="notice-list">
-        {notices.map((notice) => {
-          const action = noticeAction(notice, local);
-
-          return (
-            <li key={notice.id} class={`notice ${notice.class}`} data-id={notice.id}>
-              <span class={`codicon codicon-${notice.class === 'transient' ? 'sync' : 'warning'} notice-icon`} aria-hidden="true"></span>
-              <div class="notice-body">
-                <p class="notice-text">{notice.text}</p>
-                <p class="notice-meta">
-                  <time dateTime={new Date(notice.at).toISOString()} title={fullTime(notice.at)}>
-                    {noticeTime(notice.at, now)}
-                  </time>
-                  {action === null ? null : (
-                    <button type="button" class="notice-link" data-action="list-notice-action" data-id={notice.id} data-kind={action.kind}>
-                      {action.label}
-                    </button>
-                  )}
-                </p>
-              </div>
-              {notice.dismissible ? (
-                <button type="button" class="icon dismiss" data-action="list-notice-dismiss" data-id={notice.id} title="Dismiss" aria-label="Dismiss">
-                  <span class="codicon codicon-close" aria-hidden="true"></span>
-                </button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-/**
- * A source kind's header icon (PRD R3, R71): its logo, grey while every source of the kind is off, and the server's tooltip. With one
- * source a click turns it on or off; with several it opens a menu with a check row per source, which stays open so several can change.
- */
 /** A source as the header and More name it: its kind's label, such as GitHub, with the source's own name when the kind has several. */
 function sourceName(group: SourceGroup, name: string): string {
   return group.sources.length > 1 ? `${group.label ?? group.kind}: ${name}` : (group.label ?? name);
 }
 
-function SourceButton({ group, view }: { group: SourceGroup; view: HeaderView }) {
+/** A check row of a source, which turns it on or off. */
+function SourceRow({ name, enabled, turn, children }: { name: string; enabled: boolean; turn(name: string, enabled: boolean): void; children: ComponentChildren }) {
+  return (
+    <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={enabled} data-action="list-source-entry" data-source={name} onClick={() => turn(name, !enabled)}>
+      <Gutter checked={enabled} />
+      {children}
+    </button>
+  );
+}
+
+/**
+ * A source kind's header icon (PRD R3, R71): its logo, grey while every source of the kind is off, and the server's tooltip. With one source a
+ * click turns it on or off; with several it opens a menu with a check row per source, which stays open so several can change.
+ */
+function SourceButton({ group, open, toggle, turn }: { group: SourceGroup; open: boolean; toggle(event: MouseEvent): void; turn(name: string, enabled: boolean): void }) {
   const several = group.sources.length > 1;
   const name = several ? (group.label ?? group.kind) : sourceName(group, group.sources[0]?.name ?? group.kind);
-  const open = view.menu === `source:${group.kind}`;
   const state = several ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open } : { 'aria-pressed': group.enabled };
 
   return (
     <div class="menu-anchor" data-key={`source-${group.kind}`}>
-      <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} {...state} title={group.title} aria-label={name}>
+      <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} {...state} title={group.title} aria-label={name} onClick={toggle}>
         <SourceLogo enabled={group.enabled} icon={group.icon} />
       </button>
       {several && open ? (
         <ul class="glass menu source-menu" role="menu" aria-label={`${group.label ?? group.kind} sources`}>
           {group.sources.map((one) => (
             <li role="none">
-              <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={one.enabled} data-action="list-source-entry" data-source={one.name}>
-                <Gutter checked={one.enabled} />
+              <SourceRow name={one.name} enabled={one.enabled} turn={turn}>
                 <span class="title">{one.name}</span>
-              </button>
+              </SourceRow>
             </li>
           ))}
         </ul>
@@ -389,94 +96,11 @@ function SourceButton({ group, view }: { group: SourceGroup; view: HeaderView })
   );
 }
 
-/**
- * The list's header (architecture.md § Web page), as one title row: the title, which takes what is left and ends in an ellipsis, then
- * the source icons; a refusal shows under it.
- */
-export function renderListHeader(header: PageHeader | null, view: HeaderView, now = Date.now()): VNode {
-  const sources = header?.sources ?? [];
-  const search = view.search;
-
-  return (
-    <>
-      {/* The bar alone in its box, so its sticky position has no room to move (shell.css, mechanics.md M176). */}
-      <div class="bar-frame">
-        <div class="list-header">
-          {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
-          <span class="list-title">
-            <img class="list-title-icon" src="switchboard-small.svg" alt="" width="16" height="16" />
-            <span class="list-title-text">Switchboard</span>
-            <ConnectionDot dot={view.connection} />
-          </span>
-          {sources.length === 0 ? null : (
-            <>
-              <div class="header-sources">
-                {sources.map((group) => (
-                  <SourceButton key={group.kind} group={group} view={view} />
-                ))}
-              </div>
-              <span class="header-separator" aria-hidden="true"></span>
-            </>
-          )}
-          <NoticeBell header={header} view={view} now={now} />
-          <button type="button" class="icon search-toggle" data-action="list-search" aria-pressed={search.open} title="Search" aria-label="Search">
-            <span class="codicon codicon-search" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="icon" data-action="list-new-session" title="New session" aria-label="New session">
-            <span class="codicon codicon-add" aria-hidden="true"></span>
-          </button>
-          <div class="menu-anchor" data-key="more">
-            <button type="button" class="icon more-actions" data-action="list-more" aria-haspopup="menu" aria-expanded={view.menu === 'more'} title="More actions" aria-label="More actions">
-              <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-            </button>
-            {view.menu === 'more' ? renderMoreMenu(header, view.local === true) : null}
-          </div>
-          {/* Outside the phone's layout (list.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (main.ts). */}
-          {view.pinned === undefined ? null : (
-            <button type="button" class="icon list-pin" data-action="list-pin" title={view.pinned ? 'Unpin list' : 'Pin list'} aria-label={view.pinned ? 'Unpin list' : 'Pin list'} aria-controls="list">
-              <span class={`codicon codicon-${view.pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>
-            </button>
-          )}
-        </div>
-      </div>
-      {/* The box and the searched range under the title row while the search is open. */}
-      {search.open ? (
-        <div class="search-row">
-          <div class="search-field">
-            <input type="search" class="search-box" placeholder="Search title, key, PR, playbook, branch" aria-label="Search" value={search.query} autocomplete="off" spellcheck={false} />
-            <button type="button" class="icon" data-action="list-search-clear" title="Clear search" aria-label="Clear search">
-              <span class="codicon codicon-close" aria-hidden="true"></span>
-            </button>
-          </div>
-          <div class="menu-anchor">
-            <button type="button" class="search-range" data-action="list-range" aria-haspopup="menu" aria-expanded={view.menu === 'range'} title="Choose how far back to search" aria-label={`Search range: ${RANGES[search.range]}`}>
-              <span>{RANGES[search.range]}</span>
-              <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-            </button>
-            {view.menu === 'range' ? (
-              <ul class="glass menu range-menu" role="menu" aria-label="Search range">
-                {RANGES.map((label, index) => (
-                  <li role="none">
-                    <button type="button" class="menu-row" role="menuitemradio" aria-checked={index === search.range} data-action="list-range-pick" data-range={String(index)}>
-                      <Gutter checked={index === search.range} />
-                      <span class="title">{label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
 /** A More Actions row: its codicon in the gutter, then its label. */
-function MoreRow({ action, icon, label }: { action: string; icon: string; label: string }) {
+function MoreRow({ action, icon, label, run }: { action: string; icon: string; label: string; run(): void }) {
   return (
     <li role="none">
-      <button type="button" class="menu-row" role="menuitem" data-action={action}>
+      <button type="button" class="menu-row" role="menuitem" data-action={action} onClick={run}>
         <span class="menu-gutter" aria-hidden="true">
           <span class={`codicon codicon-${icon}`}></span>
         </span>
@@ -488,21 +112,31 @@ function MoreRow({ action, icon, label }: { action: string; icon: string; label:
 
 const Separator = ({ classes = 'menu-separator' }: { classes?: string }) => <li class={classes} role="separator"></li>;
 
+/** What More actions' rows do. */
+interface MoreActions {
+  turn(name: string, enabled: boolean): void;
+  held(): void;
+  poll(): void;
+  reload(): void;
+  log(): void;
+  extension(): void;
+  shortcut(): void;
+  settings(page?: string): void;
+}
+
 /**
- * More actions (PRD R71), in groups: Held sessions; Check sources now,
- * Reload page, Show server log and Get the browser extension…; then Pair a device…, which opens Settings at Devices, and Settings…, on
- * this computer's page only.
- * On a phone, where the header has no room for them, the source icons come first as a check row per source.
+ * More actions (PRD R71), in groups: Held sessions; Check sources now, Reload page, Show server log and Get the browser extension…; then Pair a
+ * device…, which opens Settings at Devices, and Settings…, on this computer's page only. On a phone, where the header has no room for them, the
+ * source icons come first as a check row per source.
  */
-export function renderMoreMenu(header: PageHeader | null, local = false): VNode {
+function MoreMenu({ header, local, actions }: { header: PageHeader | null; local: boolean; actions: MoreActions }) {
   const sources = (header?.sources ?? []).flatMap((group) =>
     group.sources.map((one) => (
       <li role="none" class="more-source">
-        <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={one.enabled} data-action="list-source-entry" data-source={one.name}>
-          <Gutter checked={one.enabled} />
+        <SourceRow name={one.name} enabled={one.enabled} turn={actions.turn}>
           <SourceLogo enabled={one.enabled} icon={group.icon} />
           <span class="title">{sourceName(group, one.name)}</span>
-        </button>
+        </SourceRow>
       </li>
     )),
   );
@@ -510,1092 +144,132 @@ export function renderMoreMenu(header: PageHeader | null, local = false): VNode 
   return (
     <ul class="glass menu more-menu" role="menu" aria-label="More actions">
       {sources.length === 0 ? null : [...sources, <Separator classes="menu-separator more-source" />]}
-      <MoreRow action="list-later-held" icon="terminal" label="Held sessions" />
+      <MoreRow action="list-later-held" icon="terminal" label="Held sessions" run={actions.held} />
       <Separator />
-      <MoreRow action="list-poll" icon="refresh" label="Check sources now" />
-      <MoreRow action="list-reload" icon="debug-restart" label="Reload page" />
-      <MoreRow action="list-log" icon="output" label="Show server log" />
-      <MoreRow action="list-extension" icon="extensions" label="Get the browser extension…" />
-      <MoreRow action="list-shortcut" icon="desktop-download" label="Download app shortcut…" />
+      <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
+      <MoreRow action="list-reload" icon="debug-restart" label="Reload page" run={actions.reload} />
+      <MoreRow action="list-log" icon="output" label="Show server log" run={actions.log} />
+      <MoreRow action="list-extension" icon="extensions" label="Get the browser extension…" run={actions.extension} />
+      <MoreRow action="list-shortcut" icon="desktop-download" label="Download app shortcut…" run={actions.shortcut} />
       {local ? (
         <>
           <Separator />
-          <MoreRow action="list-devices" icon="device-mobile" label="Pair a device…" />
-          <MoreRow action="list-settings" icon="settings-gear" label="Settings…" />
+          <MoreRow action="list-devices" icon="device-mobile" label="Pair a device…" run={() => actions.settings('devices')} />
+          <MoreRow action="list-settings" icon="settings-gear" label="Settings…" run={() => actions.settings()} />
         </>
       ) : null}
     </ul>
   );
 }
 
-/** A select's options, the chosen one selected. */
-function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; label: string }>; chosen: string }) {
-  return (
-    <>
-      {items.map((item) => (
-        <option value={item.value} selected={item.value === chosen}>
-          {item.label}
-        </option>
-      ))}
-    </>
-  );
-}
-
-/** A labelled select of a dialog's field. */
-function Select({ label, field, items, chosen, after }: { label: string; field: string; items: ReadonlyArray<{ value: string; label: string }>; chosen: string; after?: ComponentChildren }) {
-  return (
-    <label class="dialog-field">
-      <span class="dialog-label">{label}</span>
-      <select class="dialog-select" data-field={field}>
-        <Options items={items} chosen={chosen} />
-      </select>
-      {after}
-    </label>
-  );
-}
-
-/**
- * Get the browser extension (PRD R121): the download and how to load it unpacked in Chrome or Edge. A paired device's copy reaches the server through
- * this page's address with this browser's sign-in, so it is loaded in the browser the page is open in.
- */
-function ExtensionDialog({ remote }: { remote: boolean }) {
-  return (
-    <Frame
-      title="Get the browser extension"
-      close
-      buttons={
-        <a class="dialog-button primary" href={EXTENSION_DOWNLOAD.path} download={EXTENSION_DOWNLOAD.filename}>
-          Download
-        </a>
-      }
-    >
-      <p class="dialog-detail">
-        {remote
-          ? 'The extension shows Switchboard on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Switchboard through this page, signed in as this browser is, so load it in this browser.'
-          : 'The extension shows Switchboard on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Switchboard on this computer.'}
-      </p>
-      <ol class="dialog-detail extension-steps">
-        <li>Download the extension and extract the zip.</li>
-        <li>
-          Open <code>chrome://extensions</code> in Chrome or <code>edge://extensions</code> in Edge, and turn on Developer mode.
-        </li>
-        <li>
-          Select Load unpacked and choose the extracted <code>switchboard-extension</code> folder.
-        </li>
-      </ol>
-    </Frame>
-  );
+export interface ListHeaderProps {
+  /** The server's latest list header and list; the search takes a key of a listed row at once. */
+  header: PageHeader | null;
+  groups: readonly PageGroup[];
+  /** The connection's dot beside the title; none before the page first connected. */
+  dot: DotView | null;
+  /** Whether the page is this computer's, which offers Pair a device, Open Settings and Restart and resume; false on a paired device. */
+  local: boolean;
+  now: number;
+  /** Whether the list is pinned, for the pin button at the header's end; left out, the header has no pin. */
+  pinned?: boolean | undefined;
+  /** The pin button: pins the list as a column, or unpins it into the drawer. */
+  pin(pinned: boolean): void;
+  search: ListSearch;
+  dialogs: HeaderDialog;
+  newSession: NewSession;
+  held: HeldSessions;
+  restart: RestartHolder;
+  /** Posts a page command with the page key. */
+  post: Post;
+  /** Shows why the header's action failed in the page's toast (toast.tsx), or hides a refusal shown there with null. */
+  refused(text: string | null): void;
+  /** Opens Settings (architecture.md § Web page), at `page` when given. */
+  openSettings(page?: string): void;
+  /** Reloads the page, for an installed app with no browser reload. */
+  reload(): void;
 }
 
 /**
- * A dialog of the header (architecture.md § Web page), drawn as the page's other dialogs: the New session form and its folder browser, Get
- * the browser extension, Restart held sessions, the server log, the held sessions or the app shortcut. `local`: whether the page is this
- * computer's.
+ * The header: one title row, the title taking what is left and ending in an ellipsis, then the source icons, the bell, Search, New session, More
+ * actions and the pin; and the box and the searched range under it while the search is open. One menu is open at a time (`source:<kind>`,
+ * `notices`, `more` or `range`); it closes on Escape, which gives the focus back to its button, on a press outside the header and when the
+ * window loses the focus; Up and Down move between its rows.
  */
-export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHeader | null, read = globalThis.fetch, local = true): VNode | null {
-  if (dialog === null) {
-    return null;
+export function ListHeader({ header, groups, dot, local, now, pinned, pin, search, dialogs, newSession, held, restart, post, refused, openSettings, reload }: ListHeaderProps) {
+  const [chosen, setMenu] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLInputElement>(null);
+  const sources = header?.sources ?? [];
+  const searched = search.get();
+  // A kind's menu goes once the kind is gone or has one source; the bell's notices go with the bell.
+  const menu = chosen?.startsWith('source:') === true ? ((sources.find((one) => `source:${one.kind}` === chosen)?.sources.length ?? 0) < 2 ? null : chosen) : chosen === 'notices' && !bellShows(header) ? null : chosen;
+
+  if (menu !== chosen) {
+    setMenu(menu);
   }
 
-  if (dialog.kind === 'log') {
-    return <Frame title="Server log" wide="server-log-dialog" close><LogViewer fetch={read} /></Frame>;
-  }
-  if (dialog.kind === 'held') return <HeldDialog dialog={dialog} />;
-
-  if (dialog.kind === 'extension') {
-    return <ExtensionDialog remote={dialog.remote} />;
-  }
-  if (dialog.kind === 'shortcut') {
-    return <AppShortcut />;
-  }
-
-  const cancel = (
-    <button type="button" class="dialog-button secondary" data-action="list-dialog-cancel" data-dismiss disabled={dialog.busy}>
-      Cancel
-    </button>
-  );
-  const error = dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>;
-
-  // Restart and resume asks the server's question, which follows each list, so a restart begun elsewhere leaves nothing to confirm.
-  if (dialog.kind === 'holder') {
-    const confirm = holderRestart(header)?.confirm ?? null;
-
-    return confirm === null ? (
-      <Frame title="Restart held sessions" close>
-        <p class="dialog-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? 'Held sessions run the installed build.'}</p>
-        {error}
-      </Frame>
-    ) : (
-      <Frame
-        title={confirm.question}
-        buttons={
-          <>
-            {cancel}
-            <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={dialog.busy}>
-              {confirm.action}
-            </button>
-          </>
-        }
-      >
-        <p class="dialog-detail">{confirm.detail}</p>
-        {error}
-      </Frame>
-    );
-  }
-  return <NewSession dialog={dialog} header={header} cancel={cancel} error={error} local={local} />;
-}
-
-/** The Model list's Default: the configured model, else the provider's own default, named once the server listed the providers. */
-function defaultLabel(dialog: NewSessionDialog, configured: string): string {
-  const name = dialog.installed?.find((one) => one.id === dialog.provider)?.label;
-
-  return configured !== '' ? `Default (${configured})` : name === undefined ? 'Default' : `Default (${name}'s default)`;
-}
-
-/** The folder list's groups, each folder once, filtered by the typed text unless it is a folder of the list. */
-export function folderGroups(places: FolderPlaces | null, typed: string): Array<{ label: string; folders: string[] }> {
-  const all = places === null ? [] : [...places.recent, ...places.repoRoots, ...places.worktrees];
-  const text = typed.trim().toLocaleLowerCase();
-  const filter = text !== '' && !all.some((one) => one.toLocaleLowerCase() === text);
-  const keep = (folders: string[]) => (filter ? folders.filter((one) => one.toLocaleLowerCase().includes(text)) : folders);
-
-  return [
-    { label: 'Recent', folders: keep(places?.recent ?? []) },
-    { label: 'Repo roots', folders: keep(places?.repoRoots ?? []) },
-    { label: 'Worktrees', folders: keep(places?.worktrees ?? []) },
-  ].filter((group) => group.folders.length > 0);
-}
-
-/** A folder path's parts, as the folder browser's breadcrumb shows them. */
-export function pathParts(path: string): string[] {
-  return path.split(/[\\/]+/).filter((part) => part !== '');
-}
-
-/** The folder browser (PRD R122): the starting places, or a folder's subfolders, from `page-folders`. */
-function Browser({ browser, places, local }: { browser: FolderBrowser; places: FolderPlaces | null; local: boolean }) {
-  const row = (path: string, label: string, icon = 'folder') => (
-    <li role="none">
-      <button type="button" class="folder-row" role="option" data-action="list-browse-open" data-path={path} title={path}>
-        <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-        <span class="folder-name">{label}</span>
-      </button>
-    </li>
-  );
-  const groups =
-    browser.path === null
-      ? [
-          { label: 'Recent', folders: places?.recent ?? [] },
-          { label: 'Repo roots', folders: places?.repoRoots ?? [] },
-          { label: 'Worktrees', folders: places?.worktrees ?? [] },
-          { label: 'This computer', folders: places?.computer ?? [] },
-        ].filter((group) => group.folders.length > 0)
-      : [];
-
-  return (
-    <Frame
-      title="Choose a folder"
-      buttons={
-        <>
-          <button type="button" class="dialog-button secondary" data-action="list-browse-back" data-dismiss>
-            Back
-          </button>
-          <button type="button" class="dialog-button primary" data-action="list-browse-use" disabled={browser.path === null || browser.busy}>
-            Use this folder
-          </button>
-        </>
-      }
-    >
-      {browser.path === null ? null : (
-        <p class="folder-crumbs" title={browser.path}>
-          <button type="button" class="icon folder-places" data-action="list-browse-places" title="Folder shortcuts" aria-label="Folder shortcuts">
-            <span class="codicon codicon-home" aria-hidden="true"></span>
-          </button>
-          {pathParts(browser.path).map((part, index) => (
-            <>
-              {index === 0 ? null : <span class="folder-crumb-gap" aria-hidden="true">›</span>}
-              <span class="folder-crumb">{part}</span>
-            </>
-          ))}
-        </p>
-      )}
-      <ul class="folder-browser" role="listbox" aria-label="Folders" data-key="folder-browser">
-        {browser.path === null
-          ? groups.map((group) => (
-              <>
-                <li class="folder-group" role="presentation">
-                  {group.label}
-                </li>
-                {group.folders.map((one) => row(one, one))}
-              </>
-            ))
-          : [
-              browser.parent === null ? null : row(browser.parent, '..', 'arrow-up'),
-              ...browser.folders.map((one) => row(one.path, one.name)),
-              browser.folders.length === 0 && !browser.busy ? (
-                <li class="folder-empty" role="presentation">
-                  No folders here. Use this folder, or go up a level.
-                </li>
-              ) : null,
-            ]}
-      </ul>
-      {browser.more ? <p class="dialog-detail">Only the first folders are listed. Type the path to reach the others.</p> : null}
-      {browser.error === null ? null : (
-        <p class="dialog-error" role="alert">
-          {browser.error}
-        </p>
-      )}
-      {local ? null : <p class="dialog-detail">On a paired device only recent folders, repo roots and worktrees are listed.</p>}
-    </Frame>
-  );
-}
-
-/**
- * The New session form (PRD R122): Folder, Provider (hidden with one installed), Model, an optional First message, Run as once there is one, and
- * More options' Run a schedule now (PRD R82), which hides the other fields.
- */
-function NewSession({ dialog, header, cancel, error, local }: { dialog: NewSessionDialog; header: PageHeader | null; cancel: ComponentChildren; error: ComponentChildren; local: boolean }) {
-  if (dialog.browser !== null) {
-    return <Browser browser={dialog.browser} places={dialog.places} local={local} />;
-  }
-
-  const schedules = header?.schedules ?? [];
-  const scheduled = dialog.schedule !== '' && schedules.some((one) => one.name === dialog.schedule);
-  const installed = dialog.installed;
-  const message = dialog.prompt.trim() !== '';
-  const configured = dialog.models[dialog.provider] ?? '';
-  const choices = dialog.choices[dialog.provider] ?? [];
-  const ready = !dialog.busy && (scheduled || (dialog.folder.trim() !== '' && dialog.folderError === null && installed !== null && installed.length > 0 && (dialog.model !== OTHER_MODEL || dialog.otherModel.trim() !== '')));
-  const label = scheduled ? 'Run' : message && dialog.run === 'wait' ? 'Add' : 'Start';
-  const groups = folderGroups(dialog.places, dialog.folder);
-
-  return (
-    <Frame
-      title="New session"
-      buttons={
-        <>
-          {cancel}
-          <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={!ready}>
-            {label}
-          </button>
-        </>
-      }
-    >
-      {scheduled ? null : (
-        <>
-          <div class="dialog-field folder-field">
-            <label class="dialog-label" for="new-session-folder">
-              Folder
-            </label>
-            <div class="folder-combo">
-              <input id="new-session-folder" class="dialog-select folder-input" data-field="folder" value={dialog.folder} placeholder="Choose or type a folder" autocomplete="off" spellcheck={false} role="combobox" aria-expanded={dialog.folderOpen} aria-controls="new-session-folders" />
-              <button type="button" class="icon folder-toggle" data-action="list-folder-toggle" title="Show folders" aria-label="Show folders">
-                <span class={`codicon codicon-chevron-${dialog.folderOpen ? 'up' : 'down'}`} aria-hidden="true"></span>
-              </button>
-            </div>
-            {dialog.folderOpen ? (
-              <ul id="new-session-folders" class="folder-menu" role="listbox" aria-label="Folders">
-                {groups.map((group) => (
-                  <>
-                    <li class="folder-group" role="presentation">
-                      {group.label}
-                    </li>
-                    {group.folders.map((one) => (
-                      <li role="none">
-                        <button type="button" class="folder-row" role="option" aria-selected={one === dialog.folder} data-action="list-folder-pick" data-path={one} title={one}>
-                          <span class="folder-name">{one}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </>
-                ))}
-                <li role="none">
-                  <button type="button" class="folder-row browse" role="option" data-action="list-folder-browse">
-                    <span class="folder-name">Browse…</span>
-                  </button>
-                </li>
-              </ul>
-            ) : null}
-            {dialog.folderError === null ? null : <span class="dialog-error">{dialog.folderError}</span>}
-          </div>
-          {installed === null ? (
-            <p class="dialog-detail">Loading the providers…</p>
-          ) : installed.length > 1 ? (
-            <div class="dialog-field">
-              <span class="dialog-label">Provider</span>
-              <div class="provider-switch" role="group" aria-label="Provider">
-                {installed.map((one) => (
-                  <button type="button" class="provider-option" data-action="list-provider" data-provider={one.id} aria-pressed={one.id === dialog.provider}>
-                    <ProviderMark provider={one.id} mark={one} class="provider-option-mark" />
-                    <span>{one.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          <label class="dialog-field">
-            <span class="dialog-label">Model</span>
-            <select class="dialog-select" data-field="model">
-              <Options
-                items={[{ value: '', label: defaultLabel(dialog, configured) }, ...choices.map((one) => ({ value: one.id, label: one.label })), { value: OTHER_MODEL, label: 'Other…' }]}
-                chosen={dialog.model}
-              />
-            </select>
-            {dialog.model === OTHER_MODEL ? <input class="dialog-select" data-field="otherModel" value={dialog.otherModel} placeholder="Model name" maxLength={200} autocomplete="off" spellcheck={false} aria-label="Model name" /> : null}
-          </label>
-          <label class="dialog-field">
-            <span class="dialog-label">First message</span>
-            <GrowingText class="dialog-prompt" data-field="prompt" rows={3} placeholder="Optional. Leave empty to start without a message." value={dialog.prompt} />
-          </label>
-          {message ? (
-            <fieldset class="dialog-field run-as">
-              <legend>Run as</legend>
-              <div class="dialog-card">
-              {RUN_AS.map((one) => (
-                <label class="dialog-choice">
-                  <input type="radio" name="new-session-run" data-field="run" value={one.value} checked={dialog.run === one.value} />
-                  <span>{one.label}</span>
-                </label>
-              ))}
-              </div>
-            </fieldset>
-          ) : null}
-        </>
-      )}
-      {schedules.length === 0 ? null : (
-        <div class="dialog-field more-options">
-          <button type="button" class="more-options-toggle" data-action="list-more-options" aria-expanded={dialog.more}>
-            <span class={`codicon codicon-chevron-${dialog.more ? 'down' : 'right'}`} aria-hidden="true"></span>
-            <span>More options</span>
-          </button>
-          {dialog.more ? (
-            <Select label="Run a schedule now" field="schedule" items={[{ value: '', label: 'None' }, ...schedules.map((one) => ({ value: one.name, label: `Run ${one.name} now · ${one.playbook}` }))]} chosen={dialog.schedule} after={scheduled ? <span class="dialog-note">The schedule's playbook and folder are used; the other fields are hidden.</span> : null} />
-          ) : null}
-        </div>
-      )}
-      {error}
-    </Frame>
-  );
-}
-
-/**
- * The end of a search's results (PRD R63), after the list while the search filters it: what found nothing, Searching… or the server's refusal, and
- * how to search further back.
- */
-export function renderSearchEnd(search: SearchView, empty: boolean): VNode | null {
-  const filter = search.filter.trim();
-
-  if (!search.open || filter === '') {
-    return null;
-  }
-
-  const last = RANGES.length - 1;
-  const none = empty && !search.pending;
-  const noneText = search.range === last ? `No matches for “${filter}”.` : `No matches for “${filter}” in the ${RANGES[search.range]!.toLowerCase()}.`;
-  const note = search.error ?? (search.pending ? 'Searching…' : search.more ? `Showing the newest ${search.older.length} matches from before the last 2 weeks. Add words to narrow the search.` : null);
-  const links = [
-    search.range < last ? (
-      <button type="button" class="link" data-action="list-search-further">
-        Search further back
-      </button>
-    ) : null,
-    none && search.range < last - 1 ? (
-      <button type="button" class="link" data-action="list-search-all">
-        All time
-      </button>
-    ) : null,
-    none ? (
-      <button type="button" class="link" data-action="list-search-clear">
-        Clear search
-      </button>
-    ) : null,
-  ].filter((one) => one !== null);
-
-  return (
-    <div class="search-end" data-key="search-end" key="search-end">
-      {none ? <p class="search-none">{noneText}</p> : null}
-      {note === null ? null : (
-        <p class="search-note" role="status">
-          {note}
-        </p>
-      )}
-      {links.length === 0 ? null : <div class="search-links">{links}</div>}
-    </div>
-  );
-}
-
-/** The list header's controls, as the page uses them. */
-export interface ListHeader {
-  clearSearch(): void;
-  /** Draws the header for the server's latest header and list. */
-  draw(header: PageHeader | null, groups: readonly PageGroup[]): void;
-  /** The list to draw: filtered while a search applies, with the rows the server found before the Done list. */
-  list(groups: readonly PageGroup[]): { groups: PageGroup[]; filtering: boolean };
-  /** Opens Get the browser extension, as More Actions does. */
-  openExtension(): void;
-  /** The end of the search's results, drawn after the list; nothing without a search. */
-  end(shown: readonly PageGroup[]): VNode | null;
-  close(): void;
-}
-
-/**
- * The list's header (architecture.md § Web page): the source icons and search, drawn into `host` and run from its own clicks and
- * keys, and the search's end, which the page draws in `list`. The page calls `draw` with each state it draws.
- */
-export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTMLElement, deps: ListHeaderDeps): ListHeader {
-  const search: SearchView = { open: false, query: '', filter: '', range: 0, older: [], more: false, pending: false, error: null };
-  const view: HeaderView = { menu: null, search, dialog: null, local: deps.local === true };
-  let ops = 0;
-  const newOp = (): string => `header-${deps.now().toString(36)}-${(++ops).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  let shown: PageHeader | null = null;
-  let groups: readonly PageGroup[] = [];
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  // Each search asked of the server, so a newer search or range drops an older answer (F7).
-  let searchRun = 0;
-  const redraw = (): void => deps.redraw();
-  const closeMenu = (focusOpener: boolean): void => {
-    const menu = view.menu;
-
-    view.menu = null;
-    redraw();
-
-    if (focusOpener && menu !== null) {
-      const opener = menu === 'range' ? host.querySelector<HTMLElement>('.search-range') : menu === 'more' ? host.querySelector<HTMLElement>('.more-actions') : menu === 'notices' ? host.querySelector<HTMLElement>('.notice-bell') : [...host.querySelectorAll<HTMLElement>('[data-action="list-source"]')].find((one) => `source:${one.dataset['kind']}` === menu);
-
-      opener?.focus();
-    }
+  const close = (): void => setMenu(null);
+  const toggle = (name: string) => (event: MouseEvent): void => {
+    opener.current = event.currentTarget as HTMLElement;
+    setMenu(menu === name ? null : name);
   };
-  /** Turns one source on or off; the server's next list shows the change, and a refusal shows in the toast. */
-  const setSource = async (name: string, enabled: boolean): Promise<void> => {
-    deps.refused(null);
-    redraw();
+  /** Runs a server command; its refusal shows in the toast. */
+  const command = async (run: () => Promise<{ failed: { body: Record<string, unknown> } } | { value: unknown }>, failed: string): Promise<void> => {
+    refused(null);
 
-    const answer = await call(deps.post, SOURCE_SET, { name, enabled });
+    const answer = await run();
 
     if ('failed' in answer) {
-      deps.refused(String(answer.failed.body['error'] ?? 'The source was not changed.'));
+      refused(String(answer.failed.body['error'] ?? failed));
     }
   };
-
-  // ---- Search (PRD R63) ----
-  const dropOlder = (): void => {
-    searchRun++;
-    search.pending = false;
-    search.error = null;
-    search.more = false;
-    search.older = [];
+  /** Turns one source on or off; the server's next list shows the change. */
+  const turn = (name: string, enabled: boolean): void => void command(() => call(post, SOURCE_SET, { name, enabled }), 'The source was not changed.');
+  const poll = (): void => {
+    close();
+    void command(() => call(post, SOURCES_POLL, {}), 'The sources were not checked.');
   };
-  /** Asks the server for the Done rows before the Done list, when the range reaches past it. */
-  const searchOlder = async (): Promise<void> => {
-    if (search.filter.trim() === '' || search.range === 0) {
-      return;
-    }
-
-    const run = ++searchRun;
-
-    search.pending = true;
-    redraw();
-
-    const answer = await call(deps.post, DONE_SEARCH, { text: search.filter.trim(), since: rangeSince(search.range, deps.now()) });
-
-    if (run !== searchRun) {
-      return;
-    }
-
-    search.pending = false;
-    search.error = 'failed' in answer ? `Switchboard could not search further back: ${String(answer.failed.body['error'] ?? 'no answer')}` : null;
-    search.older = 'failed' in answer ? [] : answer.value.rows;
-    search.more = 'value' in answer && answer.value.more;
-    redraw();
+  /** The bell's × or Dismiss all: the server keeps it for every device and its next list leaves the notice out. */
+  const dismiss = (id: string | null): void => {
+    if (id === null) close();
+    void command(() => call(post, NOTICE_DISMISS, id === null ? { all: true } : { id }), 'The notice was not dismissed.');
   };
-  const apply = (text: string): void => {
-    if (search.filter === text) {
-      return;
-    }
-
-    search.filter = text;
-    dropOlder();
-    void searchOlder();
-    redraw();
+  const settings = (page?: string): void => {
+    close();
+    openSettings(page);
   };
-  const cancelTimer = (): void => {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
+  const openHeld = (): void => {
+    close();
+    held.open();
   };
-  /** The box's text: searched 250 ms after the last key from 3 characters, at once for a key; shorter text shows every row. */
-  const typed = (query: string): void => {
-    search.query = query;
-    cancelTimer();
-
-    const text = query.trim();
-
-    if (text === '') {
-      apply('');
-    } else if (isKey(text, [...groups, { key: 'older', title: '', glyph: '', empty: null, rows: search.older }])) {
-      apply(bareKey(text));
-    } else if (text.length < SEARCH_MINIMUM) {
-      apply('');
-    } else {
-      timer = setTimeout(() => {
-        timer = null;
-        apply(query);
-      }, SEARCH_DELAY_MS);
-    }
+  const show = (kind: 'log' | 'extension' | 'shortcut'): void => {
+    close();
+    dialogs.open(kind);
   };
-  const setFilter = (text: string): void => {
-    cancelTimer();
-    search.query = text;
+  const act = (action: NoticeAction): void => {
+    close();
 
-    const box = host.querySelector<HTMLInputElement>('.search-box');
-
-    if (box !== null) {
-      box.value = text;
-    }
-
-    apply(text);
+    if (action.kind === 'holder-restart') restart.open();
+    else if (action.kind === 'settings') settings();
+    else if (action.kind === 'held') openHeld();
+    else if (action.kind === 'poll') poll();
   };
-  const setRange = (range: number): void => {
-    const next = Math.max(0, Math.min(RANGES.length - 1, range));
-
-    if (next === search.range) {
-      return;
-    }
-
-    search.range = next;
-    dropOlder();
-    void searchOlder();
-    redraw();
+  /** Shows or hides the box, which takes the focus as it shows; hiding it clears the search and gives the focus back to Search. */
+  const setSearch = (open: boolean): void => {
+    close();
+    search.setOpen(open);
+    (open ? box.current : toggleButton.current)?.focus();
   };
-  /** Shows or hides the box; hiding it clears the search and its range. */
-  const setOpen = (open: boolean): void => {
-    search.open = open;
-    view.menu = null;
-
-    if (!open) {
-      search.range = 0;
-      setFilter('');
-    }
-
-    redraw();
-
-    if (open) {
-      host.querySelector<HTMLInputElement>('.search-box')?.focus();
-    } else {
-      host.querySelector<HTMLElement>('.search-toggle')?.focus();
-    }
-  };
-
-  // ---- More Actions ----
-  const refresh = async (): Promise<void> => {
-    deps.refused(null);
-    redraw();
-
-    const answer = await call(deps.post, SOURCES_POLL, {});
-
-    if ('failed' in answer) {
-      deps.refused(String(answer.failed.body['error'] ?? 'The sources were not checked.'));
-    }
-  };
-  /** The Run as this device chose last, Interactive, start now by default. */
-  const lastRun = (): RunAs => {
-    const kept = device.read(RUN_AS_KEY);
-
-    return kept === 'queue' || kept === 'wait' ? kept : 'now';
-  };
-  const keepRun = (run: RunAs): void => {
-    // A browser that keeps nothing offers the default next time.
-    device.write(RUN_AS_KEY, run);
-  };
-  // Each folder check asked of the server while the operator types, so a newer one drops an older answer.
-  let folderCheck = 0;
-  let folderTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Asks the server whether the typed folder can be used, shortly after the last key; its refusal shows under the field. */
-  const checkFolder = (dialog: NewSessionDialog): void => {
-    if (folderTimer !== null) {
-      clearTimeout(folderTimer);
-    }
-
-    const run = ++folderCheck;
-    const path = dialog.folder.trim();
-
-    folderTimer = setTimeout(() => {
-      folderTimer = null;
-
-      if (path === '') {
-        dialog.folderError = null;
-        redraw();
-        return;
-      }
-
-      void call(deps.post, FOLDERS, { path }).then((answer) => {
-        if (run !== folderCheck || view.dialog !== dialog) {
-          return;
-        }
-
-        dialog.folderError = 'failed' in answer ? String(answer.failed.body['error'] ?? 'Switchboard did not check the folder.') : null;
-        redraw();
-      });
-    }, FOLDER_CHECK_MS);
-  };
-  /** Opens the folder browser at `path`, or at the starting places with null. */
-  const browse = async (dialog: NewSessionDialog, path: string | null): Promise<void> => {
-    const browser: FolderBrowser = { path: dialog.browser?.path ?? null, parent: dialog.browser?.parent ?? null, folders: dialog.browser?.folders ?? [], more: false, busy: true, error: null };
-
-    dialog.browser = browser;
-    dialog.folderOpen = false;
-
-    if (path === null) {
-      dialog.browser = { path: null, parent: null, folders: [], more: false, busy: false, error: null };
-      redraw();
-      return;
-    }
-
-    redraw();
-
-    const answer = await call(deps.post, FOLDERS, { path });
-
-    if (dialog.browser !== browser) {
-      return;
-    }
-
-    browser.busy = false;
-
-    if ('failed' in answer) {
-      browser.error = String(answer.failed.body['error'] ?? 'Switchboard did not list the folder.');
-    } else if ('folders' in answer.value) {
-      browser.path = answer.value.path;
-      browser.parent = answer.value.parent;
-      browser.folders = answer.value.folders;
-      browser.more = answer.value.more;
-    } else {
-      // A blank path answers the starting places, which list no folder.
-      browser.path = path;
-      browser.parent = null;
-      browser.folders = [];
-      browser.more = false;
-    }
-
-    redraw();
-  };
-  /**
-   * The + button's New session form (PRD R122): the folder used last, else the first repo root; the default provider and Default model; Run as
-   * as this device chose last.
-   */
-  const openNew = async (): Promise<void> => {
-    const dialog: NewSessionDialog = {
-      kind: 'new',
-      opId: newOp(),
-      folder: '',
-      folderError: null,
-      folderOpen: false,
-      places: null,
-      browser: null,
-      provider: '',
-      installed: null,
-      models: {},
-      choices: {},
-      model: '',
-      otherModel: '',
-      prompt: '',
-      run: lastRun(),
-      more: false,
-      schedule: '',
-      busy: false,
-      error: null,
-    };
-
-    view.dialog = dialog;
-    redraw();
-    dialogHost.querySelector<HTMLElement>('.dialog-prompt')?.focus();
-
-    const [providers, places] = await Promise.all([call(deps.post, PROVIDER_LIST, {}), call(deps.post, FOLDERS, { path: null })]);
-
-    if (view.dialog !== dialog) {
-      return;
-    }
-
-    if ('value' in places && !('folders' in places.value)) {
-      dialog.places = places.value;
-    }
-
-    // A folder typed while the server answered stays.
-    if (dialog.folder === '') {
-      dialog.folder = dialog.places?.recent[0] ?? dialog.places?.repoRoots[0] ?? shown?.repoRoots[0] ?? '';
-    }
-
-    const list = 'value' in providers ? providers.value : null;
-    const installed = list?.providers ?? [];
-    const named = list?.defaultProvider ?? '';
-
-    dialog.installed = installed;
-    dialog.error = installed.length === 0 ? String(list?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null;
-    dialog.provider = installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? '');
-    dialog.models = list?.models ?? {};
-    dialog.choices = list?.modelChoices ?? {};
-    redraw();
-  };
-  const heldSessions = createHeldSessions(() => view.dialog?.kind === 'held' ? view.dialog : null, (dialog) => { view.dialog = dialog; }, () => { view.menu = null; }, deps.post, redraw, dialogHost);
-  const { openHeld } = heldSessions;
-  const closeDialog = (): void => {
-    if (view.dialog !== null && view.dialog.kind !== 'log' && view.dialog.kind !== 'extension' && view.dialog.kind !== 'shortcut' && view.dialog.kind !== 'held' && view.dialog.busy) {
-      return;
-    }
-
-    heldSessions.close();
-    view.dialog = null;
-    // The page gives the focus back to the control that opened the dialog (layers.ts).
-    redraw();
-  };
-  /** Create, or Run: sends the dialog; a refusal keeps it open with the server's reason. */
-  const dialogGo = async (): Promise<void> => {
-    const dialog = view.dialog;
-
-    if (dialog === null || dialog.kind === 'log' || dialog.kind === 'extension' || dialog.kind === 'shortcut' || dialog.kind === 'held' || dialog.busy) {
-      return;
-    }
-
-    dialog.busy = true;
-    dialog.error = null;
-    redraw();
-
-    if (dialog.kind === 'holder') {
-      const answer = await call(deps.post, HOLDER_RESTART, { detail: holderRestart(shown)?.confirm.detail ?? '' });
-
-      dialog.busy = false;
-      dialog.error = 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The server did not answer.');
-
-      if ('value' in answer && view.dialog === dialog) {
-        view.dialog = null;
-      }
-
-      redraw();
-      return;
-    }
-
-    const scheduled = dialog.schedule !== '' && (shown?.schedules ?? []).some((one) => one.name === dialog.schedule);
-    const message = dialog.prompt.trim();
-    const run: RunAs = message === '' ? 'now' : dialog.run;
-    const model = dialog.model === '' ? null : dialog.model === OTHER_MODEL ? dialog.otherModel.trim() : dialog.model;
-    const answer = scheduled
-      ? await call(deps.post, SCHEDULE_RUN, { opId: dialog.opId, schedule: dialog.schedule })
-      : await call(deps.post, NEW_SESSION, { opId: dialog.opId, folder: dialog.folder.trim(), provider: dialog.provider, model, ...(message === '' ? {} : { prompt: message }), run });
-
-    dialog.busy = false;
-
-    if ('failed' in answer) {
-      dialog.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
-      redraw();
-      return;
-    }
-
-    if (!scheduled && message !== '') {
-      keepRun(run);
-    }
-
-    if (view.dialog === dialog) {
-      view.dialog = null;
-    }
-
-    redraw();
-
-    // Every outcome's work item opens, a task that waits or queues included.
-    deps.select(answer.value.workItemId);
-  };
-  /** A field of the New session form changed: kept, so a redraw shows it as typed; a typed folder is checked by the server. */
-  const fieldChanged = (event: Event): void => {
-    const field = event.target as HTMLInputElement;
-    const name = field.dataset?.['field'];
-    const dialog = view.dialog;
-
-    if (name === undefined || dialog?.kind !== 'new') {
-      return;
-    }
-
-    switch (name) {
-      case 'folder':
-        if (dialog.folder !== field.value) {
-          dialog.folder = field.value;
-          dialog.folderError = null;
-          dialog.folderOpen = event.type === 'input';
-          checkFolder(dialog);
-        }
-
-        break;
-      case 'run':
-        if (field.checked && RUN_AS.some((one) => one.value === field.value)) {
-          dialog.run = field.value as RunAs;
-        }
-
-        break;
-      default:
-        // Every other field, such as the prompt or the schedule to run, is a text the form keeps under the field's name.
-        if (!Object.hasOwn(dialog, name) || typeof dialog[name as keyof NewSessionDialog] !== 'string') return;
-        (dialog as unknown as Record<string, string>)[name] = field.value;
-    }
-
-    redraw();
-  };
-  /** A click on the New session form's own controls: the folder list, the folder browser, the provider switch and More options. */
-  const formClicked = (dialog: NewSessionDialog, action: string, button: HTMLElement): boolean => {
-    switch (action) {
-      case 'list-folder-toggle':
-        dialog.folderOpen = !dialog.folderOpen;
-        break;
-      case 'list-folder-pick':
-        dialog.folder = button.dataset['path'] ?? '';
-        dialog.folderOpen = false;
-        dialog.folderError = null;
-        checkFolder(dialog);
-        break;
-      case 'list-folder-browse':
-        void browse(dialog, dialog.folder.trim() !== '' && dialog.folderError === null ? dialog.folder.trim() : null);
-        return true;
-      case 'list-browse-open':
-        void browse(dialog, button.dataset['path'] ?? null);
-        return true;
-      case 'list-browse-places':
-        void browse(dialog, null);
-        return true;
-      case 'list-browse-back':
-        dialog.browser = null;
-        break;
-      case 'list-browse-use':
-        if (dialog.browser?.path != null) {
-          dialog.folder = dialog.browser.path;
-          dialog.folderError = null;
-          dialog.browser = null;
-        }
-
-        break;
-      case 'list-provider': {
-        const provider = button.dataset['provider'] ?? '';
-
-        if (provider !== dialog.provider && (dialog.installed ?? []).some((one) => one.id === provider)) {
-          dialog.provider = provider;
-          // Each provider has its own models, so the choice goes back to Default.
-          dialog.model = '';
-          dialog.otherModel = '';
-        }
-
-        break;
-      }
-      case 'list-more-options':
-        dialog.more = !dialog.more;
-        dialog.schedule = dialog.more ? dialog.schedule : '';
-        break;
-      default:
-        return false;
-    }
-
-    redraw();
-    return true;
-  };
-
-  dialogHost.addEventListener('input', fieldChanged);
-  dialogHost.addEventListener('change', fieldChanged);
-  dialogHost.addEventListener('click', (event) => {
-    const target = event.target as HTMLElement;
-    const button = target.closest<HTMLElement>('[data-action]');
-
-    const action = button?.dataset['action'];
-    const held = view.dialog?.kind === 'held' ? view.dialog : null;
-    if (view.dialog?.kind === 'new' && button !== null && formClicked(view.dialog, action ?? '', button)) {
-      return;
-    }
-
-    if (held !== null && action?.startsWith('list-held-')) {
-      heldSessions.click(held, action, button!);
-    } else if (button?.dataset['action'] === 'list-dialog-go') {
-      void dialogGo();
-    } else if (button?.dataset['action'] === 'list-dialog-cancel' && (!button.classList.contains('dialog-backdrop') || target === button)) {
-      // A press on the dialog itself is not one on its backdrop.
-      closeDialog();
-    }
-  });
-  dialogHost.addEventListener('keydown', (event) => {
-    const dialog = view.dialog;
-
-    // Escape closes the folder list, then the folder browser, then the form.
-    if (event.key === 'Escape' && dialog?.kind === 'new' && (dialog.folderOpen || dialog.browser !== null)) {
-      event.stopPropagation();
-      dialog.folderOpen = false;
-      dialog.browser = null;
-      redraw();
-    } else if (event.key === 'Escape') {
-      event.stopPropagation();
-      closeDialog();
-    }
-  });
-
-  const openExtension = (): void => {
-    view.menu = null;
-    view.dialog = { kind: 'extension', remote: view.local !== true };
-    redraw();
-    dialogHost.querySelector<HTMLElement>('.dialog-button.primary')?.focus();
-  };
-  const openSettings = (page?: string): void => {
-    view.menu = null;
-    redraw();
-    deps.openSettings?.(page);
-  };
-  /** The bell's × or Dismiss all: the server keeps it for every device and its next list leaves the notice out; a refusal shows in the toast. */
-  const dismissNotice = async (body: { id: string } | { all: true }): Promise<void> => {
-    deps.refused(null);
-    redraw();
-
-    const answer = await call(deps.post, NOTICE_DISMISS, body);
-
-    if ('failed' in answer) {
-      deps.refused(String(answer.failed.body['error'] ?? 'The notice was not dismissed.'));
-    }
-  };
-  const clicked = (event: Event): void => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
-
-    switch (button?.dataset['action']) {
-      case 'list-source': {
-        const group = shown?.sources.find((one) => one.kind === button.dataset['kind']);
-
-        if (group === undefined) {
-          break;
-        }
-
-        if (group.sources.length === 1) {
-          view.menu = null;
-          void setSource(group.sources[0]!.name, !group.sources[0]!.enabled);
-        } else {
-          view.menu = view.menu === `source:${group.kind}` ? null : `source:${group.kind}`;
-          redraw();
-        }
-
-        break;
-      }
-      case 'list-source-entry': {
-        const name = button.dataset['source'] ?? '';
-        const one = shown?.sources.flatMap((group) => group.sources).find((entry) => entry.name === name);
-
-        if (one !== undefined) {
-          void setSource(name, !one.enabled);
-        }
-
-        break;
-      }
-      case 'list-notices':
-        view.menu = view.menu === 'notices' ? null : 'notices';
-        redraw();
-        break;
-      case 'list-notice-action': {
-        const notice = shown?.notices.find((one) => one.id === button.dataset['id']);
-        const action = notice === undefined ? null : noticeAction(notice, view.local === true);
-
-        view.menu = null;
-
-        if (action?.kind === 'holder-restart') {
-          view.dialog = { kind: 'holder', busy: false, error: null };
-          redraw();
-          dialogHost.querySelector<HTMLElement>('.dialog-button')?.focus();
-        } else if (action?.kind === 'settings') {
-          openSettings();
-        } else if (action?.kind === 'held') {
-          openHeld();
-        } else if (action?.kind === 'poll') {
-          void refresh();
-        } else {
-          redraw();
-        }
-
-        break;
-      }
-      case 'list-notice-dismiss':
-        void dismissNotice({ id: button.dataset['id'] ?? '' });
-        break;
-      case 'list-notice-dismiss-all':
-        view.menu = null;
-        void dismissNotice({ all: true });
-        break;
-      case 'list-search':
-        setOpen(!search.open);
-        break;
-      case 'list-search-clear':
-        setFilter('');
-        host.querySelector<HTMLInputElement>('.search-box')?.focus();
-        break;
-      case 'list-pin':
-        deps.pin?.(view.pinned !== true);
-        break;
-      case 'list-range':
-        view.menu = view.menu === 'range' ? null : 'range';
-        redraw();
-        break;
-      case 'list-range-pick':
-        view.menu = null;
-        setRange(Number(button.dataset['range']));
-        host.querySelector<HTMLElement>('.search-range')?.focus();
-        break;
-      case 'list-search-further':
-        setRange(search.range + 1);
-        break;
-      case 'list-search-all':
-        setRange(RANGES.length - 1);
-        break;
-      case 'list-more':
-        view.menu = view.menu === 'more' ? null : 'more';
-        redraw();
-        break;
-      case 'list-new-session':
-        view.menu = null;
-        void openNew();
-        break;
-      case 'list-poll':
-        view.menu = null;
-        void refresh();
-        break;
-      case 'list-reload':
-        view.menu = null;
-        redraw();
-        (deps.reload ?? (() => location.reload()))();
-        break;
-      case 'list-devices':
-        openSettings('devices');
-        break;
-      case 'list-extension':
-        openExtension();
-        break;
-      case 'list-shortcut':
-        view.menu = null;
-        view.dialog = { kind: 'shortcut' };
-        redraw();
-        dialogHost.querySelector<HTMLElement>('select')?.focus();
-        break;
-      case 'list-log':
-        view.menu = null;
-        view.dialog = { kind: 'log' };
-        redraw();
-        dialogHost.querySelector<HTMLElement>('input')?.focus();
-        break;
-      case 'list-later-held':
-        openHeld();
-        break;
-      case 'list-settings':
-        openSettings();
-        break;
-    }
-  };
-
-  host.addEventListener('click', clicked);
-  list.addEventListener('click', clicked);
-  host.addEventListener('input', (event) => {
-    if ((event.target as HTMLElement).classList.contains('search-box')) {
-      typed((event.target as HTMLInputElement).value);
-    }
-  });
-  host.addEventListener('keydown', (event) => {
-    if (view.menu === null) {
+  const keyDown = (event: KeyboardEvent): void => {
+    if (menu === null) {
       // Escape in the box closes the search.
-      if (event.key === 'Escape' && (event.target as HTMLElement).classList.contains('search-box')) {
+      if (event.key === 'Escape' && event.target === box.current) {
         event.stopPropagation();
-        setOpen(false);
+        setSearch(false);
       }
 
       return;
@@ -1603,10 +277,11 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
 
     if (event.key === 'Escape') {
       event.stopPropagation();
-      closeMenu(true);
+      close();
+      opener.current?.focus();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       // Up and Down move between the open menu's rows, as in the page's other menus.
-      const rows = [...host.querySelectorAll<HTMLElement>('.menu .menu-row')];
+      const rows = [bar.current, row.current].flatMap((one) => [...(one?.querySelectorAll<HTMLElement>('.menu .menu-row') ?? [])]);
       const at = rows.indexOf(document.activeElement as HTMLElement);
 
       if (rows.length > 0) {
@@ -1614,67 +289,180 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
         event.preventDefault();
       }
     }
+  };
+
+  // The open menu is placed in the viewport after each draw of the header, which takes its place classes away (menuPlace.ts).
+  useLayoutEffect(() => {
+    if (menu === null) return;
+
+    const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
+
+    for (const host of [bar.current, row.current]) {
+      if (host !== null) placeMenus(host, view, (one) => parseFloat(getComputedStyle(one as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
+    }
   });
 
-  // An open menu closes on a press outside the header.
-  const outside = (event: Event): void => {
-    if (view.menu !== null && !(event.target instanceof Node && host.contains(event.target))) {
-      closeMenu(false);
-    }
-  };
+  // An open menu closes on a press outside the header, and when the page's window loses the focus, as to a press in a website's frame (main.ts).
+  useLayoutEffect(() => {
+    if (menu === null) return;
 
-  document.addEventListener('pointerdown', outside);
-  // And when the page's window loses the focus, as to a press in a website's frame (main.ts).
-  const blurred = (): void => {
-    if (view.menu !== null) {
-      closeMenu(false);
-    }
-  };
+    const outside = (event: Event): void => {
+      if (!(event.target instanceof Node && (bar.current?.contains(event.target) === true || row.current?.contains(event.target) === true))) close();
+    };
 
-  window.addEventListener('blur', blurred);
+    document.addEventListener('pointerdown', outside);
+    window.addEventListener('blur', close);
 
-  return {
-    openExtension,
-    clearSearch: () => { search.range = 0; setFilter(''); },
-    draw: (header, listed) => {
-      shown = header;
-      groups = listed;
-
-      // A kind whose menu is open and that is gone, or now has one source, has no menu.
-      if (view.menu?.startsWith('source:') === true && (header?.sources.find((one) => `source:${one.kind}` === view.menu)?.sources.length ?? 0) < 2) {
-        view.menu = null;
-      }
-
-      // The bell goes with its last action notice, and its dropdown with it.
-      if (view.menu === 'notices' && !(header?.notices ?? []).some((one) => one.class === 'action')) {
-        view.menu = null;
-      }
-
-      const pinned = deps.pinned?.();
-
-      if (pinned === undefined) {
-        delete view.pinned;
-      } else {
-        view.pinned = pinned;
-      }
-
-      view.connection = deps.connection?.() ?? null;
-      mount(host, renderListHeader(header, view, deps.now()));
-      mount(dialogHost, renderHeaderDialog(view.dialog, header, deps.fetch, view.local === true));
-    },
-    list: (listed) => ({ groups: filterGroups(listed, search.filter, search.older), filtering: search.filter.trim() !== '' }),
-    end: (filtered) => renderSearchEnd(search, filtered.every((group) => group.rows.length === 0)),
-    close: () => {
-      mount(dialogHost, null);
-      cancelTimer();
-      heldSessions.close();
-      view.dialog = null;
-
-      if (folderTimer !== null) {
-        clearTimeout(folderTimer);
-      }
+    return () => {
       document.removeEventListener('pointerdown', outside);
-      window.removeEventListener('blur', blurred);
-    },
-  };
+      window.removeEventListener('blur', close);
+    };
+  }, [menu]);
+
+  return (
+    <>
+      {/* The bar alone in its box, so its sticky position has no room to move (shell.css, mechanics.md M176). */}
+      <div class="bar-frame" ref={bar} onKeyDown={keyDown}>
+        <div class="list-header">
+          {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
+          <span class="list-title">
+            <img class="list-title-icon" src="switchboard-small.svg" alt="" width="16" height="16" />
+            <span class="list-title-text">Switchboard</span>
+            <ConnectionDot dot={dot} />
+          </span>
+          {sources.length === 0 ? null : (
+            <>
+              <div class="header-sources">
+                {sources.map((group) => (
+                  <SourceButton
+                    key={group.kind}
+                    group={group}
+                    open={menu === `source:${group.kind}`}
+                    turn={turn}
+                    toggle={(event) => {
+                      if (group.sources.length === 1) {
+                        close();
+                        turn(group.sources[0]!.name, !group.sources[0]!.enabled);
+                      } else {
+                        toggle(`source:${group.kind}`)(event);
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+              <span class="header-separator" aria-hidden="true"></span>
+            </>
+          )}
+          <NoticeBell header={header} local={local} now={now} open={menu === 'notices'} toggle={toggle('notices')} act={act} dismiss={dismiss} />
+          <button ref={toggleButton} type="button" class="icon search-toggle" data-action="list-search" aria-pressed={searched.open} title="Search" aria-label="Search" onClick={() => setSearch(!searched.open)}>
+            <span class="codicon codicon-search" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            class="icon"
+            data-action="list-new-session"
+            title="New session"
+            aria-label="New session"
+            onClick={() => {
+              close();
+              void newSession.open(header?.repoRoots ?? []);
+            }}
+          >
+            <span class="codicon codicon-add" aria-hidden="true"></span>
+          </button>
+          <div class="menu-anchor" data-key="more">
+            <button type="button" class="icon more-actions" data-action="list-more" aria-haspopup="menu" aria-expanded={menu === 'more'} title="More actions" aria-label="More actions" onClick={toggle('more')}>
+              <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+            </button>
+            {menu === 'more' ? (
+              <MoreMenu
+                header={header}
+                local={local}
+                actions={{
+                  turn,
+                  held: openHeld,
+                  poll,
+                  reload: () => {
+                    close();
+                    reload();
+                  },
+                  log: () => show('log'),
+                  extension: () => show('extension'),
+                  shortcut: () => show('shortcut'),
+                  settings,
+                }}
+              />
+            ) : null}
+          </div>
+          {/* Outside the phone's layout (list.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (main.ts). */}
+          {pinned === undefined ? null : (
+            <button type="button" class="icon list-pin" data-action="list-pin" title={pinned ? 'Unpin list' : 'Pin list'} aria-label={pinned ? 'Unpin list' : 'Pin list'} aria-controls="list" onClick={() => pin(!pinned)}>
+              <span class={`codicon codicon-${pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>
+            </button>
+          )}
+        </div>
+      </div>
+      {/* The box and the searched range under the title row while the search is open. */}
+      {searched.open ? (
+        <div class="search-row" ref={row} onKeyDown={keyDown}>
+          <div class="search-field">
+            <input
+              ref={box}
+              type="search"
+              class="search-box"
+              placeholder="Search title, key, PR, playbook, branch"
+              aria-label="Search"
+              value={searched.query}
+              autocomplete="off"
+              spellcheck={false}
+              onInput={(event) => search.type(event.currentTarget.value, groups)}
+            />
+            <button
+              type="button"
+              class="icon"
+              data-action="list-search-clear"
+              title="Clear search"
+              aria-label="Clear search"
+              onClick={() => {
+                search.clear();
+                box.current?.focus();
+              }}
+            >
+              <span class="codicon codicon-close" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="menu-anchor">
+            <button type="button" class="search-range" data-action="list-range" aria-haspopup="menu" aria-expanded={menu === 'range'} title="Choose how far back to search" aria-label={`Search range: ${RANGES[searched.range]}`} onClick={toggle('range')}>
+              <span>{RANGES[searched.range]}</span>
+              <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
+            </button>
+            {menu === 'range' ? (
+              <ul class="glass menu range-menu" role="menu" aria-label="Search range">
+                {RANGES.map((label, index) => (
+                  <li role="none">
+                    <button
+                      type="button"
+                      class="menu-row"
+                      role="menuitemradio"
+                      aria-checked={index === searched.range}
+                      data-action="list-range-pick"
+                      data-range={String(index)}
+                      onClick={() => {
+                        close();
+                        search.setRange(index);
+                        opener.current?.focus();
+                      }}
+                    >
+                      <Gutter checked={index === searched.range} />
+                      <span class="title">{label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
 }

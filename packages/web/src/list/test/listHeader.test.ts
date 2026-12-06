@@ -1,21 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
-import { bareKey, filterGroups, FOLDER_CHECK_MS, isKey, OTHER_MODEL, rangeSince, renderListHeader, renderMoreMenu, RUN_AS_KEY, SEARCH_DELAY_MS } from '../listHeader.js';
-import { html } from '../../test/html.js';
-import type { SearchView } from '../listHeader.js';
+import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
+import { FOLDER_CHECK_MS, OTHER_MODEL, RUN_AS_KEY } from '../newSession.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 
-import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice, orphans, closed, posts, answers, root, reloads, start, flush, click, review, hello } from './listHeaderFixtures.js';
+import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice, orphans, posts, answers, root, reloads, start, flush, click, review, hello } from './listHeaderFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 describe('the list header (architecture.md § Web page)', () => {
   it("draws each source kind's logo, grey while off, with the server's tooltip, and a plug for a kind without a logo", () => {
-    const host = document.createElement('div');
+    const { page, source } = start();
+    const host = root.querySelector<HTMLElement>('.side-head')!;
 
-    host.innerHTML = html(renderListHeader(header({ sources: [github, { ...zoho, enabled: false }, { kind: 'jira', enabled: true, title: 'jira: polled', sources: [{ name: 'jira', enabled: true }] }] }), { menu: null, dialog: null, search: closed() }));
+    hello(source, { header: header({ sources: [github, { ...zoho, enabled: false }, { kind: 'jira', enabled: true, title: 'jira: polled', sources: [{ name: 'jira', enabled: true }] }] }) });
 
     const buttons = [...host.querySelectorAll<HTMLElement>('.source-toggle')];
 
@@ -43,8 +43,9 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(paint(buttons[1]!)).toEqual(['none', 'currentColor', 'non-scaling-stroke']);
     expect(buttons[2]!.querySelector('.codicon-plug.source-logo')).not.toBeNull();
     // No sources, no icons.
-    host.innerHTML = html(renderListHeader(header({ sources: [] }), { menu: null, dialog: null, search: closed() }));
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
     expect(host.querySelector('.header-sources')).toBeNull();
+    page.close();
   });
 
   it('shows no bell and nothing above the groups without an action notice, and a bell counting the action notices with one', () => {
@@ -80,7 +81,7 @@ describe('the list header (architecture.md § Web page)', () => {
       ['holder-restarting', 'Restarting…', '2 h ago', null, false],
     ]);
     expect(root.querySelector('.notice-panel [data-action="list-notice-dismiss-all"]')?.textContent).toBe('Dismiss all');
-    root.querySelector('.notice-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(() => void root.querySelector('.notice-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(root.querySelector('.notice-panel')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
     // Open, then the server's next list has no action notice: the bell and its notices go.
@@ -122,9 +123,11 @@ describe('the list header (architecture.md § Web page)', () => {
   it('draws a plugin path with its color and width in the header and phone menu, and grays disabled icons', () => {
     const icon = { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z', color: '#357abc', width: 24, fillRule: 'evenodd' as const };
     const sources = [{ kind: 'forum', label: 'Community', icon, enabled: true, title: 'forum', sources: [{ name: 'forum', enabled: true }] }];
-    const host = document.createElement('div');
+    const { page, source } = start();
+    const host = root.querySelector<HTMLElement>('.side-head')!;
+    const list = (patch: Partial<PageHeader>) => source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header(patch) });
 
-    host.innerHTML = html(renderListHeader(header({ sources }), { menu: null, dialog: null, search: closed() }));
+    hello(source, { header: header({ sources }) });
     const svg = host.querySelector<SVGElement>('svg.source-logo')!;
     expect(svg.getAttribute('viewBox')).toBe(icon.viewBox);
     expect(svg.querySelector('path')?.getAttribute('d')).toBe(icon.path);
@@ -135,11 +138,13 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(svg.style.getPropertyValue('--source-icon-width')).toBe('24px');
     expect(svg.classList.contains('off')).toBe(false);
 
-    host.innerHTML = html(renderListHeader(header({ sources: [{ ...sources[0]!, enabled: false }] }), { menu: null, dialog: null, search: closed() }));
-    expect(host.querySelector('svg.source-logo.off path')?.getAttribute('d')).toBe(icon.path);
+    list({ sources: [{ ...sources[0]!, enabled: false }] });
+    expect(host.querySelector('.source-toggle svg.source-logo.off path')?.getAttribute('d')).toBe(icon.path);
 
-    host.innerHTML = html(renderMoreMenu(header({ sources: [{ ...sources[0]!, sources: [{ name: 'forum', enabled: false }] }] })));
-    expect(host.querySelector('svg.source-logo.off path')?.getAttribute('d')).toBe(icon.path);
+    list({ sources: [{ ...sources[0]!, sources: [{ name: 'forum', enabled: false }] }] });
+    click('.more-actions');
+    expect(host.querySelector('.more-menu svg.source-logo.off path')?.getAttribute('d')).toBe(icon.path);
+    page.close();
   });
 
   it("turns a kind's one source on or off with a click, opens a check menu for several that stays open, and shows a refusal in the toast", async () => {
@@ -171,11 +176,11 @@ describe('the list header (architecture.md § Web page)', () => {
 
     // Escape closes the menu and gives the focus back to its icon; a press outside closes it too.
     root.querySelector<HTMLElement>('.source-menu .menu-row')!.focus();
-    root.querySelector('.source-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(() => void root.querySelector('.source-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(root.querySelector('.source-menu')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.source-toggle[data-kind="zoho"]'));
     click('.source-toggle[data-kind="zoho"]');
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(root.querySelector('.source-menu')).toBeNull();
     page.close();
   });
@@ -569,7 +574,7 @@ describe('the list header (architecture.md § Web page)', () => {
       expect(root.querySelector<HTMLInputElement>('#list-dialog input')?.value).toBe('Default');
       expect(document.activeElement?.tagName).toBe('SELECT');
       expect(root.querySelector('#list-dialog')?.textContent).toContain('No installer is needed.');
-      click('#list-dialog [data-action="list-dialog-cancel"]');
+      click('#list-dialog .dialog-close');
       expect(root.querySelector('#list-dialog .dialog')).toBeNull(); page.close();
     }
     expect(posts.every((post) => post.url === '/v1/conversation/page-focus')).toBe(true);
@@ -807,6 +812,35 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
+  it('drops the check of a typed folder once a folder is chosen in the browser, and gives the focus to First message as the form opens', async () => {
+    const { page, source } = start();
+    let refuse: () => void = () => {};
+
+    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers['/page-folders'] = { status: 200, body: PLACES };
+    hello(source);
+    click('[data-action="list-new-session"]');
+    expect(document.activeElement).toBe(root.querySelector('[data-field="prompt"]'));
+    await flush();
+    await flush();
+    answers['/page-folders'] = { status: 400, body: { error: 'D:/nowhere is not a folder a session can run in.' }, wait: new Promise<void>((resolve) => { refuse = resolve; }) };
+    change('[data-field="folder"]', 'D:/nowhere');
+    await vi.waitFor(() => expect(sent('page-folders').filter((post) => post.body['path'] === 'D:/nowhere')).toHaveLength(1));
+    answers['/page-folders'] = { status: 200, body: { path: 'D:/git/widgets', parent: null, folders: [], more: false } };
+    click('[data-action="list-folder-browse"]');
+    click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
+    await flush();
+    await flush();
+    click('[data-action="list-browse-use"]');
+    refuse();
+    await flush();
+    await flush();
+    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/widgets');
+    expect(root.querySelector('.folder-field .dialog-error')).toBeNull();
+    expect(go().disabled).toBe(false);
+    page.close();
+  });
+
   it('says what to do in two sentences for a folder without subfolders', async () => {
     const { page, source } = start(false);
 
@@ -834,6 +868,8 @@ describe('the list header (architecture.md § Web page)', () => {
     change('[data-field="folder"]', '');
     click('[data-action="list-folder-browse"]');
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Choose a folder');
+    // Browse… goes with the form it was on, so Back takes the focus.
+    expect(document.activeElement).toBe(root.querySelector('[data-action="list-browse-back"]'));
     expect([...root.querySelectorAll('.folder-browser > li')].map((li) => li.textContent)).toEqual(['Recent', 'D:/git/switchboard', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139']);
     expect(root.querySelector('#list-dialog')?.textContent).toContain('On a paired device only recent folders, repo roots and worktrees are listed.');
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-browse-use"]')!.disabled).toBe(true);

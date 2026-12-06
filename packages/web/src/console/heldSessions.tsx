@@ -1,19 +1,140 @@
+// Held sessions (PRD R94), from More actions or a notice's Review: the `held` slice, which holds what the dialog lists and asks, its commands, and
+// the dialog. Only this module writes the slice.
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { HeldView } from '@switchboard/core/heldRoutes';
 import { HELD_LIST, HELD_STOP } from '@switchboard/core/heldRoutes';
 import { ListDialogFrame as Frame } from '../list/listDialogFrame.js';
+import type { HeaderDialog } from '../list/headerDialog.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
-export type HeldSessionsDialog = { kind: 'held'; rows: HeldRow[] | null; busy: boolean; refreshing: boolean; listError: string | null; error: string | null; result: string | null; stopping: HeldRow | null };
+import type { Store } from '../shell/store.js';
 
-
-/** A session in the server's read model (PRD R94). */
 /** A row of Held sessions, as the server lists it. */
-export type HeldRow = HeldView;
+export type HeldRow = Readonly<HeldView>;
 
+/** What the dialog shows: the rows, null while they load; the Stop it asks to confirm; and the outcome of the last read and Stop. */
+interface Held {
+  readonly rows: readonly HeldRow[] | null;
+  readonly busy: boolean;
+  readonly listError: string | null;
+  readonly error: string | null;
+  readonly result: string | null;
+  readonly stopping: HeldRow | null;
+}
 
-export function HeldDialog({ dialog }: { dialog: HeldSessionsDialog }) {
+const LOADING: Held = { rows: null, busy: false, listError: null, error: null, result: null, stopping: null };
+
+/** How long after a read the dialog reads the list again while no Stop waits to be confirmed. */
+const HELD_REFRESH_MS = 5000;
+
+/** Adds the held slice to the store; `dialogs` shows the dialog, and `signal` ends its timer with the page. */
+export function heldSessions(store: Store, post: Post, dialogs: HeaderDialog, signal: AbortSignal) {
+  const slice = store.own<'held', Held>('held', LOADING);
+  const update = (change: Partial<Held>): void => slice.set({ ...slice.get(), ...change });
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  // Each opening of the dialog, so an answer for one closed since changes nothing.
+  let sheet = 0;
+  // Each read of the list, so a read that a Stop or a later read overtook is asked again.
+  let read = 0;
+  let refreshing: number | null = null;
+  const stopTimer = (): void => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  const live = (opened: number): boolean => !signal.aborted && opened === sheet && dialogs.shown() === 'held';
+
+  signal.addEventListener('abort', stopTimer);
+
+  const refresh = async (): Promise<void> => {
+    const opened = sheet;
+
+    if (slice.get().busy || refreshing === opened || !live(opened)) return;
+    stopTimer();
+    refreshing = opened;
+
+    const asked = ++read;
+    const answer = await call(post, HELD_LIST, {});
+
+    if (refreshing === opened) refreshing = null;
+    if (!live(opened)) return;
+
+    if (asked !== read) {
+      void refresh();
+      return;
+    }
+
+    update('value' in answer ? { rows: answer.value.held, listError: null } : { listError: String(answer.failed.body['error'] ?? 'Held sessions could not be listed.') });
+    timer = setTimeout(() => {
+      if (slice.get().stopping === null) void refresh();
+    }, HELD_REFRESH_MS);
+  };
+
+  return {
+    get: (): Held => slice.get(),
+    subscribe: slice.subscribe,
+    /** Opens the dialog, which lists the held sessions at once and every `HELD_REFRESH_MS` after. */
+    open: (): void => {
+      sheet++;
+      refreshing = null;
+      stopTimer();
+      slice.set(LOADING);
+      dialogs.open('held');
+      void refresh();
+    },
+    close: (): void => {
+      stopTimer();
+      dialogs.close();
+    },
+    /** Refresh: reads the list again, clearing a Stop's refusal. */
+    refresh: (): void => {
+      update({ error: null });
+      void refresh();
+    },
+    /** A row's Stop, which asks first. */
+    ask: (row: HeldRow): void => {
+      if (!slice.get().busy) update({ stopping: row });
+    },
+    /** Cancel takes the question away and reads the list again. */
+    cancel: (): void => {
+      update({ stopping: null });
+      void refresh();
+    },
+    /** Stop confirmed: the server ends the session's process; the outcome shows, then the list is read again. */
+    stop: async (): Promise<void> => {
+      const opened = sheet;
+      const { busy, stopping } = slice.get();
+
+      if (busy || stopping === null || !live(opened)) return;
+
+      read++;
+      update({ busy: true, error: null, result: null });
+
+      const answer = await call(post, HELD_STOP, { id: stopping.session });
+
+      if (!live(opened)) return;
+
+      update({ busy: false, stopping: null, ...('failed' in answer ? { error: String(answer.failed.body['error'] ?? 'The server did not answer.') } : { result: `Stopped held session ${stopping.session}.` }) });
+      await refresh();
+    },
+  };
+}
+
+export type HeldSessions = ReturnType<typeof heldSessions>;
+
+/** The dialog: each held session with its Stop, and the question that confirms one. */
+export function HeldDialog({ held }: { held: HeldSessions }) {
+  const dialog = held.get();
   const stopping = dialog.stopping;
-  return <Frame title="Held sessions" wide="held-dialog" close buttons={<button type="button" class="dialog-button secondary" data-action="list-held-refresh" disabled={dialog.busy}>Refresh</button>}>
+  const cancel = useRef<HTMLButtonElement>(null);
+
+  // The question takes the focus as it shows.
+  useLayoutEffect(() => {
+    if (stopping !== null) cancel.current?.focus();
+  }, [stopping]);
+
+  return <Frame title="Held sessions" wide="held-dialog" close dismiss={() => held.close()} focus=".dialog-close" buttons={<button type="button" class="dialog-button secondary" data-action="list-held-refresh" disabled={dialog.busy} onClick={() => held.refresh()}>Refresh</button>}>
     <p class="dialog-detail">Sessions Switchboard keeps running in the background, with or without a work item. Stop ends a session's process.</p>
     {dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>}
     {dialog.listError === null ? null : <p class="dialog-error" role="alert">{dialog.listError}</p>}
@@ -21,75 +142,13 @@ export function HeldDialog({ dialog }: { dialog: HeldSessionsDialog }) {
     {stopping === null ? null : <div class="held-confirm" role="group" aria-label="Confirm Stop">
       <h3 class="dialog-title">{stopping.orphan ? `Stop held session ${stopping.session}?` : `Stop the held session of ${stopping.item}?`}</h3>
       <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
-      <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={dialog.busy}>Cancel</button><button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={dialog.busy}>Stop</button></div>
+      <div class="dialog-buttons"><button ref={cancel} type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={dialog.busy} onClick={() => held.cancel()}>Cancel</button><button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={dialog.busy} onClick={() => void held.stop()}>Stop</button></div>
     </div>}
     {dialog.rows === null ? (dialog.listError === null ? <p class="dialog-detail" role="status">Loading…</p> : null) : dialog.rows.length === 0 ? <p class="dialog-detail">No held sessions. They appear here while they run.</p> : <div class="held-rows">
       {dialog.rows.map((row) => <section class="held-row" key={row.session} aria-label={`${row.item}: ${row.session}`}>
         <dl>{[['Work item', row.item], ['Switchboard ID', row.session], ['Agent ID', row.nativeSessionId], ['Folder', row.cwd], ['State', row.state], ['Idle', row.idle], ['Memory', row.memory], ['Terminals', String(row.clients)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
-        <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited}>Stop</button></div>
+        <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited} onClick={() => held.ask(row)}>Stop</button></div>
       </section>)}
     </div>}
   </Frame>;
-}
-export function heldSessions(current: () => HeldSessionsDialog | null, show: (dialog: HeldSessionsDialog) => void, closeMenu: () => void, post: Post, redraw: () => void, dialogHost: HTMLElement) {
-  let heldTimer: ReturnType<typeof setTimeout> | null = null;
-  let heldRead = 0;
-  const refreshHeld = async (dialog: HeldSessionsDialog): Promise<void> => {
-    if (dialog.busy || dialog.refreshing || current() !== dialog) return;
-    if (heldTimer !== null) clearTimeout(heldTimer);
-    dialog.refreshing = true;
-    const read = ++heldRead;
-    const answer = await call(post, HELD_LIST, {});
-    dialog.refreshing = false;
-    if (current() !== dialog) return;
-    if (read !== heldRead) {
-      void refreshHeld(dialog);
-      return;
-    }
-    if ('value' in answer) {
-      dialog.rows = answer.value.held;
-      dialog.listError = null;
-    } else dialog.listError = String(answer.failed.body['error'] ?? 'Held sessions could not be listed.');
-    redraw();
-    heldTimer = setTimeout(() => { if (dialog.stopping === null) void refreshHeld(dialog); }, 5000);
-  };
-  const stopHeld = async (id: string): Promise<void> => {
-    const dialog = current();
-    if (dialog?.kind !== 'held' || dialog.busy) return;
-    heldRead++;
-    dialog.busy = true;
-    dialog.error = null;
-    dialog.result = null;
-    redraw();
-    const answer = await call(post, HELD_STOP, { id });
-    if (current() !== dialog) return;
-    dialog.busy = false;
-    if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
-    else dialog.result = `Stopped held session ${id}.`;
-    dialog.stopping = null;
-    redraw();
-    await refreshHeld(dialog);
-  };
-  /** Held sessions' dialog, from More actions or a notice's Review. */
-  const openHeld = (): void => {
-    closeMenu();
-    const dialog: HeldSessionsDialog = { kind: 'held', rows: null, busy: false, refreshing: false, listError: null, error: null, result: null, stopping: null };
-    show(dialog);
-    redraw();
-    void refreshHeld(dialog);
-    dialogHost.querySelector<HTMLElement>('.dialog-close')?.focus();
-  };
-
-  const click = (held: HeldSessionsDialog, action: string, button: HTMLElement): void => {
-      if (action === 'list-held-refresh') { held.error = null; void refreshHeld(held); }
-      else if (action === 'list-held-confirm' && held.stopping !== null) void stopHeld(held.stopping.session);
-      else if (action === 'list-held-cancel') { held.stopping = null; void refreshHeld(held); }
-      else if (action === 'list-held-stop' && !held.busy) {
-        held.stopping = held.rows?.find((row) => row.session === button!.dataset['id']) ?? null;
-        redraw();
-        dialogHost.querySelector<HTMLElement>('[data-action="list-held-cancel"]')?.focus();
-      }
-  };
-  const close = (): void => { if (heldTimer !== null) clearTimeout(heldTimer); };
-  return { openHeld, click, close };
 }

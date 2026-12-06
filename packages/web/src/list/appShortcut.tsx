@@ -11,9 +11,9 @@ export async function shortcutIcon(format: 'ico' | 'png' = 'ico'): Promise<{ ico
   return new Promise((resolve) => runtime.sendMessage!(BROWSER_EXTENSION_ID, { type: 'iframe-shortcut', format }, (answer) => resolve(runtime.lastError === undefined ? answer : null)));
 }
 
-export function AppShortcut({ prepare = shortcutIcon, save = (url: string) => {
+export function AppShortcut({ dismiss, prepare = shortcutIcon, save = (url: string) => {
   const link = document.createElement('a'); link.href = url; link.download = APP_SHORTCUT.filename; document.body.append(link); link.click(); link.remove();
-} }: { prepare?: typeof shortcutIcon; save?: (url: string) => void; children?: ComponentChildren }) {
+} }: { dismiss: () => void; prepare?: typeof shortcutIcon; save?: (url: string) => void; children?: ComponentChildren }) {
   const active = useRef(true);
   useEffect(() => () => { active.current = false; }, []);
   const [system, setSystem] = useState(/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? 'linux' : 'windows');
@@ -38,7 +38,7 @@ export function AppShortcut({ prepare = shortcutIcon, save = (url: string) => {
     } catch (failure) { if (active.current) setError(failure instanceof Error ? failure.message : 'Could not download the shortcut. Try again.'); }
     finally { if (active.current) setBusy(false); }
   };
-  return <ListDialogFrame title="Download app shortcut" close buttons={<button type="button" class="dialog-button primary" disabled={!valid || busy} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download shortcut'}</button>}>
+  return <ListDialogFrame title="Download app shortcut" close dismiss={dismiss} focus="select" buttons={<button type="button" class="dialog-button primary" disabled={!valid || busy} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download shortcut'}</button>}>
     <p class="dialog-detail">Open Switchboard in its own app window. No installer is needed.</p>
     <label class="dialog-field"><span class="dialog-label">System</span><select class="dialog-select" value={system} disabled={busy} onChange={(event) => setSystem(event.currentTarget.value)}><option value="windows">Windows</option><option value="linux">Linux</option></select></label>
     {linux ? null : <label class="dialog-field"><span class="dialog-label">Browser</span><select class="dialog-select" value={browser} disabled={busy} onChange={(event) => setBrowser(event.currentTarget.value)}><option value="chrome">Chrome</option><option value="edge">Edge</option></select></label>}

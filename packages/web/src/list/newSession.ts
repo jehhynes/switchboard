@@ -1,0 +1,306 @@
+// The New session form (PRD R122): the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
+// it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
+import type { ProviderDescriptor } from '@switchboard/core';
+import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
+import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
+import { call } from '../connection/call.js';
+import type { Post } from '../connection/call.js';
+import { device } from '../shell/deviceStorage.js';
+import type { Store } from '../shell/store.js';
+import type { HeaderDialog } from './headerDialog.js';
+
+/** How long after the last key the form asks the server about a typed folder. */
+export const FOLDER_CHECK_MS = 300;
+
+/** What a form says when the server finds no provider's CLI and gives no reason. */
+export const NO_PROVIDER = 'No provider is installed.';
+
+/** How the form runs a first message (PRD R122): an interactive session now, a task when there is room, or a task that waits for Start. */
+export type RunAs = 'now' | 'queue' | 'wait';
+
+/** The Run as choices, in the form's order. */
+export const RUN_AS: ReadonlyArray<{ value: RunAs; label: string }> = [
+  { value: 'now', label: 'Interactive, start now' },
+  { value: 'queue', label: 'Task, start when there is room' },
+  { value: 'wait', label: 'Task, wait for me to start it' },
+];
+
+/** Where this device keeps the Run as chosen last, which the form offers next time. */
+export const RUN_AS_KEY = 'switchboard.newSession.run';
+
+/** The Model list's value for Other…, which shows a text box. */
+export const OTHER_MODEL = ':other';
+
+/** The folder browser over the form: a folder's subfolders, or the starting places while `path` is null. */
+export interface FolderBrowser {
+  readonly path: string | null;
+  readonly parent: string | null;
+  readonly folders: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+  readonly more: boolean;
+  readonly busy: boolean;
+  readonly error: string | null;
+}
+
+/** The form. `opId` stays the same for the form's retries, so the server creates once. */
+export interface NewSessionForm {
+  readonly opId: string;
+  readonly folder: string;
+  /** Why the server refuses the typed folder, or null. */
+  readonly folderError: string | null;
+  /** Whether the folder list under the field is open. */
+  readonly folderOpen: boolean;
+  readonly places: Readonly<FolderPlaces> | null;
+  readonly browser: FolderBrowser | null;
+  readonly provider: string;
+  /** The providers whose CLI the server finds, in its order; null while they load. */
+  readonly installed: ReadonlyArray<Readonly<ProviderDescriptor>> | null;
+  /** Each provider's configured model, which Default names. */
+  readonly models: Readonly<Record<string, string>>;
+  readonly choices: Readonly<Record<string, ReadonlyArray<{ readonly id: string; readonly label: string }>>>;
+  /** The chosen model: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
+  readonly model: string;
+  readonly otherModel: string;
+  readonly prompt: string;
+  readonly run: RunAs;
+  readonly more: boolean;
+  /** The schedule Run a schedule now runs, or '' for none. */
+  readonly schedule: string;
+  readonly busy: boolean;
+  readonly error: string | null;
+}
+
+const BLANK: NewSessionForm = { opId: '', folder: '', folderError: null, folderOpen: false, places: null, browser: null, provider: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null };
+
+/** The Run as this device chose last, Interactive, start now by default. */
+function lastRun(): RunAs {
+  const kept = device.read(RUN_AS_KEY);
+
+  return kept === 'queue' || kept === 'wait' ? kept : 'now';
+}
+
+/**
+ * Adds the New session form's slice to the store. `dialogs` shows the form; `select` opens the work item a send created; `signal` ends the
+ * folder check's timer with the page.
+ */
+export function newSession(store: Store, post: Post, dialogs: HeaderDialog, select: (workItemId: number) => void, now: () => number, signal: AbortSignal) {
+  const slice = store.own<'newSession', NewSessionForm>('newSession', BLANK);
+  let ops = 0;
+  // Each folder check asked of the server while the operator types, so a newer one drops an older answer.
+  let folderCheck = 0;
+  let folderTimer: ReturnType<typeof setTimeout> | null = null;
+  const stopCheck = (): void => {
+    if (folderTimer !== null) {
+      clearTimeout(folderTimer);
+      folderTimer = null;
+    }
+  };
+
+  signal.addEventListener('abort', stopCheck);
+
+  /** Whether the form `opId` still shows, so an answer for it may change it. */
+  const live = (opId: string): boolean => !signal.aborted && dialogs.shown() === 'new' && slice.get().opId === opId;
+  const update = (change: Partial<NewSessionForm>): void => slice.set({ ...slice.get(), ...change });
+  const updateBrowser = (change: Partial<FolderBrowser>): void => {
+    const browser = slice.get().browser;
+
+    if (browser !== null) update({ browser: { ...browser, ...change } });
+  };
+  /** Asks the server whether the typed folder can be used, shortly after the last key; its refusal shows under the field. */
+  const checkFolder = (): void => {
+    stopCheck();
+
+    const run = ++folderCheck;
+    const { opId, folder } = slice.get();
+    const path = folder.trim();
+
+    folderTimer = setTimeout(() => {
+      folderTimer = null;
+
+      if (path === '') {
+        if (live(opId)) update({ folderError: null });
+        return;
+      }
+
+      void call(post, FOLDERS, { path }).then((answer) => {
+        if (run === folderCheck && live(opId)) {
+          update({ folderError: 'failed' in answer ? String(answer.failed.body['error'] ?? 'Switchboard did not check the folder.') : null });
+        }
+      });
+    }, FOLDER_CHECK_MS);
+  };
+  /** Opens the folder browser at `path`, or at the starting places with null. */
+  const browse = async (path: string | null): Promise<void> => {
+    const { opId, browser: before } = slice.get();
+
+    if (path === null) {
+      update({ folderOpen: false, browser: { path: null, parent: null, folders: [], more: false, busy: false, error: null } });
+      return;
+    }
+
+    const browser: FolderBrowser = { path: before?.path ?? null, parent: before?.parent ?? null, folders: before?.folders ?? [], more: false, busy: true, error: null };
+
+    update({ folderOpen: false, browser });
+
+    const answer = await call(post, FOLDERS, { path });
+
+    if (!live(opId) || slice.get().browser !== browser) {
+      return;
+    }
+
+    if ('failed' in answer) {
+      updateBrowser({ busy: false, error: String(answer.failed.body['error'] ?? 'Switchboard did not list the folder.') });
+    } else if ('folders' in answer.value) {
+      updateBrowser({ busy: false, path: answer.value.path, parent: answer.value.parent, folders: answer.value.folders, more: answer.value.more });
+    } else {
+      // A blank path answers the starting places, which list no folder.
+      updateBrowser({ busy: false, path, parent: null, folders: [], more: false });
+    }
+  };
+
+  return {
+    get: (): NewSessionForm => slice.get(),
+    subscribe: slice.subscribe,
+    /**
+     * The + button's form: the folder used last, else the first repo root, else the first of `repoRoots`; the default provider and Default model;
+     * Run as as this device chose last.
+     */
+    open: async (repoRoots: readonly string[]): Promise<void> => {
+      const opId = `header-${now().toString(36)}-${(++ops).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+      stopCheck();
+      slice.set({ ...BLANK, opId, run: lastRun() });
+      dialogs.open('new');
+
+      const [providers, places] = await Promise.all([call(post, PROVIDER_LIST, {}), call(post, FOLDERS, { path: null })]);
+
+      if (!live(opId)) {
+        return;
+      }
+
+      const listed = 'value' in places && !('folders' in places.value) ? places.value : null;
+      const form = slice.get();
+      const list = 'value' in providers ? providers.value : null;
+      const installed = list?.providers ?? [];
+      const named = list?.defaultProvider ?? '';
+
+      update({
+        places: listed,
+        // A folder typed while the server answered stays.
+        folder: form.folder === '' ? (listed?.recent[0] ?? listed?.repoRoots[0] ?? repoRoots[0] ?? '') : form.folder,
+        installed,
+        error: installed.length === 0 ? String(list?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null,
+        provider: installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? ''),
+        models: list?.models ?? {},
+        choices: list?.modelChoices ?? {},
+      });
+    },
+    /** Closes the form, unless it is sending. */
+    close: (): void => {
+      if (slice.get().busy) return;
+      stopCheck();
+      dialogs.close();
+    },
+    /** Escape: closes the folder list or the folder browser, and answers whether it did, so the form closes otherwise. */
+    escape: (): boolean => {
+      const { folderOpen, browser } = slice.get();
+
+      if (!folderOpen && browser === null) return false;
+      update({ folderOpen: false, browser: null });
+      return true;
+    },
+    /** The typed folder: the server checks it; `listing` opens the folder list under the field, as typing does. */
+    typeFolder: (folder: string, listing: boolean): void => {
+      if (slice.get().folder === folder) return;
+      update({ folder, folderError: null, folderOpen: listing });
+      checkFolder();
+    },
+    /** The model chosen: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
+    setModel: (model: string): void => update({ model }),
+    /** The model typed under Other…. */
+    setOtherModel: (otherModel: string): void => update({ otherModel }),
+    setPrompt: (prompt: string): void => update({ prompt }),
+    /** The schedule Run a schedule now runs, or '' for none. */
+    setSchedule: (schedule: string): void => update({ schedule }),
+    setRun: (run: RunAs): void => update({ run }),
+    toggleFolders: (): void => update({ folderOpen: !slice.get().folderOpen }),
+    pickFolder: (folder: string): void => {
+      update({ folder, folderOpen: false, folderError: null });
+      checkFolder();
+    },
+    /** Browse…: the browser at the typed folder while the server takes it, else at the starting places. */
+    browseFolders: (): void => {
+      const { folder, folderError } = slice.get();
+
+      void browse(folder.trim() !== '' && folderError === null ? folder.trim() : null);
+    },
+    browse: (path: string | null): void => void browse(path),
+    /** Back: the form again. */
+    closeBrowser: (): void => update({ browser: null }),
+    /** Use this folder: the browser's folder becomes the form's. */
+    useBrowsed: (): void => {
+      const path = slice.get().browser?.path ?? null;
+
+      if (path === null) return;
+      // A check of the folder typed before drops its answer.
+      folderCheck++;
+      stopCheck();
+      update({ folder: path, folderError: null, browser: null });
+    },
+    /** Another installed provider, whose models differ, so the model goes back to Default. */
+    chooseProvider: (provider: string): void => {
+      const form = slice.get();
+
+      if (provider !== form.provider && (form.installed ?? []).some((one) => one.id === provider)) {
+        update({ provider, model: '', otherModel: '' });
+      }
+    },
+    /** More options, which hides the schedule to run as it closes. */
+    toggleMore: (): void => {
+      const more = !slice.get().more;
+
+      update({ more, ...(more ? {} : { schedule: '' }) });
+    },
+    /**
+     * Start, Add or Run: sends the form, as a run of its schedule when it names one of `schedules`; a refusal keeps it open with the server's
+     * reason, and the work item it created opens, a task that waits or queues included.
+     */
+    go: async (schedules: ReadonlyArray<{ readonly name: string }>): Promise<void> => {
+      const form = slice.get();
+
+      if (form.busy || !live(form.opId)) return;
+
+      update({ busy: true, error: null });
+
+      const scheduled = form.schedule !== '' && schedules.some((one) => one.name === form.schedule);
+      const message = form.prompt.trim();
+      const run: RunAs = message === '' ? 'now' : form.run;
+      const model = form.model === '' ? null : form.model === OTHER_MODEL ? form.otherModel.trim() : form.model;
+      const answer = scheduled
+        ? await call(post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
+        : await call(post, NEW_SESSION, { opId: form.opId, folder: form.folder.trim(), provider: form.provider, model, ...(message === '' ? {} : { prompt: message }), run });
+
+      if (slice.get().opId !== form.opId) return;
+
+      if ('failed' in answer) {
+        update({ busy: false, error: String(answer.failed.body['error'] ?? 'The server did not answer.') });
+        return;
+      }
+
+      update({ busy: false });
+
+      if (!scheduled && message !== '') {
+        // A browser that keeps nothing offers the default next time.
+        device.write(RUN_AS_KEY, run);
+      }
+
+      if (dialogs.shown() === 'new') {
+        stopCheck();
+        dialogs.close();
+      }
+
+      select(answer.value.workItemId);
+    },
+  };
+}
+
+export type NewSession = ReturnType<typeof newSession>;

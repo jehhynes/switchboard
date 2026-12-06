@@ -7,6 +7,7 @@ import { SEND_RETRY_MS } from '../conversation/messageSends.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
 import { drawAtOnce } from './drawAtOnce.js';
+import { act } from 'preact/test-utils';
 import { message, sendAnswer, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -383,8 +384,8 @@ describe('the page in use', () => {
     hello(FakeSource.last!, { key: 'pk2' });
     expect(root.querySelector('.conn-dot.live')).not.toBeNull();
     expect(root.querySelector('.conn-update')).not.toBeNull();
-    click('[data-action="list-more"]');
-    click('[data-action="list-settings"]');
+    act(() => click('[data-action="list-more"]'));
+    act(() => click('[data-action="list-settings"]'));
     await vi.advanceTimersByTimeAsync(0);
     expect(root.querySelector('.settings[role="dialog"]')).not.toBeNull();
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

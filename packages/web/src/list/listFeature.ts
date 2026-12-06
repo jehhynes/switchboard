@@ -28,7 +28,8 @@ import type { TabStripOptions } from '../tabs/strip.js';
 import { listDrawer } from './drawer.js';
 import { ListActionsContext, renderList, renderListPane, sourceIcons } from './list.js';
 import type { ListActions } from './list.js';
-import type { ListHeader } from './listHeader.js';
+import type { ListSearch } from './search.js';
+import { SearchEnd } from './searchEnd.js';
 import { bandOpen, GROUPS_KEY, rowKey } from './listState.js';
 import type { RowControlSlice } from './rowControl.js';
 
@@ -44,8 +45,8 @@ export interface ListInputs {
   panel: HTMLElement;
   dialogHost: HTMLElement;
   listDialog: HTMLElement;
-  /** The list's header (listHeader.tsx): its sources, search, New session and More actions. */
-  header: ListHeader;
+  /** The list's search (search.ts), which filters the list. */
+  search: ListSearch;
   /** The pool ticket shown in the work item's place, which the link tabs own (linksFeature.ts). */
   pool: Pool;
   view: PageUiState;
@@ -86,7 +87,7 @@ export interface ListInputs {
 
 /** The list as the page registers it (`PageFeature`), with what the page runs of it. */
 export function listFeature(inputs: ListInputs) {
-  const { root, list, head, panel, dialogHost, header, pool, view, page, selection, rowControl, signal, now, wanted, callRoute, newOp, showError, select, openRowLink, openFile, layered, draw, settingsOpen } = inputs;
+  const { root, list, head, panel, dialogHost, search, pool, view, page, selection, rowControl, signal, now, wanted, callRoute, newOp, showError, select, openRowLink, openFile, layered, draw, settingsOpen } = inputs;
   const drawer = listDrawer({ root, drawer: inputs.side, sliver: inputs.sliver, backdrop: inputs.backdrop, list, head, listDialog: inputs.listDialog, dialogHost, view, wanted, draw, signal });
   const localPage = inputs.local;
   const standalone = inputs.standalone;
@@ -268,8 +269,8 @@ export function listFeature(inputs: ListInputs) {
       if (!['blocked', 'review'].includes(entry.group.key) || entry.row.stripe === null || entry.row.workItemId === null) continue;
       closeMenus();
       listFocus = rowKey(entry.row);
-      const hidden = !header.list(page().groups).groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus));
-      if (hidden) header.clearSearch();
+      const hidden = !search.filtered(page().groups).groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus));
+      if (hidden) search.clearAll();
       view.collapsed.delete(entry.group.key);
       keepGroup(entry.group.key, true);
       if (entry.row.band !== null) view.bands.set(`${entry.group.key}:${entry.row.band}`, true);
@@ -561,12 +562,11 @@ export function listFeature(inputs: ListInputs) {
     drawer,
     toggleDrawer,
     rowMenuActions,
-    /** Draws the list's header, its rows and the row control's form, keeping the focus where it was in the list. */
+    /** Draws the list's rows and the row control's form, keeping the focus where it was in the list. */
     draw: (): void => {
       drawer.draw();
-      header.draw(page().header, page().groups);
       // A search shows only the rows that match, in every group, open (PRD R63).
-      const listed = header.list(page().groups);
+      const listed = search.filtered(page().groups);
       mount(dialogHost, renderDialog(view.dialog, view.acting, dialogActions));
 
       layered();
@@ -574,7 +574,7 @@ export function listFeature(inputs: ListInputs) {
       const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
       const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
       if (listFocus !== null && !page().groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus))) listFocus = null;
-      mount(list, rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenu(), view.bands, true, sourceIcons(page().header)), header.end(listed.groups)))));
+      mount(list, rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenu(), view.bands, true, sourceIcons(page().header)), h(SearchEnd, { search, empty: listed.groups.every((group) => group.rows.length === 0) })))));
       if (focusedRow !== undefined && document.activeElement !== focused) {
         const group = page().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
         const row = listRowElement(focusedRow);

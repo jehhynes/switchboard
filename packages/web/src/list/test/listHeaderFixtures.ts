@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
-import { bareKey, filterGroups, FOLDER_CHECK_MS, isKey, OTHER_MODEL, rangeSince, renderListHeader, renderMoreMenu, RUN_AS_KEY, SEARCH_DELAY_MS } from '../listHeader.js';
-import { html } from '../../test/html.js';
-import type { SearchView } from '../listHeader.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
@@ -37,7 +34,6 @@ export const zoho: SourceGroup = { kind: 'zoho', label: 'Zoho Desk', icon: ZOHO_
 export const header = (patch: Partial<PageHeader> = {}): PageHeader => ({ notices: [], sources: [github, zoho], repoRoots: ['D:/w1'], schedules: [], providers: PROVIDERS, ...patch });
 export const notice = (id: string, patch: Partial<PageNotice> = {}): PageNotice => ({ id, class: 'action', text: `Notice ${id}`, at: 10_000 - 8 * 60_000, dismissible: false, ...patch });
 export const orphans = notice('orphans:1', { text: '1 held session without a work item.', dismissible: true, action: { kind: 'held', label: 'Review' } });
-export const closed = (): SearchView => ({ open: false, query: '', filter: '', range: 0, older: [], more: false, pending: false, error: null });
 
   export let posts: Array<{ url: string; body: Record<string, unknown> }>;
   export let answers: Record<string, { status: number; body: unknown; wait?: Promise<void> }>;
@@ -75,7 +71,8 @@ export const closed = (): SearchView => ({ open: false, query: '', filter: '', r
     return { page, source: FakeSource.last! };
   };
   export const flush = () => new Promise((resolve) => setImmediate(resolve));
-  export const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  /** Clicks the element, and draws what the click changed in a component's own state, as the browser does before the next event. */
+  export const click = (selector: string) => act(() => root.querySelector<HTMLElement>(selector)!.click());
   /** The orphans notice's Review, from the bell. */
   export const review = () => {
     click('.notice-bell');

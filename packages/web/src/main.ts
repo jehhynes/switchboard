@@ -29,11 +29,17 @@ import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
 import { toast } from './shell/toast.js';
 import { composerFeature } from './conversation/composerFeature.js';
 import { barFrame, drawShell } from './shell/shell.js';
-import { listHeader } from './list/listHeader.js';
+import { ListHeader } from './list/listHeader.js';
+import { headerDialog } from './list/headerDialog.js';
+import { HeaderDialogs } from './list/headerDialogs.js';
+import { listSearch } from './list/search.js';
+import { newSession } from './list/newSession.js';
+import { restartHolder } from './list/holderRestart.js';
+import { heldSessions } from './console/heldSessions.js';
 import { listFeature } from './list/listFeature.js';
 import type { List } from './list/listFeature.js';
 import { call } from './connection/call.js';
-import type { Called } from './connection/call.js';
+import type { Called, Post } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
@@ -508,7 +514,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     ready: () => {
       if (!choice.chosen) openTabs();
     },
-    offerExtension: () => header.openExtension(),
+    offerExtension: () => headerDialogs.open('extension'),
     hostFocus: (focused) => {
       hostFocused = focused;
       reportFocus(true);
@@ -712,21 +718,45 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void settingsPane.reload(), { signal: listening.signal });
   const local = deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname);
 
-  const header = listHeader(shell.sideHead, list, listDialog, {
-    fetch: (...args) => deps.fetch(...args),
-    post: (name, body, options) => post(name, body, false, options),
-    redraw: () => draw(),
-    select: (workItemId) => void select(workItemId),
-    now: () => deps.now(),
-    local,
-    openSettings: (page) => settingsPane.open(page),
-    reload: () => (deps.reload ?? (() => location.reload()))(),
-    refused: (text) => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning')),
-    connection: () => dotView(connectionView(), deps.now()),
-    // The pin shows only where it changes the list: with no work item open the list is a column either way.
-    pinned: () => (listView.drawer.pinWorks() ? listPinned : undefined),
-    pin: (pin) => pinList(pin),
-  });
+  // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
+  const headerPost: Post<Answer> = (name, body, options) => post(name, body, false, options);
+  const search = listSearch(store, headerPost, () => deps.now(), listening.signal);
+  const headerDialogs = headerDialog(store);
+  const sessionForm = newSession(store, headerPost, headerDialogs, (workItemId) => void select(workItemId), () => deps.now(), listening.signal);
+  const held = heldSessions(store, headerPost, headerDialogs, listening.signal);
+  const holderRestart = restartHolder(store, headerPost, headerDialogs);
+
+  // An answer that comes after the page closed draws nothing.
+  for (const slice of [search, headerDialogs, sessionForm, held, holderRestart]) listening.signal.addEventListener('abort', slice.subscribe(() => draw()));
+
+  /** Reads the server log, one function for every draw, so a draw does not start the log's read again. */
+  const readLog: typeof fetch = (...args) => deps.fetch(...args);
+  /** Draws the list's header and its dialogs for the server's latest header and list. */
+  const drawListHeader = (): void => {
+    mount(
+      shell.sideHead,
+      h(ListHeader, {
+        header: state.header,
+        groups: state.groups,
+        dot: view.connection ?? null,
+        local,
+        now: deps.now(),
+        // The pin shows only where it changes the list: with no work item open the list is a column either way.
+        pinned: listView.drawer.pinWorks() ? listPinned : undefined,
+        pin: (pin) => pinList(pin),
+        search,
+        dialogs: headerDialogs,
+        newSession: sessionForm,
+        held,
+        restart: holderRestart,
+        post: headerPost,
+        refused: (text) => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning')),
+        openSettings: (page) => settingsPane.open(page),
+        reload: () => (deps.reload ?? (() => location.reload()))(),
+      }),
+    );
+    mount(listDialog, h(HeaderDialogs, { dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, header: state.header, local, fetch: readLog }));
+  };
   /** Calls a declared route (call.ts) with the page key. */
   const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
   /**
@@ -788,7 +818,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     panel,
     dialogHost,
     listDialog,
-    header,
+    search,
     pool: links.pool,
     view,
     page: () => state,
@@ -1051,6 +1081,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     root.classList.toggle('listing', listing);
 
     document.title = pageTitle(state.groups);
+    drawListHeader();
     listView.draw();
 
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
@@ -2351,7 +2382,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       listening.abort();
       listView.drawer.drop();
       dropFileIcons();
-      header.close();
+      unmount(shell.sideHead);
+      unmount(listDialog);
       toastBox.close();
       connection.close();
       clearInterval(connectionTick);

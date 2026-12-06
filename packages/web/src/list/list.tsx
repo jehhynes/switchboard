@@ -284,7 +284,7 @@ function WorkList({ groups, selected, collapsed, filtering, menu, bands, pillsOp
 }
 
 /** What the list's host shows: the list and the search's end. */
-export function renderListPane(list: VNode | null, end: VNode | null): VNode {
+export function renderListPane(list: VNode | null, end: ComponentChildren): VNode {
   return (
     <>
       {list}

@@ -4,7 +4,7 @@ import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes'
 import type { Route as Declared } from '@switchboard/core/route';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import { NO_PROVIDER } from '../list/listHeader.js';
+import { NO_PROVIDER } from '../list/newSession.js';
 import type { PageState } from '../shell/pageState.js';
 import type { PageUiState } from '../shell/pageUiState.js';
 import type { SelectionSlice } from '../shell/selection.js';

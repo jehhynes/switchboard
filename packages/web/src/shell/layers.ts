@@ -56,7 +56,8 @@ export function modalLayers(root: HTMLElement): Layers {
   };
 
   document.addEventListener('pointerdown', note, { capture: true, signal: listening.signal });
-  document.addEventListener('focusin', note, { capture: true, signal: listening.signal });
+  // A dialog that places the focus in itself as it opens keeps the control before it as its opener.
+  document.addEventListener('focusin', (event) => (event.target instanceof Element && event.target.closest(MODAL) !== null ? undefined : note(event)), { capture: true, signal: listening.signal });
   document.addEventListener('keydown', (event) => {
     // A page taken out of the document, as a test's, leaves the keys alone.
     if (!root.isConnected) {

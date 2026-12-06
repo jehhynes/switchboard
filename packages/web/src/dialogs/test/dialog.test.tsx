@@ -7,8 +7,13 @@ import { renderDialog } from '../dialog.js';
 import { formDialog } from '../dialogModel.js';
 import { mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
 import { ModalFrame } from '../modalFrame.js';
-import { renderHeaderDialog } from '../../list/listHeader.js';
-import type { HeaderDialog } from '../../list/listHeader.js';
+import { HeaderDialogs } from '../../list/headerDialogs.js';
+import { headerDialog } from '../../list/headerDialog.js';
+import type { HeaderDialogKind } from '../../list/headerDialog.js';
+import { newSession } from '../../list/newSession.js';
+import { heldSessions } from '../../console/heldSessions.js';
+import { restartHolder } from '../../list/holderRestart.js';
+import { Store } from '../../shell/store.js';
 
 describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () => {
   let host: HTMLElement;
@@ -122,18 +127,18 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
   });
 
   it("closes the header's tool sheets with an X and keeps the forms' Cancel and the folder browser's Back", () => {
-    const tools: HeaderDialog[] = [
-      { kind: 'held', rows: [], busy: false, refreshing: false, listError: null, error: null, result: null, stopping: null },
-      { kind: 'log' },
-      { kind: 'extension', remote: false },
-      { kind: 'shortcut' },
-      { kind: 'holder', busy: false, error: null },
-    ] as HeaderDialog[];
+    const tools: HeaderDialogKind[] = ['held', 'log', 'extension', 'shortcut', 'holder'];
     const read = async () => new Response('');
+    const store = new Store();
+    const post = async () => ({ status: 200, body: { held: [] } });
+    const signal = new AbortController().signal;
+    const dialogs = headerDialog(store);
+    const props = { dialogs, newSession: newSession(store, post, dialogs, () => {}, () => 0, signal), held: heldSessions(store, post, dialogs, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, fetch: read };
 
-    for (const dialog of tools) {
-      draw(renderHeaderDialog(dialog, null, read));
-      expect([dialog.kind, host.querySelector('.dialog-head .dialog-close') !== null, texts('.dialog-foot [data-dismiss]')]).toEqual([dialog.kind, true, []]);
+    for (const kind of tools) {
+      dialogs.open(kind);
+      draw(<HeaderDialogs {...props} />);
+      expect([kind, host.querySelector('.dialog-head .dialog-close') !== null, texts('.dialog-foot [data-dismiss]')]).toEqual([kind, true, []]);
     }
   });
 });

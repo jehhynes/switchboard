@@ -678,7 +678,7 @@ describe('the page in use', () => {
     button('Get the browser extension')!.click(); await flush();
     expect(root.querySelector('#list-dialog .dialog')?.textContent).toContain('Get the browser extension');
     expect(root.querySelector('#list-dialog a[download]')?.getAttribute('href')).toBe('/page/switchboard-extension.zip');
-    click('#list-dialog [data-action="list-dialog-cancel"]'); await flush();
+    click('#list-dialog .dialog-close'); await flush();
     click(`#detail [data-action="iframe-open"][data-url="${issue}"]`); await flush();
     expect(selected()).toBe(issue);
     button('Open in a browser tab')!.click();

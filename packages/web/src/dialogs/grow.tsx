@@ -20,7 +20,7 @@ export function grow(box: HTMLTextAreaElement): void {
   box.style.height = `${box.scrollHeight + border}px`;
 }
 
-/** A textarea that grows with its text as it is drawn and as it is typed in; its other attributes pass through. */
+/** A textarea that grows with its text as it is drawn and as it is typed in; its other attributes and its `onInput` pass through. */
 export function GrowingText(props: ComponentProps<'textarea'>) {
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -31,5 +31,14 @@ export function GrowingText(props: ComponentProps<'textarea'>) {
     }
   });
 
-  return <textarea {...props} ref={box} onInput={(event) => grow(event.currentTarget)}></textarea>;
+  return (
+    <textarea
+      {...props}
+      ref={box}
+      onInput={(event) => {
+        grow(event.currentTarget);
+        props.onInput?.(event);
+      }}
+    ></textarea>
+  );
 }

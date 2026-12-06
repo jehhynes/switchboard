@@ -1,6 +1,7 @@
 // The frame every dialog over the page is drawn in (architecture.md § Web page, Dialogs): a title bar, a body that scrolls, and a footer of
 // buttons, over a backdrop that dismisses it.
 import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 
 export interface ModalFrameProps {
   title: ComponentChildren;
@@ -19,16 +20,36 @@ export interface ModalFrameProps {
   /** A class for the backdrop, as Settings' asks give theirs. */
   backdrop?: string | undefined;
   role?: 'dialog' | 'alertdialog';
+  /** The control, by selector, that takes the focus as the dialog opens and as the selector changes; left out, the page's layers give it the first control (layers.ts). */
+  focus?: string | undefined;
+  /** Runs on Escape in the dialog, which then goes no further; left out, the page's own keys handle it. */
+  escape?: (() => void) | undefined;
   children?: ComponentChildren;
 }
 
 /** A dialog's frame: the title bar with its X where asked, the body, the footer, and a backdrop a press on which dismisses it. */
-export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close = false, wide, backdrop, role = 'dialog', children }: ModalFrameProps) {
+export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close = false, wide, backdrop, role = 'dialog', focus, escape, children }: ModalFrameProps) {
   const action = typeof dismiss === 'string' ? { 'data-action': dismiss } : {};
+  const box = useRef<HTMLDivElement>(null);
+
+  // Again when the dialog shows another view in its place, as the folder browser over the New session form.
+  useLayoutEffect(() => {
+    if (focus !== undefined) box.current?.querySelector<HTMLElement>(focus)?.focus();
+  }, [focus]);
 
   return (
-    <div class={`dialog-backdrop${backdrop === undefined ? '' : ` ${backdrop}`}`} {...action} onClick={typeof dismiss === 'string' ? undefined : (event) => event.target === event.currentTarget && dismiss()}>
-      <div class={`dialog${wide === undefined ? '' : ` ${wide}`}`} role={role} aria-modal="true" aria-labelledby={titleId}>
+    <div
+      class={`dialog-backdrop${backdrop === undefined ? '' : ` ${backdrop}`}`}
+      {...action}
+      onClick={typeof dismiss === 'string' ? undefined : (event) => event.target === event.currentTarget && dismiss()}
+      onKeyDown={escape === undefined ? undefined : (event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          escape();
+        }
+      }}
+    >
+      <div ref={box} class={`dialog${wide === undefined ? '' : ` ${wide}`}`} role={role} aria-modal="true" aria-labelledby={titleId}>
         <div class="dialog-head">
           {subtitle === undefined ? (
             <h2 id={titleId} class="dialog-title" title={typeof title === 'string' ? title : undefined}>

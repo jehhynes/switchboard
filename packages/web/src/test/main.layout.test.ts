@@ -4,6 +4,7 @@ import { html } from './html.js';
 import { CHAT_MIN, loadMermaid, SIDE_MAX, startPage } from '../main.js';
 import { DRAWER_HIDE_MS, DRAWER_REVEAL_MS, SWIPE_OPEN } from '../list/drawer.js';
 import { drawAtOnce } from './drawAtOnce.js';
+import { act } from 'preact/test-utils';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -73,8 +74,8 @@ describe('the page in use', () => {
     root.querySelector('.sliver')!.dispatchEvent(new Event('pointerenter'));
     vi.advanceTimersByTime(DRAWER_REVEAL_MS);
     expect(isOpen()).toBe(true);
-    root.querySelector<HTMLElement>('.more-actions')!.click();
-    root.querySelector<HTMLElement>('.more-menu [data-action="list-extension"]')!.click();
+    act(() => root.querySelector<HTMLElement>('.more-actions')!.click());
+    act(() => root.querySelector<HTMLElement>('.more-menu [data-action="list-extension"]')!.click());
     expect(root.querySelector('#list-dialog .dialog')).not.toBeNull();
     side.dispatchEvent(new Event('pointerleave'));
     vi.advanceTimersByTime(DRAWER_HIDE_MS * 3);

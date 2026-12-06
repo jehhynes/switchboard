@@ -147,6 +147,20 @@ describe('heldSessions', () => {
     page.close();
   });
 
+  it('reads the list no more once the page closed, whatever answer was on its way', async () => {
+    vi.useFakeTimers();
+    const { page, source } = start();
+    let release: () => void = () => {};
+    answers['/held-list'] = { status: 200, body: { held: [] }, wait: new Promise<void>((resolve) => { release = resolve; }) };
+    hello(source);
+    click('.more-actions'); click('[data-action="list-later-held"]');
+    page.close();
+    release();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(posts.filter((post) => post.url.endsWith('/held-list'))).toHaveLength(1);
+    expect(root.querySelector('.held-dialog')).toBeNull();
+  });
+
   it('closes More actions and gives Close the focus when it opens', async () => {
     const { page, source } = start();
     answers['/held-list'] = { status: 200, body: { held: [] } };

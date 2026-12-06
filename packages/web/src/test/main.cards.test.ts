@@ -6,6 +6,7 @@ import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
 import { drawAtOnce } from './drawAtOnce.js';
+import { act } from 'preact/test-utils';
 import { artifact, FakeSource, listGroup, listRow, message, questionsOf, reply, resizeTo, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
 import type { CardDraft, MessageView, QuestionsView, ReplyView } from '@switchboard/protocol';
 import { LINK_KINDS } from './linkKinds.js';
@@ -589,9 +590,10 @@ describe('the page in use', () => {
 
     hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])], items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} } });
     for (const [opener, menu] of [['button.actions', '.actions-menu'], ['button.picker', '.conversation-menu'], ['.qc-menu-button', '.qc-menu'], ['.more-actions', '.more-menu']]) {
-      click(opener!);
+      // The list header's More menu is its component's state, drawn after the event.
+      act(() => click(opener!));
       expect(root.querySelector(menu!)).not.toBeNull();
-      blur();
+      act(() => void blur());
       expect(root.querySelector(menu!)).toBeNull();
     }
 
