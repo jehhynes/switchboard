@@ -36,7 +36,7 @@ const CATEGORIES: HistoryCategory[] = [
   { key: 'session', label: 'Sessions', icon: 'terminal' },
   { key: 'ticket', label: 'Ticket', icon: 'issues' },
 ];
-const entry = (key: string, at: number, patch: Partial<HistoryEntry> = {}): HistoryEntry => ({ key, at, category: 'you', icon: 'play', text: `Entry ${key}`, lines: [], detail: null, shortId: null, links: [], tone: null, reconstructed: false, refused: null, stateChange: false, stateId: null, body: null, stage: false, ...patch });
+const entry = (key: string, at: number, patch: Partial<HistoryEntry> = {}): HistoryEntry => ({ key, at, category: 'you', icon: 'play', text: `Entry ${key}`, lines: [], detail: null, shortId: null, links: [], tone: null, refused: null, stateChange: false, stateId: null, body: null, stage: false, ...patch });
 const view = (patch: Partial<HistoryView> = {}): HistoryView => ({
   key: 'gh 77',
   title: 'Inbox <badge>',
@@ -47,8 +47,6 @@ const view = (patch: Partial<HistoryView> = {}): HistoryView => ({
   playbook: 'dev:build',
   facts: ['Yours since 2026-10-07 09:00'],
   links: [{ label: 'Open ticket', icon: 'link-external', title: 'https://github.com/o/r/issues/77', open: { type: 'openUrl', url: 'https://github.com/o/r/issues/77' } }],
-  reconstructed: false,
-  recordedSince: null,
   sections: [
     {
       key: 'w1',
@@ -247,7 +245,7 @@ describe("the page's History (architecture.md § Web page)", () => {
     expect(entryShown(entry('x', T0, { category: 'state' }), { ...EMPTY_HISTORY_UI, hidden: ['state'] })).toBe(false);
 
     const states = Array.from({ length: RUN_LIMIT + 1 }, (_, index) => entry(`s${index}`, T0 + index * MINUTE, { category: 'session', stateChange: true }));
-    const long = view({ reconstructed: true, recordedSince: T0, sections: [{ ...view().sections[0]!, entries: states }] });
+    const long = view({ sections: [{ ...view().sections[0]!, entries: states }] });
 
     root = draw(open({ view: long }));
     expect(root.querySelector('.hist-run summary')?.textContent).toBe(`${RUN_LIMIT + 1} session state changes, 9:00 AM to 9:05 AM`);
@@ -260,7 +258,6 @@ describe("the page's History (architecture.md § Web page)", () => {
     expect(root.querySelector<HTMLDetailsElement>('.hist-run details')?.open).toBe(true);
     root = draw(open({ view: { ...long, sections: [{ ...long.sections[0]!, entries: states.slice(0, RUN_LIMIT) }] } }));
     expect(root.querySelector('.hist-run')).toBeNull();
-    expect(root.querySelector('.hist-banner')?.textContent).toContain('Switchboard began logging on Wed, Oct 7, 9:00 AM.');
   });
 
   it('draws each entry with its marks, details, lines and links, and opens a link where the page can', () => {
@@ -274,7 +271,6 @@ describe("the page's History (architecture.md § Web page)", () => {
     expect(root.querySelector('[data-entry="c"] .hist-lines li')?.textContent).toBe('gh 78 moved');
     expect(root.querySelector('[data-entry="b"] button.hist-link')?.getAttribute('data-action')).toBe('history-folder');
     expect(root.querySelector('[data-entry="b"] button.hist-link')?.getAttribute('title')).toBe('D:/w1\nOpens the work item in VS Code.');
-    expect(root.querySelector('.hist-banner')).toBeNull();
     expect(historyUrl({ label: 'f', icon: 'file', title: '', open: { type: 'openUrl', url: 'D:/report.md' } })).toBeNull();
     // A file opens in a file tab, a session in the conversation by its work item and Switchboard ID; a session without them opens nowhere.
     expect(historyAction({ label: 'f', icon: 'file', title: '', open: { type: 'openUrl', url: 'D:/report.md' } })).toEqual({ 'data-action': 'history-file', 'data-path': 'D:/report.md' });

@@ -236,9 +236,9 @@ describe('Store', () => {
 
     const db = new DatabaseSync(path, { readOnly: true });
     expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'pastes'").get()).toBeUndefined();
-    expect(db.prepare('SELECT id FROM events WHERE id >= 10 ORDER BY id').all().map((row) => row['id'])).toEqual([11, 14, 15, 16]);
+    // The reconstructed link (15) goes with the last migration, which drops every reconstructed fact.
+    expect(db.prepare('SELECT id FROM events WHERE id >= 10 ORDER BY id').all().map((row) => row['id'])).toEqual([11, 14, 16]);
     expect(db.prepare('SELECT eventId, change FROM eventChanges').all().map((row) => [row['eventId'], row['change']])).toEqual([[11, '{"type":"link-added","label":"PR"}']]);
-    expect(db.prepare('SELECT eventId, entity FROM changes').all().map((row) => [row['eventId'], row['entity']])).toEqual([[14, 'ticket']]);
     expect(db.prepare('SELECT draft FROM approvals WHERE workItemId = 1').get()?.['draft']).toBe('approval.md');
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     db.close();
@@ -374,8 +374,8 @@ describe('Store', () => {
     expect([store.work.ticket(1)?.title, store.work.ticket(2)?.pool]).toEqual(['Other', true]);
     expect([store.work.poolTriages(1), store.work.poolTriages(2).length, store.work.poolTriages(3).length]).toEqual([[], 1, 1]);
     expect(store.enabledSources().has('community')).toBe(true);
-    // An open History tab that read the old changes reads them again.
-    expect([store.historyRevision(1), store.historyRevision(2), store.historyRevision(3)]).toEqual(['5', '1', '0']);
+    // An open History tab that read the old changes reads them again; the last migration has every one read again.
+    expect([store.historyRevision(1), store.historyRevision(2), store.historyRevision(3)]).toEqual(['6', '2', '1']);
     store.close();
 
     const after = new DatabaseSync(path);
@@ -385,7 +385,9 @@ describe('Store', () => {
     expect(columns('sourceStates')).toEqual(['name', 'enabled']);
     expect(after.prepare("SELECT name FROM sqlite_master WHERE name IN ('ticketClassifications', 'currentQueue')").all()).toEqual([]);
     expect(after.prepare('SELECT id, type FROM events WHERE id >= 10 ORDER BY id').all()).toEqual([{ id: 10, type: 'poll' }, { id: 13, type: 'poll' }]);
-    expect(after.prepare('SELECT ticketId, fields FROM changes ORDER BY id').all()).toEqual([{ ticketId: 2, fields: '{"pool":[false,true]}' }]);
+    expect(after.prepare('SELECT ticketId, change FROM eventChanges ORDER BY id').all().map((row) => [row['ticketId'], JSON.parse(String(row['change']))])).toEqual([
+      [2, { type: 'pool', ticketId: 2, workItemId: null, sessionId: null, pool: true }],
+    ]);
     after.close();
   });
 
@@ -580,14 +582,15 @@ describe('Store', () => {
       expect(store.sessions.session('s1')).not.toHaveProperty(key);
     }
     expect(store.sessions.session('s2')).toMatchObject({ nativeSessionId: 'n3', state: 'idle' });
-    // A page holding ticket 1's History reads it again; ticket 2's did not change.
-    expect([store.historyRevision(1), store.historyRevision(2)]).toEqual(['4', '1']);
+    // A page holding ticket 1's History reads it again; ticket 2's did not change until the last migration, which has every one read again.
+    expect([store.historyRevision(1), store.historyRevision(2)]).toEqual(['5', '2']);
     store.close();
 
     const migrated = new DatabaseSync(path);
-    expect(migrated.prepare('SELECT eventId, fields FROM changes WHERE eventId > 100 ORDER BY id').all()).toEqual([
-      { eventId: 102, fields: '{"state":["running","idle"]}' },
-      { eventId: 103, fields: '{"state":["running","idle"]}' },
+    const state = (sessionId: string, workItemId: number, ticketId: number) => ({ type: 'session-state', ticketId, workItemId, sessionId, state: ['running', 'idle'], detail: null });
+    expect(migrated.prepare('SELECT eventId, change FROM eventChanges WHERE eventId > 100 ORDER BY id').all().map((row) => [row['eventId'], JSON.parse(String(row['change']))])).toEqual([
+      [102, state('s1', 1, 1)],
+      [103, state('s2', 2, 2)],
     ]);
     // The event whose only change was the waiting fork goes with it, so History shows no empty entry.
     expect(migrated.prepare('SELECT id FROM events WHERE id > 100 ORDER BY id').all()).toEqual([{ id: 102 }, { id: 103 }]);
@@ -672,13 +675,12 @@ describe('Store', () => {
 
     const check = new DatabaseSync(path);
 
-    // An event with a fact keeps no detail for its triage's ID alone; an earlier event's detail, which History words, stays.
-    expect(check.prepare('SELECT id, triageId, detail FROM events ORDER BY id').all().map((row) => ({ ...row }))).toEqual([
-      { id: 1, triageId: 5, detail: null },
-      { id: 2, triageId: 5, detail: '{"triageId":5,"playbook":"dev:question"}' },
-      { id: 3, triageId: null, detail: null },
-      { id: 4, triageId: 6, detail: '{"triageId":6,"error":"Timed out"}' },
-      { id: 5, triageId: 7, detail: '{"triageId":7}' },
+    expect(check.prepare('SELECT id, triageId FROM events ORDER BY id').all().map((row) => ({ ...row }))).toEqual([
+      { id: 1, triageId: 5 },
+      { id: 2, triageId: 5 },
+      { id: 3, triageId: null },
+      { id: 4, triageId: 6 },
+      { id: 5, triageId: 7 },
     ]);
     expect(check.prepare('SELECT id, eventId, triageId FROM eventChanges ORDER BY id').all().map((row) => ({ ...row }))).toEqual([
       { id: 1, eventId: 1, triageId: 5 },

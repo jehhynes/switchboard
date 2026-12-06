@@ -1,6 +1,17 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Change } from '../changes.js';
-import type { LoggedChange, TicketHistory } from '../store.js';
+import type { TicketHistory } from '../store.js';
+import { beforeLoggedHistoryConverted } from '../../../../../tools/logged-history.js';
+
+/** One row an event wrote, as servers before recorded changes logged it in `changes`: each changed field's old and new value. */
+interface LoggedChange {
+  entity: 'ticket' | 'workItem' | 'session' | 'triage' | 'worktree' | 'link';
+  entityId: string;
+  op: 'insert' | 'update' | 'delete';
+  workItemId: number | null;
+  sessionId: string | null;
+  fields: Record<string, [unknown, unknown]>;
+}
 
 /**
  * Opens a database file for a test to write an older schema and its rows into, before Store.open upgrades it. Each statement of a
@@ -98,9 +109,14 @@ export function loggedChange(change: Change): LoggedChange {
   }
 }
 
-/** A History as an earlier server read it from the same writes: each recorded change as the row it logged. */
-export function loggedHistory(history: TicketHistory): TicketHistory {
-  return { ...history, events: history.events.map((event) => ({ ...event, changes: [], logged: [...event.logged, ...event.changes.flat().map(loggedChange)] })) };
+/**
+ * A History as the last migration converts it from the rows an earlier server logged for the same writes (`withoutRecordedChanges`): each
+ * logged row, one per recorded change, is a write of its own.
+ */
+export function convertedHistory(history: TicketHistory): TicketHistory {
+  // The conversion moves each ticket's revision on, so an open History tab reads it again.
+  const revision = String(Number(history.revision) + 1);
+  return { ...history, revision, events: history.events.map((event) => ({ ...event, changes: event.changes.flat().map((change) => [change]) })) };
 }
 
 /**
@@ -390,6 +406,7 @@ export function beforeSnoozeCommentDropped(db: DatabaseSync): void {
 
 /** Restores a follow-up's link to the work item that reported it and the reported prompt (PRD R68, withdrawn), empty, as on a work item no task report made. */
 export function beforeParentLinksDropped(db: DatabaseSync): void {
+  beforeLoggedHistoryConverted(db);
   db.exec(`ALTER TABLE workItems ADD COLUMN parentId INTEGER REFERENCES workItems(id);
     ALTER TABLE workItems ADD COLUMN reportedPrompt TEXT;`);
 }

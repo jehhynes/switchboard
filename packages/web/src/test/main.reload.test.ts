@@ -682,7 +682,7 @@ describe('the page in use', () => {
 
     // History's body scrolls under its toolbar, and its place is the body's.
     window.innerWidth = 1440;
-    answers['/page-history'] = { status: 200, body: { view: { key: 'gh 7', title: 'Fix it', url: '', repo: null, status: 'Running', tone: null, playbook: null, facts: [], links: [], reconstructed: false, recordedSince: null, sections: [] }, categories: [] } };
+    answers['/page-history'] = { status: 200, body: { view: { key: 'gh 7', title: 'Fix it', url: '', repo: null, status: 'Running', tone: null, playbook: null, facts: [], links: [], sections: [] }, categories: [] } };
     history.replaceState(null, '', '#w=1&t=history');
 
     const withHistory = { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] };

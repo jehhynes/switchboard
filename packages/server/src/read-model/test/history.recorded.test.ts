@@ -80,8 +80,7 @@ class Run {
     for (let id = 1; this.store.ticketHistory(id) !== null; id++) {
       const history = JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory;
 
-      // The log began when the store was created, at the real time.
-      views.push({ ...historyView(history, this.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS), recordedSince: null });
+      views.push(historyView(history, this.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS));
     }
 
     return views;
@@ -442,8 +441,20 @@ function claimReleaseRun(): Run {
   return run;
 }
 
-type RecordedHistory = Omit<TicketHistory, 'ticket'> & {
+/** A change row an earlier server logged for an event, before it recorded each change. */
+interface LoggedRow {
+  entity: string;
+  entityId: string;
+  op: string;
+  workItemId: number | null;
+  sessionId: string | null;
+  fields: Record<string, [unknown, unknown]>;
+}
+
+/** A History an earlier server returned: each event with its detail and its logged rows. */
+type RecordedHistory = Omit<TicketHistory, 'ticket' | 'events'> & {
   ticket: Omit<TicketHistory['ticket'], 'claimKey'> & { handledAssignmentKey: string | null };
+  events: (Omit<TicketHistory['events'][number], 'fact'> & { detail: Record<string, unknown> | null; logged: LoggedRow[] })[];
 };
 
 /** The session columns the store keeps as comma-separated text; it keeps other lists and objects as JSON. */

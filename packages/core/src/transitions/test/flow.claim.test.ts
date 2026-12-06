@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, Store } from '../../db/store.js';
 import type { TicketHistory } from '../../db/store.js';
 import { Harness, issue, MINUTE } from './flowHarness.js';
-import { legacyDb, withoutApprovalRecords, loggedHistory } from '../../db/test/legacyDb.js';
+import { legacyDb, withoutApprovalRecords, convertedHistory } from '../../db/test/legacyDb.js';
 import { migrated } from '../../db/test/migrated.js';
 
 function setup() {
@@ -261,10 +261,8 @@ describe('claims', () => {
       const after = new Harness({ store: open(path) });
       after.now = claimedAt + 30 * MINUTE;
 
-      // History reads the same, but for the claims' detail written above.
-      const withoutDetail = (one: TicketHistory) => ({ ...one, events: one.events.map((entry) => ({ ...entry, detail: null })) });
-
-      expect([open7, released8].map((id) => withoutDetail(after.store.ticketHistory(id!)!))).toEqual(history.map((one) => withoutDetail(loggedHistory(one!))));
+      // History reads the same, the claims' detail written above gone with every event's.
+      expect([open7, released8].map((id) => after.store.ticketHistory(id!)!)).toEqual(history.map((one) => convertedHistory(one!)));
 
       expect([open7, released8, unassigned9].map((id) => after.store.claims.forTicket(id!))).toEqual([
         [{ ticketId: open7, key: event.key, at: claimedAt, sessionId, workItemId: reporter, playbook: 'support:defect' }],

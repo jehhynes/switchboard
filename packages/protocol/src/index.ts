@@ -374,7 +374,6 @@ export interface HistoryEntry {
   shortId: string | null;
   links: HistoryLink[];
   tone: 'error' | 'warning' | 'success' | 'accent' | null;
-  reconstructed: boolean;
   refused: string | null;
   stateChange: boolean;
   /** For a `state` entry, the state it shows; null otherwise. */
@@ -407,8 +406,6 @@ export interface HistoryView {
   playbook: string | null;
   facts: string[];
   links: HistoryLink[];
-  reconstructed: boolean;
-  recordedSince: number | null;
   sections: HistorySection[];
 }
 

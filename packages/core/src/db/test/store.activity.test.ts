@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { legacyDb, withHubActor, loggedHistory } from './legacyDb.js';
+import { legacyDb, withHubActor, convertedHistory } from './legacyDb.js';
 import { recordRefusal } from '../../transitions/eventLog.js';
 import { MIGRATIONS, Store } from '../store.js';
 import type { HistoryEvent } from '../store.js';
@@ -62,16 +62,16 @@ describe('activity log', () => {
       'approve/operator',
     ]);
     expect(changes(events[0]!)).toEqual(['ticket-added', 'work-item-added', 'triage-added']);
-    // A triage's event logs no detail: its fact holds what History shows.
-    expect(events[1]).toMatchObject({ workItemId: 1, detail: null, fact: { type: 'triaged', playbook: 'dev:question', model: 'claude-sonnet-5' } });
+    // A triage's fact holds what History shows.
+    expect(events[1]).toMatchObject({ workItemId: 1, fact: { type: 'triaged', playbook: 'dev:question', model: 'claude-sonnet-5' } });
     // The triage context and task prompt are recorded as changed, not by their text.
     expect(JSON.stringify(events[1]!.changes)).not.toContain('"context"');
     expect(events[2]).toMatchObject({ at: T0 + MINUTE, ticketId: 1, workItemId: 1 });
     expect(events[2]!.changes.map((write) => write.map((change) => change.type))).toEqual([['status'], ['task-prompt'], ['session-added'], ['status']]);
     expect(events[2]!.changes.flat().find((change) => change.type === 'task-prompt')).toMatchObject({ workItemId: 1, written: true });
     // A stage sets a state, which the activity log leaves to the report itself.
-    expect(events[4]).toMatchObject({ detail: null, fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [], logged: [] });
-    expect(events[5]).toMatchObject({ detail: null, fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [], logged: [] });
+    expect(events[4]).toMatchObject({ fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [] });
+    expect(events[5]).toMatchObject({ fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [] });
     expect(events[6]!.changes).toEqual([[{ type: 'session-state', ticketId: 1, workItemId: 1, sessionId, state: ['running', 'waiting'], detail: [null, 'Which branch?'] }]]);
     // The approval is a record outside the log; the report's fact keeps its summary and draft but not its prompt, and the log the status it set.
     expect(events[8]!.fact).toEqual({ type: 'report', report: { kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' } });
@@ -101,7 +101,7 @@ describe('activity log', () => {
     const events = history(h).events.slice(-3);
 
     expect(types(events)).toEqual(['snooze/operator', 'wake/server', 'poll/source']);
-    expect(events[0]).toMatchObject({ detail: null, fact: { type: 'snoozed', until: T0 + 10 * MINUTE } });
+    expect(events[0]).toMatchObject({ fact: { type: 'snoozed', until: T0 + 10 * MINUTE } });
     expect(events[1]!.changes).toEqual([[{ type: 'snoozed', ticketId: 1, workItemId: null, sessionId: null, snoozed: false, until: null }]]);
     expect(events[2]!.changes).toEqual([[{ type: 'title', ticketId: 1, workItemId: null, sessionId: null, from: 'Issue 1', to: 'Renamed' }]]);
     // The poll's changes are its record; its fact names the poll and its source.
@@ -200,7 +200,7 @@ describe('activity log', () => {
     ]);
   });
 
-  it('records when the log began, and reconstructs the facts older rows still hold on migration', () => {
+  it('drops the facts a migration reconstructed from older rows, which no current fact words, and the start of the log', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-activity-'));
 
     try {
@@ -217,23 +217,14 @@ describe('activity log', () => {
       raw.close();
 
       const store = Store.open(path);
-      const events = store.ticketHistory(1)!.events;
 
-      expect(events.map((event) => [event.at, event.type, event.detail!['fact']])).toEqual([
-        [10, 'reconstructed', 'created'],
-        [11, 'reconstructed', 'triageStarted'],
-        [12, 'reconstructed', 'triageEnded'],
-        [20, 'reconstructed', 'sessionStarted'],
-        [30, 'reconstructed', 'stage'],
-        [40, 'reconstructed', 'link'],
-        [45, 'reconstructed', 'sessionEnded'],
-        [50, 'reconstructed', 'done'],
-      ]);
-      expect(events[6]).toMatchObject({ sessionId: 's1', workItemId: 1, detail: { kind: 'task', outcome: 'done' } });
-      // The session's state at migration, so a later change of its question alone keeps it.
-      expect(events[3]).toMatchObject({ sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'ended' } });
-      expect(store.recordedSince()).toBeGreaterThan(T0 - 365 * 24 * 60 * MINUTE);
+      expect(store.ticketHistory(1)!.events).toEqual([]);
       store.close();
+
+      const after = legacyDb(path);
+
+      expect(after.prepare('SELECT type FROM events').all()).toEqual([]);
+      after.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -261,12 +252,12 @@ describe('activity log', () => {
       const old = rows(raw);
       raw.close();
 
-      // The log's start and the flow's own steps were the hub's in the old database.
-      expect(old.filter((event) => event.actor === 'hub').map((event) => event.type)).toEqual(['recording', 'session-started', 'state-observed']);
+      // The flow's own steps were the hub's in the old database.
+      expect(old.filter((event) => event.actor === 'hub').map((event) => event.type)).toEqual(['session-started', 'state-observed']);
 
       const store = Store.open(path);
 
-      expect(store.ticketHistory(1)).toEqual(loggedHistory(before));
+      expect(store.ticketHistory(1)).toEqual(convertedHistory(before));
       store.close();
 
       const after = legacyDb(path);
@@ -355,7 +346,7 @@ describe('History facts', () => {
     expect(history(h).events.at(-1)).toMatchObject({ type: 'tick', fact: { type: 'changed' } });
   });
 
-  it('opens a database logged before facts, whose events have none, and records facts on new events', () => {
+  it('gives the events of a database logged before facts the facts their details record, and records facts on new events', () => {
     const dir = mkdtempSync(join(tmpdir(), 'switchboard-facts-'));
     let store: Store | null = null;
 
@@ -375,7 +366,8 @@ describe('History facts', () => {
 
       store = Store.open(path);
 
-      expect(store.ticketHistory(1)!.events).toMatchObject([{ type: 'snooze', detail: { until: null, comment: 'Waiting.' }, fact: null }]);
+      // The snooze's own comment, which the work item's comment replaced (PRD R87), goes with the detail.
+      expect(store.ticketHistory(1)!.events).toMatchObject([{ type: 'snooze', fact: { type: 'snoozed', until: null } }]);
 
       const open = store;
 
@@ -385,7 +377,7 @@ describe('History facts', () => {
         open.endEvent();
       });
 
-      expect(open.ticketHistory(1)!.events.map((event) => event.fact)).toEqual([null, { type: 'unsnoozed' }]);
+      expect(open.ticketHistory(1)!.events.map((event) => event.fact)).toEqual([{ type: 'snoozed', until: null }, { type: 'unsnoozed' }]);
     } finally {
       store?.close();
       rmSync(dir, { recursive: true, force: true });

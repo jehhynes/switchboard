@@ -1,7 +1,11 @@
-import { MESSAGES, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
-import type { Change, FlowEvent, LoggedChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { MESSAGES, MIGRATIONS, Store, handle, parsePlaybook, providerValues, reportTools } from '@switchboard/core';
+import type { Change, FlowEvent, HistoryEvent, HistoryFact, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT } from '@switchboard/claude';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
 import type { Entry } from '../history.js';
 import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
@@ -11,6 +15,7 @@ import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 import { moveByEarlierServer } from './snapshotFixtures.js';
+import { beforeLoggedHistoryConverted } from '../../../../../tools/logged-history.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -33,9 +38,10 @@ const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'I
 
 /** Drives a real store through the flow, so the history is what the server would return. */
 class Run {
-  readonly store = migrated.open();
   now = T0;
   #sessions = 0;
+
+  constructor(readonly store: Store = migrated.open()) {}
 
   send(event: FlowEvent): void {
     this.store.transaction(() => handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, prepare: () => claudeLaunch(providerValues(SETTINGS.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
@@ -48,8 +54,8 @@ class Run {
 }
 
 /** Ticket gh 77 through triage, a started session with a stage and a question, and an approval request that the operator approves. */
-function approvedRun(): Run {
-  const run = new Run();
+function approvedRun(store?: Store): Run {
+  const run = new Run(store);
 
   run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
   run.now += MINUTE;
@@ -73,6 +79,65 @@ function approvedRun(): Run {
 
 function texts(entries: Entry[]): string[] {
   return entries.map((entry) => entry.text);
+}
+
+/** A change row an earlier server logged for an event, before it recorded each change. */
+interface LoggedRow {
+  entity: string;
+  entityId: string;
+  op: 'insert' | 'update' | 'delete';
+  workItemId: number | null;
+  sessionId: string | null;
+  fields: Record<string, [unknown, unknown]>;
+}
+
+/** An event as an earlier server logged it: a detail and change rows, and no fact. */
+type LoggedEvent = Omit<HistoryEvent, 'fact' | 'changes'> & { detail: Record<string, unknown> | null; logged: LoggedRow[] };
+
+const folder = mkdtempSync(join(tmpdir(), 'switchboard-history-'));
+let template: string | undefined;
+
+afterAll(() => {
+  rmSync(folder, { recursive: true, force: true });
+});
+
+/**
+ * The approved run's History with `events` added as an earlier server logged them, after the last migration converts them: only the added
+ * events, as the migration left them.
+ */
+function converted(events: LoggedEvent[]): TicketHistory {
+  if (template === undefined) {
+    template = join(folder, 'template.db');
+    migrated.write(template);
+    const store = Store.open(template);
+    approvedRun(store);
+    store.close();
+    const db = new DatabaseSync(template);
+    beforeLoggedHistoryConverted(db);
+    db.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    db.close();
+  }
+
+  const path = join(folder, `${events[0]!.id}-${events.length}-${Math.random().toString(36).slice(2)}.db`);
+  copyFileSync(template, path);
+  const db = new DatabaseSync(path);
+  const event = db.prepare('INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId, detail, refused) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const row = db.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, 1, ?, ?, ?, ?, ?, ?)');
+
+  for (const one of events) {
+    event.run(one.id, one.at, one.type, one.actor, one.ticketId, one.workItemId, one.sessionId, one.detail === null ? null : JSON.stringify(one.detail), one.refused);
+    for (const change of one.logged) {
+      row.run(one.id, change.workItemId, change.sessionId, change.entity, change.entityId, change.op, JSON.stringify(change.fields));
+    }
+  }
+
+  db.close();
+  const store = Store.open(path);
+  const ids = new Set(events.map((one) => one.id));
+  // The server sends the history as JSON.
+  const history = JSON.parse(JSON.stringify(store.ticketHistory(1))) as TicketHistory;
+  store.close();
+  return { ...history, events: history.events.filter((one) => ids.has(one.id)) };
 }
 
 describe('History model', () => {
@@ -247,7 +312,7 @@ describe('History model', () => {
     const view = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
     const [item, ticket] = view.sections;
 
-    expect(view).toMatchObject({ key: 'gh 77', title: 'Inbox badge', reconstructed: false });
+    expect(view).toMatchObject({ key: 'gh 77', title: 'Inbox badge' });
     expect(view).toMatchObject({ status: 'Queued', tone: null, playbook: 'dev:question' });
     expect(view.facts).toEqual([`Yours since ${timeText(T0, run.now)}`, 'Waited on you 2h 12m', '1 work item, 1 session, 2h 11m']);
     expect(view.links.map((link) => link.label)).toEqual(['Open ticket']);
@@ -304,15 +369,10 @@ describe('History model', () => {
     expect(item!.entries.at(-1)!.links).toEqual([{ label: 'PR 12', icon: 'link-external', title: 'https://github.com/o/r/pull/12', open: { type: 'openUrl', url: 'https://github.com/o/r/pull/12' } }]);
   });
 
-  it('marks reconstructed entries, and opens no Claude session Switchboard did not hold', () => {
-    const run = approvedRun();
-    const history = run.history();
-    const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, fact: null, changes: [], logged: [] };
-    const view = historyView({ ...history, events: [fact, ...history.events] }, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS);
+  it('opens no Claude session Switchboard did not hold', () => {
+    const history = approvedRun().history();
     const session = history.workItems[0]!.sessions[0]!;
 
-    expect(view.reconstructed).toBe(true);
-    expect(view.sections[0]!.entries[0]).toMatchObject({ text: 'old stage', reconstructed: true, category: 'state', stage: true, stateId: null });
     expect(sessionOpen({ ...session, state: 'running' }, HISTORY_PROVIDERS.view({ ...session, state: 'running' }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'idle', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true }))).toBeNull();
     // An ended session Switchboard never held does not resume.
@@ -364,12 +424,13 @@ describe('History model', () => {
     expect(opens(null)).toEqual([]);
   });
 
-  it('words every event, report and reconstructed fact, and every logged field', () => {
+  // The last migration words each event an earlier server logged by a fact and changes, and drops each one it cannot word (null).
+  it('words every event and report an earlier server logged, and every logged field, after the last migration converts them', () => {
     const base = approvedRun().history();
     let id = 100;
-    const change = (entity: LoggedChange['entity'], op: LoggedChange['op'], fields: LoggedChange['fields'], patch: Partial<LoggedChange> = {}): LoggedChange => ({ entity, entityId: '1', op, workItemId: 1, sessionId: null, fields, ...patch });
-    const event = (type: string, actor: HistoryEvent['actor'], detail: Record<string, unknown> | null, changes: LoggedChange[] = [], sessionId: string | null = 's1'): HistoryEvent => ({ id: ++id, at: T0, type, actor, ticketId: 1, workItemId: 1, sessionId, detail, refused: null, fact: null, changes: [], logged: changes });
-    const cases: [HistoryEvent, Partial<Entry>][] = [
+    const change = (entity: string, op: LoggedRow['op'], fields: LoggedRow['fields'], patch: Partial<LoggedRow> = {}): LoggedRow => ({ entity, entityId: '1', op, workItemId: 1, sessionId: null, fields, ...patch });
+    const event = (type: string, actor: HistoryEvent['actor'], detail: Record<string, unknown> | null, changes: LoggedRow[] = [], sessionId: string | null = 's1'): LoggedEvent => ({ id: ++id, at: T0, type, actor, ticketId: 1, workItemId: 1, sessionId, detail, refused: null, logged: changes });
+    const cases: [LoggedEvent, Partial<Entry> | null][] = [
       [event('report', 'session', { kind: 'worktree', path: 'D:/wt/77' }, [change('worktree', 'insert', { path: [null, 'D:/wt/77'] }, { workItemId: null })]), { text: 'Reported the worktree D:/wt/77', lines: [] }],
       [event('report', 'session', { kind: 'done', assigned: true }), { text: 'Reported done, but the ticket is still assigned to you', tone: 'warning' }],
       [event('report', 'session', { kind: 'done' }, [change('workItem', 'update', { status: ['running', 'done'], doneReason: [null, 'session'] })]), { text: 'Reported done', lines: ['Done: finished by the session'], tone: 'success' }],
@@ -389,28 +450,28 @@ describe('History model', () => {
       [event('session-start-failed', 'server', { message: 'Untrusted folder' }, [change('session', 'update', { state: ['starting', 'ended'], outcome: [null, 'failed'] }, { sessionId: 's1' }), change('workItem', 'update', { status: ['running', 'failed'], error: [null, 'Untrusted folder'] })]), { text: 'The session failed to start', detail: 'Untrusted folder', lines: ['Status: Running → Failed', 'Error: Untrusted folder'], tone: 'error' }],
       [event('stop-succeeded', 'server', { reason: 'release' }, [change('session', 'update', { state: ['idle', 'ended'], released: [false, true] }, { sessionId: 's1' })]), { text: 'Switchboard ended session abc12345 after its turn', lines: [] }],
       [event('stop-succeeded', 'server', { reason: 'operator' }, [change('session', 'update', { outcome: [null, 'stopped'], outcomeDetail: [null, 'Stopped by you.'] }, { sessionId: 's1' })]), { text: 'Session abc12345 stopped', lines: ['Outcome: stopped, Stopped by you.'] }],
-      [event('stop-succeeded', 'server', { reason: 'open' }, [change('session', 'update', { state: ['waiting', 'ended'], outcome: [null, 'opened'] }, { sessionId: 's1' })]), { text: 'Session abc12345 stopped to open its question', lines: [] }],
+      [event('stop-succeeded', 'server', { reason: 'open' }, [change('session', 'update', { state: ['waiting', 'ended'], outcome: [null, 'opened'] }, { sessionId: 's1' })]), null],
       [event('stop-failed', 'server', { reason: 'open', message: 'exit 1' }, [change('workItem', 'update', { error: [null, 'Stop failed: exit 1'] })]), { text: 'Stopping the session failed', detail: 'exit 1', lines: [], tone: 'error' }],
-      [event('reply-failed', 'server', { message: 'no such session' }, [change('workItem', 'update', { error: [null, 'Answer failed: no such session'] })]), { text: 'Sending your answer failed', detail: 'no such session', lines: [], tone: 'error', category: 'session' }],
-      [event('answer', 'operator', { answer: 'Birch\n bark' }, [], null), { text: 'You answered: Birch bark', category: 'you', tone: 'accent' }],
-      [event('open-question', 'operator', null, [], null), { text: 'You opened the question in its session', category: 'you' }],
-      [event('background', 'operator', null, [], null), { text: 'You asked to continue as a Claude background session', category: 'you' }],
+      [event('reply-failed', 'server', { message: 'no such session' }, [change('workItem', 'update', { error: [null, 'Answer failed: no such session'] })]), null],
+      [event('answer', 'operator', { answer: 'Birch\n bark' }, [], null), null],
+      [event('open-question', 'operator', null, [], null), null],
+      [event('background', 'operator', null, [], null), null],
       [
         event('session-resumed', 'server', { shortId: 'abc12345' }, [change('session', 'update', { released: [true, false], shortId: ['abc12345', 'abc12345'] }, { sessionId: 's1' })]),
-        { text: 'Session abc12345 continues as a Claude background session', lines: [], category: 'session' },
+        null,
       ],
       [
         event('resume-failed', 'server', { message: 'Claude started a copy as 4df6b678.' }, [
           change('session', 'update', { state: ['running', 'ended'], outcome: [null, 'failed'], released: [true, true] }, { sessionId: 's1' }),
           change('workItem', 'update', { status: ['running', 'blocked'], error: [null, 'Continue in Background failed: Claude started a copy as 4df6b678.'] }),
         ]),
-        { text: 'Continuing as a Claude background session failed', detail: 'Claude started a copy as 4df6b678.', lines: ['Status: Running → Blocked'], tone: 'error' },
+        null,
       ],
       [
         event('held-resumed', 'server', { launchId: 'launch-2' }, [change('session', 'update', { state: ['ended', 'idle'], released: [true, false], endedAt: [5, null] }, { sessionId: 's1' })]),
         { text: 'Session abc12345 resumed as a held session', lines: [], category: 'session' },
       ],
-      [event('move-cancelled', 'server', null, []), { text: 'Session abc12345 stayed in its tab, whose process did not exit', lines: [], category: 'session' }],
+      [event('move-cancelled', 'server', null, []), null],
       [
         event('marker', 'server', { state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: 'five_hour', resetsAt: 1795198800000, cli: true } }, [change('session', 'update', { state: ['running', 'failed'], stateDetail: [null, 'rate_limit'] }, { sessionId: 's1' })]),
         { text: 'Session abc12345 stopped at a usage limit', detail: expect.stringMatching(/^Resets .+; Claude Code continues on its own$/), category: 'session', icon: 'sb-hourglass', tone: 'warning' },
@@ -435,7 +496,7 @@ describe('History model', () => {
       [event('start', 'operator', null, [], null), { text: 'You started it', detail: null, category: 'you' }],
       [event('start', 'operator', { playbook: 'dev:other' }, [change('workItem', 'update', { playbook: ['dev:question', 'dev:other'] })], null), { text: 'You started it as dev:other', lines: ['Playbook: dev:question → dev:other'], category: 'you' }],
       [event('pick', 'operator', { guidance: 'Reply in Spanish.', playbook: 'support:defect' }, [], null), { text: 'You picked it from the pool as support:defect with guidance', detail: 'Reply in Spanish.' }],
-      [event('register', 'operator', { cwd: 'D:/git/widgets' }, [], null), { text: 'You registered the session', category: 'you' }],
+      [event('register', 'operator', { cwd: 'D:/git/widgets' }, [], null), null],
       [event('triage-failed', 'triage', { triageId: 1, error: 'Timed out' }, [change('triage', 'update', { error: [null, 'Timed out'] })], null), { text: 'Triage failed', detail: 'Timed out', category: 'triage', tone: 'error' }],
       [event('triage-cancelled', 'server', { triageId: 1 }, [change('triage', 'update', { error: [null, 'Cancelled.'] })], null), { text: 'Triage cancelled because the server stopped', lines: [] }],
       [event('worktree-found', 'server', { path: 'D:/wt/77', branch: '77-fix' }, [change('worktree', 'insert', { path: [null, 'D:/wt/77'] })], null), { text: 'Found the worktree D:/wt/77 (77-fix)', lines: [] }],
@@ -452,7 +513,8 @@ describe('History model', () => {
         { text: 'The session continues as 9e8d7c6b', lines: [], stateChange: false },
       ],
       [event('poll', 'source', { source: 'github' }, [change('workItem', 'update', { unassignedAt: [null, 5] })], null), { text: 'Stopped being yours while a session was active', category: 'ticket' }],
-      [event('poll', 'source', { source: 'github' }, [change('workItem', 'update', { unassignedAt: [5, null], warning: [null, 'Odd'], stage: ['a', 'b'], approvalSummary: [null, 'Ship'], custom: [1, 2] })], null), { text: 'Assigned to you again', lines: ['Warning: Odd', 'State: b', 'Approval: Ship', 'custom: 1 → 2'] }],
+      // A state and an approval summary are worded by the stage and approval reports that set them, and a field no server knows by none.
+      [event('poll', 'source', { source: 'github' }, [change('workItem', 'update', { unassignedAt: [5, null], warning: [null, 'Odd'], stage: ['a', 'b'], approvalSummary: [null, 'Ship'], custom: [1, 2] })], null), { text: 'Assigned to you again', lines: ['Warning: Odd'] }],
       [event('pick', 'operator', null, [change('triage', 'update', { workItemId: [null, 1] }), change('triage', 'delete', {}, { workItemId: null })], null), { text: 'You picked it from the pool', lines: ['Pool triage attached to the work item', 'Pool triage discarded'] }],
       [event('tick', 'server', null, [change('triage', 'insert', { startedAt: [null, 1] })], null), { text: 'Triage started', category: 'triage' }],
       [
@@ -472,23 +534,28 @@ describe('History model', () => {
       [event('comment', 'operator', { text: 'Waiting on Dana.\nAsk Monday.' }, [], null), { text: 'You commented', detail: 'Waiting on Dana.\nAsk Monday.', category: 'you', tone: 'accent' }],
       [event('restore', 'operator', null, [], null), { text: 'You unsnoozed it', lines: [] }],
       [event('stop', 'operator', null, [], null), { text: 'You asked to stop the session' }],
-      [event('reconstructed', 'server', { fact: 'created', playbook: 'dev:question' }), { text: 'Work item created: dev:question', reconstructed: true }],
-      [event('reconstructed', 'server', { fact: 'triageStarted' }), { text: 'Triage started' }],
-      [event('reconstructed', 'server', { fact: 'triageEnded', playbook: 'dev:question' }), { text: 'Triage chose dev:question' }],
-      [event('reconstructed', 'server', { fact: 'triageEnded', error: 'Boom' }), { text: 'Triage failed', detail: 'Boom', tone: 'error' }],
-      [event('reconstructed', 'server', { fact: 'sessionStarted', kind: 'setup' }), { text: 'Setup session abc12345 started' }],
-      [event('reconstructed', 'server', { fact: 'sessionEnded', outcome: 'failed', outcomeDetail: 'Crashed' }), { text: 'Session abc12345 ended: failed', detail: 'Crashed', tone: 'error' }],
-      [event('reconstructed', 'server', { fact: 'status', status: 'awaiting-approval', approvalSummary: 'Ship', approvalReport: 'D:/d.md' }), { text: 'Asked for approval: Ship', tone: 'accent' }],
-      [event('reconstructed', 'server', { fact: 'status', status: 'blocked', error: 'Stopped' }), { text: 'Blocked', detail: 'Stopped', tone: 'warning' }],
-      [event('reconstructed', 'server', { fact: 'done', reason: 'operator' }), { text: 'Done: marked done', tone: 'success' }],
-      [event('reconstructed', 'server', { fact: 'link', label: 'PR', target: 'https://x/pull/1' }), { text: 'Linked PR' }],
-      [event('reconstructed', 'server', { fact: 'mystery' }), { text: 'mystery' }],
+      [event('reconstructed', 'server', { fact: 'created', playbook: 'dev:question' }), null],
+      [event('reconstructed', 'server', { fact: 'triageStarted' }), null],
+      [event('reconstructed', 'server', { fact: 'triageEnded', playbook: 'dev:question' }), null],
+      [event('reconstructed', 'server', { fact: 'triageEnded', error: 'Boom' }), null],
+      [event('reconstructed', 'server', { fact: 'sessionStarted', kind: 'setup' }), null],
+      [event('reconstructed', 'server', { fact: 'sessionEnded', outcome: 'failed', outcomeDetail: 'Crashed' }), null],
+      [event('reconstructed', 'server', { fact: 'status', status: 'awaiting-approval', approvalSummary: 'Ship', approvalReport: 'D:/d.md' }), null],
+      [event('reconstructed', 'server', { fact: 'status', status: 'blocked', error: 'Stopped' }), null],
+      [event('reconstructed', 'server', { fact: 'done', reason: 'operator' }), null],
+      [event('reconstructed', 'server', { fact: 'link', label: 'PR', target: 'https://x/pull/1' }), null],
+      [event('reconstructed', 'server', { fact: 'mystery' }), null],
     ];
 
     for (const [logged, expected] of cases) {
-      const entries = historyView({ ...base, events: [logged] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
+      const { events } = converted([logged]);
+      const entries = historyView({ ...base, events }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
 
-      expect(entries[0], JSON.stringify(logged.detail ?? logged.changes)).toMatchObject(expected);
+      if (expected === null) {
+        expect(events, JSON.stringify(logged)).toEqual([]);
+      } else {
+        expect(entries[0], JSON.stringify(logged)).toMatchObject(expected);
+      }
     }
   });
 
@@ -498,7 +565,7 @@ describe('History model', () => {
     const ticket = { ticketId: 1, workItemId: null, sessionId: null };
     const item = { ticketId: 1, workItemId: 1, sessionId: null };
     const session = { ticketId: 1, workItemId: 1, sessionId: 's1' };
-    const event = (type: string, changes: Change[], detail: Record<string, unknown> | null = null): HistoryEvent => ({ id: ++id, at: T0, type, actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail, refused: null, fact: null, changes: [changes], logged: [] });
+    const event = (type: string, changes: Change[], fact: HistoryFact = { type: 'changed' }): HistoryEvent => ({ id: ++id, at: T0, type, actor: 'server', ticketId: null, workItemId: null, sessionId: null, refused: null, fact, changes: [changes] });
     const entry = (one: HistoryEvent) => historyView({ ...base, events: [one] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;
     const blocker = { url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'A' };
 
@@ -624,8 +691,8 @@ describe('History model', () => {
     });
 
     // A headline that says every field leaves out every line but a session's start; one that says a field leaves out that field's line.
-    const worktree = event('report', [{ ...ticket, type: 'worktree-added', path: 'D:/wt/77', branch: null }, { ...session, type: 'session-added', kind: 'task', cwd: 'D:/wt/77', state: 'starting' }], { kind: 'worktree', path: 'D:/wt/77' });
-    const playbook = event('report', [{ ...item, type: 'playbook', from: 'dev:question', to: 'dev:review' }, { ...item, type: 'status', from: 'running', to: 'queued', doneReason: null }], { kind: 'playbook', playbook: 'dev:review' });
+    const worktree = event('report', [{ ...ticket, type: 'worktree-added', path: 'D:/wt/77', branch: null }, { ...session, type: 'session-added', kind: 'task', cwd: 'D:/wt/77', state: 'starting' }], { type: 'report', report: { kind: 'worktree', path: 'D:/wt/77' } });
+    const playbook = event('report', [{ ...item, type: 'playbook', from: 'dev:question', to: 'dev:review' }, { ...item, type: 'status', from: 'running', to: 'queued', doneReason: null }], { type: 'report', report: { kind: 'playbook', playbook: 'dev:review' } });
 
     const sections = historyView({ ...base, events: [worktree] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections;
 
@@ -639,7 +706,7 @@ describe('History model', () => {
     const session = { ticketId: 1, workItemId: 1, sessionId: 's1' };
     // Each list is one store write's changes.
     const roster = (...changes: Change[][]): Entry =>
-      historyView({ ...base, events: [{ id: 900, at: T0, type: 'roster', actor: 'server', ticketId: null, workItemId: null, sessionId: null, detail: null, refused: null, fact: null, changes, logged: [] }] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;
+      historyView({ ...base, events: [{ id: 900, at: T0, type: 'roster', actor: 'server', ticketId: null, workItemId: null, sessionId: null, refused: null, fact: { type: 'changed' }, changes }] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;
     const idle: Change = { ...session, type: 'session-state', state: ['running', 'idle'], detail: null };
 
     expect(roster([idle])).toMatchObject({ text: 'session abc12345: running → idle', stateChange: true, tone: null });
@@ -653,10 +720,10 @@ describe('History model', () => {
     expect(roster([{ ...session, sessionId: null, type: 'status', from: 'running', to: 'blocked', doneReason: null }])).toMatchObject({ tone: 'warning', stateChange: false });
   });
 
-  it('words the ticket section: first sight, assignment, the pool, a title change, snoozes and a field with no words of its own', () => {
+  it('words the ticket section an earlier server logged: first sight, assignment, the pool, a title change, snoozes and a field with no words of its own', () => {
     const base = approvedRun().history();
-    const fields = (value: LoggedChange['fields'], op: LoggedChange['op'] = 'update'): LoggedChange => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
-    const poll: HistoryEvent = {
+    const fields = (value: LoggedRow['fields'], op: LoggedRow['op'] = 'update'): LoggedRow => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
+    const poll: LoggedEvent = {
       id: 500,
       at: T0,
       type: 'poll',
@@ -666,22 +733,20 @@ describe('History model', () => {
       sessionId: null,
       detail: { source: 'github' },
       refused: null,
-      fact: null,
-      changes: [],
       logged: [fields({ pool: [null, true] }, 'insert'), fields({ assigned: [true, false], pool: [false, true], title: ['A', 'B'] }), fields({ snoozed: [false, true], snoozedUntil: [null, null] }), fields({ snoozed: [true, false] }), fields({ pool: [true, false], url: ['https://x/1', null] })],
     };
-    const ticket = historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!;
+    const ticket = historyView({ ...base, workItems: [], events: converted([poll]).events }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!;
 
     expect(ticket.key).toBe('ticket');
     expect(ticket.entries[0]).toMatchObject({ text: 'Switchboard first saw the ticket, in the pool', lines: ['No longer assigned to you', 'Entered the pool', 'Title: A → B', 'Snoozed indefinitely', 'Snooze ended', 'Left the pool', 'URL: https://x/1 → —'] });
   });
 
-  it("words the ticket's open blockers: at first sight, as they change, and once none is open (PRD R90)", () => {
+  it("words the ticket's open blockers an earlier server logged: at first sight, as they change, and once none is open (PRD R90)", () => {
     const base = approvedRun().history();
-    const fields = (value: LoggedChange['fields'], op: LoggedChange['op'] = 'update'): LoggedChange => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
+    const fields = (value: LoggedRow['fields'], op: LoggedRow['op'] = 'update'): LoggedRow => ({ entity: 'ticket', entityId: '1', op, workItemId: null, sessionId: null, fields: value });
     const twelve = { url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'A' };
     const docs = { url: 'https://github.com/o/docs/issues/7', ref: 'o/docs#7', title: 'B' };
-    const poll: HistoryEvent = {
+    const poll: LoggedEvent = {
       id: 500,
       at: T0,
       type: 'poll',
@@ -691,17 +756,15 @@ describe('History model', () => {
       sessionId: null,
       detail: { source: 'github' },
       refused: null,
-      fact: null,
-      changes: [],
       logged: [fields({ assigned: [null, true], blockers: [null, [twelve]] }, 'insert'), fields({ blockers: [[twelve], [twelve, docs]] }), fields({ blockers: [[twelve, docs], []] })],
     };
-    const unblocked: HistoryEvent = { ...poll, id: 501, logged: [fields({ assigned: [null, true], blockers: [null, []] }, 'insert')] };
+    const unblocked: LoggedEvent = { ...poll, id: 501, logged: [fields({ assigned: [null, true], blockers: [null, []] }, 'insert')] };
 
-    expect(historyView({ ...base, workItems: [], events: [poll] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]).toMatchObject({
+    expect(historyView({ ...base, workItems: [], events: converted([poll]).events }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]).toMatchObject({
       text: 'Switchboard first saw the ticket, assigned to you',
       lines: ['Blocker: #12', 'Blockers: #12, o/docs#7', 'No open blockers'],
     });
-    expect(historyView({ ...base, workItems: [], events: [unblocked] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]).toMatchObject({ text: 'Switchboard first saw the ticket, assigned to you', lines: [] });
+    expect(historyView({ ...base, workItems: [], events: converted([unblocked]).events }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]).toMatchObject({ text: 'Switchboard first saw the ticket, assigned to you', lines: [] });
   });
 
   it('shows a new question asked while the session was already waiting, with no session link while it runs in its background process', () => {
@@ -729,11 +792,11 @@ describe('History model', () => {
     expect([entry.text, entry.detail, entry.icon, entry.tone]).toEqual(['Session abc12345 is waiting on a permission prompt', null, 'shield', 'warning']);
   });
 
-  it('keeps the waiting state of a session from before the log began when only its question changes', () => {
+  it('keeps the waiting state of a session from before the log began when only its question changes, dropping the reconstructed start', () => {
     const base = approvedRun().history();
-    const started: HistoryEvent = { id: 1, at: T0, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'waiting' }, refused: null, fact: null, changes: [], logged: [] };
-    const asked: HistoryEvent = {
-      id: 2,
+    const started: LoggedEvent = { id: 101, at: T0, type: 'reconstructed', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'waiting' }, refused: null, logged: [] };
+    const asked: LoggedEvent = {
+      id: 102,
       at: T0 + MINUTE,
       type: 'roster',
       actor: 'server',
@@ -742,18 +805,20 @@ describe('History model', () => {
       sessionId: null,
       detail: null,
       refused: null,
-      fact: null,
-      changes: [],
       logged: [{ entity: 'session', entityId: 's1', op: 'update', workItemId: 1, sessionId: 's1', fields: { stateDetail: ['Old?', 'New?'] } }],
     };
-    const entries = historyView({ ...base, events: [started, asked] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
+    const { events } = converted([started, asked]);
+    const entries = historyView({ ...base, events }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
 
-    expect(entries[1]).toMatchObject({ text: 'Session abc12345 is waiting for you', detail: 'New?', tone: 'warning' });
+    expect(events.map((event) => event.id)).toEqual([asked.id]);
+    expect(events[0]!.fact).toEqual({ type: 'observed', from: 'roster', limit: null, sessions: [{ sessionId: 's1', workItemId: 1, state: ['waiting', 'waiting'], detail: ['Old?', 'New?'] }] });
+    // The entry's tone came from the reconstructed start's state, which the migration drops.
+    expect(entries[0]).toMatchObject({ text: 'Session abc12345 is waiting for you', detail: 'New?', tone: null });
   });
 
   it("words work another work item's event caused from its own changes, without that event's headline or refusal", () => {
     const base = approvedRun().history();
-    const other: HistoryEvent = {
+    const other: LoggedEvent = {
       id: 900,
       at: T0,
       type: 'stop-succeeded',
@@ -763,19 +828,17 @@ describe('History model', () => {
       sessionId: 's9',
       detail: { reason: 'release' },
       refused: null,
-      fact: null,
-      changes: [],
       logged: [
         { entity: 'workItem', entityId: '1', op: 'update', workItemId: 1, sessionId: null, fields: { status: ['queued', 'running'] } },
         { entity: 'session', entityId: 's5', op: 'insert', workItemId: 1, sessionId: 's5', fields: { kind: [null, 'task'], cwd: [null, 'D:/git/widgets'], state: [null, 'starting'] } },
       ],
     };
-    const [entry] = historyView({ ...base, events: [other] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
+    const [entry] = historyView({ ...base, events: converted([other]).events }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
 
     expect(entry).toMatchObject({ text: 'Status: Queued → Running', lines: ['Task session starting in D:/git/widgets'], category: 'session', refused: null });
 
     // An action on another ticket, such as restoring it, that starts this one from the queue is not credited to this ticket.
-    const restored = historyView({ ...base, events: [{ ...other, type: 'restore', actor: 'operator', workItemId: null, sessionId: null, detail: null }] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0];
+    const restored = historyView({ ...base, events: converted([{ ...other, type: 'restore', actor: 'operator', workItemId: null, sessionId: null, detail: null }]).events }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0];
 
     expect(restored).toMatchObject({ text: 'Status: Queued → Running', category: 'session' });
   });
@@ -804,23 +867,24 @@ describe('History model', () => {
     expect(entries.every((entry, index) => index === 0 || entries[index - 1]!.at <= entry.at)).toBe(true);
   });
 
-  it("words an event by the fact its transition recorded, and by its type and detail without one (target-architecture.md § 4.3)", () => {
+  it('words an event by the fact its transition recorded (target-architecture.md § 4.3)', () => {
     const base = approvedRun().history();
     const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
     const entry = (event: HistoryEvent) => historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;
 
     expect(triaged.fact).toEqual({ type: 'triaged', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5', stale: false });
     expect(entry({ ...triaged, fact: { type: 'triage-failed', error: 'Timed out.' } })).toMatchObject({ text: 'Triage failed', detail: 'Timed out.', tone: 'error', category: 'triage' });
-    expect(entry({ ...triaged, detail: null, fact: null })).toMatchObject({ text: 'Triage chose ', detail: null });
   });
 
-  it('words an event with an unknown stored fact from its type and detail', () => {
+  it('words an event with a stored fact this build does not know by its first change, or by its type', () => {
     const base = approvedRun().history();
     const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
-    const event = { ...triaged, detail: { playbook: 'dev:question' }, fact: { type: 'unknown-fact' } } as unknown as HistoryEvent;
-    const entries = historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries);
+    const event = { ...triaged, fact: { type: 'unknown-fact' } } as unknown as HistoryEvent;
+    const entries = (one: HistoryEvent) => historyView({ ...base, events: [one] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries);
+    const chose: Change = { ticketId: 1, workItemId: 1, sessionId: null, type: 'triage-chose', triageId: 1, playbook: 'dev:question' };
 
-    expect(entries).toEqual([expect.objectContaining({ text: 'Triage chose dev:question', category: 'triage' })]);
+    expect(entries({ ...event, changes: [] })).toEqual([expect.objectContaining({ text: 'triage-succeeded', lines: [] })]);
+    expect(entries({ ...event, changes: [[chose]] })).toEqual([expect.objectContaining({ text: 'Triage chose dev:question', lines: [] })]);
   });
 
   it('formats times and durations', () => {

@@ -24,8 +24,6 @@
           }
         }
       ],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "w1",
@@ -53,7 +51,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -73,7 +70,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -97,7 +93,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -129,7 +124,6 @@
                 }
               ],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -161,7 +155,6 @@
                 }
               ],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": true,
               "stateId": null,
@@ -179,7 +172,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": true,
               "stateId": null,
@@ -197,7 +189,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": true,
               "stateId": null,
@@ -215,7 +206,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -233,7 +223,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -251,7 +240,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -271,7 +259,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -289,7 +276,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": true,
               "stateId": null,
@@ -307,7 +293,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": true,
               "stateId": null,
@@ -328,7 +313,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -348,7 +332,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -366,7 +349,6 @@
               "shortId": "fff00000",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -384,7 +366,6 @@
               "shortId": "fff00000",
               "links": [],
               "tone": "error",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -405,7 +386,6 @@
               "shortId": "fff00000",
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -423,7 +403,6 @@
               "shortId": "fff00000",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -454,7 +433,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -489,8 +467,6 @@
           }
         }
       ],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "w2",
@@ -518,7 +494,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -538,7 +513,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -561,7 +535,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -582,7 +555,6 @@
               "shortId": null,
               "links": [],
               "tone": "error",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -604,7 +576,6 @@
               "shortId": "ccc33333",
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -622,7 +593,6 @@
               "shortId": null,
               "links": [],
               "tone": "error",
-              "reconstructed": false,
               "refused": "The work item has not failed.",
               "stateChange": false,
               "stateId": null,
@@ -654,7 +624,6 @@
                 }
               ],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -686,7 +655,6 @@
                 }
               ],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": true,
               "stateId": null,
@@ -704,7 +672,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -722,7 +689,6 @@
               "shortId": "ccc33333",
               "links": [],
               "tone": "error",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -740,7 +706,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -762,7 +727,6 @@
               "shortId": "ccc33333",
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -780,7 +744,6 @@
               "shortId": null,
               "links": [],
               "tone": "error",
-              "reconstructed": false,
               "refused": "The work item is not done.",
               "stateChange": false,
               "stateId": null,
@@ -811,7 +774,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -845,8 +807,6 @@
           }
         }
       ],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "ticket",
@@ -870,7 +830,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -888,7 +847,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -923,8 +881,6 @@
           }
         }
       ],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "w4",
@@ -952,7 +908,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -972,7 +927,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -992,7 +946,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1010,7 +963,6 @@
               "shortId": null,
               "links": [],
               "tone": "error",
-              "reconstructed": false,
               "refused": "The work item is done.",
               "stateChange": false,
               "stateId": null,
@@ -1041,7 +993,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1086,8 +1037,6 @@
           }
         }
       ],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "w1",
@@ -1116,7 +1065,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1148,7 +1096,6 @@
                 }
               ],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1166,7 +1113,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1184,7 +1130,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1202,7 +1147,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "error",
-              "reconstructed": false,
               "refused": "Only an ad-hoc or registered work item can move to a ticket.",
               "stateChange": false,
               "stateId": null,
@@ -1220,7 +1164,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1253,7 +1196,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1281,7 +1223,6 @@
                 }
               ],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1302,7 +1243,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1320,7 +1260,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1338,7 +1277,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1356,7 +1294,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1380,8 +1317,6 @@
         "1 work item, 1 session, 5m"
       ],
       "links": [],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "w2",
@@ -1394,62 +1329,7 @@
             "1 session, 5m"
           ],
           "prompt": null,
-          "entries": [
-            {
-              "key": "12:2",
-              "at": 1791378720000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
-              "lines": [
-                "Work item created: Running",
-                "Task session starting in D:/git/app"
-              ],
-              "detail": null,
-              "shortId": "rrr00000",
-              "links": [],
-              "tone": "accent",
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            }
-          ]
-        },
-        {
-          "key": "ticket",
-          "workItemId": null,
-          "title": "Ticket",
-          "status": "",
-          "tone": null,
-          "facts": [
-            "Assignment, pool, snoozes and worktree"
-          ],
-          "prompt": null,
-          "entries": [
-            {
-              "key": "12:t",
-              "at": 1791378720000,
-              "category": "you",
-              "icon": "plug",
-              "text": "You registered the session",
-              "lines": [
-                "Switchboard first saw the ticket, assigned to you"
-              ],
-              "detail": null,
-              "shortId": null,
-              "links": [],
-              "tone": "accent",
-              "reconstructed": false,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "body": null,
-              "stage": false
-            }
-          ]
+          "entries": []
         }
       ]
     },
@@ -1475,8 +1355,6 @@
           }
         }
       ],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "ticket",
@@ -1503,7 +1381,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1523,7 +1400,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1548,8 +1424,6 @@
         "1 work item, 0 sessions"
       ],
       "links": [],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "w3",
@@ -1576,7 +1450,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1597,7 +1470,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1630,7 +1502,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1656,8 +1527,6 @@
         "2 work items, 1 session, 7d 0h"
       ],
       "links": [],
-      "reconstructed": false,
-      "recordedSince": null,
       "sections": [
         {
           "key": "w2",
@@ -1683,7 +1552,6 @@
               "shortId": null,
               "links": [],
               "tone": "accent",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1718,7 +1586,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1739,7 +1606,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1771,7 +1637,6 @@
                 }
               ],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1791,7 +1656,6 @@
               "shortId": "abc12345",
               "links": [],
               "tone": "success",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1822,7 +1686,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1840,7 +1703,6 @@
               "shortId": null,
               "links": [],
               "tone": "warning",
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1858,7 +1720,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1876,7 +1737,6 @@
               "shortId": null,
               "links": [],
               "tone": null,
-              "reconstructed": false,
               "refused": null,
               "stateChange": false,
               "stateId": null,

@@ -7,7 +7,7 @@ import { approvalLine, approve, keptWhenDone, returnsToApproval } from '../appro
 import type { FlowAction } from '../flow.js';
 import type { WorkItemStatus } from '../../model.js';
 import { MIGRATIONS, Store } from '../../db/store.js';
-import { legacyDb, withHeldApprovals, withStatusApprovalStates, withoutApprovalRecords, withoutApprovalStates, loggedHistory } from '../../db/test/legacyDb.js';
+import { legacyDb, withHeldApprovals, withStatusApprovalStates, withoutApprovalRecords, withoutApprovalStates, convertedHistory } from '../../db/test/legacyDb.js';
 import type { PolledTicket } from '../../sources/source.js';
 import { HOUR, Harness, T0, issue, playbooks, settings } from './flowHarness.js';
 import { migrated } from '../../db/test/migrated.js';
@@ -581,7 +581,7 @@ describe('approvals on a database migrated from before approvals were records (P
       const after = new Harness({ playbooks: questions(), store: open(), sessions: 3 });
 
       after.now = before.now;
-      expect(items.map((id) => after.store.ticketHistory(after.item(id).ticketId))).toEqual(history.map((one) => loggedHistory(one!)));
+      expect(items.map((id) => after.store.ticketHistory(after.item(id).ticketId))).toEqual(history.map((one) => convertedHistory(one!)));
       expect(items.map((id) => after.approval(id))).toEqual([
         { workItemId: waiting.item, ...DRAFT, state: 'none', approved: false },
         { workItemId: pendingApproval.item, ...DRAFT, state: 'pending', approved: false },

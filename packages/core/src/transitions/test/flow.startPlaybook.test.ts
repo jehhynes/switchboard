@@ -43,7 +43,7 @@ describe('Start with guidance… chooses the playbook (PRD R35)', () => {
     const h = new Harness();
     unstarted(h);
     h.act({ type: 'start', workItemId: 1 });
-    expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'start')!.detail).toBeNull();
+    expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'start')!.fact).toEqual({ type: 'started', playbook: null, guidance: null, prompt: null });
   });
 
   it('clears the Nothing is newer reason when it starts with another playbook (PRD R80)', () => {

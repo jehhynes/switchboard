@@ -142,8 +142,7 @@ describe("built-in sources' tickets", () => {
     for (const ticket of tickets) {
       const history = JSON.parse(JSON.stringify(run.store.ticketHistory(ticket.id))) as TicketHistory;
 
-      // The log began when the store was created, at the real time.
-      histories.push({ ...historyView(history, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS), recordedSince: null });
+      histories.push(historyView(history, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS));
     }
 
     const recorded = {

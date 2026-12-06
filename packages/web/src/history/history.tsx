@@ -431,7 +431,6 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
     'hist-entry',
     `cat-${entry.category}`,
     entry.tone === null ? '' : `tone-${entry.tone}`,
-    entry.reconstructed ? 'reconstructed' : '',
     entry.refused === null ? '' : 'refused',
     pinned ? 'pinned-stage' : '',
   ]
@@ -464,11 +463,6 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
               {entry.shortId}
             </span>
           )}
-          {entry.reconstructed ? (
-            <span class="hist-mark" title="Time estimated: History began after this happened">
-              ≈ reconstructed
-            </span>
-          ) : null}
           {entry.refused === null ? null : <span class="hist-mark refused-mark">refused</span>}
         </div>
         {details.map((one) => (
@@ -758,12 +752,6 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
               })}
             </div>
           </div>
-          {view.reconstructed && view.recordedSince !== null ? (
-            <p class="hist-banner">
-              <span class="codicon codicon-info" aria-hidden="true"></span>
-              {`Switchboard began logging on ${timeAt(view.recordedSince, now)}. Entries marked ≈ are estimated from times stored before then; anything else that happened earlier was not recorded.`}
-            </p>
-          ) : null}
           {own === undefined && pinned !== null ? <ol class="hist-timeline hist-pinned">{pinned}</ol> : null}
           {groups.map((group) => (
             <section class={`hist-group${group.own ? ' own' : ''}${group.open ? ' open' : ''}`} key={group.section.key} data-section={group.section.key}>

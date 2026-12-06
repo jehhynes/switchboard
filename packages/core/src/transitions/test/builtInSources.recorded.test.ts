@@ -68,8 +68,7 @@ describe("built-in sources' writes", () => {
     for (let id = 1; id <= 20; id++) {
       const history = h.store.ticketHistory(id);
 
-      // The log began when the store was created, at the real time.
-      if (history !== null) histories.push({ ...history, recordedSince: null, revision: null });
+      if (history !== null) histories.push({ ...history, revision: null });
     }
 
     const recorded = { results, histories, schedules: h.store.schedules.states() };

@@ -6,8 +6,9 @@ import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exec } from '@switchboard/claude';
-import { Store } from '@switchboard/core';
-import type { LoggedChange, SessionRunner } from '@switchboard/core';
+import { MIGRATIONS, Store } from '@switchboard/core';
+import type { SessionRunner } from '@switchboard/core';
+import { beforeLoggedHistoryConverted } from '../../../../tools/logged-history.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -93,7 +94,7 @@ describe('createServerApp', () => {
     expect((app.services.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
 
-  it('shows registration and legacy endings from pre-fact History without offering to open the sessions (PRD R81, R93, R107)', async () => {
+  it('shows legacy endings from pre-fact History after the last migration converts them, drops registrations, and offers to open none of the sessions (PRD R81, R93, R107)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const path = join(temp.home, '.switchboard', 'switchboard.db');
     const first = await reopened();
@@ -122,12 +123,14 @@ describe('createServerApp', () => {
 
     // Earlier events had no fact or subject IDs. Their logged rows attach them to each ticket and work item.
     const raw = new DatabaseSync(path);
+    beforeLoggedHistoryConverted(raw);
+    raw.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
     const insertEvent = raw.prepare('INSERT INTO events (at, type, actor, detail) VALUES (?, ?, ?, ?)');
     const insertChange = raw.prepare('INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     const at = Date.now();
     const endEvent = insertEvent.run(at, 'end-legacy', 'server', null).lastInsertRowid;
     for (const { workItemId, id, cause } of ended) {
-      const fields: LoggedChange['fields'] = { state: ['running', 'ended'], outcome: [null, 'stopped'], outcomeDetail: [null, cause], released: [false, true] };
+      const fields = { state: ['running', 'ended'], outcome: [null, 'stopped'], outcomeDetail: [null, cause], released: [false, true] };
       insertChange.run(endEvent, workItemId, workItemId, id, 'session', id, 'update', JSON.stringify(fields));
     }
     const registration = insertEvent.run(at, 'register', 'operator', JSON.stringify({ cwd: 'D:/scratch' })).lastInsertRowid;
@@ -145,9 +148,10 @@ describe('createServerApp', () => {
       const { sections } = (reply.body as { view: HistoryView }).view;
       const section = sections.find((section) => section.workItemId === workItemId)!;
       const entries = section.entries;
-      expect(entries.find((entry) => entry.shortId === `${id}-sh`)).toMatchObject(cause === null
-        ? { category: 'you', text: 'You registered the session', lines: ['Work item created: Running', 'Task session starting in D:/scratch'] }
-        : { category: 'session', text: `session ${id}-sh: running → ended`, lines: [`Outcome: stopped, ${cause}`, 'Background process released'] });
+      // History has no words for a registration, so the migration drops it with its rows.
+      expect(entries.find((entry) => entry.shortId === `${id}-sh`)).toEqual(cause === null
+        ? undefined
+        : expect.objectContaining({ category: 'session', text: `session ${id}-sh: running → ended`, lines: [`Outcome: stopped, ${cause}`, 'Background process released'] }));
       expect(sections.flatMap((section) => section.entries.flatMap((entry) => entry.links)).filter((link) => link.label.startsWith('Open in'))).toEqual([]);
     }
     // Their rows offer no terminal, resume or console.

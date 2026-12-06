@@ -110,7 +110,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'tree':
       return { scopeGen: scope.scopeGen, paths: [], ignored: [], more: false };
     case 'page-history':
-      return { view: { key: `gh ${String(sent['ticketId'])}`, title: 'Fix it', url: '', repo: null, status: '', tone: null, playbook: null, facts: [], links: [], reconstructed: false, recordedSince: null, sections: [EMPTY_TICKET_SECTION] }, categories: HISTORY_CATEGORIES };
+      return { view: { key: `gh ${String(sent['ticketId'])}`, title: 'Fix it', url: '', repo: null, status: '', tone: null, playbook: null, facts: [], links: [], sections: [EMPTY_TICKET_SECTION] }, categories: HISTORY_CATEGORIES };
     case 'page-settings-read':
       return { settings: { path: 'C:/cfg/settings.json', version: 'v1', value: {}, error: null }, providers: ['claude', 'codex'], providerLabels: { claude: 'Claude', codex: 'Codex' }, providerSettings: PROVIDER_SETTINGS, templateVariables: [], sourceKinds: ['github', 'zoho'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk' }, sourceFields: SOURCE_FIELDS, inUse: {}, enabled: {}, configDir: 'C:/cfg' };
     case 'page-settings-check':

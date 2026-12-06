@@ -43,10 +43,8 @@
 .hist-filter { flex: 1; min-width: 0; padding: 0; border: none; outline: none; font: inherit; font-size: 12px; color: var(--sb-foreground); background: transparent; }
 .hist-toolbar button.icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); }
 .hist-toolbar button.icon:hover { background: var(--sb-toolbar-hover); }
-.hist-banner, .hist-error { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 0; padding: 8px 12px; border-radius: 6px; line-height: 18px; }
-.hist-banner { background: color-mix(in srgb, var(--sb-focus) 12%, transparent); }
-.hist-error { margin: 0 0 12px; color: var(--sb-error); background: color-mix(in srgb, var(--sb-error) 10%, transparent); }
-.hist-banner .codicon, .hist-error .codicon { line-height: 18px; }
+.hist-error { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; border-radius: 6px; line-height: 18px; margin: 0 0 12px; color: var(--sb-error); background: color-mix(in srgb, var(--sb-error) 10%, transparent); }
+.hist-error .codicon { line-height: 18px; }
 /* Work items are groups of the one timeline, their headings Settings' 14 px. */
 .hist-group-head { margin: 14px 0 4px; padding: 4px 0 6px; border-bottom: 1px solid var(--sb-border, transparent); }
 .hist-group-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
@@ -86,7 +84,6 @@ ol.hist-timeline > :last-child::before { bottom: auto; height: 14px; }
 /* A state entry's headline opens the States dialog at it: a link in the timeline's text, its box the whole target. */
 .history-view button.hist-state-link { margin: 0; padding: 0; border: none; background: none; font: inherit; line-height: inherit; text-align: left; overflow-wrap: anywhere; color: var(--sb-link); cursor: pointer; }
 .history-view button.hist-state-link:hover { text-decoration: underline; color: var(--sb-link-hover); }
-.hist-entry.reconstructed .hist-dot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sb-foreground) 15%, transparent); border: 1px dashed color-mix(in srgb, var(--sb-foreground) 35%, transparent); }
 /* Category and tone colours: the dot takes the category, a tone overrides it; a state's dot is filled. */
 .hist-entry.cat-you .hist-dot { color: var(--sb-chart-blue); }
 .hist-entry.cat-session .hist-dot { color: var(--sb-chart-purple); }

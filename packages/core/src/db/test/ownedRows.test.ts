@@ -149,8 +149,19 @@ describe('rows a work item owns', () => {
 
     const after = rowsOf(path);
 
-    expect(missing(before, after)).toEqual({ messages: ['m-gone'], pageTabs: ['9'], questionDismissals: ['gone/lost'], viewedFiles: ['9/src/c.ts'] });
-    expect(missing(after, before)).toEqual({});
+    // The last migration also converts the rows earlier servers logged (`changes`) to recorded changes, gives each event its fact, drops the
+    // event that marked where the log began (1), and has every History read again.
+    expect(missing(before, after)).toEqual({
+      changes: ['201', '202'],
+      events: ['1', '101', '102', '103'],
+      historyRevisions: ['1:4', '2:3'],
+      messages: ['m-gone'],
+      pageTabs: ['9'],
+      questionDismissals: ['gone/lost'],
+      sqlite_sequence: ['changes:202'],
+      viewedFiles: ['9/src/c.ts'],
+    });
+    expect(missing(after, before)).toEqual({ events: ['101', '102', '103'], historyRevisions: ['1:5', '2:4'] });
 
     const store = Store.open(path);
 
@@ -191,14 +202,13 @@ describe('rows a work item owns', () => {
 
     expect(missing(before, after)).toEqual({
       approvals: ['1'],
-      changes: ['201'],
       checkpoints: ['z1'],
       comments: ['1'],
       doneChecks: ['a1'],
       events: ['101'],
       externalArtifacts: ['1'],
       // History counts the delete as a change to the ticket's log (PRD R59).
-      historyRevisions: ['1:4'],
+      historyRevisions: ['1:5'],
       messages: ['m1'],
       pageTabs: ['1'],
       questionCarry: ['z1'],
@@ -210,7 +220,7 @@ describe('rows a work item owns', () => {
       viewedFiles: ['1/src/a.ts'],
       workItems: ['1'],
     });
-    expect(missing(after, before)).toEqual({ historyRevisions: ['1:5'] });
+    expect(missing(after, before)).toEqual({ historyRevisions: ['1:6'] });
   });
 
   it("drops a write for a deleted work item's rows instead of failing on its foreign key", () => {

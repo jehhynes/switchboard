@@ -14,6 +14,7 @@ import { PageStateQueries } from './pageState.js';
 import { SessionQueries } from './sessions.js';
 import { WorkQueries } from './work.js';
 import type { Change, ChangeRecorder } from './changes.js';
+import { convertLoggedHistory } from './loggedHistory.js';
 
 export const MIGRATIONS = [
   `CREATE TABLE tickets (
@@ -1114,7 +1115,36 @@ export const MIGRATIONS = [
   // A session's task report and the follow-up's link to the work item that reported it (PRD R68, withdrawn); History keeps each report.
   `ALTER TABLE workItems DROP COLUMN parentId;
   ALTER TABLE workItems DROP COLUMN reportedPrompt;`,
+  // The activity log as earlier servers wrote it: `convertLoggedHistory` runs first and gives each event its fact and each logged row its
+  // recorded changes, so the rows and each event's logged detail go, with the event that marked where the log began, which nothing reads.
+  // Every event has a fact (target-architecture.md § 4.3).
+  `DROP TABLE changes;
+  DELETE FROM events WHERE type = 'recording';
+  CREATE TABLE eventsNew (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    ticketId INTEGER,
+    workItemId INTEGER,
+    sessionId TEXT,
+    triageId INTEGER,
+    refused TEXT,
+    fact TEXT NOT NULL
+  );
+  INSERT INTO eventsNew (id, at, type, actor, ticketId, workItemId, sessionId, triageId, refused, fact)
+    SELECT id, at, type, actor, ticketId, workItemId, sessionId, triageId, refused, fact FROM events;
+  DELETE FROM sqlite_sequence WHERE name = 'eventsNew';
+  INSERT INTO sqlite_sequence (name, seq) SELECT 'eventsNew', seq FROM sqlite_sequence WHERE name = 'events';
+  DROP TABLE events;
+  ALTER TABLE eventsNew RENAME TO events;
+  CREATE INDEX eventsByTicket ON events (ticketId);
+  -- An open History tab reads each ticket's History again.
+  INSERT INTO historyRevisions (ticketId, revision) SELECT id, 1 FROM tickets WHERE true ON CONFLICT (ticketId) DO UPDATE SET revision = revision + 1;`,
 ];
+
+/** The code a migration runs in its transaction before its SQL, by the version it migrates to. */
+const CONVERSIONS: Readonly<Record<number, (db: DatabaseSync) => unknown>> = { 111: convertLoggedHistory };
 
 /** Clips the long texts of an event's detail, fact or change. */
 function loggedDetail(detail: object | null): string | null {
@@ -1144,30 +1174,13 @@ export interface EventRecord {
   triageId: number | null;
 }
 
-/**
- * One row an event wrote, as servers before recorded changes logged it. `fields` maps each changed field to its old and new value; an insert's
- * old values are null.
- */
-export interface LoggedChange {
-  entity: 'ticket' | 'workItem' | 'session' | 'triage' | 'worktree' | 'link';
-  entityId: string;
-  op: 'insert' | 'update' | 'delete';
-  workItemId: number | null;
-  sessionId: string | null;
-  fields: Record<string, [unknown, unknown]>;
-}
-
 export interface HistoryEvent extends Omit<EventRecord, 'triageId'> {
   id: number;
-  /** The fields an earlier server logged for the event, which History words when it has no fact; null on newer events. */
-  detail: Record<string, unknown> | null;
   refused: string | null;
-  /** The fact the event's transition recorded; null for an event logged before facts, or by a transition that records none yet. */
-  fact: HistoryFact | null;
+  /** The fact the event's transition recorded, or `changed` (target-architecture.md § 4.3). */
+  fact: HistoryFact;
   /** Only the changes to this ticket's rows, one list for each write that made them. */
   changes: Change[][];
-  /** Only the rows of this ticket an earlier server logged for the event; empty for an event whose changes are recorded. */
-  logged: LoggedChange[];
 }
 
 /** Everything recorded about a ticket, for History (PRD R59). */
@@ -1185,8 +1198,6 @@ export interface TicketHistory {
   links: Link[];
   /** Oldest first. */
   events: HistoryEvent[];
-  /** When the activity log began; null only for a database the log never ran on. */
-  recordedSince: number | null;
   /** From `historyRevision`. */
   revision: string;
 }
@@ -1264,6 +1275,7 @@ export class Store {
       db.exec('BEGIN');
 
       try {
+        CONVERSIONS[next + 1]?.(db);
         db.exec(MIGRATIONS[next]!);
 
         if (db.prepare('PRAGMA foreign_key_check').all().length > 0) {
@@ -1426,17 +1438,17 @@ export class Store {
   }
 
   /**
-   * Deletes the activity of a deleted ticket or work item: the changes about it, which `subject` names in `events` and `eventChanges` and `old`
-   * in `changes`, then each event the delete leaves with no link, being its own or one that named no ticket and was linked only by those
-   * changes. An event with a change about another ticket or work item stays for that change.
+   * Deletes the activity of a deleted ticket or work item: the changes about it, which `subject` names in `events` and `eventChanges`, then
+   * each event the delete leaves with no link, being its own or one that named no ticket and was linked only by those changes. An event with a
+   * change about another ticket or work item stays for that change.
    */
-  #deleteActivity(subject: string, old: string, params: Record<string, SQLInputValue>): void {
-    const rows = [...this.#db.prepare(`DELETE FROM changes WHERE ${old} RETURNING eventId`).all(params), ...this.#db.prepare(`DELETE FROM eventChanges WHERE ${subject} RETURNING eventId`).all(params)];
+  #deleteActivity(subject: string, params: Record<string, SQLInputValue>): void {
+    const rows = this.#db.prepare(`DELETE FROM eventChanges WHERE ${subject} RETURNING eventId`).all(params);
     const linked = JSON.stringify(rows.map((row) => row['eventId']));
 
     this.#db
       .prepare(
-        `DELETE FROM events WHERE ((${subject}) OR (ticketId IS NULL AND id IN (SELECT value FROM json_each(:linked)))) AND id NOT IN (SELECT eventId FROM changes) AND NOT EXISTS (SELECT 1 FROM eventChanges WHERE eventId = events.id)`,
+        `DELETE FROM events WHERE ((${subject}) OR (ticketId IS NULL AND id IN (SELECT value FROM json_each(:linked)))) AND NOT EXISTS (SELECT 1 FROM eventChanges WHERE eventId = events.id)`,
       )
       .run({ ...params, linked });
 
@@ -1460,10 +1472,7 @@ export class Store {
     const triageIds = JSON.stringify(this.work.triagesFor(id).map((triage) => triage.id));
 
     // A pick attaches pool triages logged before the work item existed, so their activity is found by triage too.
-    const subject = 'workItemId = :id OR triageId IN (SELECT value FROM json_each(:triageIds))';
-    // `changes`, which earlier servers logged, names a triage by entity.
-    const old = "workItemId = :id OR (entity = 'triage' AND CAST(entityId AS INTEGER) IN (SELECT value FROM json_each(:triageIds)))";
-    this.#deleteActivity(subject, old, { id, triageIds });
+    this.#deleteActivity('workItemId = :id OR triageId IN (SELECT value FROM json_each(:triageIds))', { id, triageIds });
 
     // Foreign keys delete the rows the work item owns: its sessions and their conversations, and its page state (target-architecture.md § 4.4).
     this.work.deleteWorkItem(id);
@@ -1491,13 +1500,6 @@ export class Store {
     this.#db.prepare(`DELETE FROM sourceStates WHERE name NOT IN (SELECT value FROM json_each(?))`).run(JSON.stringify(names));
   }
 
-  /** When the activity log began; earlier work shows only as the facts its migration reconstructed. */
-  recordedSince(): number | null {
-    const row = this.#db.prepare("SELECT at FROM events WHERE type = 'recording' ORDER BY id LIMIT 1").get();
-
-    return row === undefined ? null : number.read(row['at'], 'events', 'at');
-  }
-
   /** The ticket's rows and its activity log; null for an unknown ticket. */
   ticketHistory(ticketId: number): TicketHistory | null {
     const ticket = this.work.ticket(ticketId);
@@ -1516,21 +1518,6 @@ export class Store {
       // The states the store keeps, oldest first (architecture.md § States).
       states: this.conversations.workItemStates(item.id),
     }));
-    const logged = new Map<number, LoggedChange[]>();
-
-    for (const row of this.#db.prepare('SELECT * FROM changes WHERE ticketId = ? ORDER BY id').all(ticketId) as StoredRow[]) {
-      const change: LoggedChange = {
-        entity: row['entity'] as LoggedChange['entity'],
-        entityId: row['entityId'] as string,
-        op: row['op'] as LoggedChange['op'],
-        workItemId: row['workItemId'] as number | null,
-        sessionId: row['sessionId'] as string | null,
-        fields: JSON.parse(row['fields'] as string) as LoggedChange['fields'],
-      };
-
-      logged.set(row['eventId'] as number, [...(logged.get(row['eventId'] as number) ?? []), change]);
-    }
-
     const changes = new Map<number, Map<number, Change[]>>();
 
     for (const row of this.#db.prepare('SELECT eventId, write, change FROM eventChanges WHERE ticketId = ? ORDER BY id').all(ticketId) as StoredRow[]) {
@@ -1543,7 +1530,7 @@ export class Store {
     const events = (
       this.#db
         .prepare(
-          'SELECT * FROM events WHERE ticketId = :ticketId OR id IN (SELECT eventId FROM changes WHERE ticketId = :ticketId) OR id IN (SELECT eventId FROM eventChanges WHERE ticketId = :ticketId) ORDER BY at, id',
+          'SELECT * FROM events WHERE ticketId = :ticketId OR id IN (SELECT eventId FROM eventChanges WHERE ticketId = :ticketId) ORDER BY at, id',
         )
         .all({ ticketId }) as StoredRow[]
     ).map(
@@ -1555,11 +1542,9 @@ export class Store {
         ticketId: row['ticketId'] as number | null,
         workItemId: row['workItemId'] as number | null,
         sessionId: row['sessionId'] as string | null,
-        detail: row['detail'] === null ? null : (JSON.parse(row['detail'] as string) as Record<string, unknown>),
         refused: row['refused'] as string | null,
-        fact: row['fact'] === null ? null : (JSON.parse(row['fact'] as string) as HistoryFact),
+        fact: JSON.parse(row['fact'] as string) as HistoryFact,
         changes: [...(changes.get(row['id'] as number)?.values() ?? [])],
-        logged: logged.get(row['id'] as number) ?? [],
       }),
     );
 
@@ -1570,7 +1555,6 @@ export class Store {
       worktree: this.work.worktreeFor(ticketId),
       links: this.work.linksFor(ticketId),
       events,
-      recordedSince: this.recordedSince(),
       revision: this.historyRevision(ticketId),
     };
   }

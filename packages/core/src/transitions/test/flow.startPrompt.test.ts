@@ -35,7 +35,7 @@ describe('Start with prompt… (PRD R77)', () => {
 
       expect(only(h.act({ type: 'start', workItemId: 1, ...(prompt === undefined ? {} : { prompt }) }), 'start-session').prompt).toBe('  Write hello.txt');
       expect(h.item(1).taskPrompt).toBe('  Write hello.txt');
-      expect(startEvent(h).detail).toBeNull();
+      expect(startEvent(h).fact).toMatchObject({ type: 'started', prompt: null });
     }
   });
 
