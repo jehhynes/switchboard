@@ -311,9 +311,9 @@ function CompareMenu({ query, label, points }: { query: string; label: string; p
       <div class="compare-list" role="listbox" aria-label="Commits and branches">
         {shown.length === 0 ? <p class="changes-empty">Nothing matches.</p> : null}
         {shown.map((one) => (
-          <button type="button" class="scope-item" role="option" aria-selected={false} data-action="tree-compare-pick" data-point={one.point} disabled={!one.valid} title={one.valid ? undefined : 'Not on this branch’s line, so it cannot be compared'}>
+          <button type="button" class="menu-option" role="option" aria-selected={false} data-action="tree-compare-pick" data-point={one.point} disabled={!one.valid} title={one.valid ? undefined : 'Not on this branch’s line, so it cannot be compared'}>
             <span class={`codicon codicon-${one.kind === 'branch' ? 'git-branch' : 'git-commit'}`} aria-hidden="true"></span>
-            <span class="scope-text">{one.label}</span>
+            <span class="menu-option-text">{one.label}</span>
             <span class="compare-sub">{one.sub}</span>
           </button>
         ))}
@@ -325,38 +325,38 @@ function CompareMenu({ query, label, points }: { query: string; label: string; p
 /** The bar's `⋯` menu: the layout, Ignore whitespace, which date commits show, and on a phone the bar's toggles, which the bar has no room for there. */
 function MoreMenu({ changes, wrapped, tree, empty }: { changes: ChangesView; wrapped: boolean; tree: BarTree; empty: boolean }): VNode {
   const layout = (value: 'auto' | 'split' | 'stacked', label: string) => (
-    <button type="button" class="scope-item" data-action="changes-layout" data-layout={value} aria-pressed={tree.layout === value}>
+    <button type="button" class="menu-option" data-action="changes-layout" data-layout={value} aria-pressed={tree.layout === value}>
       <span class={`codicon codicon-${tree.layout === value ? 'check' : 'blank'}`} aria-hidden="true"></span>
-      <span class="scope-text">{label}</span>
+      <span class="menu-option-text">{label}</span>
     </button>
   );
   const item = (action: string, label: string, pressed?: boolean, disabled?: boolean) => (
-    <button type="button" class="scope-item more-phone" data-action={action} aria-pressed={pressed} disabled={disabled}>
+    <button type="button" class="menu-option more-phone" data-action={action} aria-pressed={pressed} disabled={disabled}>
       <span class={`codicon codicon-${pressed === true ? 'check' : 'blank'}`} aria-hidden="true"></span>
-      <span class="scope-text">{label}</span>
+      <span class="menu-option-text">{label}</span>
     </button>
   );
 
   return (
     <div class="glass changes-menu changes-more-menu" role="group" aria-label="More">
-      <div class="scope-heading">Layout</div>
+      <div class="menu-heading">Layout</div>
       {layout('auto', 'Auto')}
       {layout('split', 'Split')}
       {layout('stacked', 'Stacked')}
-      <div class="scope-heading">Diffs</div>
-      <button type="button" class="scope-item" data-action="changes-whitespace" aria-pressed={changes.ignoreSpace}>
+      <div class="menu-heading">Diffs</div>
+      <button type="button" class="menu-option" data-action="changes-whitespace" aria-pressed={changes.ignoreSpace}>
         <span class={`codicon codicon-${changes.ignoreSpace ? 'check' : 'blank'}`} aria-hidden="true"></span>
-        <span class="scope-text">Ignore whitespace</span>
+        <span class="menu-option-text">Ignore whitespace</span>
       </button>
       {item('changes-hide-viewed', 'Hide viewed files', changes.hideViewed, empty)}
       {item('changes-collapse-all', 'Collapse all', undefined, empty)}
       {item('changes-expand-all', 'Expand all', undefined, empty)}
       {item('changes-wrap', 'Wrap long lines', wrapped, empty)}
       {item('changes-refresh', 'Refresh', undefined, changes.loading)}
-      <div class="scope-heading">Commits</div>
-      <button type="button" class="scope-item" data-action="changes-commit-date" aria-pressed={tree.useCommitterDate === true} title="Unchecked, commits show their author dates, which a rebase or amend keeps">
+      <div class="menu-heading">Commits</div>
+      <button type="button" class="menu-option" data-action="changes-commit-date" aria-pressed={tree.useCommitterDate === true} title="Unchecked, commits show their author dates, which a rebase or amend keeps">
         <span class={`codicon codicon-${tree.useCommitterDate === true ? 'check' : 'blank'}`} aria-hidden="true"></span>
-        <span class="scope-text">Show commit dates as committed</span>
+        <span class="menu-option-text">Show commit dates as committed</span>
       </button>
     </div>
   );

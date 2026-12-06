@@ -24,12 +24,12 @@
 .changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 2px 0 6px; color: var(--sb-foreground); }
 .changes-range .codicon { flex: none; font-size: 14px; }
 .changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scope-item { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; min-height: 26px; padding: 2px 8px 2px 4px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; }
-.scope-item:hover, .scope-item:focus-visible { background: var(--sb-hover); outline: none; }
-.scope-item .codicon { flex: none; font-size: 14px; }
-.scope-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scope-heading { flex: none; margin-top: 4px; padding: 6px 8px 2px 24px; border-top: 1px solid var(--sb-border); color: var(--sb-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-@media (hover: none), (pointer: coarse) { .changes-range { height: 44px; } .changes-back { width: 44px; height: 44px; } .scope-item { min-height: 44px; } }
+.menu-option { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; min-height: 26px; padding: 2px 8px 2px 4px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; }
+.menu-option:hover, .menu-option:focus-visible { background: var(--sb-hover); outline: none; }
+.menu-option .codicon { flex: none; font-size: 14px; }
+.menu-option-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-heading { flex: none; margin-top: 4px; padding: 6px 8px 2px 24px; border-top: 1px solid var(--sb-border); color: var(--sb-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; }
+@media (hover: none), (pointer: coarse) { .changes-range { height: 44px; } .changes-back { width: 44px; height: 44px; } .menu-option { min-height: 44px; } }
 /* On a touch screen, whose 44 px buttons leave a bar under 480 px no room for the note, as on a phone, the note takes a row of its own under
    Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the range's name its room above. */
 @media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 6px; } .changes-bar button[data-action="changes-wrap"] { order: 1; } } }
@@ -207,7 +207,7 @@
 .compare-filter { flex: none; box-sizing: border-box; width: 100%; height: 26px; padding: 2px 8px; border: 1px solid var(--sb-input-border); border-radius: 4px; background: var(--sb-input); color: var(--sb-foreground); font: inherit; }
 .compare-filter:focus { outline: none; }
 .compare-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.compare-list .scope-item:disabled { opacity: 0.5; cursor: default; }
+.compare-list .menu-option:disabled { opacity: 0.5; cursor: default; }
 .compare-sub { flex: none; color: var(--sb-muted); font-size: 11px; }
 @media (hover: none), (pointer: coarse) { .compare-filter { height: 44px; } }
 /* On a phone held sideways its rows pass its height, so it scrolls. */

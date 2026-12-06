@@ -1096,7 +1096,7 @@ const COMMIT_DATES = `(() => {
   const row = document.querySelector('.changes-tree .tree-item.commit .tree-row');
 
   return {
-    item: button ? { text: button.querySelector('.scope-text').textContent, pressed: button.getAttribute('aria-pressed'), inside: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth && box.height > 0 } : null,
+    item: button ? { text: button.querySelector('.menu-option-text').textContent, pressed: button.getAttribute('aria-pressed'), inside: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth && box.height > 0 } : null,
     title: row ? row.getAttribute('title') : null,
   };
 })()`;

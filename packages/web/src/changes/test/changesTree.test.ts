@@ -167,7 +167,7 @@ describe('the Changes tree', () => {
 
     const menu = (label: string) => fixture.row(label).querySelector<HTMLElement>('[data-action="tree-menu"]')!;
     const picker = () => fixture.root.querySelector<HTMLElement>('.changes-bar .compare-menu');
-    const options = () => [...picker()!.querySelectorAll<HTMLButtonElement>('[data-action="tree-compare-pick"]')].map((one) => [one.querySelector('.scope-text')!.textContent, one.disabled]);
+    const options = () => [...picker()!.querySelectorAll<HTMLButtonElement>('[data-action="tree-compare-pick"]')].map((one) => [one.querySelector('.menu-option-text')!.textContent, one.disabled]);
 
     // From the newer commit: the picker lists every other commit and base, newest first, and the default branch; a base's commit that is its
     // fork point shows once, by the base's name.
@@ -323,7 +323,7 @@ describe('the Changes tree', () => {
     fixture.start();
     await fixture.openTab();
     fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
-    expect([...fixture.root.querySelectorAll('.changes-more-menu .scope-text')].map((one) => one.textContent)).toEqual(['Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Hide viewed files', 'Collapse all', 'Expand all', 'Wrap long lines', 'Refresh', 'Show commit dates as committed']);
+    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-option-text')].map((one) => one.textContent)).toEqual(['Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Hide viewed files', 'Collapse all', 'Expand all', 'Wrap long lines', 'Refresh', 'Show commit dates as committed']);
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     expect(localStorage.getItem('switchboard.diffLayoutChoice')).toBe('stacked');
@@ -353,7 +353,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
 
     const at = (seconds: number) => fullTime(seconds * 1000);
-    const compareSub = (label: string) => [...fixture.root.querySelectorAll<HTMLElement>('.changes-bar .compare-menu [data-action="tree-compare-pick"]')].find((one) => one.querySelector('.scope-text')!.textContent === label)!.querySelector('.compare-sub')!.textContent;
+    const compareSub = (label: string) => [...fixture.root.querySelectorAll<HTMLElement>('.changes-bar .compare-menu [data-action="tree-compare-pick"]')].find((one) => one.querySelector('.menu-option-text')!.textContent === label)!.querySelector('.compare-sub')!.textContent;
     const openCompare = () => {
       fixture.row('drop HNSW rebuild job').querySelector<HTMLElement>('[data-action="tree-menu"]')!.click();
       fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click();
