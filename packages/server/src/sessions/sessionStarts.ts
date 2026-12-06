@@ -1,4 +1,5 @@
 import { existsSync, statSync } from 'node:fs';
+import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartAction, StartResult, StopFailure, StopTarget, WorkQueries } from '@switchboard/core';
 import type { SessionOperation } from '@switchboard/conversation';
@@ -16,13 +17,19 @@ export interface SessionStartsDeps {
   stopped(): boolean;
   changed(): void;
   log(line: string, level?: LogLevel): void;
-  /** Whether a session's folder exists (`isFolder`). */
-  isFolder(path: string): boolean;
+  /** Why a session cannot run in a folder (`folderRefusal`); null when it can. */
+  checkFolder(path: string): string | null;
 }
 
-/** Whether `path` is a folder. */
-export function isFolder(path: string): boolean {
-  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+/** Why a session cannot run in `path`: it does not exist, is not a folder, or reading it failed; null for a folder. */
+export function folderRefusal(path: string, stat: (path: string) => Stats | undefined = (one) => statSync(one, { throwIfNoEntry: false })): string | null {
+  try {
+    const found = stat(path);
+
+    return found === undefined ? `The folder ${path} does not exist.` : found.isDirectory() ? null : `${path} is not a folder.`;
+  } catch (error) {
+    return `The folder ${path} could not be read: ${error instanceof Error ? error.message : String(error)}`;
+  }
 }
 
 /**
@@ -140,7 +147,7 @@ export class SessionStarts {
       return;
     }
 
-    const missing = this.#missingFolder(action.cwd);
+    const missing = this.deps.checkFolder(action.cwd);
 
     // Checked before any provider makes a folder under it, such as the work item's artifacts folder, which would make the session's folder again.
     if (missing !== null) {
@@ -195,15 +202,6 @@ export class SessionStarts {
       ...(result.startPrompt === undefined ? {} : { startPrompt: result.startPrompt }),
       ...(result.launchId === undefined ? {} : { launchId: result.launchId }),
     });
-  }
-
-  /** Why a start cannot run in `cwd`: it is no folder, or reading it failed; null when it is a folder. */
-  #missingFolder(cwd: string): string | null {
-    try {
-      return this.deps.isFolder(cwd) ? null : `The folder ${cwd} does not exist.`;
-    } catch (error) {
-      return `The folder ${cwd} could not be read: ${error instanceof Error ? error.message : String(error)}`;
-    }
   }
 
   /** Fails a start and logs why, as an error, since its work item fails and needs the operator. */

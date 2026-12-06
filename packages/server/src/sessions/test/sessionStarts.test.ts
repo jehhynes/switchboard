@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { registry } from '@switchboard/core';
 import type { FlowEvent, ProviderKind, Reconciled, Session, StartAction, StartResult, StopFailure } from '@switchboard/core';
 import { SessionLanes } from '../lanes.js';
-import { SessionStarts, isFolder } from '../sessionStarts.js';
+import { SessionStarts, folderRefusal } from '../sessionStarts.js';
 
 const session = (id: string, patch: Partial<Session> = {}): Session => ({ id, workItemId: 1, provider: 'acme', state: 'starting', shortId: null, ...patch }) as Session;
 const action = (patch: Partial<StartAction> = {}): StartAction =>
@@ -29,7 +29,7 @@ function provider(patch: Partial<ProviderKind> = {}) {
 }
 
 /** SessionStarts over stored sessions and the providers given, recording what it sends, logs and writes. */
-function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>, lanes = new SessionLanes(), folder: (path: string) => boolean = isFolder) {
+function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>, lanes = new SessionLanes(), checkFolder: (path: string) => string | null = (path) => folderRefusal(path)) {
   const sessions = new Map(stored.map((one) => [one.id, one]));
   const sent: FlowEvent[] = [];
   const logs: string[] = [];
@@ -53,7 +53,7 @@ function starts(stored: Session[], providers: Record<string, ReturnType<typeof p
       logs.push(line);
       if (level === 'error') errorLines.push(line);
     },
-    isFolder: folder,
+    checkFolder,
   });
 
   return { subject, sessions, sent, logs, errorLines, errors, state, lanes };
@@ -125,11 +125,30 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     expect(errorLines).toEqual(logs);
   });
 
+  it('fails a start in a file, saying it is not a folder', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'switchboard-starts-'));
+    const file = join(root, 'notes.txt');
+    const acme = provider();
+    const { subject, sent } = starts([session('s1')], { acme: acme.kind });
+
+    try {
+      writeFileSync(file, 'x');
+      await subject.start(action({ cwd: file }));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+
+    expect(acme.kind.start).not.toHaveBeenCalled();
+    expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: `${file} is not a folder.` }]);
+  });
+
   it('fails a start whose folder cannot be read, with the reason the file system gave', async () => {
     const acme = provider();
-    const { subject, sent } = starts([session('s1')], { acme: acme.kind }, new SessionLanes(), () => {
-      throw new Error('ENAMETOOLONG: name too long');
-    });
+    const { subject, sent } = starts([session('s1')], { acme: acme.kind }, new SessionLanes(), (path) =>
+      folderRefusal(path, () => {
+        throw new Error('ENAMETOOLONG: name too long');
+      }),
+    );
 
     await subject.start(action({ cwd: 'D:/long' }));
 
