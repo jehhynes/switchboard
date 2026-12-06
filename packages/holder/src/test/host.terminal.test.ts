@@ -71,6 +71,65 @@ describe('ending a session by closing its terminal', () => {
     client.close();
   });
 
+  it('kills the tree of a program that has not exited soon after a close at its first output, without waiting out the grace', async () => {
+    const ref: { current: TestHost | null } = { current: null };
+    const logs: string[] = [];
+    let closedAt = 0;
+    let killedAt = 0;
+
+    // The close is lost: the program never exits by itself.
+    ref.current = await started({
+      closePty: () => ((closedAt = performance.now()), true),
+      killTree: (pid) => {
+        killedAt = performance.now();
+        ref.current!.ptys.find((pty) => pty.pid === pid)!.exit(1);
+        return Promise.resolve(null);
+      },
+      closeAfterOutput: true,
+      closeAtStartMs: 200,
+      closeGraceMs: 10_000,
+      killDeadlineMs: 3_000,
+      log: (message) => logs.push(message),
+    });
+
+    const client = await HolderClient.connect({ port: ref.current.port, token: TOKEN });
+
+    await client.spawn(spawnRequest('s1'));
+    const killed = client.kill('s1');
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closedAt).toBe(0);
+    ref.current.ptys[0]!.emit('\u001b[?9001h\u001b[?1004h');
+    expect(await killed).toBe(1);
+    expect(closedAt).toBeGreaterThan(0);
+    expect(killedAt - closedAt).toBeGreaterThanOrEqual(199);
+    expect(logs).toEqual(['Session s1 did not exit within 0.2 s of its terminal closing as it started; ending its process tree.']);
+    client.close();
+  });
+
+  it('gives a program that has shown output since its first, or was closed later than that after it, the whole grace to exit', async () => {
+    const ref: { current: TestHost | null } = { current: null };
+    const closes: number[] = [];
+
+    // Each program exits 300 ms after its close, past the 100 ms a close at its start would give it.
+    ref.current = await started({ closePty: closer(ref, 300, closes), closeAfterOutput: true, closeAtStartMs: 100, closeGraceMs: 2_000 });
+
+    const client = await HolderClient.connect({ port: ref.current.port, token: TOKEN });
+
+    await client.spawn(spawnRequest('s1'));
+    ref.current.ptys[0]!.emit('\u001b[?9001h\u001b[?1004h');
+    ref.current.ptys[0]!.emit('ready\r\n');
+    expect(await client.kill('s1')).toBe(129);
+
+    await client.spawn(spawnRequest('s2'));
+    ref.current.ptys[1]!.emit('\u001b[?9001h\u001b[?1004h');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(await client.kill('s2')).toBe(129);
+    expect(closes).toEqual([1000, 1001]);
+    expect(ref.current.killed).toEqual([]);
+    client.close();
+  });
+
   it('closes the terminal of a program that shows no output within the grace time and kills its tree at once', async () => {
     const ref: { current: TestHost | null } = { current: null };
     const closes: number[] = [];
@@ -144,7 +203,7 @@ describe('ending a session by closing its terminal', () => {
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(90);
     expect(closes).toEqual([1000]);
     expect(ref.current.killed).toEqual([1000]);
-    expect(logs).toEqual(['Session s1 did not exit within 0.1 seconds of its terminal closing; ending its process tree.']);
+    expect(logs).toEqual(['Session s1 did not exit within 0.1 s of its terminal closing; ending its process tree.']);
     client.close();
   });
 

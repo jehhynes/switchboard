@@ -7,7 +7,7 @@ import { answers } from '@switchboard/core/answers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 import { HolderClient } from '../client.js';
-import { SCROLLBACK_LINES } from '../protocol.js';
+import { CLOSE_GRACE_MS, SCROLLBACK_LINES } from '../protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from '../record.js';
 import type { HolderRecord } from '../record.js';
 
@@ -180,8 +180,9 @@ describe('built holder', () => {
     const found = await record(switchboardFolder, holder);
     const client = await HolderClient.connect({ port: found.port, token: found.token });
     const marker = join(switchboardFolder, 'hangup.txt');
-    // Node.js reports a closed console on Windows, and a hang-up elsewhere, as SIGHUP.
-    const program = `process.on('SIGHUP', () => { require('fs').writeFileSync(${JSON.stringify(marker)}, 'hangup'); process.exit(7); }); process.stdout.write('ready\\n'); setInterval(() => {}, 1000);`;
+    // Node.js reports a closed console on Windows, and a hang-up elsewhere, as SIGHUP. The handler's cleanup takes 1.5 s, and the kill comes
+    // as soon as the program is ready, soon after it started.
+    const program = `process.on('SIGHUP', () => { require('fs').writeFileSync(${JSON.stringify(marker)}, 'hangup'); setTimeout(() => process.exit(7), 1500); }); process.stdout.write('ready\\n'); setInterval(() => {}, 1000);`;
     const { pid } = await client.spawn({ session: 's1', label: 'item 1', ...nodeProgram(program) });
 
     pids.push(pid);
@@ -201,7 +202,8 @@ describe('built holder', () => {
     let counted = 0;
 
     // The path each kill took is read from the holder's log, not from the time it took, which load stretches. A kill whose pseudo-console
-    // wrote no first output within the grace took the fallback and does not count; one whose close was lost after it fails the test.
+    // wrote no first output within the grace took the fallback and does not count; one that waited out the grace after its close fails the
+    // test. A close at the first output can be lost while the program is still connecting (mechanics M181); its tree kill comes sooner.
     for (let n = 1; counted < 3 && n <= 6; n++) {
       const session = `s${n}`;
       const { pid } = await client.spawn({ session, label: 'item 1', ...nodeProgram('setInterval(() => {}, 1000);') });
@@ -209,7 +211,7 @@ describe('built holder', () => {
       pids.push(pid);
       await client.kill(session);
       expect(alive(pid)).toBe(false);
-      expect(holder.output(), holder.output()).not.toContain(`Session ${session} did not exit within`);
+      expect(holder.output(), holder.output()).not.toContain(`Session ${session} did not exit within ${CLOSE_GRACE_MS / 1000} s of`);
       counted += holder.output().includes(`Session ${session} showed no output within`) ? 0 : 1;
     }
 
