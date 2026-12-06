@@ -1,8 +1,6 @@
-// The repository the Changes and Files tabs show (architecture.md § Web page, Changes and Files), and what both draw it with.
-import { read as readRoute } from '../connection/call.js';
+// What the Changes and Files tabs draw the conversation's repository with (architecture.md § Web page, Changes and Files): the trees' reads and
+// choices, ranges, the file view's file, and the plain functions over them. The reads themselves are the repository slice's (repository.ts).
 import type { ReadAnswer } from '../connection/call.js';
-import type { RequestDeps } from '../connection/request.js';
-import { CHANGES, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 import type { Range } from '@switchboard/protocol/changeRoutes';
 import type { FileData } from '@switchboard/protocol';
 import type { ChangesList, SearchData, StackData, TreeData } from '@switchboard/protocol';
@@ -13,48 +11,74 @@ export interface TreeRange {
   to: string;
 }
 
-export interface TreeState {
-  stack: StackData | null;
-  stackError: string | null;
-  tree: TreeData | null;
+/** What both tabs' trees read once and share (repository.ts): the stack, the worktree's files, its ignored folders, the uncommitted changes and commits read open. */
+export interface TreeReads {
+  readonly stack: StackData | null;
+  readonly stackError: string | null;
+  readonly tree: TreeData | null;
   /** Each opened ignored folder's entries, read when it is first opened, as `<path>` or `<path>/` for a folder; kept by the folder's path. */
-  ignored: Map<string, string[] | { error: string } | 'loading'>;
+  readonly ignored: ReadonlyMap<string, readonly string[] | { readonly error: string } | 'loading'>;
   /** The uncommitted changes, HEAD to disk: FILES · Changed, and the status letters of FILES · All. */
-  uncommitted: ChangesList | null;
+  readonly uncommitted: ChangesList | null;
   /** Each expanded commit's own changes, read without making them the list shown, the last {@link PEEKS_KEPT}. */
-  peeks: Map<string, ChangesList | { error: string } | 'loading'>;
-  /** The rows open: `files`, `commits`, `branch`, `commit:<sha>`, `link:<name>`, `dir:<path>`; and those closed that start open. */
-  open: Set<string>;
-  closed: Set<string>;
-  query: string;
-  /** Text search: the search route's results replace the tree. */
-  text: boolean;
-  matchCase: boolean;
-  word: boolean;
-  regex: boolean;
-  search: SearchData | 'running' | null;
-  searchError: string | null;
-  /** The row whose `…` menu is open. */
-  menu: string | null;
-  /** Whether the search box's options menu is open. */
-  options: boolean;
+  readonly peeks: ReadonlyMap<string, ChangesList | { readonly error: string } | 'loading'>;
 }
+
+/** What one tab's tree chooses over the shared reads: its open rows, its search and its menus. */
+export interface TreeChoices {
+  /** The rows open: `files`, `commits`, `branch`, `commit:<sha>`, `link:<name>`, `dir:<path>`; and those closed that start open. */
+  readonly open: ReadonlySet<string>;
+  readonly closed: ReadonlySet<string>;
+  readonly query: string;
+  /** Text search: the search route's results replace the tree. */
+  readonly text: boolean;
+  readonly matchCase: boolean;
+  readonly word: boolean;
+  readonly regex: boolean;
+  readonly search: SearchData | 'running' | null;
+  readonly searchError: string | null;
+  /** The row whose `…` menu is open. */
+  readonly menu: string | null;
+  /** Whether the search box's options menu is open. */
+  readonly options: boolean;
+}
+
+/** A tab's tree as it draws: the shared reads and its own choices. */
+export type TreeState = TreeReads & TreeChoices;
+
+/** A search option of the tree's box. */
+export type TreeOption = 'text' | 'matchCase' | 'word' | 'regex';
 
 export const PEEKS_KEPT = 20;
 
-export const newTree = (): TreeState => ({ stack: null, stackError: null, tree: null, ignored: new Map(), uncommitted: null, peeks: new Map(), open: new Set(), closed: new Set(), query: '', text: false, matchCase: false, word: false, regex: false, search: null, searchError: null, menu: null, options: false });
+export const newReads = (): TreeReads => ({ stack: null, stackError: null, tree: null, ignored: new Map(), uncommitted: null, peeks: new Map() });
+export const newChoices = (): TreeChoices => ({ open: new Set(), closed: new Set(), query: '', text: false, matchCase: false, word: false, regex: false, search: null, searchError: null, menu: null, options: false });
+/** A tree with nothing read or chosen, whose folders read are a map of its own to fill. */
+export const newTree = (): TreeState & { ignored: Map<string, readonly string[] | { readonly error: string } | 'loading'> } => ({ ...newReads(), ...newChoices(), ignored: new Map() });
 export const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 export const dirName = (path: string): string => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
 /** Whether a tree row starts open: FILES, COMMITS and this branch do; a base, a commit and a folder do not. */
 const startsOpen = (key: string): boolean => key === 'files' || key === 'commits' || key === 'branch';
 
-export function isOpen(state: TreeState, key: string): boolean {
+export function isOpen(state: TreeChoices, key: string): boolean {
   return startsOpen(key) ? !state.closed.has(key) : state.open.has(key);
 }
 
+/** The choices with a row opened or closed. */
+export function withRow(choices: TreeChoices, key: string, open: boolean): TreeChoices {
+  const change = (set: ReadonlySet<string>, add: boolean): ReadonlySet<string> => {
+    const next = new Set(set);
+
+    add ? next.add(key) : next.delete(key);
+    return next;
+  };
+
+  return startsOpen(key) ? { ...choices, closed: change(choices.closed, !open) } : { ...choices, open: change(choices.open, open) };
+}
+
 /** Whether a row's text has the typed filter in it, ignoring case unless Aa is on. */
-export function matches(state: TreeState, ...texts: string[]): boolean {
+export function matches(state: TreeChoices, ...texts: string[]): boolean {
   const query = state.text ? '' : state.query.trim();
 
   if (query === '') {
@@ -99,7 +123,7 @@ export interface IgnoredSet {
 }
 
 /** The ignored files and folders the tree has read: the worktree's, and those of every ignored folder opened. */
-export function ignoredSet(state: TreeState): IgnoredSet {
+export function ignoredSet(state: TreeReads): IgnoredSet {
   const files = new Set<string>();
   const dirs = new Set<string>();
 
@@ -134,8 +158,8 @@ export type TreeMode = 'changes' | 'files';
  * `HEAD`, which follows new commits, or a commit since the base.
  */
 export interface ChangeRange {
-  from: string;
-  to: string;
+  readonly from: string;
+  readonly to: string;
 }
 
 export const ALL_CHANGES: ChangeRange = { from: 'base', to: 'worktree' };
@@ -162,18 +186,28 @@ export function treePinned(width: number, choice: string | null, phone = false):
  * side and the range it was read in.
  */
 export interface FileOpen {
+  /** Which opening of a file this is, so a read answers only the opening it was made for. */
+  readonly id: number;
   /** The path read and shown: a renamed file's old path on its old side. */
-  path: string;
+  readonly path: string;
   /** The change row of the shown list this file's revision is a side of, when it is one; Diff | File offers that row's diff. */
-  rowPath: string | null;
-  side: 'disk' | 'base';
+  readonly rowPath: string | null;
+  readonly side: 'disk' | 'base';
   /** The range the file was read in: the shown list's for a file opened from its diff, the uncommitted range for one opened on disk. */
-  range: ChangeRange;
-  line: number | null;
-  entry: { state: 'loading' } | { state: 'ok'; data: FileData; version: string; etag: string | null } | { state: 'error'; error: string; refused: boolean };
+  readonly range: ChangeRange;
+  readonly line: number | null;
+  readonly entry: FileEntry;
   /** A Markdown file shows its source rather than its preview: opened at a line, from a diff or a search result. */
-  source: boolean;
+  readonly source: boolean;
 }
+
+/** A file view's read: on its way, read with its version and ETag, or why not. */
+export type FileEntry = { readonly state: 'loading' } | { readonly state: 'ok'; readonly data: FileData; readonly version: string; readonly etag: string | null } | { readonly state: 'error'; readonly error: string; readonly refused: boolean };
+
+let opened = 0;
+
+/** A file to show at a line, read once its view asks: each opening is a new one, which drops the answer of a read made for another. */
+export const openOf = (file: Omit<FileOpen, 'id' | 'entry'>): FileOpen => ({ ...file, id: ++opened, entry: { state: 'loading' } });
 
 /** How the file view draws a file: code and text, Markdown, a picture, a PDF, a recording or a video. */
 export function fileKind(data: FileData): 'code' | 'markdown' | 'image' | 'pdf' | 'audio' | 'video' {
@@ -197,7 +231,7 @@ export function fileAt(list: ChangesList | null, side: 'disk' | 'base'): string 
 }
 
 /** What the file view says in place of the file: a read on its way, why it failed, a binary file or one too large; a picture, PDF, recording or video shows. */
-export function fileNote(entry: FileOpen['entry']): string | null {
+export function fileNote(entry: FileEntry): string | null {
   if (entry.state === 'loading') {
     return 'Reading the file…';
   }
@@ -214,17 +248,6 @@ export function fileNote(entry: FileOpen['entry']): string | null {
 
   return entry.data.binary ? 'Binary file not shown.' : entry.data.tooLarge ? 'This file is too large to show here.' : null;
 }
-
-/** What both tabs' trees read once and share: the stack, the worktree's files, its ignored folders, the uncommitted changes and commits read open. */
-const SHARED_TREE = ['stack', 'stackError', 'tree', 'ignored', 'uncommitted', 'peeks'] as const;
-
-type SharedTree = Pick<TreeState, (typeof SHARED_TREE)[number]>;
-
-const newShared = (): SharedTree => {
-  const { stack, stackError, tree, ignored, uncommitted, peeks } = newTree();
-
-  return { stack, stackError, tree, ignored, uncommitted, peeks };
-};
 
 export const sameRange = (a: ChangeRange, b: ChangeRange): boolean => a.from === b.from && a.to === b.to;
 
@@ -244,315 +267,3 @@ export function errorOf(answer: ReadAnswer<unknown>): string {
 
 /** The change routes' query for a range: nothing for every change since the base. */
 export const onlyRange = (range: ChangeRange): Range => (sameRange(range, ALL_CHANGES) ? {} : { from: range.from, to: range.to });
-
-export interface RepositoryDeps {
-  requests: RequestDeps;
-  key(): string | null;
-  draw(): void;
-  /** A list was read: the Changes tab gives its viewer the rows. */
-  listRead(): void;
-  /** The range's commit is no longer on the branch, as after a rebase: the Changes tab goes back to every change since the base. */
-  stale(): void;
-}
-
-/**
- * The conversation's repository (architecture.md § Web page, Changes and Files), which the Changes and Files tabs share: what the list compares
- * and the list read for it, and what the trees read once for both, the stack, the worktree's files, its ignored folders, the uncommitted
- * changes and the commits read open, with the reads that fill them. It follows the page's work item; another one drops all of it.
- */
-export class RepositoryModel {
-  constructor(private readonly deps: RepositoryDeps) {}
-
-  /** The conversation followed (`followed` in main.ts): the work item shown. */
-  for: string | null = null;
-  /** Bumped when the page leaves the conversation, so a tree read for the one it left is dropped. */
-  generation = 0;
-  /** Bumped also when the range changes, so a diff or file read for another range is dropped. */
-  rangeGen = 0;
-  /** What the list compares, every change since the base until the Changes tab picks another; it lasts until the page leaves the conversation. */
-  range: ChangeRange = ALL_CHANGES;
-  /** The list as last read, whether a read is on its way, and why the last one failed. */
-  list: ChangesList | null = null;
-  loading = false;
-  error: string | null = null;
-  #listReads = 0;
-  #shared: SharedTree = newShared();
-  /** The trees over the shared reads, whose open folders are read again with the tree. */
-  #trees: TreeState[] = [];
-  /** The latest read of each ignored folder, by its path, so an older answer is dropped. */
-  readonly #ignoredReads = new Map<string, number>();
-  /** Bumped by each tree read, so an older read answering after a newer one is dropped. */
-  #treeReads = 0;
-  #stackRetry: ReturnType<typeof setTimeout> | null = null;
-  #searchGen = 0;
-  /** Each tree's latest search, by `#searchGen`, so a search of one tab's tree never drops or takes the other's. */
-  readonly #searches = new WeakMap<TreeState, number>();
-
-  /** A tab's tree: its own open rows, search and choices, over the reads both tabs share. */
-  newTree(): TreeState {
-    const tree = newTree();
-
-    for (const key of SHARED_TREE) {
-      Object.defineProperty(tree, key, { get: () => this.#shared[key], set: (value) => ((this.#shared as unknown as Record<string, unknown>)[key] = value), enumerable: true });
-    }
-
-    this.#trees.push(tree);
-    return tree;
-  }
-
-  /** Follows the page's work item: another one drops the list, the range and the trees' reads; true when it did. */
-  follow(id: string | null): boolean {
-    if (id === this.for) {
-      return false;
-    }
-
-    this.for = id;
-    this.generation++;
-    this.rangeGen++;
-    this.#listReads++;
-    this.#searchGen++;
-    this.range = ALL_CHANGES;
-    this.list = null;
-    this.loading = false;
-    this.error = null;
-    this.#shared = newShared();
-    this.#trees = [];
-
-    if (this.#stackRetry !== null) {
-      clearTimeout(this.#stackRetry);
-      this.#stackRetry = null;
-    }
-
-    return true;
-  }
-
-  /** Compares another range: the list read for the one before is dropped, and so are the diff and file reads on their way. */
-  setRange(range: ChangeRange): void {
-    this.range = range;
-    this.rangeGen++;
-    this.#listReads++;
-    this.list = null;
-    this.error = null;
-  }
-
-  /** Reads the list for the range; an answer for a range or conversation the page has left since is dropped. */
-  async readList(): Promise<void> {
-    const key = this.deps.key();
-
-    if (key === null) {
-      return;
-    }
-
-    const reading = ++this.#listReads;
-
-    this.loading = true;
-    this.deps.draw();
-
-    const answered = await readRoute(this.deps.requests, CHANGES, key, onlyRange(this.range));
-
-    if (reading !== this.#listReads) {
-      return;
-    }
-
-    this.loading = false;
-
-    // The chosen commit is no longer on the branch, as after a rebase: the list falls back to every change since the base.
-    if ('failed' in answered && answered.failed.body['stale'] === true && !sameRange(this.range, ALL_CHANGES)) {
-      this.deps.stale();
-      return;
-    }
-
-    if ('value' in answered) {
-      this.error = null;
-      this.list = answered.value;
-
-      if (sameRange(rangeOf(this.list), UNCOMMITTED)) {
-        this.#shared.uncommitted = this.list;
-      }
-
-      this.deps.listRead();
-    } else {
-      this.error = errorOf(answered);
-    }
-
-    this.deps.draw();
-  }
-
-  /**
-   * A diff or file read answered that the range's commit is no longer on the branch: unless the page has moved on since the read began
-   * (`generation`, a {@link rangeGen}), the list goes back to every change since the base, as a list read does. True when it did.
-   */
-  staleBack(body: Record<string, unknown>, generation: number): boolean {
-    if (body['stale'] !== true || generation !== this.rangeGen || sameRange(this.range, ALL_CHANGES)) {
-      return false;
-    }
-
-    this.deps.stale();
-    return true;
-  }
-
-  /**
-   * Where a file on disk has a diff, for the Files tab's Diff: the range the diffs show when it ends on disk and changes the file, else the
-   * uncommitted changes when they do; null for a file with no change. Read from the lists as they are now, so a list read later offers it.
-   */
-  diskDiff(path: string): ChangeRange | null {
-    const changes = (list: ChangesList | null): boolean => list?.rows.some((one) => one.path === path && one.status !== 'D') === true;
-
-    if (this.list !== null && this.list.to === 'worktree' && changes(this.list)) {
-      return this.range;
-    }
-
-    // An uncommitted change is in every range to disk too, so before the Changes tab reads its list its range to disk is kept.
-    return !changes(this.#shared.uncommitted) ? null : this.list === null && this.range.to === 'worktree' ? this.range : UNCOMMITTED;
-  }
-
-  /**
-   * Reads the tree's answers: the stack, the worktree's files and the uncommitted changes, each kept apart from the list the diffs show, so
-   * choosing a commit changes only that list. `force`, from Refresh, reads the stack past its caches. A stack whose GitHub phase had not ended
-   * is read once more after the deadline.
-   */
-  async readTree(force = false, retry = false): Promise<void> {
-    const key = this.deps.key();
-    const gen = this.generation;
-    // A retry of the stack alone does not make an earlier full read stale.
-    const order = retry ? this.#treeReads : ++this.#treeReads;
-
-    if (key === null) {
-      return;
-    }
-
-    // The list shown is the uncommitted one, which its own read keeps as the tree's.
-    const uncommittedShown = this.list !== null && sameRange(rangeOf(this.list), UNCOMMITTED);
-    const [stack, tree, uncommitted] = await Promise.all([
-      readRoute(this.deps.requests, STACK, key, force ? { refresh: '1' } : {}),
-      retry ? null : readRoute(this.deps.requests, TREE, key, {}),
-      retry || uncommittedShown ? null : readRoute(this.deps.requests, CHANGES, key, { from: UNCOMMITTED.from, to: UNCOMMITTED.to }),
-    ]);
-
-    // An answer for a conversation the page has left, or one a newer read overtook, is dropped.
-    if (gen !== this.generation || order !== this.#treeReads) {
-      return;
-    }
-
-    if ('value' in stack) {
-      this.#shared.stack = stack.value;
-      this.#shared.stackError = null;
-
-      if (stack.value.pending && !retry) {
-        this.#stackRetry = setTimeout(() => {
-          this.#stackRetry = null;
-          void this.readTree(false, true);
-        }, 3_500);
-      }
-    } else {
-      this.#shared.stackError = errorOf(stack);
-    }
-
-    if (tree !== null && 'value' in tree) {
-      this.#shared.tree = tree.value;
-
-      // The ignored folders read so far are read again, as the worktree's files were; a closed one is read when it opens.
-      for (const dir of [...this.#shared.ignored.keys()]) {
-        this.#shared.ignored.delete(dir);
-
-        if (this.#trees.some((one) => one.open.has(`dir:${dir}`))) {
-          void this.readIgnored(dir);
-        }
-      }
-    }
-
-    if (uncommitted !== null && 'value' in uncommitted) {
-      this.#shared.uncommitted = uncommitted.value;
-    }
-
-    this.deps.draw();
-  }
-
-  /** Reads an ignored folder's entries when it is opened in the tree, as VS Code's Explorer reads a folder only when it is opened. */
-  async readIgnored(dir: string): Promise<void> {
-    const key = this.deps.key();
-    const gen = this.generation;
-
-    if (key === null) {
-      return;
-    }
-
-    // Only the newest read of a folder is kept, so an older answer arriving after Refresh's read does not replace it.
-    const read = (this.#ignoredReads.get(dir) ?? 0) + 1;
-    const shared = this.#shared;
-
-    this.#ignoredReads.set(dir, read);
-    shared.ignored.set(dir, 'loading');
-
-    const answered = await readRoute(this.deps.requests, TREE, key, { dir });
-    const answer: string[] | { error: string } = 'value' in answered ? answered.value.ignored : { error: errorOf(answered) };
-
-    if (gen === this.generation && this.#ignoredReads.get(dir) === read && shared.ignored.get(dir) === 'loading') {
-      shared.ignored.set(dir, answer);
-      this.deps.draw();
-    }
-  }
-
-  /** Reads an expanded commit's own changes, for its files in the tree, without making them the list the diffs show; the last {@link PEEKS_KEPT} are kept. */
-  async peek(sha: string, parent: string): Promise<void> {
-    const key = this.deps.key();
-    const gen = this.generation;
-    const peeks = this.#shared.peeks;
-
-    if (key === null) {
-      return;
-    }
-
-    peeks.delete(sha);
-    peeks.set(sha, 'loading');
-
-    while (peeks.size > PEEKS_KEPT) {
-      peeks.delete(peeks.keys().next().value!);
-    }
-
-    const answered = await readRoute(this.deps.requests, CHANGES, key, { from: parent, to: sha });
-    const answer: ChangesList | { error: string } = 'value' in answered ? answered.value : { error: errorOf(answered) };
-
-    if (gen === this.generation && peeks.has(sha)) {
-      peeks.set(sha, answer);
-      this.deps.draw();
-    }
-  }
-
-  /** Runs the search route for a tree's box text, dropping an answer for an older search of that tree or another conversation. */
-  async search(tree: TreeState): Promise<void> {
-    const key = this.deps.key();
-    const query = tree.query.trim();
-    const gen = ++this.#searchGen;
-    const treeGen = this.generation;
-
-    this.#searches.set(tree, gen);
-
-    if (key === null || query === '' || !tree.text) {
-      tree.search = null;
-      this.deps.draw();
-      return;
-    }
-
-    tree.search = 'running';
-    tree.searchError = null;
-    this.deps.draw();
-
-    const flag = (on: boolean) => (on ? '1' : '0');
-    const answered = await readRoute(this.deps.requests, SEARCH, key, { gen: String(gen), q: query, case: flag(tree.matchCase), word: flag(tree.word), regex: flag(tree.regex) });
-
-    if (this.#searches.get(tree) !== gen || this.generation !== treeGen) {
-      return;
-    }
-
-    if ('value' in answered) {
-      tree.search = answered.value;
-    } else if ('failed' in answered && answered.failed.status !== 409) {
-      // A 409 is a newer search's on the server, whose answer comes; any other failure, the server's or none, says why.
-      tree.search = null;
-      tree.searchError = errorOf(answered);
-    }
-
-    this.deps.draw();
-  }
-}

@@ -1,4 +1,5 @@
-import { RepositoryTree, TreeRow } from '../files/repositoryTree.js';
+import { RepositoryTree, ToggleRow, TreeRow } from '../files/repositoryTree.js';
+import { handlersContext } from '../shell/handlersContext.js';
 import { baseName, dirName, matches, isOpen } from '../files/repositoryModel.js';
 import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js';
 // The trees of the Changes and Files tabs (PRD R118, R128; architecture.md § Web page, Changes and Files): the repository and worktree and a
@@ -14,6 +15,24 @@ import { timeAgo as ago } from '@switchboard/core/time';
 
 const short = (sha: string): string => sha.slice(0, 7);
 
+/** What the Changes tab's tree does beyond every tab's: choose what the diffs compare, show a file's diff, tick an uncommitted file viewed, and a row's `…` menu. */
+export interface ChangesTreeHandlers {
+  /** Shows a range's diffs. */
+  range(range: TreeRange): void;
+  /** Shows a file's diff in a commit's range. */
+  fileDiff(path: string, range: TreeRange): void;
+  /** Shows an uncommitted file's diff. */
+  fileChange(path: string): void;
+  /** Ticks an uncommitted file viewed, or clears its tick. */
+  viewed(path: string): void;
+  /** Opens or closes a point's `…` menu. */
+  menu(point: string): void;
+  /** Opens the Compare picker for a point. */
+  compare(point: string): void;
+}
+
+export const ChangesTreeHandlersContext = handlersContext<ChangesTreeHandlers>("The Changes tab's tree");
+
 /** Whether a commit shows under the typed filter: by its subject, its ID, or a path it changes. */
 export function commitMatches(state: TreeState, sha: string, info: (CommitInfo & { files?: string[] }) | undefined): boolean {
   return matches(state, info?.subject ?? '', sha, ...(info?.files ?? []));
@@ -25,8 +44,10 @@ const filtering = (state: TreeState): boolean => !state.text && state.query.trim
 /** A link at the end of a row that sets what the diffs compare. */
 /** The diff icon that sets what the diffs compare, the same on every row that has one. */
 function RangeLink({ range, title, disabled }: { range: TreeRange; title: string; disabled?: boolean }): VNode {
+  const handlers = ChangesTreeHandlersContext.use();
+
   return (
-    <button class="tree-link icon" type="button" data-action="tree-range" data-from={range.from} data-to={range.to} title={title} aria-label={title} disabled={disabled}>
+    <button class="tree-link icon" type="button" data-action="tree-range" data-from={range.from} data-to={range.to} title={title} aria-label={title} disabled={disabled} onClick={() => handlers.range(range)}>
       <span class="codicon codicon-diff" aria-hidden="true"></span>
     </button>
   );
@@ -38,12 +59,14 @@ function BranchIcon(): VNode {
 
 /** A row's `…` menu: what the diffs compare from this point, or with another chosen in the picker under the bar. */
 function PointMenu({ point }: { point: string }): VNode {
+  const handlers = ChangesTreeHandlersContext.use();
+
   return (
     <div class="glass tree-menu" role="menu">
-      <button type="button" role="menuitem" data-action="tree-range" data-from={point} data-to="worktree">
+      <button type="button" role="menuitem" data-action="tree-range" data-from={point} data-to="worktree" onClick={() => handlers.range({ from: point, to: 'worktree' })}>
         Changes since this
       </button>
-      <button type="button" role="menuitem" data-action="tree-compare" data-point={point}>
+      <button type="button" role="menuitem" data-action="tree-compare" data-point={point} onClick={() => handlers.compare(point)}>
         Compare with…
       </button>
     </div>
@@ -52,10 +75,11 @@ function PointMenu({ point }: { point: string }): VNode {
 
 function MenuButton({ point, state, label }: { point: string; state: TreeState; label: string }): VNode {
   const open = state.menu === point;
+  const handlers = ChangesTreeHandlersContext.use();
 
   return (
     <span class="tree-more">
-      <button class="tree-link icon" type="button" data-action="tree-menu" data-point={point} aria-expanded={open} aria-label={`More for ${label}`} title="More">
+      <button class="tree-link icon" type="button" data-action="tree-menu" data-point={point} aria-expanded={open} aria-label={`More for ${label}`} title="More" onClick={() => handlers.menu(point)}>
         <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
       </button>
       {open ? <PointMenu point={point} /> : null}
@@ -77,13 +101,14 @@ function CommitRow({ sha, info, depth, state, now, shown, useCommitterDate }: { 
   const range = { from: info?.parent ?? 'base', to: sha };
   const peek = state.peeks.get(sha);
   const chosen = shown.to === sha && shown.from === range.from;
+  const handlers = ChangesTreeHandlersContext.use();
 
   return (
     <>
-      <TreeRow depth={depth} action="tree-toggle" data={{ key: `commit:${sha}`, sha }} open={open} label={subject} sub={info === undefined ? '' : ago(commitTime(info, useCommitterDate), now)} title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}`} selected={chosen} className="commit">
+      <ToggleRow depth={depth} rowKey={`commit:${sha}`} sha={sha} open={open} label={subject} sub={info === undefined ? '' : ago(commitTime(info, useCommitterDate), now)} title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}`} selected={chosen} className="commit">
         <RangeLink range={range} title={`Show the whole diff of ${short(sha)}`} />
         <MenuButton point={sha} state={state} label={short(sha)} />
-      </TreeRow>
+      </ToggleRow>
       {!open ? null : peek === undefined || peek === 'loading' ? (
         <p class="tree-note" style={`--depth: ${depth + 1}`}>
           Reading the commit…
@@ -94,7 +119,7 @@ function CommitRow({ sha, info, depth, state, now, shown, useCommitterDate }: { 
         </p>
       ) : (
         peek.rows.filter((row) => byName || matches(state, row.path)).map((row) => (
-          <TreeRow depth={depth + 1} action="tree-file-diff" data={{ path: row.path, from: range.from, to: range.to }} label={baseName(row.path)} sub={dirName(row.path)} status={row.status} title={row.path} className={`file status-${row.status}`} icon={<FileIcon path={row.path} />} />
+          <TreeRow depth={depth + 1} action="tree-file-diff" data={{ path: row.path, from: range.from, to: range.to }} label={baseName(row.path)} sub={dirName(row.path)} status={row.status} title={row.path} className={`file status-${row.status}`} icon={<FileIcon path={row.path} />} onClick={() => handlers.fileDiff(row.path, range)} />
         ))
       )}
     </>
@@ -167,13 +192,13 @@ function Sections({ state, list, shown, now, commits, useCommitterDate }: { stat
   return (
     <>
       <div class="tree-section-head">
-        <TreeRow depth={0} action="tree-toggle" data={{ key: 'files' }} open={filesOpen} label="CHANGES" sub={String(changed)} className="section">
+        <ToggleRow depth={0} rowKey="files" open={filesOpen} label="CHANGES" sub={String(changed)} className="section">
           <RangeLink range={{ from: 'HEAD', to: 'worktree' }} title="Show the uncommitted changes" />
-        </TreeRow>
+        </ToggleRow>
       </div>
       {!filesOpen ? null : <ChangedFiles state={state} />}
       <div class="tree-section-head">
-        <TreeRow depth={0} action="tree-toggle" data={{ key: 'commits' }} open={commitsOpen} label="COMMITS" className="section" />
+        <ToggleRow depth={0} rowKey="commits" open={commitsOpen} label="COMMITS" className="section" />
       </div>
       {!commitsOpen ? null : (
         <div class="tree-section" role="group" aria-label="Commits">
@@ -181,7 +206,7 @@ function Sections({ state, list, shown, now, commits, useCommitterDate }: { stat
           {above.map((link) => (
             <UpperRow link={link} />
           ))}
-          {!stacked ? null : <TreeRow depth={1} action="tree-toggle" data={{ key: 'branch' }} open={isOpen(state, 'branch')} label={stack?.branch ?? (stack === null ? 'This branch' : 'Detached HEAD')} sub={`this branch · ${own.length}${stack?.more === true ? '+' : ''} ${own.length === 1 ? 'commit' : 'commits'}${stack?.pr === undefined ? '' : ` · #${stack.pr.number} ${stack.pr.state}`}`} className="branch current" before={<BranchIcon />} />}
+          {!stacked ? null : <ToggleRow depth={1} rowKey="branch" open={isOpen(state, 'branch')} label={stack?.branch ?? (stack === null ? 'This branch' : 'Detached HEAD')} sub={`this branch · ${own.length}${stack?.more === true ? '+' : ''} ${own.length === 1 ? 'commit' : 'commits'}${stack?.pr === undefined ? '' : ` · #${stack.pr.number} ${stack.pr.state}`}`} className="branch current" before={<BranchIcon />} />}
           {stacked && !isOpen(state, 'branch') ? null : own.length === 0 ? (
             <p class="tree-note" style={`--depth: ${ownDepth}`}>
               No commits on this branch yet. They appear here when the session commits.
@@ -210,6 +235,7 @@ function Sections({ state, list, shown, now, commits, useCommitterDate }: { stat
 }
 
 function ChangedFiles({ state }: { state: TreeState }): VNode {
+  const handlers = ChangesTreeHandlersContext.use();
   const rows = (state.uncommitted?.rows ?? []).filter((row) => matches(state, row.path));
 
   if (state.uncommitted === null) {
@@ -227,6 +253,7 @@ function ChangedFiles({ state }: { state: TreeState }): VNode {
           depth={1}
           action="tree-file-change"
           data={{ path: row.path }}
+          onClick={() => handlers.fileChange(row.path)}
           label={baseName(row.path)}
           sub={dirName(row.path)}
           status={row.status}
@@ -234,7 +261,7 @@ function ChangedFiles({ state }: { state: TreeState }): VNode {
           className={`file status-${row.status}${row.viewed === true ? ' viewed' : ''}`}
           before={
             <label class="tree-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
-              <input type="checkbox" data-action="tree-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} />
+              <input type="checkbox" data-action="tree-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
             </label>
           }
         />
@@ -250,21 +277,36 @@ function LinkRows({ link, state, now, shown, commits, useCommitterDate }: { link
 
   return (
     <>
-      <TreeRow depth={1} action={link.actions.expand ? 'tree-toggle' : 'tree-noop'} data={{ key }} {...(link.actions.expand ? { open } : {})} label={link.name} sub={linkInfo(link)} title={link.tip ?? link.name} className="branch base" before={<BranchIcon />}>
-        {link.forkPoint === null ? null : <RangeLink range={{ from: link.forkPoint, to: 'worktree' }} title={`Show every change since ${link.name}`} disabled={!link.actions.diffSince} />}
-        {link.forkPoint === null ? null : <MenuButton point={link.forkPoint} state={state} label={link.name} />}
-        {link.pr === undefined ? null : (
-          <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" title={`Pull request #${link.pr.number}, ${link.pr.state}`}>
-            #{link.pr.number}
-          </a>
-        )}
-      </TreeRow>
+      {link.actions.expand ? (
+        <ToggleRow depth={1} rowKey={key} open={open} label={link.name} sub={linkInfo(link)} title={link.tip ?? link.name} className="branch base" before={<BranchIcon />}>
+          <LinkTools link={link} state={state} />
+        </ToggleRow>
+      ) : (
+        <TreeRow depth={1} action="tree-noop" data={{ key }} label={link.name} sub={linkInfo(link)} title={link.tip ?? link.name} className="branch base" before={<BranchIcon />}>
+          <LinkTools link={link} state={state} />
+        </TreeRow>
+      )}
       {open ? link.commitIds.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={2} state={state} now={now} shown={shown} useCommitterDate={useCommitterDate} />) : null}
       {open && link.more ? (
         <p class="tree-note" style="--depth: 2">
           Only the latest {link.commitIds.length} commits are listed.
         </p>
       ) : null}
+    </>
+  );
+}
+
+/** A base's tools after its name: the diff since it, its `…` menu, and its pull request. */
+function LinkTools({ link, state }: { link: StackLink; state: TreeState }): VNode {
+  return (
+    <>
+      {link.forkPoint === null ? null : <RangeLink range={{ from: link.forkPoint, to: 'worktree' }} title={`Show every change since ${link.name}`} disabled={!link.actions.diffSince} />}
+      {link.forkPoint === null ? null : <MenuButton point={link.forkPoint} state={state} label={link.name} />}
+      {link.pr === undefined ? null : (
+        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" title={`Pull request #${link.pr.number}, ${link.pr.state}`}>
+          #{link.pr.number}
+        </a>
+      )}
     </>
   );
 }

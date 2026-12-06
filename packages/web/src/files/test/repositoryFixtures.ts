@@ -102,6 +102,8 @@ export function repositoryFixtures() {
   let treeAnswers: Array<{ status: number; body: unknown }>;
   /** The changes route's reads wait on these, in turn. */
   let changesGates: Array<Promise<void> | undefined>;
+  /** The viewed command's answers wait on these, in turn. */
+  let viewedGates: Array<Promise<void> | undefined>;
   /** The search route's next answers, each waiting on its gate. */
   let searchAnswers: Array<{ body: unknown; gate?: Promise<void> }>;
   let pages: Array<{ close(): void }>;
@@ -139,6 +141,7 @@ export function repositoryFixtures() {
     treeGates = [];
     treeAnswers = [];
     changesGates = [];
+    viewedGates = [];
     searchAnswers = [];
     stackGates = [];
     pages = [];
@@ -208,6 +211,7 @@ export function repositoryFixtures() {
         const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
 
         posts.push(sent);
+        await viewedGates.shift();
         return json({ path: sent['path'], hash: sent['hash'], viewed: sent['viewed'] });
       }
 
@@ -274,6 +278,7 @@ export function repositoryFixtures() {
     get treeGates() { return treeGates; },
     get treeAnswers() { return treeAnswers; },
     get changesGates() { return changesGates; },
+    get viewedGates() { return viewedGates; },
     get searchAnswers() { return searchAnswers; },
     get root() { return root; }, set root(value: typeof root) { root = value; },
     get gets() { return gets; }, set gets(value: typeof gets) { gets = value; },

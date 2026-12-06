@@ -141,6 +141,31 @@ describe('the Changes tree', () => {
     expect(fixture.row('pool.ts').classList.contains('viewed')).toBe(false);
   });
 
+  it("sends the tree's tick of a file after its diff's tick of the same content has answered, as both set one tick on the server", async () => {
+    let release = () => {};
+
+    fixture.start();
+    await fixture.openTab();
+    fixture.viewedGates.push(new Promise<void>((done) => (release = done)));
+    // All changes shows the file on disk at the content the uncommitted list has: the diff's tick, then the tree's untick before it answers.
+    fixture.root.querySelector<HTMLElement>('.changes-goto')!.click();
+    await fixture.flush();
+    fixture.root.querySelector<HTMLInputElement>('.change-viewed input')!.click();
+    await fixture.flush();
+    fixture.row('pool.ts').querySelector<HTMLInputElement>('[data-action="tree-viewed"]')!.click();
+    await fixture.flush();
+    expect(fixture.posts.map((one) => one['viewed'])).toEqual([true]);
+
+    release();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.posts.map((one) => [one['path'], one['viewed']])).toEqual([
+      ['src/match/pool.ts', true],
+      ['src/match/pool.ts', false],
+    ]);
+    expect(fixture.row('pool.ts').classList.contains('viewed')).toBe(false);
+  });
+
   it("lists only an open commit's matching files when the commit is found by a path, and all of them when found by its subject", async () => {
     fixture.start();
     await fixture.openTab();
@@ -441,6 +466,19 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('[data-action="diff-quote"]')).toBeNull();
     // A selection from removed lines into added ones is no one revision's text, so it offers no Quote.
     fixture.viewer!.onSelect!('src/match/pool.ts', { start: 1, end: 2, side: 'deletions', endSide: 'additions' });
+    expect(fixture.root.querySelector('[data-action="diff-quote"]')).toBeNull();
+  });
+
+  it('offers no Quote for lines selected in a view the tab drew before it showed again', async () => {
+    fixture.start();
+    await fixture.openTab();
+    await fixture.flush();
+    fixture.viewer!.onSelect!('src/match/pool.ts', { start: 1, end: 2, side: 'additions' });
+    expect(fixture.root.querySelector('[data-action="diff-quote"]')).not.toBeNull();
+
+    await fixture.openFilesTab();
+    await fixture.openTab();
+    expect(fixture.root.querySelector('.diff-view:not(.files-view)')).not.toBeNull();
     expect(fixture.root.querySelector('[data-action="diff-quote"]')).toBeNull();
   });
 

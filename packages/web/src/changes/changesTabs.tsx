@@ -1,6 +1,11 @@
-// The Changes kind of tab (architecture.md § Web page, Tabs), whose pane the Changes controller draws (changes.tsx).
+// The Changes kind of tab (architecture.md § Web page, Tabs), whose pane the Changes tab's component draws (changesPane.tsx).
+import { h } from 'preact';
+import type { ComponentChild, VNode } from 'preact';
 import { changesTab, changesUnviewed } from './changes.js';
-import type { ChangesController, ChangesView } from './changes.js';
+import type { ChangesView } from './changes.js';
+import { ChangesPane } from './changesPane.js';
+import type { ChangesSlice } from './changesSlice.js';
+import type { PanePorts } from '../files/repositoryPane.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
 import { MenuRow } from '../tabs/strip.js';
 import { routeWith } from '../shell/route.js';
@@ -29,19 +34,19 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
   };
 }
 
-/** The Changes controller's part the Changes kind uses. */
-type ChangesPart = Pick<ChangesController, 'view' | 'draw' | 'openChanges' | 'focusPath'>;
-
-/** The Changes kind: its file in the address (`f`); `follow` runs before it opens or answers whether it shows, so both are of the work item the page shows. */
-export function changesKind(changes: ChangesPart, follow: () => void, openAsFallback: () => void): TabKind {
+/**
+ * The Changes kind: its file in the address (`f`); `follow` runs before it opens or answers whether it shows, so both are of the work item the
+ * page shows. Its pane is drawn by the page (`drawPane`), anew for each conversation.
+ */
+export function changesKind(changes: ChangesSlice, follow: () => void, openAsFallback: () => void, drawPane: (pane: HTMLElement, tree: ComponentChild) => void, ports: PanePorts): TabKind {
   return {
-    ...changesStrip(() => changes.view, () => changes.openChanges(null)),
+    ...changesStrip(() => changes.tabView(), () => changes.openChanges(null)),
     id: 'diff',
     shows: () => {
       follow();
-      return changes.view.tab;
+      return changes.get().open;
     },
-    pane: { draw: (host) => changes.draw(host), classes: () => ['diff-pane'] },
+    pane: { draw: (pane) => drawPane(pane, h(ChangesPane, { key: changes.repository.get().for ?? '', pane, changes, ports })), classes: () => ['diff-pane'] },
     // The column's fallback, read the first time it shows.
     openAsFallback,
     open: (route) => {
@@ -50,6 +55,6 @@ export function changesKind(changes: ChangesPart, follow: () => void, openAsFall
       changes.openChanges(route.with?.['f'] ?? null);
       return true;
     },
-    route: () => ({ t: 'changes', with: routeWith({ f: changes.focusPath }) }),
+    route: () => ({ t: 'changes', with: routeWith({ f: changes.get().focusPath }) }),
   };
 }

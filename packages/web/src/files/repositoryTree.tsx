@@ -1,7 +1,34 @@
+// The tree both repository tabs draw (architecture.md § Web page, Changes and Files): its head, its search box and its options, and in the Files
+// tab the worktree's files as an explorer and the text search's results; the Changes tab gives its own sections (changesTree.tsx).
 import type { ComponentChildren, VNode } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { FileIcon } from './fileIcons.js';
+import { handlersContext } from '../shell/handlersContext.js';
+import { markScroll, menuPlace } from '../shell/menuPlace.js';
 import { baseName, dirName, matches, isOpen, folderEntries, ignoredSet, isIgnored } from './repositoryModel.js';
-import type { TreeMode, TreeState, IgnoredSet } from './repositoryModel.js';
+import type { TreeMode, TreeOption, TreeState, IgnoredSet } from './repositoryModel.js';
+
+/** What every tab's tree does: open or close a row, pin the tree, and search. */
+export interface TreeHandlers {
+  /** Opens or closes a row by its key; a commit's row names its commit. */
+  toggle(key: string, sha?: string): void;
+  pin(): void;
+  /** Opens or closes the search box's options menu, and turns one of its options on or off. */
+  options(): void;
+  option(name: TreeOption): void;
+  /** The search box's text changed. */
+  search(query: string): void;
+}
+
+export const TreeHandlersContext = handlersContext<TreeHandlers>('The tree');
+
+/** What the Files tab's tree does beyond every tab's: read the tree again, and show a file on disk, at a line from a search result. */
+export interface ExplorerHandlers {
+  refresh(): void;
+  disk(path: string, line: number | null): void;
+}
+
+export const ExplorerHandlersContext = handlersContext<ExplorerHandlers>("The Files tab's tree");
 
 
 /** The tree's sections drawn from what has been read; `list` is the list the diffs show. */
@@ -9,6 +36,7 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, changes }
   const stack = state.stack;
   const pinLabel = pinned ? 'Unpin the tree' : mode === 'files' ? 'Pin the tree beside the file' : 'Pin the tree beside the diffs';
   const root = stack?.root ?? '';
+  const handlers = TreeHandlersContext.use();
 
   return (
     <div class="changes-tree-inner">
@@ -27,12 +55,10 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, changes }
         </div>
         {/* The Files tab's bar holds the file shown alone, so its Refresh, which reads the tree again, is here; the Changes tab's is in its bar. */}
         {mode === 'files' ? (
-          <button class="tree-pin" type="button" data-action="changes-refresh" title="Refresh" aria-label="Refresh" disabled={loading}>
-            <span class={`codicon codicon-refresh${loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
-          </button>
+          <RefreshButton loading={loading} />
         ) : null}
         {canPin ? (
-          <button class="tree-pin" type="button" data-action="tree-pin" aria-pressed={pinned} aria-label={pinLabel} title={`${pinLabel} (Ctrl+B)`}>
+          <button class="tree-pin" type="button" data-action="tree-pin" aria-pressed={pinned} aria-label={pinLabel} title={`${pinLabel} (Ctrl+B)`} onClick={handlers.pin}>
             <span class={`codicon codicon-${pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>
           </button>
         ) : null}
@@ -43,10 +69,20 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, changes }
     </div>
   );
 }
+function RefreshButton({ loading }: { loading: boolean }): VNode {
+  const handlers = ExplorerHandlersContext.use();
+
+  return (
+    <button class="tree-pin" type="button" data-action="changes-refresh" title="Refresh" aria-label="Refresh" disabled={loading} onClick={handlers.refresh}>
+      <span class={`codicon codicon-refresh${loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
+    </button>
+  );
+}
+
 const STATUS_TITLES: Record<string, string> = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', U: 'Untracked', C: 'Conflict' };
 
 /** A tree row: a button for the row's own action, and any links and controls after it as targets of their own. */
-export function TreeRow({ depth, action, data, open, label, sub, title, status, selected, children, before, icon, className = '' }: { depth: number; action: string; data?: Record<string, string>; open?: boolean; label: ComponentChildren; sub?: string | undefined; title?: string | undefined; status?: string | undefined; selected?: boolean; children?: ComponentChildren; before?: ComponentChildren; icon?: ComponentChildren; className?: string }): VNode {
+export function TreeRow({ depth, action, data, open, label, sub, title, status, selected, children, before, icon, className = '', onClick }: { depth: number; action: string; data?: Record<string, string>; open?: boolean; label: ComponentChildren; sub?: string | undefined; title?: string | undefined; status?: string | undefined; selected?: boolean; children?: ComponentChildren; before?: ComponentChildren; icon?: ComponentChildren; className?: string; onClick?: () => void }): VNode {
   const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([name, value]) => [`data-${name}`, value]));
 
   return (
@@ -59,7 +95,7 @@ export function TreeRow({ depth, action, data, open, label, sub, title, status, 
         </span>
       ) : null}
       {open === undefined ? before : null}
-      <button class="tree-row" type="button" data-action={action} {...attrs} aria-expanded={open} title={title}>
+      <button class="tree-row" type="button" data-action={action} {...attrs} aria-expanded={open} title={title} onClick={onClick}>
         {open === undefined ? null : <span class={`tree-twisty codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>}
         {/* A row that opens has its chevron first, then its icon, as VS Code's do. */}
         {open === undefined ? null : before}
@@ -74,6 +110,14 @@ export function TreeRow({ depth, action, data, open, label, sub, title, status, 
       {children}
     </div>
   );
+}
+
+/** A row that opens and closes, by its key. */
+export function ToggleRow(props: Omit<Parameters<typeof TreeRow>[0], 'action' | 'onClick' | 'open'> & { rowKey: string; open: boolean; sha?: string }): VNode {
+  const handlers = TreeHandlersContext.use();
+  const { rowKey, sha, data, ...row } = props;
+
+  return <TreeRow {...row} action="tree-toggle" data={{ key: rowKey, ...(sha === undefined ? {} : { sha }), ...data }} onClick={() => handlers.toggle(rowKey, sha)} />;
 }
 
 /** The search box's options, as its menu lists them: the option, its label and the glyph VS Code's search box shows for it. */
@@ -95,13 +139,41 @@ function SearchBox({ state, mode }: { state: TreeState; mode: TreeMode }): VNode
   const on = options.filter(({ name }) => state[name]).length;
   const named = mode === 'files' ? 'Search files' : 'Search changed files and commits';
   const label = on === 0 ? 'Search options' : `Search options, ${on} on`;
+  const handlers = TreeHandlersContext.use();
+  const menu = useRef<HTMLUListElement>(null);
+
+  // The tree clips its menu, so the menu fits in the tree as far as the viewport shows it, after each draw while it is open, and again on a
+  // resize or a scroll, which moves its button; the page's own placing of menus leaves it alone (`placeMenus`).
+  useLayoutEffect(() => {
+    if (menu.current !== null) {
+      placeTreeMenu(menu.current);
+    }
+  });
+  useLayoutEffect(() => {
+    if (!state.options) {
+      return;
+    }
+
+    const place = (event: Event): void => {
+      if (menu.current !== null && event.target !== menu.current) {
+        placeTreeMenu(menu.current);
+      }
+    };
+
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, { capture: true });
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, { capture: true });
+    };
+  }, [state.options]);
 
   return (
     <div class="tree-search">
       <span class="codicon codicon-search" aria-hidden="true"></span>
-      <input type="search" data-tree-search="1" value={state.query} placeholder={named} aria-label={named} />
+      <input type="search" data-tree-search="1" value={state.query} placeholder={named} aria-label={named} onInput={(event) => handlers.search(event.currentTarget.value)} />
       <div class="menu-anchor tree-options">
-        <button class={`tree-options-button${on > 0 ? ' active' : ''}`} type="button" data-action="tree-options" aria-haspopup="menu" aria-expanded={state.options} title={label} aria-label={label}>
+        <button class={`tree-options-button${on > 0 ? ' active' : ''}`} type="button" data-action="tree-options" aria-haspopup="menu" aria-expanded={state.options} title={label} aria-label={label} onClick={handlers.options}>
           <span class="codicon codicon-filter" aria-hidden="true"></span>
           {on > 0 ? (
             <span class="tree-options-count" aria-hidden="true">
@@ -110,10 +182,10 @@ function SearchBox({ state, mode }: { state: TreeState; mode: TreeMode }): VNode
           ) : null}
         </button>
         {state.options ? (
-          <ul class="glass menu tree-options-menu" role="menu" aria-label="Search options">
+          <ul class="glass menu tree-options-menu placed-in-box" role="menu" aria-label="Search options" ref={menu}>
             {options.map(({ name, label: text, glyph }) => (
               <li role="none">
-                <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={state[name]} data-action="tree-option" data-option={name}>
+                <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={state[name]} data-action="tree-option" data-option={name} onClick={() => handlers.option(name)}>
                   <span class="menu-gutter" aria-hidden="true">
                     {state[name] ? <span class="codicon codicon-check"></span> : null}
                   </span>
@@ -133,8 +205,33 @@ function SearchBox({ state, mode }: { state: TreeState; mode: TreeMode }): VNode
   );
 }
 
+/** Fits the search options menu in its tree as far as the viewport shows it (`menuPlace`), since the tree clips it. */
+function placeTreeMenu(treeMenu: HTMLElement): void {
+  const box = treeMenu.closest('.changes-tree')?.getBoundingClientRect();
+  const top = Math.max(box?.top ?? 0, 0);
+  const bottom = Math.min(box?.bottom ?? 0, document.documentElement.clientHeight);
+
+  if (box === undefined || bottom <= top || treeMenu.parentElement === null) {
+    return;
+  }
+
+  treeMenu.classList.remove('flip-y');
+  treeMenu.style.maxHeight = '';
+
+  const inBox = (rect: DOMRect) => ({ left: rect.left - box.left, right: rect.right - box.left, top: rect.top - top, bottom: rect.bottom - top, width: rect.width, height: rect.height });
+  const place = menuPlace(inBox(treeMenu.parentElement.getBoundingClientRect()), inBox(treeMenu.getBoundingClientRect()), { width: box.width, height: bottom - top });
+
+  // Above its button where the room below is short and the room above is longer, scrolling where neither holds it, and no wider than the room
+  // from its button's right edge back to the tree's left.
+  treeMenu.classList.toggle('flip-y', place.flipY);
+  treeMenu.style.maxHeight = `${place.maxHeight}px`;
+  treeMenu.style.maxWidth = `${Math.max(0, Math.floor(treeMenu.parentElement.getBoundingClientRect().right - box.left - 8))}px`;
+  markScroll(treeMenu);
+}
+
 function SearchResults({ state }: { state: TreeState }): VNode {
   const search = state.search;
+  const handlers = ExplorerHandlersContext.use();
 
   if (state.searchError !== null) {
     return <p class="tree-note error">{state.searchError}</p>;
@@ -152,9 +249,9 @@ function SearchResults({ state }: { state: TreeState }): VNode {
     <div class="tree-section" role="group" aria-label="Search results">
       {search.files.map((file) => (
         <>
-          <TreeRow depth={0} action="tree-disk" data={{ path: file.path }} label={baseName(file.path)} sub={dirName(file.path)} title={file.path} className="file" icon={<FileIcon path={file.path} />} />
+          <TreeRow depth={0} action="tree-disk" data={{ path: file.path }} label={baseName(file.path)} sub={dirName(file.path)} title={file.path} className="file" icon={<FileIcon path={file.path} />} onClick={() => handlers.disk(file.path, null)} />
           {file.matches.map((match) => (
-            <TreeRow depth={1} action="tree-disk" data={{ path: file.path, line: String(match.line) }} label={match.text.trim()} sub={String(match.line)} title={`${file.path}:${match.line}`} className="match" />
+            <TreeRow depth={1} action="tree-disk" data={{ path: file.path, line: String(match.line) }} label={match.text.trim()} sub={String(match.line)} title={`${file.path}:${match.line}`} className="match" onClick={() => handlers.disk(file.path, match.line > 0 ? match.line : null)} />
           ))}
         </>
       ))}
@@ -170,7 +267,7 @@ function Explorer({ state }: { state: TreeState }): VNode {
   return (
     <>
       <div class="tree-section-head">
-        <TreeRow depth={0} action="tree-toggle" data={{ key: 'files' }} open={open} label="FILES" className="section" />
+        <ToggleRow depth={0} rowKey="files" open={open} label="FILES" className="section" />
       </div>
       {open ? <AllFiles state={state} dir="" depth={1} /> : null}
     </>
@@ -179,6 +276,7 @@ function Explorer({ state }: { state: TreeState }): VNode {
 
 function AllFiles({ state, dir, depth, all, ignored }: { state: TreeState; dir: string; depth: number; all?: readonly string[]; ignored?: IgnoredSet }): VNode {
   const tree = state.tree;
+  const handlers = ExplorerHandlersContext.use();
 
   if (tree === null) {
     return <p class="tree-note">Reading the files…</p>;
@@ -194,7 +292,7 @@ function AllFiles({ state, dir, depth, all, ignored }: { state: TreeState; dir: 
     return (
       <div class="tree-section" role="group" aria-label="Files">
         {found.map((path) => (
-          <TreeRow depth={1} action="tree-disk" data={{ path }} label={baseName(path)} sub={dirName(path)} status={status.get(path)} title={path} className={`file status-${status.get(path) ?? ''}`} icon={<FileIcon path={path} />} />
+          <TreeRow depth={1} action="tree-disk" data={{ path }} label={baseName(path)} sub={dirName(path)} status={status.get(path)} title={path} className={`file status-${status.get(path) ?? ''}`} icon={<FileIcon path={path} />} onClick={() => handlers.disk(path, null)} />
         ))}
         {found.length === 0 ? <p class="tree-note">No file names match.</p> : null}
       </div>
@@ -214,7 +312,7 @@ function AllFiles({ state, dir, depth, all, ignored }: { state: TreeState; dir: 
         <p class="tree-note" style={`--depth: ${depth}`}>
           Reading the folder…
         </p>
-      ) : read !== undefined && !Array.isArray(read) ? (
+      ) : read !== undefined && 'error' in read ? (
         <p class="tree-note error" style={`--depth: ${depth}`}>
           {read.error}
         </p>
@@ -224,13 +322,13 @@ function AllFiles({ state, dir, depth, all, ignored }: { state: TreeState; dir: 
 
         return (
           <>
-            <TreeRow depth={depth} action="tree-toggle" data={{ key: `dir:${one}` }} open={open} label={baseName(one)} title={one} className={`folder${muted(one)}`} />
+            <ToggleRow depth={depth} rowKey={`dir:${one}`} open={open} label={baseName(one)} title={one} className={`folder${muted(one)}`} />
             {open ? <AllFiles state={state} dir={one} depth={depth + 1} all={paths} ignored={known} /> : null}
           </>
         );
       })}
       {files.map((path) => (
-        <TreeRow depth={depth} action="tree-disk" data={{ path }} label={baseName(path)} status={status.get(path)} title={path} className={`file status-${status.get(path) ?? ''}${muted(path)}`} icon={<FileIcon path={path} />} />
+        <TreeRow depth={depth} action="tree-disk" data={{ path }} label={baseName(path)} status={status.get(path)} title={path} className={`file status-${status.get(path) ?? ''}${muted(path)}`} icon={<FileIcon path={path} />} onClick={() => handlers.disk(path, null)} />
       ))}
       {dir === '' && tree.more ? <p class="tree-note">Only the first {tree.paths.length} files are listed.</p> : null}
       {Array.isArray(read) && read.length === 0 ? (

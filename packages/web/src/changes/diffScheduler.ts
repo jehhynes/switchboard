@@ -2,7 +2,8 @@
 // window changesWindow.ts sets, each read against the list's range and dropped when the range, the list's row or the conversation changes.
 import { DIFF_BUDGET, evictions, MAX_IN_FLIGHT, rowKey, wantedIndexes } from './changesWindow.js';
 import { read as readRoute } from '../connection/call.js';
-import type { RepositoryViewDeps } from '../files/repositoryView.js';
+import type { RequestDeps } from '../connection/request.js';
+import type { RepositorySlice } from '../files/repository.js';
 import { DIFF } from '@switchboard/protocol/changeRoutes';
 import type { ChangeRow, ChangesList, DiffData } from '@switchboard/protocol';
 import { errorOf, onlyRange } from '../files/repositoryModel.js';
@@ -51,7 +52,11 @@ interface CachedDiff {
   hydrated: boolean;
 }
 
-export interface DiffSchedulerDeps extends Pick<RepositoryViewDeps, 'requests' | 'key' | 'model'> {
+export interface DiffSchedulerDeps {
+  requests: RequestDeps;
+  key(): string | null;
+  /** The repository whose list's diffs are read. */
+  repository: RepositorySlice;
   /** The viewer the diffs show in, null before it mounts. */
   mount(): ChangesMount | null;
   /** The rows the Changes tab shows, in the list's order. */
@@ -113,7 +118,7 @@ export class DiffScheduler {
 
   /** What a cached diff was read against: the list's range, and whether whitespace was ignored. */
   #ref(): string | null {
-    const ref = listRef(this.deps.model.list);
+    const ref = listRef(this.deps.repository.get().list);
 
     return ref === null ? null : `${ref}${this.deps.ignoreSpace() ? ' ws' : ''}`;
   }
@@ -170,8 +175,8 @@ export class DiffScheduler {
   /** Reads one file's diff, the patch alone, sending the ETag of what is cached for it so an unchanged one answers 304. */
   async #read(row: ChangeRow, key: string): Promise<void> {
     const pageKey = this.deps.key();
-    const model = this.deps.model;
-    const generation = model.rangeGen;
+    const model = this.deps.repository;
+    const generation = model.get().rangeGen;
 
     if (pageKey === null) {
       return;
@@ -184,7 +189,7 @@ export class DiffScheduler {
     let next: CachedDiff | null = null;
     let failed = false;
 
-    const answered = await readRoute(this.deps.requests, DIFF, pageKey, { path: row.path, sides: '0', ...onlyRange(model.range), ...this.#ws() }, cached?.etag ?? null);
+    const answered = await readRoute(this.deps.requests, DIFF, pageKey, { path: row.path, sides: '0', ...onlyRange(model.get().range), ...this.#ws() }, cached?.etag ?? null);
 
     if ('unchanged' in answered) {
       // Only a cached diff's ETag is sent, so an unchanged answer keeps it.
@@ -203,13 +208,13 @@ export class DiffScheduler {
       failed = true;
     }
 
-    if (generation !== model.rangeGen || this.#inFlight.get(row.path) !== key) {
+    if (generation !== model.get().rangeGen || this.#inFlight.get(row.path) !== key) {
       return;
     }
 
     this.#inFlight.delete(row.path);
 
-    const now = model.list?.rows.find((one) => one.path === row.path);
+    const now = model.get().list?.rows.find((one) => one.path === row.path);
 
     // The list was read again meanwhile and the row changed: this answer is for content no longer shown.
     if (now === undefined || rowKey(this.#ref(), now) !== key) {
@@ -237,14 +242,14 @@ export class DiffScheduler {
   /** Reads a file's diff with both sides, for a region of its patch-only diff expanded; null when it cannot be read. */
   async loadSides(path: string): Promise<DiffData | null> {
     const key = this.deps.key();
-    const model = this.deps.model;
-    const generation = model.rangeGen;
+    const model = this.deps.repository;
+    const generation = model.get().rangeGen;
 
     if (key === null) {
       return null;
     }
 
-    const answered = await readRoute(this.deps.requests, DIFF, key, { path, ...onlyRange(model.range), ...this.#ws() });
+    const answered = await readRoute(this.deps.requests, DIFF, key, { path, ...onlyRange(model.get().range), ...this.#ws() });
 
     if (!('value' in answered)) {
       if ('failed' in answered) {
@@ -259,13 +264,13 @@ export class DiffScheduler {
     const shown = cached !== undefined && 'data' in (cached.content ?? {}) ? (cached.content as { data: DiffData }).data.patch : null;
 
     // The file changed since its patch was read: its sides would not match, so its diff is read again instead.
-    if (generation === model.rangeGen && cached !== undefined && data.patch !== shown) {
+    if (generation === model.get().rangeGen && cached !== undefined && data.patch !== shown) {
       cached.key = '';
       this.pump();
       return null;
     }
 
-    if (generation === model.rangeGen && cached !== undefined) {
+    if (generation === model.get().rangeGen && cached !== undefined) {
       cached.chars += (data.old?.length ?? 0) + (data.new?.length ?? 0);
       cached.hydrated = true;
     }

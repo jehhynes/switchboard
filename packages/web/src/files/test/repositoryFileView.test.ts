@@ -133,12 +133,12 @@ describe('the Changes file view', () => {
     vi.restoreAllMocks();
   });
 
-  const start = (filePollMs = 1_000_000) => {
+  const start = (filePollMs = 1_000_000, list: ChangesList = LIST) => {
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
       gets.push(url);
 
       if (url.startsWith('/v1/conversation/changes')) {
-        return { status: 200, ok: true, headers: new Headers(), json: async () => structuredClone(LIST) } as unknown as Response;
+        return { status: 200, ok: true, headers: new Headers(), json: async () => structuredClone(list) } as unknown as Response;
       }
 
       if (url.startsWith('/v1/conversation/file?')) {
@@ -246,15 +246,9 @@ describe('the Changes file view', () => {
   });
 
   it('shows a picture from file-raw at its version', async () => {
-    start();
+    start(undefined, { ...LIST, rows: [...LIST.rows, { path: 'logo.png', status: 'U', stages: ['untracked'], additions: null, deletions: null, binary: true, hash: 'h-l', viewed: false }] });
     await openTab();
-    LIST.rows.push({ path: 'logo.png', status: 'U', stages: ['untracked'], additions: null, deletions: null, binary: true, hash: 'h-l', viewed: false });
-
-    try {
-      await openLine('logo.png', 'new', 1);
-    } finally {
-      LIST.rows.pop();
-    }
+    await openLine('logo.png', 'new', 1);
 
     expect(overlay()!.querySelector('img.media')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1');
   });

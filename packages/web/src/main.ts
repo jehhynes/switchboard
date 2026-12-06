@@ -63,7 +63,9 @@ import { conversationKind as newConversationKind } from './conversation/conversa
 import { tabChoice } from './tabs/tabChoice.js';
 import { cardLinks } from './conversation/cardLinks.js';
 import { repositoryFeature } from './files/repositoryFeature.js';
-import { placeTreeMenus } from './files/repositoryView.js';
+import { repository as repositorySlice } from './files/repository.js';
+import { changesSlice } from './changes/changesSlice.js';
+import { filesSlice } from './files/files.js';
 import { historyFeature } from './history/historyFeature.js';
 import { linksFeature } from './tabs/linksFeature.js';
 import { documents as documentsFeature } from './documents/documents.js';
@@ -411,6 +413,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const features = pageFeatures();
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = features.add(repositoryFeature({
+    slices: { repository: (deps) => repositorySlice(store, deps), changes: (deps) => changesSlice(store, deps), files: (deps) => filesSlice(store, deps) },
     requests: timers,
     page: () => state,
     draw: () => draw(),
@@ -420,7 +423,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draw();
     },
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
-    takePane: (pane) => takePane(pane),
+    drawPane: (pane, tree) => drawPane(pane, tree),
     markViewed: (tick) => callRoute(MARK_VIEWED, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), ...tick }),
     local: () => localPage(),
     drawDiagrams: (element) => drawDiagrams(element),
@@ -997,7 +1000,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   // A pane holds Preact's tree, or what the page draws into it itself: an open artifact or a console, whose frame, media and terminal must not be
   // redrawn. Each hand-over empties it first.
-  const preactPanes = new WeakSet<HTMLElement>();
+  const preactPanes = new Set<HTMLElement>();
   /** The inputs of the timeline last drawn in a pane (`timelineInputs`), until another tree is drawn in it. */
   const timelineDrawn = new WeakMap<HTMLElement, unknown[]>();
   const drawPane = (pane: HTMLElement, tree: ComponentChild): void => {
@@ -1261,7 +1264,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     listView.placeRowMenus();
     placeCardMenus();
     placeMenus(root, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
-    placeTreeMenus(root);
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
   const fitStripTabs = (): boolean => tabFit.measure((wide() && listView.poolView.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
@@ -1983,15 +1985,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     }
   }, { capture: true, signal: listening.signal });
-  root.addEventListener('input', (event) => {
-    repository.input(event.target);
-  }, { signal: listening.signal });
   // The dropdown closes on a press outside the header and on Escape, which gives the focus back to its button.
   document.addEventListener('pointerdown', (event) => {
-    if (repository.pointerDown(event.target)) {
-      draw();
-    }
-
     if (view.tabMenu && !(event.target instanceof Element && event.target.closest('.tab-more') !== null)) {
       view.tabMenu = false;
       draw();
@@ -2012,7 +2007,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // menus close when its window loses the focus, as a desktop app's menus do. Dialogs stay.
   window.addEventListener('blur', () => {
     const open = view.picker || view.actions || view.rowMenu !== null || view.tabMenu;
-    const closed = [repository.pointerDown(null), asked.closeMenus(null)].includes(true);
+    const closed = asked.closeMenus(null);
 
     if (open) {
       view.picker = false;
@@ -2377,6 +2372,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       strips?.disconnect();
       layers.close();
       asked.close();
+      // The panes' components end with the page, and with them their listeners and observers.
+      [...preactPanes].forEach(takePane);
 
       composer.close();
       listening.abort();

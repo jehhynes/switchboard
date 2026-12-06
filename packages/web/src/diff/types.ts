@@ -6,10 +6,10 @@ export type { DiffData, FileData } from '@switchboard/protocol';
 
 /** Lines selected in a view: from `start` to `end`, on the new side (`additions`) or the old one (`deletions`) of a diff. */
 export interface LineRange {
-  start: number;
-  end: number;
-  side?: 'additions' | 'deletions';
-  endSide?: 'additions' | 'deletions';
+  readonly start: number;
+  readonly end: number;
+  readonly side?: 'additions' | 'deletions';
+  readonly endSide?: 'additions' | 'deletions';
 }
 
 export interface FileMountOptions {

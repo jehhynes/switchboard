@@ -190,17 +190,17 @@ export interface HeadInput {
   /** When the file changed, epoch milliseconds, and the time to count from. */
   changed?: number | null;
   now?: number;
-  /** The tools, each an action the caller handles, or left out where it does not apply. */
-  quote?: { action: string; view?: string } | null;
-  source?: { on: boolean; action: string; view?: string } | null;
-  wrap?: { on: boolean; action: string; className?: string } | null;
+  /** The tools, each an action the caller handles, by its handler where it gives one, or left out where it does not apply. */
+  quote?: { action: string; view?: string; onClick?: () => void } | null;
+  source?: { on: boolean; action: string; view?: string; onClick?: () => void } | null;
+  wrap?: { on: boolean; action: string; className?: string; onClick?: () => void } | null;
   /** Tools of the caller's own, as the Changes tab's Diff, before Source. */
   extra?: ComponentChildren;
   copy?: boolean;
   open?: OpenTarget | null;
 }
 
-function HeadButton({ action, icon, label, pressed, data = {}, onClick }: { action: string; icon: string; label: string; pressed?: boolean; data?: Record<string, string>; onClick?: (event: MouseEvent) => void }): VNode {
+function HeadButton({ action, icon, label, pressed, data = {}, onClick }: { action: string; icon: string; label: string; pressed?: boolean; data?: Record<string, string>; onClick?: ((event: MouseEvent) => void) | undefined }): VNode {
   return (
     <button class="icon" type="button" data-action={action} {...data} title={label} aria-label={label} aria-pressed={pressed} onClick={onClick}>
       <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
@@ -240,10 +240,10 @@ export function FileHead(input: HeadInput): VNode {
         </time>
       )}
       <span class="file-tools">
-        {input.quote == null ? null : <HeadButton action={input.quote.action} icon="quote" label="Quote the selected lines in the message" data={view(input.quote)} />}
+        {input.quote == null ? null : <HeadButton action={input.quote.action} icon="quote" label="Quote the selected lines in the message" data={view(input.quote)} onClick={input.quote.onClick} />}
         {input.extra}
-        {input.source == null ? null : <HeadButton action={input.source.action} icon="code" label={input.source.on ? 'Show the preview' : 'Show the source'} pressed={input.source.on} data={view(input.source)} />}
-        {input.wrap == null ? null : <WrapButton wrapped={input.wrap.on} action={input.wrap.action} className={input.wrap.className ?? 'icon'} />}
+        {input.source == null ? null : <HeadButton action={input.source.action} icon="code" label={input.source.on ? 'Show the preview' : 'Show the source'} pressed={input.source.on} data={view(input.source)} onClick={input.source.onClick} />}
+        {input.wrap == null ? null : <WrapButton wrapped={input.wrap.on} action={input.wrap.action} className={input.wrap.className ?? 'icon'} onClick={input.wrap.onClick} />}
         {input.copy === false ? null : <HeadButton action="viewer-copy-path" icon="copy" label="Copy path" data={{ 'data-path': full }} onClick={() => copyPath(full)} />}
         {input.open == null ? null : input.open !== 'window' ? (
           <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" title="Open in new window" aria-label="Open in new window">
@@ -485,11 +485,11 @@ export class FileViews {
 }
 
 /** Wrap, pressed while long lines wrap, at the end of a file view's header. */
-export function WrapButton({ wrapped, action, className = 'diff-wrap', disabled }: { wrapped: boolean; action: string; className?: string; disabled?: boolean }): VNode {
+export function WrapButton({ wrapped, action, className = 'diff-wrap', disabled, onClick }: { wrapped: boolean; action: string; className?: string; disabled?: boolean; onClick?: (() => void) | undefined }): VNode {
   const label = wrapped ? 'Do not wrap long lines' : 'Wrap long lines';
 
   return (
-    <button class={className} type="button" data-action={action} title={label} aria-label={label} aria-pressed={wrapped} disabled={disabled}>
+    <button class={className} type="button" data-action={action} title={label} aria-label={label} aria-pressed={wrapped} disabled={disabled} onClick={onClick}>
       <span class="codicon codicon-word-wrap" aria-hidden="true"></span>
     </button>
   );

@@ -115,6 +115,18 @@ describe('placing the open menus', () => {
     expect(menuPlace(box(500, 10, 30, 20), under(box(500, 10, 30, 20), 200, 100), VIEW, 480)).toMatchObject({ flipX: false, maxWidth: 292 });
   });
 
+  it('leaves a menu that places itself in the box clipping it to its owner', () => {
+    const root = document.createElement('div');
+
+    root.innerHTML = '<div><ul class="menu"></ul></div><div><ul class="menu placed-in-box" style="max-height: 40px"></ul></div>';
+    placeMenus(root as unknown as Parameters<typeof placeMenus>[0], VIEW);
+
+    const [page, own] = [...root.querySelectorAll<HTMLElement>('ul')];
+
+    expect(page!.style.maxHeight).not.toBe('');
+    expect(own!.style.maxHeight).toBe('40px');
+  });
+
   it('leaves the menus alone before the viewport has a size', () => {
     const menu = new FakeMenu({ getBoundingClientRect: () => box(760, 10, 30, 20) }, { width: 200, height: 100 });
 

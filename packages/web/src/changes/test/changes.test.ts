@@ -559,6 +559,44 @@ describe('the Changes list', () => {
     expect((box() as HTMLInputElement).checked).toBe(true);
   });
 
+  it("keeps another work item's ticks apart from those still on their way, and leaves its list alone when one of them is refused", async () => {
+    let release = () => {};
+    const { source } = start();
+
+    await openList();
+    ticksGate = new Promise<void>((done) => (release = done));
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[2]!.click();
+    await flush();
+
+    // Another work item, whose list has the same files at the same content, while both ticks are on their way.
+    source.emit('hello', { key: 'pk', groups: [], scope: scope(4, 2), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await openList();
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+
+    const reads = listGets().length;
+
+    release();
+    for (let index = 0; index < 6; index++) {
+      await flush();
+    }
+
+    expect(gets.filter((one) => one.startsWith('VIEWED'))).toEqual(expect.arrayContaining(['VIEWED docs/a.md h-a true 3', 'VIEWED logo.png h-logo true 3', 'VIEWED docs/a.md h-a true 4']));
+    expect(listGets()).toHaveLength(reads);
+    expect([...root.querySelectorAll<HTMLInputElement>('.change-viewed input')].map((box) => box.checked)).toEqual([true, true, false]);
+    expect(root.querySelector('.changes-menu')!.textContent).not.toContain('changed since it was shown');
+  });
+
+  it("ends the Changes tab's view and its diff viewer when the page closes", async () => {
+    const { page } = start();
+
+    await openRow(0);
+    expect(changesMounts[0]!.disposed).toBe(false);
+    page.close();
+    expect(changesMounts[0]!.disposed).toBe(true);
+    expect(root.querySelector('.diff-view')).toBeNull();
+  });
+
   it('drops the Changes tab when the page moves to another conversation', async () => {
     const { source } = start();
 

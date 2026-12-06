@@ -532,45 +532,45 @@ export type ChangeStage = 'committed' | 'staged' | 'working' | 'untracked';
 
 /** A row of the `changes` answer (architecture.md § Web page, Changes). */
 export interface ChangeRow {
-  path: string;
-  from?: string;
-  status: ChangeStatus;
-  stages: ChangeStage[];
-  additions: number | null;
-  deletions: number | null;
-  binary: boolean;
+  readonly path: string;
+  readonly from?: string;
+  readonly status: ChangeStatus;
+  readonly stages: readonly ChangeStage[];
+  readonly additions: number | null;
+  readonly deletions: number | null;
+  readonly binary: boolean;
   /** The content hash a viewed tick is kept at, and whether the file is ticked viewed at it. */
-  hash: string;
-  viewed?: boolean;
+  readonly hash: string;
+  readonly viewed?: boolean;
 }
 
 /** A commit since the merge base, for the Changes tab's range menu: its first parent, subject, and author and committer dates in seconds. */
 export interface CommitInfo {
-  sha: string;
-  parent: string | null;
-  subject: string;
+  readonly sha: string;
+  readonly parent: string | null;
+  readonly subject: string;
   /** git's author date (`%at`), which a rebase, amend or cherry-pick keeps; the page shows it unless set to show the committer date. */
-  authored: number;
+  readonly authored: number;
   /** git's committer date (`%ct`), which those rewrite. */
-  committed: number;
+  readonly committed: number;
 }
 
 /** The `changes` answer. */
 export interface ChangesList {
-  scopeGen: number;
+  readonly scopeGen: number;
   /** The merge base, or null when there is none and `base` means HEAD. */
-  base: string | null;
-  head: string;
+  readonly base: string | null;
+  readonly head: string;
   /** The range the rows compare, as asked for with `from` and `to`: `base`, `HEAD` or a commit's ID, to `worktree`, `HEAD` or a commit's ID. */
-  from: string;
-  to: string;
+  readonly from: string;
+  readonly to: string;
   /** The commits since the base, newest first, the first 200; `commitsMore` when there are more. */
-  commits: CommitInfo[];
-  commitsMore: boolean;
-  rows: ChangeRow[];
-  stages: Record<ChangeStage, number>;
-  shown: number;
-  total: number;
+  readonly commits: readonly CommitInfo[];
+  readonly commitsMore: boolean;
+  readonly rows: readonly ChangeRow[];
+  readonly stages: Record<ChangeStage, number>;
+  readonly shown: number;
+  readonly total: number;
 }
 
 /** The `diff` answer: git's patch from the base to disk and both whole sides, null where the file has none or the server left it out. */
@@ -592,73 +592,73 @@ export interface DiffData {
 
 /** The `file` answer: a file read whole, on disk or at the base. */
 export interface FileData {
-  path: string;
-  side: 'disk' | 'base';
-  contents: string | null;
-  binary: boolean;
-  tooLarge: boolean;
+  readonly path: string;
+  readonly side: 'disk' | 'base';
+  readonly contents: string | null;
+  readonly binary: boolean;
+  readonly tooLarge: boolean;
   /** The file's size, null or left out when unknown. */
-  bytes?: number | null;
+  readonly bytes?: number | null;
   /** A picture's or a PDF's media type, whose bytes `file-raw` sends; null or left out for any other file. */
-  media?: string | null;
+  readonly media?: string | null;
 }
 
 export type PullState = 'open' | 'merged' | 'closed' | 'queued';
 
 /** A branch the current branch is stacked on (`below`), or one stacked on it in a GitHub stack (`above`), in the `stack` answer (PRD R128). */
 export interface StackLink {
-  name: string;
-  relation: 'below' | 'above';
-  labels: string[];
-  pr?: { number: number; state: PullState; url: string };
-  tip: string | null;
-  forkPoint: string | null;
-  behind: number | null;
-  lacks?: number | null;
-  upstreamMissing: boolean;
-  branchDeleted: boolean;
-  notInClone: boolean;
-  localDiffers: boolean;
-  workItem?: { id: number; title: string };
-  commitIds: string[];
-  more: boolean;
-  actions: { expand: boolean; diffSince: boolean };
+  readonly name: string;
+  readonly relation: 'below' | 'above';
+  readonly labels: readonly string[];
+  readonly pr?: { readonly number: number; readonly state: PullState; readonly url: string };
+  readonly tip: string | null;
+  readonly forkPoint: string | null;
+  readonly behind: number | null;
+  readonly lacks?: number | null;
+  readonly upstreamMissing: boolean;
+  readonly branchDeleted: boolean;
+  readonly notInClone: boolean;
+  readonly localDiffers: boolean;
+  readonly workItem?: { readonly id: number; readonly title: string };
+  readonly commitIds: readonly string[];
+  readonly more: boolean;
+  readonly actions: { readonly expand: boolean; readonly diffSince: boolean };
 }
 
 /** The `stack` answer: the current branch's stacked bases, measured against HEAD. */
 export interface StackData {
-  scopeGen: number;
+  readonly scopeGen: number;
   /** The repository's name and the worktree's top folder. */
-  repo: string;
-  root: string;
-  branch: string | null;
-  head: string;
-  commitIds: string[];
+  readonly repo: string;
+  readonly root: string;
+  readonly branch: string | null;
+  readonly head: string;
+  readonly commitIds: readonly string[];
   /** Each listed commit's first parent, subject and dates, and the paths it changes. */
-  infos?: (CommitInfo & { files?: string[] })[];
-  more: boolean;
-  incomplete: boolean;
-  pending: boolean;
+  readonly infos?: readonly (CommitInfo & { readonly files?: readonly string[] })[];
+  readonly more: boolean;
+  readonly incomplete: boolean;
+  readonly pending: boolean;
   /** With at, text precedes the observation age, which the page formats at each draw. */
-  notice: { text: string; title?: string; at: number | null } | null;
-  pr?: { number: number; state: PullState; url: string };
-  links: StackLink[];
-  main: { ref: string | null; behind: number | null; fetchedAt: number | null };
+  readonly notice: { readonly text: string; readonly title?: string; readonly at: number | null } | null;
+  readonly pr?: { readonly number: number; readonly state: PullState; readonly url: string };
+  readonly links: readonly StackLink[];
+  readonly main: { readonly ref: string | null; readonly behind: number | null; readonly fetchedAt: number | null };
 }
 
 /** The `tree` answer: the paths git lists in the worktree, sorted, and what it ignores, a folder as `<path>/`; with `dir`, an ignored folder's entries alone. */
 export interface TreeData {
-  scopeGen: number;
-  paths: string[];
-  ignored: string[];
-  dir?: string;
-  more: boolean;
+  readonly scopeGen: number;
+  readonly paths: readonly string[];
+  readonly ignored: readonly string[];
+  readonly dir?: string;
+  readonly more: boolean;
 }
 
 /** The `search` answer: matching lines by file. */
 export interface SearchData {
-  scopeGen: number;
-  gen: number;
-  files: { path: string; matches: { line: number; text: string }[] }[];
-  more: boolean;
+  readonly scopeGen: number;
+  readonly gen: number;
+  readonly files: readonly { readonly path: string; readonly matches: readonly { readonly line: number; readonly text: string }[] }[];
+  readonly more: boolean;
 }

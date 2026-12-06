@@ -74,14 +74,15 @@ export function markScroll(menu: Pick<MenuElement, 'classList' | 'scrollTop' | '
 /**
  * Places each open `.menu` under `root` (`menuPlace`), measured from its default place under its parent, the element it opens from, and marks
  * the edges it has rows past (`markScroll`); nothing before the viewport has a size, as in a test's DOM. Run after each draw, a resize and a scroll, which moves a menu's anchor. `widest` reads a
- * menu's own widest, as its CSS `max-width` sets it, once its size from the last draw is cleared.
+ * menu's own widest, as its CSS `max-width` sets it, once its size from the last draw is cleared. A menu that a box clips places itself in that
+ * box (`placed-in-box`), as a tree's search options do, and is left alone here.
  */
 export function placeMenus(root: { querySelectorAll(selector: string): Iterable<MenuElement> }, view: { width: number; height: number }, widest: (menu: MenuElement) => number = () => MENU_MAX_WIDTH): void {
   if (view.width === 0 || view.height === 0) {
     return;
   }
 
-  for (const menu of root.querySelectorAll('.menu')) {
+  for (const menu of root.querySelectorAll('.menu:not(.placed-in-box)')) {
     // Measuring it unsized can clamp its scroll to a shorter range, so where it was scrolled to is put back once it is sized again.
     const scrolled = menu.scrollTop;
 
