@@ -8,9 +8,9 @@ import { MicButton } from '../../conversation/voiceControls.js';
 import { FileBody } from '../../files/fileView.js';
 import { renderHistory } from '../../history/history.js';
 import type { HistoryHead } from '../../history/history.js';
-import { renderTimeline } from '../../conversation/timeline.js';
 import { renderHeader } from '../../conversation/header.js';
 import { renderMarkdown } from '../markdown.js';
+import { timelineOf } from '../../test/pageFixtures.js';
 import type { MessageView, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 
 // The shared renderers (messageMeta, replyBody, voiceControls, providerIcons) and the page's Markdown return HTML, which a part must draw
@@ -74,7 +74,7 @@ describe('HTML from the shared renderers', () => {
     ];
 
     for (const details of [true, false]) {
-      expect(markupText(renderTimeline({ ...state({ items }), messageTimes: details }, newView(), AT))).toEqual([]);
+      expect(markupText(timelineOf({ ...state({ items }), messageTimes: details }, newView(), AT))).toEqual([]);
     }
   });
 

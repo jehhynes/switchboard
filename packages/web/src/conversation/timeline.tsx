@@ -1,9 +1,8 @@
 // The Chat tab (architecture.md § Web page): the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
-import { createContext } from 'preact';
-import { useContext } from 'preact/hooks';
 import type { ComponentChild, VNode } from 'preact';
 import { fullTime } from '../shell/formatTime.js';
+import { handlersContext } from '../shell/handlersContext.js';
 import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
@@ -41,15 +40,15 @@ export interface TimelineActions {
   answerRequest(requestId: string, decision: string | null): void;
 }
 
-const NO_ACTIONS: TimelineActions = { resend() {}, copyReply() {}, openReply() {}, earlier() {}, openTextLink: () => false, promptKey() {}, requestValue() {}, answerRequest() {} };
-const TimelineActionsContext = createContext<TimelineActions>(NO_ACTIONS);
+/** The timeline actions of the conversation that draws the timeline. */
+export const TimelineActionsContext = handlersContext<TimelineActions>('A timeline piece');
 
 /**
  * One of our messages: its bubble over its meta line. A failed delivery always shows; with
  * message details on, a dictated message's mark too. A message with no meta line has its time as the bubble's tooltip.
  */
 function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
-  const actions = useContext(TimelineActionsContext);
+  const actions = TimelineActionsContext.use();
   // An answer message shows as the Answers bubble; any other message that answered questions, as one typed "slug B", quotes them above it.
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
@@ -94,7 +93,7 @@ type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open
 const SKIPPED = /<(a|button|summary|input|select|textarea)(?=[\s>])/g;
 
 function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, ...asked }: ReplyProps) {
-  const actions = useContext(TimelineActionsContext);
+  const actions = TimelineActionsContext.use();
   const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, menuOpen: asked.menuOpen, inline: renderInline, block: renderCardText }} />;
 
   if (item.kind === 'note') {
@@ -365,20 +364,18 @@ function startOfDay(at: number): number {
 }
 
 /** The Chat tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner. */
-export function renderTimeline(state: PageState, view: PageUiState, now: number = Date.now(), actions: TimelineActions = NO_ACTIONS, cards?: CardActions): VNode {
+export function renderTimeline(state: PageState, view: PageUiState, now: number, actions: TimelineActions, cards: CardActions): VNode {
   return (
     <TimelineActionsContext.Provider value={actions}>
-      {cards === undefined ? <Timeline state={state} view={view} now={now} /> : (
-        <CardActionsContext.Provider value={cards}>
-          <Timeline state={state} view={view} now={now} />
-        </CardActionsContext.Provider>
-      )}
+      <CardActionsContext.Provider value={cards}>
+        <Timeline state={state} view={view} now={now} />
+      </CardActionsContext.Provider>
     </TimelineActionsContext.Provider>
   );
 }
 
 function Timeline({ state, view, now }: { state: PageState; view: PageUiState; now: number }): VNode {
-  const actions = useContext(TimelineActionsContext);
+  const actions = TimelineActionsContext.use();
 
   // New session in this work item…'s draft is empty until its first message starts its session (architecture.md § Web page).
   if (view.newDraft !== null && view.newDraft.workItemId === state.scope?.workItemId) {
@@ -533,7 +530,7 @@ export function backgroundRow(session: PageState['session']): VNode | null {
  * Cancel (Esc). Typed answers stay in the terminal, so the note says to answer there only when no option shows.
  */
 export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenPrompt; title: string; waitingFor: string | null; sending: boolean }): VNode {
-  const actions = useContext(TimelineActionsContext);
+  const actions = TimelineActionsContext.use();
 
   return (
     <div class="request question-card prompt-card" data-key="prompt" key="prompt" role="group" aria-label={title}>
@@ -568,7 +565,7 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
  * with their options and a field for a typed answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
  */
 function Request({ request, values }: { request: NativeRequest; values: ReadonlyMap<string, string> }): VNode {
-  const actions = useContext(TimelineActionsContext);
+  const actions = TimelineActionsContext.use();
   const head = (
     <div class="request-title">
       <span class={`codicon codicon-${request.kind === 'permission' ? 'shield' : 'question'}`} aria-hidden="true"></span> {request.title}

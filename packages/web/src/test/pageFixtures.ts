@@ -3,6 +3,11 @@ import { join } from 'node:path';
 import type { SourceIcon } from '@switchboard/core';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
+import { renderTimeline } from '../conversation/timeline.js';
+import type { TimelineActions } from '../conversation/timeline.js';
+import type { CardActions } from '../conversation/questionCard.js';
+import type { PageState } from '../shell/pageState.js';
+import type { PageUiState } from '../shell/pageUiState.js';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
 import type { CarriedQuestion, LedgerItem } from '@switchboard/conversation/questions';
@@ -50,6 +55,12 @@ export const mainText = (text: string | null = null): FormField => ({ kind: 'tex
 /** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */
 export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
+/** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
+export const timelineOf = (state: PageState, view: PageUiState, now = Date.now()) => renderTimeline(state, view, now, timelineHandlers(), cardHandlers());
+/** Timeline handlers that do nothing. */
+export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), earlier: vi.fn(), openTextLink: vi.fn(() => false), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() });
+/** Question card handlers that do nothing. */
+export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), menu: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
 /** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */
 const HISTORY_CATEGORIES = [

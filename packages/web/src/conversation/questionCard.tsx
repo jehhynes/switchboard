@@ -4,9 +4,8 @@
  * rows under it. Its controls call the card's actions (`CardActions`). It never scrolls or handles touch itself, so a pan over it scrolls the
  * conversation.
  */
-import { createContext } from 'preact';
-import { useContext } from 'preact/hooks';
 import type { ComponentChild } from 'preact';
+import { handlersContext } from '../shell/handlersContext.js';
 import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@switchboard/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
@@ -32,10 +31,8 @@ export interface CardActions {
   gotoMessage(id: string): void;
 }
 
-const NO_ACTIONS: CardActions = { pick() {}, step() {}, send() {}, menu() {}, dismiss() {}, comment() {}, key() {}, gotoCard() {}, gotoMessage() {} };
-
 /** The card actions of the conversation that draws the cards. */
-export const CardActionsContext = createContext<CardActions>(NO_ACTIONS);
+export const CardActionsContext = handlersContext<CardActions>('A question card');
 
 /** What a card needs besides its ledger entry and draft. */
 export interface CardRender {
@@ -76,7 +73,7 @@ export function briefLead(brief: string): string {
 
 /** What a settled question's row says: the chosen labels after its question on the same line, or its state's note under it. */
 function RowDetail({ one }: { one: LedgerQuestion }) {
-  const actions = useContext(CardActionsContext);
+  const actions = CardActionsContext.use();
 
   switch (one.state) {
     case 'answered':
@@ -149,7 +146,7 @@ function SettledRows({ rows, render }: { rows: readonly LedgerQuestion[]; render
 
 /** The header's line once every question is settled: "All 3 questions answered", and the Your answer link at its right. */
 function DoneHead({ card }: { card: LedgerCard }) {
-  const actions = useContext(CardActionsContext);
+  const actions = CardActionsContext.use();
   const total = card.questions.length;
   const answered = card.questions.filter((one) => one.state === 'answered');
   const message = answered.at(-1)?.answer?.messageId ?? null;
@@ -180,7 +177,7 @@ export function stepAnnouncement(card: LedgerCard, draft: CardDraft | undefined)
 
 /** A question card: the open stepper over the settled rows, or the settled summary once nothing is open. */
 export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft: CardDraft | undefined; render: CardRender }) {
-  const actions = useContext(CardActionsContext);
+  const actions = CardActionsContext.use();
   const key = card.key;
   const steps = cardSteps(card);
   const settled = card.questions.filter((one) => one.state !== 'open');

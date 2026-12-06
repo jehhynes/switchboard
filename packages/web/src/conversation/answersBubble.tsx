@@ -2,7 +2,6 @@
  * A message that answered questions (design § 4): an answer message as the Answers bubble, and above any other message that answered questions
  * a quoted line per question; each goes to the card its questions are on.
  */
-import { useContext } from 'preact/hooks';
 import { plain } from '@switchboard/conversation/questions';
 import type { LedgerQuestion } from '@switchboard/protocol';
 import { answerBrief, questionBrief } from './questionDisplay.js';
@@ -19,7 +18,7 @@ export function isAnswerMessage(text: string): boolean {
  * `answered` are the questions the ledger says it answered; a line for any other question shows the message's own text.
  */
 export function AnswersBubble({ text, answered }: { text: string; answered: readonly LedgerQuestion[] }) {
-  const actions = useContext(CardActionsContext);
+  const actions = CardActionsContext.use();
   const body = text.replace(/^\s*(?:\[(?:voice|partial)\][ \t]*)*\[answers\][ \t]*\n?/i, '');
   const lines = body
     .split('\n')
@@ -70,7 +69,7 @@ export function AnswersBubble({ text, answered }: { text: string; answered: read
 
 /** Above a message that answered questions: a quoted line per question, which goes to its card. */
 export function AnswerReference({ card, lines: answered }: { card: string; lines: LedgerQuestion[] }) {
-  const actions = useContext(CardActionsContext);
+  const actions = CardActionsContext.use();
   const lines = answered.map((one) => ({ question: plain(questionBrief(one.question)), answer: one.answer === null ? '' : answerBrief(one.question, one.answer.letters, one.answer.other, one.state === 'dismissed') }));
 
   return (

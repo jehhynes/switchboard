@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { artifactType } from '../artifactIcon.js';
 import { EMPTY } from '../../shell/pageState.js';
 import { newView } from '../../shell/pageUiState.js';
-import { renderTimeline } from '../../conversation/timeline.js';
 import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
+import { timelineOf } from '../../test/pageFixtures.js';
 
 const artifact = (path: string, type: ArtifactView['type'], patch: Partial<ArtifactView> = {}): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: 'Rollout steps', ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt: 1_000, ...patch });
 const parse = (markup: string): HTMLElement => {
@@ -44,7 +44,7 @@ describe('artifactType', () => {
   });
 
   it('shows an artifact\'s type, icon, title and age instead of its kind on a conversation card', () => {
-    const root = parse(html(renderTimeline({ ...EMPTY, connected: true, scope, session, items: [message], artifacts: [artifact('chat/plan.html', 'html')] }, newView(), 1_000 + 2 * 3_600_000)));
+    const root = parse(html(timelineOf({ ...EMPTY, connected: true, scope, session, items: [message], artifacts: [artifact('chat/plan.html', 'html')] }, newView(), 1_000 + 2 * 3_600_000)));
     const card = root.querySelector('li.artifact .artifact-open')!;
 
     expect(card.querySelector('.artifact-type.codicon-globe')!.getAttribute('aria-label')).toBe('HTML page');
