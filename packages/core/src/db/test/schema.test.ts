@@ -1,11 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { SCHEMA, SCHEMA_VERSION } from '../schema.js';
-import { MIGRATIONS, Store } from '../store.js';
-import { migrated } from './migrated.js';
 
 /** A statement as SQLite stores it, without comments, quotes around names, or spacing that changes nothing; string literals stay as written. */
 function normalized(sql: string | null): string | null {
@@ -28,7 +24,7 @@ function normalized(sql: string | null): string | null {
 
 /** Every table, column, type, default, key, constraint, index and trigger of `db`, by name. */
 function shape(db: DatabaseSync): unknown {
-  const objects = db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all();
+  const objects = db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' ORDER BY type, name").all();
   const tables = objects.filter((one) => one['type'] === 'table').map((one) => String(one['name']));
 
   return {
@@ -51,41 +47,57 @@ function shape(db: DatabaseSync): unknown {
   };
 }
 
+/** A database holding `sql`'s schema. */
+function schemaOf(sql: string): DatabaseSync {
+  const db = new DatabaseSync(':memory:');
+
+  db.exec(sql);
+  return db;
+}
+
+/**
+ * The schema the migration chain reached at version 112, as SQLite stored it, recorded before the chain left the code: a database at that
+ * version is opened as the current schema, so the two must be equal.
+ */
+const RECORDED = readFileSync(new URL('./fixtures/schema-112.sql', import.meta.url), 'utf8');
+
 describe('the current schema', () => {
-  it("equals the schema the migrations reach: every table, column, type, default, constraint, key, index and trigger", () => {
-    const chain = migrated.connect();
-    const current = new DatabaseSync(':memory:');
+  it('equals the schema the migration chain reached at version 112: every table, column, type, default, constraint, key, index and trigger', () => {
+    const recorded = schemaOf(RECORDED);
+    const current = schemaOf(SCHEMA);
 
     try {
-      current.exec(SCHEMA);
-
-      expect(SCHEMA_VERSION).toBe(MIGRATIONS.length);
-      expect(shape(current)).toEqual(shape(chain));
+      expect(SCHEMA_VERSION).toBe(112);
+      expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
-      chain.close();
+      recorded.close();
     }
   });
 
-  it('opens as a store at its version without running a migration', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'switchboard-schema-'));
+  // Each changes one thing the comparison must see; a mutation that no longer matches the schema's text fails before it compares.
+  it.each([
+    ['a column removed', 'blockers TEXT NOT NULL DEFAULT \'[]\',', ''],
+    ['a type changed', 'lastPolledAt INTEGER,', 'lastPolledAt TEXT,'],
+    ['a default changed', "state TEXT NOT NULL DEFAULT 'none'", "state TEXT NOT NULL DEFAULT 'kept'"],
+    ['a check dropped', " CHECK (kind IN ('setup', 'task'))", ''],
+    ['a cascade dropped', 'sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id) ON DELETE CASCADE', 'sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id)'],
+    ['an index dropped', 'CREATE INDEX ticketsByPool ON tickets (pool);', ''],
+    ['a uniqueness dropped', 'ticketId INTEGER NOT NULL UNIQUE REFERENCES tickets(id),', 'ticketId INTEGER NOT NULL REFERENCES tickets(id),'],
+    ['a table added whose name starts like an internal one', 'CREATE TABLE tickets (', 'CREATE TABLE sqliteX (a); CREATE TABLE tickets ('],
+    ['a partial index condition changed', "WHERE status != 'done';", "WHERE status != 'failed';"],
+    ['AUTOINCREMENT dropped', 'attempt INTEGER PRIMARY KEY AUTOINCREMENT,', 'attempt INTEGER PRIMARY KEY,'],
+  ])('differs from the recorded schema with %s', (_name, from, to) => {
+    const mutated = SCHEMA.replace(from, to);
+    const recorded = schemaOf(RECORDED);
+    const current = schemaOf(mutated);
 
     try {
-      const path = join(dir, 'new.db');
-      const db = new DatabaseSync(path);
-      db.exec(SCHEMA);
-      db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-      db.close();
-
-      const store = Store.open(path);
-      store.close();
-      const after = new DatabaseSync(path);
-
-      // A migration would have changed the version or written rows, such as each AUTOINCREMENT table's sequence.
-      expect([after.prepare('PRAGMA user_version').get()!['user_version'], after.prepare('SELECT COUNT(*) AS count FROM sqlite_sequence').get()!['count']]).toEqual([SCHEMA_VERSION, 0]);
-      after.close();
+      expect(mutated).not.toBe(SCHEMA);
+      expect(shape(current)).not.toEqual(shape(recorded));
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      current.close();
+      recorded.close();
     }
   });
 });
