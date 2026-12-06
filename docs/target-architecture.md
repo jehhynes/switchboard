@@ -503,6 +503,8 @@ The typed client calls routes by their declaration: parsed results, end-to-end d
 
 The connection state machine, its timings, the offline and signed-out screens, the no-queue rule and the service worker's shell-only cache stay as they are (R124).
 
+Each feature's styles sit in one stylesheet beside its components (list, History, tabs, documents, conversation, settings, Changes and so on). A shell stylesheet holds only the pieces several features share and the theme variables, which use the page's own names, one per concept, and no `--vscode-` name. The build joins the stylesheets in one fixed order, the shell's first.
+
 ### 11.2 Tabs
 
 The registry has two layers: `StripKind` supplies pure drawing shared with `header.tsx`; `TabKind` adds the pane and its actions. Each kind's factory takes its own inputs. The common context contains only the shown kind and layout:
