@@ -2,6 +2,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import type { ChangesList } from '@switchboard/protocol';
 import { FILE_RAW } from '@switchboard/protocol/changeRoutes';
 import { routeUrl } from '../connection/call.js';
+import { rendererOf } from './fileRenderers.js';
 import { CodeDraw, FileBody, FileHead, sayIn } from './fileView.js';
 import { mount } from '../shell/island.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
@@ -55,12 +56,13 @@ export class RepositoryFileView {
 
     const entry = file.entry;
     const kind = entry.state === 'ok' && fileNote(entry) === null ? fileKind(entry.data) : null;
+    const renderer = kind === null ? null : rendererOf(kind);
     const at = fileAt(list === null ? null : { ...list, from: file.range.from, to: file.range.to }, file.side);
-    const code = kind === 'code' || (kind === 'markdown' && file.source);
+    const code = renderer?.code === true || (renderer?.source === true && file.source);
     const quote = code && quoteSelected;
     const root = rootPath.replaceAll('\\', '/').replace(/\/$/, '');
     const key = this.deps.key() ?? '';
-    const raw = entry.state === 'ok' && kind !== null && kind !== 'code' && kind !== 'markdown' ? `${this.#rawUrl(key, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
+    const raw = entry.state === 'ok' && renderer?.raw === true ? `${this.#rawUrl(key, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
 
     return (wrapped) => (
       <span class="changes-file-head">
@@ -73,9 +75,9 @@ export class RepositoryFileView {
           at={at}
           quote={quote ? { action: 'diff-quote' } : null}
           extra={extra}
-          source={kind === 'markdown' ? { on: file.source, action: 'file-source' } : null}
+          source={renderer?.source === true ? { on: file.source, action: 'file-source' } : null}
           wrap={code ? { on: wrapped, action: 'changes-wrap', className: 'icon changes-file-wrap' } : null}
-          open={kind === 'markdown' && !file.source ? { action: 'artifact-window' } : raw === null ? null : { href: raw }}
+          open={kind === 'markdown' && !code ? { action: 'artifact-window' } : raw === null ? null : { href: raw }}
         />
       </span>
     );
@@ -127,8 +129,9 @@ export class RepositoryFileView {
     }
 
     const kind = fileKind(entry.data);
+    const renderer = rendererOf(kind);
 
-    if (kind === 'code' || (kind === 'markdown' && file.source)) {
+    if (renderer.code === true || (renderer.source === true && file.source)) {
       const onSelect = (range: LineRange | null) => {
         const was = this.deps.selection()?.in === 'file';
 
@@ -157,7 +160,7 @@ export class RepositoryFileView {
     const key = this.deps.key() ?? '';
     const name = file.path.slice(file.path.lastIndexOf('/') + 1);
     const html = kind === 'markdown' ? this.#markdown(file, entry.data.contents ?? '', key) : undefined;
-    const rawUrl = kind === 'markdown' ? undefined : `${this.#rawUrl(key, file, file.path)}&v=${encodeURIComponent(entry.version)}`;
+    const rawUrl = renderer.raw === true ? `${this.#rawUrl(key, file, file.path)}&v=${encodeURIComponent(entry.version)}` : undefined;
     const drawn = page.dataset['version'] !== entry.version;
 
     mount(

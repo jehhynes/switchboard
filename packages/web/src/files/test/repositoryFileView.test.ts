@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FILE_RENDERERS } from '../../files/fileRenderers.js';
 import { fileKind } from '../../files/repositoryModel.js';
 import { worktreeTarget } from '../../changes/changesMarkdown.js';
 import type { ChangesList } from '../../changes/changes.js';
@@ -223,6 +224,25 @@ describe('the Changes file view', () => {
     expect(fileGets().at(-1)).toBe('/v1/conversation/file?pageKey=pk&path=docs%2Fb.md&side=disk&from=HEAD&to=worktree');
     expect(overlay()!.querySelector('.artifact-doc h1')!.textContent).toBe('B');
     expect(gets.some((url) => url.includes('local-file'))).toBe(false);
+  });
+
+  it("draws a file's tools and body as its kind's renderer says", async () => {
+    // A Markdown renderer without Source: the file shows its preview, with no Source to show its text as code.
+    const markdown = FILE_RENDERERS.markdown as { source?: true };
+
+    delete markdown.source;
+
+    try {
+      start();
+      await openTab();
+      await openLine('docs/a.md', 'new', 1);
+      expect(bar()!.querySelector('[data-action="file-source"]')).toBeNull();
+      expect(bar()!.querySelector('[data-action="changes-wrap"]')).toBeNull();
+      expect(bar()!.querySelector('[data-action="artifact-window"]')).not.toBeNull();
+      expect(overlay()!.querySelector('.artifact-doc h1')!.textContent).toBe('A');
+    } finally {
+      markdown.source = true;
+    }
   });
 
   it('shows a picture from file-raw at its version', async () => {

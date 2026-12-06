@@ -8,7 +8,7 @@ import { fullTime } from '../shell/formatTime.js';
 import { mount, unmount } from '../shell/island.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { showToast } from '../shell/toast.js';
-import { FILE_RENDERERS, rendererOf } from './fileRenderers.js';
+import { rendererOf } from './fileRenderers.js';
 import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
 
@@ -161,13 +161,13 @@ export class CodeDraw {
   }
 }
 
-/** A file's body as its renderer draws it (fileRenderers.tsx): Markdown as an artifact's is, a picture, a PDF, a page or an SVG in a frame sandboxed to scripts, a recording or a video. */
-export function FileBody({ kind, ...input }: BodyInput & { kind: BodyKind }): VNode {
-  return FILE_RENDERERS[kind].body(input);
+/**
+ * A file's body as its renderer draws it (fileRenderers.tsx): Markdown as an artifact's is, a picture, a PDF, a page or an SVG in a frame
+ * sandboxed to scripts, a recording or a video; a kind whose renderer draws no body says it cannot be shown.
+ */
+export function FileBody({ kind, ...input }: BodyInput & { kind: ViewKind }): VNode {
+  return rendererOf(kind).body?.(input) ?? <p class="empty">This kind of file cannot be shown here. Open it in a new window.</p>;
 }
-
-/** The kinds whose renderer draws a body. */
-type BodyKind = { [K in ViewKind]: (typeof FILE_RENDERERS)[K] extends { body: unknown } ? K : never }[ViewKind];
 
 /** Where Open in new window goes: a file's own address in a browser tab, or the page's action that opens a Markdown document as drawn. */
 export type OpenTarget = { href: string } | { action: string };
@@ -419,7 +419,7 @@ export class FileViews {
     this.#drawn.set(body, drawn);
     body.dataset['mode'] = mode;
     body.dataset['version'] = spec.version;
-    mount(body, mode === 'note' ? <p class="empty">{spec.note}</p> : renderer.body === undefined ? <p class="empty">This kind of file cannot be shown here. Open it in a new window.</p> : renderer.body({ name: spec.title, html: spec.markdown, rawUrl: spec.rawUrl }));
+    mount(body, mode === 'note' ? <p class="empty">{spec.note}</p> : <FileBody kind={spec.kind} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />);
 
     if (mode !== 'note' && renderer.source === true && anew) {
       this.deps.drawDiagrams(body);
