@@ -13,7 +13,8 @@ import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble
 import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
 import type { PageState } from '../shell/pageState.js';
-import { renderMarkdown, webLink } from '../markdown/markdown.js';
+import { renderMarkdown } from '../markdown/markdown.js';
+import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { dayLabel, withoutQuestions } from './timelineText.js';
 import type { PageUiState } from '../shell/pageUiState.js';
@@ -30,8 +31,6 @@ export interface TimelineActions {
   openReply(id: string): void;
   /** Reads the page of items before the oldest the page holds. */
   earlier(): void;
-  /** A web link in a reply's text, which opens in a new tab; true when it was opened, as in an embedded link tab, so the browser does not. */
-  openTextLink(url: string, name: string): boolean;
   /** Presses one key of the prompt a session waits on in its terminal. */
   promptKey(key: string): void;
   /** A request's option chosen, or its field typed in, by `<request ID>:<question ID>`. */
@@ -127,20 +126,11 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
   const trailing = rest !== null && rest.trim() !== '';
   const more = !((expanded && !trailing) || passage === null) && (detailsOf(opening, passage) ?? '').trim() !== '';
   // A click or a tap anywhere on a folded reply's text opens it, as one on its fade does; a link, a button or a fold in it does its own thing,
-  // and a drag that selects text does nothing. A web link opens as links do.
+  // and a drag that selects text does nothing. Its links are the Markdown's (`MarkdownBody`).
   const click = (event: MouseEvent): void => {
     const target = event.target as HTMLElement;
-    const link = target.closest<HTMLAnchorElement>('a[href][target="_blank"]');
 
-    if (link !== null) {
-      if (webLink(link.getAttribute('href') ?? '') && actions.openTextLink(link.href, link.textContent ?? '')) {
-        event.preventDefault();
-      }
-
-      return;
-    }
-
-    if (expanded) {
+    if (expanded || target.closest('a[href][target="_blank"]') !== null) {
       return;
     }
 
@@ -160,7 +150,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
   return (
     <li class={`reply ${item.kind}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
       <span class="dot"></span>
-      <div class="body" onClick={click}>
+      <MarkdownBody class="body" onClick={click}>
         {passage === null ? part(false)(opening, true) : <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />}
         {!more ? null : expanded ? (
           <div class="reply-more">
@@ -183,7 +173,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
             <div class="was">{trusted(renderMarkdown(earlier.opening))}</div>
           </details>
         )}
-      </div>
+      </MarkdownBody>
       <MetaLine marks={[item.provisional ? null : <CopyReply onCopy={() => actions.copyReply(item)} />]} at={item.at} shown={shown} />
       {card}
     </li>

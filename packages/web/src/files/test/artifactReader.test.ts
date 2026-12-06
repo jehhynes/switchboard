@@ -3,6 +3,7 @@ import type { ArtifactView, ScopeView } from '@switchboard/protocol';
 import { artifactReader } from '../artifactReader.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { FileViews } from '../fileView.js';
+import { markdownHandlers } from '../../test/pageFixtures.js';
 
 const artifact = (path: string, updatedAt = 1_000, type: ArtifactView['type'] = 'markdown'): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: path, ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt });
 const scope = (scopeGen: number): ScopeView => ({ kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen, workItem: null, workItemId: 1, cwd: null, sessionId: null });
@@ -25,7 +26,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
 
         return text === undefined ? new Response('', { status: 404 }) : new Response(text, { status: 200 });
       }) as typeof fetch,
-      views: new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => 2_000 }),
+      views: new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => 2_000, links: markdownHandlers() }),
       shownPath: (path) => path,
       drawPane,
       scrollPlaces: () => ({ '1 artifact:chat/plan.md': { id: null, offset: 0, pinned: false, top: 120 } }),

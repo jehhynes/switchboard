@@ -3,6 +3,7 @@
 import type { VNode } from 'preact';
 import type { Markup } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
+import { MarkdownBody } from '../markdown/markdownLinks.js';
 
 /** What a renderer's body draws: the file's name, Markdown's preview, already rendered with the reader's links, and the address of its bytes. */
 export interface BodyInput {
@@ -37,7 +38,7 @@ export const FILE_RENDERERS = {
     label: 'Markdown document',
     icon: 'markdown',
     source: true,
-    body: ({ html }) => <div class="artifact-doc md-doc body">{html === undefined ? <p class="empty">Loading…</p> : html === null ? <p class="empty">This file could not be read.</p> : trusted(html)}</div>,
+    body: ({ html }) => <MarkdownBody class="artifact-doc md-doc body">{html === undefined ? <p class="empty">Loading…</p> : html === null ? <p class="empty">This file could not be read.</p> : trusted(html)}</MarkdownBody>,
   },
   image: { label: 'Picture', icon: 'file-media', raw: true, body: ({ name, rawUrl }) => <img class="media" alt={name} src={rawUrl} /> },
   pdf: { label: 'PDF', icon: 'file-pdf', raw: true, body: ({ name, rawUrl }) => <iframe class="artifact-frame artifact-pdf" referrerpolicy="no-referrer" src={rawUrl} title={name}></iframe> },

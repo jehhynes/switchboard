@@ -5,6 +5,7 @@ import type { FileSpec, FileViewsDeps } from '../fileView.js';
 import type { DiffModule, FileMountOptions, LineRange } from '../../diff/types.js';
 import { mount } from '../../shell/island.js';
 import { renderMarkdown } from '../../markdown/markdown.js';
+import { markdownHandlers } from '../../test/pageFixtures.js';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -24,7 +25,7 @@ function fakeModule() {
 
 function viewer(patch: Partial<FileViewsDeps> = {}) {
   const { module, mounted } = fakeModule();
-  const deps: FileViewsDeps = { loadDiff: async () => module, takePane: () => {}, draw: vi.fn(), drawDiagrams: vi.fn(), wrapped: () => false, toggleWrap: vi.fn(), quote: vi.fn(), now: () => 10 * 60_000, ...patch };
+  const deps: FileViewsDeps = { loadDiff: async () => module, takePane: () => {}, draw: vi.fn(), drawDiagrams: vi.fn(), wrapped: () => false, toggleWrap: vi.fn(), quote: vi.fn(), now: () => 10 * 60_000, links: markdownHandlers(), ...patch };
 
   return { views: new FileViews(deps), deps, mounted };
 }

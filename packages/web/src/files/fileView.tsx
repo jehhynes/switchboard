@@ -12,6 +12,8 @@ import { showToast } from '../shell/toast.js';
 import { rendererOf } from './fileRenderers.js';
 import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
+import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
+import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 
 /** A file of code or text as the diff viewer's file view draws it. */
 /** The text a quote of lines puts in the composer: the path and lines, the side and the revision, and the lines in a fence. */
@@ -299,6 +301,8 @@ export interface FileViewsDeps {
   /** Quotes lines of a file in the message being written. */
   quote(path: string, start: number, end: number, lines: string[]): void;
   now(): number;
+  /** What a link in a Markdown file's preview opens. */
+  links: MarkdownLinks;
 }
 
 /**
@@ -420,7 +424,16 @@ export class FileViews {
     this.#drawn.set(body, drawn);
     body.dataset['mode'] = mode;
     body.dataset['version'] = spec.version;
-    mount(body, mode === 'note' ? <p class="empty">{spec.note}</p> : <FileBody kind={spec.kind} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />);
+    mount(
+      body,
+      mode === 'note' ? (
+        <p class="empty">{spec.note}</p>
+      ) : (
+        <MarkdownLinksContext.Provider value={this.deps.links}>
+          <FileBody kind={spec.kind} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />
+        </MarkdownLinksContext.Provider>
+      ),
+    );
 
     if (mode !== 'note' && renderer.source === true && anew) {
       this.deps.drawDiagrams(body);

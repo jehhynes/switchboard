@@ -13,6 +13,7 @@ import { artifactReader } from '../files/artifactReader.js';
 import { filePlaces } from '../files/filePlaces.js';
 import { fileKind } from '../files/fileTabs.js';
 import { LocalFilesController } from '../files/localFiles.js';
+import { linkTarget } from '../files/localLinks.js';
 import type { FileViews } from '../files/fileView.js';
 import type { PageFeature } from '../shell/feature.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
@@ -100,6 +101,10 @@ export interface Documents extends PageFeature {
   readonly tabs: TabSetPart;
   /** Opens a file's tab at `line`, or selects the tab it has; not `chosen` for a restore. */
   openFile(path: string, line?: number | null, chosen?: boolean): void;
+  /** Opens the file a link to a path names (`linkTarget`) in its tab, at the line it names. */
+  openFileLink(target: string): void;
+  /** Opens an artifact's tab, or selects the tab it has. */
+  openArtifact(path: string): void;
   /** On each draw: the artifact shown counts as shown on this device at its version. */
   follow(shown: string | null): void;
   /** A press on an artifact's row, card, tab or link, its tab's close mark, a local file link, a file tab or the file viewer's tools. */
@@ -371,6 +376,14 @@ export function documents(inputs: DocumentsInputs): Documents {
       },
     },
     openFile: openFileTab,
+    openFileLink: (target) => {
+      const link = linkTarget(target);
+
+      if (link !== null) {
+        openFileTab(link.path, link.line);
+      }
+    },
+    openArtifact: (path) => openArtifactTab(path),
     chosen: () => void (chosen = null),
     // The artifacts a work item has when this device first sees it count as shown, at the versions they have now; only later ones and later
     // versions are new.
@@ -414,16 +427,6 @@ export function documents(inputs: DocumentsInputs): Documents {
     },
     // The file views whose host has left the page end.
     drawn: () => files.drop(),
-    key: (event) => {
-      // Enter on a focused local file link opens it, as a click does.
-      if (event.key === 'Enter' && event.target instanceof HTMLElement && event.target.matches('a.path-link[data-action="local-file"]')) {
-        event.preventDefault();
-        files.click(event.target);
-        return true;
-      }
-
-      return false;
-    },
     follow: (shown) => {
       const path = openArtifact();
 
@@ -435,21 +438,13 @@ export function documents(inputs: DocumentsInputs): Documents {
         opened(inputs.page().artifacts.filter((one) => one.path === path));
       }
     },
-    click: (target, event) => {
+    click: (target) => {
       const button = target.closest<HTMLElement>('[data-action]');
 
       switch (button?.dataset['action']) {
         case 'artifact':
-          // A link to another artifact in a Markdown artifact opens it in place, unless asked for a new tab.
-          if (button.tagName === 'A') {
-            if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
-              return true;
-            }
-
-            event.preventDefault();
-          }
-
-          if (button.dataset['path'] !== undefined) {
+          // A link to another artifact in a Markdown artifact is the Markdown's (`MarkdownBody`).
+          if (button.tagName !== 'A' && button.dataset['path'] !== undefined) {
             openArtifactTab(button.dataset['path']);
           }
 

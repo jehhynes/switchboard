@@ -10,6 +10,8 @@ import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, onlyRange } from './repositoryModel.js';
 import type { FileOpen } from './repositoryModel.js';
+import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
+import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 
 /** Diff | File, in a file view whose file is a side of a change row the list shows: Diff goes to that row's diff. */
 export function FileToggle(): VNode {
@@ -41,7 +43,7 @@ export type FileSelection = { path: string; range: LineRange; in: 'file' | 'diff
 export class RepositoryFileView {
   readonly #code: CodeDraw;
 
-  constructor(private readonly deps: { key(): string | null; loadDiff(): Promise<DiffModule | null>; drawDiagrams?(element: HTMLElement): void; draw(): void; selection(): FileSelection; select(selection: FileSelection): void }) {
+  constructor(private readonly deps: { key(): string | null; loadDiff(): Promise<DiffModule | null>; drawDiagrams?(element: HTMLElement): void; draw(): void; selection(): FileSelection; select(selection: FileSelection): void; links: MarkdownLinks }) {
     this.#code = new CodeDraw({ loadDiff: () => deps.loadDiff() });
   }
 
@@ -166,7 +168,9 @@ export class RepositoryFileView {
 
     mount(
       page,
-      <FileBody kind={kind} name={name} html={html} rawUrl={rawUrl} />,
+      <MarkdownLinksContext.Provider value={this.deps.links}>
+        <FileBody kind={kind} name={name} html={html} rawUrl={rawUrl} />
+      </MarkdownLinksContext.Provider>,
     );
     page.dataset['version'] = entry.version;
 

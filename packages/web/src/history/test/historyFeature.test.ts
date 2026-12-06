@@ -7,6 +7,9 @@ import { mount } from '../../shell/island.js';
 import { parseRoute } from '../../shell/route.js';
 import { Store } from '../../shell/store.js';
 import { opened as openedSlice } from '../../tabs/tabs.js';
+import { markdownHandlers } from '../../test/pageFixtures.js';
+import { h } from 'preact';
+import { MarkdownLinksContext } from '../../markdown/markdownLinks.js';
 
 const row: PageRow = { workItemId: 1, ticketId: null, title: 'Inbox badge', priority: null, time: null, ticket: 'gh 77', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: { ticketId: 77, key: 'gh 77' } };
 /** An open History reads the server again every 30 seconds (architecture.md § Web page, History). */
@@ -31,6 +34,7 @@ describe('the History feature (historyFeature.ts)', () => {
       post: async (name, body) => (posts.push({ name, body }), answer(name)),
       root: document.createElement('div'),
       statesHost: document.createElement('div'),
+      links: markdownHandlers(),
       signal: page.signal,
       row: () => row,
       icons: () => ({}),
@@ -40,7 +44,7 @@ describe('the History feature (historyFeature.ts)', () => {
       local: () => true,
       opened,
       draw: () => feature.kind.pane.draw(pane),
-      drawPane: (host, tree) => mount(host, tree),
+      drawPane: (host, tree) => mount(host, h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, tree)),
       drawDiagrams: noop,
       scrollPlaces: () => ({}),
       choose: noop,

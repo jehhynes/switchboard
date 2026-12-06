@@ -7,6 +7,7 @@ import type { Answer } from '../../connection/request.js';
 import { FileViews } from '../../files/fileView.js';
 import { deviceStorage } from '../../shell/deviceStorage.js';
 import type { TabKind, TabView } from '../../tabs/tabs.js';
+import { markdownHandlers } from '../../test/pageFixtures.js';
 
 const SEEN = 'switchboard.artifactsSeen';
 const artifact = (path: string, updatedAt: number): ArtifactView => ({ path, owner: 'chat', kind: 'note', title: path, ext: 'md', type: 'markdown', updatedAt });
@@ -59,7 +60,7 @@ describe('the documents (documents.ts)', () => {
         tabs: now.tabs,
       }),
       now: () => 5_000,
-      views: new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => 5_000 }),
+      views: new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => 5_000, links: markdownHandlers() }),
       shownPath: (path) => path,
       fallback: () => history,
       choose: (kind) => void (chosen.push(kind.id), (now.shown = kind)),
@@ -219,7 +220,7 @@ describe('the documents (documents.ts)', () => {
     expect([{ artifact: null, files: [], file: null }, { artifact: 1, files: [], file: null }, { artifact: null, files: [{ target: 'x', line: 0 }], file: null }, { artifact: null, files: [], file: 0 }, { artifact: null }].map((one) => feature.tabs.valid(one))).toEqual([true, false, false, false, false]);
   });
 
-  it("opens an artifact from its link unless asked for a new tab, and closes one by its tab's close mark", () => {
+  it("opens an artifact from its row, leaves a link in its Markdown to the Markdown's handler, and closes one by its tab's close mark", () => {
     const { feature, shownArtifact, chosen, closedTabs } = build();
     const element = (markup: string): HTMLElement => {
       const host = document.createElement('div');
@@ -227,17 +228,11 @@ describe('the documents (documents.ts)', () => {
       host.innerHTML = markup;
       return host.firstElementChild as HTMLElement;
     };
-    const link = element('<a href="/a" data-action="artifact" data-path="chat/b.md">b</a>');
     const press = (modifiers: MouseEventInit = {}) => new MouseEvent('click', { cancelable: true, button: 0, ...modifiers });
 
-    const newTab = press({ ctrlKey: true });
-    expect(feature.click(link, newTab)).toBe(true);
-    expect(newTab.defaultPrevented).toBe(false);
+    expect(feature.click(element('<a href="/a" data-action="artifact" data-path="chat/b.md">b</a>'), press())).toBe(true);
     expect(shownArtifact()).toBeNull();
-
-    const inPlace = press();
-    expect(feature.click(link, inPlace)).toBe(true);
-    expect(inPlace.defaultPrevented).toBe(true);
+    expect(feature.click(element('<button data-action="artifact" data-path="chat/b.md">b</button>'), press())).toBe(true);
     expect(shownArtifact()).toBe('chat/b.md');
     expect(chosen).toEqual(['artifacts']);
 

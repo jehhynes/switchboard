@@ -11,6 +11,7 @@ import { cardSteps, currentStep, picked, plain } from '@switchboard/conversation
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
 import { renderCardText, renderInline } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
+import { MarkdownBody } from '../markdown/markdownLinks.js';
 
 /** What a card's controls do, given by the conversation that draws it. */
 export interface CardActions {
@@ -128,7 +129,7 @@ function SettledRows({ rows }: { rows: readonly LedgerQuestion[] }) {
               <span class="qc-sr">{name}</span>
             </span>
             <span class="qc-row-main" title={whole}>
-              <span class={`qc-row-question${struck ? ' qc-struck' : ''}`}>{trusted(renderInline(answered ? briefLead(brief) : brief))}</span>
+              <MarkdownBody tag="span" class={`qc-row-question${struck ? ' qc-struck' : ''}`} webLinks={false}>{trusted(renderInline(answered ? briefLead(brief) : brief))}</MarkdownBody>
               {answered ? ' ' : null}
               <span class="qc-row-detail">
                 <RowDetail one={one} />
@@ -254,8 +255,8 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         {stepAnnouncement(card, draft)}
       </span>
       {question.topic === null ? null : <div class="qc-topic">{question.topic}</div>}
-      <div class="qc-question">{trusted(renderInline(shown))}</div>
-      {question.context === '' ? null : <div class="qc-context">{block(question.context)}</div>}
+      <MarkdownBody class="qc-question" webLinks={false}>{trusted(renderInline(shown))}</MarkdownBody>
+      {question.context === '' ? null : <MarkdownBody class="qc-context" webLinks={false}>{block(question.context)}</MarkdownBody>}
       {question.multi ? (
         <div class="qc-hint" id={hintId}>
           {MULTI_HINT}
@@ -270,9 +271,9 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
             <button type="button" class={`qc-option${on ? ' qc-selected' : ''}`} role={role} aria-checked={on ? 'true' : 'false'} data-slug={slug} data-letter={option.letter} disabled={locked} onClick={() => actions.pick(key, slug, option.letter)}>
               <span class={`qc-mark qc-mark-${role}`} aria-hidden="true"></span>
               <span class="qc-option-body">
-                <span class="qc-label">{trusted(renderInline(option.label))}</span>
+                <MarkdownBody tag="span" class="qc-label" webLinks={false}>{trusted(renderInline(option.label))}</MarkdownBody>
                 {option.recommended ? <span class="qc-recommended">Recommended</span> : null}
-                {option.description === '' ? null : <span class="qc-desc">{block(sentenceCase(option.description))}</span>}
+                {option.description === '' ? null : <MarkdownBody tag="span" class="qc-desc" webLinks={false}>{block(sentenceCase(option.description))}</MarkdownBody>}
               </span>
             </button>
           );

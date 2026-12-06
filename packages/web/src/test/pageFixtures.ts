@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import type { SourceIcon } from '@switchboard/core';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
+import { h } from 'preact';
 import { renderTimeline } from '../conversation/timeline.js';
+import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
+import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { TimelineActions } from '../conversation/timeline.js';
 import type { CardActions } from '../conversation/questionCard.js';
 import type { PageState } from '../shell/pageState.js';
@@ -56,9 +59,11 @@ export const mainText = (text: string | null = null): FormField => ({ kind: 'tex
 export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 /** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
-export const timelineOf = (state: PageState, view: PageUiState, now = Date.now()) => renderTimeline(state, view, now, timelineHandlers(), cardHandlers());
+export const timelineOf = (state: PageState, view: PageUiState, now = Date.now()) => h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline(state, view, now, timelineHandlers(), cardHandlers()));
 /** Timeline handlers that do nothing. */
-export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), earlier: vi.fn(), openTextLink: vi.fn(() => false), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() });
+export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), earlier: vi.fn(), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() });
+/** Markdown link handlers that open nothing, leaving web links to the browser. */
+export const markdownHandlers = (): MarkdownLinks => ({ openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => false) });
 /** Question card handlers that do nothing. */
 export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), menu: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });

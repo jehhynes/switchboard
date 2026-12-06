@@ -13,6 +13,7 @@ import { timeAgo as ago } from '@switchboard/core/time';
 import { dayLabel } from '../conversation/timelineText.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
+import { MarkdownBody } from '../markdown/markdownLinks.js';
 
 /** Which state the States dialog shows: the History group it pages through, by its key, and the state's ID. */
 export interface StateAt {
@@ -423,7 +424,7 @@ export function renderStatesDialog(open: HistoryOpen | null, state: StateView | 
 }
 
 function Markdown({ text, class: name }: { text: string; class: string }) {
-  return <div class={`${name} md-doc body`}>{trusted(renderMarkdown(stripQuestionMarkup(text)))}</div>;
+  return <MarkdownBody class={`${name} md-doc body`}>{trusted(renderMarkdown(stripQuestionMarkup(text)))}</MarkdownBody>;
 }
 
 function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pinned: boolean; local: boolean; stateSection: string | null }) {

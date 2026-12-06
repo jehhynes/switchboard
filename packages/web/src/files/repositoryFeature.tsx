@@ -10,7 +10,7 @@ import type { TabKind } from '../tabs/tabs.js';
 import type { ChangesDeps } from '../changes/changes.js';
 import type { DiffModule } from '../diff/types.js';
 
-export interface RepositoryInputs extends Pick<ChangesDeps, 'requests' | 'draw' | 'loadDiff' | 'takePane' | 'markViewed' | 'local' | 'drawDiagrams' | 'quote'> {
+export interface RepositoryInputs extends Pick<ChangesDeps, 'requests' | 'draw' | 'loadDiff' | 'takePane' | 'markViewed' | 'local' | 'drawDiagrams' | 'quote' | 'links'> {
   /** The page's key, the work item it shows and its session. */
   page(): Pick<PageState, 'key' | 'scope' | 'session'>;
   /** Shows a kind's tab, as the operator's choice. */
@@ -143,19 +143,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
       followItem();
       files.refreshFile(poll);
     },
-    click: (target) => {
-      const link = target.closest<HTMLElement>('[data-action="changes-file"]');
-
-      // A link to a worktree file, in the conversation or a Markdown file's preview, shows the file on disk in the Files tab.
-      if (link !== null) {
-        const line = Number(link.dataset['line']);
-
-        files.openDiskFile(link.dataset['path'] ?? '', Number.isInteger(line) && line > 0 ? line : null);
-        return true;
-      }
-
-      return inFiles(target) ? files.click(target) : changes.click(target);
-    },
+    click: (target) => (inFiles(target) ? files.click(target) : changes.click(target)),
     key: (event) => {
       const taken = inFiles(event.target) ? files.key(event) : changes.key(event);
 
@@ -182,6 +170,8 @@ export function repositoryFeature(inputs: RepositoryInputs) {
     ...feature,
     changesKind: changesTab,
     filesKind: filesTab,
+    /** Shows a worktree file on disk in the Files tab, at its line, as a link in a Markdown file's preview does. */
+    openDiskFile: (path: string, line: number | null): void => files.openDiskFile(path, line),
     /**
      * Opens a folder a link named, by its real path, in the Files tab's explorer: a folder of the worktree only, which the explorer lists; any
      * other says so in the toast.

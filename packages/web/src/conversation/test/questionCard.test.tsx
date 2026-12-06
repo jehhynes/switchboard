@@ -10,6 +10,8 @@ import { QuestionsChip } from '../cardLinks.js';
 import { questionLedger } from '@switchboard/conversation/questions';
 import type { LedgerItem } from '@switchboard/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
+import { MarkdownLinksContext } from '../../markdown/markdownLinks.js';
+import { markdownHandlers } from '../../test/pageFixtures.js';
 
 const NEW = [
   '1. **Source registration.** Register on save, or after its connection check? {#source-registered}',
@@ -30,9 +32,11 @@ const drawCard = (card: LedgerCard, draft: CardDraft | undefined, options: CardR
   const div = document.createElement('div');
 
   render(
-    <CardActionsContext.Provider value={actions}>
-      <QuestionCard card={card} draft={draft} render={options} />
-    </CardActionsContext.Provider>,
+    <MarkdownLinksContext.Provider value={markdownHandlers()}>
+      <CardActionsContext.Provider value={actions}>
+        <QuestionCard card={card} draft={draft} render={options} />
+      </CardActionsContext.Provider>
+    </MarkdownLinksContext.Provider>,
     div,
   );
   return div;
@@ -52,6 +56,25 @@ const drawBubble = (text: string, answered: readonly LedgerQuestion[], actions: 
 describe('the question card (design § 6)', () => {
   const ledger = questionLedger([reply('r1', NEW)]);
   const card = ledger.cards.get('reply:r1')!;
+
+  it("follows a path link in an option on Enter without the card taking the Enter as going on", () => {
+    const linked = questionLedger([reply('r3', '1. Which file? {#which-file}\n   - A) [notes](docs/notes.md)\n   - B) None')]).cards.get('reply:r3')!;
+    const actions = noActions();
+    const links = markdownHandlers();
+    const div = document.createElement('div');
+
+    render(
+      <MarkdownLinksContext.Provider value={links}>
+        <CardActionsContext.Provider value={actions}>
+          <QuestionCard card={linked} draft={undefined} render={{ canAnswer: true }} />
+        </CardActionsContext.Provider>
+      </MarkdownLinksContext.Provider>,
+      div,
+    );
+    div.querySelector<HTMLElement>('.qc-label a.path-link')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(vi.mocked(links.openFile).mock.calls).toEqual([['docs/notes.md']]);
+    expect(actions.key).not.toHaveBeenCalled();
+  });
 
   it('draws the context and the descriptions as Markdown blocks, and the question and the labels inline', () => {
     const listed = questionLedger([reply('r2', '1. Merge **it**? {#merge-it}\n   It also confirms:\n   - one;\n   - two.\n   - A) Merge — the server restarts:\n     - data moves\n   - B) Wait')]).cards.get('reply:r2')!;
@@ -239,9 +262,11 @@ describe('the question card (design § 6)', () => {
     const div = document.createElement('div');
     const draw = (other: string | null) =>
       render(
-        <CardActionsContext.Provider value={noActions()}>
-          <QuestionCard card={card} draft={{ step: 'source-registered', picks: { 'source-registered': { letters: ['A'], other } } }} render={{ canAnswer: true }} />
-        </CardActionsContext.Provider>,
+        <MarkdownLinksContext.Provider value={markdownHandlers()}>
+          <CardActionsContext.Provider value={noActions()}>
+            <QuestionCard card={card} draft={{ step: 'source-registered', picks: { 'source-registered': { letters: ['A'], other } } }} render={{ canAnswer: true }} />
+          </CardActionsContext.Provider>
+        </MarkdownLinksContext.Provider>,
         div,
       );
 

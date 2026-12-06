@@ -2,7 +2,8 @@ import { applyEvent, EMPTY, pageTitle, selectedRow, withEarlier } from './shell/
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
-import { webLink } from './markdown/markdown.js';
+import { MarkdownLinksContext } from './markdown/markdownLinks.js';
+import type { MarkdownLinks } from './markdown/markdownLinks.js';
 import { collapsedGroups, GROUPS_KEY } from './list/listState.js';
 import { hasMainText } from './dialogs/dialogModel.js';
 import { newView } from './shell/pageUiState.js';
@@ -12,6 +13,7 @@ import type { ArtifactView, ItemView, ReplyView } from '@switchboard/protocol';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
+import { h } from 'preact';
 import type { ComponentChild } from 'preact';
 import { sourceIcons } from './list/list.js';
 import { renderHeader } from './conversation/header.js';
@@ -307,6 +309,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   let state: PageState = EMPTY;
   const view: PageUiState = newView();
+  // What a link in Markdown output opens (markdownLinks.tsx), wherever the page draws Markdown.
+  const markdownLinks: MarkdownLinks = {
+    openFile: (target) => documents.openFileLink(target),
+    openWorktreeFile: (path, line) => repository.openDiskFile(path, line),
+    openArtifact: (path) => documents.openArtifact(path),
+    openWebLink: (url, name) => links.openTextLink(url, name),
+  };
   // The file viewer of file tabs and artifact tabs (fileView.tsx), whose code follows this device's Wrap as the Changes tab's does.
   const fileViews = new FileViews({
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
@@ -317,6 +326,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     toggleWrap: (wrapped) => keepWrap(wrapped ? 'off' : 'on'),
     quote: (path, start, end, lines) => composer.quote(quoteText(shownPath(path), start, end, null, null, lines)),
     now: () => deps.now(),
+    links: markdownLinks,
   });
   /** A path as a file's head shows it: relative to the session's working folder inside it, else as it is. */
   const shownPath = (path: string): string => {
@@ -400,6 +410,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     quote: (text) => composer.quote(text),
     shownPath: (path) => shownPath(path),
     say: (text) => toastBox.show(text),
+    links: markdownLinks,
   }));
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
@@ -410,6 +421,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     post: (name, body, options) => post(name, body, false, options),
     root,
     statesHost,
+    links: markdownLinks,
     signal: listening.signal,
     row: () => selectedRow(state),
     icons: () => sourceIcons(state.header),
@@ -991,7 +1003,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       preactPanes.add(pane);
     }
 
-    mount(pane, tree);
+    // Each pane's Markdown output runs its links through the page (`MarkdownBody`).
+    mount(pane, tree === null ? null : h(MarkdownLinksContext.Provider, { value: markdownLinks }, tree));
   };
   /** The classes each pane host was last given for what it shows (`paneClasses`), and the kind whose pane it last drew (`drawKind`). */
   const paneShown = new WeakMap<HTMLElement, { classes: readonly string[]; kind: TabKind | null }>();
@@ -1877,7 +1890,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     copyReply: (reply) => void navigator.clipboard?.writeText(reply.opening),
     openReply: (id) => openReply(id),
     earlier: () => void earlier(),
-    openTextLink: (url, name) => links.openTextLink(url, name),
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
@@ -1925,14 +1937,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.tabMenu = false;
     }
 
-    // A web link in other Markdown text, as History's or a document's, opens as the conversation's does (`openTextLink`); the timeline's
-    // replies open their own.
-    const web = target.closest('.timeline') !== null ? null : target.closest<HTMLAnchorElement>('.body a[href][target="_blank"]');
-
-    if (web !== null && webLink(web.getAttribute('href') ?? '') && links.openTextLink(web.href, web.textContent ?? '')) {
-      event.preventDefault();
-      return;
-    }
     // A fixed tab, in the column's strip (`data-side`) or the conversation's (`data-tab`), chooses its kind, or opens it its own way.
     const fixed = target.closest<HTMLElement>('[data-side], [data-tab]');
     const chosen = fixed === null ? null : choice.named(fixed.dataset['side'] ?? fixed.dataset['tab'] ?? '');
@@ -2018,21 +2022,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         cards.forRow(workItemId, select(workItemId));
         break;
       }
-      case 'anchor': {
-        // A link to a place in the same Markdown (markdown.ts): the heading or footnote of that name in the same document.
-        const place = [...(button!.closest('.body')?.querySelectorAll<HTMLElement>('[data-anchor]') ?? [])].find((one) => one.dataset['anchor'] === button!.dataset['target']);
-
-        // A place inside a closed section is shown first, each section around it opened.
-        for (let section = place?.parentElement?.closest('details'); section; section = section.parentElement?.closest('details')) {
-          section.open = true;
-        }
-
-        place?.scrollIntoView?.({ block: 'start' });
-        break;
-      }
-      case 'copy-code':
-        void navigator.clipboard?.writeText((button!.parentElement?.querySelector('pre')?.textContent ?? '').replace(/\n$/, ''));
-        break;
       default:
         // The features' controls (`PageFeature.click`), after the page's own links and tabs, as History's States dialog shows web links.
         if (features.click(target, event)) {
@@ -2098,13 +2087,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   }, { signal: listening.signal });
   root.addEventListener('keydown', (event) => {
-    // Enter on a focused link to a place in the same Markdown goes there, as a click does.
-    if (event.key === 'Enter' && event.target instanceof HTMLElement && event.target.matches('a.anchor-link[data-action="anchor"]')) {
-      event.preventDefault();
-      event.target.click();
-      return;
-    }
-
     // Left and Right, Home and End move between a tab strip's tabs, as in a tab list; Enter or Space then chooses one.
     const tab = event.target instanceof HTMLElement && event.target.getAttribute('role') === 'tab' ? event.target : null;
     const tabs = tab === null ? [] : [...(tab.closest('.tabs')?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];

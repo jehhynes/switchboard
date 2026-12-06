@@ -16,6 +16,7 @@ import { diffLayout, keepWrap, storedLayout, storedWrap } from './wrapPreference
 import { errorOf, onDisk, onlyRange, pointName, treePinned, TREE_FLYOUT_MAX_WIDTH, TREE_PIN_KEY, TREE_WIDTH_KEY } from './repositoryModel.js';
 import type { FileOpen, RepositoryModel, TreeMode, TreeState } from './repositoryModel.js';
 import type { DiffModule } from '../diff/types.js';
+import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 
 /** What a tab of the repository is drawn with. */
 export interface RepositoryViewDeps {
@@ -32,6 +33,8 @@ export interface RepositoryViewDeps {
   drawDiagrams?(element: HTMLElement): void;
   /** Puts a quote of lines at the end of the message being written, for the conversation the page shows. */
   quote?(text: string): void;
+  /** What a link in a Markdown file's preview opens. */
+  links: MarkdownLinks;
 }
 
 /** The tree's button on the bar while the tree is not pinned: VS Code's sidebar toggle, so it reads as showing a panel rather than as another list. */

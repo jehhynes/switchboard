@@ -1,5 +1,6 @@
 // The History feature (architecture.md § Web page): its tab, its open state, the server reads that keep it current while it shows, and the States
 // dialog. It owns the `history` slice; the page composes it from the inputs below and reaches it only through what it returns.
+import { h } from 'preact';
 import type { ComponentChild } from 'preact';
 import type { PageRow, ScopeView, StateView } from '@switchboard/protocol';
 import type { SourceIcon } from '@switchboard/core';
@@ -9,6 +10,8 @@ import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { PageFeature } from '../shell/feature.js';
 import { mount } from '../shell/island.js';
+import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
+import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { tabUrl } from '../shell/pageState.js';
 import { withScroll } from '../shell/route.js';
 import type { ScrollPlace, TabSetPart } from '../shell/route.js';
@@ -31,6 +34,8 @@ export interface HistoryInputs {
   /** The page's root, whose History controls and fields the feature follows, and its States dialog's host. */
   root: HTMLElement;
   statesHost: HTMLElement;
+  /** What a link in its Markdown opens. */
+  links: MarkdownLinks;
   /** Ends the feature's listeners, reads and timers with the page. */
   signal: AbortSignal;
   /** The open work item's row, its scope and the session state the page pins; null for none. */
@@ -331,7 +336,9 @@ export function historyFeature(inputs: HistoryInputs): History {
         }
       }
 
-      mount(inputs.statesHost, shows && offered() ? renderStatesDialog(shown, inputs.state(), inputs.now(), head()) : null);
+      const dialog = shows && offered() ? renderStatesDialog(shown, inputs.state(), inputs.now(), head()) : null;
+
+      mount(inputs.statesHost, dialog === null ? null : h(MarkdownLinksContext.Provider, { value: inputs.links }, dialog));
     },
     event: (type, before) => {
       // A new pinned state moves the one before it into the timeline, which the next read brings.

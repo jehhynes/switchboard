@@ -5,7 +5,7 @@ import { FileIcon } from './fileIcons.js';
 
 export { linkTarget, localFileUrl } from './localLinks.js';
 export type { LocalFileData } from './localLinks.js';
-import { linkTarget, localFileUrl, localMarkdown } from './localLinks.js';
+import { localFileUrl, localMarkdown } from './localLinks.js';
 import type { LocalFileData } from './localLinks.js';
 import { nextReadVersion } from './readVersion.js';
 import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
@@ -338,24 +338,10 @@ export class LocalFilesController {
     this.deps.draw();
   }
 
-  /**
-   * Handles a click on a local file link or a file tab; false for any other click. A paired device's page opens links too: the
-   * server sends it only files in the session's working folder and its work item's checkouts, and says why it refuses any other (architecture.md § Remote access).
-   */
+  /** Handles a click on a file tab; false for any other click. */
   click(target: HTMLElement): boolean {
     const button = target.closest<HTMLElement>('[data-action]');
     const action = button?.dataset['action'];
-
-    if (action === 'local-file') {
-      const link = linkTarget(button!.dataset['target'] ?? '');
-
-      if (link !== null) {
-        this.deps.openFile(link.path, link.line);
-      }
-
-      return true;
-    }
-
     const tab = this.view.tabs.find((one) => one.id === Number(button?.dataset['local']));
 
     if (action === 'local-tab' && tab !== undefined) {

@@ -8,6 +8,7 @@ import { linkInfo } from '../../changes/changesTree.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import type { StackData, StackLink } from '@switchboard/protocol';
+import { reply } from '../../test/pageFixtures.js';
 import { fullTime } from '../../shell/formatTime.js';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
@@ -328,8 +329,7 @@ describe('the repository tree', () => {
     fixture.ignoredTop = ['.wip/'];
     fixture.folderAnswers.set('.wip', { status: 200, body: { scopeGen: 3, dir: '.wip', paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md'], more: false } });
     fixture.folderAnswers.set('.wip/artifacts', { status: 200, body: { scopeGen: 3, dir: '.wip/artifacts', paths: [], ignored: ['.wip/artifacts/plan.md'], more: false } });
-    fixture.start();
-    fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target=".wip/artifacts/">artifacts</a>');
+    fixture.start().source.emit('reply', { reply: reply('r1', 1, { opening: 'See [artifacts](.wip/artifacts/).' }) });
     fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target=".wip/artifacts/"]')!.click();
     await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/artifacts'));
     expect(fixture.gets.filter((url) => url.includes('&dir='))).toEqual(['/v1/conversation/tree?pageKey=pk&dir=.wip', '/v1/conversation/tree?pageKey=pk&dir=.wip%2Fartifacts']);
@@ -337,8 +337,7 @@ describe('the repository tree', () => {
   });
 
   it('opens the tree as a flyout at the folder a link names on a narrow page', async () => {
-    fixture.start(900);
-    fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="src/match/">match</a>');
+    fixture.start(900).source.emit('reply', { reply: reply('r1', 1, { opening: 'See [match](src/match/).' }) });
     fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target="src/match/"]')!.click();
     await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:src/match'));
     expect(document.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
@@ -354,7 +353,7 @@ describe('the repository tree', () => {
 
     const { source } = fixture.start();
 
-    fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target=".wip/notes/">notes</a>');
+    source.emit('reply', { reply: reply('r1', 1, { opening: 'See [notes](.wip/notes/).' }) });
     fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target=".wip/notes/"]')!.click();
     await vi.waitFor(() => expect(fixture.gets).toContain('/v1/conversation/tree?pageKey=pk&dir=.wip'));
     // The page draws again while .wip is read.

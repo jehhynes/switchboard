@@ -8,6 +8,7 @@ import { EMPTY } from '../../shell/pageState.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
 import { artifact as pageArtifact } from '../../test/pageFixtures.js';
+import { markdownHandlers } from '../../test/pageFixtures.js';
 
 const artifact = (path: string, type: ArtifactView['type'], patch: Partial<ArtifactView> = {}): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: 'Rollout steps', ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt: 1_000, ...patch });
 const parse = (markup: string): HTMLElement => {
@@ -21,7 +22,7 @@ const parse = (markup: string): HTMLElement => {
 const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined; text?: string | null }, now = 1500): string => {
   const pane = document.createElement('div');
 
-  new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => now }).draw(pane, artifactFileSpec('key', one, doc, null));
+  new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => now, links: markdownHandlers() }).draw(pane, artifactFileSpec('key', one, doc, null));
   return pane.innerHTML;
 };
 
