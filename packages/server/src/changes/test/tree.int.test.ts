@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, symlinkSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -262,8 +262,11 @@ describe('PageTree.search', gitTimeout, () => {
 
   it(`answers at its ${SEARCH_TIMEOUT_MS} ms limit when a process git started holds the output open after git exits`, async () => {
     const made = repo();
+    const stop = join(made.root, 'stop-held');
     // Stands in for git: starts a process that inherits its output pipes, detached so it outlives git on Windows too, prints its ID and exits.
-    const holder = "const held = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit', detached: true }); process.stderr.write(String(held.pid), () => process.exit(0));";
+    // The held process exits once the stop file exists.
+    const heldCode = `setInterval(() => require('node:fs').existsSync(${JSON.stringify(stop)}) && process.exit(0), 20)`;
+    const holder = `const held = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(heldCode)}], { stdio: 'inherit', detached: true }); process.stderr.write(String(held.pid), () => process.exit(0));`;
     let exited: Promise<unknown> = Promise.resolve();
     let pid = 0;
     const { tree } = page(made.root, {
@@ -281,7 +284,7 @@ describe('PageTree.search', gitTimeout, () => {
       vi.useRealTimers();
 
       if (pid > 0) {
-        process.kill(pid);
+        writeFileSync(stop, '');
 
         while (running(pid)) {
           await new Promise((resolve) => setTimeout(resolve, 20));

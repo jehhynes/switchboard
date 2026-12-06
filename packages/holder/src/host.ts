@@ -50,6 +50,11 @@ export interface HostOptions {
    * Without it, or when it fails, an end kills the process tree at once.
    */
   closePty?: (pty: Pty) => boolean;
+  /**
+   * Whether a close before the program's first output is lost, as a Windows pseudo-console's is: its first output comes once the program is
+   * attached. An end then waits for that output, within the grace time, before it closes the pseudo-terminal.
+   */
+  closeAfterOutput?: boolean;
   /** Frees what the pseudo-terminal library keeps after the program exited, such as node-pty's output thread on Windows (mechanics M168). */
   releasePty?: (pty: Pty) => void;
   /** How long a program has to exit after its pseudo-terminal closed before its process tree is killed. */
@@ -106,6 +111,8 @@ interface Held {
   /** Rises on every output, resize and input, so a snapshot reader can tell a screen it has already read. */
   rev: number;
   exitWaiters: Set<() => void>;
+  /** Called at the program's first output, which an end waits for before it closes the pseudo-terminal. */
+  outputWaiters: Set<() => void>;
   removal: NodeJS.Timeout | null;
 }
 
@@ -528,6 +535,7 @@ export class Host {
       viewers: new Set(),
       rev: 0,
       exitWaiters: new Set(),
+      outputWaiters: new Set(),
       removal: null,
     };
 
@@ -547,6 +555,12 @@ export class Host {
 
     held.lastOutputAt = this.#now();
     held.rev++;
+
+    for (const waiter of held.outputWaiters) {
+      waiter();
+    }
+
+    held.outputWaiters.clear();
 
     if (held.head.length < HEAD_CHARS) {
       held.head += data.slice(0, HEAD_CHARS - held.head.length);
@@ -787,22 +801,45 @@ export class Host {
   }
 
   /**
-   * Closes the pseudo-terminal, so the program can end its own children, and kills the process tree if the program has not exited within the
-   * grace time, or at once when the pseudo-terminal cannot be closed. One deadline covers both, so an end that hangs is answered too.
+   * Closes the pseudo-terminal, after the program's first output with `closeAfterOutput`, so the program can end its own children, and kills
+   * the process tree if the program has not exited within the grace time, or at once when the pseudo-terminal cannot be closed. One deadline
+   * covers both, so an end that hangs is answered too.
    */
   async #endProgram(held: Held, deadlineMs: number): Promise<'exited' | 'late' | { error: string }> {
     const timers: NodeJS.Timeout[] = [];
     const after = <T>(ms: number, value: T): Promise<T> => new Promise((resolve) => timers.push(setTimeout(() => resolve(value), Math.max(0, ms))));
     let waiter: (() => void) | undefined;
+    let outputWaiter: (() => void) | undefined;
     const exited = new Promise<'exited'>((resolve) => {
       waiter = () => resolve('exited');
       held.exitWaiters.add(waiter);
     });
     const deadline = after(deadlineMs, 'late' as const);
+    const graceMs = this.#options.closeGraceMs ?? CLOSE_GRACE_MS;
+    /** False once the program showed no output within the grace, whose close is not waited for. */
+    let closeGrace = true;
 
     try {
-      if (this.#close(held)) {
-        const graceMs = this.#options.closeGraceMs ?? CLOSE_GRACE_MS;
+      // A Windows pseudo-console closed before its first output leaves the program running (mechanics M179). A program that shows no output
+      // within the grace has its terminal closed and its tree killed at once.
+      if (this.#options.closeAfterOutput === true && this.#options.closePty !== undefined && held.lastOutputAt === null && held.closedAt === null) {
+        const output = new Promise<'output'>((resolve) => {
+          outputWaiter = () => resolve('output');
+          held.outputWaiters.add(outputWaiter);
+        });
+        const first = await Promise.race([exited, deadline, output, after(graceMs, 'grace' as const)]);
+
+        if (first === 'exited' || first === 'late') {
+          return first;
+        }
+
+        closeGrace = first === 'output';
+      }
+
+      if (!closeGrace) {
+        this.#close(held);
+        this.#options.log?.(`Session ${held.session} showed no output within ${graceMs / 1000} seconds; ending its process tree.`);
+      } else if (this.#close(held)) {
         const first = await Promise.race([exited, deadline, after(graceMs - (performance.now() - held.closedAt!), 'grace' as const)]);
 
         if (first !== 'grace') {
@@ -819,6 +856,10 @@ export class Host {
       }
 
       held.exitWaiters.delete(waiter!);
+
+      if (outputWaiter !== undefined) {
+        held.outputWaiters.delete(outputWaiter);
+      }
     }
   }
 

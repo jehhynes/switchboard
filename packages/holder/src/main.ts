@@ -155,6 +155,7 @@ async function main(): Promise<void> {
     spawnPty: await loadNodePty(),
     killTree: (pid) => killTree(pid),
     closePty: (pty) => closePseudoTerminal(pty),
+    closeAfterOutput: process.platform === 'win32',
     releasePty: (pty) => void releasePseudoTerminal(pty),
     log,
     memory: (pids) => sampler.memory(pids),

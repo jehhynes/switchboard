@@ -2161,3 +2161,11 @@ The offline startup limitation below is superseded by M145's verified-origin she
 - **Result:** 2,903 messages (5%) had such a line after them. Dated earlier by: a tool result, 805 (median 45 ms, 90th percentile 9.6 s, up to 119 s within an hour), as a tool that started before a message queued while it ran records its result with an earlier time; `isMeta` lines, 1,829 (median 19 ms, 90th percentile 3.3 s, one 31 minutes); a `dequeue`, 55, and an `enqueue`, 5 (under 0.1 s); other user lines, 56, and task notifications, 15 (at most 1.1 s); compact summaries, 138, most dated days earlier. A `/model` run during a turn was written after a later `enqueue`, its lines 76 s older. Lags of days come from resumed or compacted sessions that copy older lines.
 - **Not established:** whether Claude Code ever dates the operator's own message line before the time it was typed.
 - **Current use:** delivery confirmation reads every line of the bounded read for the message and does not stop at an older one (architecture.md § Typing a message, Confirmation).
+
+## M179. A Windows pseudo-console closed before its first output, 2026-12-06
+
+- **Versions:** node-pty 1.2.0-beta.18, Node.js v24.14.0, on Windows 11 Pro 10.0.26300.
+- **Source:** the built holder (`packages/holder/src/test/main.int.test.ts`) ran `node -e "setInterval(() => {}, 1000)"`, which prints nothing, and killed it after waiting 0, 50, 100, 200, 400, 800 and 1,500 ms from `spawned`, reading the session's first output before each kill.
+- **Result:** the kill with no output yet waited out the 5 s close grace and ended the program by the tree kill; every kill after the pseudo-console's first output, `ESC[?9001h ESC[?1004h`, which it writes before the program prints anything, ended the program by the close in about 60 ms. With the close waiting for the first output, 25 kills right after `spawned` under load each took 68 to 94 ms.
+- **Not established:** why the close is lost, and whether a Linux pseudo-terminal loses a hang-up that comes before the program's first output.
+- **Current use:** on Windows the holder closes a pseudo-terminal only after its first output (`closeAfterOutput`, architecture.md § Ending a session).

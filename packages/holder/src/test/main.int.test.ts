@@ -192,6 +192,33 @@ describe('built holder', () => {
     expect(await holder.exited).toBe(0);
   }, 30_000);
 
+  it("ends a program killed as soon as it has started, before it could see its terminal close, without waiting out the close's grace", async () => {
+    const switchboardFolder = newSwitchboardFolder();
+    const holder = startHolder(switchboardFolder);
+    const found = await record(switchboardFolder, holder);
+    const client = await HolderClient.connect({ port: found.port, token: found.token });
+
+    let counted = 0;
+
+    // The path each kill took is read from the holder's log, not from the time it took, which load stretches. A kill whose pseudo-console
+    // wrote no first output within the grace took the fallback and does not count; one whose close was lost after it fails the test.
+    for (let n = 1; counted < 3 && n <= 6; n++) {
+      const session = `s${n}`;
+      const { pid } = await client.spawn({ session, label: 'item 1', ...nodeProgram('setInterval(() => {}, 1000);') });
+
+      pids.push(pid);
+      await client.kill(session);
+      expect(alive(pid)).toBe(false);
+      expect(holder.output(), holder.output()).not.toContain(`Session ${session} did not exit within`);
+      counted += holder.output().includes(`Session ${session} showed no output within`) ? 0 : 1;
+    }
+
+    expect(counted, holder.output()).toBe(3);
+
+    await client.shutdown();
+    expect(await holder.exited).toBe(0);
+  }, 60_000);
+
   it("answers a full scrollback's snapshot of a program's output, asked for as soon as the program has printed it, within the client's own 5-second deadline", async () => {
     const switchboardFolder = newSwitchboardFolder();
 

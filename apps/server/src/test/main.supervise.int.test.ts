@@ -109,6 +109,7 @@ describe('server entry point', () => {
     mkdirSync(switchboardFolderOf(home), { recursive: true });
     const ready = join(home, 'allow-server-start');
     const cancel = join(home, 'cancel-server-start');
+    const crash = join(home, 'crash-server');
     const clock = join(home, 'supervisor-clock.mjs');
     const requested = join(home, 'supervisor-clock-requested');
     const checked = join(home, 'supervisor-clock-checked');
@@ -118,13 +119,22 @@ describe('server entry point', () => {
       writeFileSync(`${requested}-${step}`, '');
       await until(() => existsSync(`${checked}-${step}`) ? true : null);
     };
-    // Hold the first start before it takes the lock to model a slow runner. An unexpected start after the stop exits before serving.
+    // Hold the first start before it takes the lock to model a slow runner. An unexpected start after the stop exits before serving. A server
+    // that finds the crash file removes it and kills itself, so the test forces an exit without signalling a pid.
     writeFileSync(serverBundlePath(home), `
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 const cancelled = () => existsSync(${JSON.stringify(cancel)}) || existsSync(${JSON.stringify(`${requested}-stopped`)});
 while (!existsSync(${JSON.stringify(ready)}) && !cancelled()) await setTimeout(25);
-if (!cancelled()) await import(${JSON.stringify(pathToFileURL(main).href)});
+if (!cancelled()) {
+  setInterval(() => {
+    if (existsSync(${JSON.stringify(crash)})) {
+      rmSync(${JSON.stringify(crash)});
+      process.kill(process.pid, 'SIGKILL');
+    }
+  }, 25).unref();
+  await import(${JSON.stringify(pathToFileURL(main).href)});
+}
 `);
     // Only the supervisor gets this preload. Detached servers drop NODE_OPTIONS and use the real clock.
     writeFileSync(clock, `
@@ -180,7 +190,7 @@ globalThis.setTimeout = (callback, ms, ...args) => {
 
       // A forced exit is a crash: the supervisor starts the server again. A new server is told by its record's token, since Windows can give it the
       // killed server's pid.
-      process.kill(first.pid, 'SIGKILL');
+      writeFileSync(crash, '');
       await checkAt('crash');
 
       const again = await until(() => {

@@ -51,6 +51,56 @@ describe('ending a session by closing its terminal', () => {
     client.close();
   });
 
+  it('closes a terminal whose close is lost before the first output once the program has shown output, and does not wait out the grace', async () => {
+    const ref: { current: TestHost | null } = { current: null };
+    const closes: number[] = [];
+
+    ref.current = await started({ closePty: closer(ref, 50, closes), closeAfterOutput: true, closeGraceMs: 10_000 });
+
+    const client = await HolderClient.connect({ port: ref.current.port, token: TOKEN });
+
+    await client.spawn(spawnRequest('s1'));
+    const killed = client.kill('s1');
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(closes).toEqual([]);
+    ref.current.ptys[0]!.emit('\u001b[?9001h');
+    expect(await killed).toBe(129);
+    expect(closes).toEqual([1000]);
+    expect(ref.current.killed).toEqual([]);
+    client.close();
+  });
+
+  it('closes the terminal of a program that shows no output within the grace time and kills its tree at once', async () => {
+    const ref: { current: TestHost | null } = { current: null };
+    const closes: number[] = [];
+
+    const logs: string[] = [];
+
+    ref.current = await started({ closePty: closer(ref, null, closes), closeAfterOutput: true, closeGraceMs: 100, log: (message) => logs.push(message) });
+
+    const client = await HolderClient.connect({ port: ref.current.port, token: TOKEN });
+    const startedAt = Date.now();
+
+    await client.spawn(spawnRequest('s1'));
+    expect(await client.kill('s1')).toBe(1);
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(90);
+    expect(closes).toEqual([1000]);
+    expect(ref.current.killed).toEqual([1000]);
+    expect(logs).toEqual(['Session s1 showed no output within 0.1 seconds; ending its process tree.']);
+    client.close();
+  });
+
+  it('kills the tree of a program with no output at once when there is no terminal close to wait for', async () => {
+    const state = await started({ closeAfterOutput: true, closeGraceMs: 10_000 });
+    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+
+    await client.spawn(spawnRequest('s1'));
+    expect(await client.kill('s1')).toBe(1);
+    expect(state.killed).toEqual([1000]);
+    client.close();
+  });
+
   it('stops passing input and sizes once the terminal is closed', async () => {
     const ref: { current: TestHost | null } = { current: null };
     const closes: number[] = [];
