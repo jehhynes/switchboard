@@ -3,7 +3,8 @@
 import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
 import type { LocalFileView } from '@switchboard/core/fileRoutes';
 import { routeUrl } from '../connection/call.js';
-import { escape, markdownBody, renderMarkdown } from '../markdown/markdown.js';
+import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
+import type { LinkAnswer, Markup } from '../markdown/markdown.js';
 
 /** What the server answers for a local file or folder. */
 export type LocalFileData = LocalFileView;
@@ -95,8 +96,8 @@ export function decodedTarget(text: string): string {
 }
 
 /** A link's attributes that open its target, as `linkTarget` reads it, in a file tab of the page (`LocalFilesController`). */
-export function fileTabLink(target: string): string {
-  return `class="path-link" title="${escape(target)}" tabindex="0" role="link" data-action="local-file" data-target="${escape(target)}"`;
+export function fileTabLink(target: string): LinkAnswer {
+  return { attributes: { class: 'path-link', title: target, tabindex: '0', role: 'link', 'data-action': 'local-file', 'data-target': target } };
 }
 
 /** A segment of a name the artifact route serves, as `ARTIFACT_SEGMENT` in packages/conversation/src/artifacts.ts reads it. */
@@ -177,7 +178,7 @@ export function watchPictures(root: HTMLElement, signal: AbortSignal): void {
 }
 
 /** A Markdown file as the page draws an artifact: its relative pictures from its folder and its relative links opening in file tabs. */
-export function localMarkdown(key: string, data: LocalFileData): string {
+export function localMarkdown(key: string, data: LocalFileData): Markup {
   const dir = data.path.slice(0, data.path.lastIndexOf('/'));
   const decoded = decodedTarget;
   const base = (src: string): string | null => {
@@ -185,7 +186,7 @@ export function localMarkdown(key: string, data: LocalFileData): string {
 
     return localFileUrl(key, absolute(src) ? path : joinPath(dir, path), true);
   };
-  const link = (href: string): string | null => {
+  const link = (href: string): LinkAnswer => {
     if (href.startsWith('#') || absolute(href)) {
       return null;
     }

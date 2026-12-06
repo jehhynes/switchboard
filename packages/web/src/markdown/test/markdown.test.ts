@@ -4,8 +4,12 @@ import MarkdownIt from 'markdown-it';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { describe, expect, it, vi } from 'vitest';
 import { KEPT_LONGEST } from '../lru.js';
-import { renderCardText, renderInline, renderMarkdown, slug } from '../markdown.js';
+import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, slug } from '../markdown.js';
 
+/** The renderers' HTML, to compare as text. */
+const renderMarkdown = (...args: Parameters<typeof markdownMarkup>): string => Markup.html(markdownMarkup(...args));
+const renderInline = (text: string): string => Markup.html(inlineMarkup(text));
+const renderCardText = (text: string): string => Markup.html(cardMarkup(text));
 /** The Markdown as the page would hold it: parsed into a detached host. */
 const dom = (text: string): HTMLElement => {
   const host = document.createElement('div');
@@ -358,7 +362,7 @@ describe('links a caller refuses', () => {
 
     host.innerHTML = renderMarkdown('[rel](../out.md) [abs](/etc/passwd) [uri](file:///D:/x.ts) [ok](a.md) [web](https://example.com)', undefined, (href) => {
       asked.push(href);
-      return href === 'a.md' ? 'data-action="changes-file" data-path="a.md"' : { denied: 'Only files of this worktree <open> here.' };
+      return href === 'a.md' ? { attributes: { 'data-action': 'changes-file', 'data-path': 'a.md' } } : { denied: 'Only files of this worktree <open> here.' };
     });
 
     expect(asked).toEqual(['../out.md', '/etc/passwd', 'file:///D:/x.ts', 'a.md']);
@@ -376,6 +380,30 @@ describe('links a caller refuses', () => {
 
     expect(links[3]!.dataset['action']).toBe('changes-file');
     expect(links[4]!.getAttribute('target')).toBe('_blank');
+  });
+
+  it("escapes the resolver's attribute values, so a path with quotes, angle brackets and ampersands stays one attribute's text", () => {
+    const host = document.createElement('div');
+    const path = 'docs/a "b" <img src=x onerror=alert(1)> & \'c\'.md';
+
+    host.innerHTML = renderMarkdown('[x](notes.md)', undefined, () => ({ attributes: { 'data-action': 'changes-file', 'data-path': path, title: path } }));
+    const link = host.querySelector('a')!;
+
+    expect([...link.attributes].map((one) => [one.name, one.value])).toEqual([
+      ['data-action', 'changes-file'],
+      ['data-path', path],
+      ['title', path],
+    ]);
+    expect(host.querySelector('img')).toBeNull();
+  });
+
+  it('drops a resolver attribute name that is not a link attribute, so a name cannot add markup or a handler', () => {
+    const host = document.createElement('div');
+
+    host.innerHTML = renderMarkdown('[x](notes.md)', undefined, () => ({ attributes: { 'data-path': 'a.md', 'x"><img src=x onerror=alert(1) y': '1', onclick: 'alert(1)', 'data-X': '2' } }));
+
+    expect(host.querySelector('img')).toBeNull();
+    expect([...host.querySelector('a')!.attributes].map((one) => one.name)).toEqual(['data-path']);
   });
 
   it('keeps a file tab link when the resolver answers null, as before', () => {

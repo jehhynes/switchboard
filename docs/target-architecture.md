@@ -484,7 +484,7 @@ One manifest lists a release's contents — server, holder and its native module
 
 ### 11.1 Structure
 
-One Preact tree with event handlers on components; no `data-action` switch, no pane ownership map, no focus repair around redraws. Shared UI renders as components, not as HTML strings parsed back into nodes ([trusted.tsx:12](../packages/web/src/markdown/trusted.tsx#L12)); Markdown output is the one trusted-markup type, constructed only by the Markdown renderer.
+One Preact tree with event handlers on components; no `data-action` switch, no pane ownership map, no focus repair around redraws. Shared UI renders as components, not as HTML strings parsed back into nodes; Markdown output is the one trusted-markup type, constructed only by the Markdown renderer.
 
 xterm, the diff viewer, Mermaid, artifact frames and extension-hosted site frames are imperative engines. Each sits in one component that mounts, updates and disposes it and keeps the instance across layout changes.
 

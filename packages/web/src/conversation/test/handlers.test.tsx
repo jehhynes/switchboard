@@ -18,7 +18,7 @@ const prompt = { id: 'p1', lines: ['Allow the edit?'], options: [{ key: '1', lab
 
 describe('handlers a component needs', () => {
   it('refuses to draw a question card, an Answers bubble or a terminal prompt outside the provider of its handlers', () => {
-    expect(() => draw(<QuestionCard card={card} draft={undefined} render={{ canAnswer: true, inline: (text) => text }} />)).toThrow('A question card drawn outside its provider');
+    expect(() => draw(<QuestionCard card={card} draft={undefined} render={{ canAnswer: true }} />)).toThrow('A question card drawn outside its provider');
     expect(() => draw(<AnswersBubble text={'[Answers]\nport: A'} answered={[]} />)).toThrow('A question card drawn outside its provider');
     expect(() => draw(<Prompt prompt={prompt as never} title="Claude asks" waitingFor="permission" sending={false} />)).toThrow('A timeline piece drawn outside its provider');
   });

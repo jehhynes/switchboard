@@ -24,9 +24,42 @@ const mailLink = (url: string): boolean => /^mailto:/i.test(url.trim());
 // markdown-it's own check refuses `file:`, which agents use for a file on another drive or outside the working folder.
 markdown.validateLink = (url) => webLink(url) || mailLink(url) || !/^[a-z][a-z0-9+.-]*:/i.test(url.trim()) || /^(?:[a-z]:|file:)/i.test(url.trim());
 
-export function escape(text: string): string {
+function escape(text: string): string {
   return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 }
+
+/** What `Markup`'s constructor takes besides the HTML, held by this file alone. */
+const MADE_HERE = Symbol('markup');
+let made: (html: string) => Markup;
+
+/**
+ * HTML this renderer made from Markdown: the one kind of markup the page draws as nodes (`trusted`). Only this file makes one: the constructor
+ * is private and refuses a call without this file's symbol, and an object cast to `Markup` lacks its private field, so reading its HTML throws.
+ */
+export class Markup {
+  readonly #html: string;
+
+  private constructor(key: symbol, html: string) {
+    if (key !== MADE_HERE) {
+      throw new TypeError('Only the Markdown renderer makes markup.');
+    }
+
+    this.#html = html;
+  }
+
+  /** The HTML of markup this file made; throws a TypeError for any other object. */
+  static html(markup: Markup): string {
+    return markup.#html;
+  }
+
+  static {
+    made = (html) => new Markup(MADE_HERE, html);
+  }
+}
+
+// So no module can replace `Markup.html`, which `trusted` reads through.
+Object.freeze(Markup);
+Object.freeze(Markup.prototype);
 
 // Emoji shortcodes as GitHub's, without the `:)` shortcuts GitHub does not have.
 markdown.use(emoji, { shortcuts: {} });
@@ -543,36 +576,44 @@ markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${COP
  * `renderMarkdown`'s HTML by its text, the least recently used first, within the bounds `trusted`'s HTML has (`textCache`), so a draw of a long
  * conversation fits and a long document is rendered each time rather than kept.
  */
-const rendered = textCache<string>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
-
-/** What a link resolver answers for a link to a path: the attributes of its `<a>`, null to open it in a file tab, or why it may not open. */
-export type LinkAnswer = string | null | { denied: string };
+const rendered = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
 
 /**
- * Markdown as HTML: a web link opens in a new tab with no referrer; a link to a place in the text (`#name`) scrolls to it; a link to a path
+ * What a link resolver answers for a link to a path: the attributes of its `<a>` by name, their values as plain text, which this file escapes;
+ * null to open it in a file tab; or why it may not open. A name outside `LINK_ATTRIBUTES` and `data-` names is dropped.
+ */
+export type LinkAnswer = { attributes: Readonly<Record<string, string>> } | { denied: string } | null;
+
+/** The attributes a resolver may give a link, besides `data-` ones of lowercase words. */
+const LINK_ATTRIBUTES = new Set(['class', 'title', 'tabindex', 'role', 'href', 'target', 'rel']);
+
+const linkAttribute = (name: string): boolean => LINK_ATTRIBUTES.has(name) || /^data-[a-z]+(?:-[a-z]+)*$/.test(name);
+
+/**
+ * Markdown as markup: a web link opens in a new tab with no referrer; a link to a place in the text (`#name`) scrolls to it; a link to a path
  * keeps its text, shows its target as a tooltip and opens in a file tab of the page (`data-action="local-file"`). `base`, when given, turns an
  * image's relative source into the artifact file route, for an artifact's Markdown, and `link` a link's target into the attributes of its
  * `<a>`, null for a file tab, or `denied` for plain text that says why it does not open, so a link the caller refuses never falls back to
  * the file tab's wider route.
  */
-export function renderMarkdown(text: string, base?: (path: string) => string | null, link?: (href: string) => LinkAnswer): string {
+export function renderMarkdown(text: string, base?: (path: string) => string | null, link?: (href: string) => LinkAnswer): Markup {
   if (base !== undefined || link !== undefined) {
-    return linkify(markdown.render(text), base, link);
+    return made(linkify(markdown.render(text), base, link));
   }
 
   // Without a resolver the HTML depends on the text alone, so a reply drawn again is not rendered again.
   let html = rendered.get(text);
 
   if (html === undefined) {
-    html = linkify(markdown.render(text));
+    html = made(linkify(markdown.render(text)));
     rendered.set(text, html);
   }
 
   return html;
 }
 
-export function renderInline(text: string): string {
-  return linkify(markdown.renderInline(text));
+export function renderInline(text: string): Markup {
+  return made(linkify(markdown.renderInline(text)));
 }
 
 /**
@@ -584,9 +625,9 @@ const cardMarkdown = new MarkdownIt('zero', { html: false, linkify: true, breaks
 
 cardMarkdown.validateLink = markdown.validateLink;
 
-/** A card's context or description as HTML, its links as `renderMarkdown` draws them. */
-export function renderCardText(text: string): string {
-  return linkify(cardMarkdown.render(text)).trimEnd();
+/** A card's context or description as markup, its links as `renderMarkdown` draws them. */
+export function renderCardText(text: string): Markup {
+  return made(linkify(cardMarkdown.render(text)).trimEnd());
 }
 
 /** The place a `#name` link names, as written before markdown-it escaped and encoded it. */
@@ -617,13 +658,13 @@ function linkify(html: string, base?: (path: string) => string | null, link?: (h
 
       const to = link?.(href) ?? null;
 
-      if (to !== null && typeof to === 'object') {
+      if (to !== null && 'denied' in to) {
         // Text with no action: nothing the page could open, with why as its tooltip.
         return `<a class="path-link denied" aria-disabled="true" title="${escape(to.denied)}"`;
       }
 
       // The page opens a path's file in a tab (`LocalFilesController`); a focusable link, though it has no href a browser could follow.
-      return to === null ? `<a class="path-link" title="${href}" tabindex="0" role="link" data-action="local-file" data-target="${href}"` : `<a ${to}`;
+      return to === null ? `<a class="path-link" title="${href}" tabindex="0" role="link" data-action="local-file" data-target="${href}"` : `<a ${Object.entries(to.attributes).filter(([name]) => linkAttribute(name)).map(([name, value]) => `${name}="${escape(value)}"`).join(' ')}`;
     })
     .replace(/<img src="([^"]*)" alt="([^"]*)"([^>]*)>/g, (_match, src: string, alt: string, rest: string) => {
       const web = /^(?:https?:|data:)/i.test(src);

@@ -1,8 +1,8 @@
 // A Markdown file in the Changes tab's file view (architecture.md § Web page, Changes): its links and pictures resolve to files of the worktree
 // and are read only through the Changes routes, `file` and `file-raw`; any other target is text that says why, never a local file tab's link.
 import { linkTarget } from '../files/localLinks.js';
-import { escape, markdownBody, renderMarkdown } from '../markdown/markdown.js';
-import type { LinkAnswer } from '../markdown/markdown.js';
+import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
+import type { LinkAnswer, Markup } from '../markdown/markdown.js';
 
 /**
  * Where a Markdown file's link or picture lies, by the worktree's paths, resolved against the file's own folder; null for a target outside the
@@ -39,11 +39,11 @@ export const LINK_REFUSED = 'Only files of this worktree open from the Changes t
  * A worktree file's Markdown as HTML: a link to a file of the worktree opens it in the file view (`data-action="changes-file"`), at the line it
  * names; a picture's source is `raw(path)`; any other target is denied text.
  */
-export function worktreeMarkdown(file: string, text: string, raw: (path: string) => string): string {
+export function worktreeMarkdown(file: string, text: string, raw: (path: string) => string): Markup {
   const link = (href: string): LinkAnswer => {
     const target = worktreeTarget(file, href);
 
-    return target === null ? { denied: LINK_REFUSED } : `class="path-link" title="${escape(target.path)}" tabindex="0" role="link" data-action="changes-file" data-path="${escape(target.path)}"${target.line === null ? '' : ` data-line="${target.line}"`}`;
+    return target === null ? { denied: LINK_REFUSED } : { attributes: { class: 'path-link', title: target.path, tabindex: '0', role: 'link', 'data-action': 'changes-file', 'data-path': target.path, ...(target.line === null ? {} : { 'data-line': String(target.line) }) } };
   };
   const picture = (src: string): string | null => {
     const target = worktreeTarget(file, src);

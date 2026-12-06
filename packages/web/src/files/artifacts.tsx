@@ -1,6 +1,7 @@
 // The Artifacts tab and an open artifact (architecture.md § Web page), in the tab strip or the column right of the conversation; the file viewer
 // (fileView.tsx) draws an open one.
 import type { VNode } from 'preact';
+import type { Markup } from '../markdown/markdown.js';
 import { ArtifactIcon } from './artifactIcon.js';
 import type { PageState } from '../shell/pageState.js';
 import { timeAgo as ago } from '@switchboard/core/time';
@@ -35,7 +36,7 @@ export function renderArtifacts(state: Pick<PageState, 'artifacts'>, now: number
  * text, data and code in the diff viewer's file mode, and for anything else a note that it cannot be shown. Each version loads its files again
  * (`?v=`). Its path is its real path, an external artifact's `file` or its place in `artifactsDir`, which the head shows by `shown`.
  */
-export function artifactFileSpec(key: string, artifact: ArtifactView, doc: { html: string | null | undefined; text?: string | null | undefined } | undefined, artifactsDir: string | null, shown: (path: string) => string = (path) => path): FileSpec {
+export function artifactFileSpec(key: string, artifact: ArtifactView, doc: { html: Markup | null | undefined; text?: string | null | undefined } | undefined, artifactsDir: string | null, shown: (path: string) => string = (path) => path): FileSpec {
   const kind = artifactKind(artifact);
   const url = `${artifactUrl(key, artifact.path)}?v=${artifact.updatedAt}`;
   const folder = (artifactsDir ?? '').replaceAll('\\', '/').replace(/\/$/, '');

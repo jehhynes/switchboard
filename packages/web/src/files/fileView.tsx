@@ -4,6 +4,7 @@
 // Markdown, pictures, PDFs, pages, recordings and videos are drawn by the page. Each caller reads the file and decides what may be read and
 // opened; this module draws, and keeps a view's Source and selected lines.
 import type { ComponentChild, ComponentChildren, VNode } from 'preact';
+import type { Markup } from '../markdown/markdown.js';
 import { fullTime } from '../shell/formatTime.js';
 import { mount, unmount } from '../shell/island.js';
 import { timeAgo as ago } from '@switchboard/core/time';
@@ -277,7 +278,7 @@ export interface FileSpec {
   /** Code's or Markdown's text, null when it is not read. */
   contents: string | null;
   /** Markdown's preview, undefined while it is read, null when it could not be. */
-  markdown?: string | null | undefined;
+  markdown?: Markup | null | undefined;
   rawUrl?: string;
   /** What shows in place of the body: a read on its way, why it failed, a binary file or one too large. */
   note?: string | null;

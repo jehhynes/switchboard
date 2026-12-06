@@ -9,6 +9,7 @@ import { handlersContext } from '../shell/handlersContext.js';
 import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@switchboard/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
+import { renderCardText, renderInline } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
 
 /** What a card's controls do, given by the conversation that draws it. */
@@ -46,10 +47,6 @@ export interface CardRender {
   error?: string | null;
   /** Its header menu is open. */
   menuOpen?: boolean;
-  /** Inline Markdown as HTML, the page's own renderer. */
-  inline(text: string): string;
-  /** A context's or a description's Markdown as HTML, with paragraphs and lists; without it, they are drawn inline. */
-  block?(text: string): string;
 }
 
 /** A settled state's name, which its icon's tooltip and an assistive reader give, and its codicon. */
@@ -110,7 +107,7 @@ function allAnswered(card: LedgerCard): boolean {
  * The settled questions as rows, each with its state's icon: the question's short form (`questionBrief`), then the chosen labels on the same
  * line, or struck through when withdrawn or replaced with its state's note under it; the whole question in its tooltip.
  */
-function SettledRows({ rows, render }: { rows: readonly LedgerQuestion[]; render: CardRender }) {
+function SettledRows({ rows }: { rows: readonly LedgerQuestion[] }) {
   if (rows.length === 0) {
     return null;
   }
@@ -131,7 +128,7 @@ function SettledRows({ rows, render }: { rows: readonly LedgerQuestion[]; render
               <span class="qc-sr">{name}</span>
             </span>
             <span class="qc-row-main" title={whole}>
-              <span class={`qc-row-question${struck ? ' qc-struck' : ''}`}>{trusted(render.inline(answered ? briefLead(brief) : brief))}</span>
+              <span class={`qc-row-question${struck ? ' qc-struck' : ''}`}>{trusted(renderInline(answered ? briefLead(brief) : brief))}</span>
               {answered ? ' ' : null}
               <span class="qc-row-detail">
                 <RowDetail one={one} />
@@ -188,7 +185,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
     return (
       <div class={`question-card qc qc-settled-card${allAnswered(card) ? ' qc-collapsed' : ''}`} data-card={key} data-card-key={key} role="group" aria-label="Questions, closed">
         <DoneHead card={card} />
-        {allAnswered(card) ? null : <SettledRows rows={card.questions} render={render} />}
+        {allAnswered(card) ? null : <SettledRows rows={card.questions} />}
       </div>
     );
   }
@@ -229,7 +226,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   ) : null;
   const shown = withoutMultiAsk(question);
   const hintId = `qc-hint-${key}-${slug}`;
-  const block = (text: string): ComponentChild => trusted(render.block === undefined ? render.inline(text) : render.block(text));
+  const block = (text: string): ComponentChild => trusted(renderCardText(text));
   const role = question.multi ? 'checkbox' : 'radio';
   const commentId = `qc-comment-${key}-${slug}`;
   const count = draftAnswers(card, draft).length;
@@ -257,7 +254,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         {stepAnnouncement(card, draft)}
       </span>
       {question.topic === null ? null : <div class="qc-topic">{question.topic}</div>}
-      <div class="qc-question">{trusted(render.inline(shown))}</div>
+      <div class="qc-question">{trusted(renderInline(shown))}</div>
       {question.context === '' ? null : <div class="qc-context">{block(question.context)}</div>}
       {question.multi ? (
         <div class="qc-hint" id={hintId}>
@@ -273,7 +270,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
             <button type="button" class={`qc-option${on ? ' qc-selected' : ''}`} role={role} aria-checked={on ? 'true' : 'false'} data-slug={slug} data-letter={option.letter} disabled={locked} onClick={() => actions.pick(key, slug, option.letter)}>
               <span class={`qc-mark qc-mark-${role}`} aria-hidden="true"></span>
               <span class="qc-option-body">
-                <span class="qc-label">{trusted(render.inline(option.label))}</span>
+                <span class="qc-label">{trusted(renderInline(option.label))}</span>
                 {option.recommended ? <span class="qc-recommended">Recommended</span> : null}
                 {option.description === '' ? null : <span class="qc-desc">{block(sentenceCase(option.description))}</span>}
               </span>
@@ -323,7 +320,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         </div>
       ) : null}
       {note}
-      <SettledRows rows={settled} render={render} />
+      <SettledRows rows={settled} />
     </div>
   );
 }

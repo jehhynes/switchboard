@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { artifactTarget, joinPath, linkTarget, localFileUrl, localMarkdown } from '../localLinks.js';
 import type { LocalFileData } from '../localLinks.js';
-import { renderMarkdown } from '../../markdown/markdown.js';
+import { Markup, renderMarkdown } from '../../markdown/markdown.js';
 import type { DiffModule } from '../../diff/types.js';
 import { LINK_ANSWER_MS, startPage } from '../../main.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
@@ -100,7 +100,7 @@ describe('local file link targets', () => {
   it('makes a file: URI in a reply a local file link, as markdown-it would otherwise drop it to text', () => {
     const host = document.createElement('div');
 
-    host.innerHTML = renderMarkdown('[changes.ts:280](file:///D:/git/switchboard/packages/server/src/changes.ts#L280) and [notes](file:///D:/My%20Docs/n.md)');
+    host.innerHTML = Markup.html(renderMarkdown('[changes.ts:280](file:///D:/git/switchboard/packages/server/src/changes.ts#L280) and [notes](file:///D:/My%20Docs/n.md)'));
 
     expect([...host.querySelectorAll<HTMLElement>('a.path-link')].map((one) => [one.textContent, one.dataset['action'], one.dataset['target']])).toEqual([
       ['changes.ts:280', 'local-file', 'file:///D:/git/switchboard/packages/server/src/changes.ts#L280'],
@@ -116,7 +116,7 @@ describe('local file link targets', () => {
   });
 
   it('makes a path in a reply a focusable local file link and keeps a web link a new tab', () => {
-    const html = renderMarkdown('[Review](.wip/review.md) [x](https://example.com/a) [bad](javascript:alert(1))');
+    const html = Markup.html(renderMarkdown('[Review](.wip/review.md) [x](https://example.com/a) [bad](javascript:alert(1))'));
     const host = document.createElement('div');
 
     host.innerHTML = html;
@@ -134,7 +134,7 @@ describe('local file link targets', () => {
   it("draws a local Markdown file with its relative pictures and links against its own folder", () => {
     const host = document.createElement('div');
 
-    host.innerHTML = localMarkdown('pk', file({ path: 'D:/w/.wip/review.md', kind: 'markdown', contents: '# Review\n\n![shot](shots/a%20b.png) [code](../src/a.ts#L3) [abs](D:/w/b.md) [top](#review) [&](x&y.md)' }));
+    host.innerHTML = Markup.html(localMarkdown('pk', file({ path: 'D:/w/.wip/review.md', kind: 'markdown', contents: '# Review\n\n![shot](shots/a%20b.png) [code](../src/a.ts#L3) [abs](D:/w/b.md) [top](#review) [&](x&y.md)' })));
 
     expect(host.querySelector('h1')!.textContent).toBe('Review');
     expect(host.querySelector('img')!.getAttribute('src')).toBe(localFileUrl('pk', 'D:/w/.wip/shots/a b.png', true));

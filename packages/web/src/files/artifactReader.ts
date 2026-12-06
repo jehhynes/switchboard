@@ -2,7 +2,8 @@
 // viewer, keeps the latest versions' drawn Markdown, and keeps and restores where its reader left its document.
 import type { ComponentChild } from 'preact';
 import type { ArtifactView } from '@switchboard/protocol';
-import { escape, markdownBody, renderMarkdown } from '../markdown/markdown.js';
+import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
+import type { LinkAnswer, Markup } from '../markdown/markdown.js';
 import type { PageState } from '../shell/pageState.js';
 import { withScroll } from '../shell/route.js';
 import type { ScrollPlace } from '../shell/route.js';
@@ -43,10 +44,10 @@ export interface ArtifactReader {
   drop(): void;
 }
 
-type Doc = { updatedAt: number; html: string | null | undefined; text: string | null | undefined; top: number | null };
+type Doc = { updatedAt: number; html: Markup | null | undefined; text: string | null | undefined; top: number | null };
 
 export function artifactReader(inputs: ArtifactReaderInputs): ArtifactReader {
-  /** Each open artifact's drawn HTML by its path and version (null when it could not be read, undefined while it loads), and where it scrolls to once drawn. */
+  /** Each open artifact's Markdown markup by its path and version (null when it could not be read or is code, undefined while it loads), and where it scrolls to once drawn. */
   const docs = new Map<string, Doc>();
   /** An open artifact's key in `docs`: the page key, the selection's work item and `scopeGen`, and the path, so another work item's artifact of the same path and time is never shown. */
   const docKey = (path: string): string => {
@@ -105,7 +106,7 @@ export function artifactReader(inputs: ArtifactReaderInputs): ArtifactReader {
 
       return to === null ? null : 'name' in to ? artifactUrl(key, to.name) : localFileUrl(key, to.path, true);
     };
-    const link = (href: string): string | null => {
+    const link = (href: string): LinkAnswer => {
       const at = href.indexOf('#');
       const to = href.startsWith('#') ? null : place(href.slice(0, at === -1 ? undefined : at), true);
 
@@ -119,8 +120,8 @@ export function artifactReader(inputs: ArtifactReaderInputs): ArtifactReader {
       }
 
       return inputs.page().artifacts.some((one) => one.path === to.name)
-        ? `href="${escape(artifactUrl(key, to.name))}" data-action="artifact" data-path="${escape(to.name)}"`
-        : `href="${escape(artifactUrl(key, to.name))}" target="_blank" rel="noopener noreferrer"`;
+        ? { attributes: { href: artifactUrl(key, to.name), 'data-action': 'artifact', 'data-path': to.name } }
+        : { attributes: { href: artifactUrl(key, to.name), target: '_blank', rel: 'noopener noreferrer' } };
     };
 
     if (docs.get(kept) !== entry) {
@@ -128,7 +129,7 @@ export function artifactReader(inputs: ArtifactReaderInputs): ArtifactReader {
     }
 
     entry.text = text;
-    entry.html = text === null ? null : artifactKind(artifact) === 'code' ? '' : renderMarkdown(markdownBody(text), base, link);
+    entry.html = text === null ? null : artifactKind(artifact) === 'code' ? null : renderMarkdown(markdownBody(text), base, link);
 
     if (inputs.chosen() === path) {
       inputs.draw();

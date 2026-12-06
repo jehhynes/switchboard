@@ -1,4 +1,5 @@
 import type { ComponentChildren, VNode } from 'preact';
+import type { Markup } from '../markdown/markdown.js';
 import type { ChangesList } from '@switchboard/protocol';
 import { FILE_RAW } from '@switchboard/protocol/changeRoutes';
 import { routeUrl } from '../connection/call.js';
@@ -184,7 +185,7 @@ export class RepositoryFileView {
   }
 
   /** A Markdown file's preview, its links and pictures read only through the Changes routes (`worktreeMarkdown`). */
-  #markdown(file: FileOpen, text: string, key: string): string {
+  #markdown(file: FileOpen, text: string, key: string): Markup {
     return worktreeMarkdown(file.path, text, (path) => this.#rawUrl(key, file, path));
   }
 

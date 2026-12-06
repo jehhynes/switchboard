@@ -3,6 +3,7 @@ import { renderArtifacts, artifactFileSpec } from '../artifacts.js';
 import { FileViews } from '../fileView.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { markdownBody } from '../../markdown/markdown.js';
+import type { Markup } from '../../markdown/markdown.js';
 import { EMPTY } from '../../shell/pageState.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
@@ -17,7 +18,7 @@ const parse = (markup: string): HTMLElement => {
   return root;
 };
 /** An open artifact as the file viewer draws it into a pane of its own. */
-const drawArtifact = (one: ArtifactView, doc?: { html: string | null | undefined; text?: string | null }, now = 1500): string => {
+const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined; text?: string | null }, now = 1500): string => {
   const pane = document.createElement('div');
 
   new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => now }).draw(pane, artifactFileSpec('key', one, doc, null));

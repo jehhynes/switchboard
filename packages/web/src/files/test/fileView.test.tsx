@@ -4,6 +4,7 @@ import { FileHead, FileViews } from '../fileView.js';
 import type { FileSpec, FileViewsDeps } from '../fileView.js';
 import type { DiffModule, FileMountOptions, LineRange } from '../../diff/types.js';
 import { mount } from '../../shell/island.js';
+import { renderMarkdown } from '../../markdown/markdown.js';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -28,7 +29,7 @@ function viewer(patch: Partial<FileViewsDeps> = {}) {
   return { views: new FileViews(deps), deps, mounted };
 }
 
-const spec = (patch: Partial<FileSpec> = {}): FileSpec => ({ id: 'file:D:/w/docs/plan.md', version: 'v1', kind: 'markdown', title: 'plan.md', path: 'D:/w/docs/plan.md', shown: 'docs/plan.md', line: null, changed: 60_000, contents: '# Plan', markdown: '<h1>Plan</h1>', note: null, open: { action: 'artifact-window' }, ...patch });
+const spec = (patch: Partial<FileSpec> = {}): FileSpec => ({ id: 'file:D:/w/docs/plan.md', version: 'v1', kind: 'markdown', title: 'plan.md', path: 'D:/w/docs/plan.md', shown: 'docs/plan.md', line: null, changed: 60_000, contents: '# Plan', markdown: renderMarkdown('# Plan'), note: null, open: { action: 'artifact-window' }, ...patch });
 
 describe('the file viewer', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -103,9 +104,9 @@ describe('the file viewer', () => {
     views.draw(pane, spec());
     const doc = pane.querySelector('.artifact-doc');
 
-    views.draw(pane, spec({ version: 'v2', markdown: '<h1>Plan 2</h1>' }));
+    views.draw(pane, spec({ version: 'v2', markdown: renderMarkdown('# Plan 2') }));
     expect(pane.querySelector('.artifact-doc')).toBe(doc);
-    expect(doc!.textContent).toBe('Plan 2');
+    expect(doc!.querySelector('h1')!.textContent).toBe('Plan 2');
     // Another file draws a new view.
     views.draw(pane, spec({ id: 'file:D:/w/other.md' }));
     expect(pane.querySelector('.artifact-doc')).not.toBe(doc);

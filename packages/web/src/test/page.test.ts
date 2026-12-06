@@ -14,7 +14,7 @@ import { renderHeader } from '../conversation/header.js';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { renderList } from '../list/list.js';
 import { html } from './html.js';
-import { renderMarkdown } from '../markdown/markdown.js';
+import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { startPage } from '../main.js';
 import { DETAIL_MIN } from '../shell/layout.js';
 import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
@@ -419,7 +419,7 @@ describe('drawing', () => {
   });
 
   it("keeps raw HTML out of Markdown, opens web links in a new tab and shows paths as text", () => {
-    const html = renderMarkdown('<img src=x onerror=alert(1)> [web](https://example.com) [file](src/a.ts) [bad](javascript:alert(1))');
+    const html = Markup.html(renderMarkdown('<img src=x onerror=alert(1)> [web](https://example.com) [file](src/a.ts) [bad](javascript:alert(1))'));
 
     expect(html).not.toContain('<img');
     expect(html).toContain('<a href="https://example.com" target="_blank" rel="noopener noreferrer"');

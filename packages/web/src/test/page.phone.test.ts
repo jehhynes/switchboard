@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
-import { renderMarkdown } from '../markdown/markdown.js';
+import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { menuRows } from '../conversation/header.js';
 import { html } from './html.js';
 import { composerMax } from '../conversation/composer.js';
@@ -96,7 +96,7 @@ describe('the page on a phone', () => {
 
   it('wraps a very long link, path or word anywhere, and keeps code blocks, tables and media inside the conversation', () => {
     const url = `https://example.com/${'segment'.repeat(60)}?q=${'x'.repeat(200)}`;
-    const markup = renderMarkdown(`See ${url} and D:/${'folder/'.repeat(40)}file.ts`);
+    const markup = Markup.html(renderMarkdown(`See ${url} and D:/${'folder/'.repeat(40)}file.ts`));
 
     // The link stays one unbroken word: the page wraps it, the Markdown does not cut it.
     expect(markup).toContain(`href="${url}"`);

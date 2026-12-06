@@ -13,7 +13,7 @@ import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble
 import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
 import type { PageState } from '../shell/pageState.js';
-import { renderCardText, renderInline, renderMarkdown, webLink } from '../markdown/markdown.js';
+import { renderMarkdown, webLink } from '../markdown/markdown.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { dayLabel, withoutQuestions } from './timelineText.js';
 import type { PageUiState } from '../shell/pageUiState.js';
@@ -89,12 +89,9 @@ interface ReplyCard {
  */
 type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open: Set<string>; folds: string; stamped: boolean; foldReplyDetails: boolean; latest: boolean };
 
-/** The controls in a folded reply's fade, which a click still reaches but the keyboard skips, since the fade opens the reply for them. */
-const SKIPPED = /<(a|button|summary|input|select|textarea)(?=[\s>])/g;
-
 function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
-  const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, menuOpen: asked.menuOpen, inline: renderInline, block: renderCardText }} />;
+  const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, menuOpen: asked.menuOpen }} />;
 
   if (item.kind === 'note') {
     return (
@@ -120,7 +117,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
   const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
-    const markdown = (one: string): ComponentChild => trusted(skipped ? renderMarkdown(one).replace(SKIPPED, '<$1 tabindex="-1"') : renderMarkdown(one));
+    const markdown = (one: string): ComponentChild => trusted(renderMarkdown(one), skipped);
 
     return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped);
   };
@@ -328,7 +325,7 @@ function replyCard(key: string, questions: PageQuestions, view: PageUiState, sta
 export function cardOf(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): VNode | null {
   const { card, draft, ...render } = replyCard(key, questions, view, state, canAnswer);
 
-  return card === null ? null : <QuestionCard card={card} draft={draft} render={{ ...render, inline: renderInline, block: renderCardText }} />;
+  return card === null ? null : <QuestionCard card={card} draft={draft} render={render} />;
 }
 
 /**
