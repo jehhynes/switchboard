@@ -117,6 +117,7 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
     lanes,
     // A session's Console shows its own process unless the test gives its provider's operations.
     ops: (one) => ops.get(one.id) ?? { terminal: () => ({ kind: 'session', id: one.id }) },
+    holds: () => true,
     stop: (one) => {
       flowStops.push(one.id);
       void lanes.run(one.id, 'stop', async () => {
@@ -151,17 +152,28 @@ describe('held sessions (PRD R94)', () => {
   it("gives the session's lane back when reading the session for an input reservation fails, so the next operation runs", async () => {
     const h = harness([session({ launchId: 'launch-1' })]);
 
-    h.ops.set('s1', {
-      get resume(): never {
-        throw new Error('The provider failed.');
-      },
-    } as SessionOps);
+    h.deps.holds = () => {
+      throw new Error('The provider failed.');
+    };
     await expect(h.held.reserve('s1', 'launch-1', 'send')).rejects.toThrow('The provider failed.');
 
     let ran = false;
 
     await h.lanes.run('s1', 'resume', async () => void (ran = true), () => undefined);
     expect(ran).toBe(true);
+  });
+
+  it('reserves input for a session its provider holds, whether or not it resumes, and refuses one it does not hold', async () => {
+    const h = harness([session({ launchId: 'launch-1' })]);
+
+    h.ops.set('s1', {});
+    const reservation = await h.held.reserve('s1', 'launch-1', 'send');
+
+    expect('refused' in reservation).toBe(false);
+    if (!('refused' in reservation)) reservation.release();
+
+    h.deps.holds = () => false;
+    expect(await h.held.reserve('s1', 'launch-1', 'answer')).toEqual({ refused: 'The session has ended.' });
   });
 
   it("lists the holder's sessions joined with the store, orphans first, and logs each orphan once", async () => {

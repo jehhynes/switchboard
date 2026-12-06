@@ -1,5 +1,5 @@
 import { givesUp, waitsOnLimit } from '@switchboard/core';
-import type { FlowEvent, Observations, Session, SessionLimit, SessionOps, Store } from '@switchboard/core';
+import type { FlowEvent, Observations, Session, SessionLimit, Store } from '@switchboard/core';
 
 const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.';
 
@@ -7,8 +7,8 @@ const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were wo
 export interface LimitContinuePorts {
   sessions: Pick<Store['sessions'], 'activeSessions' | 'session' | 'sessionsFor'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
-  /** The operations the session's provider can run on it: the server types into one it can resume, as one it holds; never into one in the operator's own window. */
-  ops(session: Session): Pick<SessionOps, 'resume'>;
+  /** Whether Switchboard holds the session, so it types into it (`ProviderSessionView.held`); never into one in the operator's own window. */
+  holds(session: Session): boolean;
   /** Its provider's read of the session, which says when the operator last typed in its own terminal (`Observations.typedAt`); null when it cannot read it. */
   observe(session: Session): Promise<Pick<Observations, 'typedAt'> | null>;
   /** Types the text into the session as the server's own message; why not when it cannot. */
@@ -19,7 +19,7 @@ export interface LimitContinuePorts {
 }
 
 /**
- * Continues each session the server can type into whose limit's next attempt is due, by typing Claude Code's own continue text through the
+ * Continues each session the server can type into whose limit's next attempt is due, by typing the continue text through the
  * conversation, when it is still its work item's running session under the launch the limit was found in. Input in its terminal since the
  * limit, other than the server's own typing, leaves it to the operator (architecture.md § Rate limits).
  */
@@ -35,7 +35,7 @@ export class LimitContinue {
     for (const session of this.ports.sessions.activeSessions()) {
       const limit = session.rateLimit;
 
-      if (!waitsOnLimit(session) || limit == null || limit.nextAt > now || givesUp(limit, now) || this.#continuing.has(session.id) || this.ports.ops(session).resume === undefined) {
+      if (!waitsOnLimit(session) || limit == null || limit.nextAt > now || givesUp(limit, now) || this.#continuing.has(session.id) || !this.ports.holds(session)) {
         continue;
       }
 

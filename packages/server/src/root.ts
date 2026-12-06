@@ -207,6 +207,7 @@ export function composeServices(parts: ServiceParts): Services {
     store,
     lanes,
     ops: (session) => sessionOpsOf(providers, session),
+    holds: (session) => sessionViewOf(providers.all(), session).held,
     stop: (session) => flow.send({ type: 'stop', workItemId: session.workItemId, sessionId: session.id }).refused,
     kill: (terminal) => holder.kill(terminal),
     track,
@@ -242,7 +243,7 @@ export function composeServices(parts: ServiceParts): Services {
   const limits = new LimitContinue({
     sessions: store.sessions,
     work: store.work,
-    ops: (session) => sessionOpsOf(providers, session),
+    holds: (session) => sessionViewOf(providers.all(), session).held,
     observe: (session) => roster.observe(session.provider, [session]),
     type: (sessionId, text, guard) => flow.continueAfterLimit(sessionId, text, guard),
     send,

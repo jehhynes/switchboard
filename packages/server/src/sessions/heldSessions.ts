@@ -45,6 +45,8 @@ export interface HeldSessionsDeps {
   lanes: Pick<SessionLanes, 'run' | 'pending' | 'settled' | 'resuming' | 'enter'>;
   /** The operations the session's provider can run on it now. */
   ops(session: Session): SessionOps;
+  /** Whether Switchboard holds the session, so it types into it (`ProviderSessionView.held`). */
+  holds(session: Session): boolean;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
   stop(session: Session): string | null;
   /** Ends a held terminal in the holder directly, as for an orphan; why not, or null. */
@@ -409,8 +411,8 @@ export class HeldSessions {
 
     try {
       const session = this.deps.store.sessions.session(sessionId);
-      // A session its provider cannot resume is not one the server holds, so it takes no typed message.
-      refused = session === null || session.state === 'ended' || this.deps.ops(session).resume === undefined ? SESSION_ENDED : (session.launchId ?? null) !== launch ? SESSION_RELAUNCHED : null;
+      // A session the server does not hold takes no typed message.
+      refused = session === null || session.state === 'ended' || !this.deps.holds(session) ? SESSION_ENDED : (session.launchId ?? null) !== launch ? SESSION_RELAUNCHED : null;
     } catch (error) {
       hold.release();
       throw error;
