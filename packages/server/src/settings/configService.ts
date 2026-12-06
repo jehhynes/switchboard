@@ -27,7 +27,7 @@ export class ConfigService {
   private readonly listeners: ((config: Config, before: Config) => void)[] = [];
   private watcher: FSWatcher | null = null;
   private pending: NodeJS.Timeout | undefined;
-  /** Counts reloads, so one whose plugins import while a later change starts its own applies nothing. */
+  /** Counts changes, so a reload whose plugins import while a later change waits for its own applies nothing. */
   private reloads = 0;
   /** Set once the server stops, so a reload still importing plugins applies nothing. */
   private stopped = false;
@@ -82,15 +82,24 @@ export class ConfigService {
 
   private reload(): void {
     clearTimeout(this.pending);
+    const generation = ++this.reloads;
     this.pending = setTimeout(async () => {
-      const generation = ++this.reloads;
       // One read, so the plugins resolved and the settings and playbooks loaded are of the same file, and apply together.
       const read = readSettingsText(this.deps.configDir);
       const paths = filePluginPaths(read, this.deps.providers);
       const resolved = paths === null ? this.deps.plugins.current : await this.deps.plugins.resolve(paths);
 
-      // A later change started its own reload while the plugins were imported; it applies the newer file.
+      // The file changed while the plugins were imported; the change's own reload applies the newer file.
       if (generation !== this.reloads || this.stopped) {
+        return;
+      }
+
+      // The watcher can tell of a change only after the import ends, or not at all, so the file is read again, and a newer text is reloaded
+      // here; a read that fails is no evidence of a change.
+      const again = readSettingsText(this.deps.configDir);
+
+      if ('text' in read && 'text' in again && again.text !== read.text) {
+        this.reload();
         return;
       }
 

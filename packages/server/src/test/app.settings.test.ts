@@ -129,24 +129,32 @@ describe('createServerApp', () => {
       expect((app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name)).toEqual(['fast']);
     });
 
-    it('applies the settings of the file it resolved the plugins for, when the file changes as the import ends', async () => {
+    it("applies only the newer file, and logs none of the older one's warnings, when the file changes as an earlier plugin import ends", async () => {
       const slow = writePlugin('slow', 'slow');
       const release = gate('slow');
+      const logs: string[] = [];
+      const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
       writeSettings({ sessions: { installHooks: false } });
-      const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: noCli } });
       closers.push(() => app.close());
+      const frames: string[] = [];
       const sources = () => (app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
 
-      writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } } });
+      app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
+      writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
       await until(() => (stage('slow') === 'importing' ? true : null));
-      // The next file names no plugin; its own reload waits for the watcher's quiet time, so the first one ends before it.
-      writeSettings({ sessions: { installHooks: false } });
+      // The next file names no plugin; its own reload waits for the watcher's quiet time, so the first one's import ends before it.
+      writeSettings({ sessions: { installHooks: false }, playbooks: { 'dev:triage': triage } });
       release();
-      await until(async () => ((await kinds(app)).includes('slow') ? true : null));
+      await until(() => (stage('slow') === 'imported' ? true : null));
+      await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
+      // A window of a few turns of the event loop shows that no other reload applies.
+      await new Promise((done) => setTimeout(done, 400));
 
-      expect(sources()).toEqual(['slow']);
-      await until(async () => ((await kinds(app)).includes('slow') ? null : true));
+      expect(frames.filter((frame) => frame.includes('\nevent: settings-reloaded\n'))).toHaveLength(1);
+      expect(await kinds(app)).toEqual(['github', 'zoho']);
       expect(sources()).toEqual([]);
+      expect(logs.filter((line) => line.startsWith('settings: '))).toEqual([]);
     });
 
     it('checks a save against the sources that are on once the draft plugin has imported', async () => {

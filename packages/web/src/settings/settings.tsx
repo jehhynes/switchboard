@@ -149,6 +149,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
     const covered = edits;
     const value = current.value;
+    // Counted first, so a check still on its way for the file before drops its answer here too.
+    const mine = ++seq;
 
     if (value === null) {
       current.issues = [];
@@ -156,7 +158,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       return;
     }
 
-    const mine = ++seq;
     const answer = await call(deps.post, SETTINGS_CHECK, { settings: clone(value) });
 
     if (mine !== seq || state !== current || 'failed' in answer) {
@@ -214,6 +215,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
     // A read after the page's own save changes nothing on the page; drawing it anew would drop what is being typed.
     if (shown !== state.signature()) {
+      // The last check was of what the page showed before; this read's check replaces it, or leaves none when it fails.
+      state.issues = [];
       redraw();
     } else {
       draw();

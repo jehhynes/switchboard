@@ -247,6 +247,41 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(button('Save').disabled).toBe(false);
   });
 
+  it("drops the earlier file's warnings when the file changes with no draft and the new file's check fails", async () => {
+    const warning = 'playbooks.dev:triage.provider is ignored on a triage playbook and can be removed.';
+
+    answers['page-settings-check'] = { status: 200, body: { issues: [{ path: 'playbooks.dev:triage.provider', message: warning, scope: 'warning' }] } };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage', provider: 'codex' } } }) };
+    const { pane } = await opened();
+
+    expect(texts('.settings-bar .settings-warning')).toEqual([warning]);
+
+    answers['page-settings-check'] = { status: 503, body: { error: 'Switchboard is restarting.' } };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage' } } }) };
+    await pane.reload();
+    await settle();
+
+    expect(named('page-settings-check')).toHaveLength(2);
+    expect(texts('.settings-bar .settings-warning')).toEqual([]);
+  });
+
+  it("drops a check of the earlier file that answers after the file became unreadable", async () => {
+    const warning = 'playbooks.dev:triage.provider is ignored on a triage playbook and can be removed.';
+    let answerCheck: (answer: Answer) => void = () => {};
+
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage', provider: 'codex' } } }) };
+    answers['page-settings-check'] = () => new Promise<Answer>((resolve) => (answerCheck = resolve)) as never;
+    const { pane } = await opened();
+
+    answers['page-settings-read'] = { status: 200, body: config(null, { settings: { path: 'C:/home/.switchboard/settings.json', version: 'v2', value: null, error: 'settings.json is not valid JSON.' } }) };
+    await pane.reload();
+    answerCheck({ status: 200, body: { issues: [{ path: 'playbooks.dev:triage.provider', message: warning, scope: 'warning' }] } });
+    await settle();
+
+    expect(named('page-settings-check')).toHaveLength(1);
+    expect(texts('.settings-warning')).not.toContain(warning);
+  });
+
   it('edits remote access on Devices: the Tailscale switch and, under Advanced, the allowed hosts and logins, one per line, each error on its list', async () => {
     answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: (getAt(body['settings'] as never, 'web.remoteHosts') as string[] | undefined)?.includes('https://pc') === true ? [issue('web.remoteHosts', 'web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.')] : [] } });
     await opened();
