@@ -1,5 +1,5 @@
 import type { LinkKinds } from '@switchboard/core/linkKinds';
-import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
+import { markScroll, MENU_MAX_WIDTH, placeMenus } from './shell/menuPlace.js';
 import { MarkdownLinksContext } from './markdown/markdownLinks.js';
 import { Panes } from './shell/panes.js';
 import type { PaneShown } from './shell/panes.js';
@@ -20,7 +20,7 @@ import { CHAT_MAX, sashes, SIDE_MAX, SIDE_MIN } from './shell/sashes.js';
 import { timelineView } from './conversation/timelineView.js';
 import { cardsSending, interactions } from './conversation/interactions.js';
 import { fitFade } from './conversation/replyFade.js';
-import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
+import { renderNoWorkItem } from './shell/emptyState.js';
 import { toast } from './shell/toast.js';
 import { renderEndedNote } from './conversation/composer.js';
 import type { EndedNoteActions } from './conversation/composer.js';
@@ -39,7 +39,6 @@ import { call } from './connection/call.js';
 import type { Called, Post } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
 import { SELECT } from '@switchboard/core/selectionRoutes';
-import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
 import { holdViewport } from './shell/viewportHold.js';
@@ -47,7 +46,7 @@ import { pageMoments } from './shell/moments.js';
 import { pageLayout } from './shell/pageLayout.js';
 import { settings } from './settings/settings.js';
 import { connectionSlice } from './connection/connectionSlice.js';
-import { COMMAND_MS, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch } from './connection/request.js';
+import { COMMAND_MS, FAILURE_TEXT, READ_MS, request, timedFetch } from './connection/request.js';
 import type { Answer } from './connection/request.js';
 import { renderBanner, renderScreen, renderUpdate } from './connection/connectionView.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './shell/opening.js';
@@ -64,8 +63,9 @@ import { linksFeature } from './tabs/linksFeature.js';
 import { documents as documentsFeature } from './documents/documents.js';
 import { consoleFeature } from './console/consoleFeature.js';
 import type { ConsoleModule } from './console/consoleFeature.js';
-import type { Opening, OpeningActions } from './shell/opening.js';
-import { LIST_HASH, routing as routingSlice } from './shell/route.js';
+import type { Opening } from './shell/opening.js';
+import { selectAnswers } from './shell/selectAnswers.js';
+import { routing as routingSlice } from './shell/route.js';
 import { browserHistory } from './shell/browserHistory.js';
 import { workItemTabs } from './shell/workItemTabs.js';
 import { tabSets } from './tabs/tabSets.js';
@@ -81,7 +81,7 @@ import { nextFrame, perFrame } from './shell/frame.js';
 import { selection as selectionSlice } from './shell/selection.js';
 import { selectCommands } from './shell/selectCommands.js';
 import { rowControl as rowControlSlice } from './list/rowControl.js';
-import type { Answered, Target } from './shell/selection.js';
+import type { Target } from './shell/selection.js';
 import { sessionSlice } from './conversation/sessionSlice.js';
 import { listSlice } from './list/listSlice.js';
 import { webSettings } from './settings/webSettings.js';
@@ -238,7 +238,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       // A 200 answer the declaration does not read is no answer (status 0), so it is not taken.
       return 'value' in answer ? { status: 200, error: '' } : { status: answer.failed.status === 200 ? 0 : answer.failed.status, error: String(answer.failed.body['error'] ?? FAILURE_TEXT.bad) };
     },
-    answered: (target, outcome, error) => answeredSelect(target.workItemId, outcome, error),
+    answered: (target, outcome, error) => answers.answered(target.workItemId, outcome, error),
   });
   /** Calls a declared route (call.ts) with the page key. */
   const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
@@ -331,8 +331,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     historyKind,
   );
   const consoleKind: TabKind = consoles.kind;
-  /** The work item the page asks to show; null before any choice. */
-  const wanted = (): number | null => selection.wanted();
   let opId = 0;
   const newOp = (): string => `${deps.now().toString(36)}-${(++opId).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   // Resume of the ended session shown (resume.ts).
@@ -567,7 +565,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         pending === null ? null : renderOpeningTabs(true),
         pending === null
           ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), openWorkItem) }
-          : { id: 'opening', classes: [], content: renderOpening(pending, openingActions) },
+          : { id: 'opening', classes: [], content: renderOpening(pending, answers.opening) },
         side && pending !== null ? { id: 'opening side', classes: [], content: renderOpeningSide(pending) } : null,
       );
     }
@@ -806,43 +804,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     root.style.setProperty('--sb-update-space', space);
     if (atEnd) panel.scrollTop = panel.scrollHeight;
   }
-  /** A failed open's controls: Try again asks for the open once more. */
-  const openingActions: OpeningActions = {
-    retry: () => {
-      selection.retry();
-    },
-    back: () => leaveOpening(),
-  };
-  /** Back to the list from an open that failed: the work item the server still shows is the page's again, and a phone shows the list. */
-  const leaveOpening = (): void => {
-    const shown = selection.leave();
-
-    // The list's keyboard place follows back to the work item shown, as after a refused select of the shown one's dropdown.
-    listView.focusRow(shown === null ? null : `item:${shown}`);
-    rowControl.take();
-    history.replaceState(history.state, '', shown === null ? '#' : `#w=${shown}`);
-
-    if (isPhone() || shown === null) {
-      browsing.back();
-    }
-  };
-  /** After a select's answer has changed the selection: a refusal says why, under the work item's placeholder or in the toast. */
-  const answeredSelect = (asked: number, outcome: Answered, error: string): void => {
-    if (outcome !== 'taken') links.refused(asked);
-    if (outcome !== 'taken' && rowControl.waitsFor(`item:${asked}`)) rowControl.take();
-
-    if (outcome === 'refused') {
-      // Another conversation or session of the shown work item's dropdown: the shown one stays, with why above its box.
-      const shown = wanted();
-
-      listView.focusRow(shown === null ? null : `item:${shown}`);
-      rowControl.take();
-      listView.closeRowMenus(`item:${asked}`);
-      // A phone's list keeps its own address.
-      history.replaceState(history.state, '', isPhone() && shownLayout.listChosen() ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
-      toastBox.refuse(error);
-    }
-  };
+  // A select's answer and a failed open's controls (selectAnswers.ts).
+  const answers = selectAnswers({ selection, links, rowControl, list: listView, layout: shownLayout, toast: toastBox, back: () => browsing.back() });
 
   // The address and the browser's history (browserHistory.ts), and a phone's Back.
   const browsing = browserHistory(root, shell, { layout: shownLayout, selection, session, opened, routing, selecting, pool: links.pool, choice, opening: () => openingShown(), routeTab: () => workTabs.routeTab(), focusAfterDraw: (find) => focusAfterDraw(find) }, listening.signal);
