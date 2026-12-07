@@ -68,8 +68,6 @@ export interface ComposerPorts {
   readonly store: Store;
   /** The composer's host. */
   readonly host: HTMLElement;
-  /** The page's root, whose `listing` and `off-conversation` classes, as the page's draw sets them, show the composer or hide it (shell.css). */
-  readonly root: HTMLElement;
   readonly server: ComposerServer;
   /** Ends its listeners, dictation and its timer with the page. */
   readonly signal: AbortSignal;
@@ -91,8 +89,18 @@ export interface ComposerOwners {
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
 }
 
+/** What the page's draw gives the composer. */
+export interface ComposerPanes {
+  /** The page's root, whose `listing` and `off-conversation` classes, as the draw sets them, show the composer or hide it (shell.css). */
+  readonly root: HTMLElement;
+}
+
 /** Adds the composer's slices to the store and draws it into its host. */
-export function composerFeature({ store, host, root, server, signal }: ComposerPorts, { session, connection, selection, layout, tabs, cards, parts }: ComposerOwners) {
+export function composerFeature(
+  { store, host, server, signal }: ComposerPorts,
+  { session, connection, selection, layout, tabs, cards, parts }: ComposerOwners,
+  { root }: ComposerPanes,
+) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, sent: false, dictation: 'off', errors: new Map(), held: [] });
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
   const shown = (): number | null => slice.get().workItemId;

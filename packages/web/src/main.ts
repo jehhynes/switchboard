@@ -349,8 +349,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const earlier = earlierItems(callRoute, link, session);
   const cards = cardLinks(store, conversationPanes, session, link, tabs, earlier);
   const composer = composerFeature(
-    { store, host: composerHost, root, server: { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, signal: listening.signal },
+    { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, signal: listening.signal },
     { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },
+    { root },
   );
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
@@ -1416,7 +1417,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // ---- Interactions (interactions.ts): question cards (PRD R103), a provider's requests and prompts in the terminal ----
   const asked = interactions(store, { callRoute, callRetrying, newOp: () => newOp() }, listening.signal, session, link, composer);
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
-  const timeline = timelineView(store, conversationPanes, listening.signal, session, link, settingsShown, listed, asked, composer, cards, earlier, documents);
+  const timeline = timelineView(
+    { store, signal: listening.signal, now: () => deps.now() },
+    { session, connection: link, settings: settingsShown, list: listed, asked, composer, cards, earlier, documents },
+    conversationPanes,
+  );
 
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.
   listening.signal.addEventListener(

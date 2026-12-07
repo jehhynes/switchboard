@@ -126,7 +126,6 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
     {
       store,
       host,
-      root: layoutRoot,
       server: {
         requests: { ...timers, fetch },
         callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
@@ -144,6 +143,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
     },
+    { root: layoutRoot },
   );
   const drawNote = (): void => mount(note, composer.draftNote());
 

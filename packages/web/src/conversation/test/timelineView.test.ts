@@ -4,6 +4,9 @@ import { timelineView } from '../timelineView.js';
 import { NO_SESSION } from '../sessionSlice.js';
 import type { Asked } from '../interactions.js';
 
+/** The time the test's clock gives. */
+const NOW = 1_700_000_000_000;
+
 // The timeline's folds and what it draws, over stubs of the owners it reads, in a pane the test draws into.
 describe('the timeline view (timelineView.ts)', () => {
   const pages: AbortController[] = [];
@@ -15,18 +18,19 @@ describe('the timeline view (timelineView.ts)', () => {
     const panel = document.body.appendChild(document.createElement('div'));
     const asked: Asked = { cards: new Map(), requestValues: new Map(), prompt: null };
     const view = timelineView(
-      new Store(),
+      { store: new Store(), signal: page.signal, now: () => NOW },
+      {
+        session: { get: () => NO_SESSION },
+        connection: { connected: () => true },
+        settings: { get: () => ({ foldReplyDetails: true, messageTimes: false, iframeBrowser: false }) },
+        list: { get: () => ({ groups: [], header: null }) },
+        asked: { get: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() },
+        composer: { giveBack: vi.fn(), newDraft: { drafting: () => false } },
+        cards: { goto: vi.fn(), gotoMessage: vi.fn() },
+        earlier: { read: vi.fn(async () => false) },
+        documents: { openArtifact: vi.fn(), artifacts: () => [] },
+      },
       { panel },
-      page.signal,
-      { get: () => NO_SESSION },
-      { connected: () => true },
-      { get: () => ({ foldReplyDetails: true, messageTimes: false, iframeBrowser: false }) },
-      { get: () => ({ groups: [], header: null }) },
-      { get: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn() },
-      { giveBack: vi.fn(), newDraft: { drafting: () => false } },
-      { goto: vi.fn(), gotoMessage: vi.fn() },
-      { read: vi.fn(async () => false) },
-      { openArtifact: vi.fn(), artifacts: () => [] },
     );
     const draws = vi.fn();
 
@@ -47,6 +51,10 @@ describe('the timeline view (timelineView.ts)', () => {
     fold.dispatchEvent(new Event('toggle'));
     expect([...view.data().open]).toEqual([]);
     expect(draws).not.toHaveBeenCalled();
+  });
+
+  it("counts the timeline's times from the page's clock", () => {
+    expect(build().view.data().now).toBe(NOW);
   });
 
   it('opens a folded reply for good, asking for a draw, and gives the focus to the reply that draw leaves', () => {

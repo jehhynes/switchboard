@@ -16,25 +16,37 @@ import type { SessionSlice } from './sessionSlice.js';
 import { askerOf, renderTimeline } from './timeline.js';
 import type { TimelineActions, TimelineData } from './timeline.js';
 
+/** What the timeline is given from outside the page's state. */
+export interface TimelinePorts {
+  readonly store: Store;
+  /** Ends its listener with the page. */
+  readonly signal: AbortSignal;
+  /** The time the timeline's relative times count from. */
+  now(): number;
+}
+
 /**
- * Adds the `folds` slice to the store and draws the timeline in the conversation's pane, from the session shown, the connection, the web
- * settings, the list's header (who asks in a terminal), the interactions, the composer's New session in this work item… draft and the documents'
- * artifacts. Its controls act through the interactions, the card links, the earlier items' reader, the composer and the documents. `signal`
- * ends its listener with the page.
+ * The owners the timeline reads: the session shown, the connection, the web settings, the list's header (who asks in a terminal), the
+ * interactions, the composer's New session in this work item… draft and the documents' artifacts; its controls act through the interactions,
+ * the card links, the earlier items' reader, the composer and the documents.
  */
+export interface TimelineOwners {
+  readonly session: Pick<SessionSlice, 'get'>;
+  readonly connection: Pick<ConnectionSlice, 'connected'>;
+  readonly settings: Pick<WebSettingsSlice, 'get'>;
+  readonly list: Pick<ListSlice, 'get'>;
+  readonly asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest'>;
+  readonly composer: Pick<ComposerFeature, 'giveBack'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> };
+  readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
+  readonly earlier: Pick<EarlierItems, 'read'>;
+  readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
+}
+
+/** Adds the `folds` slice to the store and draws the timeline in the conversation's pane, which the page's draw gives it. */
 export function timelineView(
-  store: Store,
+  { store, signal, now }: TimelinePorts,
+  { session, connection, settings, list, asked, composer, cards, earlier, documents }: TimelineOwners,
   { panel }: Pick<ConversationPanes, 'panel'>,
-  signal: AbortSignal,
-  session: Pick<SessionSlice, 'get'>,
-  connection: Pick<ConnectionSlice, 'connected'>,
-  settings: Pick<WebSettingsSlice, 'get'>,
-  list: Pick<ListSlice, 'get'>,
-  asked: Pick<Interactions, 'get' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest'>,
-  composer: Pick<ComposerFeature, 'giveBack'> & { readonly newDraft: Pick<ComposerFeature['newDraft'], 'drafting'> },
-  cards: Pick<CardLinks, 'goto' | 'gotoMessage'>,
-  earlier: Pick<EarlierItems, 'read'>,
-  documents: Pick<Documents, 'openArtifact' | 'artifacts'>,
 ) {
   const folds = store.own<'folds', ReadonlySet<string>>('folds', new Set());
   /** While a fold the page already shows open or closed is written: it asks for no draw. */
@@ -113,7 +125,7 @@ export function timelineView(
       cards: asking.cards,
       requestValues: asking.requestValues,
       open: folds.get(),
-      now: Date.now(),
+      now: now(),
     };
   };
 

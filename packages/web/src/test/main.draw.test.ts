@@ -23,9 +23,10 @@ describe('drawing the page', () => {
     vi.restoreAllMocks();
   });
 
-  const start = () => {
+  /** The page, its clock at `now`. */
+  const start = (now: () => number = () => 10_000) => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now });
 
     return { page, source: FakeSource.last! };
   };
@@ -106,14 +107,12 @@ describe('drawing the page', () => {
   });
 
   it('redraws the day divider when a day passes with no item changed', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    onTestFinished(() => void vi.useRealTimers());
-    vi.setSystemTime(new Date(2026, 10, 25, 23, 0));
-    const { page, source } = start();
+    let time = new Date(2026, 10, 25, 23, 0).getTime();
+    const { page, source } = start(() => time);
 
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [message('m1', 1, { at: new Date(2026, 10, 25, 22, 0).getTime() })], more: false, state: null, artifacts: [] });
     expect(root.querySelector('#panel li.day')!.textContent).toBe('Today');
-    vi.setSystemTime(new Date(2026, 10, 26, 0, 30));
+    time = new Date(2026, 10, 26, 0, 30).getTime();
     source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it now' })])] });
     expect(root.querySelector('#panel li.day')!.textContent).toBe('Yesterday');
     page.close();
