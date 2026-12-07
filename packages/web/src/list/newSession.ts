@@ -66,10 +66,13 @@ export interface NewSessionForm {
   /** The schedule Run a schedule now runs, or '' for none. */
   readonly schedule: string;
   readonly busy: boolean;
+  /** Why the form cannot be used, such as a failed provider lookup, or null. */
   readonly error: string | null;
+  /** The server's refusal of the last Start, Add or Run, or null; a change of folder, provider or schedule clears it, since it answered another form. */
+  readonly refusal: string | null;
 }
 
-const BLANK: NewSessionForm = { opId: '', folder: '', folderError: null, folderOpen: false, places: null, browser: null, provider: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null };
+const BLANK: NewSessionForm = { opId: '', folder: '', folderError: null, folderOpen: false, places: null, browser: null, provider: '', installed: null, models: {}, choices: {}, model: '', otherModel: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, refusal: null };
 
 /** The Run as this device chose last, Interactive, start now by default. */
 function lastRun(): RunAs {
@@ -211,7 +214,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
     /** The typed folder: the server checks it; `listing` opens the folder list under the field, as typing does. */
     typeFolder: (folder: string, listing: boolean): void => {
       if (slice.get().folder === folder) return;
-      update({ folder, folderError: null, folderOpen: listing });
+      update({ folder, folderError: null, folderOpen: listing, refusal: null });
       checkFolder();
     },
     /** The model chosen: '' for Default, `OTHER_MODEL` for Other…, else a choice's id. */
@@ -220,11 +223,11 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
     setOtherModel: (otherModel: string): void => update({ otherModel }),
     setPrompt: (prompt: string): void => update({ prompt }),
     /** The schedule Run a schedule now runs, or '' for none. */
-    setSchedule: (schedule: string): void => update({ schedule }),
+    setSchedule: (schedule: string): void => update({ schedule, refusal: null }),
     setRun: (run: RunAs): void => update({ run }),
     toggleFolders: (): void => update({ folderOpen: !slice.get().folderOpen }),
     pickFolder: (folder: string): void => {
-      update({ folder, folderOpen: false, folderError: null });
+      update({ folder, folderOpen: false, folderError: null, refusal: null });
       checkFolder();
     },
     /** Browse…: the browser at the typed folder while the server takes it, else at the starting places. */
@@ -244,21 +247,21 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
       // A check of the folder typed before drops its answer.
       folderCheck++;
       stopCheck();
-      update({ folder: path, folderError: null, browser: null });
+      update({ folder: path, folderError: null, browser: null, refusal: null });
     },
     /** Another installed provider, whose models differ, so the model goes back to Default. */
     chooseProvider: (provider: string): void => {
       const form = slice.get();
 
       if (provider !== form.provider && (form.installed ?? []).some((one) => one.id === provider)) {
-        update({ provider, model: '', otherModel: '' });
+        update({ provider, model: '', otherModel: '', refusal: null });
       }
     },
     /** More options, which hides the schedule to run as it closes. */
     toggleMore: (): void => {
       const more = !slice.get().more;
 
-      update({ more, ...(more ? {} : { schedule: '' }) });
+      update({ more, ...(more || slice.get().schedule === '' ? {} : { schedule: '', refusal: null }) });
     },
     /**
      * Start, Add or Run: sends the form, as a run of its schedule when it names one of `schedules`; a refusal keeps it open with the server's
@@ -269,7 +272,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
 
       if (form.busy || !live(form.opId)) return;
 
-      update({ busy: true, error: null });
+      update({ busy: true, refusal: null });
 
       const scheduled = form.schedule !== '' && schedules.some((one) => one.name === form.schedule);
       const message = form.prompt.trim();
@@ -282,7 +285,11 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
       if (slice.get().opId !== form.opId) return;
 
       if ('failed' in answer) {
-        update({ busy: false, error: String(answer.failed.body['error'] ?? 'The server did not answer.') });
+        const now = slice.get();
+        // A folder, provider or schedule changed while the server answered gets no refusal of the form sent.
+        const same = now.folder === form.folder && now.provider === form.provider && now.schedule === form.schedule;
+
+        update({ busy: false, refusal: same ? String(answer.failed.body['error'] ?? 'The server did not answer.') : null });
         return;
       }
 

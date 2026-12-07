@@ -195,7 +195,7 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
           ) : null}
         </div>
       )}
-      {form.error === null ? null : <p class="dialog-error" role="alert">{form.error}</p>}
+      {(form.refusal ?? form.error) === null ? null : <p class="dialog-error" role="alert">{form.refusal ?? form.error}</p>}
     </Frame>
   );
 }

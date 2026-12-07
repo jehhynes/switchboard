@@ -886,6 +886,73 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
+  it("clears a start's refusal when the folder or provider changes, by typing, from the folder list or from Browse…, and keeps a failed provider lookup", async () => {
+    const { page, source } = start();
+    const refusal = () => root.querySelector('#list-dialog p.dialog-error')?.textContent ?? null;
+    const refuse = async () => {
+      click('[data-action="list-dialog-go"]');
+      await flush();
+      await flush();
+      expect(refusal()).toBe('The folder D:/git/gone does not exist.');
+    };
+
+    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers['/page-folders'] = { status: 200, body: PLACES };
+    answers['/page-new-session'] = { status: 400, body: { error: 'The folder D:/git/gone does not exist.' } };
+    await openForm(source, { schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] });
+
+    await refuse();
+    click('[data-action="list-folder-toggle"]');
+    click('[data-action="list-folder-pick"][data-path="D:/git/widgets"]');
+    expect(refusal()).toBeNull();
+
+    await refuse();
+    // Typing opens the folder list, which offers Browse… below.
+    change('[data-field="folder"]', 'D:/git/switchboard');
+    expect(refusal()).toBeNull();
+
+    await refuse();
+    answers['/page-folders'] = { status: 200, body: { path: 'D:/git/support', parent: null, folders: [], more: false } };
+    click('[data-action="list-folder-browse"]');
+    await flush();
+    await flush();
+    click('[data-action="list-browse-use"]');
+    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/support');
+    expect(refusal()).toBeNull();
+
+    await refuse();
+    // More options opened and closed with no schedule chosen leaves the form as it was sent.
+    click('[data-action="list-more-options"]');
+    click('[data-action="list-more-options"]');
+    expect(refusal()).toBe('The folder D:/git/gone does not exist.');
+    click('[data-provider="codex"]');
+    expect(refusal()).toBeNull();
+
+    // A refusal that comes after the folder changed answered the folder before, so it does not show.
+    let answer: () => void = () => {};
+    answers['/page-new-session'] = { status: 400, body: { error: 'The folder D:/git/gone does not exist.' }, wait: new Promise<void>((resolve) => { answer = resolve; }) };
+    click('[data-action="list-dialog-go"]');
+    change('[data-field="folder"]', 'D:/git/widgets');
+    answer();
+    await flush();
+    await flush();
+    expect(sent('page-new-session')).toHaveLength(5);
+    expect(refusal()).toBeNull();
+    expect(go().disabled).toBe(false);
+
+    // The provider lookup's failure is no answer to a folder, so it stays.
+    click('[data-action="list-dialog-cancel"]');
+    answers['/providers'] = { status: 500, body: { error: 'The server is busy.' } };
+    answers['/page-folders'] = { status: 200, body: PLACES };
+    click('[data-action="list-new-session"]');
+    await flush();
+    await flush();
+    expect(refusal()).toBe('The server is busy.');
+    change('[data-field="folder"]', 'D:/git/widgets');
+    expect(refusal()).toBe('The server is busy.');
+    page.close();
+  });
+
   it('offers the folders by group, filters them by what is typed and has the server check a typed path', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
@@ -1032,6 +1099,16 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('[data-field="prompt"]')).toBeNull();
     expect(go().textContent).toBe('Run');
     expect(go().disabled).toBe(false);
+    // A refused run shows its refusal; going back to a New session shows the provider lookup's failure again.
+    answers['/page-adhoc'] = { status: 409, body: { error: 'nightly is already running.' } };
+    click('[data-action="list-dialog-go"]');
+    await flush();
+    await flush();
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('nightly is already running.');
+    change('[data-field="schedule"]', '');
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The server is busy.');
+    change('[data-field="schedule"]', 'nightly');
+    answers['/page-adhoc'] = { status: 200, body: { done: true, workItemId: 21 } };
     click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
