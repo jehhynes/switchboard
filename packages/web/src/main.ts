@@ -43,7 +43,6 @@ import { SELECT } from '@switchboard/core/selectionRoutes';
 import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
-import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
 import { holdViewport } from './shell/viewportHold.js';
 import { pageMoments } from './shell/moments.js';
 import { pageLayout } from './shell/pageLayout.js';
@@ -67,8 +66,9 @@ import { documents as documentsFeature } from './documents/documents.js';
 import { consoleFeature } from './console/consoleFeature.js';
 import type { ConsoleModule } from './console/consoleFeature.js';
 import type { Opening, OpeningActions } from './shell/opening.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, routing as routingSlice, startRoute } from './shell/route.js';
-import type { Route } from './shell/route.js';
+import { LIST_HASH, routing as routingSlice } from './shell/route.js';
+import { browserHistory } from './shell/browserHistory.js';
+import { workItemTabs } from './shell/workItemTabs.js';
 import { tabSets } from './tabs/tabSets.js';
 
 import { askForNotifications, notifyNeeds, playChime } from './list/alerts.js';
@@ -179,8 +179,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
   const dropFileIcons = pageFileIcons(store, (...args) => readFetch(...args));
 
-  // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
-  const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
   // Mermaid's diagrams in Markdown output (diagrams.ts), none without Mermaid.
   const diagrams = deps.loadMermaid === undefined ? null : mermaidDiagrams(deps.loadMermaid, root, listening.signal);
   // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
@@ -263,7 +261,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const selecting = selectCommands(
     { history, toast: toastBox },
     { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards }) },
-    { rememberTabs: () => rememberTabs() },
+    { rememberTabs: () => workTabs.remember() },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
@@ -337,28 +335,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const consoleKind: TabKind = consoles.kind;
   /** The work item the page asks to show; null before any choice. */
   const wanted = (): number | null => selection.wanted();
-  /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no tab set is kept meanwhile. */
-  let restoringTabs = false;
-
-  // WebKit scrolls the document back to a history entry's offset on Back, which iOS lets move the page while its visual viewport is shorter
-  // than the page (mechanics.md M177); the page keeps its panes' places itself.
-  history.scrollRestoration = 'manual';
-
-  if (firstRoute.w !== null && isPhone() && !conversationEntry(history.state)) {
-    // A phone that starts on a conversation puts the list's entry under it, so the browser's back goes to the list as after a row's click. A
-    // reload of that entry keeps both and adds none.
-    history.replaceState(null, '', LIST_HASH);
-    history.pushState({ [CONVERSATION_ENTRY]: true }, '', routeHash(firstRoute));
-  } else {
-    // Outside the phone's layout the mark means nothing, and Back would take an entry from before the page.
-    if (!isPhone() && conversationEntry(history.state)) {
-      history.replaceState(null, '');
-    }
-
-    if (firstRoute.w !== null && location.hash !== routeHash(firstRoute)) {
-      history.replaceState(history.state, '', routeHash(firstRoute));
-    }
-  }
   let opId = 0;
   const newOp = (): string => `${deps.now().toString(36)}-${(++opId).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   // Resume of the ended session shown (resume.ts).
@@ -450,7 +426,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }
   };
   const headerActions: HeaderActions = {
-    back: () => back(),
+    back: () => browsing.back(),
     drawer: () => listView.toggleDrawer(),
     open: (workItemId) => openWorkItem(workItemId),
     // An earlier session of the shown work item, read-only.
@@ -515,18 +491,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
   const keptTabs = tabSets({ storage: device, choice, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
 
-  // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
-  opened.subscribe((item) => {
-    choice.chosen = false;
-    tabs.openTabs();
-    restoringTabs = true;
-
-    try {
-      keptTabs.restore(item);
-    } finally {
-      restoringTabs = false;
-    }
-  });
+  // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
+  const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, opening: () => openingShown() });
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
   const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
   /** The ended session's note's Resume, and the earlier session's Show current session. */
@@ -624,11 +590,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const beforePanes = (): void => {
     const { pool, pending, side } = shownNow();
 
-    if (pool !== null && !covered) {
-      rememberTabs();
-    }
-
-    covered = pool !== null;
+    workTabs.cover(pool !== null);
     // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
     root.classList.toggle('listing', !shownLayout.workItemOpen());
     document.title = listed.title();
@@ -678,7 +640,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         choice.chosen = chosen;
       }
 
-      rememberTabs();
+      workTabs.remember();
       seen.check();
       cards.drawn();
       cards.showWaiting();
@@ -690,7 +652,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     fitMenus();
     watchFades();
     drawConnection();
-    keepRoute();
+    browsing.keepRoute();
   };
   /** The element to focus once the page is drawn, which a command names (`focusAfterDraw`): a tab of a strip, a row of the list or a head's button. */
   let focusNext: (() => HTMLElement | null) | null = null;
@@ -810,63 +772,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       }
     }
   };
-  /** The route for what the page shows: its work item, and the part of the address of the kind whose pane shows, the column's on a wide page, else the conversation pane's (route.ts). */
-  const routeOf = (): Route => {
-    const tab = wide() ? choice.side() : choice.main();
-    return { w: wanted(), ...tab.route() };
-  };
-  /** Puts the route in the address and keeps it on this device, once the work item asked for shows (route.ts). */
-  let keptRoute: string | null = null;
-  const keepRoute = (): void => {
-    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket shown has no route, so
-    // the address stays its work item's.
-    if (backPending || links.pool.shown() !== null) {
-      return;
-    }
 
-    // The phone's list is `#list` in the address, so a reload shows the list; the device keeps the work item it showed, for an installed app.
-    if (shownLayout.listing()) {
-      if (parseRoute(location.hash).w !== null) {
-        history.replaceState(history.state, '', LIST_HASH);
-      }
-
-      keptRoute = null;
-      return;
-    }
-
-    // No work item: none to come back to.
-    const waiting = routing.waiting() !== null || (wanted() !== null && (openingShown() !== null || session.scope()?.workItemId !== wanted()));
-    const hash = waiting ? null : routeHash(routeOf());
-
-    if (hash === null || hash === keptRoute) {
-      return;
-    }
-
-    keptRoute = hash;
-
-    if ((wanted() !== null || /[#&]h=/.test(location.hash)) && location.hash !== hash) {
-      history.replaceState(history.state, '', hash);
-    }
-
-    // Refused: kept in the address only.
-    device.write(ROUTE_KEY, hash);
-  };
-  /** Whether the last draw showed a pool ticket in the work item's place. */
-  let covered = false;
-
-  /** Keeps the shown work item's tabs (tabSets.ts) once its own are drawn. */
-  const rememberTabs = (): void => {
-    const w = session.scope()?.workItemId;
-
-    // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || covered) {
-      return;
-    }
-
-    keptTabs.keep(w);
-  };
-
-  window.addEventListener('pagehide', () => rememberTabs(), { signal: listening.signal });
+  window.addEventListener('pagehide', () => workTabs.remember(), { signal: listening.signal });
 
 
 
@@ -918,7 +825,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     history.replaceState(history.state, '', shown === null ? '#' : `#w=${shown}`);
 
     if (isPhone() || shown === null) {
-      back();
+      browsing.back();
     }
   };
   /** After a select's answer has changed the selection: a refusal says why, under the work item's placeholder or in the toast. */
@@ -939,133 +846,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }
   };
 
-  /** Back to the list on a phone, from the Back button or a swipe right (swipeBack.ts), with the focus on the selected row. */
-  const back = (): void => {
-    shownLayout.chooseList(true);
-    focusAfterDraw(() => list.querySelector<HTMLElement>('.row.selected'));
+  // The address and the browser's history (browserHistory.ts), and a phone's Back.
+  const browsing = browserHistory(root, shell, { layout: shownLayout, selection, session, opened, routing, selecting, pool: links.pool, choice, opening: () => openingShown(), routeTab: () => workTabs.routeTab(), focusAfterDraw: (find) => focusAfterDraw(find) }, listening.signal);
 
-    // The conversation's history entry goes with it, so the browser's back from the list leaves the page as before.
-    if (conversationEntry(history.state) && !backPending) {
-      backPending = true;
-      history.back();
-    }
-  };
-  /** Whether Back's `history.back()` has not landed yet. */
-  let backPending = false;
-  // The browser's back, as Android's back button, leaves a phone's conversation as Back does, and its forward opens it again at its route; the
-  // list's entry is `#list`. Outside the phone's layout opening a work item adds no entry (the operator's decision), so only an address edited
-  // by hand moves the page, to its route.
-  window.addEventListener(
-    'popstate',
-    (event) => {
-      const left = backPending;
-
-      backPending = false;
-
-      if (!isPhone()) {
-        if (location.hash !== keptRoute) {
-          applyRoute(parseRoute(location.hash), 'popstate');
-        }
-
-        return;
-      }
-
-      const listing = !shownLayout.workItemOpen();
-
-      // A row opened before Back's own step back landed gets its entry again.
-      if (left) {
-        keptRoute = null;
-
-        if (listing) {
-          history.replaceState(history.state, '', LIST_HASH);
-        } else {
-          history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${wanted()}`);
-          keepRoute();
-        }
-
-        return;
-      }
-
-      if (conversationEntry(event.state)) {
-        shownLayout.chooseList(false);
-        applyRoute(parseRoute(location.hash), 'popstate');
-        return;
-      }
-
-      history.replaceState(history.state, '', LIST_HASH);
-
-      if (!listing) {
-        back();
-      }
-    },
-    { signal: listening.signal },
-  );
-  /**
-   * Shows what a route names (route.ts), at the start and on the browser's back and forward or an address edited by hand, never on a `tabs`
-   * event: its work item, opened as a row's click opens it, then, once that work item shows, its tab (`routeTab`). At the start the stream is
-   * not open yet, so the work item opens once it is.
-   */
-  const applyRoute = (route: Route, cause: 'start' | 'popstate'): void => {
-    if (route.w === null) {
-      return;
-    }
-
-    routing.wait(route);
-
-    if (cause === 'start') {
-      selection.start(route.w);
-    } else if (route.w === wanted() && session.scope()?.workItemId === route.w && opened.item() === route.w && openingShown() === null) {
-      routeTab();
-      keepRoute();
-    } else {
-      void selecting.select(route.w);
-    }
-  };
-  /**
-   * Shows the tab the route names for the work item shown, through the first kind that opens it (`TabKind.open`), as no choice of the operator's:
-   * an artifact gone or closed on every device gives way to History. Where the column folds into the conversation's strip, the route's tab waits in the column's
-   * choice and the page shows the Chat tab, as every opening does there (PRD R109).
-   */
-  const routeTab = (): void => {
-    const route = routing.take();
-
-    if (route === null || route.w !== session.scope()?.workItemId) {
-      return;
-    }
-
-    restoringTabs = true;
-
-    try {
-      // Each kind in turn, until one opens the tab the route names.
-      tabKinds.some((kind) => kind.open(route));
-    } finally {
-      restoringTabs = false;
-    }
-
-    if (!wide()) {
-      choice.fold();
-
-      // A route that names no tab chose none, so the extension answering later still opens a work item with no session on Browser (`openTabs`).
-      if (route.t === null) {
-        choice.chosen = false;
-      }
-    }
-  };
-
-  applyRoute(firstRoute, 'start');
-  // A swipe right over a phone's conversation goes back, while no menu, dialog or Settings lies over it. A menu's being open is its own
-  // component's state, in no slice, so the page reads what is drawn over the conversation.
-  const stopSwipe = swipeBack({
-    root,
-    host: shell.main,
-    under: shell.side,
-    enabled: () => isPhone() && !shownLayout.listing() && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
-    back,
-    reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),
-  });
-
-  listening.signal.addEventListener('abort', stopSwipe);
   listening.signal.addEventListener('abort', holdViewport(window));
   listening.signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
@@ -1262,7 +1045,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       // The route's tab, once its work item has come with its kept tabs (`applyRoute`); another work item that came first drops it.
       if (type === 'hello' && routing.waiting() !== null && shownItem !== null) {
         if (shownItem === routing.waiting()) {
-          routeTab();
+          workTabs.routeTab();
         } else {
           routing.take();
         }

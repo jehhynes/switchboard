@@ -125,3 +125,5 @@ export function tabSets(inputs: TabSetsInputs) {
     },
   };
 }
+
+export type TabSets = ReturnType<typeof tabSets>;

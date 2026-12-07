@@ -15,7 +15,7 @@ export interface Route {
   readonly list?: boolean;
 }
 
-/** The routing slice: the route whose tab shows once its work item has come with its kept tabs (`applyRoute` in main.ts). Only this module writes it. */
+/** The routing slice: the route whose tab shows once its work item has come with its kept tabs (`applyRoute` in browserHistory.ts). Only this module writes it. */
 export function routing(store: Store) {
   const slice = store.own<'routing', Route | null>('routing', null);
 
@@ -33,6 +33,8 @@ export function routing(store: Store) {
     },
   };
 }
+
+export type RoutingSlice = ReturnType<typeof routing>;
 
 /** The phone's list, an address of its own, so a reload after Back to the list shows the list. */
 export const LIST_HASH = '#list';

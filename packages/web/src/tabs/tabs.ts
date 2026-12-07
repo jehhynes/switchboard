@@ -180,6 +180,8 @@ export function opened(store: Store) {
   };
 }
 
+export type OpenedSlice = ReturnType<typeof opened>;
+
 /**
  * The fitting slice: the shown strip's room for its tabs (`fitTabs`), which the strips follow. Only this module writes it, measuring the strip
  * after a draw (`measure`).
