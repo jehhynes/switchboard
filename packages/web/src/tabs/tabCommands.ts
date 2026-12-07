@@ -85,6 +85,19 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     session.scope() === null || selection.placeholder() !== null || parts().links.pool.row() !== null || layout.listing() ? null : shown();
   /** The strip host shown. */
   const strip = (): HTMLElement => (layout.wide() ? detailHead : head);
+  /** Shows a fixed tab as the operator's choice, and keeps it in the server. */
+  const pick = (kind: TabKind): void => {
+    choose(kind);
+    clearChoices();
+    saveTab();
+  };
+  /** A fixed tab pressed, in the column's strip or the conversation's: its kind opens its own way (`TabKind.select`), else is picked. */
+  const pickNamed = (id: string): void => {
+    const kind = choice().named(id);
+
+    if (kind?.select !== undefined) kind.select();
+    else if (kind !== null) pick(kind);
+  };
   const choose = (kind: TabKind): void => {
     // A tab chosen is the work item's, which shows again in a pool ticket's place.
     parts().links.pool.end();
@@ -191,11 +204,8 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
       saveTab();
     },
     /** Shows a fixed tab of the column's strip or the conversation's as the operator's choice, and keeps it in the server. */
-    pick(kind: TabKind): void {
-      choose(kind);
-      clearChoices();
-      saveTab();
-    },
+    pick,
+    pickNamed,
     /**
      * Ends a feature's own choice, as the artifact chosen: the page chose a work item, a session or a tab other than through the feature's own
      * tabs, or opened a work item's tabs anew.
@@ -211,7 +221,7 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
      * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
      */
     closeTab(id: string, focused = false): void {
-      const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow' }, kinds().kinds).filter((one) => one.closable);
+      const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable);
       const at = tabs.findIndex((one) => one.id === id);
       const tab = tabs[at];
 

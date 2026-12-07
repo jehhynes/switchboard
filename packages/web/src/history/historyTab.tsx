@@ -7,10 +7,10 @@ import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';
  * The History tab, with a close mark that closes it as an artifact's does; the unread dot on its icon's corner while the state it shows is
  * unread.
  */
-function HistoryTab({ selected, unread, attr, closeTab }: { selected: boolean; unread: boolean; attr: string; closeTab: (focused: boolean) => void }) {
+function HistoryTab({ selected, unread, attr, pick, closeTab }: { selected: boolean; unread: boolean; attr: string; pick: () => void; closeTab: (focused: boolean) => void }) {
   return (
     <span class={`tab artifact-tab history-tab${selected ? ' selected' : ''}`} role="presentation">
-      <button class="tab-open" type="button" role="tab" {...{ [attr]: 'history' }} aria-selected={selected} tabindex={selected ? 0 : -1} title="History" aria-label={unread ? 'History, unread' : 'History'}>
+      <button class="tab-open" type="button" role="tab" {...{ [attr]: 'history' }} onClick={pick} aria-selected={selected} tabindex={selected ? 0 : -1} title="History" aria-label={unread ? 'History, unread' : 'History'}>
         <span class="codicon codicon-history" aria-hidden="true"></span>
         {unread ? <UnreadDot /> : null}
         <span class="tab-label">History</span>
@@ -59,8 +59,8 @@ export function historyStrip(input: HistoryStripInput, closeTab: (focused: boole
           unread,
           closable: true,
           subject: '',
-          tab: () => HistoryTab({ selected, unread, attr, closeTab }),
-          row: () => <MenuRow attrs={{ [attr]: 'history' }} icon={<span class="codicon codicon-history" />} label="History" unread={unread} />,
+          tab: () => HistoryTab({ selected, unread, attr, pick: () => context.pick('history'), closeTab }),
+          row: () => <MenuRow attrs={{ [attr]: 'history' }} icon={<span class="codicon codicon-history" />} label="History" unread={unread} onClick={() => context.pick('history')} />,
         },
       ];
     },

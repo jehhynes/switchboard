@@ -3,6 +3,7 @@ import type { Shown as Page } from '../../test/pageFixtures.js';
 import type { MessageView } from '@switchboard/protocol';
 import { failureOf } from '../../connection/request.js';
 import type { Answer } from '../../connection/request.js';
+import { h } from 'preact';
 import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
 import { Store } from '../../shell/store.js';
@@ -96,7 +97,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
   let taken = 0;
   // The page's choices of a work item or session, which only New session in this work item… and the `@` list consult.
   let chosen = 0;
-  const selection = { choice: () => chosen, latest: (one: number) => one === chosen, followCurrent: () => {}, wanted: () => 1, placeholder: () => null };
+  const selection = { choice: () => chosen, latest: (one: number) => one === chosen, followCurrent: () => {}, wanted: () => 1, placeholder: () => null, subscribe: () => () => {} };
   const route = (declared: { path: string }, body: Record<string, unknown>) =>
     new Promise((resolve) => {
       const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
@@ -143,7 +144,6 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
     },
-    { root: layoutRoot },
   );
   const drawNote = (): void => mount(note, composer.draftNote());
 
@@ -369,11 +369,10 @@ describe('the composer in the page\'s layout', () => {
   it("stops dictation when the phone's list takes the conversation's place, but keeps the last words of a Stop still to come", async () => {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
 
-    const { box, mic, layout, layoutRoot, close } = start({}, { phone: true });
-    /** Chooses the list over the work item, or the work item, and draws the root's class as the page does. */
+    const { box, mic, layout, close } = start({}, { phone: true });
+    /** Chooses the list over the work item, or the work item. */
     const list = async (on: boolean): Promise<void> => {
       layout.chooseList(on);
-      layoutRoot.classList.toggle('listing', !layout.workItemOpen());
       await flush();
     };
 
@@ -396,27 +395,31 @@ describe('the composer in the page\'s layout', () => {
     close();
   });
 
-  it('sizes a box drawn while another tab hid it again when the conversation shows', async () => {
-    const { box, page, layoutRoot, typeIn, close } = start();
+  it('sizes a box drawn while another tab hid it again when the conversation shows', () => {
+    let home = true;
+    const { box, page, layoutRoot, typeIn, composer, close } = start({}, { page: { homeChosen: () => home } });
+    const tree = document.createElement('div');
+    /** The page's draw: the root's class from the composer's `hidden`, then the composer's place in the page's tree. */
+    const draw = (): void => {
+      layoutRoot.classList.toggle('off-conversation', composer.hidden());
+      mount(tree, h(composer.Shows, null));
+    };
 
     laidOut(box, layoutRoot);
     typeIn('one\ntwo\nthree\nfour');
+    draw();
     expect(box.style.height).toBe('108px');
-    layoutRoot.classList.add('off-conversation');
-    await flush();
+    home = false;
+    draw();
     // A reply's session state comes while another tab shows.
     page.show({ session: session({ state: 'running' }) });
     expect(box.style.height).toBe('0px');
-    layoutRoot.classList.remove('off-conversation');
-    await flush();
+    home = true;
+    draw();
     expect(box.style.height).toBe('108px');
-
-    // Hidden and shown again by two draws before the composer hears of either, with the box drawn hidden between them.
-    layoutRoot.classList.add('off-conversation');
+    // A session change while it shows keeps its size.
     page.show({ session: session({ state: 'idle' }) });
-    expect(box.style.height).toBe('0px');
-    layoutRoot.classList.remove('off-conversation');
-    await flush();
+    draw();
     expect(box.style.height).toBe('108px');
     close();
   });

@@ -12,6 +12,8 @@ export interface PaneContext {
   /** The kind whose pane shows under the strip, by its `TabKind.id`. */
   readonly shown: string;
   readonly layout: StripLayout;
+  /** What a fixed tab's press does: chooses the kind it names (`TabKind.id`), or opens it its own way (`TabKind.select`). */
+  pick(id: string): void;
 }
 
 /** A tab of a strip, as its kind gives it. */

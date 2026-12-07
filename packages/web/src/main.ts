@@ -332,7 +332,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const composer = composerFeature(
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, signal: listening.signal },
     { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },
-    { root },
   );
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
@@ -650,7 +649,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
     if (pool !== null) {
       // Its head, with its link tabs alone, and its Browser pane.
-      return tree([headControls(barFrame(renderPoolHead(pool, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip] })], null, { id: `pool ${rowKey(pool)}`, classes: ['browser-pane'], content: h(links.pool.Pane, { row: pool }) }, null);
+      return tree([headControls(barFrame(renderPoolHead(pool, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip], pick: tabs.pickNamed })], null, { id: `pool ${rowKey(pool)}`, classes: ['browser-pane'], content: h(links.pool.Pane, { row: pool }) }, null);
     }
 
     if (scope === null || pending !== null) {
@@ -664,7 +663,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       );
     }
 
-    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds: tabKinds };
+    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds: tabKinds, pick: tabs.pickNamed };
 
     return tree(
       [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
@@ -781,7 +780,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
     useLayoutEffect(afterDraw);
-    return [h(BeforePanes, null), ...regions()];
+    return [h(BeforePanes, null), h(composer.Shows, null), ...regions()];
   };
 
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
@@ -1110,13 +1109,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   };
 
   applyRoute(firstRoute, 'start');
-  // A swipe right over a phone's conversation goes back, while no menu, dialog or Settings lies over it: over the conversation the page's draw
-  // last showed, not the list it shows next.
+  // A swipe right over a phone's conversation goes back, while no menu, dialog or Settings lies over it. A menu's being open is its own
+  // component's state, in no slice, so the page reads what is drawn over the conversation.
   const stopSwipe = swipeBack({
     root,
     host: shell.main,
     under: shell.side,
-    enabled: () => isPhone() && !root.classList.contains('listing') && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
+    enabled: () => isPhone() && !shownLayout.listing() && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
     back,
     reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),
@@ -1145,23 +1144,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }),
   );
 
-  // ---- Clicks ----
-  root.addEventListener('click', (event) => {
-    const target = event.target as HTMLElement;
-
-    // A fixed tab, in the column's strip (`data-side`) or the conversation's (`data-tab`), chooses its kind, or opens it its own way.
-    const fixed = target.closest<HTMLElement>('[data-side], [data-tab]');
-    const chosen = fixed === null ? null : choice.named(fixed.dataset['side'] ?? fixed.dataset['tab'] ?? '');
-
-    if (chosen?.select !== undefined) {
-      chosen.select();
-      return;
-    }
-
-    if (chosen !== null) {
-      tabs.pick(chosen);
-    }
-  }, { signal: listening.signal });
   // Escape restores the maximized column, after the parts under the page's root, the drawer last (drawer.ts), have had it; a console typing into
   // its session stops its keys first (console.ts), so its Escape stays the session's.
   window.addEventListener('keydown', (event) => {

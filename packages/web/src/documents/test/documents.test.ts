@@ -110,11 +110,11 @@ describe('the documents (documents.ts)', () => {
 
     artifacts(now.artifacts);
     /** The artifact tabs the strip shows, by path, with the kind shown under it. */
-    const tabsShown = (): TabView[] => [...feature.artifactsKind.tabs({ shown: now.shown.id, layout: 'wide' })];
+    const tabsShown = (): TabView[] => [...feature.artifactsKind.tabs({ shown: now.shown.id, layout: 'wide', pick: () => {} })];
 
     /** The artifacts' tabs and More rows the strip draws, drawn into a host of their own. */
     const strip = (): HTMLElement => {
-      const context = { shown: now.shown.id, layout: 'wide' as const };
+      const context = { shown: now.shown.id, layout: 'wide' as const, pick: () => {} };
       const host = document.createElement('div');
 
       mount(host, [...feature.artifactsKind.tabs(context).flatMap((one) => [one.tab(), one.row()]), ...(feature.artifactsKind.more?.(context) ?? []).map((one) => one.row())]);
@@ -151,7 +151,7 @@ describe('the documents (documents.ts)', () => {
     expect(posts).toEqual([{ name: 'page-tabs', body: { workItemId: 1, close: { path: 'chat/a.md', updatedAt: 1_000 }, opId: 'op1' } }]);
     expect(shownArtifact()).toBeNull();
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);
-    expect(feature.artifactsKind.more!({ shown: now.shown.id, layout: 'wide' })).toHaveLength(1);
+    expect(feature.artifactsKind.more!({ shown: now.shown.id, layout: 'wide', pick: () => {} })).toHaveLength(1);
 
     // Another device's event sent before the close leaves it closed; the close's own echo is the server's word from then on.
     server('tabs', 1, []);

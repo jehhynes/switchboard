@@ -12,9 +12,9 @@ import type { MoreRow, PaneContext, StripKind, StripLayout, TabFit, TabView } fr
  * A tab, drawn alike in the strip and in the side column's switch: its codicon and its label, cut but never hidden (tabs.css), its name also its
  * tooltip and accessible name; with the unread dot ([Unread](architecture.md § Unread)) on its icon's corner while `unread`.
  */
-export function TabButton({ selected, label, icon, unread = false, attrs }: { selected: boolean; label: string; icon: string; unread?: boolean; attrs: Record<string, string> }) {
+export function TabButton({ selected, label, icon, unread = false, attrs, onClick }: { selected: boolean; label: string; icon: string; unread?: boolean; attrs: Record<string, string>; onClick?: () => void }) {
   return (
-    <button class={`tab${selected ? ' selected' : ''}`} type="button" role="tab" {...attrs} aria-selected={selected} tabindex={selected ? 0 : -1} title={label} aria-label={unread ? `${label}, unread` : label}>
+    <button class={`tab${selected ? ' selected' : ''}`} type="button" role="tab" {...attrs} onClick={onClick} aria-selected={selected} tabindex={selected ? 0 : -1} title={label} aria-label={unread ? `${label}, unread` : label}>
       <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
       {unread ? <UnreadDot /> : null}
       <span class="tab-label">{label}</span>
@@ -34,6 +34,8 @@ export interface TabStripOptions {
   /** The list row whose tabs the strip shows (`rowKey`), a work item's or a pool ticket's: More's menu closes when another shows. */
   row: string;
   kinds: readonly StripKind[];
+  /** What a fixed tab's press does (`PaneContext.pick`). */
+  pick(id: string): void;
 }
 
 /** A row of the More menu: its icon, its label, with the unread dot while `unread`, and its age in a column; `type`, what it opens, names it for screen readers only. */
@@ -67,8 +69,8 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
     unread,
     closable: false,
     subject: '',
-    tab: () => TabButton({ selected, label, icon, unread, attrs: { [attr]: tab } }),
-    row: () => <MenuRow attrs={{ [attr]: tab }} icon={<span class={`codicon codicon-${icon}`} />} label={label} unread={unread} />,
+    tab: () => TabButton({ selected, label, icon, unread, attrs: { [attr]: tab }, onClick: () => context.pick(tab) }),
+    row: () => <MenuRow attrs={{ [attr]: tab }} icon={<span class={`codicon codicon-${icon}`} />} label={label} unread={unread} onClick={() => context.pick(tab)} />,
   };
 }
 
@@ -131,7 +133,7 @@ function StripTabs({ context, strip }: { context: PaneContext; strip: TabStripOp
 
 /** A strip's tabs and More, drawn into its `nav`, with the tab of the kind `shown` names (`TabKind.id`) selected. */
 export function stripContent(layout: StripLayout, shown: string, strip: TabStripOptions): VNode {
-  return <StripTabs context={{ shown, layout }} strip={strip} />;
+  return <StripTabs context={{ shown, layout, pick: strip.pick }} strip={strip} />;
 }
 
 /** Left and Right, Home and End move between a strip's tabs, as in a tab list; Enter or Space then chooses one. */

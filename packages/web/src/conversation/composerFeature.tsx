@@ -6,6 +6,7 @@
 // (composerList.ts), the context meter's menu (contextMenu.ts) and New session in this work item…'s draft (newSessionDraft.ts).
 import { createRef } from 'preact';
 import type { VNode } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@switchboard/protocol';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { mount } from '../shell/island.js';
@@ -82,24 +83,17 @@ export interface ComposerPorts {
 export interface ComposerOwners {
   readonly session: Pick<SessionSlice, 'scope' | 'session' | 'items' | 'subscribe'>;
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key' | 'state' | 'check' | 'subscribe'>;
-  readonly selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted' | 'placeholder'>;
-  readonly layout: Pick<PageLayoutSlice, 'listing'>;
+  readonly selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted' | 'placeholder' | 'subscribe'>;
+  readonly layout: Pick<PageLayoutSlice, 'listing' | 'subscribe'>;
   readonly tabs: Pick<TabCommands, 'homeShown' | 'homeChosen' | 'showHome'>;
   readonly cards: Pick<CardLinks, 'chip' | 'subscribe'>;
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
-}
-
-/** What the page's draw gives the composer. */
-export interface ComposerPanes {
-  /** The page's root, whose `listing` and `off-conversation` classes, as the draw sets them, show the composer or hide it (shell.css). */
-  readonly root: HTMLElement;
 }
 
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal }: ComposerPorts,
   { session, connection, selection, layout, tabs, cards, parts }: ComposerOwners,
-  { root }: ComposerPanes,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, sent: false, dictation: 'off', errors: new Map(), held: [] });
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
@@ -549,27 +543,32 @@ export function composerFeature(
   session.subscribe((next, before) => (next.scope !== before.scope || next.session !== before.session) && followShown());
   for (const one of [connection, newSession]) one.subscribe(() => followShown());
   for (const one of [slice, list, meter, files, cards]) one.subscribe(() => draw());
-  // The composer follows the root's classes as the page's draw sets them, after that draw, since stopping dictation draws the page again.
-  let listing = root.classList.contains('listing');
-  let off = root.classList.contains('off-conversation');
-  const shows = new MutationObserver((records) => {
-    const before = { listing, off };
+  // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, unless
+  // its Stop already turned the mic off and the last words are still to come.
+  let listing = layout.listing();
+  const followListing = (): void => {
+    const was = listing;
 
-    listing = root.classList.contains('listing');
-    off = root.classList.contains('off-conversation');
-    // Draws that hid the composer and showed it again before this runs leave the classes as they were, but a draw of the box between them
-    // measured it hidden.
-    const was = (name: string): boolean[] => records.map((record) => (record.oldValue ?? '').split(/\s+/).includes(name));
+    listing = layout.listing();
+    if (listing && !was && slice.get().dictation !== 'off') dictation.abort();
+  };
 
-    // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, unless
-    // its Stop already turned the mic off and the last words are still to come.
-    if (listing && !before.listing && layout.listing() && slice.get().dictation !== 'off') dictation.abort();
+  for (const one of [layout, selection]) one.subscribe(followListing);
+  /** Whether the composer showed at the page's last draw. */
+  let showed = false;
+  /**
+   * In the page's tree, after the root's classes that show the composer or hide it (shell.css) are set: a box drawn while hidden measured no
+   * height, so it is drawn again once it shows.
+   */
+  const Shows = (): null => {
+    useLayoutEffect(() => {
+      const shows = !layout.listing() && !hidden();
 
-    // A box drawn while hidden measured no height, so it is sized again once it shows.
-    if (was('listing').some((one) => one !== listing) || was('off-conversation').some((one) => one !== off) || listing !== before.listing || off !== before.off) draw();
-  });
-
-  shows.observe(root, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+      if (shows && !showed) draw();
+      showed = shows;
+    });
+    return null;
+  };
   fileDrop(
     host,
     canAttach,
@@ -598,7 +597,6 @@ export function composerFeature(
     { signal },
   );
   signal.addEventListener('abort', () => {
-    shows.disconnect();
     clearTimeout(sentTimer);
     dictation.abort();
   });
@@ -614,6 +612,7 @@ export function composerFeature(
     /** Whether dictation is on, which shows the composer on every tab. */
     dictating: (): boolean => slice.get().dictation !== 'off',
     hidden,
+    Shows,
     /**
      * The note above the composer while New session in this work item…'s draft shows, with its provider switch and Cancel; null without one. The
      * page draws it, since the ended or earlier session's note shares its place.

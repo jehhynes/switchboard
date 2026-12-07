@@ -86,7 +86,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     pages.push(page);
     return { feature, moments, page, sent, opened, calls, now, changed };
   };
-  const tabUrls = (kind: TabKind): string[] => kind.tabs({ shown: 'browser', layout: 'wide' }).map((tab) => tab.subject);
+  const tabUrls = (kind: TabKind): string[] => kind.tabs({ shown: 'browser', layout: 'wide', pick: () => {} }).map((tab) => tab.subject);
 
   it('asks the extension at the start whether it opens links, and opens a conversation link in its tab group, else in a new tab', async () => {
     const answers = { opened: true };
@@ -245,7 +245,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     changed();
     moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     await tick();
-    mount(host, feature.kind.tabs({ shown: 'browser', layout: 'wide' }).map((tab) => tab.tab()));
+    mount(host, feature.kind.tabs({ shown: 'browser', layout: 'wide', pick: () => {} }).map((tab) => tab.tab()));
     calls.length = 0;
     host.querySelector<HTMLElement>(`.link-tab .tab-close[data-url="${issue}"]`)!.click();
     expect(calls).toEqual([`close link:${issue}`]);

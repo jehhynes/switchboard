@@ -64,7 +64,7 @@ export function inputKinds(inputs: StripInputs): StripKind[] {
 
 /** The tabs of a strip over `inputs`, as `stripTabs` gives them. */
 export function inputTabs(inputs: StripInputs, layout: StripLayout, kinds: readonly StripKind[] = inputKinds(inputs)): TabView[] {
-  return stripTabs({ shown: inputs.shown, layout }, kinds);
+  return stripTabs({ shown: inputs.shown, layout, pick: noop }, kinds);
 }
 
 /**
@@ -110,7 +110,7 @@ export function drawnKinds(state: Shown, browser: boolean, strip: DrawnStrip, co
   });
 }
 
-const options = (state: Shown, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), row: 'item:1', kinds: strip.kinds ?? drawnKinds(state, browser, strip, console) });
+const options = (state: Shown, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), row: 'item:1', kinds: strip.kinds ?? drawnKinds(state, browser, strip, console), pick: noop });
 
 /** The column's strip (`renderSideSwitch`) over these inputs. */
 export function drawSideSwitch(shown: string, state: Shown, browser = false, strip: DrawnStrip = NONE, console = true, end: ComponentChildren = null): VNode {
