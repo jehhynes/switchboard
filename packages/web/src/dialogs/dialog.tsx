@@ -11,6 +11,8 @@ import { ModalFrame } from './modalFrame.js';
 
 /** What a row dialog's controls do: Cancel, also its backdrop's, its action with what the form sends, and a field's entry. */
 export interface DialogActions {
+  /** The form as its owner holds it now, and whether its control runs: what a press goes ahead with, which may be newer than what was drawn. */
+  current(): { readonly dialog: FormDialog | null; readonly acting: boolean };
   cancel(): void;
   go(sent: RowControl): void;
   /** The field at `index` holds `value`: a text, the chosen value, or a wake field's day index or `date`. */
@@ -38,14 +40,16 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
   const { form } = dialog;
   // A form not given yet goes back to its text; a missing or early date, to its box.
   const go = (): void => {
-    if (acting) {
+    const now = actions.current();
+
+    if (now.acting || now.dialog === null) {
       return;
     }
 
-    const sent = formReady(dialog) ? formSent(dialog) : null;
+    const sent = formReady(now.dialog) ? formSent(now.dialog) : null;
 
     if (sent === null) {
-      cancelButton.current?.closest('.dialog')?.querySelector<HTMLElement>(formReady(dialog) ? '.dialog-date' : '.dialog-input')?.focus();
+      cancelButton.current?.closest('.dialog')?.querySelector<HTMLElement>(formReady(now.dialog) ? '.dialog-date' : '.dialog-input')?.focus();
       return;
     }
 

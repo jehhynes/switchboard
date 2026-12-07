@@ -67,7 +67,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     const form = snoozeForm('Fix it');
     const dialog = formDialog('item:1', { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form }, form, new Date(2026, 9, 5, 9, 54).getTime());
 
-    draw(renderDialog(dialog, false, { cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
+    draw(renderDialog(dialog, false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
     expect(host.querySelector('.dialog-title')?.textContent).toBe('Snooze');
     expect(host.querySelector('.dialog-subtitle')?.textContent).toBe('Fix it');
     expect(host.querySelector('legend')?.textContent).toBe('Wake on');
@@ -92,7 +92,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     for (const danger of [true, false]) {
       const form = pageForm('Purge Fix it?', 'Purge', { detail: 'It goes for good.', danger });
 
-      draw(renderDialog(formDialog('item:1', action(form), form, 0), false, { cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
+      draw(renderDialog(formDialog('item:1', action(form), form, 0), false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
       expect([host.querySelector('.dialog-title')?.textContent, texts('.dialog-detail'), texts('[data-action="dialog-go"]'), host.querySelector('[data-action="dialog-go"]')?.classList.contains('danger')]).toEqual(['Purge Fix it?', ['It goes for good.'], ['Purge'], danger]);
       expect(host.querySelector('.dialog-body textarea, .dialog-body input, .dialog-body select, .dialog-close')).toBeNull();
     }
@@ -101,7 +101,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
   it("gives the comment form a three-row text box named by its question, its Ctrl+Enter note and no X", () => {
     const form = pageForm('Add a comment', 'Add comment', { detail: 'Shown in History.', fields: [mainText()] });
 
-    draw(renderDialog(formDialog('item:1', { id: 'comment', label: 'Add comment…', icon: 'comment', group: 'notes', form }, form, 0), false, { cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
+    draw(renderDialog(formDialog('item:1', { id: 'comment', label: 'Add comment…', icon: 'comment', group: 'notes', form }, form, 0), false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
     expect(host.querySelector('textarea.dialog-input')?.getAttribute('rows')).toBe('3');
     expect(host.querySelector('textarea.dialog-input')?.getAttribute('aria-label')).toBe('Add a comment');
     expect(texts('.dialog-note')).toEqual(['Ctrl+Enter to add comment.']);

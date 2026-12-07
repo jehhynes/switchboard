@@ -390,7 +390,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       now: () => deps.now(),
       standalone: () => standalone(),
       openNewTab: (url) => openNewTab(url),
-      layers,
       focusAfterDraw: focus.after,
     },
     { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane },

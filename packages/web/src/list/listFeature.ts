@@ -15,8 +15,6 @@ import { renderDialog } from '../dialogs/dialog.js';
 import type { DialogActions } from '../dialogs/dialog.js';
 import type { Documents } from '../documents/documents.js';
 import type { Settings } from '../settings/settings.js';
-import { mount } from '../shell/island.js';
-import type { PageLayers } from '../shell/layers.js';
 import { isPhone } from '../shell/layout.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { tabUrl } from '../tabs/linkTab.js';
@@ -33,7 +31,7 @@ import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
 import { ListShownContext, rowKey, rowLink } from './listState.js';
 import { rowActions } from './rowActions.js';
-import type { RowAction, RowActionPorts } from './rowActions.js';
+import type { RowActionPorts } from './rowActions.js';
 import type { RowControlSlice } from './rowControl.js';
 import type { ListSlice } from './listSlice.js';
 
@@ -45,8 +43,6 @@ export interface ListPorts extends DrawerHosts, RowActionPorts {
   /** Whether the page runs as the installed app. */
   standalone(): boolean;
   openNewTab(url: string): void;
-  /** The page's layers, synced once the list's dialog is drawn. */
-  layers: Pick<PageLayers, 'sync'>;
 }
 
 /** The owners whose selectors the list reads and whose commands it calls, each passed whole. */
@@ -80,7 +76,7 @@ export interface ListOwners {
 
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
-  const { store, root, list, dialogHost, signal, now } = ports;
+  const { store, root, list, signal, now } = ports;
   const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, history, cards, toast, settings } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
@@ -318,12 +314,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     group: groups.toggleGroup,
     band: groups.toggleBand,
   };
-  const dialogActions: DialogActions = { cancel: rowAction.cancel, go: rowAction.go, enter: rowAction.enter, pick: rowAction.pick };
-  const drawDialog = (): void => mount(dialogHost, renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions));
-  /** Whether a change of the row control's slice is an entry in the open form, which draws the form alone, not the page under the caret. */
-  const entry = (next: RowAction, before: RowAction): boolean => next.acting === before.acting && next.dialog !== null && before.dialog !== null;
-
-  signal.addEventListener('abort', rowAction.subscribe((next, before) => entry(next, before) && drawDialog()));
+  const dialogActions: DialogActions = { current: () => ({ dialog: rowAction.dialog(), acting: rowAction.acting() }), cancel: rowAction.cancel, go: rowAction.go, enter: rowAction.enter, pick: rowAction.pick };
   /** The list's drawer opened or closed by the header's list button. */
   const toggleDrawer = (): void => {
     if (drawer.shown() === null) {
@@ -342,37 +333,23 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     return null;
   };
 
-  /** A tree whose row menus run the list's row controls, and whose heads read whether a control runs and whether the drawer shows. */
-  const rowControls = (tree: ComponentChild): ComponentChild =>
-    h(RowMenuActionsContext.Provider, { value: rowMenuActions }, h(ListShownContext.Provider, { value: { acting: rowAction.acting(), drawer: drawer.shown() !== null } }, tree));
+  /**
+   * The list's rows, drawn into the list's column by the page's tree. The focus in the list, read before the draw, goes back to its row, its
+   * group's heading or its pill where the draw moved or replaced it, so the focus fell to the page; focus another part of the page moved it to
+   * in the same draw, as the drawer's Back, stays there.
+   */
+  const Rows = (): ComponentChild => {
+    const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
+    const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
+    const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
+    // A search shows only the rows that match, in every group, open (PRD R63).
+    const shown = search.filtered(listed.get().groups);
+    const { collapsed, bands } = groups.get();
+    const menuState = rowMenuState(rowAction.acting(), dotView(connection.view(), now()));
 
-  return {
-    drawer,
-    toggleDrawer,
-    rowControls,
-    Fit,
-    /** Runs `listener` after each change of what the list shows of its own that the page draws: its open groups and bands, a row control's form opened or closed or its run, the drawer. */
-    subscribe: (listener: () => void): (() => void) => {
-      const stops = [groups.subscribe(listener), rowAction.subscribe((next, before) => entry(next, before) || listener()), drawer.subscribe(listener)];
-
-      return () => stops.forEach((stop) => stop());
-    },
-    /** Draws the list's rows and the row control's form, keeping the focus where it was in the list. */
-    draw: (): void => {
-      drawer.draw();
-      // A search shows only the rows that match, in every group, open (PRD R63).
-      const shown = search.filtered(listed.get().groups);
-      const { collapsed, bands } = groups.get();
-      drawDialog();
-
-      ports.layers.sync();
-      const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
-      const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
-      const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
-      if (listFocus !== null && listed.rowByKey(listFocus) === null) listFocus = null;
-      const menuState = rowMenuState(rowAction.acting(), dotView(connection.view(), now()));
-      mount(list, rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) })))));
-      if (focusedRow !== undefined && document.activeElement !== focused) {
+    if (listFocus !== null && listed.rowByKey(listFocus) === null) listFocus = null;
+    useLayoutEffect(() => {
+      if (focusedRow !== undefined && document.activeElement !== focused && (document.activeElement === null || document.activeElement === document.body)) {
         const group = listed.get().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
         const row = listRowElement(focusedRow);
         const heading = group === undefined ? null : [...list.querySelectorAll<HTMLElement>('.group-head')].find((one) => one.dataset['group'] === group.key);
@@ -383,7 +360,23 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         target?.scrollIntoView?.({ block: 'nearest' });
       }
       setListTabStop();
-    },
+    });
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+  };
+  /** A row control's form, drawn into the page's dialog host by the page's tree. */
+  const Form = (): ComponentChild => renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions);
+
+  /** A tree whose row menus run the list's row controls, and whose heads read whether a control runs and whether the drawer shows. */
+  const rowControls = (tree: ComponentChild): ComponentChild =>
+    h(RowMenuActionsContext.Provider, { value: rowMenuActions }, h(ListShownContext.Provider, { value: { acting: rowAction.acting(), drawer: drawer.shown() !== null } }, tree));
+
+  return {
+    drawer,
+    toggleDrawer,
+    rowControls,
+    Fit,
+    Rows,
+    Form,
     placeRowMenus,
     forRow,
     /** The VS Code control on the selected work item, which History's Open folder runs. */

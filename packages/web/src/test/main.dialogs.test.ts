@@ -194,6 +194,22 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("sends the text typed in a row control's form when Ctrl+Enter follows the typing before the page draws again", async () => {
+    const { page, source } = start();
+    const prompted = { id: 'start-with-prompt', label: 'Start with prompt…', icon: 'edit', group: 'main' as const, form: pageForm('Start with prompt', 'Start', { fields: [mainText('Fix the build')] }) };
+
+    await hello(source, { groups: [listGroup('unstarted', [listRow(1, { actions: [prompted], main: 'Start with prompt…' })])] });
+    await click('.header .row-main');
+    const field = root.querySelector<HTMLTextAreaElement>('.dialog-input')!;
+
+    field.value = 'Fix the tests';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).map((post) => post.body['text'])).toEqual(['Fix the tests']);
+    page.close();
+  });
+
   it('draws an action the page does not know in its menu group and sends it by its ID, as it does a built-in one', async () => {
     const { page, source } = start();
     const done = { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state' as const, form: null };

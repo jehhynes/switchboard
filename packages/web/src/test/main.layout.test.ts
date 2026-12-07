@@ -107,6 +107,27 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("gives the focus to Back when the drawer goes for a phone's layout in the same draw that moves the focused row to another group", async () => {
+    localStorage.setItem('switchboard.listUnpinned', '1');
+    window.innerWidth = 1024;
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+
+    await hello(source);
+    await click('.header > .list-toggle');
+    const side = root.querySelector('.side')!;
+
+    // The drawer opens on the selected row.
+    expect(document.activeElement).toBe(root.querySelector('[data-work-item="1"]'));
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => ({ display: element === side ? 'none' : 'block' }) as CSSStyleDeclaration);
+    resizeTo(700);
+    source.emit('list', { groups: [listGroup('review', [listRow(1)])] });
+    await rendered();
+    expect(document.activeElement).toBe(root.querySelector('.header > .back-toggle'));
+    page.close();
+  });
+
   it('hides the unpinned list in a drawer while a work item is open, shown by its button or a resting pointer and hidden as an auto-hide', async () => {
     vi.useFakeTimers();
     localStorage.setItem('switchboard.listUnpinned', '1');

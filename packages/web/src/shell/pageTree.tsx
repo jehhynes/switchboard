@@ -53,7 +53,7 @@ import type { ComponentChild } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 
 /** The hosts the tree draws into through portals. */
-export type PageTreeHosts = Pick<Frame, 'sideHead' | 'listDialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer'>;
+export type PageTreeHosts = Pick<Frame, 'sideHead' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer'>;
 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
 export type HeaderParts = Pick<ListHeaderProps, 'search' | 'dialogs' | 'newSession' | 'held' | 'restart' | 'toast' | 'settings'> & { readonly post: Post };
@@ -63,7 +63,7 @@ export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload'>;
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked' | 'title'>;
-  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'draw' | 'placeRowMenus' | 'Fit'>;
+  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'Rows' | 'Form' | 'placeRowMenus' | 'Fit'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
@@ -238,17 +238,24 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     );
   };
   /**
-   * What the page does before its panes take their places: the root's classes, which the stylesheets lay the page out by, the list's rows and
-   * the title; it keeps the work item's tabs as a pool ticket comes over them, and restores a maximized column for an opening or a pool ticket.
+   * What the page does before the list's rows take their places: it keeps the work item's tabs as a pool ticket comes over them, and sets the
+   * root's `listing` class, which the stylesheets lay the page out by, and the title.
+   */
+  const beforeList = (): void => {
+    workTabs.cover(shownNow().pool !== null);
+    // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
+    root.classList.toggle('listing', !layout.workItemOpen());
+    document.title = listed.title();
+  };
+  /**
+   * What the page does before its panes take their places: the drawer, the root's other classes, and it restores a maximized column for an
+   * opening or a pool ticket.
    */
   const beforePanes = (): void => {
     const { pool: poolRow, pending, side } = shownNow();
 
-    workTabs.cover(poolRow !== null);
-    // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
-    root.classList.toggle('listing', !layout.workItemOpen());
-    document.title = listed.title();
-    list.draw();
+    // After the rows gave the focus back to a row they moved, so a drawer that goes hands it on to Back.
+    list.drawer.draw();
 
     // The maximized column restores for another work item's open, so its placeholder or why it failed shows, and for a pool ticket's pane.
     if ((pending !== null || poolRow !== null) && layout.maximized()) {
@@ -319,7 +326,12 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     ],
     ports.frame ?? nextFrame,
   );
-  /** Runs `beforePanes` ahead of the panes' own layout effects, as the tree's first child. */
+  /** Runs `beforeList` ahead of the list's rows' layout effects, as the tree's first child. */
+  const BeforeList = (): null => {
+    useLayoutEffect(beforeList);
+    return null;
+  };
+  /** Runs `beforePanes` after the list's rows' layout effects and ahead of the panes'. */
   const BeforePanes = (): null => {
     useLayoutEffect(beforePanes);
     return null;
@@ -328,7 +340,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
     useLayoutEffect(afterDraw);
-    return [h(BeforePanes, null), h(composer.Shows, null), ...regions(), h(list.Fit, null), h(owners.links.Place, null)];
+    return [h(BeforeList, null), createPortal(h(list.Rows, null), hosts.list), h(BeforePanes, null), createPortal(h(list.Form, null), hosts.dialog), h(composer.Shows, null), ...regions(), h(list.Fit, null), h(owners.links.Place, null)];
   };
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
   // A menu may set a wider max-width of its own, as the More menu does for its kind column.
