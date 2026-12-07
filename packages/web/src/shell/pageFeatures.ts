@@ -1,14 +1,11 @@
 // The page's slices and features (architecture.md § Web page, State), built in the order their subscriptions need, each given the others'
 // selectors and commands it uses, with the page's tab kinds registered in strip order and each work item's tabs put back as it opens.
 import type { LinkKinds } from '@switchboard/core/linkKinds';
-import type { Route as Declared } from '@switchboard/core/route';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { h } from 'preact';
-import { call } from '../connection/call.js';
-import type { Called, Post } from '../connection/call.js';
 import { connectionSlice } from '../connection/connectionSlice.js';
-import { COMMAND_MS, FAILURE_TEXT, READ_MS, request, timedFetch } from '../connection/request.js';
-import type { Answer } from '../connection/request.js';
+import { pageCommands } from '../connection/pageCommands.js';
+import { FAILURE_TEXT, READ_MS, timedFetch } from '../connection/request.js';
 import { consoleFeature } from '../console/consoleFeature.js';
 import type { ConsoleModule } from '../console/consoleFeature.js';
 import { heldSessions } from '../console/heldSessions.js';
@@ -140,7 +137,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   /** Whether History and Artifacts are a column of their own beside the conversation. */
   const wide = (): boolean => shownLayout.wide();
-  // The installed page, as Chrome opens it from its own window; only it reports a column for embedded tabs (architecture.md § Web page).
+  // The installed page, as Chrome opens it from its own window (architecture.md § Web page): its stream says it is installed, since
+  // `alerts.surface: auto` raises needs-you alerts only there, and on this computer it opens a row's web link in the default browser.
   const standalone = (): boolean => deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
@@ -165,7 +163,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   let wasLive = false;
   // The page's connection (connectionSlice.ts): it owns the stream, says whether the page is live, offline or signed out, and holds its page key.
   const link = connectionSlice(store, {
-    open: () => new deps.EventSource(installedApp ? '/v1/conversation/events?page=1&installed=1' : '/v1/conversation/events?page=1'),
+    open: () => new deps.EventSource(standalone() ? '/v1/conversation/events?page=1&installed=1' : '/v1/conversation/events?page=1'),
     events: EVENTS,
     event: (type, raw) => hooks.event(type, raw),
     fetch: (url, init) => deps.fetch(url, init),
@@ -176,6 +174,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     local: deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname),
     reload: () => (deps.reload ?? (() => location.reload()))(),
   });
+  // The page's commands (pageCommands.ts), with the page key and an `opId`.
+  const { post, callRoute, callRetrying, newOp } = pageCommands(timers, link, () => deps.now());
 
   signal.addEventListener(
     'abort',
@@ -192,7 +192,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const listed = listSlice(store, link, session);
   const settingsShown = webSettings(store);
   // What the operator sees, for unread items and needs-you alerts (seenMarks.ts): the page's focus and the unread items in view.
-  const seen = seenMarks(session, link, { post: (name, body, options) => post(name, body, false, options), panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
+  const seen = seenMarks(session, link, { post, panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
   // The work item whose tabs were last chosen on its opening (tabs.ts), which its `hello` brings.
   const opened = openedSlice(store);
   // The route whose tab shows once its work item has come (route.ts, `applyRoute`).
@@ -221,14 +221,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     },
     answered: (target, outcome, error) => hooks.answered(target.workItemId, outcome, error),
   });
-  /** Calls a declared route (call.ts) with the page key. */
-  const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
-  /**
-   * Calls a declared route whose `opId` makes a repeat harmless: a transient failure is tried again for `retryFor`, each try with the input
-   * `build` gives then, so it names the scope generation the page has then.
-   */
-  const callRetrying = <I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>> =>
-    call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
 
   // Which tab each pane shows, and choosing, showing, closing and keeping a tab (tabCommands.ts); the tab kinds below register into it.
   const tabs = tabCommands(
@@ -251,12 +243,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const earlier = earlierItems(callRoute, link, session);
   const cards = cardLinks(store, panel, session, link, tabs, earlier);
   const composer = composerFeature(
-    { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, signal },
+    { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal },
     { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },
   );
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
-    { store, moments, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs },
+    { store, moments, requests: timers, post, newOp, loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs },
     { connection: link, session, tabs, composer },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
@@ -264,7 +256,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const layers = pageLayers({ root, toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog, side: shell.side }, { parts: () => ({ list: listView }) });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyTab = historyFeature(
-    { store, post: (name, body, options) => post(name, body, false, options), signal, now: () => deps.now(), statesHost },
+    { store, post, signal, now: () => deps.now(), statesHost },
     { list: listed, session, connection: link, opened, tabs, selecting, parts: () => ({ links, documents, list: listView }) },
   );
 
@@ -290,8 +282,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The session's Console (consoleFeature.ts), which ends with the page.
   const consoles = consoleFeature(
     {
-      post: (name, body, options) => post(name, body, false, options),
-      newOp: () => newOp(),
+      post,
+      newOp,
       EventSource: deps.EventSource,
       load: () => deps.loadConsole?.() ?? Promise.resolve(null),
       signal,
@@ -304,44 +296,15 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     historyKind,
   );
   const consoleKind: TabKind = consoles.kind;
-  let opId = 0;
-  const newOp = (): string => `${deps.now().toString(36)}-${(++opId).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   // Resume of the ended session shown (resume.ts).
   const resuming = resume(store, { callRoute, session, newOp, toast: toastBox });
 
-  /**
-   * Posts a page command (architecture.md § Web page, Requests), failing at once while the page is offline. Each try is built afresh, so a retry
-   * names the page key and scope generation the page has then; `retryFor` tries a transient failure again for that long with the same `opId`,
-   * for a command the server runs once per `opId`.
-   */
-  const post = async (name: string, body: Record<string, unknown> | (() => Record<string, unknown>), keepalive = false, options: { timeout?: number; retryFor?: number; opId?: string } = {}): Promise<Answer> => {
-    const offline = link.state();
-
-    if (offline === 'offline' || offline === 'signedOut') {
-      return { status: 0, body: { error: offline === 'offline' ? FAILURE_TEXT.network : FAILURE_TEXT.signedOut }, failure: offline === 'offline' ? 'network' : 'signedOut' };
-    }
-
-    const op = options.opId ?? newOp();
-    const answer = await request(
-      timers,
-      `/v1/conversation/${name}`,
-      () => ({ method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: link.key(), opId: op, ...(typeof body === 'function' ? body() : body) }), ...(keepalive ? { keepalive } : {}) }),
-      { timeout: options.timeout ?? COMMAND_MS, retryFor: options.retryFor ?? 0, ready: (ms) => link.whenLive(ms), now: () => Date.now() },
-    );
-
-    // The sign-in may have gone with the stream still open: the connection asks the server.
-    if (answer.status === 401) {
-      link.check();
-    }
-
-    return answer;
-  };
   // The list's header: the source icons, search and More Actions (architecture.md § Web page).
   watchPictures(root, signal);
   // Settings over the whole page (architecture.md § Web page); it reads settings.json again when the page comes back.
   const settingsHost = shell.settings;
   const settingsPane = settings(settingsHost, {
-    post: (name, body, options) => post(name, body, false, options),
+    post,
     closed: () => root.querySelector<HTMLElement>('.more-actions')?.focus(),
   }, layers);
 
@@ -349,19 +312,18 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void settingsPane.reload(), { signal });
 
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
-  const headerPost: Post<Answer> = (name, body, options) => post(name, body, false, options);
-  const search = listSearch(store, listed, headerPost, () => deps.now(), signal);
-  const sessionForm = newSession(store, headerPost, headerDialogs, listed, selecting, () => deps.now(), signal);
-  const held = heldSessions(store, headerPost, headerDialogs, signal);
-  const holderRestart = restartHolder(store, headerPost, headerDialogs);
+  const search = listSearch(store, listed, post, () => deps.now(), signal);
+  const sessionForm = newSession(store, post, headerDialogs, listed, selecting, () => deps.now(), signal);
+  const held = heldSessions(store, post, headerDialogs, signal);
+  const holderRestart = restartHolder(store, post, headerDialogs);
 
   // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
   // After the composer, whose quote the file viewer's Quote fills.
   const documents = documentsFeature(
     {
       store,
-      post: (name, body, options) => post(name, body, false, options),
-      newOp: () => newOp(),
+      post,
+      newOp,
       storage: device,
       signal,
       pollMs: filePollMs,
@@ -386,7 +348,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       listDialog,
       signal,
       callRoute,
-      newOp: () => newOp(),
+      newOp,
       now: () => deps.now(),
       standalone: () => standalone(),
       openNewTab: (url) => openNewTab(url),
@@ -436,7 +398,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
   // ---- Interactions (interactions.ts): question cards (PRD R103), a provider's requests and prompts in the terminal ----
-  const asked = interactions(store, { callRoute, callRetrying, newOp: () => newOp() }, signal, session, link, composer);
+  const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer);
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
@@ -453,10 +415,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     }),
   );
 
-  // The installed app says so, since `alerts.surface: auto` raises needs-you alerts only there (architecture.md § Web page).
   // The server routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
   askForNotifications(document, () => seen.report(true));
-  const installedApp = deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
 
   // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the watchdog.
   for (const type of ['online', 'focus', 'pageshow'] as const) {
@@ -493,7 +453,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     consoles,
     resuming,
     settings: settingsPane,
-    header: { search, dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, post: headerPost, toast: toastBox, settings: settingsPane },
+    header: { search, dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, post: post, toast: toastBox, settings: settingsPane },
     documents,
     list: listView,
     interactions: asked,
