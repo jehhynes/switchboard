@@ -10,11 +10,15 @@ describe("each work item's kept tabs (tabSets.ts)", () => {
   beforeEach(() => localStorage.clear());
 
   it('keeps each work item\'s tabs, the latest last and at most TAB_SETS_KEPT, and drops a malformed set', () => {
-    const set: TabSet = { side: 'diff', tab: 'conversation', artifact: null, changes: true, changesFile: 'src/a.ts', filesTab: false, filesFile: null, files: [{ target: 'src/a.ts', line: 3 }, { target: 'src/b.ts', line: null }], file: 1 } as TabSet;
+    const documentFields = { artifact: null, files: [{ target: 'src/a.ts', line: 3 }, { target: 'src/b.ts', line: null }], file: 1 };
+    const repositoryFields = { changes: true, changesFile: 'src/a.ts', filesTab: false, filesFile: null };
+    const set: TabSet = { side: 'diff', tab: 'conversation', parts: { documents: documentFields, repository: repositoryFields } };
+    /** The set with one part's fields changed. */
+    const withPart = (name: string, fields: Record<string, unknown>): TabSet => ({ ...set, parts: { ...set.parts, [name]: { ...set.parts[name], ...fields } } });
     let sets: Record<string, TabSet> = {};
 
     for (let at = 1; at <= TAB_SETS_KEPT + 5; at++) {
-      sets = withTabSet(sets, at, { ...set, file: at % 2 } as TabSet);
+      sets = withTabSet(sets, at, withPart('documents', { file: at % 2 }));
     }
 
     // A work item opened again is the latest, not in its number's place.
@@ -29,12 +33,17 @@ describe("each work item's kept tabs (tabSets.ts)", () => {
     // The Changes and Files tabs' fields (repositoryFeature.tsx): whether each was open, and its file.
     const repository: TabSetPart = { valid: validRepositoryTabs, keep: () => ({}), restore: () => {} };
 
-    expect(parseTabSets(JSON.stringify({ w1: set, w2: { ...set, file: 2 }, w3: { ...set, files: [{ target: 1, line: null }] }, w4: { ...set, changes: 'yes' }, '5': set, w6: null }), { documents, repository })).toEqual({ w1: set });
+    expect(
+      parseTabSets(
+        JSON.stringify({ w1: set, w2: withPart('documents', { file: 2 }), w3: withPart('documents', { files: [{ target: 1, line: null }] }), w4: withPart('repository', { changes: 'yes' }), '5': set, w6: null }),
+        { documents, repository },
+      ),
+    ).toEqual({ w1: set });
     // A set keeps a feature's part, one whose part the feature refuses is malformed, and one that named Status keeps the name.
     const open: TabSetPart = { valid: (kept) => kept['open'] === undefined || typeof kept['open'] === 'boolean', keep: () => ({}), restore: () => {} };
 
-    expect(parseTabSets(JSON.stringify({ w1: { ...set, open: true }, w2: { ...set, open: 'yes' }, w3: { ...set, side: 'status', tab: 'status' }, w4: { ...set, side: 'history', tab: 'history' } }), { open })).toEqual({
-      w1: { ...set, open: true },
+    expect(parseTabSets(JSON.stringify({ w1: withPart('open', { open: true }), w2: withPart('open', { open: 'yes' }), w3: { ...set, side: 'status', tab: 'status' }, w4: { ...set, side: 'history', tab: 'history' } }), { open })).toEqual({
+      w1: withPart('open', { open: true }),
       w3: { ...set, side: 'status', tab: 'status' },
       w4: { ...set, side: 'history', tab: 'history' },
     });
@@ -43,8 +52,17 @@ describe("each work item's kept tabs (tabSets.ts)", () => {
     const links = { open: [{ url: 'https://github.com/o/r/pull/7', name: 'PR #7' }], closed: ['https://github.com/o/r/issues/1'], selected: 'https://github.com/o/r/pull/7' };
 
     expect(
-      parseTabSets(JSON.stringify({ w1: { ...set, links }, w2: { ...set, links: { ...links, open: [{ url: 1, name: 'x' }] } }, w3: { ...set, links: { ...links, closed: 'x' } }, w4: { ...set, links: { ...links, selected: null } }, w5: { ...set, links: null } }), { linkTabs }),
-    ).toEqual({ w1: { ...set, links } });
+      parseTabSets(
+        JSON.stringify({
+          w1: withPart('links', { links }),
+          w2: withPart('links', { links: { ...links, open: [{ url: 1, name: 'x' }] } }),
+          w3: withPart('links', { links: { ...links, closed: 'x' } }),
+          w4: withPart('links', { links: { ...links, selected: null } }),
+          w5: withPart('links', { links: null }),
+        }),
+        { links: linkTabs },
+      ),
+    ).toEqual({ w1: withPart('links', { links }) });
     expect(parseTabSets('not json', {})).toEqual({});
     expect(parseTabSets('[]', {})).toEqual({});
     expect(parseTabSets(null, {})).toEqual({});
@@ -102,13 +120,18 @@ describe("each work item's kept tabs (tabSets.ts)", () => {
     expect(calls).toEqual(['changes true for 1', 'files ["a.ts"] for 1', 'choice diff conversation', 'changes undefined for 2', 'files ["a.ts"] for 2', 'choice history conversation']);
   });
 
-  it("puts back a set kept before the parts had names, each feature reading its fields beside the tabs chosen", () => {
+  it('ignores a set kept without part names, as none kept, and keeps the named form over it', () => {
     localStorage.setItem('switchboard.tabs', JSON.stringify({ w4: { side: 'diff', tab: 'conversation', open: true, files: ['b.ts'] } }));
 
-    const { calls, kept } = build();
+    const { calls, now, kept, stored } = build();
 
     kept.restore(4);
-    expect(calls).toEqual(['changes true for 4', 'files ["b.ts"] for 4', 'choice diff conversation']);
+    expect(calls).toEqual([]);
+    now.chosen = { side: 'history', tab: 'conversation' };
+    kept.keep(4);
+    expect(stored()).toEqual({ w4: { side: 'history', tab: 'conversation', parts: { changes: { open: true }, files: { files: ['a.ts'] } } } });
+    kept.restore(4);
+    expect(calls).toEqual(['changes true for 4', 'files ["a.ts"] for 4', 'choice history conversation']);
   });
 
   it("adds a work item's set to what the device's other pages kept since", () => {

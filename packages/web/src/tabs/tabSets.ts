@@ -11,11 +11,10 @@ export interface ChosenTabs {
 
 /**
  * A work item's tabs as this device left them: the tabs chosen, and each feature's fields (`TabSetPart`) by the feature's name, as whether the
- * Changes and Files tabs were open and their files, whether History is open, the link tabs, and the artifact shown and the file tabs. A set kept
- * before the parts had names has no `parts`, and holds every feature's fields beside `side` and `tab`.
+ * Changes and Files tabs were open and their files, whether History is open, the link tabs, and the artifact shown and the file tabs.
  */
 export interface TabSet extends ChosenTabs {
-  readonly parts?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly parts: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
 /** A feature's part of a work item's kept tabs: fields of its own. */
@@ -36,12 +35,9 @@ export const TAB_SETS_KEPT = 30;
 /** A work item's key in the kept tab sets: not a bare number, so the sets keep their order, the latest last. */
 export const tabSetKey = (workItemId: number): string => `w${workItemId}`;
 
-/** A feature's fields in a kept set. */
-const fieldsOf = (set: TabSet, name: string): Readonly<Record<string, unknown>> => (set.parts === undefined ? (set as unknown as Record<string, unknown>) : (set.parts[name] ?? {}));
-
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** The tab sets kept, by {@link tabSetKey}, with the features' parts by name; any malformed one is left out. */
+/** The tab sets kept, by {@link tabSetKey}, with the features' parts by name; any malformed one, or one without `parts`, is left out. */
 export function parseTabSets(raw: string | null, parts: Readonly<Record<string, TabSetPart>>): Record<string, TabSet> {
   try {
     const kept = JSON.parse(raw ?? '{}') as unknown;
@@ -57,8 +53,9 @@ export function parseTabSets(raw: string | null, parts: Readonly<Record<string, 
           isRecord(set) &&
           typeof set['side'] === 'string' &&
           typeof set['tab'] === 'string' &&
-          (set['parts'] === undefined || (isRecord(set['parts']) && Object.values(set['parts']).every(isRecord))) &&
-          Object.entries(parts).every(([name, part]) => part.valid(fieldsOf(set as unknown as TabSet, name))),
+          isRecord(set['parts']) &&
+          Object.values(set['parts']).every(isRecord) &&
+          Object.entries(parts).every(([name, part]) => part.valid((set['parts'] as TabSet['parts'])[name] ?? {})),
       ),
     ) as Record<string, TabSet>;
   } catch {
@@ -121,7 +118,7 @@ export function tabSets(inputs: TabSetsInputs) {
       }
 
       for (const [name, part] of Object.entries(inputs.parts)) {
-        part.restore(fieldsOf(set, name), workItemId);
+        part.restore(set.parts[name] ?? {}, workItemId);
       }
 
       inputs.choice.restore(set);

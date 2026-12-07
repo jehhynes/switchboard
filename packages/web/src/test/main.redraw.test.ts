@@ -50,7 +50,7 @@ describe('the page', () => {
   };
   /** Keeps work item 1's History tab open, on the Chat tab, so it is there to switch to. */
   const keepHistoryOpen = () =>
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null, history: true } }));
+    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null }, history: { history: true } } } }));
 
 
   it('redraws by changing only what differs, keeping the focus on a list row and the conversation at its end until the operator scrolls away', () => {

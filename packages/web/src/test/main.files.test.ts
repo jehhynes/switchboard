@@ -369,7 +369,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     // A file tab restored on a narrow page waits for the column while Chat shows; read as an artifact, the artifact waits there instead.
     window.innerWidth = 1000;
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'file', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [{ target: plan, line: null }], file: 0, history: false } }));
+    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'file', tab: 'conversation', parts: { documents: { artifact: null, files: [{ target: plan, line: null }], file: 0 }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
     answers['local-file'] = artifactRead;
 
     const keptBefore = kept();
@@ -571,7 +571,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
   it('drops a file read for a work item the page has left, and gives a restored file tab to its artifact without keeping a choice or opening a closed one', async () => {
     window.innerWidth = 1440;
     const plan = '.wip/artifacts/w1/chat/plan.md';
-    const tabs = (target: string) => ({ side: 'file', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [{ target, line: null }], file: 0, history: false });
+    const tabs = (target: string) => ({ side: 'file', tab: 'conversation', parts: { documents: { artifact: null, files: [{ target, line: null }], file: 0 }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } });
 
     localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: tabs(plan) }));
     answers['local-file'] = { status: 200, body: { path: `D:/w/${plan}`, name: 'plan.md', kind: 'markdown', contents: '# Plan', tooLarge: false, size: 6, entries: null, more: false, modified: 1_000, artifact: 'chat/plan.md' } };

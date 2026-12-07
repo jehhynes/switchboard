@@ -176,8 +176,8 @@ describe('the link tabs (linksFeature.ts)', () => {
 
     // A link a route opened has no name of its own, so it is named by its host.
     expect(kept).toEqual({ open: [{ url: docs, name: 'example.com' }], closed: [issue], selected: docs });
-    expect(parseTabSets(JSON.stringify({ w1: { side: 'browser', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null, links: kept }, w2: { side: 'browser', tab: 'conversation', artifact: null, changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null, links: { ...kept as object, closed: 'x' } } }), { links: first.feature.tabs })).toEqual({
-      w1: expect.objectContaining({ links: kept }),
+    expect(parseTabSets(JSON.stringify({ w1: { side: 'browser', tab: 'conversation', parts: { links: { links: kept } } }, w2: { side: 'browser', tab: 'conversation', parts: { links: { links: { ...kept as object, closed: 'x' } } } } }), { links: first.feature.tabs })).toEqual({
+      w1: { side: 'browser', tab: 'conversation', parts: { links: { links: kept } } },
     });
 
     // Another page gets them back: the ticket's link stays closed, and the link opened from the conversation is a tab of the work item's.

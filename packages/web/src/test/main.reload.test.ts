@@ -529,7 +529,7 @@ describe('the page in use', () => {
   it("gives the column's fallback for an artifact kept as shown and closed on another device before a reload, once the work item's kept tabs and its hello are back", async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'artifacts', tab: 'conversation', artifact: 'chat/plan.md', changes: false, changesFile: null, filesTab: false, filesFile: null, files: [], file: null } }));
+    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'artifacts', tab: 'conversation', parts: { documents: { artifact: 'chat/plan.md', files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
 
     const { page, source } = start();
 
