@@ -57,11 +57,7 @@ export interface LinksPorts {
   now(): number;
   /** Whether the page has the phone's layout. */
   phone(): boolean;
-}
-
-/** What the page's draw gives the link tabs. */
-export interface LinksPanes {
-  /** The panes the website frame's slot lies in, whose size moves it. */
+  /** The pane hosts the website frame's slot lies in, whose size moves it. */
   readonly panes: readonly HTMLElement[];
   /** The page's moment the link tabs follow: each stream event once all its slices are written. */
   readonly moments: Pick<PageMoments, 'event'>;
@@ -150,7 +146,7 @@ const sendMessage = (extensionId: string, message: Record<string, unknown>): Pro
   return new Promise((resolve) => runtime.sendMessage!(extensionId, message, (answer) => resolve(runtime.lastError === undefined ? (answer ?? null) : null)));
 };
 
-export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: LinksPanes): Links {
+export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   const { signal, layers } = ports;
   /** Whether another work item is opening under its placeholder. */
   const opening = (): boolean => owners.selection.placeholder() !== null;
@@ -393,7 +389,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
   const iframePlace = setInterval(() => reportFrames(), PLACE_MS);
   const browserResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportFrames()) : null;
 
-  for (const pane of panes.panes) {
+  for (const pane of ports.panes) {
     browserResize?.observe(pane);
   }
 
@@ -470,7 +466,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
   for (const stop of [tabs.subscribe(follow), owners.list.subscribe(follow), owners.session.subscribe(follow), owners.selection.subscribe(follow), owners.settings.subscribe(follow)]) {
     signal.addEventListener('abort', stop);
   }
-  panes.moments.event.subscribe(({ type }) => {
+  ports.moments.event.subscribe(({ type }) => {
     if (type === 'hello') tabs.loaded(owners.settings.iframeBrowser());
     if (type === 'hello' || type === 'settings') {
       if (tabs.atLoad() !== owners.settings.iframeBrowser()) iframe.requireReload();

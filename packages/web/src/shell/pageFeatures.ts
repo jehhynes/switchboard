@@ -16,7 +16,6 @@ import { cardLinks } from '../conversation/cardLinks.js';
 import { composerFeature } from '../conversation/composerFeature.js';
 import { conversationPane } from '../conversation/conversationPane.js';
 import { conversationKind as newConversationKind } from '../conversation/conversationTab.js';
-import type { ConversationPanes } from '../conversation/conversationTab.js';
 import { earlierItems } from '../conversation/earlierItems.js';
 import { cardsSending, interactions } from '../conversation/interactions.js';
 import { resume } from '../conversation/resume.js';
@@ -233,46 +232,40 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   // Which tab each pane shows, and choosing, showing, closing and keeping a tab (tabCommands.ts); the tab kinds below register into it.
   const tabs = tabCommands(
-    { store, callRoute, head, detailHead },
+    { store, callRoute, head, detailHead, focusAfterDraw: focus.after },
     { layout: shownLayout, session, selection, parts: () => ({ links }) },
-    { focusAfterDraw: focus.after },
   );
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
     { history, toast: toastBox },
-    { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards }) },
-    { rememberTabs: () => workTabs.remember() },
+    { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards, workTabs }) },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
    * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
    */
-  // The conversation's pane host, which the timeline and the card links read.
-  const conversationPanes: ConversationPanes = { panel };
   const conversationKind: TabKind = newConversationKind(tabs, (props) => h(conversation.Pane, props));
   // Show earlier messages (earlierItems.ts), the conversation's card links (cardLinks.ts) and the composer (composerFeature.tsx): the shown work
   // item's draft, its files, dictation and Send; it follows the session shown and the connection itself and ends with the page. Before the
   // Changes and Files tabs, whose Quote fills it.
   const earlier = earlierItems(callRoute, link, session);
-  const cards = cardLinks(store, conversationPanes, session, link, tabs, earlier);
+  const cards = cardLinks(store, panel, session, link, tabs, earlier);
   const composer = composerFeature(
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, signal },
     { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },
   );
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
-    { store, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs },
+    { store, moments, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal, pollMs: filePollMs },
     { connection: link, session, tabs, composer },
-    { moments },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
   const layers = pageLayers({ root, toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog, side: shell.side }, { parts: () => ({ list: listView }) });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyTab = historyFeature(
-    { store, post: (name, body, options) => post(name, body, false, options), signal, now: () => deps.now() },
+    { store, post: (name, body, options) => post(name, body, false, options), signal, now: () => deps.now(), statesHost },
     { list: listed, session, connection: link, opened, tabs, selecting, parts: () => ({ links, documents, list: listView }) },
-    { statesHost, layers, links: markdownLinks },
   );
 
   const historyKind: TabKind = historyTab.kind;
@@ -288,12 +281,10 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       openNewTab: (url) => openNewTab(url),
       now: () => deps.now(),
       phone: () => isPhone(),
-    },
-    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, layout: shownLayout, history: historyTab, rows: () => listView },
-    {
       panes: [detailBody, panel],
       moments,
     },
+    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, layout: shownLayout, history: historyTab, rows: () => listView },
   );
   const linksKind = links.kind;
   // The session's Console (consoleFeature.ts), which ends with the page.
@@ -377,9 +368,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       requests: timers,
       now: () => deps.now(),
       loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
+      moments,
     },
     { connection: link, session, tabs, repository, composer },
-    { moments },
   );
   // The list (listFeature.ts): its rows, row menus and controls, and the drawer.
   const listView: List = listFeature(
@@ -449,9 +440,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const asked = interactions(store, { callRoute, callRetrying, newOp: () => newOp() }, signal, session, link, composer);
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
-    { store, signal, now: () => deps.now() },
+    { store, signal, now: () => deps.now(), panel },
     { session, connection: link, settings: settingsShown, list: listed, asked, composer, cards, earlier, documents },
-    conversationPanes,
   );
   // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
   const conversation = conversationPane(panel, tabStorage, signal, { session, tabs, pool: links.pool, opened }, timeline);

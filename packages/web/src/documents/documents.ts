@@ -47,6 +47,8 @@ export function validDocuments(set: Readonly<Record<string, unknown>>): boolean 
 /** What the documents reach outside the page's state: the store they add their slices to, the server, this device's and this tab's storage, the clock and the diff viewer. */
 export interface DocumentPorts {
   store: Store;
+  /** The stream's events, once the page applied each. */
+  moments: Pick<PageMoments, 'event'>;
   /** Posts a page command with the page key (call.ts): an artifact's close or reopen. */
   post: Post<Answer>;
   newOp(): string;
@@ -75,13 +77,8 @@ export interface DocumentOwners {
   composer: { quote(lines: string): void };
 }
 
-/** What the page gives the documents: the stream's events, once the page applied each. */
-export interface DocumentsPanes {
-  moments: Pick<PageMoments, 'event'>;
-}
-
 /** The documents: their tab kinds, their part of a work item's kept tabs, their selectors and their commands. */
-export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: DocumentsPanes) {
+export function documents(ports: DocumentPorts, owners: DocumentOwners) {
   const { store } = ports;
   const { connection: link, session, tabs, repository, composer } = owners;
   const artifacts = artifactsSlice(store, ports.post, () => ports.newOp(), ports.storage, ports.signal, session, tabs);
@@ -242,7 +239,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
     signal.addEventListener('abort', stop);
   }
 
-  panes.moments.event.subscribe(({ type, reconnected }) => {
+  ports.moments.event.subscribe(({ type, reconnected }) => {
     // A file tab kept through a reconnect reads its file again once the new stream shows the work item.
     if (reconnected) {
       refresh(false);

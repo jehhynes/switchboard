@@ -650,6 +650,35 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
+  it("gives the focus back to Earlier states when Escape closes the States dialog from the toast's Dismiss", async () => {
+    vi.useFakeTimers();
+    const older = [entry('r0', T0, { category: 'state', icon: 'pulse', text: 'State 0', stateId: 'r0', body: 'Body 0', shortId: 'abc12345' })];
+
+    answers['/page-history'] = { status: 200, body: { view: view({ sections: [{ ...view().sections[0]!, entries: older }] }), categories: CATEGORIES } };
+    const { page, source } = start();
+
+    await hello(source);
+    await openTab();
+    await flush();
+    source.emit('state', { state: pinned({ id: 'st-9', at: T0 + 10 * MINUTE }) });
+    await rendered();
+    root.querySelector<HTMLElement>('.hist-now [data-action="history-state"]')!.click();
+    await rendered();
+    expect(root.querySelector('.hist-state-dialog')).not.toBeNull();
+    // A notice in the toast, which stays live over the dialog, takes the focus; Escape there still closes the dialog.
+    source.emit('notice', { notice: { id: 'n1', text: 'Held sessions restarted.', at: T0 } });
+    await rendered();
+    const dismiss = root.querySelector<HTMLElement>('#toast [data-action="toast-dismiss"]')!;
+
+    dismiss.focus();
+    expect(document.activeElement).toBe(dismiss);
+    dismiss.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await rendered();
+    expect(root.querySelector('.hist-state-dialog')).toBeNull();
+    expect(document.activeElement?.className).toBe('hist-now-earlier');
+    page.close();
+  });
+
   it("keeps whether each work item's History tab is open with its tabs, and closing one leaves the others' as they were", async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };

@@ -4,7 +4,7 @@ import type { ScopeView } from '@switchboard/protocol';
 import { Store } from '../../shell/store.js';
 import { listRow, session, scope } from '../../test/pageFixtures.js';
 import { tabCommands } from '../tabCommands.js';
-import type { TabPanes, TabPorts } from '../tabCommands.js';
+import type { TabPorts } from '../tabCommands.js';
 import type { TabKind, TabView } from '../tabs.js';
 
 /** A kind named `id` with the tabs `tabIds` lists, each closable, the last of `current` selected while the strip shows the kind. */
@@ -39,6 +39,10 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
     },
     head,
     detailHead,
+    focusAfterDraw: (find) => {
+      calls.push('focus after draw');
+      focusNext = find;
+    },
   };
   /** What covers the work item's panes: the phone's list, another work item opening, a pool ticket. */
   const covers = { listing: false, opening: false, pool: false };
@@ -48,12 +52,6 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
     selection: { placeholder: () => (covers.opening ? { workItemId: 2, error: null } : null) },
     parts: () => ({ links: { pool: { end: () => void calls.push('endPool'), row: () => (covers.pool ? listRow(9) : null) } } }),
   };
-  const panes: TabPanes = {
-    focusAfterDraw: (find) => {
-      calls.push('focus after draw');
-      focusNext = find;
-    },
-  };
   /** The page's draw: the strips painted again, then the focus asked for. */
   const draw = (): void => {
     paint({ head, detailHead });
@@ -61,7 +59,7 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
     focusNext = null;
   };
 
-  tabs = tabCommands(ports, owners, panes);
+  tabs = tabCommands(ports, owners);
   // A feature's own choice that ends.
   tabs.subscribeClear(() => void calls.push('chosen'));
 

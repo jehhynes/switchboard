@@ -46,6 +46,7 @@ describe('the documents (documents.ts)', () => {
     const store = new Store();
     const ports: DocumentPorts = {
       store,
+      moments,
       post: async (name, body) => (posts.push({ name, body }), options.answer ?? ok),
       newOp: () => `op${posts.length + 1}`,
       storage: deviceStorage(() => localStorage),
@@ -63,7 +64,6 @@ describe('the documents (documents.ts)', () => {
       loadDiff: async () => null,
       pollMs: 60_000,
     };
-    const panes = { moments };
     // The server's tabs for the work item, as the tab choice's slice holds them.
     const saved = store.own<'savedTabs', SavedTabs | null>('savedTabs', null);
     const clears = new Set<() => void>();
@@ -91,7 +91,6 @@ describe('the documents (documents.ts)', () => {
         repository: { openFolder: () => {} },
         composer: { quote: () => {} },
       },
-      panes,
     );
     /** Shows another work item, or none. */
     const show = (workItemId: number | null): void => {

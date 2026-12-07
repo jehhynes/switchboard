@@ -28,6 +28,8 @@ import type { DiffModule } from '../diff/types.js';
 export interface RepositoryPorts {
   /** The page's store, which the repository's, the Changes tab's and the Files tab's slices are added to. */
   store: Store;
+  /** The stream's events, once the page applied each. */
+  moments: Pick<PageMoments, 'event'>;
   requests: RequestDeps;
   /** Posts a page command with the page key. */
   post: Post<Answer>;
@@ -52,19 +54,13 @@ export interface RepositoryOwners {
   composer: Pick<ComposerFeature, 'quote'>;
 }
 
-/** What the page gives the tabs. */
-export interface RepositoryPanes {
-  /** The stream's events, once the page applied each. */
-  moments: Pick<PageMoments, 'event'>;
-}
-
 const textOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
 
 /** Whether a kept tab set's fields of the Changes and Files tabs are well formed: whether each was open, and the file it was at. */
 export const validRepositoryTabs = (set: Readonly<Record<string, unknown>>): boolean => typeof set['changes'] === 'boolean' && textOrNull(set['changesFile']) && typeof set['filesTab'] === 'boolean' && textOrNull(set['filesFile']);
 
 /** The Changes and Files tabs: their kinds, their part of a work item's kept tabs, and what the page asks of them by name. */
-export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwners, panes: RepositoryPanes) {
+export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwners) {
   const { store, requests } = ports;
   const { connection, session } = owners;
   let module: Promise<DiffModule | null> | null = null;
@@ -192,7 +188,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     ports.signal.addEventListener('abort', stop);
   }
 
-  panes.moments.event.subscribe(({ data, reconnected }) => {
+  ports.moments.event.subscribe(({ data, reconnected }) => {
     // A tab kept through a reconnect reads its list and trees again once the new stream shows the work item, as a new stream reads anew.
     if (reconnected) {
       if (changes.get().open || files.get().open) {

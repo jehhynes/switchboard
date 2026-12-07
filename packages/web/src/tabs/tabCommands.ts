@@ -37,6 +37,8 @@ export interface TabPorts {
   /** The conversation's head and the column's, which hold the strips. */
   readonly head: HTMLElement;
   readonly detailHead: HTMLElement;
+  /** Focuses the element `find` gives once the page has drawn its pending change. */
+  focusAfterDraw(find: () => HTMLElement | null): void;
 }
 
 /**
@@ -50,14 +52,8 @@ export interface TabOwners {
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'end' | 'row'> } };
 }
 
-/** What the page gives the tab choice: the focus it moves once its next draw is on the page. */
-export interface TabPanes {
-  /** Focuses the element `find` gives once the page has drawn its pending change. */
-  focusAfterDraw(find: () => HTMLElement | null): void;
-}
-
 /** Adds the `savedTabs` slice to the store and gives the tab choice's commands and selectors; `register` takes the page's tab kinds. */
-export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { layout, session, selection, parts }: TabOwners, panes: TabPanes) {
+export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw }: TabPorts, { layout, session, selection, parts }: TabOwners) {
   const slice = store.own<'savedTabs', SavedTabs | null>('savedTabs', null);
   /** What runs after each change of the tab choice (`subscribeChoice`), which owners built before the tab kinds subscribe to. */
   const choosing = listeners<[]>();
@@ -167,7 +163,7 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
 
       if (menu) {
         clearChoices();
-        panes.focusAfterDraw(() => strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`));
+        focusAfterDraw(() => strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`));
       }
     },
     /** Chooses the tab of a kind that opens one of its documents; the page draws once the kind's own state changes. */
@@ -217,7 +213,7 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
       }
 
       if (tab?.selected === true || focused) {
-        panes.focusAfterDraw(() => strip().querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]'));
+        focusAfterDraw(() => strip().querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]'));
       }
     },
     openTabs,

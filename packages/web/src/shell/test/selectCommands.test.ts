@@ -63,10 +63,8 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
         composer: { leave: () => void done.push('leave') },
         interactions: { leave: () => options.flushing ?? null },
         cards: { drop: () => void done.push('drop') },
+        workTabs: { remember: () => void done.push(`rememberTabs ${selection.wanted()}`) },
       }),
-    },
-    {
-      rememberTabs: () => void done.push(`rememberTabs ${selection.wanted()}`),
     },
   );
 

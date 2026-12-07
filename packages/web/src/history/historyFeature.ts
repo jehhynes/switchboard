@@ -9,9 +9,6 @@ import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Documents } from '../documents/documents.js';
 import type { List } from '../list/listFeature.js';
 import type { ListSlice } from '../list/listSlice.js';
-import type { Layers } from '../shell/layers.js';
-import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
-import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { tabUrl } from '../tabs/linkTab.js';
 import { usePanePlace, useScrollPlace } from '../shell/panes.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
@@ -35,6 +32,8 @@ export interface HistoryPorts {
   /** Ends its reads, timers and subscriptions with the page. */
   signal: AbortSignal;
   now(): number;
+  /** The host the States dialog is drawn into, through a portal of the History pane, whose Markdown links and the page's layers it takes. */
+  statesHost: HTMLElement;
 }
 
 /** The owners whose selectors History reads and whose commands it calls, each passed whole. */
@@ -53,18 +52,8 @@ export interface HistoryOwners {
   parts(): { links: Pick<Links, 'openLink'>; documents: Pick<Documents, 'openFile'>; list: Pick<List, 'runCommand'> };
 }
 
-/** Where History draws outside its pane. */
-export interface HistoryPanes {
-  /** The host the States dialog is drawn into. */
-  statesHost: HTMLElement;
-  /** The page's layers, which take in the States dialog once it is drawn or removed. */
-  layers: Pick<Layers, 'sync'>;
-  /** What a link in its Markdown opens. */
-  links: MarkdownLinks;
-}
-
 /** The History feature: its tab kind, its part of a work item's kept tabs, and its commands. */
-export function historyFeature({ store, post, signal, now }: HistoryPorts, owners: HistoryOwners, panes: HistoryPanes) {
+export function historyFeature({ store, post, signal, now, statesHost }: HistoryPorts, owners: HistoryOwners) {
   const { list, session, tabs } = owners;
   const history = historySlice(store);
   const reads = historyReads(history, post, signal);
@@ -158,12 +147,11 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
 
     useScrollPlace(workItemId === null ? null : `${workItemId} history`, () => box.querySelector<HTMLElement>('.hist-body'), !(offered() && history.shown()?.view == null));
     // While the page shows the History tab, not under the phone's list, its ticket's History is read and its States dialog shows, in its own
-    // host; the page's layers take the dialog in after each draw of the page.
+    // host; the page's layers take the dialog in at the end of the page's draw.
     const shows = tabs.showing() === kind;
 
     useLayoutEffect(() => {
       reads.follow(shows ? (list.row()?.history ?? null) : null);
-      panes.layers.sync();
       settleFocus();
     });
     useLayoutEffect(
@@ -175,7 +163,7 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
     );
     return [
       h(HistoryPane, { ...drawn(), offered: offered(), local: owners.connection.local() }),
-      createPortal(shows && offered() ? h(MarkdownLinksContext.Provider, { value: panes.links }, h(HistoryStates, drawn())) : null, panes.statesHost),
+      createPortal(shows && offered() ? h(HistoryStates, drawn()) : null, statesHost),
     ];
   };
   const kind: TabKind = historyKind({ open, unread: () => session.state()?.unread === true }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);

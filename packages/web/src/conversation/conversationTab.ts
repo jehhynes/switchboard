@@ -8,12 +8,6 @@ export const conversationStrip: StripKind = {
   tabs: (context) => (context.layout === 'narrow' ? [fixedTab('conversation', 'Chat', 'comment-discussion', context, 0)] : []),
 };
 
-/** What the page gives the conversation until its pane host is a component of the page's tree. */
-export interface ConversationPanes {
-  /** The conversation's scrolling pane host, which the timeline is drawn in and the card links read. */
-  panel: HTMLElement;
-}
-
 /** The conversation's kind: always something to show, named by an address with no tab, which the tab choice chooses; `Pane` shows the timeline. */
 export function conversationKind(tabs: Pick<TabCommands, 'choose'>, Pane: TabPane['Pane']): TabKind {
   const kind: TabKind = {

@@ -1,6 +1,7 @@
 // Opening a work item, or one session of the shown work item, from the page (architecture.md § Web page, State). Each command sends the comments
 // still waiting, then takes its steps while the page still shows what it leaves, its places and tabs kept before the selection slice
 // (selection.ts) takes the choice, and draws.
+import type { WorkItemTabs } from './workItemTabs.js';
 import type { ScopeView } from '@switchboard/protocol';
 import type { CardLinks } from '../conversation/cardLinks.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
@@ -21,6 +22,8 @@ export interface SelectingParts {
   composer: Pick<ComposerFeature, 'leave'>;
   interactions: Pick<Interactions, 'leave'>;
   cards: Pick<CardLinks, 'drop'>;
+  /** Keeps the shown work item's tabs (workItemTabs.ts). */
+  workTabs: Pick<WorkItemTabs, 'remember'>;
 }
 
 /** What the commands are given from outside the page's state: the browser's history, whose entries a phone's conversation adds, and the toast. */
@@ -42,13 +45,8 @@ export interface SelectingOwners {
   readonly parts: () => SelectingParts;
 }
 
-/** What the page gives the commands: its keeping of the shown work item's tabs. */
-export interface SelectPanes {
-  rememberTabs(): void;
-}
-
 /** The selection's commands. */
-export function selectCommands({ history, toast }: SelectingPorts, { selection, session, rowControl, tabs, layout, parts }: SelectingOwners, panes: SelectPanes) {
+export function selectCommands({ history, toast }: SelectingPorts, { selection, session, rowControl, tabs, layout, parts }: SelectingOwners) {
   /**
    * Sends each comment still waiting to its conversation before the page moves on, while the server still takes it from this page. True when no later
    * choice came meanwhile, which wins over this one.
@@ -88,7 +86,7 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       list.closeRowMenus();
 
       // The work item left keeps its tabs, for when it is opened again; each of its panes keeps its own place as it ends.
-      panes.rememberTabs();
+      parts().workTabs.remember();
       // A work item chosen shows in a pool ticket's place.
       links.pool.end();
 

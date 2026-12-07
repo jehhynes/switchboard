@@ -6,7 +6,7 @@ import { mount } from '../../shell/island.js';
 import { parseRoute } from '../../shell/route.js';
 import { Store } from '../../shell/store.js';
 import { opened as openedSlice } from '../../tabs/tabs.js';
-import { listGroup, markdownHandlers, showKindPane, showPane } from '../../test/pageFixtures.js';
+import { listGroup, showKindPane, showPane } from '../../test/pageFixtures.js';
 import { listSlice } from '../../list/listSlice.js';
 import { sessionSlice } from '../../conversation/sessionSlice.js';
 import { h } from 'preact';
@@ -57,9 +57,8 @@ describe('the History feature (historyFeature.ts)', () => {
     session.apply({ type: 'hello', key: 'pk', scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
     list.apply({ type: 'list', groups: [listGroup('working', [row])] });
     const feature = historyFeature(
-      { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0 },
+      { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0, statesHost: document.createElement('div') },
       { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop, showing: () => (shownTab === 'history' ? feature.kind : null) }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
-      { statesHost: document.createElement('div'), layers: { sync: noop }, links: markdownHandlers() },
     );
     /** A draw that shows History's tab (`history`), or none, with the History pane drawn as the page draws it. */
     const follow = (tab: string | null): void => {

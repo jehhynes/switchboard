@@ -7,7 +7,6 @@ import type { ListSlice } from '../list/listSlice.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerFeature } from './composerFeature.js';
-import type { ConversationPanes } from './conversationTab.js';
 import type { CardLinks } from './cardLinks.js';
 import type { EarlierItems } from './earlierItems.js';
 import type { Interactions } from './interactions.js';
@@ -23,6 +22,8 @@ export interface TimelinePorts {
   readonly signal: AbortSignal;
   /** The time the timeline's relative times count from. */
   now(): number;
+  /** The conversation's scrolling pane host, which the timeline is drawn in. */
+  readonly panel: HTMLElement;
 }
 
 /**
@@ -44,9 +45,8 @@ export interface TimelineOwners {
 
 /** Adds the `folds` slice to the store and draws the timeline in the conversation's pane, which the page's draw gives it. */
 export function timelineView(
-  { store, signal, now }: TimelinePorts,
+  { store, signal, now, panel }: TimelinePorts,
   { session, connection, settings, list, asked, composer, cards, earlier, documents }: TimelineOwners,
-  { panel }: Pick<ConversationPanes, 'panel'>,
 ) {
   const folds = store.own<'folds', ReadonlySet<string>>('folds', new Set());
   /** While a fold the page already shows open or closed is written: it asks for no draw. */

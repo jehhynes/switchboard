@@ -18,7 +18,7 @@ describe('the timeline view (timelineView.ts)', () => {
     const panel = document.body.appendChild(document.createElement('div'));
     const asked: Asked = { cards: new Map(), requestValues: new Map(), prompt: null };
     const view = timelineView(
-      { store: new Store(), signal: page.signal, now: () => NOW },
+      { store: new Store(), signal: page.signal, now: () => NOW, panel },
       {
         session: { get: () => NO_SESSION },
         connection: { connected: () => true },
@@ -30,7 +30,6 @@ describe('the timeline view (timelineView.ts)', () => {
         earlier: { read: vi.fn(async () => false) },
         documents: { openArtifact: vi.fn(), artifacts: () => [] },
       },
-      { panel },
     );
     const draws = vi.fn();
 

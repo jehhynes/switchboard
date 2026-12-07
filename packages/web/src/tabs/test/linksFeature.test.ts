@@ -58,6 +58,8 @@ describe('the link tabs (linksFeature.ts)', () => {
       openNewTab: (url) => void opened.push(url),
       now: () => 10_000,
       phone: () => false,
+      panes: [],
+      moments,
       ...patch,
     };
     const feature = linksFeature(ports, {
@@ -81,7 +83,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       layout: { listing: () => false },
       history: { kind: { shows: () => true } },
       rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()), openOutside: (row, url) => void opened.push(`outside ${row.ticketId} ${url}`) }),
-    }, { panes: [], moments });
+    });
 
     pages.push(page);
     return { feature, moments, page, sent, opened, calls, now, changed };
