@@ -50,6 +50,7 @@ import { fontReloader } from './pwa/fonts.js';
 import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
 import { holdViewport } from './shell/viewportHold.js';
 import { pageMoments } from './shell/moments.js';
+import { pageLayout } from './shell/pageLayout.js';
 import { settings } from './settings/settings.js';
 import { connectionSlice } from './connection/connectionSlice.js';
 import { COMMAND_MS, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch } from './connection/request.js';
@@ -154,6 +155,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const { list, head, panel, composer: composerHost, note, dialog: dialogHost, statesDialog: statesHost, detailHead, detailBody } = shell;
   // The list header's dialogs (listHeader.tsx), at the page's root like the others, so no column's stacking or display hides them.
   const listDialog = shell.listDialog;
+  // The page's state (store.ts): the page's other state moves into slices feature by feature.
+  const store = new Store();
+  // The phone's list in the conversation's place, the conversation hidden and the column maximized, as the draw sets them (pageLayout.ts).
+  const shownLayout = pageLayout(store, root, isPhone);
   const toastBox = toast(shell.toast, { open: (workItemId) => void select(workItemId) });
   // The open work item takes the room first (layout.ts): the list is a column while the operator keeps it pinned, and a drawer otherwise;
   // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise.
@@ -188,14 +193,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   };
   /**
-   * Whether the History and Artifacts column covers the whole page, list and conversation too, for a wide artifact or diff; until restored,
-   * the column folds into tabs or the page reloads. Kept nowhere.
+   * Maximizes the History and Artifacts column over the whole page, list and conversation too, for a wide artifact or diff, or restores it; until
+   * restored, the column folds into tabs or the page reloads. Kept nowhere. The focus stays on the button, which the draw moves with the strip.
    */
-  let panelMaximized = false;
-  /** Maximizes the column or restores it, the focus staying on the button, which the draw moves with the strip. */
   const maximizePanel = (on: boolean): void => {
-    panelMaximized = on && wide();
-    root.classList.toggle('maximized', panelMaximized);
+    shownLayout.maximize(on && wide());
     draw();
     detailHead.querySelector<HTMLElement>('.panel-max')?.focus();
   };
@@ -241,8 +243,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     root.classList.toggle('drawers', !phone && !next.list);
 
     // The History and Artifacts column is maximized only while it is a column.
-    panelMaximized &&= next.wide;
-    root.classList.toggle('maximized', panelMaximized);
+    shownLayout.maximize(shownLayout.maximized() && next.wide);
 
     return changed;
   };
@@ -352,8 +353,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
   // The page's listeners on its root, the document and the window end with the page.
   const listening = new AbortController();
-  // The page's state (store.ts): the page's other state moves into slices feature by feature.
-  const store = new Store();
   // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
   const reloadFailedFonts = fontReloader(document);
   let wasLive = false;
@@ -545,7 +544,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     session: () => session.session() !== null,
     ahead: () => session.state() === null || !historyKind.shows(),
     phone: () => isPhone(),
-    listing: () => isPhone() && root.classList.contains('listing'),
+    listing: shownLayout.listing,
     shown: () => (wide() ? choice.side() : choice.main()),
     choose: (kind) => chooseTab(kind),
     show: (kind) => {
@@ -843,8 +842,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       state: page,
       connection: link.state,
       cards,
-      offConversation: () => root.classList.contains('off-conversation'),
-      homeShown: () => choice.homeShown() && !panelMaximized,
+      offConversation: shownLayout.offConversation,
+      homeShown: () => choice.homeShown() && !shownLayout.maximized(),
       showHome: () => showHome(),
     },
     selection,
@@ -1076,7 +1075,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     wasListing = listing;
 
-    root.classList.toggle('listing', listing);
+    shownLayout.showList(listing);
 
     document.title = pageTitle(state.groups);
     drawListHeader();
@@ -1088,9 +1087,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const side = wide() && pool === null && (state.scope !== null || pending !== null);
 
     // The maximized column restores for another work item's open, so its placeholder or why it failed shows, and for a pool ticket's pane.
-    if ((pending !== null || pool !== null) && panelMaximized) {
-      panelMaximized = false;
-      root.classList.remove('maximized');
+    if ((pending !== null || pool !== null) && shownLayout.maximized()) {
+      shownLayout.maximize(false);
     }
 
     root.classList.toggle('wide', side);
@@ -1102,10 +1100,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     root.classList.toggle('dictating', micShown);
     // A pool ticket has no conversation, so no composer either.
-    root.classList.toggle('off-conversation', pool !== null || (state.scope !== null && pending === null && !choice.homeShown() && !micShown));
+    shownLayout.hideConversation(pool !== null || (state.scope !== null && pending === null && !choice.homeShown() && !micShown));
 
     // The hidden box gives up the focus.
-    if (root.classList.contains('off-conversation') && composerHost.contains(document.activeElement)) {
+    if (shownLayout.offConversation() && composerHost.contains(document.activeElement)) {
       (document.activeElement as HTMLElement).blur();
     }
 
@@ -1167,7 +1165,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const strip = { fit: tabFit.fit, row: rowKey({ workItemId: state.scope.workItemId, ticketId: null }), kinds: tabKinds };
 
     // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
-    moments.shown.announce({ tab: isPhone() && root.classList.contains('listing') ? null : (side ? choice.side() : choice.main()).id, turnEnded });
+    moments.shown.announce({ tab: shownLayout.listing() ? null : (side ? choice.side() : choice.main()).id, turnEnded });
     layers.sync();
     mount(head, [headControls(barFrame(renderHeader(state, view, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)]);
 
@@ -1175,7 +1173,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (side) {
       // A side tab shown anew comes back to its kept place.
-      mount(detailHead, renderSideSwitch(choice.side().id, strip, renderMaximize(panelMaximized, () => maximizePanel(!panelMaximized))));
+      mount(detailHead, renderSideSwitch(choice.side().id, strip, renderMaximize(shownLayout.maximized(), () => maximizePanel(!shownLayout.maximized()))));
       drawKind(detailBody, choice.side());
     }
     // The composer first, so the conversation is scrolled against its final height.
@@ -1746,7 +1744,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     root,
     host: shell.main,
     under: shell.side,
-    enabled: () => isPhone() && !root.classList.contains('listing') && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
+    enabled: () => isPhone() && !shownLayout.listing() && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
     back,
     reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),
@@ -1857,7 +1855,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // Escape restores the maximized column, after the parts under the page's root, the drawer last (drawer.ts), have had it; a console typing into
   // its session stops its keys first (console.ts), so its Escape stays the session's.
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !event.defaultPrevented && panelMaximized && event.target instanceof Node && root.contains(event.target)) {
+    if (event.key === 'Escape' && !event.defaultPrevented && shownLayout.maximized() && event.target instanceof Node && root.contains(event.target)) {
       event.preventDefault();
       maximizePanel(false);
     }
