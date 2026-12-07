@@ -68,6 +68,18 @@ export function artifactsSlice(
 
   /** The open work item; null for none. */
   const workItem = (): number | null => session.scope()?.workItemId ?? null;
+  /**
+   * Drops this page's changes the server's tabs now hold: every one at a `hello` with tabs, which is the server's whole state, and at a `tabs`
+   * event, those it echoes by opId and those refused.
+   */
+  const serverTabs = (hello: boolean): void => {
+    const server = tabs.saved();
+    const changes = slice.get().changes.filter((one) => !(hello ? server != null : one.opId === null || one.opId === server?.opId));
+
+    if (changes.length !== slice.get().changes.length) {
+      change({ changes });
+    }
+  };
   const list = (): readonly ArtifactView[] => slice.get().list;
   /** The artifacts whose tabs are closed for the open work item: the server's, with this page's changes since over them. */
   const closed = (): Set<string> => {
@@ -173,22 +185,19 @@ export function artifactsSlice(
         }
       });
     },
-    /**
-     * Drops this page's changes the server's tabs now hold: every one at a `hello` with tabs, which is the server's whole state, and at a `tabs`
-     * event, those it echoes by opId and those refused.
-     */
-    serverTabs(hello: boolean): void {
-      const server = tabs.saved();
-      const changes = slice.get().changes.filter((one) => !(hello ? server != null : one.opId === null || one.opId === server?.opId));
-
-      if (changes.length !== slice.get().changes.length) {
-        change({ changes });
-      }
-    },
 
     // ---- Writes ----
-    /** Takes one event of the stream; `keep` keeps the artifacts shown, as a reconnect's new stream does before the page selects its work item again. */
+    /**
+     * Takes one event of the stream, after the tab choice took the server's tabs from it; `keep` keeps the artifacts shown, as a reconnect's new
+     * stream does before the page selects its work item again.
+     */
     apply(event: PageEvent, keep: boolean): void {
+      if (event.type === 'hello' && !keep) {
+        serverTabs(true);
+      } else if (event.type === 'tabs' && event.workItemId === tabs.saved()?.workItemId) {
+        serverTabs(false);
+      }
+
       if (event.type === 'hello') {
         change({ list: keep ? list() : newestFirst(event.artifacts ?? []), dir: event.artifactsDir ?? null });
       } else if (event.type === 'artifact') {

@@ -75,16 +75,16 @@ describe('the tab choice commands', () => {
     const closed = [{ path: 'chat/a.md', updatedAt: 1_000 }];
 
     tabs.apply(hello({ tab: 'console', closed }), null);
-    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed, whole: true });
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed });
     tabs.apply({ type: 'tabs', workItemId: 2, tabs: { tab: null, closed: [] } }, scope);
-    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed, whole: true });
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed });
     tabs.apply({ type: 'tabs', workItemId: 1, tabs: { tab: 'artifact:chat/a.md', closed: [] }, opId: 'op1' }, scope);
     expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'artifact:chat/a.md', closed: [], opId: 'op1' });
     tabs.apply({ type: 'tabs', workItemId: 1, tabs: { tab: null, closed } }, scope);
     expect(tabs.saved()).toEqual({ workItemId: 1, tab: null, closed });
     // A hello with no tabs kept has no tab and none closed; one with no work item keeps none.
     tabs.apply(hello(), scope);
-    expect(tabs.saved()).toEqual({ workItemId: 1, tab: null, closed: [], whole: true });
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: null, closed: [] });
     tabs.apply(hello({ tab: null, closed }, null), scope);
     expect(tabs.saved()).toBeNull();
   });

@@ -70,7 +70,7 @@ export interface DocumentPorts {
 export interface DocumentOwners {
   connection: { key(): string | null; subscribe(listener: () => void): () => void };
   session: { scope(): ScopeView | null; session(): SessionView | null; subscribe(listener: (next: { session: SessionView | null }, before: { session: SessionView | null }) => void): () => void };
-  tabs: Pick<TabCommands, 'shown' | 'showing' | 'saved' | 'subscribeSaved' | 'subscribeClear' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
+  tabs: Pick<TabCommands, 'shown' | 'showing' | 'saved' | 'subscribeClear' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
   repository: { openFolder(path: string): void };
   composer: { quote(lines: string): void };
 }
@@ -234,13 +234,6 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
 
       if (turnEnded || moved) {
         queueMicrotask(() => signal.aborted || refresh(false));
-      }
-    }),
-    // The server's tabs for the work item: in each `hello` with one, which is the server's whole state, and in `tabs`, from another device or
-    // this one's echo. Known by their closed list, since the page writes its own kept tab over the server's until the echo (`saveTab`).
-    tabs.subscribeSaved((next, before) => {
-      if (next?.closed !== before?.closed) {
-        artifacts.serverTabs(next === null || next.whole === true);
       }
     }),
     // A tab chosen other than through an artifact's shows none.

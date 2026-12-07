@@ -72,7 +72,6 @@ describe('the documents (documents.ts)', () => {
       shown: () => now.shown,
       showing: () => (now.listing ? null : now.shown),
       saved: saved.get,
-      subscribeSaved: saved.subscribe,
       subscribeClear: (listener: () => void) => (clears.add(listener), () => void clears.delete(listener)),
       choose: (kind: TabKind) => void (chosen.push(kind.id), (now.shown = kind)),
       open: (kind: TabKind) => void (chosen.push(kind.id), (now.shown = kind)),
@@ -123,10 +122,13 @@ describe('the documents (documents.ts)', () => {
     /** Presses an artifact's More row, as the operator's choice. */
     const pressArtifact = (path: string): void => strip().querySelector<HTMLElement>(`.menu-row[data-path="${path}"]`)!.click();
 
-    /** The server's closed tabs for a work item as the page state holds them after a `hello` or a `tabs` event, then the event. */
+    /** A `hello` or a `tabs` event with the server's closed tabs for a work item: the tab choice's slice takes them, then the documents the event. */
     const server = (type: 'hello' | 'tabs', workItemId: number, closed: Closed[], opId?: string): void => {
-      saved.set({ workItemId, tab: null, closed, ...(opId === undefined ? {} : { opId }), ...(type === 'hello' ? { whole: true as const } : {}) });
-      moments.event.announce({ type, before: null, data: { type } as PageEvent, reconnected: false });
+      const event = (type === 'hello' ? { type, key: 'pk', artifacts: now.artifacts } : { type, workItemId, tabs: { tab: null, closed }, ...(opId === undefined ? {} : { opId }) }) as PageEvent;
+
+      saved.set({ workItemId, tab: null, closed, ...(opId === undefined ? {} : { opId }) });
+      feature.apply(event, false);
+      moments.event.announce({ type, before: null, data: event, reconnected: false });
     };
     /** A choice of another tab or work item, which ends the artifact chosen. */
     const clear = (): void => clears.forEach((listener) => listener());
@@ -233,7 +235,7 @@ describe('the documents (documents.ts)', () => {
   });
 
   it("keeps the file tabs in their order with the one shown, restores them, and restores an artifact while it is there, until a `hello` says it is closed", async () => {
-    const { feature, moments, shownArtifact, reads, saved, show } = build();
+    const { feature, moments, shownArtifact, reads, saved, show, now } = build();
 
     feature.tabs.restore({ artifact: null, files: [{ target: 'D:/w/a.ts', line: 3 }, { target: 'D:/w/b.ts', line: null }], file: 0 }, 1);
     await settle();
@@ -248,7 +250,8 @@ describe('the documents (documents.ts)', () => {
     feature.tabs.restore(set('chat/gone.md'), 1);
     expect(shownArtifact()).toBeNull();
     // The closed one gives way once the work item's `hello` has come, after the page put back its kept tabs.
-    saved.set({ workItemId: 1, tab: null, closed: closedB, whole: true });
+    saved.set({ workItemId: 1, tab: null, closed: closedB });
+    feature.apply({ type: 'hello', key: 'pk', artifacts: now.artifacts } as PageEvent, false);
     feature.tabs.restore(set('chat/b.md'), 1);
     expect(shownArtifact()).toBe('chat/b.md');
     moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
@@ -287,7 +290,7 @@ describe('the documents (documents.ts)', () => {
   });
 
   it("puts back a kept artifact this page's refused close left closed, once a `hello`'s tabs say it is open", async () => {
-    const { feature, shownArtifact, tabs, server, saved, moments } = build({ answer: { status: 409, body: { error: 'Not now.' }, failure: null } });
+    const { feature, shownArtifact, tabs, server, saved, moments, now } = build({ answer: { status: 409, body: { error: 'Not now.' }, failure: null } });
 
     server('hello', 1, []);
     feature.artifactsKind.close!(tabs().find((tab) => tab.subject === 'chat/a.md')!);
@@ -295,7 +298,8 @@ describe('the documents (documents.ts)', () => {
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md']);
 
     // A reconnect's `hello` brings the server's whole state, with the artifact open; the page puts back its kept tabs before the event ends.
-    saved.set({ workItemId: 1, tab: null, closed: [], whole: true });
+    saved.set({ workItemId: 1, tab: null, closed: [] });
+    feature.apply({ type: 'hello', key: 'pk', artifacts: now.artifacts } as PageEvent, false);
     feature.tabs.restore({ artifact: 'chat/a.md', files: [], file: null }, 1);
     moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     expect(shownArtifact()).toBe('chat/a.md');

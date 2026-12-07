@@ -27,8 +27,6 @@ export interface SavedTabs {
   readonly tab: PageTabs['tab'];
   readonly closed: readonly Readonly<PageTabs['closed'][number]>[];
   readonly opId?: string;
-  /** Whether a `hello` brought them, which is the server's whole state, rather than a `tabs` event. */
-  readonly whole?: true;
 }
 
 /** What the tab choice is given from outside the page's state. */
@@ -153,8 +151,6 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     homeChosen: (): boolean => choice().homeShown(),
     /** The tabs the server keeps for the shown work item; null before a `hello` with a work item. */
     saved: (): SavedTabs | null => slice.get(),
-    /** The `savedTabs` slice's changes. */
-    subscribeSaved: slice.subscribe,
     /** Runs `listener` after each change of the tab choice's `tabChoice` slice, until the returned function is called. */
     subscribeChoice: choosing.subscribe,
     /** Runs `listener` each time a feature's own choice ends (`clearChoices`), until the returned function is called. */
@@ -236,7 +232,7 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     /** Takes one event of the stream; `scope` is the page's scope before it, whose work item's `tabs` events it takes. */
     apply(event: PageEvent, scope: ScopeView | null): void {
       if (event.type === 'hello') {
-        slice.set(event.scope?.workItemId == null ? null : { workItemId: event.scope.workItemId, tab: event.tabs?.tab ?? null, closed: event.tabs?.closed ?? [], whole: true });
+        slice.set(event.scope?.workItemId == null ? null : { workItemId: event.scope.workItemId, tab: event.tabs?.tab ?? null, closed: event.tabs?.closed ?? [] });
       } else if (event.type === 'tabs' && event.workItemId === scope?.workItemId) {
         slice.set({ workItemId: event.workItemId, tab: event.tabs.tab, closed: event.tabs.closed, ...(event.opId === undefined ? {} : { opId: event.opId }) });
       }
