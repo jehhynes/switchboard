@@ -61,7 +61,7 @@ describe('the History feature (historyFeature.ts)', () => {
     const feature = historyFeature(
       { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0 },
       { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
-      { statesHost: document.createElement('div'), shown: moments.shown, scrollPlaces: () => ({}), drawDiagrams: noop, links: markdownHandlers() },
+      { statesHost: document.createElement('div'), shown: moments.shown, scrollPlaces: () => ({}), links: markdownHandlers() },
     );
     let shownTab: string | null = null;
     /** A draw that shows the tab `tab`, or none, with the History pane drawn as the page draws it. */

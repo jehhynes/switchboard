@@ -36,8 +36,6 @@ export interface PanePorts {
   draw(): void;
   /** The diff viewer's module, loaded once for both tabs; null when it cannot load. */
   loadDiff(): Promise<DiffModule | null>;
-  /** Draws the Mermaid diagrams in an element, after a Markdown file's preview is drawn. */
-  drawDiagrams?(element: HTMLElement): void;
   /** What a link in a Markdown file's preview opens. */
   links: MarkdownLinks;
 }
@@ -333,7 +331,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
         {props.bar(shown, pinned ? null : <TreeButton flyout={view.flyout} files={mode === 'files'} onClick={flyout} buttonRef={treeButton} />)}
       </div>
       {props.host(shown)}
-      {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} pageKey={pageKey} loadDiff={ports.loadDiff} {...(ports.drawDiagrams === undefined ? {} : { drawDiagrams: ports.drawDiagrams })} links={ports.links} select={commands.selectInFile} />}
+      {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} pageKey={pageKey} loadDiff={ports.loadDiff} links={ports.links} select={commands.selectInFile} />}
     </div>
   );
 }

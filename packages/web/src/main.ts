@@ -1,9 +1,9 @@
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
 import { MarkdownLinksContext } from './markdown/markdownLinks.js';
+import { diagrams as mermaidDiagrams, DiagramsContext, mermaidOptions } from './markdown/diagrams.js';
 import type { MarkdownLinks } from './markdown/markdownLinks.js';
 import { rowKey } from './list/listState.js';
-import { LIGHT_SCHEME } from './console/console.js';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
@@ -236,6 +236,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       }
     }),
   );
+  // Mermaid's diagrams in Markdown output (diagrams.ts), none without Mermaid.
+  const diagrams = deps.loadMermaid === undefined ? null : mermaidDiagrams(deps.loadMermaid, root, listening.signal);
   // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
   const reloadFailedFonts = fontReloader(document);
   let wasLive = false;
@@ -326,10 +328,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // What the page's draw gives the conversation: its pane, drawing the timeline into it and keeping where it is scrolled.
   const conversationPanes: ConversationPanes = {
     panel,
-    draw: (pane) => {
-      drawPane(pane, timeline.tree());
-      drawDiagrams(pane);
-    },
+    draw: (pane) => drawPane(pane, timeline.tree()),
     // A conversation not yet drawn in this page's life keeps the place it had.
     keep: (places, w, pane) => {
       if (!placedConversations.has(conversationPlace(w))) {
@@ -357,7 +356,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const repository = repositoryFeature(
     { store, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null) },
     { connection: link, session, tabs, composer },
-    { draw: () => draw(), drawPane: (pane, tree) => drawPane(pane, tree), drawDiagrams: (element) => drawDiagrams(element), links: markdownLinks, moments },
+    { draw: () => draw(), drawPane: (pane, tree) => drawPane(pane, tree), links: markdownLinks, moments },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
@@ -366,7 +365,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const historyTab = historyFeature(
     { store, post: (name, body, options) => post(name, body, false, options), signal: listening.signal, now: () => deps.now() },
     { list: listed, session, connection: link, opened, tabs, selecting, parts: () => ({ links, documents, list: listView }) },
-    { statesHost, shown: moments.shown, scrollPlaces: () => scrollPlaces(), drawDiagrams: (pane) => drawDiagrams(pane), links: markdownLinks },
+    { statesHost, shown: moments.shown, scrollPlaces: () => scrollPlaces(), links: markdownLinks },
   );
 
   for (const slice of historyTab.changes) listening.signal.addEventListener('abort', slice.subscribe(() => draw()));
@@ -565,7 +564,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
     },
     { connection: link, session, tabs, repository, composer },
-    { moments, takePane: (pane) => takePane(pane), drawDiagrams: (element) => drawDiagrams(element), links: markdownLinks },
+    { moments, takePane: (pane) => takePane(pane), diagrams, links: markdownLinks },
   );
   // The list (listFeature.ts): its rows, row menus and controls, and the drawer.
   const listView: List = listFeature(
@@ -631,61 +630,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   };
 
   // ---- Drawing ----
-  let mermaidRun: Promise<boolean> | null = null;
-  /** Each diagram's source, kept from before Mermaid replaced it with its drawing, so a change of scheme can draw it again. */
-  const diagramSources = new WeakMap<HTMLElement, string>();
-  const drawDiagrams = (within: HTMLElement): void => {
-    const diagrams = within.querySelectorAll<HTMLElement>('pre.mermaid');
-
-    if (diagrams.length === 0 || deps.loadMermaid === undefined) {
-      return;
-    }
-
-    for (const node of diagrams) {
-      if (!node.hasAttribute('data-processed')) {
-        diagramSources.set(node, node.textContent ?? '');
-      }
-    }
-
-    mermaidRun ??= deps.loadMermaid();
-    void mermaidRun.then((loaded) => {
-      const mermaid = (globalThis as { mermaid?: { run(options: { nodes: ArrayLike<HTMLElement> }): Promise<void> } }).mermaid;
-
-      if (loaded && mermaid !== undefined) {
-        void mermaid.run({ nodes: diagrams }).catch(() => undefined);
-      }
-    });
-  };
-  // Mermaid bakes its theme's colours into each drawing, so when the operating system's scheme changes the diagrams shown are drawn again from
-  // their sources in the new scheme's theme.
-  const schemeQuery = typeof window.matchMedia === 'function' ? window.matchMedia(LIGHT_SCHEME) : null;
-
-  schemeQuery?.addEventListener?.(
-    'change',
-    () =>
-      void mermaidRun?.then((loaded) => {
-        const mermaid = (globalThis as { mermaid?: { initialize(options: object): void; run(options: { nodes: ArrayLike<HTMLElement> }): Promise<void> } }).mermaid;
-
-        if (!loaded || mermaid === undefined) {
-          return;
-        }
-
-        mermaid.initialize(mermaidOptions());
-
-        const drawn = [...root.querySelectorAll<HTMLElement>('pre.mermaid[data-processed]')].filter((node) => diagramSources.has(node));
-
-        for (const node of drawn) {
-          node.removeAttribute('data-processed');
-          node.textContent = diagramSources.get(node)!;
-        }
-
-        if (drawn.length > 0) {
-          void mermaid.run({ nodes: drawn }).catch(() => undefined);
-        }
-      }),
-    { signal: listening.signal },
-  );
-
   // Whether the conversation follows its end, set by the operator's own scrolling, and where the page itself last scrolled it.
   let pinned = true;
   let ownTop = 0;
@@ -768,8 +712,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       preactPanes.add(pane);
     }
 
-    // Each pane's Markdown output runs its links through the page (`MarkdownBody`).
-    mount(pane, tree === null ? null : h(MarkdownLinksContext.Provider, { value: markdownLinks }, tree));
+    // Each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`).
+    mount(pane, tree === null ? null : h(DiagramsContext.Provider, { value: diagrams }, h(MarkdownLinksContext.Provider, { value: markdownLinks }, tree)));
   };
   /** The classes each pane host was last given for what it shows (`paneClasses`), and the kind whose pane it last drew (`drawKind`). */
   const paneShown = new WeakMap<HTMLElement, { classes: readonly string[]; kind: TabKind | null }>();
@@ -1726,13 +1670,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   };
 }
 
-
-/** Mermaid's options: strict, drawn on demand, in its `default` theme while the operating system is light and its `dark` one otherwise. */
-export function mermaidOptions(): { startOnLoad: false; securityLevel: 'strict'; theme: 'default' | 'dark' } {
-  const light = typeof matchMedia === 'function' && matchMedia(LIGHT_SCHEME).matches;
-
-  return { startOnLoad: false, securityLevel: 'strict', theme: light ? 'default' : 'dark' };
-}
 
 /** The diff viewer's build this page was built with, its folder under `/page/diff/` (`packages/web/build.mjs`). */
 declare const __DIFF_BUILD__: string | undefined;

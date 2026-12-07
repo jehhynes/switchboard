@@ -22,7 +22,7 @@ const parse = (markup: string): HTMLElement => {
 const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined; text?: string | null }, now = 1500): string => {
   const pane = document.createElement('div');
 
-  new FileViews(new Store(), { loadDiff: async () => null, takePane: () => {}, drawDiagrams: () => {}, now: () => now, links: markdownHandlers() }, { quote: () => {} }, { scope: () => null }).draw(pane, artifactFileSpec('key', one, doc, null));
+  new FileViews(new Store(), { loadDiff: async () => null, takePane: () => {}, diagrams: null, now: () => now, links: markdownHandlers() }, { quote: () => {} }, { scope: () => null }).draw(pane, artifactFileSpec('key', one, doc, null));
   return pane.innerHTML;
 };
 

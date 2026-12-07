@@ -55,8 +55,6 @@ export interface RepositoryPanes {
   draw(): void;
   /** Draws a tab's component into a pane host. */
   drawPane(pane: HTMLElement, tree: ComponentChild): void;
-  /** Draws the Mermaid diagrams under an element. */
-  drawDiagrams(element: HTMLElement): void;
   /** What a link in a Markdown file's preview opens. */
   links: MarkdownLinks;
   /** The page's moments the tabs follow: the tab each draw shows, a refresh due and the stream's events. */
@@ -98,7 +96,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     folderOpen: (dir) => files.folderOpen(dir),
   });
   const tab = { repository: repo, requests, key, draw, quote: (text: string) => owners.composer.quote(text) };
-  const panePorts: PanePorts = { key, draw, loadDiff, drawDiagrams: panes.drawDiagrams, links: panes.links };
+  const panePorts: PanePorts = { key, draw, loadDiff, links: panes.links };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */
   let fallback = false;
   /** The tab shown at the last draw (`follow`), null under the phone's list. */

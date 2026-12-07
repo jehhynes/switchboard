@@ -12,6 +12,8 @@ import { showToast } from '../shell/toast.js';
 import { rendererOf } from './fileRenderers.js';
 import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
+import { DiagramsContext } from '../markdown/diagrams.js';
+import type { Diagrams } from '../markdown/diagrams.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { openMarkdownWindow } from './markdownWindow.js';
@@ -299,7 +301,8 @@ export interface FileViewPorts {
   loadDiff(): Promise<DiffModule | null>;
   /** Empties a pane Preact drew into, before the viewer draws into it itself. */
   takePane(pane: HTMLElement): void;
-  drawDiagrams(element: HTMLElement): void;
+  /** The page's Mermaid diagrams, which a Markdown file's preview draws; null without Mermaid. */
+  diagrams: Diagrams | null;
   now(): number;
   /** What a link in a Markdown file's preview opens. */
   links: MarkdownLinks;
@@ -334,8 +337,6 @@ export class FileViews {
   readonly #choices: ReturnType<typeof ownChoices>;
   /** The text each code view shows now, which a quote reads, so a new version drawn in place is quoted as it is. */
   readonly #texts = new Map<string, string>();
-  /** What each body shows, drawn by the page: its mode, version and whether its Markdown is read. */
-  readonly #drawn = new WeakMap<HTMLElement, string>();
 
   constructor(
     store: Store,
@@ -435,7 +436,6 @@ export class FileViews {
         unmount(body);
         body.replaceChildren();
         body.dataset['mode'] = 'code';
-        this.#drawn.delete(body);
       }
 
       const contents = spec.contents ?? '';
@@ -458,11 +458,6 @@ export class FileViews {
       this.#code.drop();
     }
 
-    // A Markdown preview read since the body was drawn, as an artifact's, is drawn anew too.
-    const drawn = `${mode} ${spec.version} ${spec.markdown === undefined}`;
-    const anew = this.#drawn.get(body) !== drawn;
-
-    this.#drawn.set(body, drawn);
     body.dataset['mode'] = mode;
     body.dataset['version'] = spec.version;
     mount(
@@ -470,15 +465,13 @@ export class FileViews {
       mode === 'note' ? (
         <p class="empty">{spec.note}</p>
       ) : (
-        <MarkdownLinksContext.Provider value={this.ports.links}>
-          <FileBody kind={spec.kind} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />
-        </MarkdownLinksContext.Provider>
+        <DiagramsContext.Provider value={this.ports.diagrams}>
+          <MarkdownLinksContext.Provider value={this.ports.links}>
+            <FileBody kind={spec.kind} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />
+          </MarkdownLinksContext.Provider>
+        </DiagramsContext.Provider>
       ),
     );
-
-    if (mode !== 'note' && renderer.source === true && anew) {
-      this.ports.drawDiagrams(body);
-    }
   }
 
   /** Source: a view shows its text in the code view, or its preview again; the lines selected are let go. */

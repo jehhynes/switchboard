@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ArtifactView, ScopeView } from '@switchboard/protocol';
 import { artifactReader } from '../artifactReader.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { FileViews } from '../fileView.js';
+import { diagrams } from '../../markdown/diagrams.js';
+import { fakeMermaid } from '../../markdown/test/fakeMermaid.js';
 import { markdownHandlers } from '../../test/pageFixtures.js';
 import { deviceStorage } from '../../shell/deviceStorage.js';
 import { mount } from '../../shell/island.js';
@@ -16,10 +18,12 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 // The artifacts' reader built from its arguments alone: a store, the page's key, scope and artifacts, a fetch, the file viewer and the tab's
 // storage, no page around it.
 describe("the artifacts' reader (artifactReader.ts)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   const build = (texts: Record<string, string>) => {
     const now = { scope: scope(3), artifacts: [artifact('chat/plan.md'), artifact('chat/other.md')], key: 'pk' as string | null };
     const fetches: string[] = [];
-    const drawDiagrams = vi.fn();
+    const mermaid = fakeMermaid();
     const store = new Store();
     // This tab's storage, with the place it kept for the plan.
     const tab = new Map([[SCROLL_KEY, JSON.stringify({ '1 artifact:chat/plan.md': { id: null, offset: 0, pinned: false, top: 120 } })]]);
@@ -34,7 +38,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
       }) as typeof fetch,
       storage,
       () => 2_000,
-      new FileViews(store, { loadDiff: async () => null, takePane: () => {}, drawDiagrams, now: () => 2_000, links: markdownHandlers() }, { quote: () => {} }, { scope: () => now.scope }),
+      new FileViews(store, { loadDiff: async () => null, takePane: () => {}, diagrams: diagrams(async () => true, document.body, new AbortController().signal), now: () => 2_000, links: markdownHandlers() }, { quote: () => {} }, { scope: () => now.scope }),
       { list: () => now.artifacts, dir: () => 'D:/w/.wip' },
       { key: () => now.key },
       { scope: () => now.scope },
@@ -44,11 +48,11 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     const draw = vi.fn();
 
     reader.subscribe(draw);
-    return { reader, now, fetches, draw, drawDiagrams };
+    return { reader, now, fetches, draw, mermaid };
   };
 
   it('reads a Markdown artifact, and once read has the page draw it with its links to other artifacts opening in place', async () => {
-    const { reader, fetches, draw, drawDiagrams } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan\n\n[other](other.md) [gone](gone.md)\n\n```mermaid\ngraph TD\n```' });
+    const { reader, fetches, draw, mermaid } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan\n\n[other](other.md) [gone](gone.md)\n\n```mermaid\ngraph TD\n```' });
     const pane = document.body.appendChild(document.createElement('div'));
 
     reader.draw(pane, artifact('chat/plan.md'));
@@ -63,9 +67,11 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     expect(pane.querySelector('a[data-action="artifact"]')!.getAttribute('data-path')).toBe('chat/other.md');
     expect(pane.querySelector('a[target="_blank"]')!.textContent).toBe('gone');
     // The diagrams are drawn once the document is, not on each draw after.
-    expect(drawDiagrams).toHaveBeenCalledTimes(2);
+    await flush();
+    expect(mermaid.runs).toEqual([['graph TD\n']]);
     reader.draw(pane, artifact('chat/plan.md'));
-    expect(drawDiagrams).toHaveBeenCalledTimes(2);
+    await flush();
+    expect(mermaid.runs).toHaveLength(1);
     expect(fetches).toHaveLength(1);
     pane.remove();
   });

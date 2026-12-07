@@ -62,8 +62,6 @@ export interface HistoryPanes {
   shown: Moment<Shown>;
   /** The scroll places this tab kept (route.ts). */
   scrollPlaces(): Record<string, ScrollPlace>;
-  /** Draws the Mermaid diagrams under an element. */
-  drawDiagrams(element: HTMLElement): void;
   /** What a link in its Markdown opens. */
   links: MarkdownLinks;
 }
@@ -178,10 +176,7 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
           ...drawn(),
           offered: offered(),
           local: owners.connection.local(),
-          drawn: () => {
-            panes.drawDiagrams(pane);
-            place(pane);
-          },
+          drawn: () => place(pane),
         }),
       classes: () => ['history-pane'],
       leave: (pane) => void placed.delete(pane),

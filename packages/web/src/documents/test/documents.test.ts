@@ -62,7 +62,7 @@ describe('the documents (documents.ts)', () => {
       now: () => 5_000,
       loadDiff: async () => null,
     };
-    const panes = { moments, takePane: () => {}, drawDiagrams: () => {}, links: markdownHandlers() };
+    const panes = { moments, takePane: () => {}, diagrams: null, links: markdownHandlers() };
     // The tab choice, as far as the documents use it: the server's tabs for the work item, and the tabs chosen, shown and closed.
     const tabs = {
       shown: () => now.shown,

@@ -1,7 +1,7 @@
 // The file view of the Changes and Files tabs (architecture.md § Web page, Changes and Files): a file at a line under the tab's bar, its head on
 // the bar, its code through the diff viewer, and Markdown, pictures and PDFs drawn by the page.
 import type { ComponentChildren, RefObject, VNode } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import type { Markup } from '../markdown/markdown.js';
 import type { ChangesList } from '@switchboard/protocol';
 import { FILE_RAW } from '@switchboard/protocol/changeRoutes';
@@ -13,6 +13,7 @@ import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, onlyRange } from './repositoryModel.js';
 import type { FileOpen } from './repositoryModel.js';
+import { DiagramsContext } from '../markdown/diagrams.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 
@@ -95,8 +96,6 @@ export interface FileOverlayProps {
   bar: RefObject<HTMLElement | null>;
   pageKey: string;
   loadDiff(): Promise<DiffModule | null>;
-  /** Draws the Mermaid diagrams in a Markdown file's preview. */
-  drawDiagrams?(element: HTMLElement): void;
   links: MarkdownLinks;
   /** Lines selected in the file, or the selection cleared. */
   select(range: LineRange | null): void;
@@ -110,6 +109,8 @@ export function FileOverlay(props: FileOverlayProps): VNode {
   const overlay = useRef<HTMLDivElement>(null);
   const code = useRef<CodeDraw | null>(null);
   const latest = useRef(props);
+  // A Markdown file's preview draws its diagrams; it is drawn into the overlay as a tree of its own, which takes the page's diagrams.
+  const diagrams = useContext(DiagramsContext);
 
   latest.current = props;
 
@@ -166,23 +167,16 @@ export function FileOverlay(props: FileOverlayProps): VNode {
     const name = file.path.slice(file.path.lastIndexOf('/') + 1);
     const html: Markup | undefined = kind === 'markdown' ? worktreeMarkdown(file.path, entry.data.contents ?? '', (path) => rawUrl(pageKey, file, path)) : undefined;
     const raw = renderer.raw === true ? `${rawUrl(pageKey, file, file.path)}&v=${encodeURIComponent(entry.version)}` : undefined;
-    const drawn = page.dataset['version'] !== entry.version;
 
     mount(
       page,
-      <MarkdownLinksContext.Provider value={props.links}>
-        <FileBody kind={kind} name={name} html={html} rawUrl={raw} />
-      </MarkdownLinksContext.Provider>,
+      <DiagramsContext.Provider value={diagrams}>
+        <MarkdownLinksContext.Provider value={props.links}>
+          <FileBody kind={kind} name={name} html={html} rawUrl={raw} />
+        </MarkdownLinksContext.Provider>
+      </DiagramsContext.Provider>,
     );
     page.dataset['version'] = entry.version;
-
-    if (kind === 'markdown' && drawn) {
-      const doc = page.querySelector<HTMLElement>(':scope > .artifact-doc');
-
-      if (doc !== null) {
-        props.drawDiagrams?.(doc);
-      }
-    }
   });
 
   return <div class="file-overlay" ref={overlay}></div>;

@@ -13,6 +13,7 @@ import { fileKind } from '../files/fileTabs.js';
 import { LocalFiles } from '../files/localFiles.js';
 import { linkTarget } from '../files/localLinks.js';
 import { FileViews } from '../files/fileView.js';
+import type { Diagrams } from '../markdown/diagrams.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { DiffModule } from '../diff/types.js';
 import type { PageMoments } from '../shell/moments.js';
@@ -81,8 +82,8 @@ export interface DocumentsPanes {
   moments: Pick<PageMoments, 'shown' | 'panesDrawn' | 'event' | 'chosen' | 'refresh'>;
   /** Empties a pane Preact drew into, before a viewer draws into it itself. */
   takePane(pane: HTMLElement): void;
-  /** Draws the Mermaid diagrams under an element. */
-  drawDiagrams(element: HTMLElement): void;
+  /** The page's Mermaid diagrams, which a Markdown file's preview draws; null without Mermaid. */
+  diagrams: Diagrams | null;
   /** What a link in a Markdown document opens. */
   links: MarkdownLinks;
 }
@@ -94,7 +95,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
   const artifacts = artifactsSlice(store, ports.post, () => ports.newOp(), ports.storage, ports.signal, session, tabs);
   const views = new FileViews(
     store,
-    { loadDiff: () => ports.loadDiff(), now: () => ports.now(), takePane: (pane) => panes.takePane(pane), drawDiagrams: (element) => panes.drawDiagrams(element), links: panes.links },
+    { loadDiff: () => ports.loadDiff(), now: () => ports.now(), takePane: (pane) => panes.takePane(pane), diagrams: panes.diagrams, links: panes.links },
     composer,
     session,
   );

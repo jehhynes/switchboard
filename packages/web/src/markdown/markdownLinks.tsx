@@ -1,7 +1,9 @@
 // Presses and keys on Markdown output (markdown.ts). The renderer makes HTML, so its links and copy buttons name what they do in `data-action`,
 // and one delegated handler on the element that holds the output (`MarkdownBody`) runs them, with what the page that draws it opens.
 import type { ComponentChildren } from 'preact';
+import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
+import { DiagramsContext } from './diagrams.js';
 import { webLink } from './markdown.js';
 
 /** What a link in Markdown output opens, as the page that draws it does. */
@@ -84,14 +86,22 @@ export function markdownKey(event: KeyboardEvent): void {
 
 /**
  * The element that holds Markdown output, a `div` or a `span` with its classes, whose presses and keys run the output's links (`markdownClick`)
- * before `onClick`. A question card's web links open in a browser tab (`webLinks` false).
+ * before `onClick`, and which draws the output's Mermaid diagrams after each of its draws (diagrams.ts). A question card's web links open in a
+ * browser tab (`webLinks` false).
  */
 export function MarkdownBody({ tag = 'div', class: name, webLinks = true, onClick, children }: { tag?: 'div' | 'span'; class: string; webLinks?: boolean; onClick?: (event: MouseEvent) => void; children: ComponentChildren }) {
   const links = MarkdownLinksContext.use();
+  const diagrams = useContext(DiagramsContext);
+  const holder = useRef<HTMLDivElement & HTMLSpanElement>(null);
   const Tag = tag;
+
+  useLayoutEffect(() => {
+    if (diagrams !== null && holder.current !== null) diagrams.draw(holder.current);
+  });
 
   return (
     <Tag
+      ref={holder}
       class={name}
       onClick={(event) => {
         if (!markdownClick(links, event, event.currentTarget, webLinks)) {

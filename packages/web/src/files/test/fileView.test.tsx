@@ -27,7 +27,7 @@ function fakeModule() {
 /** A viewer in a store of its own, for a session whose working folder is `D:/w`; `changes` counts its choices' changes, after each of which the page draws. */
 function viewer() {
   const { module, mounted } = fakeModule();
-  const ports: FileViewPorts = { loadDiff: async () => module, takePane: () => {}, drawDiagrams: vi.fn(), now: () => 10 * 60_000, links: markdownHandlers() };
+  const ports: FileViewPorts = { loadDiff: async () => module, takePane: () => {}, diagrams: null, now: () => 10 * 60_000, links: markdownHandlers() };
   const composer = { quote: vi.fn() };
   const views = new FileViews(new Store(), ports, composer, { scope: () => ({ ...scope, cwd: 'D:/w' }) });
   const changes = vi.fn();
@@ -80,7 +80,6 @@ describe('the file viewer', () => {
 
     views.draw(pane, spec());
     expect(pane.querySelector('.file-viewer .file-body[data-mode="markdown"] .artifact-doc h1')!.textContent).toBe('Plan');
-    expect(deps.drawDiagrams).toHaveBeenCalledTimes(1);
 
     pane.querySelector<HTMLElement>('[data-action="viewer-source"]')!.click();
     expect(views.code('file:D:/w/docs/plan.md', 'markdown')).toBe(true);
@@ -98,10 +97,6 @@ describe('the file viewer', () => {
     views.draw(pane, spec());
     expect(pane.querySelector('.file-body[data-mode="markdown"] h1')!.textContent).toBe('Plan');
     expect(pane.querySelector('[data-action="viewer-wrap"]')).toBeNull();
-    // The preview drawn again has its diagrams drawn again; a draw that changes nothing draws none.
-    expect(deps.drawDiagrams).toHaveBeenCalledTimes(2);
-    views.draw(pane, spec());
-    expect(deps.drawDiagrams).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the scroller for a new version of a preview', () => {
