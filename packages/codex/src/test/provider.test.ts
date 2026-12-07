@@ -108,10 +108,8 @@ describe('a restart (PRD R43, R107)', () => {
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners({ thread }), titles: { title: () => null } });
     const app = stored('s1', { providerRecord: threadRecord(null) });
 
-    const current = () => true;
-
-    expect(await provider.reconcile([app, stored('s3', { state: 'ended', providerRecord: threadRecord(null) })], current)).toEqual([{ sessionId: 's1', failed: 'thread' }]);
-    expect(thread.reconcile).toHaveBeenCalledWith([app], current);
+    expect(await provider.reconcile([app, stored('s3', { state: 'ended', providerRecord: threadRecord(null) })])).toEqual([{ sessionId: 's1', failed: 'thread' }]);
+    expect(thread.reconcile).toHaveBeenCalledWith([app]);
     expect(await provider.reconcile([stored('s3', { state: 'idle', providerRecord: threadRecord(null) })])).toEqual([]);
     expect(thread.reconcile).toHaveBeenCalledTimes(1);
     expect(await provider.reconcile([stored('s4', { providerRecord: null, nativeSessionId: 'exec-thread' })])).toEqual([{ sessionId: 's4', failed: 'The server stopped while the session was starting.' }]);
@@ -128,10 +126,8 @@ describe("reading Codex sessions (PRD R93)", () => {
     const app = stored({ providerRecord: threadRecord(null) });
     const old = stored({ id: 'old', providerRecord: null });
 
-    const current = () => true;
-
-    expect(await provider.observe([app, old], current)).toEqual({ sessions: [{ sessionId: 's1', state: 'idle', detail: null }], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] });
-    expect(thread.observe).toHaveBeenCalledWith([app], current);
+    expect(await provider.observe([app, old])).toEqual({ sessions: [{ sessionId: 's1', state: 'idle', detail: null }], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] });
+    expect(thread.observe).toHaveBeenCalledWith([app]);
   });
 
   it('names the thread runner in the warning of a failed read, leaving its threads unobserved', async () => {

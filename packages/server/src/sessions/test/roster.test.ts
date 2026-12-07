@@ -8,20 +8,23 @@ function session(id: string, patch: Partial<Session> = {}): Session {
   return { id, workItemId: 1, kind: 'task', provider: 'acme', state: 'running', question: null, launchId: null, releasing: false, released: false, ...patch } as Session;
 }
 
-/** The roster over stored sessions of one provider, `acme`, whose read `observe` answers, built from its declared ports alone. */
-function roster(stored: Map<string, Session>, observe: (sessions: Session[], current?: (session: Session) => boolean) => Promise<Observations>, leftOut: (sessionId: string) => boolean = () => false) {
+/**
+ * The roster over stored sessions of one provider, `acme`, whose read `observe` answers, built from its declared ports alone; `leftOut` says which
+ * sessions the lanes hold reads off, as one whose late start a Stop ran for.
+ */
+function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => Promise<Observations>, leftOut: (sessionId: string) => boolean = () => false) {
   const providers = registry<Pick<ProviderKind, 'observe' | 'stopTarget'>>();
   const sent: FlowEvent[] = [];
   let reads = 0;
 
-  providers.add('acme', { observe: (sessions, current) => (reads++, observe(sessions, current)), stopTarget: () => null });
+  providers.add('acme', { observe: (sessions) => (reads++, observe(sessions)), stopTarget: () => null });
 
   const read = new Roster({
     sessions: { session: (id) => stored.get(id) ?? null, startedSessions: () => [...stored.values()], activeSessions: () => [...stored.values()] },
     work: { workItem: () => null, ticket: () => null },
     providers,
-    starts: { retry: () => null, reconcile: async () => [], leftOut },
-    lanes: { resumeInFlight: () => false, pending: () => false },
+    starts: { retry: () => null, reconcile: async () => [] },
+    lanes: { readCheck: (id) => () => !leftOut(id), pending: () => false },
     held: { read: async () => {}, idleRead: () => {} },
     sources: { findWorktrees: async () => {} },
     activity: new Activity(),
@@ -106,24 +109,22 @@ describe('the session roster (PRD R43, R70)', () => {
     expect(r.sent).toEqual([{ type: 'roster', sessions: [{ sessionId: 's4', state: 'idle', detail: null }, { sessionId: 's5', state: 'idle', detail: null }], checked: ['s4', 's5'] }]);
   });
 
-  it('gives a provider that reads its sessions one by one a check that a session a Stop ended or ran for since the read began fails', async () => {
+  it('leaves out of its result a session a Stop ended or ran for while its provider read it', async () => {
     const stored = new Map([['s1', session('s1')], ['s2', session('s2')], ['s3', session('s3', { state: 'starting' })]]);
     const left = new Set<string>();
-    const checks: boolean[] = [];
     const r = roster(
       stored,
-      async (sessions, current) => {
-        // While the provider reads s1, a Stop ends s2 and another runs for s3's late start.
+      async (sessions) => {
+        // While the provider reads, a Stop ends s2 and another runs for s3's late start.
         stored.set('s2', session('s2', { state: 'ended' }));
         left.add('s3');
-        checks.push(...sessions.map((one) => current!(one)));
-        return observed(sessions.slice(0, 1));
+        return observed(sessions);
       },
       (id) => left.has(id),
     );
 
     await r.read.read();
-    expect(checks).toEqual([true, false, false]);
+    expect(r.sent).toEqual([{ type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }], checked: ['s1'] }]);
   });
 
   it('leaves out a session a question was reported for while its provider read it, and reads again', async () => {

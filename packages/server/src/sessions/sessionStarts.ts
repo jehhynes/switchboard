@@ -2,15 +2,14 @@ import { existsSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartAction, StartResult, StopFailure, StopTarget } from '@switchboard/core';
-import type { SessionOperation } from '@switchboard/conversation';
-import type { SessionLanes } from './lanes.js';
+import type { LaneOperation, SessionLanes } from './lanes.js';
 
 /** What starting sessions and settling the starts a stopped server left reach. */
 export interface SessionStartsDeps {
   providers: Pick<Registry<ProviderKind>, 'get' | 'all'>;
   sessions: Pick<SessionQueries, 'session' | 'activeSessions'>;
-  /** Each session's lane, which a start runs in. */
-  lanes: Pick<SessionLanes, 'run'>;
+  /** Each session's lane, which a start runs in and which says whether a read of a session still applies. */
+  lanes: Pick<SessionLanes, 'run' | 'readCheck'>;
   send(event: FlowEvent): void;
   /** Whether the server stopped, so a result that arrives after it changes nothing. */
   stopped(): boolean;
@@ -37,17 +36,6 @@ export function folderRefusal(path: string, stat: (path: string) => Stats | unde
 export class SessionStarts {
   /** Sessions whose start no provider has settled yet, with the reason last logged for each. */
   readonly #unsettled = new Map<string, string | null>();
-  /** The launch each start this server is waiting on runs under, by session. */
-  readonly #starting = new Map<string, string | null>();
-  /**
-   * The sessions whose awaited start a stop or release ran for, until both the start has answered and those stops have ended: what the start
-   * spawns is ended when it answers, and no read observes or holds the session meanwhile.
-   */
-  readonly #stopped = new Set<string>();
-  /** The stops still running for each session of `#stopped`. */
-  readonly #running = new Map<string, number>();
-  /** How many stops ran for each session's awaited start, so a read asked before one of them applies nothing for it. */
-  readonly #stops = new Map<string, number>();
 
   constructor(private readonly deps: SessionStartsDeps) {}
 
@@ -61,63 +49,11 @@ export class SessionStarts {
     return this.#unsettled.has(sessionId);
   }
 
-  /**
-   * A stop or release runs for a session while it starts; the stop calls what this returns once it has ended. While this server still waits on
-   * the start under that launch, what the start spawns is ended when it answers, and no read observes or holds the session until the start has
-   * answered and the stop ended; a start already answered, as one left unconfirmed, is left to the reads.
-   */
-  stopping(sessionId: string, launchId: string | null): () => void {
-    if (!this.#starting.has(sessionId) || this.#starting.get(sessionId) !== launchId) {
-      return () => {};
-    }
-
-    this.#stopped.add(sessionId);
-    this.#stops.set(sessionId, (this.#stops.get(sessionId) ?? 0) + 1);
-    this.#running.set(sessionId, (this.#running.get(sessionId) ?? 0) + 1);
-
-    return () => {
-      const running = this.#running.get(sessionId);
-
-      // Gone with a deleted session (`retry`).
-      if (running !== undefined) {
-        this.#running.set(sessionId, running - 1);
-        this.#release(sessionId);
-      }
-    };
-  }
-
-  /** Whether reads leave the session out, because a stop ran for its awaited start (`stopping`). */
-  leftOut(sessionId: string): boolean {
-    return this.#stopped.has(sessionId);
-  }
-
-  /** Ends `#stopped`'s hold on the session once its start has answered and its stops have ended. */
-  #release(sessionId: string): void {
-    if (!this.#starting.has(sessionId) && (this.#running.get(sessionId) ?? 0) === 0) {
-      this.#stopped.delete(sessionId);
-      this.#running.delete(sessionId);
-    }
-  }
-
   /** Asks the providers again about the starts not settled yet; null when none is. */
   retry(): Promise<Reconciled[]> | null {
     for (const id of this.#unsettled.keys()) {
       if (this.deps.sessions.session(id)?.state !== 'starting') {
         this.#unsettled.delete(id);
-      }
-    }
-
-    // A deleted session's late start is ended by its missing row, so it needs no hold.
-    for (const id of this.#stops.keys()) {
-      const session = this.deps.sessions.session(id);
-
-      if (session === null) {
-        this.#stopped.delete(id);
-        this.#running.delete(id);
-      }
-
-      if (!this.#stopped.has(id) && session?.state !== 'starting') {
-        this.#stops.delete(id);
       }
     }
 
@@ -130,35 +66,23 @@ export class SessionStarts {
    */
   async reconcile(sessions: Session[]): Promise<Reconciled[]> {
     const results: Reconciled[] = [];
-    // A session whose awaited start a stop ran for is not asked about, since a provider may hold it again as it answers.
-    const unstopped = sessions.filter((session) => !this.#stopped.has(session.id));
-    const stops = new Map(unstopped.map((session) => [session.id, this.#stops.get(session.id) ?? 0]));
-    // A provider that joins its sessions one by one asks again as it reaches each, since a stop can run for one while it answers for another.
-    const current = (session: Session) => {
-      const now = this.deps.sessions.session(session.id);
-
-      return (
-        !this.#stopped.has(session.id) &&
-        (this.#stops.get(session.id) ?? 0) === (stops.get(session.id) ?? 0) &&
-        now !== null &&
-        (now.launchId ?? null) === (session.launchId ?? null) &&
-        !(now.state === 'ended' && session.state !== 'ended')
-      );
-    };
+    // A session whose late start a stop ran for is not asked about, since a provider may hold it again as it answers (SessionLanes.readCheck).
+    const checks = new Map(sessions.map((session) => [session.id, this.deps.lanes.readCheck(session.id)]));
+    const askable = sessions.filter((session) => checks.get(session.id)!());
     // Every provider is asked before any answer is awaited, so each holds its ended sessions again within this call (ProviderKind.reconcile), and
     // each provider's answers apply as they come, not held back by a slower provider's.
     const asked = this.deps.providers.all().flatMap(([provider, kind]) => {
-      const own = unstopped.filter((session) => session.provider === provider);
+      const own = askable.filter((session) => session.provider === provider);
 
-      return own.length === 0 ? [] : [kind.reconcile(own, current).then((answer) => this.#settle(answer, results, stops))];
+      return own.length === 0 ? [] : [kind.reconcile(own).then((answer) => this.#settle(answer, results, checks))];
     });
 
     await Promise.all(asked);
     return results;
   }
 
-  /** Applies a provider's answers, leaving out a session a stop ran for since it was asked about (`stops`). */
-  #settle(answer: Reconciled[], results: Reconciled[], stops: ReadonlyMap<string, number>): void {
+  /** Applies a provider's answers, leaving out a session whose read no longer applies (`checks`), as one a stop ran for since it was asked about. */
+  #settle(answer: Reconciled[], results: Reconciled[], checks: ReadonlyMap<string, () => boolean>): void {
     for (const result of answer) {
       if (this.deps.stopped()) return;
 
@@ -169,8 +93,8 @@ export class SessionStarts {
         continue;
       }
 
-      // A stop ran for its awaited start since the read asked, so the read does not hold it as started; the stop and the start's answer end it.
-      if ((this.#stops.get(session.id) ?? 0) !== (stops.get(session.id) ?? 0)) {
+      // A stop ran for its late start since the read asked, so the read does not hold it as started; the stop and the start's answer end it.
+      if (checks.get(session.id)?.() === false) {
         continue;
       }
 
@@ -217,7 +141,7 @@ export class SessionStarts {
     return this.deps.lanes.run(action.sessionId, 'start', (operation) => this.#start(action, provider, operation), (deadlineMs) => this.#late(action, deadlineMs));
   }
 
-  async #start(action: StartAction, provider: ProviderKind, operation: SessionOperation): Promise<void> {
+  async #start(action: StartAction, provider: ProviderKind, operation: LaneOperation): Promise<void> {
     const session = this.deps.sessions.session(action.sessionId);
 
     if (session === null) {
@@ -243,8 +167,6 @@ export class SessionStarts {
     // A start that may have run resolves `pending` (ProviderKind.start), so a throw fails the start.
     let result: StartResult;
 
-    this.#starting.set(action.sessionId, action.launchId ?? null);
-
     try {
       result = await provider.start(action);
     } catch (error) {
@@ -252,49 +174,44 @@ export class SessionStarts {
     }
 
     const now = this.deps.sessions.session(action.sessionId);
-    // A stop or release ran for this launch while it started, as one that found no process yet, failed or has not answered.
-    const stopped = this.#stopped.has(action.sessionId);
+    // A stop or release ran while it started past its deadline, as one that found no process yet, failed or has not answered. Reads leave the
+    // session out until this start's work, the end of what it spawned included, and that stop have ended (SessionLanes.readCheck).
+    const stopped = operation.stopped();
 
-    // The hold on reads lasts until what the start spawned is ended, so no read holds it again while the end runs.
-    try {
-      // A later operation past the deadline, or a roster read's settling of the start, decided the session meanwhile, so what the start reports
-      // changes nothing; what it started is ended when a stop ran for its launch or the session ended, and otherwise left to the roster reads.
-      if (!operation.current() || (now !== null && now.state !== 'starting')) {
-        if ('error' in result || (!stopped && now !== null && now.state !== 'ended')) {
-          this.deps.log(`session ${action.sessionId} finished starting after it was decided; its start was ignored`, 'warn');
-          return;
-        }
-
-        return await this.#end(provider, target, action, result, now?.state === 'ended' || now === null ? 'finished starting after it ended' : 'finished starting after a stop reached it');
-      }
-
-      if ('error' in result) {
-        return this.#failed(action.sessionId, result.error);
-      }
-
-      if (result.pending !== undefined && now !== null) {
-        this.#unsettled.set(action.sessionId, null);
-        this.deps.send({ type: 'session-start-unconfirmed', sessionId: action.sessionId, message: result.pending });
+    // A later operation past the deadline, or a roster read's settling of the start, decided the session meanwhile, so what the start reports
+    // changes nothing; what it started is ended when a stop ran for it or the session ended, and otherwise left to the roster reads.
+    if (!operation.current() || (now !== null && now.state !== 'starting')) {
+      if ('error' in result || (!stopped && now !== null && now.state !== 'ended')) {
+        this.deps.log(`session ${action.sessionId} finished starting after it was decided; its start was ignored`, 'warn');
         return;
       }
 
-      // Delete during a start removes the row while the session starts, so it is ended here (PRD R120, R95).
-      if (now === null) {
-        return await this.#end(provider, target, action, result, 'started after its work item was deleted');
-      }
-
-      this.deps.send({
-        type: 'session-started',
-        sessionId: action.sessionId,
-        nativeSessionId: result.nativeSessionId,
-        shortId: result.shortId,
-        ...(result.startPrompt === undefined ? {} : { startPrompt: result.startPrompt }),
-        ...(result.launchId === undefined ? {} : { launchId: result.launchId }),
-      });
-    } finally {
-      this.#starting.delete(action.sessionId);
-      this.#release(action.sessionId);
+      return await this.#end(provider, target, action, result, now?.state === 'ended' || now === null ? 'finished starting after it ended' : 'finished starting after a stop reached it');
     }
+
+    if ('error' in result) {
+      return this.#failed(action.sessionId, result.error);
+    }
+
+    if (result.pending !== undefined && now !== null) {
+      this.#unsettled.set(action.sessionId, null);
+      this.deps.send({ type: 'session-start-unconfirmed', sessionId: action.sessionId, message: result.pending });
+      return;
+    }
+
+    // Delete during a start removes the row while the session starts, so it is ended here (PRD R120, R95).
+    if (now === null) {
+      return await this.#end(provider, target, action, result, 'started after its work item was deleted');
+    }
+
+    this.deps.send({
+      type: 'session-started',
+      sessionId: action.sessionId,
+      nativeSessionId: result.nativeSessionId,
+      shortId: result.shortId,
+      ...(result.startPrompt === undefined ? {} : { startPrompt: result.startPrompt }),
+      ...(result.launchId === undefined ? {} : { launchId: result.launchId }),
+    });
   }
 
   /** Fails a start and logs why, as an error, since its work item fails and needs the operator. */

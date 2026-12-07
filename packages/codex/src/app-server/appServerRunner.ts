@@ -66,6 +66,10 @@ const ROLLOUT_RETRY_MS = 100;
 
 export class AppServerRunner implements SessionRunner {
   readonly #joined = new Map<string, number>();
+  /** Counts each thread's stops and releases as each begins and ends, so a read can tell one ran since it began. */
+  readonly #stops = new Map<string, number>();
+  /** The stops and releases of each thread still running. */
+  readonly #stopping = new Map<string, number>();
   readonly #states = new Map<string, { state: LiveState; detail: string | null }>();
   readonly #stateGeneration = new Map<string, number>();
   readonly #following = new Map<string, Promise<Json>>();
@@ -392,7 +396,8 @@ export class AppServerRunner implements SessionRunner {
     await this.deps.appServer.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments] }, check);
   }
 
-  async observe(sessions: Session[], current?: (session: Session) => boolean): Promise<Awaited<ReturnType<SessionRunner['observe']>>> {
+  async observe(sessions: Session[]): Promise<Awaited<ReturnType<SessionRunner['observe']>>> {
+    const stops = this.#stopsNow(sessions);
     try {
       const observed = [];
       const unobserved: string[] = [];
@@ -400,8 +405,8 @@ export class AppServerRunner implements SessionRunner {
         if (session.nativeSessionId === null) continue;
         // A pending release decides whether the session ends; it can still be cancelled by a new turn.
         if (session.releasing) { unobserved.push(session.id); continue; }
-        // Asked as the read reaches the session, since joining the thread would hold a turn a stop ended while the read went through earlier ones.
-        if (current?.(session) === false) { unobserved.push(session.id); continue; }
+        // Checked as the read reaches the session, since joining the thread would hold a turn a stop ended while the read went through earlier ones.
+        if (this.#stopBegan(session, stops)) { unobserved.push(session.id); continue; }
         if (session.state === 'ended' && this.deps.canRevive?.(session) !== true) continue;
         try {
         const thread = session.state === 'ended' || session.released
@@ -455,6 +460,22 @@ export class AppServerRunner implements SessionRunner {
   async stop(target: SessionTarget, reason: StopReason): Promise<StopFailure | null> {
     const threadId = target.shortId ?? this.deps.session(target.sessionId)?.nativeSessionId;
     if (threadId == null) return null;
+    this.#stopRuns(threadId, 1);
+    try {
+      return await this.#stopThread(threadId, target, reason);
+    } finally {
+      this.#stopRuns(threadId, -1);
+    }
+  }
+
+  /** Counts a stop or release of the thread beginning (1) or ending (-1). */
+  #stopRuns(threadId: string, change: 1 | -1): void {
+    this.#stops.set(threadId, (this.#stops.get(threadId) ?? 0) + 1);
+    this.#stopping.set(threadId, (this.#stopping.get(threadId) ?? 0) + change);
+    if (this.#stopping.get(threadId) === 0) this.#stopping.delete(threadId);
+  }
+
+  async #stopThread(threadId: string, target: SessionTarget, reason: StopReason): Promise<StopFailure | null> {
     const check = (): string | null => {
       const now = target.launchId == null ? null : this.deps.session(target.sessionId);
       return now == null || now.launchId === target.launchId ? null : 'the session runs under another launch now, so its thread was left as it is';
@@ -477,6 +498,18 @@ export class AppServerRunner implements SessionRunner {
     } catch (error) { return { error: `Codex ${reason} failed: ${String(error)}` }; }
   }
 
+  /** Each session's thread's count of stops and releases begun and ended, which a read that joins its sessions one by one checks as it reaches each. */
+  #stopsNow(sessions: Session[]): Map<string, number> {
+    return new Map(sessions.map((session) => [session.id, this.#stops.get(session.nativeSessionId ?? '') ?? 0]));
+  }
+
+  /** Whether a stop or release of the session's thread runs now, or began or ended since `stops` was counted. */
+  #stopBegan(session: Session, stops: ReadonlyMap<string, number>): boolean {
+    const thread = session.nativeSessionId ?? '';
+
+    return this.#stopping.has(thread) || (this.#stops.get(thread) ?? 0) !== stops.get(session.id);
+  }
+
   /**
    * Reads the thread for a stop, reading again while the rollout of a thread whose first turn has just started is empty, until `ROLLOUT_WAIT_MS`
    * after the first read; a read itself can still take up to the connection's timeout.
@@ -496,11 +529,12 @@ export class AppServerRunner implements SessionRunner {
     }
   }
 
-  async reconcile(sessions: Session[], current?: (session: Session) => boolean): Promise<Reconciled[]> {
+  async reconcile(sessions: Session[]): Promise<Reconciled[]> {
+    const stops = this.#stopsNow(sessions);
     const results: Reconciled[] = [];
     for (const session of sessions) {
-      // Asked as it reaches the session, as `observe` does; a session that is not current gets no answer and stays as it is.
-      if (current?.(session) === false) continue;
+      // Checked as it reaches the session, as `observe` does; one a stop began for meanwhile gets no answer and stays as it is.
+      if (this.#stopBegan(session, stops)) continue;
       if (session.nativeSessionId === null) { results.push({ sessionId: session.id, failed: 'The server stopped before Codex returned its thread ID.' }); continue; }
       try {
         await this.follow(session);

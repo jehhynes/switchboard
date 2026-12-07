@@ -242,7 +242,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     // After the deadline: a Stop ended s1; a Stop ran for s3's launch and has not ended it, as one that found no process yet, failed or has not
     // answered.
     await lanes.run('s1', 'stop', async () => void sessions.set('s1', session('s1', { state: 'ended' })), () => {});
-    await lanes.run('s3', 'stop', async () => subject.stopping('s3', null)(), () => {});
+    await lanes.run('s3', 'stop', async () => {}, () => {});
     finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1', launchId: 'launch-a' });
     finishers[1]!({ shortId: 'short-3', nativeSessionId: 'native-3' });
 
@@ -270,7 +270,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     // A roster read asks about the unsettled start; then a Stop runs for its launch and finds no process yet.
     const read = subject.retry()!;
 
-    await lanes.run('s1', 'stop', async () => subject.stopping('s1', null)(), () => {});
+    await lanes.run('s1', 'stop', async () => {}, () => {});
     // The start answers and its process is ended; the read, which saw the process before, answers after.
     finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
     await vi.waitFor(() => expect(acme.stops).toHaveLength(1));
@@ -290,7 +290,6 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     await subject.start(action());
     // The Stop finished and ended the session while the start is still awaited; a read then finds its turn running and asks to hold it again.
     await lanes.run('s1', 'stop', async () => {
-      subject.stopping('s1', null)();
       sessions.set('s1', session('s1', { state: 'ended' }));
     }, () => {});
     await subject.reconcile([sessions.get('s1')!]);
@@ -318,41 +317,16 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
 
     await subject.start(action());
     await lanes.run('s1', 'stop', async () => {
-      subject.stopping('s1', null)();
       sessions.set('s1', session('s1', { state: 'ended' }));
     }, () => {});
     finishers[0]!({ shortId: 'short-1', nativeSessionId: 'native-1' });
 
     // The start answered and its cleanup stop is still ending what it spawned.
     await vi.waitFor(() => expect(ended).toHaveLength(1));
-    expect(subject.leftOut('s1')).toBe(true);
+    expect(lanes.readCheck('s1')()).toBe(false);
 
     endCleanup();
-    await vi.waitFor(() => expect(subject.leftOut('s1')).toBe(false));
-  });
-
-  it('gives a provider that settles its starts one by one a check that a session a stop ran for since the read asked fails', async () => {
-    const checks: boolean[] = [];
-    let subject!: SessionStarts;
-    const acme = provider({
-      start: vi.fn(() => new Promise<StartResult>(() => {})),
-      reconcile: vi.fn(async (asked: Session[], current?: (session: Session) => boolean) => {
-        checks.push(current!(asked[0]!));
-        // A Stop runs for s2's awaited start while the provider settles s1.
-        subject.stopping('s2', null);
-        checks.push(current!(asked[1]!));
-        return [];
-      }),
-    });
-    const lanes = new SessionLanes({ deadlines: { start: 5 } });
-    const built = starts([session('s1'), session('s2')], { acme: acme.kind }, lanes);
-
-    subject = built.subject;
-    await subject.start(action());
-    await subject.start(action({ sessionId: 's2' }));
-    await subject.retry();
-
-    expect(checks).toEqual([true, false]);
+    await vi.waitFor(() => expect(lanes.readCheck('s1')()).toBe(true));
   });
 
   it('leaves a start that answered unconfirmed to the reads after a Stop that failed, so a read that finds no process fails it (PRD R43)', async () => {
@@ -365,7 +339,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
 
     await subject.start(action());
     // A Stop runs for the still-starting session and fails, leaving it starting.
-    await lanes.run('s1', 'stop', async () => subject.stopping('s1', null)(), () => {});
+    await lanes.run('s1', 'stop', async () => {}, () => {});
     await subject.retry();
 
     expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's1', message: 'The terminal holder does not hold the session.' }]);
@@ -403,7 +377,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     expect(subject.unsettled('s1')).toBe(true);
 
     await subject.retry();
-    expect(acme.kind.reconcile).toHaveBeenCalledWith([session('s1')], expect.any(Function));
+    expect(acme.kind.reconcile).toHaveBeenCalledWith([session('s1')]);
     expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', shortId: 'short-1', nativeSessionId: 'native-1' }]);
     expect(subject.unsettled('s1')).toBe(false);
     expect(subject.retry()).toBeNull();
@@ -422,8 +396,8 @@ describe('SessionStarts at the server start (PRD R43, R93, R107)', () => {
     expect(sent).toEqual([{ type: 'session-start-failed', sessionId: 's3', message: 'The server stopped while the session was starting.' }]);
     expect(logs).toEqual(['session s3 did not start: The server stopped while the session was starting.']);
     expect(errorLines).toEqual(logs);
-    expect(acme.kind.reconcile).toHaveBeenCalledWith([stored[1]], expect.any(Function));
-    expect(other.kind.reconcile).toHaveBeenCalledWith([stored[2]], expect.any(Function));
+    expect(acme.kind.reconcile).toHaveBeenCalledWith([stored[1]]);
+    expect(other.kind.reconcile).toHaveBeenCalledWith([stored[2]]);
   });
 
   it('leaves an active session of a provider not registered as it is, and sends nothing when no start was left', async () => {

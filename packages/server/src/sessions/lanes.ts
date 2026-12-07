@@ -10,6 +10,12 @@ export const ENDING = 'a session is being ended';
  */
 export type OperationKind = 'start' | 'resume' | 'send' | 'answer' | 'terminal' | 'stop' | 'release';
 
+/** An operation running in its session's lane, as the lane gives it to its work. */
+export interface LaneOperation extends SessionOperation {
+  /** Whether a stop or release began while it ran past its deadline, as a stop of a start whose spawn is still in flight. */
+  stopped(): boolean;
+}
+
 /** An operation whose writes its caller makes itself, which holds the session's lane until it is released. */
 export interface LaneHold {
   /** Whether its writes still apply: no stop took the lane from it, and no later operation started past its deadline. */
@@ -36,6 +42,12 @@ interface Entry {
   cancel?: () => void;
 }
 
+/** A start past its deadline whose work still runs, as a spawn still in flight. */
+interface LateStart {
+  /** A stop or release began while it ran late. */
+  stopped: boolean;
+}
+
 interface Lane {
   running: Entry | null;
   waiting: Entry[];
@@ -45,6 +57,13 @@ interface Lane {
   late: number;
   /** Resumes a stop took the lane from that still run, whose process the stop has yet to see. */
   stoppedResumes: number;
+  /** Starts past their deadline still running. */
+  lateStarts: Set<LateStart>;
+  /**
+   * The late starts a stop or release began behind, and those stops, still running: reads leave the session out meanwhile, since the start ends
+   * what it spawned when it answers and a read could hold it again.
+   */
+  held: number;
   /** What `resuming` last told `changed`. */
   resuming: boolean;
   /** Called at each change of the lane, which `settled` waits for. */
@@ -60,9 +79,19 @@ interface Lane {
 export class SessionLanes {
   readonly #lanes = new Map<string, Lane>();
   readonly #deadlines: Readonly<Record<OperationKind, number>>;
+  /** Counts the stops and releases that began behind a late start, of every session. */
+  #lateStops = 0;
+  /**
+   * When each session's last stop or release behind a late start began, by `#lateStops`, so a read asked before it applies nothing (`readCheck`).
+   * Kept after the lane goes, for the few sessions it names.
+   */
+  readonly #lastLateStop = new Map<string, number>();
 
-  /** `changed` is told when a resume of a session enters or leaves its lane, which changes what `resuming` says. */
-  constructor(private readonly deps: { deadlines?: Partial<Record<OperationKind, number>> | undefined; changed?: () => void } = {}) {
+  /**
+   * `changed` is told when a resume of a session enters or leaves its lane, which changes what `resuming` says. `starting` says whether a session
+   * still starts, so a stop or release behind its late start is one of that start's; without it, every session does.
+   */
+  constructor(private readonly deps: { deadlines?: Partial<Record<OperationKind, number>> | undefined; changed?: () => void; starting?: (sessionId: string) => boolean } = {}) {
     this.#deadlines = { ...DEADLINES, ...deps.deadlines };
   }
 
@@ -71,7 +100,7 @@ export class SessionLanes {
    * the lane; their synchronous part runs before the lane starts the next operation. `work` keeps running, and checks `current()` before it
    * applies its result.
    */
-  run<T>(sessionId: string, kind: OperationKind, work: (operation: SessionOperation) => Promise<T>, late: (deadlineMs: number) => T | Promise<T>, stopped?: () => T): Promise<T> {
+  run<T>(sessionId: string, kind: OperationKind, work: (operation: LaneOperation) => Promise<T>, late: (deadlineMs: number) => T | Promise<T>, stopped?: () => T): Promise<T> {
     const lane = this.#lane(sessionId);
 
     return new Promise<T>((resolve, reject) => {
@@ -81,6 +110,23 @@ export class SessionLanes {
           const number = ++lane.started;
           let timedOut = false;
           let done = false;
+          let lateStart: LateStart | null = null;
+          // A stop or release that begins behind a late start of a session that still starts holds reads off the session until both have ended. One
+          // of a session a roster read settled meanwhile is the provider's own to decide, as a release it defers.
+          const holds = ENDS.includes(kind) && lane.lateStarts.size > 0 && (this.deps.starting?.(sessionId) ?? true);
+
+          if (holds) {
+            for (const start of lane.lateStarts) {
+              if (!start.stopped) {
+                start.stopped = true;
+                lane.held++;
+              }
+            }
+
+            lane.held++;
+            this.#lastLateStop.set(sessionId, ++this.#lateStops);
+          }
+
           const answer = (): boolean => {
             if (done) {
               return false;
@@ -100,6 +146,11 @@ export class SessionLanes {
 
             timedOut = true;
             lane.late++;
+
+            if (kind === 'start') {
+              lateStart = { stopped: false };
+              lane.lateStarts.add(lateStart);
+            }
 
             let answered: Promise<T>;
 
@@ -133,7 +184,7 @@ export class SessionLanes {
           let running: Promise<T>;
 
           try {
-            running = work({ current: () => !timedOut || lane.started === number });
+            running = work({ current: () => !timedOut || lane.started === number, stopped: () => lateStart?.stopped === true });
           } catch (error) {
             running = Promise.reject(error);
           }
@@ -141,6 +192,15 @@ export class SessionLanes {
           const ended = (): boolean => {
             if (yielded) {
               lane.stoppedResumes--;
+            }
+
+            if (lateStart !== null) {
+              lane.lateStarts.delete(lateStart);
+              if (lateStart.stopped) lane.held--;
+            }
+
+            if (holds) {
+              lane.held--;
             }
 
             if (timedOut) {
@@ -230,6 +290,17 @@ export class SessionLanes {
   }
 
   /**
+   * A read of the session asked now, as a roster read or the settling of a start: the check says whether what it finds may still apply. It fails
+   * while a resume of the session is in flight (`resumeInFlight`) or a stop or release holds a late start of it, and once a stop or release has
+   * begun behind a late start of it since the read was asked.
+   */
+  readCheck(sessionId: string): () => boolean {
+    const asked = this.#lateStops;
+
+    return () => (this.#lastLateStop.get(sessionId) ?? 0) <= asked && (this.#lanes.get(sessionId)?.held ?? 0) === 0 && !this.resumeInFlight(sessionId);
+  }
+
+  /**
    * Takes the session's lane for writes the caller makes itself, once the operations admitted before it end, until it releases it. A stop takes
    * the lane from it at once, and past its deadline the next operation goes ahead; `current()` then says its writes no longer apply.
    */
@@ -249,7 +320,7 @@ export class SessionLanes {
     let lane = this.#lanes.get(sessionId);
 
     if (lane === undefined) {
-      lane = { running: null, waiting: [], started: 0, late: 0, stoppedResumes: 0, resuming: false, changes: [] };
+      lane = { running: null, waiting: [], started: 0, late: 0, stoppedResumes: 0, lateStarts: new Set(), held: 0, resuming: false, changes: [] };
       this.#lanes.set(sessionId, lane);
     }
 

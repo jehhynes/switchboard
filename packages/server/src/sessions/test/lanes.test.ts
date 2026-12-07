@@ -310,4 +310,88 @@ describe('SessionLanes (target-architecture.md § 8.3)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('holds reads off a session from a stop that begins behind its late start until both have ended, and fails a read asked before that stop', async () => {
+    const { lanes: own } = lanes({ start: 5 });
+    const start = held();
+    const stop = held();
+    let stopped: boolean | null = null;
+
+    void own.run('s1', 'start', async (operation) => {
+      const result = await start.work(operation);
+      stopped = operation.stopped();
+      return result;
+    }, () => 'late');
+    await vi.waitFor(() => expect(own.readCheck('s1')()).toBe(true));
+    // Past the start's deadline, a Console resize is no stop and holds nothing.
+    await own.run('s1', 'send', async () => {}, unused);
+    expect(own.readCheck('s1')()).toBe(true);
+
+    // A read asked while the start runs late, before a stop.
+    const asked = own.readCheck('s1');
+
+    void own.run('s1', 'stop', stop.work, unused);
+    await tick();
+    expect(stop.operation.began).toBe(true);
+    expect(own.readCheck('s1')()).toBe(false);
+    expect(asked()).toBe(false);
+
+    start.finish('started');
+    await vi.waitFor(() => expect(stopped).toBe(true));
+    expect(own.readCheck('s1')()).toBe(false);
+
+    stop.finish('stopped');
+    await vi.waitFor(() => expect(own.readCheck('s1')()).toBe(true));
+    // A read asked before the stop still applies nothing.
+    expect(asked()).toBe(false);
+  });
+
+  it('holds no read off a session for a stop after its start answered, and says the start was not stopped', async () => {
+    const { lanes: own } = lanes({ start: 5 });
+    const asked = own.readCheck('s1');
+    let stopped: boolean | null = null;
+
+    await own.run('s1', 'start', async (operation) => {
+      stopped = operation.stopped();
+    }, unused);
+    await own.run('s1', 'stop', async () => {
+      expect(own.readCheck('s1')()).toBe(true);
+    }, unused);
+
+    expect(stopped).toBe(false);
+    expect(asked()).toBe(true);
+  });
+
+  it('fails a read asked before the late start began once a stop runs behind it, also after the lane went', async () => {
+    const own = new SessionLanes({ deadlines: { start: 5 } });
+    const asked = own.readCheck('s1');
+    const start = held();
+
+    void own.run('s1', 'start', start.work, () => 'late');
+    await vi.waitFor(() => expect(start.operation.began).toBe(true));
+    await own.run('s1', 'send', async () => {}, unused);
+    await own.run('s1', 'stop', async () => {}, unused);
+    start.finish('started');
+    await vi.waitFor(() => expect(own.readCheck('s1')()).toBe(true));
+
+    expect(asked()).toBe(false);
+  });
+
+  it("leaves a stop or release behind a late start to its provider once the session no longer starts, as one a roster read settled", async () => {
+    const own = new SessionLanes({ deadlines: { start: 5 }, starting: () => false });
+    let stopped: boolean | null = null;
+    let finish: () => void = () => {};
+
+    void own.run('s1', 'start', (operation) => new Promise<void>((done) => (finish = () => {
+      stopped = operation.stopped();
+      done();
+    })), () => undefined);
+    await own.run('s1', 'send', async () => {}, unused);
+    await own.run('s1', 'release', async () => {
+      expect(own.readCheck('s1')()).toBe(true);
+    }, unused);
+    finish();
+
+    await vi.waitFor(() => expect(stopped).toBe(false));
+  });
 });

@@ -172,7 +172,7 @@ export function composeServices(parts: ServiceParts): Services {
 
   const holder = new HolderLink({ switchboardFolder, nodePath, log, now, sleep: parts.sleep, ...parts.holder });
   // A resume can end before a worker build lands, so the page is given its start and end at once, for Stop to be offered while it runs.
-  const lanes = new SessionLanes({ deadlines: parts.deadlines, changed: parts.changedNow });
+  const lanes = new SessionLanes({ deadlines: parts.deadlines, changed: parts.changedNow, starting: (sessionId) => store.sessions.session(sessionId)?.state === 'starting' });
   // The root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
   const providers: Providers = registry();
 

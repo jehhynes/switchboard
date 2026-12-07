@@ -16,8 +16,8 @@ export interface RosterDeps {
   sessions: Pick<SessionQueries, 'session' | 'startedSessions' | 'activeSessions'>;
   work: Pick<WorkQueries, 'workItem' | 'ticket'>;
   providers: Pick<Registry<Pick<ProviderKind, 'observe' | 'stopTarget'>>, 'get' | 'all'>;
-  starts: Pick<SessionStarts, 'retry' | 'reconcile' | 'leftOut'>;
-  lanes: Pick<SessionLanes, 'resumeInFlight' | 'pending'>;
+  starts: Pick<SessionStarts, 'retry' | 'reconcile'>;
+  lanes: Pick<SessionLanes, 'readCheck' | 'pending'>;
   held: Pick<HeldSessions, 'read' | 'idleRead'>;
   sources: Pick<SourcesService, 'findWorktrees'>;
   activity: Pick<Activity, 'run'>;
@@ -28,6 +28,14 @@ export interface RosterDeps {
   /** Whether the server stopped, so a read in flight sends nothing more. */
   stopped(): boolean;
   log(line: string, level?: LogLevel): void;
+}
+
+/**
+ * Whether a read of `asked`, the session as the store held it when the read was asked, may still apply: its lane's check (`SessionLanes.readCheck`)
+ * passes, and since then it has not gone, ended or taken another launch, as by a Stop, Delete or a resume.
+ */
+function stillAsked(check: () => boolean, now: Session | null, asked: Session): boolean {
+  return check() && now !== null && (now.launchId ?? null) === (asked.launchId ?? null) && !(now.state === 'ended' && asked.state !== 'ended');
 }
 
 /** Reads the providers' rosters and hook markers into the flow, one read at a time (PRD R43, R94, R95). */
@@ -90,19 +98,14 @@ export class Roster {
       return Promise.resolve(null);
     }
 
+    const checks = new Map(sessions.map((session) => [session.id, this.deps.lanes.readCheck(session.id)]));
     // Decided when the provider is asked, since a stop can run while the read waits, as behind an earlier read or worktree discovery: a
-    // session whose late start a stop ran for (`SessionStarts.stopping`), or that ended, went or took another launch since it was read from the
-    // store, stays as it is, so the read never holds what the stop ended.
-    // A provider that reads its sessions one by one asks again as it reaches each.
-    const current = (session: Session) => {
-      const now = this.deps.sessions.session(session.id);
-
-      return !this.deps.starts.leftOut(session.id) && now !== null && (now.launchId ?? null) === (session.launchId ?? null) && !(now.state === 'ended' && session.state !== 'ended');
-    };
+    // session whose late start a stop ran for, or that ended, went or took another launch since it was read from the store, stays as it is, so
+    // the read never holds what the stop ended.
     const ask = async (): Promise<Observations> => {
-      const left = sessions.filter((session) => !current(session)).map((session) => session.id);
+      const left = sessions.filter((session) => !stillAsked(checks.get(session.id)!, this.deps.sessions.session(session.id), session)).map((session) => session.id);
       const asked = sessions.filter((session) => !left.includes(session.id));
-      const read = asked.length > 0 ? await kind.observe(asked, current) : { sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] };
+      const read = asked.length > 0 ? await kind.observe(asked) : { sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: [] };
 
       return left.length === 0 ? read : { ...read, unobserved: [...read.unobserved, ...left] };
     };
@@ -142,8 +145,10 @@ export class Roster {
     if (this.deps.stopped()) return;
 
     // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95); one whose
-    // late start a stop ran for is left to that stop and start.
-    const sessions = store.startedSessions().filter((session) => !lanes.resumeInFlight(session.id) && !this.deps.starts.leftOut(session.id));
+    // late start a stop ran for is left to that stop and start (SessionLanes.readCheck).
+    const started = store.startedSessions();
+    const checks = new Map(started.map((session) => [session.id, lanes.readCheck(session.id)]));
+    const sessions = started.filter((session) => checks.get(session.id)!());
 
     if (sessions.length === 0) {
       return;
@@ -164,7 +169,6 @@ export class Roster {
     // since the event applies them together.
     const marks = (session: Session | null) => session?.question?.id ?? '';
     const asked = new Map(sessions.map((session) => [session.id, marks(session)]));
-    const launches = new Map(sessions.map((session) => [session.id, session.launchId ?? null]));
     const endedBefore = new Set(sessions.filter((session) => session.state === 'ended').map((session) => session.id));
 
     // Read together, so no provider's read, such as Claude's with the limit it attaches to a turn end, waits for another's to start.
@@ -195,11 +199,9 @@ export class Roster {
       this.again = true;
     }
 
+    // A session that ended during the read, as by Stop, was read live before its end, so the read says nothing about it.
     for (const session of sessions) {
-      const now = store.session(session.id);
-
-      // A session that ended during the read, as by Stop, was read live before its end, so the read says nothing about it.
-      if (lanes.resumeInFlight(session.id) || (now?.launchId ?? null) !== launches.get(session.id) || (now?.state === 'ended' && !endedBefore.has(session.id))) {
+      if (!stillAsked(checks.get(session.id)!, store.session(session.id), session)) {
         stale.add(session.id);
       }
     }

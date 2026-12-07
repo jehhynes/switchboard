@@ -28,7 +28,6 @@ describe('observeRunners', () => {
     const first = reading({ sessions: [{ sessionId: 'a', state: 'idle', detail: null }], identities: [{ sessionId: 'a', nativeSessionId: 'n2', shortId: 'n2', state: 'running', detail: null }], idle: ['a'], idleSince: { a: 5 } });
     const second = reading({ sessions: [{ sessionId: 'b', state: 'running', detail: null }], unobserved: ['c'] });
     const unused = reading({ sessions: [] });
-    const current = () => true;
 
     const read = await observeRunners(
       [
@@ -37,7 +36,6 @@ describe('observeRunners', () => {
         { name: 'Gizmo', runner: unused, sessions: [] },
       ],
       log,
-      current,
     );
 
     expect(read).toEqual({
@@ -48,8 +46,7 @@ describe('observeRunners', () => {
       idleSince: { a: 5 },
       unobserved: ['c'],
     });
-    // Each runner gets the caller's check of whether a session is still one to read.
-    expect(second.observe).toHaveBeenCalledWith([session('b'), session('c')], current);
+    expect(second.observe).toHaveBeenCalledWith([session('b'), session('c')]);
     expect(unused.observe).not.toHaveBeenCalled();
   });
 

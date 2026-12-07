@@ -199,18 +199,21 @@ describe('Codex app-server runner', () => {
     expect(p.sent.filter((m) => m['method'] === 'turn/interrupt' || m['method'] === 'thread/unsubscribe').map((m) => m['method'])).toEqual(['turn/interrupt', 'thread/unsubscribe']);
   });
 
-  it('asks whether each starting session is still one to settle as it reaches it, and neither joins nor answers for one a stop ran for meanwhile', async () => {
-    const stopped = new Set<string>();
+  it('checks as it reaches each starting session whether a stop began for its thread, and neither joins nor answers for one a stop began for meanwhile', async () => {
+    let stopped = false;
     const p = setup((method, params) => {
-      // A stop runs for s2's start while the reconcile joins s1's thread.
-      if (params['threadId'] === 'thread-1') stopped.add('s2');
+      // A stop begins for s2's thread while the reconcile joins s1's.
+      if (params['threadId'] === 'thread-1' && !stopped) {
+        stopped = true;
+        void p.runner.stop({ sessionId: 's2', shortId: 'thread-2' }, 'operator');
+      }
       return method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'sb-start-s1' }] }] } : { thread: { status: { type: 'idle' } } };
     });
     const a = { ...p.session, nativeSessionId: 'thread-1' };
     const b = { ...a, id: 's2', nativeSessionId: 'thread-2' };
 
-    expect(await p.runner.reconcile([a, b], (session) => !stopped.has(session.id))).toEqual([{ sessionId: 's1', started: { shortId: 'thread-1', nativeSessionId: 'thread-1' } }]);
-    expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-2')).toBe(false);
+    expect(await p.runner.reconcile([a, b])).toEqual([{ sessionId: 's1', started: { shortId: 'thread-1', nativeSessionId: 'thread-1' } }]);
+    await vi.waitFor(() => expect(p.sent.filter(m => object(m['params'])['threadId'] === 'thread-2').map(m => m['method'])).toEqual(['thread/read', 'thread/unsubscribe']));
   });
 
   it('reconciles a confirmed start, refuses to resend an unconfirmed first prompt, and waits on unavailable history', async () => {
@@ -301,20 +304,50 @@ describe('Codex app-server runner', () => {
     expect(p.sent.some(m => m['method'] === 'thread/resume')).toBe(false);
   });
 
-  it('asks whether each session is still one to read as it reaches it, and neither joins nor reads one a stop ended while it read an earlier one', async () => {
-    let stopB = () => {};
-    const p = setup((_method, params) => {
-      // The stop ends s2 while the read joins s1's thread.
-      if (params['threadId'] === 'thread-1') stopB();
+  it('checks as it reaches each session whether a stop began for its thread, and neither joins nor reads one a stop began for while it read an earlier one', async () => {
+    let stopped = false;
+    const p = setup((method, params) => {
+      // A stop begins for s2's thread while the read joins s1's.
+      if (params['threadId'] === 'thread-1' && !stopped) {
+        stopped = true;
+        void p.runner.stop({ sessionId: 's2', shortId: 'thread-2' }, 'operator');
+      }
+      return method === 'thread/read' && params['threadId'] === 'thread-2' ? { thread: { status: { type: 'idle' } } } : { thread: { status: { type: 'active' } } };
+    });
+    const a = { ...p.session, nativeSessionId: 'thread-1', state: 'running' as const };
+    const b = { ...a, id: 's2', nativeSessionId: 'thread-2', state: 'starting' as const };
+
+    expect(await p.runner.observe([a, b])).toEqual({ sessions: [{ sessionId: 's1', state: 'running', detail: null }], unobserved: ['s2'] });
+    // Only the stop wrote to s2's thread.
+    await vi.waitFor(() => expect(p.sent.filter(m => object(m['params'])['threadId'] === 'thread-2').map(m => m['method'])).toEqual(['thread/read', 'thread/unsubscribe']));
+  });
+
+  it('neither joins nor reads a session whose thread a stop, begun before the read, left while the read joined an earlier one', async () => {
+    let stopping: Promise<unknown> = Promise.resolve();
+    let leave = (): void => {};
+    const left = new Promise<void>((resolve) => { leave = resolve; });
+    let stopRead = true;
+    const p = setup((method, params) => {
+      // The stop's read of s2's thread waits until the read reaches s1's, which in turn waits until the stop has left s2's thread.
+      if (method === 'thread/read' && params['threadId'] === 'thread-2' && stopRead) {
+        stopRead = false;
+        return left.then(() => ({ thread: { status: { type: 'idle' } } }));
+      }
+      if (params['threadId'] === 'thread-1') {
+        leave();
+        return stopping.then(() => ({ thread: { status: { type: 'active' } } }));
+      }
       return { thread: { status: { type: 'active' } } };
     });
     const a = { ...p.session, nativeSessionId: 'thread-1', state: 'running' as const };
     const b = { ...a, id: 's2', nativeSessionId: 'thread-2', state: 'starting' as const };
-    const ended = new Set<string>();
-    stopB = () => void ended.add('s2');
+    stopping = p.runner.stop({ sessionId: 's2', shortId: 'thread-2' }, 'operator');
+    await vi.waitFor(() => expect(p.sent.some(m => m['method'] === 'thread/read' && object(m['params'])['threadId'] === 'thread-2')).toBe(true), { interval: 1 });
 
-    expect(await p.runner.observe([a, b], (session) => !ended.has(session.id))).toEqual({ sessions: [{ sessionId: 's1', state: 'running', detail: null }], unobserved: ['s2'] });
-    expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-2')).toBe(false);
+    expect(await p.runner.observe([a, b])).toEqual({ sessions: [{ sessionId: 's1', state: 'running', detail: null }], unobserved: ['s2'] });
+    expect(await stopping).toBeNull();
+    // Only the stop wrote to s2's thread.
+    expect(p.sent.filter(m => object(m['params'])['threadId'] === 'thread-2').map(m => m['method'])).toEqual(['thread/read', 'thread/unsubscribe']);
   });
 
   it("names a new thread whose rollout Codex has not written yet unobserved, so the roster read does not fail its turn", async () => {
