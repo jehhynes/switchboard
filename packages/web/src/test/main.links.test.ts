@@ -1,7 +1,8 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { html } from './html.js';
-import { LINK_ANSWER_MS, loadMermaid, startPage } from '../main.js';
+import { loadMermaid, startPage } from '../main.js';
+import { LINK_ANSWER_MS } from '../tabs/linksFeature.js';
 import { rendered } from './rendered.js';
 import { showToast } from '../shell/toast.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, extensionHost, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';

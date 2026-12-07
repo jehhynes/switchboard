@@ -16,7 +16,8 @@ import type { ComponentChild } from 'preact';
 import { HeaderActionsContext, renderHeader, renderPoolHead } from './conversation/header.js';
 import type { HeaderActions } from './conversation/header.js';
 import { renderMaximize, renderPoolTabs, renderSideSwitch, renderTabs } from './tabs/strip.js';
-import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth } from './shell/layout.js';
+import { CHAT_MIN, isPhone } from './shell/layout.js';
+import { CHAT_MAX, sashes, SIDE_MAX, SIDE_MIN } from './shell/sashes.js';
 import { timelineView } from './conversation/timelineView.js';
 import { cardsSending, interactions } from './conversation/interactions.js';
 import { fitFade } from './conversation/replyFade.js';
@@ -89,18 +90,8 @@ import { seenMarks } from './conversation/seenMarks.js';
 
 /** The events of the page's stream the page reads; the connection hears `tick` itself. */
 export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => name !== TICK.name);
-/** The widths the sashes allow for the work items and the conversation, in pixels, their arrow-key step, and where the page keeps them. */
-export const SIDE_MIN = 200;
-export const SIDE_MAX = 600;
-/** The conversation's sash sets it from `CHAT_MIN` (layout.ts) up; a narrower width lets the list and the column fit a narrower page. */
-export { CHAT_MIN };
-export const CHAT_MAX = 1600;
-const SASH_STEP = 16;
-const SIDE_WIDTH = 'switchboard.sideWidth';
-const CHAT_WIDTH = 'switchboard.chatWidth';
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
-export { LINK_ANSWER_MS } from './tabs/linksFeature.js';
 
 export interface PageDeps {
   fetch: typeof fetch;
@@ -159,11 +150,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const wide = (): boolean => shownLayout.wide();
   // The installed page, as Chrome opens it from its own window; only it reports a column for embedded tabs (architecture.md § Web page).
   const standalone = (): boolean => deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
+  // The page's listeners on its root, the document and the window end with the page.
+  const listening = new AbortController();
 
-  // The work items' and the conversation's widths (architecture.md § Web page), each set on a sash: the work items' on their edge, or on the
-  // open drawer's, the conversation's between it and the History and Artifacts column, which takes the rest of the width. A drag only sets a
-  // width: the list's sash stops where the conversation, and the column while it shows, keep what they need, and only the list's pin button
-  // makes it a drawer.
+  sashes(root, shell, shownLayout, listening.signal);
+
   /**
    * Maximizes the History and Artifacts column over the whole page, list and conversation too, for a wide artifact or diff, or restores it; until
    * restored, the column folds into tabs or the page reloads. Kept nowhere. The focus stays on the button, which the draw moves with the strip.
@@ -172,38 +163,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     shownLayout.maximize(on && wide());
     focusAfterDraw(() => detailHead.querySelector<HTMLElement>('.panel-max'));
   };
-  const sideSash = resizer(root, [shell.sideSash, shell.drawerSash], shell.side, {
-    property: '--side-width',
-    key: SIDE_WIDTH,
-    min: SIDE_MIN,
-    max: SIDE_MAX,
-    limit: () => (shownLayout.columns()?.list === true ? sideLimit(window.innerWidth, wide(), chatNeed(chatSash.width())) : SIDE_MAX),
-    changed: () => {
-      relayout();
-    },
-  });
-  // The conversation's width counts in the layout too (chatNeed): narrowed, it can bring the column back.
-  const chatSash = resizer(root, shell.chatSash, shell.main, {
-    property: '--chat-width',
-    key: CHAT_WIDTH,
-    min: CHAT_MIN,
-    max: CHAT_MAX,
-    changed: () => {
-      relayout();
-    },
-  });
-  /**
-   * Works out the columns again from the phone's layout, the page's width, the list's and the conversation's kept widths and the list's pin
-   * (layout.ts): the open work item takes the room first, the list is a column while the operator keeps it pinned and a drawer otherwise, and
-   * History and Artifacts are a column only while they and the conversation fit, and tabs otherwise. True when the columns changed.
-   */
-  const relayout = (): boolean => {
-    const phone = isPhone();
-
-    return shownLayout.fit(fitLayout(window.innerWidth, sideWidth(sideSash.width(), window.innerWidth), shownLayout.columns(), chatNeed(chatSash.width()), shownLayout.pinned(), phone), phone);
-  };
-
-  relayout();
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
   // What a link in Markdown output opens (markdownLinks.tsx), wherever the page draws Markdown.
@@ -222,17 +181,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
-  // The page's listeners on its root, the document and the window end with the page.
-  const listening = new AbortController();
-  // The list pinned or unpinned fits the columns again.
-  listening.signal.addEventListener(
-    'abort',
-    shownLayout.subscribe((next, before) => {
-      if (next.pinned !== before.pinned) {
-        relayout();
-      }
-    }),
-  );
   // Mermaid's diagrams in Markdown output (diagrams.ts), none without Mermaid.
   const diagrams = deps.loadMermaid === undefined ? null : mermaidDiagrams(deps.loadMermaid, root, listening.signal);
   // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
@@ -619,8 +567,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   /** A kind's pane for the work item shown, as a pane host shows it. */
   const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
   window.addEventListener('resize', fitUpdateSpace, { signal: listening.signal });
-  // The columns follow the width as it changes; a draw moves each pane to its place only when they change.
-  window.addEventListener('resize', () => void relayout(), { signal: listening.signal });
 
   /** What the page shows: the pool ticket over the work item, the work item opening, whether the column has its own place, and the scope. */
   const shownNow = () => {
@@ -1390,114 +1336,4 @@ export function loadMermaid(): Promise<boolean> {
     script.onerror = () => resolve(false);
     document.head.append(script);
   });
-}
-
-/**
- * A sash that sets a pane's width (architecture.md § Web page): dragged, or with Left and Right (`SASH_STEP`, four times that with Shift), Home
- * and End while it has the focus; the width goes into a CSS property on the root, kept in local storage under `key` and set before the page
- * is first drawn, so the page does not jump. A double-click returns to the default and forgets it. Several sashes may set one pane's width.
- */
-/**
- * Lets a sash set its pane's width, between `min` and `max`, kept in local storage under `key`; a drag or a key stops at `limit()` too, though
- * never below `min`, while a kept width is taken as it is. `changed` runs after each width kept. Returns the width set, or null for the default.
- */
-function resizer(
-  root: HTMLElement,
-  sashes: HTMLElement | HTMLElement[],
-  pane: HTMLElement,
-  { property, key, min, max, limit, changed }: { property: string; key: string; min: number; max: number; limit?: () => number; changed?: () => void },
-): { width(): number | null } {
-  const all = Array.isArray(sashes) ? sashes : [sashes];
-  /** The width set, or null for the default. */
-  let width: number | null = null;
-  /** The pane's width as drawn, without its border, which the page's width can hold below the width set. */
-  const drawn = (): number => pane.clientWidth || (width ?? pane.getBoundingClientRect().width);
-  /** The most a drag or a key may set now. */
-  const most = (): number => Math.max(min, Math.min(max, limit?.() ?? max));
-  const set = (next: number | null, keep: boolean, cap = max): void => {
-    width = next === null ? null : Math.round(Math.min(cap, Math.max(min, next)));
-
-    if (width === null) {
-      root.style.removeProperty(property);
-    } else {
-      root.style.setProperty(property, `${width}px`);
-    }
-
-    for (const sash of all) {
-      if (width === null) {
-        sash.removeAttribute('aria-valuenow');
-      } else {
-        sash.setAttribute('aria-valuenow', String(pane.clientWidth || width));
-      }
-    }
-
-    if (keep) {
-      // A page without local storage keeps the width until it reloads.
-      if (width === null) {
-        device.remove(key);
-      } else {
-        device.write(key, String(width));
-      }
-
-      changed?.();
-    }
-  };
-  set(((): number | null => {
-    const kept = Number(device.read(key));
-
-    return Number.isFinite(kept) && kept > 0 ? kept : null;
-  })(), false);
-
-  for (const sash of all) {
-    sash.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) {
-        return;
-      }
-
-      event.preventDefault();
-      sash.focus({ preventScroll: true });
-      sash.setPointerCapture?.(event.pointerId);
-      sash.classList.add('dragging');
-      root.classList.add('resizing');
-
-      const left = pane.getBoundingClientRect().left;
-      const cap = most();
-      const before = width;
-      const move = (next: PointerEvent): void => set(next.clientX - left, false, cap);
-      const end = (event: PointerEvent): void => {
-        sash.removeEventListener('pointermove', move);
-        sash.removeEventListener('pointerup', end);
-        sash.removeEventListener('pointercancel', end);
-        sash.classList.remove('dragging');
-        root.classList.remove('resizing');
-
-        // A drag the browser cancelled keeps nothing: the width goes back to where it was.
-        if (event.type === 'pointercancel') {
-          set(before, false);
-          return;
-        }
-
-        set(drawn(), true, cap);
-      };
-
-      sash.addEventListener('pointermove', move);
-      sash.addEventListener('pointerup', end);
-      sash.addEventListener('pointercancel', end);
-    });
-    sash.addEventListener('dblclick', () => set(null, true));
-    sash.addEventListener('keydown', (event) => {
-      const step = event.shiftKey ? SASH_STEP * 4 : SASH_STEP;
-      const now = drawn();
-      const cap = most();
-      const next = { ArrowLeft: now - step, ArrowRight: now + step, Home: min, End: cap }[event.key];
-
-      if (next !== undefined) {
-        event.preventDefault();
-        event.stopPropagation();
-        set(next, true, Math.max(cap, Math.min(max, now)));
-      }
-    });
-  }
-
-  return { width: () => width };
 }

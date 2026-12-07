@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
-import { CHAT_MIN, loadMermaid, SIDE_MAX, startPage } from '../main.js';
+import { loadMermaid, startPage } from '../main.js';
+import { CHAT_MIN } from '../shell/layout.js';
+import { SIDE_MAX } from '../shell/sashes.js';
 import { DRAWER_HIDE_MS, DRAWER_REVEAL_MS, SWIPE_OPEN } from '../list/drawer.js';
 import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';

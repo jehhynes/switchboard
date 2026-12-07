@@ -3,7 +3,8 @@ import { artifactTarget, joinPath, linkTarget, localFileUrl, localMarkdown } fro
 import type { LocalFileData } from '../localLinks.js';
 import { Markup, renderMarkdown } from '../../markdown/markdown.js';
 import type { DiffModule } from '../../diff/types.js';
-import { LINK_ANSWER_MS, startPage } from '../../main.js';
+import { startPage } from '../../main.js';
+import { LINK_ANSWER_MS } from '../../tabs/linksFeature.js';
 import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';

@@ -2,7 +2,9 @@ import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 
 import { linkTarget } from '../files/localLinks.js';
 import { renderList, sourceIcons } from '../list/list.js';
 import { html } from './html.js';
-import { CHAT_MAX, CHAT_MIN, loadMermaid, SIDE_MAX, SIDE_MIN, startPage } from '../main.js';
+import { loadMermaid, startPage } from '../main.js';
+import { CHAT_MIN } from '../shell/layout.js';
+import { CHAT_MAX, SIDE_MAX, SIDE_MIN } from '../shell/sashes.js';
 import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';
 import type { DiffModule } from '../diff/types.js';
