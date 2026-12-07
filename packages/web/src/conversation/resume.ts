@@ -31,3 +31,5 @@ export function resume(store: Store, deps: { callRoute: CallRoute; session: Pick
     },
   };
 }
+
+export type Resume = ReturnType<typeof resume>;

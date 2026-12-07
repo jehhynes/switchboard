@@ -228,3 +228,5 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
     changes: history.changes,
   };
 }
+
+export type HistoryFeature = ReturnType<typeof historyFeature>;

@@ -263,3 +263,5 @@ export function fitting(store: Store) {
     },
   };
 }
+
+export type FittingSlice = ReturnType<typeof fitting>;
