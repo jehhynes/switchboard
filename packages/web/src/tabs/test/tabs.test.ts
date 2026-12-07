@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { NOTHING } from '../../test/pageFixtures.js';
+import type { Shown } from '../../test/pageFixtures.js';
 import { closable, fitTabs, UNMEASURED } from '../tabs.js';
 import type { StripKind, TabFit, TabView } from '../tabs.js';
 import { h } from 'preact';
@@ -11,9 +13,6 @@ import { drawnKinds, drawSideSwitch, drawTabs, inputTabs } from './strips.js';
 import type { StripInputs } from './strips.js';
 import { newChanges } from '../../changes/changes.js';
 import type { LocalTab } from '../../files/localFiles.js';
-import { EMPTY } from '../../shell/pageState.js';
-import type { PageState } from '../../shell/pageState.js';
-import { newView } from '../../shell/pageUiState.js';
 import { mount } from '../../shell/island.js';
 import { act } from 'preact/test-utils';
 import { frameLink } from '../linkTab.js';
@@ -123,7 +122,7 @@ describe('stripTabs', () => {
 });
 
 describe('the strips drawn from stripTabs', () => {
-  const state: PageState = { ...EMPTY, artifacts: full.artifacts as ArtifactView[] };
+  const state: Shown = { ...NOTHING, artifacts: full.artifacts as ArtifactView[] };
   const strip = { links, link: links[1]!.url, openArtifactPath: null, now: 0, files: full.files, changes: newChanges() };
   const open = { ...strip, history: true };
   const draw = (tree: ReturnType<typeof drawTabs>): HTMLElement[] => {
@@ -240,7 +239,7 @@ describe('fitTabs', () => {
 });
 
 describe('a kind of tab the strip does not know', () => {
-  const state: PageState = { ...EMPTY, artifacts: full.artifacts as ArtifactView[] };
+  const state: Shown = { ...NOTHING, artifacts: full.artifacts as ArtifactView[] };
   // An `acme` kind: two tabs, kept first in a crowded strip, the second closable, the first unread.
   const acme: StripKind = {
     tabs: () =>

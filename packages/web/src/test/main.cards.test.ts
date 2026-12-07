@@ -1402,7 +1402,7 @@ describe('the page in use', () => {
     click('.earlier-items');
     await flush();
     await flush();
-    expect(page.state().items[0]!.id).toBe('m0');
+    expect(root.querySelector<HTMLElement>('.timeline > li[data-id]')!.dataset['id']).toBe('m0');
     page.close();
   });
 

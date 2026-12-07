@@ -94,3 +94,20 @@ export function isLinkSet(value: unknown): value is LinkSet {
     text(links.selected)
   );
 }
+
+/** A link as the page opens it: an http or https URL, normalised by the URL parser; null for any other URL, so a row's link never runs a script or opens a file. */
+export function tabUrl(url: string): string | null {
+  let parsed: URL;
+
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null;
+  }
+
+  return parsed.href;
+}

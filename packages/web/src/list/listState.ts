@@ -55,3 +55,12 @@ export interface ListShown {
 
 /** The list's `ListShown`, which the list feature gives the trees its row menus are drawn in (`rowControls`). */
 export const ListShownContext = createContext<ListShown>({ acting: false, drawer: false });
+
+/** The URL of a row's ticket (`ticket`) or of its link by index, or null when the row has no such link. */
+export function rowLink(row: PageRow, which: string): string | null {
+  if (which === 'ticket') {
+    return row.url === '' ? null : row.url;
+  }
+
+  return /^\d+$/.test(which) ? (row.links[Number(which)]?.url ?? null) : null;
+}

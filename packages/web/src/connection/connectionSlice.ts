@@ -3,7 +3,8 @@
 // go now, and whether the page is this computer's. Only this module writes it, after each change the connection reports.
 import { Connection } from './connection.js';
 import type { ConnectionDeps, ConnectionState } from './connection.js';
-import type { ConnectionView } from './connectionView.js';
+import { dotView } from './connectionView.js';
+import type { ConnectionView, DotView } from './connectionView.js';
 import type { Store } from '../shell/store.js';
 
 interface PageConnection {
@@ -18,6 +19,8 @@ interface PageConnection {
 export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed'> {
   /** Whether the page is this computer's, which may pair devices and open VS Code. */
   readonly local: boolean;
+  /** Reloads the page, for Update ready and an installed app with no browser reload. */
+  reload(): void;
 }
 
 const viewOf = (connection: Connection): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
@@ -38,6 +41,8 @@ export function connectionSlice(store: Store, deps: ConnectionSliceDeps) {
     state: (): ConnectionState => slice.get().view.state,
     /** The connection as the page draws it. */
     view: (): ConnectionView => slice.get().view,
+    /** The connection's dot beside the list's title and in the conversation's head; none before the page first connected. */
+    dot: (): DotView | null => dotView(slice.get().view, deps.now()),
     connected: (): boolean => slice.get().connected,
     key: (): string | null => slice.get().key,
     local: (): boolean => deps.local,
@@ -56,6 +61,8 @@ export function connectionSlice(store: Store, deps: ConnectionSliceDeps) {
     wake: (): void => connection.wake(),
     /** Resolves true once the connection is live within `ms`, false otherwise. */
     whenLive: (ms: number): Promise<boolean> => connection.whenLive(ms),
+    /** Reloads the page, for Update ready's Reload and the More menu's on an installed app. */
+    reload: (): void => deps.reload(),
     close: (): void => connection.close(),
   };
 }

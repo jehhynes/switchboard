@@ -11,11 +11,34 @@ import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { TimelineActions } from '../conversation/timeline.js';
 import type { CardActions } from '../conversation/questionCard.js';
-import type { PageState } from '../shell/pageState.js';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
 import type { CarriedQuestion, LedgerItem } from '@switchboard/conversation/questions';
-import type { ArtifactView, CardDraft, FormField, MessageView, PageForm, PageGroup, PageRow, QuestionsView, ReplyView, SessionView, StoredAnswer } from '@switchboard/protocol';
+import type { ArtifactView, CardDraft, FormField, ItemView, MessageView, PageForm, PageGroup, PageHeader, PageRow, QuestionsView, ReplyView, ScopeView, SessionView, StateView, StoredAnswer } from '@switchboard/protocol';
+
+/**
+ * What a test draws part of the page over, together: the connection's page key and whether it is connected, the list slice's groups and
+ * header, the session slice's scope, session, items, pinned state and questions, the artifacts and the web settings.
+ */
+export interface Shown {
+  readonly key: string | null;
+  readonly connected: boolean;
+  readonly groups: readonly PageGroup[];
+  readonly header: PageHeader | null;
+  readonly scope: ScopeView | null;
+  readonly session: SessionView | null;
+  readonly items: readonly Readonly<ItemView>[];
+  readonly more: boolean;
+  readonly state: StateView | null;
+  readonly artifacts: readonly ArtifactView[];
+  readonly unread: number;
+  readonly questions: QuestionsView | null;
+  readonly foldReplyDetails: boolean;
+  readonly messageTimes: boolean;
+}
+
+/** Nothing shown: no page key, no list, no work item. */
+export const NOTHING: Shown = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, questions: null, foldReplyDetails: false, messageTimes: false };
 
 /** The server's provider descriptors, with stub marks. */
 /** Source kinds' logos as the server sends them in the header: a filled one with a key colour for each theme, and an outline in one colour. */
@@ -68,7 +91,7 @@ export interface TimelineUi {
 }
 export const timelineUi = (): TimelineUi => ({ open: new Set(), cards: new Map(), requestValues: new Map(), prompt: null });
 /** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
-export const timelineOf = (state: PageState, ui: TimelineUi, now = Date.now()) =>
+export const timelineOf = (state: Shown, ui: TimelineUi, now = Date.now()) =>
   h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline({ ...state, ...ui, asker: askerOf(state.header, state.session), drafting: false, now }, timelineHandlers(), cardHandlers()));
 /** Timeline handlers that do nothing. */
 export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), earlier: vi.fn(), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), openArtifact: vi.fn() });

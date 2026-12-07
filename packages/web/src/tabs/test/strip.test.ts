@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { NOTHING } from '../../test/pageFixtures.js';
 import { drawSideSwitch, drawTabs } from './strips.js';
 import { artifactUrl } from '../../files/artifactFiles.js';
 import { closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../../files/artifactState.js';
-import { newView } from '../../shell/pageUiState.js';
 import type { TabFit } from '../tabs.js';
-import { EMPTY } from '../../shell/pageState.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
 import { frameLink } from '../linkTab.js';
@@ -23,7 +22,7 @@ const tabPaths = (markup: string) => [...markup.matchAll(/role="presentation" da
 const css = PAGE_ASSETS['page.css']!.body;
 
 describe('the artifact tabs', () => {
-  const state = { ...EMPTY, connected: true, artifacts: eight };
+  const state = { ...NOTHING, connected: true, artifacts: eight };
   const parse = (markup: string): Document => new DOMParser().parseFromString(markup, 'text/html');
 
   it('puts only the chosen tab and its close mark in the tab order, a link tab, an artifact tab or History alike', () => {
@@ -156,7 +155,7 @@ describe('the artifact tabs', () => {
     expect(html(drawSideSwitch('history', { ...state, artifacts: eight.slice(0, 2) }, false, { openArtifactPath: null, fit: room(5), now: 0 }))).not.toContain('tab-more');
     // Unmeasured, every tab shows.
     expect(tabPaths(html(drawSideSwitch('history', state, false, { openArtifactPath: null, now: 0 })))).toHaveLength(8);
-    expect(html(drawSideSwitch('history', EMPTY))).not.toContain('artifact-tab');
+    expect(html(drawSideSwitch('history', NOTHING))).not.toContain('artifact-tab');
   });
 
   it('end the conversation tab strip on a narrower screen the same way', () => {
@@ -217,7 +216,7 @@ describe('the tab strip on a narrow screen', () => {
   });
 
   it('names More and the Changes tab with their counts, and dots the Changes tab while a file is not viewed', () => {
-    const state = { ...EMPTY, artifacts: eight };
+    const state = { ...NOTHING, artifacts: eight };
 
     expect(html(drawTabs('conversation', state, false, { history: true, openArtifactPath: null, fit: room(3), now: 0 }))).toContain('aria-label="8 more tabs"');
     expect(html(drawTabs('conversation', state, false, { history: true, openArtifactPath: null, fit: room(3), now: 0 }))).not.toContain('unread-dot');

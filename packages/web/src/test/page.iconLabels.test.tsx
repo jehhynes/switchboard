@@ -1,20 +1,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Shown } from './pageFixtures.js';
+import { stateIcon } from '../conversation/header.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { mount, unmount } from '../shell/island.js';
 import { act } from 'preact/test-utils';
 import { renderHeader } from '../conversation/header.js';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { newChanges } from '../changes/changes.js';
-import { EMPTY, stateIcon } from '../shell/pageState.js';
-import type { PageState } from '../shell/pageState.js';
-import { newView } from '../shell/pageUiState.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import type { TabFit } from '../tabs/tabs.js';
 import { frameLink } from '../tabs/linkTab.js';
 import type { ComponentChild } from 'preact';
 import type { ArtifactView, SessionView } from '@switchboard/protocol';
 import { LINK_KINDS } from './linkKinds.js';
-import { ZOHO_ICON } from './pageFixtures.js';
+import { NOTHING, ZOHO_ICON } from './pageFixtures.js';
 import { inertControls } from './html.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
@@ -23,7 +22,7 @@ const room = (n: number): TabFit => ({ width: n * 100 + 50, more: 50, plain: 100
 const artifact = (n: number): ArtifactView => ({ path: `chat/a${n}.${n % 2 === 0 ? 'md' : 'png'}`, owner: 'o', kind: 'notes', title: `A ${n}`, ext: n % 2 === 0 ? 'md' : 'png', type: n % 2 === 0 ? 'markdown' : 'image', updatedAt: n });
 const session: SessionView = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, context: null, limit: null };
 const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
-const state: PageState = { ...EMPTY, connected: true, scope, session, artifacts: [1, 2, 3, 4].map(artifact), state: { id: 'st', sessionId: 's', at: 1, headline: 'Done', body: null, stale: null, unread: true } };
+const state: Shown = { ...NOTHING, connected: true, scope, session, artifacts: [1, 2, 3, 4].map(artifact), state: { id: 'st', sessionId: 's', at: 1, headline: 'Done', body: null, stale: null, unread: true } };
 const changes = { ...newChanges(), list: { total: 2, rows: [] } as never };
 
 /** Draws a tree into a host of its own; with `press`, then clicks the control it selects, as a menu's button. */
@@ -99,7 +98,7 @@ describe('the tab strips', () => {
     ];
 
     // Zoho declares a logo; the plug kind declares none.
-    const declared: PageState = { ...state, header: { notices: [], sources: [{ kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] } };
+    const declared: Shown = { ...state, header: { notices: [], sources: [{ kind: 'zoho', icon: ZOHO_ICON, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [], providers: [] } };
 
     for (const strip of [
       draw(drawTabs('browser', declared, true, { links, link: links[0]!.url, openArtifactPath: null, now: 0, changes }, true)),
@@ -210,8 +209,8 @@ describe('the label beside an icon', () => {
     const selector = labelSelector();
     const hosts = [
       draw(drawTabs('conversation', state, true, { openArtifactPath: null, fit: room(3), now: 0, changes }, true), '.tab-more-button'),
-      draw(renderHeader(state, newView()), 'button.picker'),
-      draw(renderHeader(state, newView()), 'button.actions'),
+      draw(renderHeader({ scope, session }), 'button.picker'),
+      draw(renderHeader({ scope, session }), 'button.actions'),
     ];
     const rows = hosts.flatMap((host) => [...host.querySelectorAll<HTMLElement>('.menu-row, .tab, .tab-open, button.picker')].filter((row) => row.querySelector(':scope > .codicon, :scope > .file-icon, :scope > .menu-gutter')));
     // The picker's title and session name stand in one column beside its icons, each a text of its own.

@@ -1,7 +1,6 @@
 import { render } from 'preact';
 import { describe, expect, it, vi } from 'vitest';
-import { EMPTY } from '../../shell/pageState.js';
-import { cardHandlers, markdownHandlers, reply, scope, session, timelineHandlers, timelineUi } from '../../test/pageFixtures.js';
+import { cardHandlers, markdownHandlers, NOTHING, reply, scope, session, timelineHandlers, timelineUi } from '../../test/pageFixtures.js';
 import { MarkdownLinksContext } from '../../markdown/markdownLinks.js';
 import { renderTimeline } from '../timeline.js';
 
@@ -15,7 +14,7 @@ describe("the timeline's keys around Markdown output", () => {
 
     render(
       <MarkdownLinksContext.Provider value={links}>
-        {renderTimeline({ ...EMPTY, connected: true, scope, session: session(), items, foldReplyDetails: true, ...timelineUi(), asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers())}
+        {renderTimeline({ ...NOTHING, connected: true, scope, session: session(), items, foldReplyDetails: true, ...timelineUi(), asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers())}
       </MarkdownLinksContext.Provider>,
       host,
     );

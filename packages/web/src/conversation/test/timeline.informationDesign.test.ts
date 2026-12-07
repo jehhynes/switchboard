@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs';
+import type { Shown } from '../../test/pageFixtures.js';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EMPTY } from '../../shell/pageState.js';
 import { h } from 'preact';
 import { cardNote, Prompt, TimelineActionsContext } from '../timeline.js';
-import { timelineHandlers } from '../../test/pageFixtures.js';
+import { NOTHING, timelineHandlers } from '../../test/pageFixtures.js';
 import { renderEndedNote } from '../composer.js';
 import { html } from '../../test/html.js';
-import type { PageState } from '../../shell/pageState.js';
 import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
 import { PAGE_ASSETS } from '@switchboard/web';
 

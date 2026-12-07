@@ -37,7 +37,7 @@ export function listSlice(store: Store, connection: { local(): boolean }, sessio
 
   return {
     // ---- Selectors ----
-    /** The whole slice, for the page's state the features that read it whole still take. */
+    /** The list's groups and header. */
     get: slice.get,
     /** Runs `listener` after each change of the list, as a `list` event's, with the value before it. */
     subscribe: slice.subscribe,
@@ -46,6 +46,20 @@ export function listSlice(store: Store, connection: { local(): boolean }, sessio
     rowByKey: (key: string): Readonly<PageRow> | null => rows().find((one) => rowKey(one) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
+    /** The page's title: "(2) Switchboard" while the Blocked on you group holds two work items, else "Switchboard". */
+    title: (): string => {
+      const needs = slice.get().groups.find((group) => group.key === 'blocked')?.rows.length ?? 0;
+
+      return needs === 0 ? 'Switchboard' : `(${needs}) Switchboard`;
+    },
+    /** The first row waiting on you in Blocked on you, which the empty conversation pane offers. */
+    firstBlocked: (): { workItemId: number; title: string } | null => {
+      const blocked = slice.get().groups.find((group) => group.key === 'blocked')?.rows.find((one) => one.workItemId !== null && one.stripe !== null);
+
+      return blocked === undefined ? null : { workItemId: blocked.workItemId!, title: blocked.title };
+    },
+    /** A work item's title as its row shows it, or "Work item" while the list lacks it. */
+    titleOf: (workItemId: number): string => rows().find((one) => one.workItemId === workItemId)?.title ?? 'Work item',
     /** Whether the selected work item is in Ready for review. */
     review: (): boolean => {
       const selected = row();

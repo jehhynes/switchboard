@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY } from '../../shell/pageState.js';
-import type { PageState } from '../../shell/pageState.js';
+import type { Shown } from '../../test/pageFixtures.js';
 import { Store } from '../../shell/store.js';
-import { scope, session } from '../../test/pageFixtures.js';
+import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { composerInput } from '../composerInput.js';
 import { composerList } from '../composerList.js';
 
@@ -10,7 +9,7 @@ const timers = { fetch: () => Promise.reject(new Error('No reads here.')), setTi
 
 /** A `/` list over the session shown, its commands' answer held until the test gives it; `chosen` counts the page's choices of a work item or session. */
 function start() {
-  const page = { state: { ...EMPTY, key: 'pk', connected: true, scope, session: session() } as PageState };
+  const page = { state: { ...NOTHING, key: 'pk', connected: true, scope, session: session() } as Shown };
   let chosen = 0;
   let answer!: (commands: Array<{ name: string; description: string }>) => void;
   const list = composerList(

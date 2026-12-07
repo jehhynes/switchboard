@@ -4,15 +4,18 @@
 import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import type { SourceIcon, ThemeColor } from '@switchboard/core';
-import type { NoticeAction, PageGroup, PageHeader, SourceGroup } from '@switchboard/protocol';
+import type { NoticeAction, PageHeader, SourceGroup } from '@switchboard/protocol';
 import { NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import type { HeldSessions } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
+import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { ConnectionDot } from '../connection/connectionView.js';
-import type { DotView } from '../connection/connectionView.js';
+import type { Settings } from '../settings/settings.js';
+import type { Toast } from '../shell/toast.js';
 import type { HeaderDialog } from './headerDialog.js';
 import type { RestartHolder } from './holderRestart.js';
+import type { ListSlice } from './listSlice.js';
 import type { NewSession } from './newSession.js';
 import { bellShows, NoticeBell } from './noticeBell.js';
 import { Menu } from '../shell/menu.js';
@@ -180,12 +183,12 @@ function MoreMenu({ header, local, actions }: { header: PageHeader | null; local
 
 export interface ListHeaderProps {
   /** The server's latest list header and list; the search takes a key of a listed row at once. */
-  header: PageHeader | null;
-  groups: readonly PageGroup[];
-  /** The connection's dot beside the title; none before the page first connected. */
-  dot: DotView | null;
-  /** Whether the page is this computer's, which offers Pair a device, Open Settings and Restart and resume; false on a paired device. */
-  local: boolean;
+  list: Pick<ListSlice, 'get'>;
+  /**
+   * The connection's dot beside the title; whether the page is this computer's, which offers Pair a device, Open Settings and Restart and resume;
+   * and Reload page, for an installed app with no browser reload.
+   */
+  connection: Pick<ConnectionSlice, 'dot' | 'local' | 'reload'>;
   now: number;
   /** Whether the list is pinned, for the pin button at the header's end; left out, the header has no pin. */
   pinned?: boolean | undefined;
@@ -198,12 +201,10 @@ export interface ListHeaderProps {
   restart: RestartHolder;
   /** Posts a page command with the page key. */
   post: Post;
-  /** Shows why the header's action failed in the page's toast (toast.tsx), or hides a refusal shown there with null. */
-  refused(text: string | null): void;
-  /** Opens Settings (architecture.md § Web page), at `page` when given. */
-  openSettings(page?: string): void;
-  /** Reloads the page, for an installed app with no browser reload. */
-  reload(): void;
+  /** The page's toast, which shows why the header's action failed. */
+  toast: Pick<Toast, 'refuse'>;
+  /** Settings (architecture.md § Web page), which More actions and a notice open. */
+  settings: Pick<Settings, 'open'>;
 }
 
 /**
@@ -211,9 +212,13 @@ export interface ListHeaderProps {
  * actions and the pin; and the box and the searched range under it while the search is open. Each menu is a `Menu`, which holds whether it is
  * open and takes its keys.
  */
-export function ListHeader({ header, groups, dot, local, now, pinned, pin, search, dialogs, newSession, held, restart, post, refused, openSettings, reload }: ListHeaderProps) {
+export function ListHeader({ list, connection, now, pinned, pin, search, dialogs, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLInputElement>(null);
+  const { header, groups } = list.get();
+  const local = connection.local();
+  const refused = toast.refuse;
+  const openSettings = (page?: string): void => settings.open(page);
   const sources = header?.sources ?? [];
   const searched = search.get();
   /** Runs a server command; its refusal shows in the toast. */
@@ -259,7 +264,7 @@ export function ListHeader({ header, groups, dot, local, now, pinned, pin, searc
           <span class="list-title">
             <img class="list-title-icon" src="switchboard-small.svg" alt="" width="16" height="16" />
             <span class="list-title-text">Switchboard</span>
-            <ConnectionDot dot={dot} />
+            <ConnectionDot dot={connection.dot()} />
           </span>
           {sources.length === 0 ? null : (
             <>
@@ -302,7 +307,7 @@ export function ListHeader({ header, groups, dot, local, now, pinned, pin, searc
                     turn,
                     held: then(() => held.open()),
                     poll: then(poll),
-                    reload: then(reload),
+                    reload: then(connection.reload),
                     log: then(() => dialogs.open('log')),
                     extension: then(() => dialogs.open('extension')),
                     shortcut: then(() => dialogs.open('shortcut')),

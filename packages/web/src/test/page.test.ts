@@ -2,10 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
-import { EMPTY } from '../shell/pageState.js';
 import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
 import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
-import { newView } from '../shell/pageUiState.js';
 import { listGroups } from '../list/listGroups.js';
 import { Store } from '../shell/store.js';
 import { markdownBody } from '../markdown/markdown.js';
@@ -19,7 +17,7 @@ import { html } from './html.js';
 import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { DETAIL_MIN } from '../shell/layout.js';
 import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
-import { message, reply, session, scope, listRow, listGroup, artifact, GITHUB_ICON, PROVIDERS, questionsOf, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
+import { artifact, GITHUB_ICON, listGroup, listRow, message, NOTHING, PROVIDERS, questionsOf, reply, scope, session, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
 const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
@@ -43,7 +41,7 @@ describe('question cards', () => {
 
 describe('question cards in replies', () => {
   const ending = 'Before I go on:\n\n1. Port?\n   - A) 1\n   - B) 2';
-  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...EMPTY, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
+  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...NOTHING, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
 
   it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
     const host = document.createElement('div');
@@ -200,7 +198,7 @@ describe('question cards in replies', () => {
 
 describe('drawing', () => {
   // The page's state with these items, as a hello brings them.
-  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...EMPTY, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
+  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...NOTHING, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
 
   it('shows a reply once unfolded when its primary response is not at the start', () => {
     const host = document.createElement('div');
@@ -430,7 +428,7 @@ describe('drawing', () => {
     const answered = [message('m1', 1), reply('r1', 2, { answers: 'm1' })];
     const draw = (patch: Partial<SessionView>): HTMLElement => {
       const host = document.createElement('div');
-      const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session(patch), items: answered });
+      const state = ({ ...NOTHING, key: 'k', connected: true, scope, session: session(patch), items: answered });
 
       host.innerHTML = html(timelineOf(state, timelineUi()));
       return host;
@@ -453,7 +451,7 @@ describe('drawing', () => {
   it('shows Thinking for a message sent while only background tasks run, until a reply answers it', () => {
     const draw = (items: Array<MessageView | ReplyView>): HTMLElement => {
       const host = document.createElement('div');
-      const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }), items });
+      const state = ({ ...NOTHING, key: 'k', connected: true, scope, session: session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }), items });
 
       host.innerHTML = html(timelineOf(state, timelineUi()));
       return host;
@@ -467,7 +465,7 @@ describe('drawing', () => {
   it('shows no Thinking for an unconfirmed message, which may never have reached the session, and no Send again on an answer message', () => {
     const draw = (items: Array<MessageView | ReplyView>): HTMLElement => {
       const host = document.createElement('div');
-      const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }), items });
+      const state = ({ ...NOTHING, key: 'k', connected: true, scope, session: session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }), items });
 
       host.innerHTML = html(timelineOf(state, timelineUi()));
       return host;
@@ -508,19 +506,19 @@ describe('drawing', () => {
 
     // A reply answered the message, so no turn row is due; the background line shows until the server's next state drops it.
     const items = [message('m1', 1, { text: 'Go.' }), reply('r1', 2, { opening: 'Started.' })];
-    const shown = html(timelineOf({ ...EMPTY, connected: true, scope, session: background, items }, timelineUi()));
+    const shown = html(timelineOf({ ...NOTHING, connected: true, scope, session: background, items }, timelineUi()));
     const host = document.createElement('div');
 
     host.innerHTML = shown;
     expect(host.querySelector('.timeline > li:last-child')?.textContent).toBe('3 agents · 1 shell running');
     expect(shown).not.toContain('Thinking');
     // A message sent while they run shows Thinking until its reply, in place of the background line.
-    const sent = html(timelineOf({ ...EMPTY, connected: true, scope, session: background, items: [...items, message('m2', 3, { text: 'And?' })] }, timelineUi()));
+    const sent = html(timelineOf({ ...NOTHING, connected: true, scope, session: background, items: [...items, message('m2', 3, { text: 'And?' })] }, timelineUi()));
 
     expect(sent).toContain('Thinking');
     expect(sent).not.toContain('agents');
     // Once they finish, the session is idle and the line goes.
-    expect(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items }, timelineUi()))).not.toContain('running');
+    expect(html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'idle' }), items }, timelineUi()))).not.toContain('running');
   });
 
   it("draws the groups with their counts and rows: title, mark, ticket pill and playbook, stripe and the selection", () => {
@@ -571,8 +569,8 @@ describe('drawing', () => {
     expect(root.querySelector('[data-work-item="9"] .playbook')!.textContent).toBe('session');
     expect(root.querySelector('.count')).toBeNull();
     // The dropdown shows no count, and no dot for the selected conversation's own unread items.
-    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session(), unread: 3 }, newView()), 'button.picker')).not.toContain('class="count"');
-    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session(), unread: 3 }, newView()), 'button.picker')).not.toContain('unread-dot');
+    expect(html(renderHeader({ scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session() }), 'button.picker')).not.toContain('class="count"');
+    expect(html(renderHeader({ scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session() }), 'button.picker')).not.toContain('unread-dot');
   });
 
   it("draws a row's three lines from the server's list row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
@@ -732,13 +730,13 @@ describe('drawing', () => {
   it("puts the session's state codicon inside the dropdown's button, before the title, as each option has it", () => {
     const root = document.createElement('div');
 
-    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, scope, session: session({ state: 'running' }) }, newView()));
+    root.innerHTML = html(renderHeader({ scope, session: session({ state: 'running' }) }));
     expect([...root.querySelector('button.picker')!.children].map((child) => child.className)).toEqual(['codicon codicon-loading codicon-modifier-spin state-icon tone-muted', 'provider', 'picker-text', 'codicon codicon-chevron-down']);
     expect(root.querySelector('.header > .codicon')).toBeNull();
     // The provider's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
     // names it; the button shows the work item's title over the session's name, both in its tooltip.
     const workItem = { ...scope.workItem!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Setup session', state: 'ended' as const, startedAt: 0 }] };
-    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }, newView()), 'button.picker');
+    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }), 'button.picker');
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.provider')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
       [['codicon', 'provider', 'title'], 'Codex', 'Review PR 21576'],
       [['codicon', 'provider', 'title'], 'Claude', 'Fix the badge'],
@@ -751,34 +749,34 @@ describe('drawing', () => {
     expect(root.querySelector('button.picker .provider')!.getAttribute('aria-label')).toBe('Codex');
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Review PR 21576 · Fix it');
     // From a server that sends no session name, or a session named as its work item, the title alone, said once.
-    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, scope, session: session() }, newView()));
+    root.innerHTML = html(renderHeader({ scope, session: session() }));
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Fix it');
-    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Fix it' } }, session: session() }, newView()));
+    root.innerHTML = html(renderHeader({ scope: { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Fix it' } }, session: session() }));
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
   });
 
   it('draws the spinner after the newest item while the session is in a turn, so progress and replies written mid-turn show above it', () => {
     const items = [message('m1', 1), reply('a1', 2, { kind: 'aside' }), reply('a2', 3, { kind: 'aside' })];
     const order = (markup: string): string[] => [...markup.matchAll(/<li class="([^"]+)"(?: data-id="([^"]+)")?/g)].map((match) => match[2] ?? match[1]!);
-    const markup = html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'running' }), items }, timelineUi()));
+    const markup = html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'running' }), items }, timelineUi()));
 
     expect(order(markup)).toEqual(['day', 'm1', 'a1', 'a2', 'working']);
-    expect(order(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'running', background: null }), items: [...items, reply('r1', 4)] }, timelineUi())))).toEqual(['day', 'm1', 'a1', 'a2', 'r1', 'working']);
-    expect(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items }, timelineUi()))).not.toContain('class="working"');
+    expect(order(html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'running', background: null }), items: [...items, reply('r1', 4)] }, timelineUi())))).toEqual(['day', 'm1', 'a1', 'a2', 'r1', 'working']);
+    expect(html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'idle' }), items }, timelineUi()))).not.toContain('class="working"');
   });
 
   it('gives a time a tooltip of its date, 24-hour time and zone', () => {
     const at = Date.UTC(2026, 10, 20, 18, 30, 17);
-    const markup = html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items: [message('m1', at - 1_000), reply('r1', at)] }, timelineUi()));
+    const markup = html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'idle' }), items: [message('m1', at - 1_000), reply('r1', at)] }, timelineUi()));
 
     expect(markup).toMatch(/<time class="stamp" datetime="2026-11-20T18:30:17\.000Z" title="2026-11-20 \d{2}:30:17 [^"]+">/);
   });
 
   it('draws a card under a reply that asks, answered by the next message', () => {
     const items = [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' }), message('m1', 2, { text: 'B' })];
-    const state = { ...EMPTY, connected: true, scope, session: session(), items, questions: questionsOf(items) };
+    const state = { ...NOTHING, connected: true, scope, session: session(), items, questions: questionsOf(items) };
 
     expect(html(timelineOf(state, timelineUi()))).toMatch(/question-card qc qc-settled-card qc-collapsed[\s\S]*Question answered[\s\S]*answer-ref-answer">→ y</);
   });

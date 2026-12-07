@@ -11,7 +11,7 @@ import type { ListSlice } from '../list/listSlice.js';
 import { mount } from '../shell/island.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
-import { tabUrl } from '../shell/pageState.js';
+import { tabUrl } from '../tabs/linkTab.js';
 import { withScroll } from '../shell/route.js';
 import type { ScrollPlace } from '../shell/route.js';
 import type { Moment, Shown } from '../shell/moments.js';

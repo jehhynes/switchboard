@@ -1,9 +1,9 @@
 // The composer (architecture.md § Web page): its Sent line, its box with the `@` and `/` lists, the attached files, the text and the live words,
 // the footer's controls, and the notes above it; each control with its handler.
 import type { ComponentProps, RefObject, VNode } from 'preact';
+import type { SessionView } from '@switchboard/protocol';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
-import type { PageState } from '../shell/pageState.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { AttachedFiles } from './attachments.js';
 import type { Attached } from './attachments.js';
@@ -252,7 +252,7 @@ export interface EndedNoteActions {
  * (`none`) gets only its reason. A session that still takes a message (`full`, a Codex app-server thread) resumes on one, so the note says
  * either works; a read-only one resumes only by Resume.
  */
-export function renderEndedNote(session: PageState['session'], resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null): VNode | null {
+export function renderEndedNote(session: SessionView | null, resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null): VNode | null {
   // An earlier session of work item `earlierOf` is only read, so it offers no Resume, ended or not, but a way back to the current one.
   if (earlierOf !== null && session !== null) {
     return (

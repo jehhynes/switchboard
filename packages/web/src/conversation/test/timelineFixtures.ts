@@ -1,13 +1,13 @@
-import { EMPTY } from '../../shell/pageState.js';
-import type { PageState } from '../../shell/pageState.js';
 import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
+import { NOTHING } from '../../test/pageFixtures.js';
+import type { Shown } from '../../test/pageFixtures.js';
 
 export const message = (id: string, at: number): MessageView => ({ type: 'message', id, sessionId: 's', workItemId: 1, at, ord: at, provisional: false, withdrawn: false, origin: 'typed', text: id, delivery: 'sent', error: null });
 export const artifact = (path: string, updatedAt: number): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext: 'md', type: 'markdown', updatedAt });
 export const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, context: null, limit: null, ...patch });
 /** A page showing work item 1, whose current session started at 300 after earlier sessions e2 (200) and e1 (100), shown as `shown`. */
-export const showing = (shown: string | null, current: { sessionStartedAt?: number } = { sessionStartedAt: 300 }): PageState => ({
-  ...EMPTY,
+export const showing = (shown: string | null, current: { sessionStartedAt?: number } = { sessionStartedAt: 300 }): Shown => ({
+  ...NOTHING,
   connected: true,
   session: session(),
   scope: {

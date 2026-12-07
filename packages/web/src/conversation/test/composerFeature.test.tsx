@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Shown as Page } from '../../test/pageFixtures.js';
 import type { MessageView } from '@switchboard/protocol';
 import { failureOf } from '../../connection/request.js';
 import type { Answer } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
-import type { PageState } from '../../shell/pageState.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
@@ -31,7 +31,7 @@ interface Called {
 type Reply = { value: unknown } | { failed: Answer };
 
 /** What the composer reads of the session and the connection, which the test's own slice holds. */
-type Shown = Pick<PageState, 'key' | 'connected' | 'scope' | 'session' | 'items'>;
+type Shown = Pick<Page, 'key' | 'connected' | 'scope' | 'session' | 'items'>;
 
 interface Options {
   /** What the composer reads of the tab choice. */
@@ -91,7 +91,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
   // The page's layout, whose root takes its classes.
   const layoutRoot = document.createElement('div');
   const layout = pageLayout(store, layoutRoot, () => phone);
-  const toastBox = toast(toastHost, { open: () => {} });
+  const toastBox = toast(toastHost);
   let ops = 0;
   let taken = 0;
   // The page's choices of a work item or session, which only New session in this work item… and the `@` list consult.

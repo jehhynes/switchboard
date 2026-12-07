@@ -97,7 +97,7 @@ describe('the page against late answers', () => {
     helloFor(source, 2, 4, [message('b1', 1, { workItemId: 2 })]);
     pending.shift()!.resolve({ status: 200, body: { items: [message('a0', 0, { workItemId: 1 })], more: false } });
     await flush();
-    expect(page.state().items.map((item) => item.id)).toEqual(['b1']);
+    expect([...root.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].map((item) => item.dataset['id'])).toEqual(['b1']);
     page.close();
   });
 

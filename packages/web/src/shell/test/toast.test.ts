@@ -17,7 +17,7 @@ describe("the page's toast (toast.tsx)", () => {
   const text = () => host.querySelector('.toast-text')?.textContent ?? null;
 
   it('shows a refusal in the warning colours and anything else in neutral ones, one message at a time', () => {
-    const box = toast(host, { open: () => undefined });
+    const box = toast(host);
 
     box.show('This work item can no longer do that.');
     expect(host.querySelector('.toast')!.className).toBe('toast warning');
@@ -39,7 +39,7 @@ describe("the page's toast (toast.tsx)", () => {
   });
 
   it('hides after 10 s shown on a visible page with the pointer off it, starting again when the same message comes again or the pointer leaves it', () => {
-    const box = toast(host, { open: () => undefined });
+    const box = toast(host);
 
     box.show('Not sent.');
     vi.advanceTimersByTime(TOAST_SHOWN_MS - 1_000);
@@ -85,20 +85,35 @@ describe("the page's toast (toast.tsx)", () => {
     box.close();
   });
 
-  it('hides on Dismiss, and opens the work item of a message that names one', () => {
+  it('hides on Dismiss, and opens what a message that names something opens', () => {
     const open = vi.fn();
-    const box = toast(host, { open });
+    const box = toast(host);
 
-    box.show('Not done.');
-    expect(host.querySelector('.toast-open')).toBeNull();
+    box.show('Not done.', 'warning', open);
     host.querySelector<HTMLElement>('[data-action="toast-dismiss"]')!.click();
     expect(host.querySelector('.toast')).toBeNull();
     expect(open).not.toHaveBeenCalled();
 
-    box.show('gh 7 asks for permission.', 'info', 7);
+    box.show('Not done.');
+    expect(host.querySelector('.toast-open')).toBeNull();
+    box.show('gh 7 asks for permission.', 'info', open);
     host.querySelector<HTMLElement>('.toast-open')!.click();
-    expect(open).toHaveBeenCalledWith(7);
+    expect(open).toHaveBeenCalledOnce();
     expect(host.querySelector('.toast')).toBeNull();
+    box.close();
+  });
+
+  it('shows a refusal, and hides only a refusal when it is withdrawn', () => {
+    const box = toast(host);
+
+    box.refuse('The source was not changed.');
+    expect(host.querySelector('.toast')!.className).toBe('toast warning');
+    expect(text()).toBe('The source was not changed.');
+    box.refuse(null);
+    expect(host.querySelector('.toast')).toBeNull();
+    box.show('Copied Reply.', 'info');
+    box.refuse(null);
+    expect(text()).toBe('Copied Reply.');
     box.close();
   });
 
@@ -106,10 +121,10 @@ describe("the page's toast (toast.tsx)", () => {
     showToast('Before the page.');
     expect(host.querySelector('.toast')).toBeNull();
 
-    const box = toast(host, { open: () => undefined });
+    const box = toast(host);
 
     showToast("The server is not reachable. Try again.");
-    expect(box.current()).toEqual({ text: "The server is not reachable. Try again.", tone: 'warning', workItemId: null });
+    expect(box.current()).toEqual({ text: "The server is not reachable. Try again.", tone: 'warning', open: null });
     showToast('Copied Reply.', 'info');
     clearToast('warning');
     expect(text()).toBe('Copied Reply.');

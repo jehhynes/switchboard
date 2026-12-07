@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import type { Shown } from '../../test/pageFixtures.js';
 import type { ComponentChild } from 'preact';
 import { mount } from '../../shell/island.js';
-import { EMPTY } from '../../shell/pageState.js';
-import type { PageState } from '../../shell/pageState.js';
-import { newView } from '../../shell/pageUiState.js';
 import { MicButton } from '../../conversation/voiceControls.js';
 import { FileBody } from '../../files/fileView.js';
 import { renderHistory } from '../../history/history.js';
 import type { HistoryHead } from '../../history/history.js';
 import { renderHeader } from '../../conversation/header.js';
 import { renderMarkdown } from '../markdown.js';
-import { timelineOf, timelineUi } from '../../test/pageFixtures.js';
+import { NOTHING, timelineOf, timelineUi } from '../../test/pageFixtures.js';
 import type { MessageView, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 import { inertControls } from '../../test/html.js';
 
@@ -41,7 +39,7 @@ const reply = (id: string, patch: Partial<ReplyView> = {}): ReplyView => ({ type
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, context: null, limit: null, ...patch });
 const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0, provider: 'codex' }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 const workState = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's', at: AT, headline: 'Done', body: '\`\`\`\ncode\n\`\`\`\n\nPick:\n- A) x\n- B) y', stale: null, unread: true, ...patch });
-const state = (patch: Partial<PageState> = {}): PageState => ({ ...EMPTY, connected: true, scope, session: session({ provider: 'codex' } as Partial<SessionView>), ...patch });
+const state = (patch: Partial<Shown> = {}): Shown => ({ ...NOTHING, connected: true, scope, session: session({ provider: 'codex' } as Partial<SessionView>), ...patch });
 
 const HISTORY_HEAD: HistoryHead = { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' };
 
@@ -80,8 +78,7 @@ describe('HTML from the shared renderers', () => {
   });
 
   it('is drawn as nodes in the header, the composer and an open Markdown artifact', () => {
-    const view = { ...newView(), picker: true };
-    expect(markupText(renderHeader(state(), view))).toEqual([]);
+    expect(markupText(renderHeader({ scope, session: state().session }))).toEqual([]);
     for (const mic of ['off', 'starting', 'listening'] as const) {
       expect(markupText(<MicButton state={mic} start={() => undefined} stop={() => undefined} />)).toEqual([]);
     }

@@ -6,6 +6,7 @@ import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import { device } from '../shell/deviceStorage.js';
+import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
 
@@ -82,10 +83,10 @@ function lastRun(): RunAs {
 }
 
 /**
- * Adds the New session form's slice to the store. `dialogs` shows the form; `select` opens the work item a send created; `signal` ends the
+ * Adds the New session form's slice to the store. `dialogs` shows the form; `selecting` opens the work item a send created; `signal` ends the
  * folder check's timer with the page.
  */
-export function newSession(store: Store, post: Post, dialogs: HeaderDialog, select: (workItemId: number) => void, now: () => number, signal: AbortSignal) {
+export function newSession(store: Store, post: Post, dialogs: HeaderDialog, selecting: Pick<SelectCommands, 'select'>, now: () => number, signal: AbortSignal) {
   const slice = store.own<'newSession', NewSessionForm>('newSession', BLANK);
   let ops = 0;
   // Each folder check asked of the server while the operator types, so a newer one drops an older answer.
@@ -305,7 +306,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
         dialogs.close();
       }
 
-      select(answer.value.workItemId);
+      void selecting.select(answer.value.workItemId);
     },
   };
 }

@@ -3,14 +3,13 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Menu, placeInView } from '../shell/menu.js';
 import { ProviderMark } from '../shell/providerIcons.js';
-import { selectedRow, stateIcon } from '../shell/pageState.js';
-import type { PageState } from '../shell/pageState.js';
-import { timeAgo as ago } from '@switchboard/core/time';
+import { SESSION_ICONS, SESSION_TONES, sessionIcon } from '@switchboard/core/group';
+import type { IconTone, SessionIcon } from '@switchboard/core/group';
+import { timeAgo as ago, timeAt } from '@switchboard/core/time';
 import { LINK_LABEL_MAX, ListShownContext, rowKey } from '../list/listState.js';
-import type { PageUiState } from '../shell/pageUiState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
-import type { PageAction, PageRow } from '@switchboard/protocol';
+import type { PageAction, PageHeader, PageRow, ScopeView, SessionView } from '@switchboard/protocol';
 import { handlersContext } from '../shell/handlersContext.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */
@@ -187,10 +186,10 @@ export function RowMenu({ row, menuState, close, class: classes, label, focusabl
  * ellipsis; nothing when the row offers none. A work item open without a row in the list still has History, so its menu holds that alone. The
  * menu closes when `closeOn` changes, as when another work item shows.
  */
-function Actions({ row, view, workItem, closeOn }: { row: PageRow | null; view: PageUiState; workItem: boolean; closeOn: string }) {
+function Actions({ row, dot, workItem, closeOn }: { row: PageRow | null; dot: DotView | null; workItem: boolean; closeOn: string }) {
   const header = HeaderActionsContext.use();
   const rowActions = RowMenuActionsContext.use();
-  const menuState = rowMenuState(useContext(ListShownContext).acting, view.connection);
+  const menuState = rowMenuState(useContext(ListShownContext).acting, dot);
 
   if (row === null ? !workItem : !hasRowMenu(row)) {
     return null;
@@ -243,14 +242,27 @@ function Actions({ row, view, workItem, closeOn }: { row: PageRow | null; view: 
   );
 }
 
-type Entry = NonNullable<NonNullable<PageState['scope']>['workItem']>;
+/**
+ * What the header draws: the selected work item's scope and the session shown, the server's provider descriptors (the list header's) for the
+ * sessions' marks, the selected work item's row in the list, which carries its actions, null while the list lacks it, and the connection's dot,
+ * none before the page first connected.
+ */
+export interface HeaderShown {
+  readonly scope: ScopeView;
+  readonly session: SessionView | null;
+  readonly header?: PageHeader | null;
+  readonly row?: PageRow | null;
+  readonly dot?: DotView | null;
+}
+
+type Entry = NonNullable<ScopeView['workItem']>;
 type SessionRow = NonNullable<Entry['sessions']>[number];
 
 /**
  * A session's provider as its mark from the server's provider descriptors, the one the New session form shows, in the column after the state
  * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no provider.
  */
-function SessionMark({ provider, state }: { provider: string | undefined; state: PageState }) {
+function SessionMark({ provider, state }: { provider: string | undefined; state: HeaderShown }) {
   return provider === undefined || provider === '' ? <span class="provider" aria-hidden="true"></span> : <ProviderMark provider={provider} mark={state.header?.providers.find((one) => one.id === provider)} />;
 }
 
@@ -258,9 +270,9 @@ function SessionMark({ provider, state }: { provider: string | undefined; state:
  * An earlier session's row under its conversation's in the dropdown: its state codicon, provider's mark, CLI name and age, checked while the page
  * shows it; choosing it opens it read-only. `SessionLabel` draws it, as it draws the dropdown's button while the page shows it.
  */
-function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: PageState; now: number; close: () => void }) {
+function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void }) {
   const actions = HeaderActionsContext.use();
-  const shown = state.scope?.earlier === true && state.scope.sessionId === one.sessionId;
+  const shown = state.scope.earlier === true && state.scope.sessionId === one.sessionId;
   const icon = shown ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : stateIcon(one.state);
 
   return (
@@ -288,13 +300,13 @@ function SessionLabel({ icon, mark, title }: { icon: { icon: string; text: strin
 }
 
 /** Whether the page's session is this entry's: only while it shows the current one, not an earlier one. */
-const showsCurrent = (entry: Entry, state: PageState): boolean => entry.workItemId === state.scope?.workItemId && state.scope.earlier !== true;
+const showsCurrent = (entry: Entry, state: HeaderShown): boolean => entry.workItemId === state.scope.workItemId && state.scope.earlier !== true;
 
 /** A conversation's state codicon: the page's session's while it shows it, else the entry's. */
-const conversationIcon = (entry: Entry, state: PageState) => (showsCurrent(entry, state) ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : stateIcon(entry.state));
+const conversationIcon = (entry: Entry, state: HeaderShown) => (showsCurrent(entry, state) ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : stateIcon(entry.state));
 
 /** A conversation's provider: the page's session's while it shows it, else the entry's. */
-const conversationProvider = (entry: Entry, state: PageState): string | undefined => (showsCurrent(entry, state) ? (state.session?.provider ?? entry.provider) : entry.provider);
+const conversationProvider = (entry: Entry, state: HeaderShown): string | undefined => (showsCurrent(entry, state) ? (state.session?.provider ?? entry.provider) : entry.provider);
 
 /**
  * The dropdown's button: the state codicon, the work item's title over the session's name, muted and left out when it is the title, the
@@ -317,7 +329,7 @@ function PickerLabel({ icon, mark = <span class="provider" aria-hidden="true"></
  * A conversation as each of the dropdown's rows draws it: its current session's state
  * codicon, provider's mark and name as its CLI gives it (`sessionTitle`, the work item's title from a server that sends none), for the selected work item.
  */
-function ConversationLabel({ entry, state }: { entry: Entry; state: PageState }) {
+function ConversationLabel({ entry, state }: { entry: Entry; state: HeaderShown }) {
   return (
     <>
       <SessionLabel icon={conversationIcon(entry, state)} mark={<SessionMark provider={conversationProvider(entry, state)} state={state} />} title={entry.sessionTitle ?? entry.title} />
@@ -327,15 +339,15 @@ function ConversationLabel({ entry, state }: { entry: Entry; state: PageState })
 
 
 /** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
-export function renderHeader(state: PageState, view: PageUiState, now = Date.now(), drafting = false): VNode {
-  return <Header state={state} view={view} now={now} drafting={drafting} />;
+export function renderHeader(state: HeaderShown, now = Date.now(), drafting = false): VNode {
+  return <Header state={state} now={now} drafting={drafting} />;
 }
 
 /** `drafting`: whether New session in this work item…'s draft shows in the shown work item, in place of its current session until its first message starts one. */
-function Header({ state, view, now, drafting }: { state: PageState; view: PageUiState; now: number; drafting: boolean }) {
+function Header({ state, now, drafting }: { state: HeaderShown; now: number; drafting: boolean }) {
   const actions = HeaderActionsContext.use();
   const drawerShown = useContext(ListShownContext).drawer;
-  const scope = state.scope!;
+  const scope = state.scope;
   const selected = scope.workItem;
   const earlier = scope.earlier === true ? (selected?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
   // The button shows the work item's title over the session its row names; its tooltip names both.
@@ -413,8 +425,8 @@ function Header({ state, view, now, drafting }: { state: PageState; view: PageUi
       >
         {pickerMenu}
       </Menu>
-      <Actions row={selectedRow(state)} view={view} workItem={state.scope?.workItemId != null} closeOn={shown} />
-      <ConnectionDot dot={view.connection} />
+      <Actions row={state.row ?? null} dot={state.dot ?? null} workItem={state.scope.workItemId != null} closeOn={shown} />
+      <ConnectionDot dot={state.dot} />
     </header>
   );
 }
@@ -423,11 +435,11 @@ function Header({ state, view, now, drafting }: { state: PageState; view: PageUi
  * A pool ticket's head, while the page shows its ticket in the Browser pane (PRD R125): its title in the dropdown's place, as it has no
  * conversation, and its row's actions.
  */
-export function renderPoolHead(row: PageRow, view: PageUiState): VNode {
-  return <PoolHead row={row} view={view} />;
+export function renderPoolHead(row: PageRow, dot: DotView | null): VNode {
+  return <PoolHead row={row} dot={dot} />;
 }
 
-function PoolHead({ row, view }: { row: PageRow; view: PageUiState }) {
+function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
   const actions = HeaderActionsContext.use();
   const drawerShown = useContext(ListShownContext).drawer;
 
@@ -440,8 +452,35 @@ function PoolHead({ row, view }: { row: PageRow; view: PageUiState }) {
       <button type="button" class="picker opening-title" title={row.title} tabindex={-1} disabled>
         <span class="title">{row.title}</span>
       </button>
-      <Actions row={row} view={view} workItem={false} closeOn={rowKey(row)} />
-      <ConnectionDot dot={view.connection} />
+      <Actions row={row} dot={dot} workItem={false} closeOn={rowKey(row)} />
+      <ConnectionDot dot={dot} />
     </header>
   );
 }
+
+/** The session state's codicon and its words. */
+export function stateIcon(state: SessionView['state'] | null | undefined, waitingFor: SessionView['waitingFor'] = null, limit: SessionView['limit'] = null): { icon: string; text: string; tone: IconTone } {
+  // A session waiting for a usage limit to reset (architecture.md § Rate limits).
+  if (limit != null) {
+    const when = timeAt(limit.until, Date.now());
+
+    return { icon: SESSION_ICONS.limited, text: `${limit.throttle === true ? 'Rate limited' : 'Usage limit'} · ${limit.retry ? 'retries' : 'resumes'} ${when}`, tone: SESSION_TONES.limited };
+  }
+
+  const kind = sessionIcon(state, waitingFor);
+
+  return { icon: SESSION_ICONS[kind], text: SESSION_WORDS[kind], tone: SESSION_TONES[kind] };
+}
+
+/** Each session icon in words. */
+const SESSION_WORDS: Record<SessionIcon, string> = {
+  question: 'Waiting for your answer',
+  limited: 'Usage limit',
+  permission: 'Waiting for permission',
+  running: 'Working',
+  idle: 'Idle',
+  failed: 'Failed',
+  starting: 'Starting',
+  ended: 'Ended',
+  none: 'No session',
+};

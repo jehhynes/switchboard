@@ -1,5 +1,6 @@
 // The page's strip kinds built from a test's own inputs, in the page's strip order, and the strips drawn from them.
 import type { ComponentChildren, VNode } from 'preact';
+import type { Shown } from '../../test/pageFixtures.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { renderSideSwitch, renderTabs } from '../strip.js';
 import { conversationStrip } from '../../conversation/conversationTab.js';
@@ -14,7 +15,6 @@ import { fileStrip } from '../../files/fileTabs.js';
 import type { LocalFilesView } from '../../files/localFiles.js';
 import { consoleStrip } from '../../console/consoleTab.js';
 import type { FrameLink } from '../linkTab.js';
-import type { PageState } from '../../shell/pageState.js';
 import { stripTabs } from '../tabs.js';
 import type { StripKind, StripLayout, TabFit, TabView } from '../tabs.js';
 import type { Readable } from '../../shell/store.js';
@@ -89,7 +89,7 @@ export interface DrawnStrip {
 const NONE: DrawnStrip = { openArtifactPath: null, now: 0 };
 
 /** The kinds of a drawn strip over a page's state, whether the Browser tab shows, the strip's inputs and whether the session has a console. */
-export function drawnKinds(state: PageState, browser: boolean, strip: DrawnStrip, console: boolean): StripKind[] {
+export function drawnKinds(state: Shown, browser: boolean, strip: DrawnStrip, console: boolean): StripKind[] {
   return inputKinds({
     shown: '',
     stateUnread: state.state?.unread === true,
@@ -110,14 +110,14 @@ export function drawnKinds(state: PageState, browser: boolean, strip: DrawnStrip
   });
 }
 
-const options = (state: PageState, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), row: 'item:1', kinds: strip.kinds ?? drawnKinds(state, browser, strip, console) });
+const options = (state: Shown, browser: boolean, strip: DrawnStrip, console: boolean) => ({ ...(strip.fit === undefined ? {} : { fit: strip.fit }), row: 'item:1', kinds: strip.kinds ?? drawnKinds(state, browser, strip, console) });
 
 /** The column's strip (`renderSideSwitch`) over these inputs. */
-export function drawSideSwitch(shown: string, state: PageState, browser = false, strip: DrawnStrip = NONE, console = true, end: ComponentChildren = null): VNode {
+export function drawSideSwitch(shown: string, state: Shown, browser = false, strip: DrawnStrip = NONE, console = true, end: ComponentChildren = null): VNode {
   return renderSideSwitch(shown, options(state, browser, strip, console), end);
 }
 
 /** The conversation's strip (`renderTabs`) over these inputs. */
-export function drawTabs(shown: string, state: PageState, browser = false, strip: DrawnStrip = NONE, console = true): VNode {
+export function drawTabs(shown: string, state: Shown, browser = false, strip: DrawnStrip = NONE, console = true): VNode {
   return renderTabs(shown, options(state, browser, strip, console));
 }

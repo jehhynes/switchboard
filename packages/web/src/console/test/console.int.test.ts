@@ -8,15 +8,13 @@ import { startPage } from '../../main.js';
 import { loadConsole } from '../consoleFeature.js';
 import type { ConsoleModule } from '../consoleFeature.js';
 import { consoleNote } from '../consoleState.js';
-import { newView } from '../../shell/pageUiState.js';
 import { drawSideSwitch, drawTabs } from '../../tabs/test/strips.js';
 import { newChanges } from '../../changes/changes.js';
 import { html } from '../../test/html.js';
-import { EMPTY } from '../../shell/pageState.js';
 import type { SessionView } from '@switchboard/protocol';
 import { PAGE_ASSETS } from '../../../dist/index.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
-import { serverAnswer } from '../../test/pageFixtures.js';
+import { NOTHING, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 class FakeSource {
@@ -974,7 +972,7 @@ describe('the Console tab', () => {
   });
 
   it('is the last tab, after Changes, in both strips', () => {
-    const state = { ...EMPTY, connected: true, scope, session: session() };
+    const state = { ...NOTHING, connected: true, scope, session: session() };
     const opened = { openArtifactPath: null, now: 0, history: true };
 
     expect([...html(drawTabs('conversation', state, false, opened)).matchAll(/data-tab="(\w+)"/g)].map((match) => match[1])).toEqual(['conversation', 'history', 'console']);

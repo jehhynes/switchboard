@@ -2,35 +2,63 @@
 // component, kept following the page's work item and read again when the worktree may have changed. It builds the three slices in the page's
 // store, which it hands to their owners and keeps no further.
 import type { ComponentChild, VNode } from 'preact';
+import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { changesSlice } from '../changes/changesSlice.js';
-import type { ChangesDeps } from '../changes/changesSlice.js';
 import { changesKind } from '../changes/changesTabs.js';
 import { viewedTicks } from '../changes/viewedTicks.js';
-import type { ViewedTicksDeps } from '../changes/viewedTicks.js';
+import { call } from '../connection/call.js';
+import type { Post } from '../connection/call.js';
+import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import type { Answer, RequestDeps } from '../connection/request.js';
+import type { ComposerFeature } from '../conversation/composerFeature.js';
+import type { SessionSlice } from '../conversation/sessionSlice.js';
 import { filesKind, filesSlice } from './files.js';
+import { shownPath } from './localLinks.js';
 import { repository } from './repository.js';
 import { ALL_CHANGES } from './repositoryModel.js';
 import type { PanePorts } from './repositoryPane.js';
+import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { PageMoments } from '../shell/moments.js';
-import type { PageState } from '../shell/pageState.js';
 import type { Store } from '../shell/store.js';
+import { showToast } from '../shell/toast.js';
+import type { TabCommands } from '../tabs/tabCommands.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
 import type { DiffModule } from '../diff/types.js';
 
-export interface RepositoryInputs extends Pick<ChangesDeps, 'requests' | 'draw' | 'local' | 'quote'>, Pick<ViewedTicksDeps, 'markViewed'>, Pick<PanePorts, 'drawDiagrams' | 'links' | 'loadDiff'> {
+/** What the Changes and Files tabs take from the page's environment. */
+export interface RepositoryPorts {
   /** The page's store, which the repository's, the Changes tab's and the Files tab's slices are added to. */
   store: Store;
-  /** The page's key, the work item it shows and its session. */
-  page(): Pick<PageState, 'key' | 'scope' | 'session'>;
+  requests: RequestDeps;
+  /** Posts a page command with the page key. */
+  post: Post<Answer>;
+  newOp(): string;
+  /** Loads the diff viewer's modules; resolves null when they cannot load. */
+  loadDiff(): Promise<DiffModule | null>;
+}
+
+/** The owners whose selectors the tabs read and whose commands they call, each passed whole. */
+export interface RepositoryOwners {
+  /** The page key, and whether this is this computer's page, which can open a file in VS Code. */
+  connection: Pick<ConnectionSlice, 'key' | 'local'>;
+  /** The work item shown, its folder and scope generation, and its session. */
+  session: Pick<SessionSlice, 'scope' | 'session'>;
   /** Shows a kind's tab, as the operator's choice. */
-  show(kind: TabKind): void;
+  tabs: Pick<TabCommands, 'show'>;
+  /** Quote puts lines at the end of the message being written. */
+  composer: Pick<ComposerFeature, 'quote'>;
+}
+
+/** What the page's draw gives the tabs until their panes are components of the page's tree. */
+export interface RepositoryPanes {
+  draw(): void;
   /** Draws a tab's component into a pane host. */
   drawPane(pane: HTMLElement, tree: ComponentChild): void;
-  /** A path as a file's head shows it: relative to the session's working folder inside it, else as it is. */
-  shownPath(path: string): string;
-  /** Says something in the toast. */
-  say(text: string): void;
+  /** Draws the Mermaid diagrams under an element. */
+  drawDiagrams(element: HTMLElement): void;
+  /** What a link in a Markdown file's preview opens. */
+  links: MarkdownLinks;
   /** The page's moments the tabs follow: the tab each draw shows, a refresh due and the stream's events. */
   moments: Pick<PageMoments, 'shown' | 'refresh' | 'event'>;
 }
@@ -41,11 +69,14 @@ const textOrNull = (value: unknown): boolean => value === null || typeof value =
 export const validRepositoryTabs = (set: Readonly<Record<string, unknown>>): boolean => typeof set['changes'] === 'boolean' && textOrNull(set['changesFile']) && typeof set['filesTab'] === 'boolean' && textOrNull(set['filesFile']);
 
 /** The Changes and Files tabs: their kinds, their part of a work item's kept tabs, and what the page asks of them by name. */
-export function repositoryFeature(inputs: RepositoryInputs) {
+export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwners, panes: RepositoryPanes) {
+  const { store, requests } = ports;
+  const { connection, session } = owners;
+  const { draw } = panes;
   let module: Promise<DiffModule | null> | null = null;
   // The diff viewer's module, loaded once for the diffs and both file views, and tried again after it failed to load.
   const loadDiff = (): Promise<DiffModule | null> => {
-    module ??= inputs.loadDiff();
+    module ??= ports.loadDiff();
     return module.then((loaded) => {
       if (loaded === null) {
         module = null;
@@ -54,11 +85,11 @@ export function repositoryFeature(inputs: RepositoryInputs) {
       return loaded;
     });
   };
-  const key = () => inputs.page().key;
-  const repo = repository(inputs.store, {
-    requests: inputs.requests,
+  const key = connection.key;
+  const repo = repository(store, {
+    requests,
     key,
-    draw: inputs.draw,
+    draw,
     listRead: () => {
       ticks.listRead();
       changes.listRead();
@@ -66,8 +97,8 @@ export function repositoryFeature(inputs: RepositoryInputs) {
     stale: () => changes.setRange(ALL_CHANGES),
     folderOpen: (dir) => files.folderOpen(dir),
   });
-  const tab = { repository: repo, requests: inputs.requests, key, draw: inputs.draw, ...(inputs.quote === undefined ? {} : { quote: inputs.quote }) };
-  const ports: PanePorts = { key, draw: inputs.draw, loadDiff, ...(inputs.drawDiagrams === undefined ? {} : { drawDiagrams: inputs.drawDiagrams }), links: inputs.links };
+  const tab = { repository: repo, requests, key, draw, quote: (text: string) => owners.composer.quote(text) };
+  const panePorts: PanePorts = { key, draw, loadDiff, drawDiagrams: panes.drawDiagrams, links: panes.links };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */
   let fallback = false;
   /** The tab shown at the last draw (`follow`), null under the phone's list. */
@@ -76,19 +107,25 @@ export function repositoryFeature(inputs: RepositoryInputs) {
   let sessionId: string | null = null;
   /** Whether the tabs followed another work item since the last draw (`follow`), whose tabs read anew rather than again. */
   let left = false;
-  const changes = changesSlice(inputs.store, {
+  const changes = changesSlice(store, {
     ...tab,
-    local: inputs.local,
+    local: connection.local,
     show: () => {
       fallback = false;
-      inputs.show(changesTab);
+      owners.tabs.show(changesTab);
     },
     openDiskFile: (path, line) => files.openDiskFile(path, line),
   });
-  const ticks = viewedTicks({ repository: repo, changes, markViewed: inputs.markViewed, workItemId: () => inputs.page().scope?.workItemId ?? null, draw: inputs.draw });
-  const files = filesSlice(inputs.store, {
+  const ticks = viewedTicks({
+    repository: repo,
+    changes,
+    markViewed: (tick) => call(ports.post, MARK_VIEWED, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), ...tick }),
+    workItemId: () => session.scope()?.workItemId ?? null,
+    draw,
+  });
+  const files = filesSlice(store, {
     ...tab,
-    show: () => inputs.show(filesTab),
+    show: () => owners.tabs.show(filesTab),
     inView: () => document.visibilityState === 'visible' && shown === filesTab.id,
     openDiff: (path, range) => {
       changes.setRange(range);
@@ -101,7 +138,8 @@ export function repositoryFeature(inputs: RepositoryInputs) {
    * session of the same work item, as an approval, a retry or a reopen starts; another one drops both tabs and what they read. True when it did.
    */
   const followItem = (): boolean => {
-    const { key: pageKey, scope } = inputs.page();
+    const pageKey = connection.key();
+    const scope = session.scope();
 
     if (!repo.follow(scope === null || pageKey === null ? null : String(scope.workItemId ?? ''))) {
       return false;
@@ -121,19 +159,19 @@ export function repositoryFeature(inputs: RepositoryInputs) {
       changes.openChanges(null);
       fallback = true;
     },
-    inputs.drawPane,
-    ports,
+    panes.drawPane,
+    panePorts,
   );
-  const filesTab: TabKind = filesKind(files, () => void followItem(), inputs.drawPane, ports);
+  const filesTab: TabKind = filesKind(files, () => void followItem(), panes.drawPane, panePorts);
 
   // Each draw: the tabs follow the work item shown, and an open tab reads its list again once the session may have changed the worktree.
-  inputs.moments.shown.subscribe(({ tab: tabShown, turnEnded }) => {
-    const session = inputs.page().session;
+  panes.moments.shown.subscribe(({ tab: tabShown, turnEnded }) => {
+    const shownSession = session.session();
     // Another session of the work item can have changed the worktree.
-    const moved = sessionId !== null && sessionId !== (session?.id ?? null);
+    const moved = sessionId !== null && sessionId !== (shownSession?.id ?? null);
 
     shown = tabShown;
-    sessionId = session?.id ?? null;
+    sessionId = shownSession?.id ?? null;
 
     const changed = followItem() || left;
 
@@ -149,7 +187,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
       void repo.readTree();
     }
   });
-  inputs.moments.refresh.subscribe((why) => {
+  panes.moments.refresh.subscribe((why) => {
     // A tab kept through a reconnect reads its list and trees again once the new stream shows the work item, as a new stream reads anew.
     if (why === 'reconnected' && (changes.get().open || files.get().open)) {
       void changes.refresh();
@@ -159,7 +197,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
     followItem();
     files.refreshFile(why === 'poll');
   });
-  inputs.moments.event.subscribe(({ data }) => {
+  panes.moments.event.subscribe(({ data }) => {
     // Another device ticked a changed file viewed, or cleared its tick.
     if (data.type === 'viewed') {
       ticks.viewedEvent(data);
@@ -199,12 +237,12 @@ export function repositoryFeature(inputs: RepositoryInputs) {
      * other says so in the toast.
      */
     openFolder: (path: string): void => {
-      const folder = (inputs.page().scope?.cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
-      const relative = inputs.shownPath(path);
+      const folder = (session.scope()?.cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
+      const relative = shownPath(path, session.scope()?.cwd);
       const root = folder !== '' && path.replace(/\/$/, '').toLowerCase() === folder.toLowerCase();
 
       if (!root && relative === path) {
-        inputs.say('Only folders in this worktree open in the explorer');
+        showToast('Only folders in this worktree open in the explorer');
         return;
       }
 

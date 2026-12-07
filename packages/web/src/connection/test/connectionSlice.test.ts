@@ -60,6 +60,7 @@ function harness(local = true) {
     random: () => 0.5,
     build: 'b1',
     local,
+    reload: () => undefined,
   });
 
   link.subscribe(() => changes++);

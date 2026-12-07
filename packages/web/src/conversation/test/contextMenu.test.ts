@@ -1,9 +1,8 @@
 import { createRef } from 'preact';
+import type { Shown } from '../../test/pageFixtures.js';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EMPTY } from '../../shell/pageState.js';
-import type { PageState } from '../../shell/pageState.js';
 import { Store } from '../../shell/store.js';
-import { scope, session } from '../../test/pageFixtures.js';
+import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { contextMenu } from '../contextMenu.js';
 
 const details = { provider: 'claude', model: 'opus', effort: null, parts: null, compacted: null, windows: null, usageNote: '', limit: null };
@@ -16,7 +15,7 @@ afterEach(() => {
 
 /** The meter's menu over the session shown, the details' answer held until the test gives it. */
 function start() {
-  const page = { state: { ...EMPTY, key: 'pk', connected: true, scope, session: session() } as PageState };
+  const page = { state: { ...NOTHING, key: 'pk', connected: true, scope, session: session() } as Shown };
   let answer!: () => void;
   const menu = contextMenu(
     new Store(),

@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import type { Shown } from '../../test/pageFixtures.js';
 import type { ComponentChild } from 'preact';
 import { mount } from '../../shell/island.js';
-import { EMPTY } from '../../shell/pageState.js';
-import type { PageState } from '../../shell/pageState.js';
-import { newView } from '../../shell/pageUiState.js';
 import { renderHistory } from '../../history/history.js';
 import { renderHeader } from '../../conversation/header.js';
 import { FileBody } from '../../files/fileView.js';
 import { worktreeMarkdown } from '../../changes/changesMarkdown.js';
 import { localMarkdown } from '../../files/localLinks.js';
-import { cardHandlers, listRow, timelineOf, timelineUi } from '../../test/pageFixtures.js';
+import { cardHandlers, listRow, NOTHING, timelineOf, timelineUi } from '../../test/pageFixtures.js';
 import { inertControls } from '../../test/html.js';
 import { renderList } from '../../list/list.js';
 import { CardActionsContext, QuestionCard } from '../../conversation/questionCard.js';
@@ -34,11 +32,11 @@ const AT = Date.UTC(2026, 10, 20, 19, 3, 41);
 const tricky = (source: string): string => `${source} ${TRICKY}`;
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: tricky('session'), state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, context: null, limit: null, ...patch });
 const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: tricky('ticket'), scopeGen: 3, workItem: { workItemId: 1, title: tricky('ticket'), sessionTitle: tricky('session'), sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0, provider: 'codex' }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
-const state = (patch: Partial<PageState> = {}): PageState => ({ ...EMPTY, connected: true, scope, session: session({ provider: 'codex' } as Partial<SessionView>), ...patch });
+const state = (patch: Partial<Shown> = {}): Shown => ({ ...NOTHING, connected: true, scope, session: session({ provider: 'codex' } as Partial<SessionView>), ...patch });
 
 describe('text with markup characters', () => {
   it("stays text in the header's ticket title and session name", () => {
-    const host = drawn(renderHeader(state(), newView()));
+    const host = drawn(renderHeader({ scope, session: state().session }));
 
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('.picker-session')!.textContent).toBe(tricky('session'));
