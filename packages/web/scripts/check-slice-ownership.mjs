@@ -5,13 +5,27 @@ import ts from 'typescript';
 
 // The page's state rule (store.ts, architecture.md § Web page, State): each slice has one owner, the module that takes its writer from the
 // store, and only that module holds the writer; other features read the slice through the selectors the owner exports, and a slice's
-// value has no writable property, so what a selector returns cannot change it. Only main.ts, which puts the page together, the Changes and
-// Files tabs' feature, which builds their three slices, the link tabs' feature, the History feature, the list's feature and the documents, which build theirs,
-// and the slices' owners refer to the store, so no component receives the whole store.
+// value has no writable property, so what a selector returns cannot change it. Only main.ts, which puts the page together, and the slices'
+// owners use the store; any other module may name it only to take it and hand it on to the owners it builds, as an argument or a property of
+// one, so no component receives the whole store to use.
 const PACKAGE = join(import.meta.dirname, '..');
 const STORE = join(PACKAGE, 'src/shell/store.ts').replaceAll('\\', '/');
 const PAGE = join(PACKAGE, 'src/main.ts').replaceAll('\\', '/');
-const COMPOSERS = new Set([PAGE, ...['src/files/repositoryFeature.tsx', 'src/tabs/linksFeature.ts', 'src/history/historyFeature.ts', 'src/list/listFeature.ts', 'src/documents/documents.ts'].map((path) => join(PACKAGE, path).replaceAll('\\', '/'))]);
+
+/** Whether `node`, a reference to the store, only declares it or hands it on: a type, a parameter or binding's name, or an argument, alone or as a property of an object literal argument. */
+function handsOn(node) {
+  const parent = node.parent;
+
+  if (ts.isImportSpecifier(parent) || ts.isImportClause(parent) || ts.isTypeReferenceNode(parent)) return true;
+  if ((ts.isParameter(parent) || ts.isBindingElement(parent) || ts.isPropertySignature(parent)) && (parent.name === node || parent.propertyName === node)) return true;
+
+  // `ports.store`, or `store: value` in an object literal, stands for the expression it is part of.
+  const value = ts.isPropertyAccessExpression(parent) && parent.name === node ? parent : ts.isPropertyAssignment(parent) && parent.name === node ? parent.initializer : node;
+  const argument = (expression) => (ts.isCallExpression(expression.parent) || ts.isNewExpression(expression.parent)) && expression.parent.arguments?.includes(expression) === true;
+  const property = ts.isShorthandPropertyAssignment(value.parent) || (ts.isPropertyAssignment(value.parent) && value.parent.initializer === value) ? value.parent.parent : null;
+
+  return argument(value) || (property !== null && ts.isObjectLiteralExpression(property) && argument(property));
+}
 
 /** Each break of the rule in `files`, as `<path> <line>: <rule>`, the path relative to the package, and where each slice is owned. */
 function sliceRule(program, checker, files) {
@@ -48,7 +62,7 @@ function sliceRule(program, checker, files) {
 
   for (const file of sources) {
     const visit = (node) => {
-      if (ts.isIdentifier(node) || ts.isCallExpression(node)) {
+      if (ts.isIdentifier(node) || ts.isCallExpression(node) || ts.isElementAccessExpression(node)) {
         const type = checker.getTypeAtLocation(node);
 
         if (fromStore(type, 'Writer')) held.push({ node, type: checker.typeToString(type) });
@@ -94,9 +108,9 @@ function sliceRule(program, checker, files) {
   for (const node of stores) {
     const file = node.getSourceFile().fileName;
 
-    if (!COMPOSERS.has(file) && !writers.has(file) && !outside.has(file)) {
+    if (file !== PAGE && !writers.has(file) && !outside.has(file) && !handsOn(node)) {
       outside.add(file);
-      breaks.push(`${where(node)}: refers to the store but owns no slice`);
+      breaks.push(`${where(node)}: uses the store but owns no slice`);
     }
   }
 
@@ -118,11 +132,12 @@ const program = ts.createProgram([...fixtures, ...sources], { ...options, increm
 const checker = program.getTypeChecker();
 
 assert.deepEqual(sliceRule(program, checker, fixtures).breaks.sort(), [
+  'src/shell/test/fixtures/slices/indexed.ts 9: uses the store but owns no slice',
+  'src/shell/test/fixtures/slices/keeper.ts 14: uses the store but owns no slice',
   "src/shell/test/fixtures/slices/leak.ts 12: hands out a slice's set",
   'src/shell/test/fixtures/slices/mutable.ts 5: keeps count writable',
   'src/shell/test/fixtures/slices/mutable.ts 5: keeps inner writable',
   'src/shell/test/fixtures/slices/mutable.ts 5: keeps label writable',
-  'src/shell/test/fixtures/slices/outsider.ts 2: refers to the store but owns no slice',
   'src/shell/test/fixtures/slices/outsider.ts 6: holds a Writer<"leak", string> it does not own',
   'src/shell/test/fixtures/slices/rival.ts 7: holds a Writer<"leak", string> it does not own',
   'src/shell/test/fixtures/slices/twice.ts 5: owns counter, which src/shell/test/fixtures/slices/counter.ts 5 owns',

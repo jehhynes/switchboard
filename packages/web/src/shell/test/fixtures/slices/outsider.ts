@@ -1,4 +1,4 @@
-// Refused: a write to `leak` from outside its owner, through a store this file does not own a slice of.
+// Refused: a write to `leak` from outside its owner, through the store this file hands on.
 import type { Store } from '../../../store.js';
 import { leak } from './leak.js';
 
