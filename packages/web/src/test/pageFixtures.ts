@@ -125,7 +125,8 @@ const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../sett
  * (sessionInputRoutes.ts, sessionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (viewRoutes.ts), an empty
  * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop
- * and restart (heldRoutes.ts), and no signed-in devices beside a pairing link (deviceRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
+ * and restart (heldRoutes.ts), no signed-in devices beside a pairing link (deviceRoutes.ts), and the New session form's one provider and empty
+ * folders (newSessionRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
  * refuses (setup.ts).
  */
 export const serverAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
@@ -188,6 +189,10 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { url: `https://pc.tail.ts.net/page?t=${'a'.repeat(64)}`, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: 5 * 60_000 };
     case 'page-devices':
       return { devices: [] };
+    case 'providers':
+      return { defaultProvider: 'claude', providers: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {} };
+    case 'page-folders':
+      return typeof sent['path'] === 'string' ? { path: sent['path'], parent: null, folders: [], more: false } : { recent: [], repoRoots: [], worktrees: [], computer: [] };
     case 'page-device-revoke':
       return { revoked: 1 };
     case 'stack':

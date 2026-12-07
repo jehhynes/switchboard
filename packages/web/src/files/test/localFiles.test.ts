@@ -4,7 +4,7 @@ import type { LocalFileData } from '../localLinks.js';
 import { Markup, renderMarkdown } from '../../markdown/markdown.js';
 import type { DiffModule } from '../../diff/types.js';
 import { LINK_ANSWER_MS, startPage } from '../../main.js';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -161,8 +161,11 @@ describe('web links with the browser pane', () => {
     vi.restoreAllMocks();
   });
 
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const start = (options: { installed: boolean; paneOpen?: number; width?: number; local?: boolean; error?: string; toExtension?: (id: string, message: Record<string, unknown>) => Promise<unknown> }) => {
+  const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+  };
+  const start = async (options: { installed: boolean; paneOpen?: number; width?: number; local?: boolean; error?: string; toExtension?: (id: string, message: Record<string, unknown>) => Promise<unknown> }) => {
     const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
     const opened: string[] = [];
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
@@ -172,7 +175,7 @@ describe('web links with the browser pane', () => {
 
       return { status, ok: status === 200, json: async () => (status === 200 ? serverAnswer(url, init) : { error: 'The Chrome pane is not connected.' }) } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => options.installed, local: options.local ?? true, openUrl: (url) => opened.push(url), toExtension: options.toExtension ?? (async () => ({ ok: true })) });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, standalone: () => options.installed, local: options.local ?? true, openUrl: (url) => opened.push(url), toExtension: options.toExtension ?? (async () => ({ ok: true })) });
     const source = FakeSource.last!;
     const scope = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
     const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] };
@@ -184,33 +187,37 @@ describe('web links with the browser pane', () => {
     vi.spyOn(root.querySelector('#detail .detail-body')!, 'getBoundingClientRect').mockReturnValue({ left: 1000, top: 40, width: options.width ?? 600, height: 800 } as DOMRect);
     window.innerWidth = 1600;
     window.dispatchEvent(new Event('resize'));
+    await rendered();
     source.emit('hello', { key: 'pk', groups: [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [row] }], scope, sessions: [session], items: [reply], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     source.emit('pane', { pane: { enabled: true, extension: 'paired', extensionId: 'ext', marker: null, shown: false, error: options.error ?? null } });
+    await rendered();
     return { posts, opened };
   };
-  const clickLink = (): MouseEvent => {
+  const clickLink = async (): Promise<MouseEvent> => {
     const event = new MouseEvent('click', { bubbles: true, cancelable: true });
 
     root.querySelector<HTMLElement>('.body a[href="https://example.com/docs"]')!.dispatchEvent(event);
+    await rendered();
     return event;
   };
 
 
 
   it('opens the link in a new browser tab at once when the Browser area is too narrow for the pane', async () => {
-    const { posts, opened } = start({ installed: true, width: 400 });
+    const { posts, opened } = await start({ installed: true, width: 400 });
 
     await flush();
-    expect(clickLink().defaultPrevented).toBe(false);
+    expect((await clickLink()).defaultPrevented).toBe(false);
     expect(posts.filter((post) => post.url.endsWith('/pane-open'))).toEqual([]);
     expect(opened).toEqual([]);
   });
 
   it("leaves a web link to the device's browser on an installed page on another device, whose pane is the computer's", async () => {
-    const remote = start({ installed: true, local: false });
+    const remote = await start({ installed: true, local: false });
 
     await flush();
-    expect(clickLink().defaultPrevented).toBe(false);
+    expect((await clickLink()).defaultPrevented).toBe(false);
     expect(remote.posts.filter((post) => post.url.endsWith('/pane-open'))).toEqual([]);
     expect(root.querySelector('[data-side="browser"]')).toBeNull();
   });
@@ -224,10 +231,10 @@ describe('web links with the browser pane', () => {
 
   it("opens a web link in the extension's tab group on a page on another device, when the extension answers", async () => {
     const extension = groupingExtension();
-    const remote = start({ installed: true, local: false, toExtension: extension.toExtension });
+    const remote = await start({ installed: true, local: false, toExtension: extension.toExtension });
 
     await flush();
-    expect(clickLink().defaultPrevented).toBe(true);
+    expect((await clickLink()).defaultPrevented).toBe(true);
     await flush();
     expect(extension.sent).toEqual([
       ['hlbibnhgkgnjkbfledhgjblacloneije', { type: 'links' }],
@@ -239,10 +246,10 @@ describe('web links with the browser pane', () => {
 
   it('opens the link in a new browser tab when the extension does not open it', async () => {
     const extension = groupingExtension({ error: 'No window with id: 5.' });
-    const remote = start({ installed: false, local: false, toExtension: extension.toExtension });
+    const remote = await start({ installed: false, local: false, toExtension: extension.toExtension });
 
     await flush();
-    clickLink();
+    await clickLink();
     await flush();
     expect(remote.opened).toEqual(['https://example.com/docs']);
   });
@@ -250,28 +257,28 @@ describe('web links with the browser pane', () => {
 
   it("opens a link in the extension's tab group on this computer while the pane has stopped", async () => {
     const extension = groupingExtension();
-    const stopped = start({ installed: true, error: 'The pane would not fit the column.', toExtension: extension.toExtension });
+    const stopped = await start({ installed: true, error: 'The pane would not fit the column.', toExtension: extension.toExtension });
 
     await flush();
-    expect(clickLink().defaultPrevented).toBe(true);
+    expect((await clickLink()).defaultPrevented).toBe(true);
     await flush();
     expect(extension.sent.at(-1)).toEqual(['hlbibnhgkgnjkbfledhgjblacloneije', { type: 'open', url: 'https://example.com/docs', until: 10_000 + LINK_ANSWER_MS - 500 }]);
     expect(stopped.opened).toEqual([]);
   });
 
   it('leaves a web link to the browser while the pane has stopped', async () => {
-    const stopped = start({ installed: true, error: 'The pane would not fit the column.' });
+    const stopped = await start({ installed: true, error: 'The pane would not fit the column.' });
 
     await flush();
-    expect(clickLink().defaultPrevented).toBe(false);
+    expect((await clickLink()).defaultPrevented).toBe(false);
     expect(stopped.posts.filter((post) => post.url.endsWith('/pane-open'))).toEqual([]);
   });
 
   it('leaves a web link to the browser on a page that is not the installed app', async () => {
-    const plain = start({ installed: false });
+    const plain = await start({ installed: false });
 
     await flush();
-    expect(clickLink().defaultPrevented).toBe(false);
+    expect((await clickLink()).defaultPrevented).toBe(false);
     expect(plain.posts.filter((post) => post.url.endsWith('/pane-open'))).toEqual([]);
   });
 });
@@ -332,9 +339,12 @@ describe('local file tabs', () => {
     vi.restoreAllMocks();
   });
 
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+  };
   const text = 'See [Review](.wip/review.md) · [9 screenshots](D:/w/.wip/shots/), [code](src/a.ts#L42), [pdf](doc.pdf), [log](big.log), [out](../secret.txt), [uri](file:///D:/w/src/a%20b.ts#L7-L9), [far](file:///E:/other/x.ts#L5) and [site](https://example.com/a).';
-  const start = (local = true, filePollMs = 1_000_000) => {
+  const start = async (local = true, filePollMs = 1_000_000) => {
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
       gets.push(url);
 
@@ -356,7 +366,7 @@ describe('local file tabs', () => {
 
       return { status, ok: status === 200, headers: { get: (name: string) => (name === 'ETag' ? etag : null) }, json: async () => answer.body } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, local, filePollMs });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadDiff: async () => module, local, filePollMs });
     const source = FakeSource.last!;
     const scope = (scopeGen = 3) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' });
     const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [] };
@@ -366,7 +376,9 @@ describe('local file tabs', () => {
     // Wide, so the file tabs show in the column beside the conversation.
     window.innerWidth = 1600;
     window.dispatchEvent(new Event('resize'));
+    await rendered();
     source.emit('hello', { key: 'pk', groups: [], scope: scope(), sessions: [session], items: [reply], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     return { page, source, scope, session, reply };
   };
   const link = (label: string) => [...root.querySelectorAll<HTMLElement>('a.path-link')].find((one) => one.textContent === label)!;
@@ -374,8 +386,9 @@ describe('local file tabs', () => {
   const localGets = () => gets.filter((url) => url.startsWith('/v1/conversation/local-file'));
 
   it('opens a Markdown file a reply links to in a closable tab, its pictures from the server and its links in tabs of their own', async () => {
-    start();
+    await start();
     link('Review').click();
+    await rendered();
     await flush();
 
     expect(localGets()).toEqual([localFileUrl('pk', '.wip/review.md')]);
@@ -389,12 +402,14 @@ describe('local file tabs', () => {
 
     // The same link shows the same tab, read again with its ETag, which an unchanged file answers with 304.
     link('Review').click();
+    await rendered();
     await flush();
     expect(localGets()).toEqual([localFileUrl('pk', '.wip/review.md'), localFileUrl('pk', '.wip/review.md')]);
     expect(tabs()).toEqual([['review.md', true]]);
     expect(root.querySelector('.file-viewer .artifact-doc h1')!.textContent).toBe('Review');
 
     root.querySelector<HTMLElement>('.file-viewer a.path-link')!.click();
+    await rendered();
     await flush();
     expect(localGets()[2]).toBe(localFileUrl('pk', 'D:/w/.wip/shots/a.png'));
     expect(tabs()).toEqual([['review.md', false], ['a.png', true]]);
@@ -402,15 +417,18 @@ describe('local file tabs', () => {
 
     // Closing the tab shown shows its neighbour, and closing the last leaves the file tabs.
     root.querySelector<HTMLElement>('.local-tab.selected [data-action="local-close"]')!.click();
+    await rendered();
     expect(tabs()).toEqual([['review.md', true]]);
     root.querySelector<HTMLElement>('.local-tab.selected [data-action="local-close"]')!.click();
+    await rendered();
     expect(tabs()).toEqual([]);
     expect(root.querySelector('.file-viewer')).toBeNull();
   });
 
   it('shows code at the line the link names in the file view, a folder in the explorer, a PDF in a frame, and why a file does not show', async () => {
-    start();
+    await start();
     link('code').click();
+    await rendered();
     await flush();
     await flush();
     expect(files).toEqual([{ path: 'D:/w/src/a.ts', contents: 'const a = 1;', line: 42 }]);
@@ -420,6 +438,7 @@ describe('local file tabs', () => {
 
     // A folder of the worktree opens in the Files tab, at that folder, and gets no tab.
     link('9 screenshots').click();
+    await rendered();
     await flush();
     expect(tabs().map(([name]) => name)).toEqual(['a.ts']);
     expect(root.querySelector('#detail [data-side="files"]')!.getAttribute('aria-selected')).toBe('true');
@@ -433,24 +452,28 @@ describe('local file tabs', () => {
     expect(root.querySelector('.changes-tree [data-action="tree-disk"][data-path=".wip/shots/a.png"]')).not.toBeNull();
 
     link('pdf').click();
+    await rendered();
     await flush();
     expect(root.querySelector('.file-viewer iframe.artifact-pdf')!.getAttribute('src')).toBe(localFileUrl('pk', 'D:/w/doc.pdf', true));
     expect(root.querySelector('.file-viewer iframe')!.hasAttribute('sandbox')).toBe(false);
 
     link('log').click();
+    await rendered();
     await flush();
     expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('This file is too large to show here.');
 
     link('out').click();
+    await rendered();
     await flush();
     expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('No such file in this conversation’s folders.');
   });
 
   it('says when a folder link is outside the worktree and opens no tab', async () => {
     answers['E:/other/'] = { status: 200, body: file({ path: 'E:/other', name: 'other', kind: 'dir', entries: [] }) };
-    start();
+    await start();
     root.querySelector('#panel .body')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="E:/other/">other</a>');
     link('other').click();
+    await rendered();
     await flush();
 
     expect(tabs()).toEqual([]);
@@ -460,9 +483,10 @@ describe('local file tabs', () => {
 
   it('opens the file tree at its root for a link to the worktree itself', async () => {
     answers['./'] = { status: 200, body: file({ path: 'D:/w', name: 'w', kind: 'dir', entries: [] }) };
-    start();
+    await start();
     root.querySelector('#panel .body')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="./">here</a>');
     link('here').click();
+    await rendered();
     await flush();
 
     expect(tabs()).toEqual([]);
@@ -473,21 +497,24 @@ describe('local file tabs', () => {
   it('plays a linked recording or video in the file viewer', async () => {
     answers['note.mp3'] = { status: 200, body: file({ path: 'D:/w/note.mp3', name: 'note.mp3', kind: 'audio', modified: 5 }) };
     answers['demo.mp4'] = { status: 200, body: file({ path: 'D:/w/demo.mp4', name: 'demo.mp4', kind: 'video', modified: 6 }) };
-    start();
+    await start();
     root.querySelector('#panel .body')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="note.mp3">note</a><a class="path-link" data-action="local-file" data-target="demo.mp4">demo</a>');
     link('note').click();
+    await rendered();
     await flush();
     expect(root.querySelector('.file-viewer audio.media')!.getAttribute('src')).toBe(`${localFileUrl('pk', 'D:/w/note.mp3', true)}&v=5`);
     expect(root.querySelector('.file-viewer .artifact-type')!.getAttribute('aria-label')).toBe('Recording');
     link('demo').click();
+    await rendered();
     await flush();
     expect(root.querySelector('.file-viewer video.media')!.getAttribute('src')).toBe(`${localFileUrl('pk', 'D:/w/demo.mp4', true)}&v=6`);
     expect(root.querySelector('.file-viewer a[title="Open in new window"]')!.getAttribute('href')).toBe(`${localFileUrl('pk', 'D:/w/demo.mp4', true)}&v=6`);
   });
 
   it("wraps a code tab's long lines as the Changes tab's diffs do, by this device's choice, which its Wrap toggles for both", async () => {
-    start();
+    await start();
     link('code').click();
+    await rendered();
     await flush();
     await flush();
 
@@ -498,6 +525,7 @@ describe('local file tabs', () => {
     expect(wrap().getAttribute('aria-pressed')).toBe('false');
 
     wrap().click();
+    await rendered();
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('on');
     // The viewer draws again with the choice before the next paint.
     await Promise.resolve();
@@ -507,6 +535,7 @@ describe('local file tabs', () => {
     expect(files).toHaveLength(1);
 
     wrap().click();
+    await rendered();
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
     await Promise.resolve();
     expect(wraps.at(-1)).toBe(false);
@@ -514,8 +543,9 @@ describe('local file tabs', () => {
 
   it('opens a file: URI link in a file tab at its line, asking the server for the decoded path', async () => {
     answers['D:/w/src/a b.ts'] = { status: 200, body: file({ path: 'D:/w/src/a b.ts', name: 'a b.ts', contents: 'const b = 2;' }) };
-    start();
+    await start();
     link('uri').click();
+    await rendered();
     await flush();
     await flush();
     expect(localGets()).toEqual([localFileUrl('pk', 'D:/w/src/a b.ts')]);
@@ -524,35 +554,42 @@ describe('local file tabs', () => {
   });
 
   it('opens a focused link with Enter, leaves web links to the browser, and closes the tabs only when the work item changes', async () => {
-    const { source, scope } = start();
+    const { source, scope } = await start();
 
     expect(root.querySelector('a[href="https://example.com/a"]')!.getAttribute('target')).toBe('_blank');
     link('Review').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await rendered();
     await flush();
     expect(tabs()).toEqual([['review.md', true]]);
 
     // A reconnect's new scope generation, or a new session of the work item as Approve starts, keeps them; another work item closes them.
     source.emit('scope', { scope: scope(4) });
+    await rendered();
     await flush();
     expect(tabs()).toHaveLength(1);
     source.emit('scope', { scope: { ...scope(5), sessionId: 's2' } });
+    await rendered();
     await flush();
     expect(tabs()).toHaveLength(1);
     source.emit('scope', { scope: { ...scope(6), workItemId: 2, sessionId: 's3' } });
+    await rendered();
     await flush();
     expect(tabs()).toEqual([]);
   });
 
   it('shows the file tab in place of the conversation on a narrow page, and the conversation again once its last tab closes', async () => {
-    start();
+    await start();
     window.innerWidth = 700;
     window.dispatchEvent(new Event('resize'));
+    await rendered();
     await flush();
     link('Review').click();
+    await rendered();
     await flush();
     expect(root.querySelector('#head .local-tab.selected')).not.toBeNull();
     expect(root.querySelector('.timeline')).toBeNull();
     root.querySelector<HTMLElement>('.local-tab.selected [data-action="local-close"]')!.click();
+    await rendered();
     expect(root.querySelector('.timeline')).not.toBeNull();
   });
 
@@ -561,34 +598,39 @@ describe('local file tabs', () => {
 
     answers['D:/w/.wip/shots/'] = refusal;
     answers['../secret.txt'] = refusal;
-    start(false);
+    await start(false);
     link('Review').click();
+    await rendered();
     await flush();
     expect(localGets()).toEqual([localFileUrl('pk', '.wip/review.md')]);
     expect(root.querySelector('.file-viewer .artifact-doc h1')!.textContent).toBe('Review');
     expect(root.querySelector('.file-viewer a.path-link')).not.toBeNull();
 
     link('9 screenshots').click();
+    await rendered();
     await flush();
     expect(root.querySelector('.local-entries')).toBeNull();
     expect(root.querySelector('.file-viewer .empty')!.textContent).toBe(refusal.body.error);
 
     link('out').click();
+    await rendered();
     await flush();
     expect(root.querySelector('.file-viewer .empty')!.textContent).toBe(refusal.body.error);
 
     // A file: URI outside what the device may read is still a link, and its tab says why.
     answers['E:/other/x.ts'] = refusal;
     link('far').click();
+    await rendered();
     await flush();
     expect(root.querySelector('.file-viewer .empty')!.textContent).toBe(refusal.body.error);
     expect(tabs()).toEqual([['review.md', false], ['shots', false], ['secret.txt', false], ['x.ts', true]]);
   });
 
   describe('reading an open file again', () => {
-    const setVisibility = (state: 'visible' | 'hidden') => {
+    const setVisibility = async (state: 'visible' | 'hidden') => {
       Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
+      await rendered();
     };
     /** The next periodic read, and its answer drawn. */
     const tick = async () => {
@@ -600,14 +642,15 @@ describe('local file tabs', () => {
     const heading = () => root.querySelector('.file-viewer .artifact-doc h1')?.textContent;
 
     beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
-    afterEach(() => {
+    afterEach(async () => {
       vi.useRealTimers();
-      setVisibility('visible');
+      await setVisibility('visible');
     });
 
     it('shows a Markdown file changed on disk while its tab is in view, asking with the ETag it holds', async () => {
-      start(true, 10);
+      await start(true, 10);
       link('Review').click();
+      await rendered();
       await flush();
       const first = JSON.stringify(answers['.wip/review.md']!.body);
 
@@ -627,8 +670,9 @@ describe('local file tabs', () => {
     });
 
     it('replaces the text of code in the view it is in, keeping its place, rather than drawing a new view', async () => {
-      start(true, 10);
+      await start(true, 10);
       link('code').click();
+      await rendered();
       await flush();
       await flush();
       expect(files).toHaveLength(1);
@@ -640,8 +684,9 @@ describe('local file tabs', () => {
     });
 
     it('keeps what it shows while the server does not answer or refuses, says when the file is gone, and shows it once it is back', async () => {
-      start(true, 10);
+      await start(true, 10);
       link('Review').click();
+      await rendered();
       await flush();
       answers['.wip/review.md'] = { status: 500, body: { error: 'restarting' } };
       await tick();
@@ -657,14 +702,16 @@ describe('local file tabs', () => {
     });
 
     it('drops an answer read for what the page showed before, as before a change of session', async () => {
-      const { source, scope } = start(true, 10);
+      const { source, scope } = await start(true, 10);
 
       link('Review').click();
+      await rendered();
       await flush();
       answers['.wip/review.md'] = review('# From the earlier session');
       held = { path: '.wip/review.md', release: () => {} };
       await tick();
       source.emit('scope', { scope: { ...scope(4), sessionId: 's2' } });
+      await rendered();
       await flush();
       held.release();
       await flush();
@@ -673,13 +720,15 @@ describe('local file tabs', () => {
     });
 
     it('reads a file again when its first read answered for what the page showed before, rather than staying loading', async () => {
-      const { source, scope } = start(true, 10);
+      const { source, scope } = await start(true, 10);
 
       held = { path: '.wip/review.md', release: () => {} };
       link('Review').click();
+      await rendered();
       await flush();
       expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('Reading the file…');
       source.emit('scope', { scope: { ...scope(4), sessionId: 's2' } });
+      await rendered();
       await flush();
       const release = held.release;
 
@@ -693,8 +742,9 @@ describe('local file tabs', () => {
     });
 
     it('keeps the answer of a slow read through the polls made while it is on its way', async () => {
-      start(true, 10);
+      await start(true, 10);
       link('Review').click();
+      await rendered();
       await flush();
       answers['.wip/review.md'] = review('# Slow');
       held = { path: '.wip/review.md', release: () => {} };
@@ -717,10 +767,11 @@ describe('local file tabs', () => {
     });
 
     it('reads nothing while the page is hidden, and reads at once when it shows again', async () => {
-      start(true, 10);
+      await start(true, 10);
       link('Review').click();
+      await rendered();
       await flush();
-      setVisibility('hidden');
+      await setVisibility('hidden');
       const before = localGets().length;
 
       answers['.wip/review.md'] = review('# Seen later');
@@ -730,17 +781,19 @@ describe('local file tabs', () => {
       expect(heading()).toBe('Review');
 
       // Shown again, it reads without waiting for the next periodic read.
-      setVisibility('visible');
+      await setVisibility('visible');
       await flush();
       expect(localGets()).toHaveLength(before + 1);
       expect(heading()).toBe('Seen later');
     });
 
     it('reads nothing while another tab shows in its place', async () => {
-      start(true, 10);
+      await start(true, 10);
       link('Review').click();
+      await rendered();
       await flush();
       root.querySelector<HTMLElement>('#detail [data-action="diff-tab"]')!.click();
+      await rendered();
       await flush();
       const shownStatus = localGets().length;
 
@@ -750,18 +803,24 @@ describe('local file tabs', () => {
     });
 
     it("reads nothing while a phone shows the list over the conversation", async () => {
-      const { source, scope, session, reply } = start(true, 10);
+      const { source, scope, session, reply } = await start(true, 10);
       const row = { workItemId: 1, ticketId: null, title: 'Fix it', priority: null, time: null, ticket: 'gh 1', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, voice: null, history: null };
-      const hello = () => source.emit('hello', { key: 'pk', groups: [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [row] }], scope: scope(), sessions: [session], items: [reply], more: false, status: null, artifacts: [], unread: 0 });
+      const hello = async () => {
+        source.emit('hello', { key: 'pk', groups: [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [row] }], scope: scope(), sessions: [session], items: [reply], more: false, status: null, artifacts: [], unread: 0 });
+        await rendered();
+      };
 
       window.innerWidth = 390;
       window.dispatchEvent(new Event('resize'));
-      hello();
+      await rendered();
+      await hello();
       root.querySelector<HTMLElement>('#list [data-action="select"][data-work-item="1"]')!.click();
-      hello();
+      await rendered();
+      await hello();
       await flush();
       expect(root.classList.contains('listing')).toBe(false);
       link('Review').click();
+      await rendered();
       await flush();
       await tick();
       const shown = localGets().length;
@@ -769,6 +828,7 @@ describe('local file tabs', () => {
       // Read on opening and again while in view.
       expect(shown).toBe(2);
       root.querySelector<HTMLElement>('[data-action="back"]')!.click();
+      await rendered();
       await flush();
       expect(root.classList.contains('listing')).toBe(true);
       await tick();
@@ -778,11 +838,12 @@ describe('local file tabs', () => {
 
     it('loads a picture again when its time changes', async () => {
       answers['D:/w/.wip/shots/a.png'] = { status: 200, body: file({ path: 'D:/w/.wip/shots/a.png', name: 'a.png', kind: 'image', modified: 1 }) };
-      start(true, 10);
+      await start(true, 10);
       const page = pages.at(-1)!;
       void page;
       root.querySelector('#panel .body')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target="D:/w/.wip/shots/a.png">a.png</a>');
       link('a.png').click();
+      await rendered();
       await flush();
       expect(root.querySelector('.file-viewer img.media')!.getAttribute('src')).toBe(`${localFileUrl('pk', 'D:/w/.wip/shots/a.png', true)}&v=1`);
 

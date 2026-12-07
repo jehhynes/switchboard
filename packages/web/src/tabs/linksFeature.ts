@@ -19,6 +19,7 @@ import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import type { TabCommands } from './tabCommands.js';
+import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { canInstallExtension, frameCover, IframeBrowser, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS, postToHost } from './iframeBrowser.js';
 import type { BrowserIdentity, FrameCover } from './iframeBrowser.js';
 import { hostMessage } from '@switchboard/core/embedding';
@@ -61,13 +62,6 @@ export interface LinksPorts {
 export interface LinksPanes {
   /** The panes the website frame's slot lies in, whose size moves it. */
   readonly panes: readonly HTMLElement[];
-  /** Runs at once a draw asked for and not yet run, so the frame's place is measured from what the page shows. */
-  flush(): void;
-  /**
-   * Whether the phone's list shows in the conversation's place as last drawn: the website frame lies over what the page shows, so it follows
-   * the draw rather than the layout's choice, which the next draw shows.
-   */
-  listShown(): boolean;
   /**
    * The page's moments the link tabs follow: the draw's end, where the frame's place is measured from what was drawn, and each stream event once
    * all its slices are written.
@@ -92,6 +86,8 @@ export interface LinksOwners {
   seen: Pick<SeenMarks, 'hostFocus'>;
   /** The list header's dialogs, where Get the browser extension offers the extension's download. */
   dialogs: Pick<HeaderDialog, 'open'>;
+  /** Whether the phone's list shows in the conversation's place, where no website frame shows. */
+  layout: Pick<PageLayoutSlice, 'listing'>;
   /** History's tab kind: a work item with links opens on Browser while History is closed. */
   history: { readonly kind: Pick<TabKind, 'shows'> };
   /**
@@ -370,10 +366,9 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
   /** Tells the extension's host where the website frame shows, if it shows, and what of the page covers it. */
   const reportFrames = (): void => {
     if (signal.aborted) return;
-    panes.flush();
     // With no Browser tab no frame shows, so the layers over one are not looked for: reportFrames runs at every draw.
     const shown = browserTab();
-    iframe.place(shown && owners.connection.connected() && !opening() && (poolRow() !== null || (showBrowser() && owners.tabs.shown() === kind)) && !panes.listShown() ? frameLayers() : null);
+    iframe.place(shown && owners.connection.connected() && !opening() && (poolRow() !== null || (showBrowser() && owners.tabs.shown() === kind)) && !owners.layout.listing() ? frameLayers() : null);
   };
 
   const iframeRenew = setInterval(() => void iframe.renew(), IFRAME_RENEW_MS);

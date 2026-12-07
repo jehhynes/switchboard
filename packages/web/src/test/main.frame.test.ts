@@ -2,7 +2,7 @@ import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 
 import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
-import { drawAtOnce } from './drawAtOnce.js';
+import { rendered } from './rendered.js';
 import { showToast } from '../shell/toast.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -42,15 +42,18 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  const click = async (selector: string) => {
+    root.querySelector<HTMLElement>(selector)!.click();
+    await rendered();
+  };
   /** Opens or closes a menu, whose component draws it, and runs the microtasks after that draw: the page paints only after them. */
   const toggleMenu = async (selector: string) => {
-    act(() => click(selector));
+    await act(() => click(selector));
     for (let turn = 0; turn < 4; turn++) await Promise.resolve();
   };
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
@@ -60,8 +63,11 @@ describe('the page in use', () => {
     panel.querySelectorAll('.reply-fade-text').forEach((glimpse) => glimpse.remove());
     return panel.textContent;
   };
-  const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+  const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
+    {
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+  await rendered();
+};
 
   it('shows the embedded browser in its host, and keeps it showing under a menu, toast or modal, sending the layers over it and the backdrop darkening', async () => {
     const postMessage = vi.fn();
@@ -92,20 +98,21 @@ describe('the page in use', () => {
     const page = startPage(root, {
       linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
-      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000,
       toExtension: async () => ({ ok: true }),
     });
     const source = FakeSource.last!;
-    hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
+    await hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
     for (let index = 0; index < 8; index++) {
       source.emit('artifact', { artifact: { path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 10_000 + index } });
+      await rendered();
     }
     await flush();
-    click('#detail [data-action="iframe-open"]');
+    await click('#detail [data-action="iframe-open"]');
     await flush();
     // The column's strip narrowed to room for the chosen tab alone, so the rest go into More.
     boxes['side-switch'] = { left: 1000, top: 85, right: 1001, bottom: 120 };
-    click('#detail .link-tab.selected [data-action="iframe-open"]');
+    await click('#detail .link-tab.selected [data-action="iframe-open"]');
     await flush();
     const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1);
     expect(last()).toMatchObject({ left: 1000, holes: [], dim: 0, modal: false });
@@ -161,6 +168,7 @@ describe('the page in use', () => {
     await flush();
     expect(last()).toMatchObject({ left: 1000, holes: [{ left: 900, top: 100, width: 600, height: 100 }] });
     root.querySelector('#toast [data-action="toast-dismiss"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await rendered();
     await vi.waitFor(() => expect(last()).toMatchObject({ left: 1000, holes: [] }), { timeout: 4_000 });
 
     // A layer sliding over the frame is followed each frame while its transition runs, not only when it ends.
@@ -169,11 +177,13 @@ describe('the page in use', () => {
     root.append(sliding);
     await flush();
     sliding.dispatchEvent(new Event('transitionrun', { bubbles: true }));
+    await rendered();
     boxes['sliding'] = { left: 950, top: 200, right: 1200, bottom: 400 };
     await vi.waitFor(() => expect(last()).toMatchObject({ holes: [{ left: 950, top: 200, width: 250, height: 200 }] }), { timeout: 4_000 });
     boxes['sliding'] = { left: 1000, top: 200, right: 1300, bottom: 400 };
     await vi.waitFor(() => expect(last()).toMatchObject({ holes: [{ left: 1000, width: 300 }] }), { timeout: 4_000 });
     sliding.dispatchEvent(new Event('transitionend', { bubbles: true }));
+    await rendered();
     const sent = postMessage.mock.calls.length;
     await new Promise((done) => setTimeout(done, 60));
     // Stopped, it is no longer followed.
@@ -200,20 +210,21 @@ describe('the page in use', () => {
     const page = startPage(root, {
       linkKinds: LINK_KINDS,
       fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
-      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000,
       toExtension: async () => ({ ok: true }),
     });
     const source = FakeSource.last!;
-    hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
+    await hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
     for (let index = 0; index < 8; index++) {
       source.emit('artifact', { artifact: { path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 10_000 + index } });
+      await rendered();
     }
     await flush();
-    click('#detail [data-action="iframe-open"]');
+    await click('#detail [data-action="iframe-open"]');
     await flush();
     // The column's strip narrowed to room for the chosen tab alone, so the rest go into More.
     narrow = true;
-    click('#detail .link-tab.selected [data-action="iframe-open"]');
+    await click('#detail .link-tab.selected [data-action="iframe-open"]');
     await flush();
     const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1);
 

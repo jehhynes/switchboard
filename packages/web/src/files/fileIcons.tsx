@@ -2,6 +2,7 @@
 // VS Code picks it. The mapping and the font load the first time an icon is asked for; until then, and when they cannot load, a file shows the
 // generic file codicon. Any list of files on the page draws its icons with `FileIcon` or `fileIconClass`.
 import type { VNode } from 'preact';
+import type { Store } from '../shell/store.js';
 
 /** The mapping generate-seti-icons.mjs writes to src/seti/file-icons.json, which the server serves as /page/file-icons.json. */
 export interface FileIconMap {
@@ -151,6 +152,16 @@ export function registerFileIconLoader(next: Loader): () => void {
       loader = null;
     }
   };
+}
+
+/**
+ * Registers the page's loader, which sets the `fileIcons` slice once the mapping is in, so the page's tree draws the icons; answers the function
+ * that drops the loader.
+ */
+export function pageFileIcons(store: Store, fetch: typeof globalThis.fetch): () => void {
+  const slice = store.own<'fileIcons', boolean>('fileIcons', false);
+
+  return registerFileIconLoader({ fetch, loaded: () => slice.set(true) });
 }
 
 /** Forgets the mapping and the loader, for tests. */

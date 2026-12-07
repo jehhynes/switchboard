@@ -51,9 +51,10 @@ export interface TabOwners {
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'end' | 'row'> } };
 }
 
-/** What the page's draw gives the tab choice: the draw. */
+/** What the page gives the tab choice: the focus it moves once its next draw is on the page. */
 export interface TabPanes {
-  draw(): void;
+  /** Focuses the element `find` gives once the page has drawn its pending change. */
+  focusAfterDraw(find: () => HTMLElement | null): void;
 }
 
 /** Adds the `savedTabs` slice to the store and gives the tab choice's commands and selectors; `register` takes the page's tab kinds. */
@@ -167,19 +168,14 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     /** Chooses a tab of the column or of the conversation (`TabChoice.choose`). */
     choose,
     /**
-     * Shows a kind's tab and draws. Asked for from a menu (`menu`), it is a tab the page chose (`clearChoices`) and its tab takes the focus.
+     * Shows a kind's tab. Asked for from a menu (`menu`), it is a tab the page chose (`clearChoices`) and its tab takes the focus once drawn.
      */
     show(kind: TabKind, menu = false): void {
       choose(kind);
 
       if (menu) {
         clearChoices();
-      }
-
-      panes.draw();
-
-      if (menu) {
-        strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
+        panes.focusAfterDraw(() => strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`));
       }
     },
     /** Chooses the tab of a kind that opens one of its documents; the page draws once the kind's own state changes. */
@@ -192,14 +188,12 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     showHome(): void {
       choose(choice().home);
       clearChoices();
-      panes.draw();
       saveTab();
     },
     /** Shows a fixed tab of the column's strip or the conversation's as the operator's choice, and keeps it in the server. */
     pick(kind: TabKind): void {
       choose(kind);
       clearChoices();
-      panes.draw();
       saveTab();
     },
     /**
@@ -233,10 +227,8 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
         }
       }
 
-      panes.draw();
-
       if (tab?.selected === true || focused) {
-        strip().querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]')?.focus();
+        panes.focusAfterDraw(() => strip().querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]'));
       }
     },
     openTabs,

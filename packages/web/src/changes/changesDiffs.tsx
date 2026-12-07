@@ -3,7 +3,7 @@
 // layout and diffs the `changes` slice (changesSlice.ts) holds, draws each file's header controls into it, goes to files and changes by key,
 // and disposes it when the view leaves the page or the list's range changes.
 import type { VNode } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { Chevron, DiffTools, emptyNote, rowShape } from './changes.js';
 import type { DiffToolHandlers } from './changes.js';
 import type { ChangesSlice } from './changesSlice.js';
@@ -75,7 +75,7 @@ export interface ChangesDiffsProps {
   ticks: Pick<ViewedTicks, 'toggle'>;
   /** The layout and wrapping the tab's view shows with. */
   shown: Shown;
-  ports: Pick<PanePorts, 'draw' | 'loadDiff'>;
+  ports: Pick<PanePorts, 'loadDiff'>;
   /** Where this component puts its keys' handler, which the tab's view runs for a key it does not take (`viewKey`). */
   keys: { current: ((event: KeyboardEvent) => boolean) | null };
 }
@@ -96,6 +96,8 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
   const loading = useRef(false);
   const failed = useRef<'failed' | 'said' | null>(null);
   const latest = useRef(shown);
+  // The viewer's module loaded or failed to: the diffs draw again to mount it or say why.
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
   const list = repository.list;
   const tools: DiffToolHandlers = { quote: changes.quote, file: changes.showOnDisk, viewed: (path) => void ticks.toggle(path) };
 
@@ -402,7 +404,7 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
 
       if (module === null) {
         failed.current = 'failed';
-        ports.draw();
+        redraw(undefined);
         return;
       }
 
@@ -410,7 +412,7 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
 
       // The list went or emptied while the module loaded, as when another range was chosen: the next draw says why, or mounts once it is read.
       if (now === null || now.rows.length === 0) {
-        ports.draw();
+        redraw(undefined);
         return;
       }
 

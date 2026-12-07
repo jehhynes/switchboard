@@ -49,6 +49,11 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
 
   if (openedAt !== null && !open) setOpenedAt(null);
 
+  // The focus as the menu draws closed, read before the draw takes it out of the page: a control the menu ran, which its opener gets back.
+  const shut = useRef<{ wasOpen: boolean; focus: Element | null }>({ wasOpen: false, focus: null });
+
+  shut.current = { wasOpen: shut.current.wasOpen, focus: shut.current.wasOpen && !open ? document.activeElement : null };
+
   const close = (refocus = false): void => {
     setOpen(false);
     if (refocus) opener.current?.focus();
@@ -79,6 +84,12 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
 
   useLayoutEffect(() => {
     if (open && anchor.current !== null) place(anchor.current);
+
+    const { focus } = shut.current;
+
+    shut.current = { wasOpen: open, focus: null };
+
+    if (focus !== null && !focus.isConnected && (document.activeElement === null || document.activeElement === document.body)) opener.current?.focus({ preventScroll: true });
   });
   useLayoutEffect(() => {
     if (!open) return;

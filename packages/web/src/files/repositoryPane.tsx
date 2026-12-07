@@ -2,7 +2,7 @@
 // the tree pinned beside the view or opened as a flyout from the bar, its splitter, the bar, what the tab shows under it, and the file view
 // over that while a file shows, with the tree's keys; a press outside the flyout closes it.
 import type { ComponentChildren, Ref, VNode } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { device } from '../shell/deviceStorage.js';
 import type { DiffModule } from '../diff/types.js';
 import { FileOverlay } from './repositoryFileView.js';
@@ -32,7 +32,6 @@ export interface Shown {
 export interface PanePorts {
   /** The page key, null before the stream's hello. */
   key(): string | null;
-  draw(): void;
   /** The diff viewer's module, loaded once for both tabs; null when it cannot load. */
   loadDiff(): Promise<DiffModule | null>;
 }
@@ -87,6 +86,8 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   const focusTreeButton = useRef(false);
   const treeButton = useRef<HTMLButtonElement>(null);
   const latest = useRef(props);
+  // What the pane reads from this device and from its own size, which no slice holds: a change to either draws the pane again.
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
   const width = widthOf(pane);
   const pinned = treePinned(width, device.read(TREE_PIN_KEY), phone());
   const canPin = !phone() && (width === 0 || width >= TREE_FLYOUT_MAX_WIDTH);
@@ -108,7 +109,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     commands.flyout(flyoutNow);
     // A tree hidden while it had the focus hands it to the bar's tree button, so the keys still have a place.
     focusTreeButton.current = focused && !pinnedIn(pane) && !flyoutNow;
-    ports.draw();
+    redraw(undefined);
   };
 
   /**
@@ -129,7 +130,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     if (event.key === 'Escape' && !pinnedIn(pane) && now.flyout) {
       commands.flyout(false);
       focusTreeButton.current = true;
-      ports.draw();
+      redraw(undefined);
       return true;
     }
 
@@ -173,7 +174,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     } else {
       if (!pinnedIn(pane)) {
         commands.flyout(true);
-        ports.draw();
+        redraw(undefined);
       }
 
       target.closest('.diff-view')!.querySelector<HTMLInputElement>('.changes-tree input[data-tree-search]')?.focus();
@@ -209,7 +210,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     const here = target.closest<HTMLElement>('.diff-view');
 
     commands.closeFile();
-    ports.draw();
+    redraw(undefined);
     here?.focus();
     return true;
   };
@@ -217,14 +218,14 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   /** The bar's tree button opens or closes the flyout. */
   const flyout = (): void => {
     commands.flyout(!commands.view().flyout);
-    ports.draw();
+    redraw(undefined);
   };
   const treeHandlers: TreeHandlers = {
     toggle: (rowKey, sha) => {
       const open = commands.toggleRow(rowKey);
 
       latest.current.rowToggled(rowKey, open, sha);
-      ports.draw();
+      redraw(undefined);
     },
     pin: togglePin,
     option: commands.option,
@@ -252,7 +253,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       if (dragged > 0) {
         device.write(TREE_WIDTH_KEY, String(dragged));
         // The view's width changed with it, which can change Auto's layout.
-        ports.draw();
+        redraw(undefined);
       }
     };
 
@@ -267,13 +268,13 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     // Lines selected in a view drawn before are not selected in this one.
     latest.current.commands.select(null);
 
-    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => ports.draw()) : null;
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => redraw(undefined)) : null;
     const host = element.current!.querySelector<HTMLElement>(':scope > .diff-host');
     const inside = (target: EventTarget | null): boolean => target instanceof Node && [treeRef.current, treeButton.current].some((one) => one?.contains(target) === true);
     const closeFlyout = (target: EventTarget | null): void => {
       if (latest.current.commands.view().flyout && !pinnedIn(pane) && !inside(target)) {
         latest.current.commands.flyout(false);
-        ports.draw();
+        redraw(undefined);
       }
     };
     const press = (event: Event): void => closeFlyout(event.target);

@@ -33,7 +33,6 @@ export interface TabDeps {
   repository: RepositorySlice;
   requests: RequestDeps;
   key(): string | null;
-  draw(): void;
   /** Puts a quote of lines at the end of the message being written, for the conversation the page shows. */
   quote?(text: string): void;
 }
@@ -58,12 +57,10 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
 
     if (deps.key() === null || choices.query.trim() === '' || !choices.text) {
       tree({ search: null });
-      deps.draw();
       return;
     }
 
     tree({ search: 'running', searchError: null });
-    deps.draw();
 
     const answer = await deps.repository.search(choices, gen);
 
@@ -72,7 +69,6 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
     }
 
     tree('found' in answer ? { search: answer.found } : { search: null, searchError: answer.error });
-    deps.draw();
   };
 
   /**
@@ -134,7 +130,6 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
 
     if (entry !== null && !(entry.state === 'error' && shown.entry.state === 'error' && entry.error === shown.entry.error)) {
       update({ file: { ...shown, entry } });
-      deps.draw();
     }
   };
 
@@ -177,7 +172,6 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
         }, 250);
       }
 
-      deps.draw();
     },
 
     flyout(open: boolean): void {
@@ -188,7 +182,6 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
     openFile(open: FileOpen): void {
       update({ file: open, selection: null });
       fileNewer = false;
-      deps.draw();
       void readFile(open);
     },
 
@@ -203,14 +196,12 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
 
       if (file !== null) {
         update({ file: { ...file, source: !file.source } });
-        deps.draw();
       }
     },
 
     /** Wraps long lines, or stops wrapping them: the opposite of what the view shows now, kept on this device even where Settings cannot be changed, as on a paired phone. */
     wrap(shown: { wrap: boolean }): void {
       keepWrap(shown.wrap ? 'off' : 'on');
-      deps.draw();
     },
 
     select(selection: FileSelection): void {
@@ -223,10 +214,6 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
       const was = now.selection?.in === 'file';
 
       update({ selection: range === null ? (was ? null : now.selection) : now.file === null ? now.selection : { path: now.file.path, range, in: 'file' } });
-
-      if (was !== (range !== null)) {
-        deps.draw();
-      }
     },
 
     /** Puts the lines selected in the file view in the message, with the file, lines and revision. */

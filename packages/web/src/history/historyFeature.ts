@@ -95,6 +95,14 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
 
   /** The States dialog's picker takes the focus. */
   const focusPicker = (): void => document.querySelector<HTMLElement>('.hist-state-pick')?.focus();
+  /** Where a step or closing the States dialog moves the focus, once the pane has drawn the dialog as it changed and the layers took it in. */
+  let focusNext: (() => void) | null = null;
+  const settleFocus = (): void => {
+    const run = focusNext;
+
+    focusNext = null;
+    run?.();
+  };
 
   const actions: HistoryActions = {
     chip: history.chip,
@@ -107,17 +115,19 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
     step: (step) => {
       const focused = document.activeElement;
 
-      // A step button that reached the end is disabled, and Back to latest goes, so the focus moves to the picker.
-      if (history.step(step, session.state(), head()) && ((focused instanceof HTMLButtonElement && focused.disabled) || step === Infinity)) {
-        focusPicker();
+      // A step button that reached the end is disabled once drawn, and Back to latest goes, so the focus moves to the picker.
+      if (history.step(step, session.state(), head())) {
+        focusNext = () => {
+          if (step === Infinity || (focused instanceof HTMLButtonElement && focused.disabled)) focusPicker();
+        };
       }
     },
     pick: history.pick,
     closeStates: () => {
       const opener = history.closeStates();
 
-      // Closing the dialog gives the focus back to the button that opened it.
-      if (opener !== null) document.querySelector<HTMLElement>(opener)?.focus();
+      // Closing the dialog gives the focus back to the button that opened it, once the page under the dialog is no longer inert.
+      if (opener !== null) focusNext = () => document.querySelector<HTMLElement>(opener)?.focus();
     },
     open: (target) => {
       switch (target.kind) {
@@ -155,12 +165,14 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
       reads.follow(shows ? (list.row()?.history ?? null) : null);
       mount(panes.statesHost, shows && offered() ? h(MarkdownLinksContext.Provider, { value: panes.links }, h(HistoryStates, drawn())) : null);
       panes.layers.sync();
+      settleFocus();
     });
     useLayoutEffect(
       () => () => {
         reads.follow(null);
         mount(panes.statesHost, null);
         panes.layers.sync();
+        focusNext = null;
       },
       [],
     );

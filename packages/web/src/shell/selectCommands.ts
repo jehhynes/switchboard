@@ -42,10 +42,9 @@ export interface SelectingOwners {
   readonly parts: () => SelectingParts;
 }
 
-/** What the page's draw gives the commands: its keeping of the shown work item's tabs, and its draw. */
+/** What the page gives the commands: its keeping of the shown work item's tabs. */
 export interface SelectPanes {
   rememberTabs(): void;
-  draw(): void;
 }
 
 /** The selection's commands. */
@@ -123,8 +122,6 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       selection.settle();
       // The row control's form closes last, since closing an open one draws the page.
       list.cancelDialog();
-      // A narrow screen leaves the list at once; the conversation follows with the select's scope.
-      panes.draw();
     },
     /**
      * Shows one session of the shown work item from its dropdown or the earlier session's note: an earlier one read-only, or with null its current
@@ -145,7 +142,6 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       toast.clear('warning');
       selection.chooseSession({ workItemId, sessionId });
       selection.ask();
-      panes.draw();
     },
   };
 }

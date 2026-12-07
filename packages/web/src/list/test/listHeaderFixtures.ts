@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -66,18 +66,27 @@ export const orphans = notice('orphans:1', { text: '1 held session without a wor
 
       return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, reload: () => void reloads++, ...(local === undefined ? {} : { local }) });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, reload: () => void reloads++, ...(local === undefined ? {} : { local }) });
 
     return { page, source: FakeSource.last! };
   };
-  export const flush = () => new Promise((resolve) => setImmediate(resolve));
-  /** Clicks the element, and draws what the click changed in a component's own state, as the browser does before the next event. */
-  export const click = (selector: string) => act(() => root.querySelector<HTMLElement>(selector)!.click());
-  /** The orphans notice's Review, from the bell. */
-  export const review = () => {
-    click('.notice-bell');
-    click('[data-action="list-notice-action"][data-kind="held"]');
+  export const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
   };
-  export const hello = (source: FakeSource, patch: Record<string, unknown> = {}) => source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], header: header(), scope: null, ...patch });
+  /** Clicks the element, and draws what the click changed in a component's own state, as the browser does before the next event. */
+  export const click = async (selector: string) => {
+  act(() => root.querySelector<HTMLElement>(selector)!.click());
+  await rendered();
+};
+  /** The orphans notice's Review, from the bell. */
+  export const review = async () => {
+    await click('.notice-bell');
+    await click('[data-action="list-notice-action"][data-kind="held"]');
+  };
+  export const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) => {
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], header: header(), scope: null, ...patch });
+    await rendered();
+  };
 
 export const menuRows = () => [...root.querySelectorAll('.more-menu > li')].map((li) => (li.classList.contains('menu-separator') ? '-' : li.textContent));

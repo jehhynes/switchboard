@@ -6,7 +6,7 @@ import { loadMermaid, startPage } from '../main.js';
 import { SEND_RETRY_MS } from '../conversation/messageSends.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
-import { drawAtOnce } from './drawAtOnce.js';
+import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';
 import { message, sendAnswer, reply, session, scope, listRow, listGroup, artifact, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -51,12 +51,18 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { build, linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
+    const page = startPage(root, { build, linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+  };
+  const click = async (selector: string) => {
+    root.querySelector<HTMLElement>(selector)!.click();
+    await rendered();
+  };
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
     const panel = root.querySelector('#panel')!.cloneNode(true) as Element;
@@ -64,16 +70,20 @@ describe('the page in use', () => {
     panel.querySelectorAll('.reply-fade-text').forEach((glimpse) => glimpse.remove());
     return panel.textContent;
   };
-  const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+  const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
+    {
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+  await rendered();
+};
 
   it("opens another work item under its own head with a placeholder at once, never the one shown before, until its hello", async () => {
     const { page, source } = start();
 
-    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])] });
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])] });
     expect(root.querySelector('#panel ol.timeline')).not.toBeNull();
     answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise(() => {}) };
     root.querySelector<HTMLElement>('[data-work-item="3"]')!.click();
+    await rendered();
     expect(root.querySelector('#head .opening-title')?.textContent).toBe('Other work');
     expect(root.querySelector('#panel ol.timeline')).toBeNull();
     expect(root.querySelector('#panel .opening-note')?.textContent).toContain('Opening…');
@@ -87,8 +97,9 @@ describe('the page in use', () => {
     expect(root.querySelector('[data-work-item="3"]')!.classList.contains('selected')).toBe(true);
     // An event for the work item shown before changes nothing.
     source.emit('reply', { reply: reply('r9', 9) });
+    await rendered();
     expect(root.querySelector('#panel ol.timeline')).toBeNull();
-    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])], scope: { ...scope, workItemId: 3, title: 'Other work', workItem: { ...scope.workItem!, workItemId: 3, title: 'Other work' } } });
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])], scope: { ...scope, workItemId: 3, title: 'Other work', workItem: { ...scope.workItem!, workItemId: 3, title: 'Other work' } } });
     expect(root.querySelector('#head .opening-title')).toBeNull();
     expect(root.querySelector('#panel ol.timeline')).not.toBeNull();
     page.close();
@@ -97,10 +108,12 @@ describe('the page in use', () => {
   it("keeps the placeholder through the opened work item's scope event until its own hello, so the previous conversation never shows under it", async () => {
     const { page, source } = start();
 
-    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])] });
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])] });
     answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise(() => {}) };
     root.querySelector<HTMLElement>('[data-work-item="3"]')!.click();
+    await rendered();
     source.emit('scope', { scope: { ...scope, workItemId: 3, title: 'Other work', scopeGen: 4, workItem: { ...scope.workItem!, workItemId: 3, title: 'Other work' } } });
+    await rendered();
     expect(root.querySelector('#panel .opening-note')).not.toBeNull();
     expect(root.querySelector('#panel ol.timeline')).toBeNull();
     page.close();
@@ -113,6 +126,7 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
     await vi.waitFor(() => expect(root.querySelector('#panel .opening-why')?.textContent).toBe('Its worktree is missing.'));
     expect(root.querySelector('#head .opening-title')?.textContent).toBe('Other work');
     // The phone's start puts the list's entry under the route's, and the address lands back on the route once the history settles.
@@ -123,18 +137,19 @@ describe('the page in use', () => {
   it("keeps a send's opId over a refusal for an unbound key and a reload, and drops it once the server took the message", async () => {
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
 
     const box = () => root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
     const sends = () => posts.filter((post) => post.url.endsWith('/send'));
-    const type = (text: string) => {
+    const type = async (text: string) => {
       box().value = text;
       box().dispatchEvent(new Event('input'));
+      await rendered();
     };
 
-    type('Ship it');
+    await type('Ship it');
     answers['/send'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
-    click('button.send');
+    await click('button.send');
     await flush();
     await flush();
     page.close();
@@ -142,10 +157,10 @@ describe('the page in use', () => {
     // The reload: the same message sent again is the same operation.
     const again = start();
 
-    hello(again.source);
-    type('Ship it');
+    await hello(again.source);
+    await type('Ship it');
     answers['/send'] = { status: 200, body: sendAnswer('m9') };
-    click('button.send');
+    await click('button.send');
     await flush();
     await flush();
     expect(sends().map((post) => post.body['opId'])).toEqual([sends()[0]!.body['opId'], sends()[0]!.body['opId']]);
@@ -153,18 +168,18 @@ describe('the page in use', () => {
 
     // A refusal for a scope generation the page had not caught up with leaves it unsettled; another message replaces it.
     await vi.waitFor(() => expect(box().value).toBe(''));
-    type('Next');
+    await type('Next');
     // The page knows this refusal by its code, not its text, which it says in its own words.
     answers['/send'] = { status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } };
-    click('button.send');
+    await click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Next'));
     await vi.waitFor(() => expect(root.querySelector('#toast .toast-text')?.textContent).toBe('You switched to another session, so that was not done. Try again.'));
     const stale = sends().at(-1)!.body['opId'];
 
     expect(JSON.parse(localStorage.getItem('switchboard.sendOps')!)).toEqual({ '1': { key: expect.stringContaining('Next'), opId: stale } });
-    type('Something else');
+    await type('Something else');
     answers['/send'] = { status: 200, body: sendAnswer('m10') };
-    click('button.send');
+    await click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Something else'));
     expect(sends().at(-1)!.body['opId']).not.toBe(stale);
 
@@ -172,9 +187,9 @@ describe('the page in use', () => {
     let release: () => void = () => {};
 
     await vi.waitFor(() => expect(box().value).toBe(''));
-    type('Third');
+    await type('Third');
     answers['/send'] = { status: 200, body: sendAnswer('m11'), wait: new Promise<void>((resolve) => void (release = resolve)) };
-    click('button.send');
+    await click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Third'));
     localStorage.setItem('switchboard.sendOps', JSON.stringify({ '1': { key: 'other', opId: 'newer' } }));
     release();
@@ -188,15 +203,20 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise(() => {}) };
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
+    await rendered();
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(posts.filter((post) => post.url.endsWith('/select'))).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(NAVIGATION_MS);
+    await rendered();
     delete answers['/select'];
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
+    await rendered();
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2, 2]);
     page.close();
   });
@@ -206,13 +226,15 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
 
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
     expect(root.querySelector('.header .conn-dot')?.getAttribute('aria-label')).toBe('Connected');
     source.emit('error', {});
+    await rendered();
     await vi.advanceTimersByTimeAsync(GRACE_MS - 100);
+    await rendered();
     expect(root.querySelector('.conn-banner')).toBeNull();
     expect(root.classList.contains('stale')).toBe(false);
     expect(input.disabled).toBe(false);
@@ -221,6 +243,7 @@ describe('the page in use', () => {
     expect(FakeSource.last).not.toBe(source);
     expect(posts.some((post) => post.url === '/page/ping')).toBe(true);
     await vi.advanceTimersByTimeAsync(100);
+    await rendered();
     expect([...root.querySelectorAll('.conn-banner')].map((one) => one.textContent)).toEqual(Array(2).fill('Offline. Showing what was here at ' + timeAt(10_000, Date.now()) + '.Retry'));
     expect(root.classList.contains('stale')).toBe(true);
     expect(input.disabled).toBe(true);
@@ -231,9 +254,11 @@ describe('the page in use', () => {
     const pings = posts.filter((post) => post.url === '/page/ping').length;
 
     root.querySelector<HTMLElement>('.conn-banner [data-action="conn-retry"]')!.click();
+    await rendered();
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(posts.filter((post) => post.url === '/page/ping')).toHaveLength(pings + 1);
-    hello(FakeSource.last!);
+    await hello(FakeSource.last!);
     expect(root.querySelector('.conn-banner')).toBeNull();
     expect(root.classList.contains('stale')).toBe(false);
     expect(input.disabled).toBe(false);
@@ -246,19 +271,23 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     source.emit('error', {});
+    await rendered();
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
+    await rendered();
 
     const next = FakeSource.last!;
 
     // The new stream's key is not bound yet: its hello has no work item, and the page selects it again.
     next.emit('hello', { key: 'pk2', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
     expect(root.querySelectorAll('#panel .timeline > li').length).toBeGreaterThan(0);
     expect(root.querySelector<HTMLElement>('#composer')!.hidden).toBe(false);
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body).toMatchObject({ pageKey: 'pk2', workItemId: 1 });
-    hello(next, { key: 'pk2', items: [message('m7', 7)] });
+    await hello(next, { key: 'pk2', items: [message('m7', 7)] });
     expect([...root.querySelectorAll('#panel .timeline > li[data-id]')].map((item) => item.getAttribute('data-id'))).toEqual(['m7']);
     page.close();
   });
@@ -269,17 +298,22 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     source.emit('error', {});
+    await rendered();
     await vi.advanceTimersByTimeAsync(GRACE_MS);
+    await rendered();
     expect(root.querySelector('.conn-banner')).not.toBeNull();
 
     const before = posts.length;
     const next = FakeSource.last!;
 
     next.emit('hello', { key: 'pk2', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(posts.slice(before).filter((post) => post.url.endsWith('/select')).map((post) => post.body)).toEqual([expect.objectContaining({ pageKey: 'pk2', workItemId: 1 })]);
     expect(root.querySelector('#toast .toast-text')?.textContent ?? '').toBe('');
     page.close();
@@ -292,7 +326,9 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     source.emit('error', {});
+    await rendered();
     await vi.advanceTimersByTimeAsync(GRACE_MS);
+    await rendered();
 
     const screen = root.querySelector('.conn-screen')!;
 
@@ -305,11 +341,14 @@ describe('the page in use', () => {
     const pings = posts.filter((post) => post.url === '/page/ping').length;
 
     root.querySelector<HTMLElement>('.conn-screen [data-action="conn-retry"]')!.click();
+    await rendered();
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(posts.filter((post) => post.url === '/page/ping')).toHaveLength(pings + 1);
     delete answers['/page/ping'];
     await vi.advanceTimersByTimeAsync(5_000);
-    hello(FakeSource.last!);
+    await rendered();
+    await hello(FakeSource.last!);
     expect(root.querySelector('.conn-screen')).toBeNull();
     expect(root.classList.contains('unreachable')).toBe(false);
     page.close();
@@ -320,10 +359,12 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     answers['/page/ping'] = { status: 200, body: { build: '', signedIn: false } };
     source.emit('error', {});
+    await rendered();
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
+    await rendered();
     expect(root.querySelector('.conn-screen h2')?.textContent).toBe('Signed out');
     expect(root.querySelector('.conn-screen')?.textContent).toContain('This browser is signed out. Run node ~/.switchboard/server.js web on this computer and open the link it prints.');
     expect(root.querySelector('.header .conn-dot')?.getAttribute('aria-label')).toBe('Signed out');
@@ -331,6 +372,7 @@ describe('the page in use', () => {
     const pings = posts.filter((post) => post.url === '/page/ping').length;
 
     await vi.advanceTimersByTimeAsync(120_000);
+    await rendered();
     expect(posts.filter((post) => post.url === '/page/ping')).toHaveLength(pings);
     page.close();
   });
@@ -340,16 +382,18 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
 
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
     const sends = () => posts.filter((post) => post.url.endsWith('/send'));
 
     input.value = 'Ship it';
     input.dispatchEvent(new Event('input'));
+    await rendered();
     answers['/send'] = { status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } };
-    click('button.send');
+    await click('button.send');
     await vi.advanceTimersByTimeAsync(SEND_RETRY_MS);
+    await rendered();
     expect(sends().length).toBeGreaterThan(2);
     expect(new Set(sends().map((post) => post.body['opId'])).size).toBe(1);
     expect(root.querySelector('#toast .toast-text')?.textContent).toBe('Your message was not sent. The server is restarting. Try again in a moment.');
@@ -358,16 +402,19 @@ describe('the page in use', () => {
     const first = sends()[0]!.body['opId'];
 
     answers['/send'] = { status: 200, body: sendAnswer('m9') };
-    click('button.send');
+    await click('button.send');
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(sends().at(-1)!.body['opId']).toBe(first);
     expect(input.value).toBe('');
 
     // Another message is another operation.
     input.value = 'And the docs';
     input.dispatchEvent(new Event('input'));
-    click('button.send');
+    await rendered();
+    await click('button.send');
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(sends().at(-1)!.body['opId']).not.toBe(first);
     page.close();
   });
@@ -377,18 +424,22 @@ describe('the page in use', () => {
     answers['/page/ping'] = { status: 200, body: { build: 'b2', signedIn: true } };
     const { page, source } = start(undefined, 'b1');
 
-    hello(source);
+    await hello(source);
     source.emit('error', {});
+    await rendered();
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
+    await rendered();
     expect(FakeSource.last).not.toBe(source);
-    hello(FakeSource.last!, { key: 'pk2' });
+    await hello(FakeSource.last!, { key: 'pk2' });
     expect(root.querySelector('.conn-dot.live')).not.toBeNull();
     expect(root.querySelector('.conn-update')).not.toBeNull();
-    act(() => click('[data-action="list-more"]'));
-    act(() => click('[data-action="list-settings"]'));
+    await act(() => click('[data-action="list-more"]'));
+    await act(() => click('[data-action="list-settings"]'));
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(root.querySelector('.settings[role="dialog"]')).not.toBeNull();
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await rendered();
     expect(root.querySelector('.settings')).toBeNull();
     expect(root.querySelector('[role="dialog"][aria-modal="true"]')).toBeNull();
     page.close();
@@ -400,20 +451,24 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     expect(reloadFonts).toHaveBeenCalledTimes(1);
     // A drop within the grace period, then the new stream's hello.
     source.emit('error', {});
+    await rendered();
     await vi.advanceTimersByTimeAsync(GRACE_MS - 100);
+    await rendered();
     expect(reloadFonts).toHaveBeenCalledTimes(1);
-    hello(FakeSource.last!);
+    await hello(FakeSource.last!);
     expect(reloadFonts).toHaveBeenCalledTimes(2);
     // An outage: offline past the grace period, then live again.
     FakeSource.last!.emit('error', {});
+    await rendered();
     await vi.advanceTimersByTimeAsync(GRACE_MS * 3);
+    await rendered();
     expect(root.querySelector('.conn-banner')).not.toBeNull();
     expect(reloadFonts).toHaveBeenCalledTimes(2);
-    hello(FakeSource.last!);
+    await hello(FakeSource.last!);
     expect(reloadFonts).toHaveBeenCalledTimes(3);
     page.close();
   });

@@ -22,6 +22,8 @@ export default defineConfig({
     poolMatchGlobs: [['**/test/{viewer,viewer.changes,viewer.cacheKeys,store}.test.ts', 'forks']],
     include: ['src/**/test/**/*.test.{ts,tsx}', 'scripts/test/**/*.test.ts', 'test/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test/setup.ts'],
+    // jsdom has no requestAnimationFrame, so the page's frame is a timer (frame.ts); fake timers add none, so that timer stays the page's frame.
+    fakeTimers: { toFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'Date', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime', 'performance'] },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

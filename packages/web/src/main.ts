@@ -11,6 +11,7 @@ import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
 import { createPortal, h } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
 import type { ComponentChild } from 'preact';
 import { HeaderActionsContext, renderHeader, renderPoolHead } from './conversation/header.js';
 import type { HeaderActions } from './conversation/header.js';
@@ -39,7 +40,6 @@ import type { Called, Post } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import { RESUME } from '@switchboard/core/sessionInputRoutes';
 import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
 import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
@@ -73,8 +73,10 @@ import { tabSets } from './tabs/tabSets.js';
 import { askForNotifications, notifyNeeds, playChime } from './list/alerts.js';
 import { watchPictures } from './files/localLinks.js';
 import type { DiffModule } from './diff/types.js';
-import { registerFileIconLoader } from './files/fileIcons.js';
-import { Store } from './shell/store.js';
+import { pageFileIcons } from './files/fileIcons.js';
+import { resume } from './conversation/resume.js';
+import { Store, useSlice } from './shell/store.js';
+import { nextFrame, perFrame } from './shell/frame.js';
 import { selection as selectionSlice } from './shell/selection.js';
 import { selectCommands } from './shell/selectCommands.js';
 import { rowControl as rowControlSlice } from './list/rowControl.js';
@@ -130,7 +132,7 @@ export interface PageDeps {
   toExtension?(extensionId: string, message: Record<string, unknown>): Promise<unknown>;
   /** Whether this browser can install the Switchboard extension (`canInstallExtension`); read from `navigator` when left out. */
   extensionInstallable?(): boolean;
-  /** Runs a draw before the next repaint; `requestAnimationFrame` when left out. */
+  /** Runs the page tree's draw before the next repaint (frame.ts `nextFrame`) when left out. */
   frame?(run: () => void): void;
 }
 
@@ -168,8 +170,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
    */
   const maximizePanel = (on: boolean): void => {
     shownLayout.maximize(on && wide());
-    draw();
-    detailHead.querySelector<HTMLElement>('.panel-max')?.focus();
+    focusAfterDraw(() => detailHead.querySelector<HTMLElement>('.panel-max'));
   };
   const sideSash = resizer(root, [shell.sideSash, shell.drawerSash], shell.side, {
     property: '--side-width',
@@ -178,9 +179,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     max: SIDE_MAX,
     limit: () => (shownLayout.columns()?.list === true ? sideLimit(window.innerWidth, wide(), chatNeed(chatSash.width())) : SIDE_MAX),
     changed: () => {
-      if (relayout()) {
-        draw();
-      }
+      relayout();
     },
   });
   // The conversation's width counts in the layout too (chatNeed): narrowed, it can bring the column back.
@@ -190,9 +189,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     min: CHAT_MIN,
     max: CHAT_MAX,
     changed: () => {
-      if (relayout()) {
-        draw();
-      }
+      relayout();
     },
   });
   /**
@@ -221,7 +218,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // An open file tab, and the Files tab's file on disk, are read again this often while in view, so a file the session changes shows its new version.
   const filePollMs = deps.filePollMs ?? FILE_POLL_MS;
   // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
-  const dropFileIcons = registerFileIconLoader({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
+  const dropFileIcons = pageFileIcons(store, (...args) => readFetch(...args));
 
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
@@ -233,7 +230,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     shownLayout.subscribe((next, before) => {
       if (next.pinned !== before.pinned) {
         relayout();
-        draw();
       }
     }),
   );
@@ -264,7 +260,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       }
 
       wasLive = link.state() === 'live';
-      drawSoon();
     }),
   );
   // What the page shows of the work item it selected (sessionSlice.ts), the list (listSlice.ts) and the web settings (webSettings.ts), from its stream.
@@ -314,13 +309,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const tabs = tabCommands(
     { store, callRoute, head, detailHead },
     { layout: shownLayout, session, selection, parts: () => ({ links }) },
-    { draw: () => draw() },
+    { focusAfterDraw: (find) => focusAfterDraw(find) },
   );
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
     { history, toast: toastBox },
     { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards }) },
-    { rememberTabs: () => rememberTabs(), draw: () => draw() },
+    { rememberTabs: () => rememberTabs() },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
@@ -343,7 +338,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const repository = repositoryFeature(
     { store, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal: listening.signal, pollMs: filePollMs },
     { connection: link, session, tabs, composer },
-    { draw: () => draw(), moments },
+    { moments },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
@@ -355,7 +350,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     { statesHost, layers, links: markdownLinks },
   );
 
-  for (const slice of historyTab.changes) listening.signal.addEventListener('abort', slice.subscribe(() => (drawing ? (panesChanged = true) : draw())));
   const historyKind: TabKind = historyTab.kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
   const links = linksFeature(
@@ -370,14 +364,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       now: () => deps.now(),
       phone: () => isPhone(),
     },
-    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, history: historyTab, rows: () => listView },
+    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, layout: shownLayout, history: historyTab, rows: () => listView },
     {
       panes: [detailBody, panel],
-      flush: () => {
-        if (frame !== null) draw();
-      },
-      // The phone's list as the page's draw last showed it: the root's `listing` class, in the phone's layout.
-      listShown: () => isPhone() && root.classList.contains('listing'),
       moments,
     },
   );
@@ -425,6 +414,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   }
   let opId = 0;
   const newOp = (): string => `${deps.now().toString(36)}-${(++opId).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  // Resume of the ended session shown (resume.ts).
+  const resuming = resume(store, { callRoute, session, newOp, toast: toastBox });
 
   /**
    * Posts a page command (architecture.md § Web page, Requests), failing at once while the page is offline. Each try is built afresh, so a retry
@@ -472,8 +463,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const held = heldSessions(store, headerPost, headerDialogs, listening.signal);
   const holderRestart = restartHolder(store, headerPost, headerDialogs);
 
-  // An answer that comes after the page closed draws nothing.
-  for (const slice of [search, headerDialogs, sessionForm, held, holderRestart]) listening.signal.addEventListener('abort', slice.subscribe(() => draw()));
 
   /** Reads the server log, one function for every draw, so a draw does not start the log's read again. */
   const readLog: typeof fetch = (...args) => deps.fetch(...args);
@@ -595,12 +584,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
   const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
   /** The ended session's note's Resume, and the earlier session's Show current session. */
-  const endedActions: EndedNoteActions = { resume: () => void resume(), showCurrent: (workItemId) => openWorkItem(workItemId) };
+  const endedActions: EndedNoteActions = { resume: () => void resuming.resume(), showCurrent: (workItemId) => openWorkItem(workItemId) };
   /** The note above the composer: New session in this work item…'s draft, or the ended or earlier session's. */
   const noteTree = (): ComponentChild =>
     // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
     // terminal holder, or a Codex thread in its daemon, without a terminal.
-    createPortal(composer.draftNote() ?? renderEndedNote(session.session(), resuming, endedActions, session.scope()?.earlier === true ? (session.scope()!.workItemId ?? null) : null), note);
+    createPortal(composer.draftNote() ?? renderEndedNote(session.session(), resuming.resuming(), endedActions, session.scope()?.earlier === true ? (session.scope()!.workItemId ?? null) : null), note);
 
   // ---- Drawing ----
 
@@ -610,12 +599,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   listening.signal.addEventListener(
     'abort',
     composer.subscribe((next, before) => {
-      if (next.dictation !== before.dictation) draw();
       if (next.live !== before.live) conversation.followEnd();
       if (next.sending && !before.sending) conversation.toEnd();
     }),
   );
-  listening.signal.addEventListener('abort', composer.newDraft.subscribe(() => draw()));
 
   panel.addEventListener('scroll', cards.showWaiting);
   window.addEventListener('resize', cards.showWaiting, { signal: listening.signal });
@@ -635,35 +622,73 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
   window.addEventListener('resize', fitUpdateSpace, { signal: listening.signal });
   // The columns follow the width as it changes; a draw moves each pane to its place only when they change.
-  window.addEventListener('resize', () => relayout() && draw(), { signal: listening.signal });
+  window.addEventListener('resize', () => void relayout(), { signal: listening.signal });
 
-  /**
-   * What the page draws for the state, and what it does once drawn; none when it changed the state instead, which draws again. Preact changes only
-   * what differs, so the focus, a selection, the scroll position and open menus stay.
-   */
-  const regions = (): { tree: ComponentChild[]; drawn(): void } | null => {
+  /** What the page shows: the pool ticket over the work item, the work item opening, whether the column has its own place, and the scope. */
+  const shownNow = () => {
     const scope = session.scope();
-    const dot = link.dot();
-    // A pool ticket shown has its Browser pane alone, with no column beside it. As it comes in the work item's place, where the work item's
-    // panes were, and its tabs, are kept from the draw before.
+    // A pool ticket shown has its Browser pane alone, with no column beside it.
     const pool = links.pool.row();
+    // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
+    // While another work item opens, the columns keep their widths and the conversation's composer its place (opening.css), so nothing moves when it comes.
+    const pending = openingShown();
+
+    return { scope, pool, pending, side: wide() && pool === null && (scope !== null || pending !== null) };
+  };
+  /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
+  const regions = (): ComponentChild[] => {
+    const { scope, pool, pending, side } = shownNow();
+    const dot = link.dot();
+    /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
+    const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
+      ...listHeaderTree(),
+      createPortal(headTree, head),
+      createPortal(side ? sideHead : null, detailHead),
+      noteTree(),
+      panesTree(main, sidePane),
+    ];
+
+    if (pool !== null) {
+      // Its head, with its link tabs alone, and its Browser pane.
+      return tree([headControls(barFrame(renderPoolHead(pool, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip] })], null, { id: `pool ${rowKey(pool)}`, classes: ['browser-pane'], content: h(links.pool.Pane, { row: pool }) }, null);
+    }
+
+    if (scope === null || pending !== null) {
+      return tree(
+        pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
+        pending === null ? null : renderOpeningTabs(true),
+        pending === null
+          ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), openWorkItem) }
+          : { id: 'opening', classes: [], content: renderOpening(pending, openingActions) },
+        side && pending !== null ? { id: 'opening side', classes: [], content: renderOpeningSide(pending) } : null,
+      );
+    }
+
+    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds: tabKinds };
+
+    return tree(
+      [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
+      renderSideSwitch(choice.side().id, strip, renderMaximize(shownLayout.maximized(), () => maximizePanel(!shownLayout.maximized()))),
+      kindShown(choice.main(), scope.workItemId),
+      side ? kindShown(choice.side(), scope.workItemId) : null,
+    );
+  };
+  /**
+   * What the page does before its panes take their places: the root's classes, which the stylesheets lay the page out by, the list's rows and
+   * the title; it keeps the work item's tabs as a pool ticket comes over them, and restores a maximized column for an opening or a pool ticket.
+   */
+  const beforePanes = (): void => {
+    const { pool, pending, side } = shownNow();
 
     if (pool !== null && !covered) {
       rememberTabs();
     }
 
     covered = pool !== null;
-
     // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
     root.classList.toggle('listing', !shownLayout.workItemOpen());
-
     document.title = listed.title();
     listView.draw();
-
-    // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
-    // While another work item opens, the columns keep their widths and the conversation's composer its place (opening.css), so nothing moves when it comes.
-    const pending = openingShown();
-    const side = wide() && pool === null && (scope !== null || pending !== null);
 
     // The maximized column restores for another work item's open, so its placeholder or why it failed shows, and for a pool ticket's pane.
     if ((pending !== null || pool !== null) && shownLayout.maximized()) {
@@ -686,81 +711,79 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       (document.activeElement as HTMLElement).blur();
     }
 
-    /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
-    const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
-      ...listHeaderTree(),
-      createPortal(headTree, head),
-      createPortal(side ? sideHead : null, detailHead),
-      noteTree(),
-      panesTree(main, sidePane),
-    ];
-    /** Once drawn: the layers take in the dialogs drawn, and a console a pool ticket covered ends once the work item's panes show again without it. */
-    const drawn = (): void => {
-      layers.sync();
-      consoles.drop();
-    };
-
-    if (pool !== null) {
-      // Its head, with its link tabs alone, and its Browser pane.
-      return {
-        tree: tree([headControls(barFrame(renderPoolHead(pool, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip] })], null, { id: `pool ${rowKey(pool)}`, classes: ['browser-pane'], content: h(links.pool.Pane, { row: pool }) }, null),
-        drawn,
-      };
-    }
-
-    if (scope === null || pending !== null) {
-      return {
-        tree: tree(
-          pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
-          pending === null ? null : renderOpeningTabs(true),
-          pending === null
-            ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), openWorkItem) }
-            : { id: 'opening', classes: [], content: renderOpening(pending, openingActions) },
-          side && pending !== null ? { id: 'opening side', classes: [], content: renderOpeningSide(pending) } : null,
-        ),
-        drawn,
-      };
-    }
-
-    // The column's fallback with nothing to show yet, as Changes while History is closed (`sideFallback`), whose list is read the first time it
-    // shows, opens as a fallback (`TabKind.openAsFallback`); opening it draws the page, and is no choice of the operator's.
-    const openAsFallback = choice.side().shows() ? undefined : choice.side().openAsFallback;
-
-    if (side && openAsFallback !== undefined) {
-      const chosen = choice.chosen;
-
-      openAsFallback();
-      choice.chosen = chosen;
-      return null;
-    }
-
-    const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds: tabKinds };
-
-    return {
-      tree: tree(
-        [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
-        renderSideSwitch(choice.side().id, strip, renderMaximize(shownLayout.maximized(), () => maximizePanel(!shownLayout.maximized()))),
-        kindShown(choice.main(), scope.workItemId),
-        side ? kindShown(choice.side(), scope.workItemId) : null,
-      ),
-      drawn: () => {
-        drawn();
-        rememberTabs();
-        seen.check();
-        cards.showWaiting();
-        cards.showWanted();
-      },
-    };
+    // Before the panes' own effects, so a pane that focuses what it drew, as a folder revealed in the Files tab, has the last word.
+    focusDrawn();
   };
-  /** Draws the regions (`regions`) into the page's tree. */
-  const drawRegions = (): void => {
-    const shown = regions();
+  /** What the page does once drawn. */
+  const afterDraw = (): void => {
+    const { scope, pool, pending, side } = shownNow();
 
-    if (shown !== null) {
-      mount(appRoot, shown.tree);
-      shown.drawn();
+    // The layers take in the dialogs drawn, and a console a pool ticket covered ends once the work item's panes show again without it.
+    layers.sync();
+    consoles.drop();
+
+    if (pool === null && scope !== null && pending === null) {
+      // The column's fallback with nothing to show yet, as Changes while History is closed (`sideFallback`), whose list is read the first time
+      // it shows, opens as a fallback (`TabKind.openAsFallback`), as no choice of the operator's.
+      const openAsFallback = choice.side().shows() ? undefined : choice.side().openAsFallback;
+
+      if (side && openAsFallback !== undefined) {
+        const chosen = choice.chosen;
+
+        openAsFallback();
+        choice.chosen = chosen;
+      }
+
+      rememberTabs();
+      seen.check();
+      cards.drawn();
+      cards.showWaiting();
+      cards.showWanted();
     }
+
+    // The strip's room for its tabs, measured from what was drawn: a change draws the strip again.
+    fitStripTabs();
+    fitMenus();
+    watchFades();
+    moments.drawn.announce();
+    drawConnection();
+    keepRoute();
   };
+  /** The element to focus once the page is drawn, which a command names (`focusAfterDraw`): a tab of a strip, a row of the list or a head's button. */
+  let focusNext: (() => HTMLElement | null) | null = null;
+  const focusDrawn = (): void => {
+    const target = focusNext?.() ?? null;
+
+    focusNext = null;
+    target?.focus();
+  };
+  /** Focuses the element `find` gives once the page has drawn the change a command made. */
+  const focusAfterDraw = (find: () => HTMLElement | null): void => {
+    focusNext = find;
+  };
+  /**
+   * The changes the page's tree draws again on, at most once a frame: every slice but the composer's own, which it draws itself; of those, only
+   * dictation's.
+   */
+  const pageDraws = perFrame(
+    [
+      store.changes(['composer', 'composerList', 'contextMenu', 'attachments']).subscribe,
+      (run) => composer.subscribe((next, before) => next.dictation !== before.dictation && run()),
+    ],
+    deps.frame ?? nextFrame,
+  );
+  /** Runs `beforePanes` ahead of the panes' own layout effects, as the tree's first child. */
+  const BeforePanes = (): null => {
+    useLayoutEffect(beforePanes);
+    return null;
+  };
+  /** The page's tree: each region drawn into its host, drawn again after each change of the state it draws. */
+  const Page = (): ComponentChild => {
+    useSlice(pageDraws);
+    useLayoutEffect(afterDraw);
+    return [h(BeforePanes, null), ...regions()];
+  };
+
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
   // A menu may set a wider max-width of its own, as the More menu does for its kind column.
   const fitMenus = (): void => {
@@ -799,14 +822,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       connectionTick = undefined;
     }
   };
-  // A draw asked for before the next repaint (`drawSoon`), which a draw meanwhile makes unneeded.
-  let frame: { cancelled: boolean } | null = null;
-  /** Whether the page is drawing or applying a stream event, each of which ends drawn, so a slice's change meanwhile asks for no draw of its own. */
-  let settling = false;
-  /** Whether the page is drawing. */
-  let drawing = false;
-  /** Whether a pane changed a slice the heads drew, as the artifact shown marked read, while the page drew; the draw then draws again. */
-  let panesChanged = false;
   // Fold reply details' fades, fitted to the lines their details draw, before the page paints them, and again as their width changes. Each observes
   // its details' box, which the fade's own height does not resize, so fitting one never asks for another. Details that would hide less than 1.5
   // lines open for good instead, with no fade and nothing to click.
@@ -850,41 +865,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         fades.observe(text);
         fadesObserved.add(text);
       }
-    }
-  };
-  const draw = (): void => {
-    if (frame !== null) {
-      frame.cancelled = true;
-      frame = null;
-    }
-
-    const was = settling;
-    const wasDrawing = drawing;
-    const drawOnce = (): void => {
-      panesChanged = false;
-      drawRegions();
-    };
-
-    settling = true;
-    drawing = true;
-
-    try {
-      drawOnce();
-
-      // Measured again after a draw that changed the tabs, since More and the tabs drawn may have changed, or whose panes changed what the
-      // heads drew; twice at most.
-      for (let again = 0; again < 3 && (fitStripTabs() || panesChanged); again++) {
-        drawOnce();
-      }
-
-      fitMenus();
-      watchFades();
-      moments.drawn.announce();
-      drawConnection();
-      keepRoute();
-    } finally {
-      settling = was;
-      drawing = wasDrawing;
     }
   };
   /** The route for what the page shows: its work item, and the part of the address of the kind whose pane shows, the column's on a wide page, else the conversation pane's (route.ts). */
@@ -946,31 +926,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   window.addEventListener('pagehide', () => rememberTabs(), { signal: listening.signal });
 
 
-  /** Draws before the next repaint, once however many events ask for it before then. */
-  const drawSoon = (): void => {
-    if (frame !== null) {
-      return;
-    }
-
-    const asked = { cancelled: false };
-
-    frame = asked;
-    (deps.frame ?? ((run: () => void) => void (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 0))))(() => {
-      if (!asked.cancelled) {
-        frame = null;
-        draw();
-      }
-    });
-  };
-  // What the list shows of its own changed (listFeature.ts): drawn at once, as a control moves the focus into what it opens.
-  listening.signal.addEventListener('abort', listView.subscribe(() => settling || listening.signal.aborted || draw()));
-  // The session shown changed outside a draw or an event: earlier items read (earlierItems.ts).
-  listening.signal.addEventListener('abort', session.subscribe(() => settling || listening.signal.aborted || draw()));
-  // The link tabs' state also changes outside a draw or an event, as the extension answers or its host asks (linksFeature.ts), when nothing
-  // else draws the page; a change during a draw or an event is drawn as it ends (`settling`), so it asks for no draw of its own.
-  listening.signal.addEventListener('abort', links.subscribe(() => settling || listening.signal.aborted || drawSoon()));
-  // The documents' state changed outside a draw or an event (documents.ts).
-  for (const slice of documents.changes) listening.signal.addEventListener('abort', slice.subscribe(() => (drawing ? (panesChanged = true) : settling || listening.signal.aborted || drawSoon())));
 
   // Whether the page is focused and visible goes to the server as it changes (seenMarks.ts), after a draw the link tabs flush on focus.
   window.addEventListener('focus', () => seen.report(), { signal: listening.signal });
@@ -1006,9 +961,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   /** A failed open's controls: Try again asks for the open once more. */
   const openingActions: OpeningActions = {
     retry: () => {
-      if (selection.retry()) {
-        draw();
-      }
+      selection.retry();
     },
     back: () => leaveOpening(),
   };
@@ -1023,8 +976,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
     if (isPhone() || shown === null) {
       back();
-    } else {
-      draw();
     }
   };
   /** After a select's answer has changed the selection: a refusal says why, under the work item's placeholder or in the toast. */
@@ -1032,9 +983,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     if (outcome !== 'taken') links.refused(asked);
     if (outcome !== 'taken' && rowControl.waitsFor(`item:${asked}`)) rowControl.take();
 
-    if (outcome === 'failed') {
-      draw();
-    } else if (outcome === 'refused') {
+    if (outcome === 'refused') {
       // Another conversation or session of the shown work item's dropdown: the shown one stays, with why above its box.
       const shown = wanted();
 
@@ -1044,15 +993,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       // A phone's list keeps its own address.
       history.replaceState(history.state, '', isPhone() && shownLayout.listChosen() ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
       toastBox.refuse(error);
-      draw();
     }
   };
 
   /** Back to the list on a phone, from the Back button or a swipe right (swipeBack.ts), with the focus on the selected row. */
   const back = (): void => {
     shownLayout.chooseList(true);
-    draw();
-    list.querySelector<HTMLElement>('.row.selected')?.focus();
+    focusAfterDraw(() => list.querySelector<HTMLElement>('.row.selected'));
 
     // The conversation's history entry goes with it, so the browser's back from the list leaves the page as before.
     if (conversationEntry(history.state) && !backPending) {
@@ -1090,7 +1037,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
           history.replaceState(history.state, '', LIST_HASH);
         } else {
           history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${wanted()}`);
-          draw();
+          keepRoute();
         }
 
         return;
@@ -1126,7 +1073,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       selection.start(route.w);
     } else if (route.w === wanted() && session.scope()?.workItemId === route.w && opened.item() === route.w && openingShown() === null) {
       routeTab();
-      draw();
+      keepRoute();
     } else {
       void selecting.select(route.w);
     }
@@ -1194,11 +1141,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   listening.signal.addEventListener(
     'abort',
     asked.subscribe((next, before) => {
-      if (!settling && !listening.signal.aborted) draw();
       if (cardsSending(next) > cardsSending(before)) conversation.toEnd();
     }),
   );
-  listening.signal.addEventListener('abort', timeline.subscribe(() => settling || listening.signal.aborted || draw()));
 
   // ---- Clicks ----
   root.addEventListener('click', (event) => {
@@ -1226,25 +1171,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }
   }, { signal: listening.signal });
 
-  // ---- Resume (architecture.md § Web page) ----
-  let resuming = false;
-  const resume = async (): Promise<void> => {
-    const ended = session.session();
-
-    if (ended === null || ended.state !== 'ended' || resuming) {
-      return;
-    }
-
-    resuming = true;
-    draw();
-
-    const answer = await callRoute(RESUME, { scopeGen: session.scope()?.scopeGen ?? -1, opId: newOp(), sessionId: ended.id });
-
-    resuming = false;
-    toastBox.refuse('value' in answer ? null : String(answer.failed.body['error'] ?? `The session did not resume (status ${answer.failed.status}).`));
-    draw();
-  };
-
   // A strip that widens or narrows fits another set of tabs.
   let stripWidth = -1;
   const strips = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
@@ -1252,7 +1178,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
     if (width !== stripWidth) {
       stripWidth = width;
-      draw();
+      fitStripTabs();
     }
   }) : null;
 
@@ -1282,17 +1208,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   let rebound = false;
   // Every event of the page's stream, which the connection opens and opens again (connection.ts).
   const onEvent = (type: string, raw: string): boolean => {
-    const was = settling;
-
-    settling = true;
-
-    try {
-      return takeEvent(type, raw);
-    } finally {
-      settling = was;
-    }
-  };
-  const takeEvent = (type: string, raw: string): boolean => {
       const decoded = decodePageEvent(type, raw);
 
       // The connection listens only to the declared events; one that does not parse is a protocol failure, reported and dropped.
@@ -1410,10 +1325,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         }
       }
 
-      // A new stream sends the pane's state again.
-      if (type === 'hello') {
-          }
-
       const shownItem = scope?.workItemId ?? null;
 
       // The server sends `scope` before the `hello` that carries the work item's tabs and artifacts, so a work item opens on its `hello`, which
@@ -1440,12 +1351,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         moments.event.announce({ type, before: stateBefore, data, reconnected });
       }
 
-      // A burst of events, such as a long history read, draws once per frame, not once per event. Live words are drawn above, outside the
-      // page's tree.
-      if (type !== 'words') {
-        drawSoon();
-      }
-
       return true;
   };
 
@@ -1456,16 +1361,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && link.wake(), { signal: listening.signal });
   link.start();
-  draw();
+  mount(appRoot, h(Page, null));
 
   return {
     close: () => {
-      // A draw still asked for would draw the closed page.
-      if (frame !== null) {
-        frame.cancelled = true;
-        frame = null;
-      }
-
+      pageDraws.stop();
       strips?.disconnect();
       layers.close();
       // The page's components end with it, and with them their listeners and observers; the tab strips' More menus listen on the document while open.

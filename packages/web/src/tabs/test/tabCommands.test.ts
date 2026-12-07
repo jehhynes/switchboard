@@ -22,20 +22,13 @@ const kind = (id: string, rules: Partial<TabKind> & { tabIds?: string[]; current
 });
 
 /** The commands on a narrow page unless `wide`, with the calls they made. */
-/** `paint` stands for what the draw puts in the strips: each draw replaces their tabs, so focus given before a draw is lost. */
+/** `paint` stands for what a draw puts in the strips: each draw replaces their tabs, so focus given before a draw is lost; `draw` paints them and then moves the focus asked for. */
 const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView | null = scope, paint: (heads: { head: HTMLElement; detailHead: HTMLElement }) => void = () => undefined) => {
   const calls: string[] = [];
-  /** The tab shown when the page kept the panes' places and when it drew. */
-  const shownAt: string[] = [];
   const posted: unknown[] = [];
   let tabs: ReturnType<typeof tabCommands> | null = null;
-  const shownNow = (): string => {
-    try {
-      return tabs!.shown().id;
-    } catch {
-      return 'none';
-    }
-  };
+  /** The focus asked for after the next draw. */
+  let focusNext: (() => HTMLElement | null) | null = null;
   const head = document.createElement('div');
   const detailHead = document.createElement('div');
   const ports: TabPorts = {
@@ -56,18 +49,23 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
     parts: () => ({ links: { pool: { end: () => void calls.push('endPool'), row: () => (covers.pool ? listRow(9) : null) } } }),
   };
   const panes: TabPanes = {
-    draw: () => {
-      calls.push('draw');
-      paint({ head, detailHead });
-      shownAt.push(`draw ${shownNow()}`);
+    focusAfterDraw: (find) => {
+      calls.push('focus after draw');
+      focusNext = find;
     },
+  };
+  /** The page's draw: the strips painted again, then the focus asked for. */
+  const draw = (): void => {
+    paint({ head, detailHead });
+    focusNext?.()?.focus();
+    focusNext = null;
   };
 
   tabs = tabCommands(ports, owners, panes);
   // A feature's own choice that ends.
   tabs.subscribeClear(() => void calls.push('chosen'));
 
-  return { tabs, calls, shownAt, posted, head, detailHead, layout, covers };
+  return { tabs, calls, draw, posted, head, detailHead, layout, covers };
 };
 const hello = (tabs?: { tab: string | null; closed: { path: string; updatedAt: number }[] }, shown: ScopeView | null = scope) => ({ type: 'hello' as const, key: 'k', groups: [], scope: shown, sessions: [session()], items: [], more: false, state: null, artifacts: [], ...(tabs === undefined ? {} : { tabs }) });
 
@@ -140,34 +138,34 @@ describe('the tab choice commands', () => {
     ]);
   });
 
-  it("chooses a tab after ending a pool ticket's view, and shows one with a draw, from a menu as the page's choice with the focus", () => {
-    const { tabs, calls, shownAt, head } = setup(undefined, undefined, (heads) => (heads.head.innerHTML = '<button data-tab="history"></button>'));
+  it("chooses a tab after ending a pool ticket's view, and from a menu as the page's choice whose tab takes the focus once drawn", () => {
+    const { tabs, calls, draw, head } = setup(undefined, undefined, (heads) => (heads.head.innerHTML = '<button data-tab="history"></button>'));
     const chat = kind('conversation');
     const history = kind('history');
 
     tabs.register({ home: chat, kinds: [chat, history], fallbacks: [history] });
     document.body.append(head);
     tabs.show(history);
-    expect(calls).toEqual(['endPool', 'draw']);
-    expect(shownAt).toEqual(['draw history']);
+    expect(calls).toEqual(['endPool']);
     expect(tabs.shown()).toBe(history);
+    draw();
     expect(document.activeElement).not.toBe(head.firstElementChild);
     calls.length = 0;
     tabs.show(history, true);
-    expect(calls).toEqual(['endPool', 'chosen', 'draw']);
+    expect(calls).toEqual(['endPool', 'chosen', 'focus after draw']);
+    draw();
     expect(document.activeElement).toBe(head.firstElementChild);
     head.remove();
   });
 
-  it("chooses a kind that opens one of its documents after ending a pool ticket's view, and leaves the draw to the kind's change", () => {
-    const { tabs, calls, shownAt } = setup();
+  it("chooses a kind that opens one of its documents after ending a pool ticket's view", () => {
+    const { tabs, calls } = setup();
     const chat = kind('conversation');
     const files = kind('file');
 
     tabs.register({ home: chat, kinds: [chat, files], fallbacks: [files] });
     tabs.open(files);
     expect(calls).toEqual(['endPool']);
-    expect(shownAt).toEqual([]);
     expect(tabs.shown()).toBe(files);
   });
 
@@ -198,7 +196,7 @@ describe('the tab choice commands', () => {
     expect(tabs.homeShown()).toBe(false);
     calls.length = 0;
     tabs.showHome();
-    expect(calls).toEqual(['endPool', 'chosen', 'draw']);
+    expect(calls).toEqual(['endPool', 'chosen']);
     expect(tabs.homeShown()).toBe(true);
     expect(posted).toEqual([{ path: '/v1/conversation/page-tabs', input: { workItemId: 1, tab: null } }]);
     layout.maximized = true;
@@ -234,7 +232,7 @@ describe('the tab choice commands', () => {
   });
 
   it("closes the tab shown for its neighbour before it, else the column's fallback, and moves the focus to the tab shown when it showed or had the focus", () => {
-    const { tabs, calls, detailHead } = setup({ wide: true, maximized: false }, scope, (heads) => (heads.detailHead.innerHTML = '<div class="tabs"><button role="tab" aria-selected="true"></button></div>'));
+    const { tabs, calls, draw, detailHead } = setup({ wide: true, maximized: false }, scope, (heads) => (heads.detailHead.innerHTML = '<div class="tabs"><button role="tab" aria-selected="true"></button></div>'));
     const open = ['docs:a', 'docs:b', 'docs:c', 'docs:d'];
     const shown = ['b'];
     const closedTabs: string[] = [];
@@ -257,15 +255,20 @@ describe('the tab choice commands', () => {
     tabs.closeTab('docs:b');
     expect(closedTabs).toEqual(['docs:b']);
     expect(shown.at(-1)).toBe('a');
-    expect(calls).toEqual(['draw']);
+    expect(calls).toEqual(['focus after draw']);
+    draw();
     expect(document.activeElement).toBe(detailHead.querySelector('button'));
     (document.activeElement as HTMLElement).blur();
     // Another tab than the one shown closes alone, and moves the focus only when it had it.
+    calls.length = 0;
     tabs.closeTab('docs:d');
+    draw();
     expect(closedTabs.at(-1)).toBe('docs:d');
     expect(shown.at(-1)).toBe('a');
+    expect(calls).toEqual([]);
     expect(document.activeElement).not.toBe(detailHead.querySelector('button'));
     tabs.closeTab('docs:c', true);
+    draw();
     expect(closedTabs.at(-1)).toBe('docs:c');
     expect(shown.at(-1)).toBe('a');
     expect(document.activeElement).toBe(detailHead.querySelector('button'));

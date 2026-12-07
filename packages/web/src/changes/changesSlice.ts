@@ -107,7 +107,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     const now = slice.get();
 
     update({ viewedCollapsed: set(now.viewedCollapsed, path, byTick && collapsed), collapsed: set(now.collapsed, path, collapsed), remoteTicks: set(now.remoteTicks, path, false) });
-    deps.draw();
   };
 
   /**
@@ -118,7 +117,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     const now = slice.get();
 
     update({ viewedCollapsed: set(now.viewedCollapsed, path, viewed), collapsed: set(now.collapsed, path, viewed), remoteTicks: set(now.remoteTicks, path, false), ...(viewed ? { tickedTop: { path } } : {}) });
-    deps.draw();
   };
 
   /** This branch's commits newest first. */
@@ -137,7 +135,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
    */
   const setRange = (range: ChangeRange): void => {
     if (sameRange(range, repository.get().range)) {
-      deps.draw();
       return;
     }
 
@@ -254,10 +251,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
         viewedCollapsed: new Set([...now.viewedCollapsed, ...collapsing]),
         collapsed: new Set([...now.collapsed, ...collapsing]),
       });
-
-      if (collapsing.length > 0) {
-        deps.draw();
-      }
     },
 
     /**
@@ -283,7 +276,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       const across = range !== null && range.endSide !== undefined && range.endSide !== (range.side ?? 'additions');
 
       update({ selection: path === null || range === null || across ? null : { path, range, in: 'diff' } });
-      deps.draw();
     },
 
     /** Builds the quote of the selected lines, of the file view or of one file's diff, and puts it in the message. */
@@ -310,7 +302,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     back(): void {
       if (slice.get().file !== null) {
         commands.closeFile();
-        deps.draw();
       } else {
         setRange(ALL_CHANGES);
       }
@@ -326,23 +317,19 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
         openChanges(row);
       }
 
-      deps.draw();
     },
 
     layout(choice: 'auto' | 'split' | 'stacked'): void {
       device.write(LAYOUT_KEY, choice);
-      deps.draw();
     },
 
     commitDate(): void {
       setUseCommitterDate(!usesCommitterDate());
-      deps.draw();
     },
 
     /** Every cached diff was read with the other mode; the diffs read them again for this one. */
     whitespace(): void {
       update({ ignoreSpace: !slice.get().ignoreSpace });
-      deps.draw();
     },
 
     refreshAll(): void {
@@ -351,13 +338,11 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     hideViewed(): void {
       update({ hideViewed: !slice.get().hideViewed });
-      deps.draw();
     },
 
     /** Collapses every file, or expands every file. */
     collapseAll(collapse: boolean): void {
       update({ collapsed: collapse ? new Set(repository.get().list?.rows.map((row) => row.path)) : new Set(), viewedCollapsed: new Set(), remoteTicks: new Set() });
-      deps.draw();
     },
 
     /** A file's chevron: collapses or expands it. */
@@ -383,12 +368,10 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     compare(point: string, pinned: boolean): void {
       update({ compare: { point, query: '' }, file: null, selection: null });
       closeFlyout(pinned);
-      deps.draw();
     },
 
     compareClose(): void {
       update({ compare: null });
-      deps.draw();
     },
 
     compareFilter(query: string): void {
@@ -396,7 +379,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
       if (compare !== null) {
         update({ compare: { ...compare, query } });
-        deps.draw();
       }
     },
 
@@ -420,7 +402,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
         repository.fail('These two points cannot be compared: the end must be a commit on this branch after the start.');
       }
 
-      deps.draw();
     },
 
     /** A commit opened in the tree reads its own changes, for its files. */

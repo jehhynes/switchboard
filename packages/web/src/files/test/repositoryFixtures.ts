@@ -10,7 +10,7 @@ import { startPage } from '../../main.js';
 import type { StackData, StackLink } from '@switchboard/protocol';
 import { fullTime } from '../../shell/formatTime.js';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -111,7 +111,10 @@ export function repositoryFixtures() {
   let stackGates: Array<Promise<void> | undefined> = [];
   const layouts: string[] = [];
   const collapses: Array<[string, boolean]> = [];
-  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await rendered();
+  };
   const module: DiffModule = {
     mountDiff: () => null,
     mountFile: (host) => {
@@ -153,7 +156,7 @@ export function repositoryFixtures() {
     vi.restoreAllMocks();
   });
 
-  const start = (width = 1400) => {
+  const start = async (width = 1400) => {
     const json = (body: unknown, status = 200) => ({ status, ok: status === 200, headers: new Headers(), json: async () => structuredClone(body) }) as unknown as Response;
     const respond = async (url: string, init?: RequestInit): Promise<Response> => {
 
@@ -240,17 +243,20 @@ export function repositoryFixtures() {
       answered.push(url);
       return response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadDiff: async () => module });
     const source = FakeSource.last!;
 
     pages.push(page);
     window.innerWidth = width;
     window.dispatchEvent(new Event('resize'));
+    await rendered();
     source.emit('hello', { key: 'pk', groups: [], scope: scope(), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     return { source };
   };
   const openTab = async () => {
     root.querySelector<HTMLElement>('.changes-tab')!.click();
+    await rendered();
     await flush();
     await flush();
     await flush();
@@ -258,6 +264,7 @@ export function repositoryFixtures() {
   /** The Files tab, opened from its tab in the column. */
   const openFilesTab = async () => {
     root.querySelector<HTMLElement>('[data-side="files"], [data-tab="files"]')!.click();
+    await rendered();
     await flush();
     await flush();
     await flush();

@@ -52,9 +52,8 @@ export interface RepositoryOwners {
   composer: Pick<ComposerFeature, 'quote'>;
 }
 
-/** What the page's draw gives the tabs until their panes are components of the page's tree. */
+/** What the page gives the tabs. */
 export interface RepositoryPanes {
-  draw(): void;
   /** The stream's events, once the page applied each. */
   moments: Pick<PageMoments, 'event'>;
 }
@@ -68,7 +67,6 @@ export const validRepositoryTabs = (set: Readonly<Record<string, unknown>>): boo
 export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwners, panes: RepositoryPanes) {
   const { store, requests } = ports;
   const { connection, session } = owners;
-  const { draw } = panes;
   let module: Promise<DiffModule | null> | null = null;
   // The diff viewer's module, loaded once for the diffs and both file views, and tried again after it failed to load.
   const loadDiff = (): Promise<DiffModule | null> => {
@@ -85,7 +83,6 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const repo = repository(store, {
     requests,
     key,
-    draw,
     listRead: () => {
       ticks.listRead();
       changes.listRead();
@@ -93,8 +90,8 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     stale: () => changes.setRange(ALL_CHANGES),
     folderOpen: (dir) => files.folderOpen(dir),
   });
-  const tab = { repository: repo, requests, key, draw, quote: (text: string) => owners.composer.quote(text) };
-  const panePorts: PanePorts = { key, draw, loadDiff };
+  const tab = { repository: repo, requests, key, quote: (text: string) => owners.composer.quote(text) };
+  const panePorts: PanePorts = { key, loadDiff };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */
   let fallback = false;
   const changes = changesSlice(store, {
@@ -111,7 +108,6 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     changes,
     markViewed: (tick) => call(ports.post, MARK_VIEWED, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), ...tick }),
     workItemId: () => session.scope()?.workItemId ?? null,
-    draw,
   });
   const files = filesSlice(store, {
     ...tab,

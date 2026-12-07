@@ -67,7 +67,6 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
     },
     {
       rememberTabs: () => void done.push(`rememberTabs ${selection.wanted()}`),
-      draw: () => void done.push(`draw ${selection.wanted()}`),
     },
   );
 
@@ -75,14 +74,14 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
 };
 
 describe('the selection commands', () => {
-  it("keep the work item left's tabs before the selection takes another, open it under its own head and draw it", async () => {
+  it("keep the work item left's tabs before the selection takes another, and open it under its own head with the row control's form closed last", async () => {
     const other = setup({ wide: true });
 
     await other.commands.select(2);
     // The tabs kept are the work item left's.
     expect(other.done.filter((one) => one.startsWith('rememberTabs'))).toEqual(['rememberTabs 1']);
     expect([other.selection.wanted(), other.selection.placeholder(), other.sent]).toEqual([2, { workItemId: 2, error: null }, [{ workItemId: 2, sessionId: null }]]);
-    expect(other.done.at(-1)).toBe('draw 2');
+    expect(other.done.at(-1)).toBe('cancelDialog');
     // The row takes the focus, the pool ticket and the drawer give way, the composer leaves its draft and a refusal shown goes.
     expect(other.done).toEqual(expect.arrayContaining(['focusRow item:2', 'endPool', 'closeDrawer', 'leave', 'clear warning']));
     expect(other.layout.listChosen()).toBe(false);
@@ -153,6 +152,5 @@ describe('the selection commands', () => {
     await commands.openSession(1, 's0');
     expect([selection.wanted(), selection.pending(), selection.placeholder(), sent]).toEqual([1, 1, null, [{ workItemId: 1, sessionId: 's0' }]]);
     expect(done).toEqual(expect.arrayContaining(['endPool', 'leave', 'clear warning']));
-    expect(done.at(-1)).toBe('draw 1');
   });
 });

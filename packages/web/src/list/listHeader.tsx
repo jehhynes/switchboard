@@ -2,7 +2,7 @@
 // pin, and the search row under it, with their menus (menu.tsx), each holding whether it is open; the search, the dialogs and the sources are
 // the server's and the slices'.
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { SourceIcon, ThemeColor } from '@switchboard/core';
 import type { NoticeAction, PageHeader, SourceGroup } from '@switchboard/protocol';
 import { NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
@@ -215,6 +215,8 @@ export interface ListHeaderProps {
 export function ListHeader({ list, connection, now, pinned, pin, search, dialogs, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLInputElement>(null);
+  /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
+  const focusNext = useRef<{ readonly current: HTMLElement | null } | null>(null);
   const { header, groups } = list.get();
   const local = connection.local();
   const refused = toast.refuse;
@@ -245,8 +247,15 @@ export function ListHeader({ list, connection, now, pinned, pin, search, dialogs
   /** Shows or hides the box, which takes the focus as it shows; hiding it clears the search and gives the focus back to Search. */
   const setSearch = (open: boolean): void => {
     search.setOpen(open);
-    (open ? box.current : toggleButton.current)?.focus();
+    focusNext.current = open ? box : toggleButton;
   };
+
+  useLayoutEffect(() => {
+    const next = focusNext.current;
+
+    focusNext.current = null;
+    next?.current?.focus();
+  });
   /** Escape in the box closes the search. */
   const keyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && event.target === box.current && !event.defaultPrevented) {

@@ -1,7 +1,7 @@
 // The Changes tab's view in its pane (PRD R118, architecture.md § Web page, Changes tab): its tree, its bar with the list's counts, toggles and
 // menus, and the diffs under it (changesDiffs.tsx); it draws the `changes` slice (changesSlice.ts) and its controls run that slice's commands.
 import type { VNode } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useReducer, useRef } from 'preact/hooks';
 import { ChangesBar, ChangesBarHandlersContext } from './changes.js';
 import type { ChangesBarHandlers } from './changes.js';
 import { ChangesDiffs } from './changesDiffs.js';
@@ -23,6 +23,14 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
   const repository = useSlice(changes.repository);
   /** The diffs' keys, which the diffs' component sets. */
   const keys = useRef<((event: KeyboardEvent) => boolean) | null>(null);
+  // The layout, Wrap and commit date choices this device keeps, which no slice holds: a change draws the pane again.
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const choose =
+    <A extends unknown[]>(command: (...args: A) => void) =>
+    (...args: A): void => {
+      command(...args);
+      redraw(undefined);
+    };
   const list = repository.list;
 
   const bar = (shown: Shown, treeButton: VNode | null) => {
@@ -32,11 +40,11 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
       viewed: (path) => void ticks.toggle(path),
       hideViewed: changes.hideViewed,
       collapseAll: changes.collapseAll,
-      wrap: () => changes.wrap(shown),
+      wrap: choose(() => changes.wrap(shown)),
       refresh: changes.refreshAll,
-      layout: changes.layout,
+      layout: choose(changes.layout),
       whitespace: changes.whitespace,
-      commitDate: changes.commitDate,
+      commitDate: choose(changes.commitDate),
       compareClose: changes.compareClose,
       compareFilter: changes.compareFilter,
       comparePick: (point) => changes.comparePick(point, pinnedIn(pane)),
@@ -61,7 +69,7 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
                   extra={file.rowPath == null ? null : <FileToggle onDiff={changes.fileDiff} />}
                   wrapped={shown.wrap}
                   pageKey={ports.key() ?? ''}
-                  handlers={{ quote: changes.quote, source: changes.toggleSource, wrap: () => changes.wrap(shown) }}
+                  handlers={{ quote: changes.quote, source: changes.toggleSource, wrap: choose(() => changes.wrap(shown)) }}
                 />
               ),
             compare: view.compare === null ? null : changes.comparePoints(view.compare.point),

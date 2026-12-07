@@ -12,6 +12,14 @@ beforeEach(() => {
   }
 });
 
+// A browser follows no link without an href; jsdom follows one to the page's own address, and the popstate that brings moves the page's route
+// within the frame a test waits for (rendered.ts). On the window, after every listener on the document. Tests in the node environment have no window.
+if (typeof window !== 'undefined') {
+  window.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a:not([href])') !== null) event.preventDefault();
+  });
+}
+
 /** Pages a test started and has not closed. */
 const open = vi.hoisted(() => new Set<{ close(): void }>());
 

@@ -78,9 +78,10 @@ describe('the link tabs (linksFeature.ts)', () => {
       },
       seen: { hostFocus: () => {} },
       dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
+      layout: { listing: () => false },
       history: { kind: { shows: () => true } },
       rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()), openOutside: (row, url) => void opened.push(`outside ${row.ticketId} ${url}`) }),
-    }, { panes: [], flush: () => {}, listShown: () => false, moments });
+    }, { panes: [], moments });
 
     pages.push(page);
     return { feature, moments, page, sent, opened, calls, now, changed };

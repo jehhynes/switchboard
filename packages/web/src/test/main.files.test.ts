@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { loadMermaid, startPage } from '../main.js';
-import { drawAtOnce } from './drawAtOnce.js';
+import { rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -43,12 +43,18 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed, ...deps });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed, ...deps });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => void act(() => root.querySelector<HTMLElement>(selector)!.click());
+  const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+  };
+  const click = async (selector: string) => {
+  act(() => root.querySelector<HTMLElement>(selector)!.click());
+  await rendered();
+};
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
     const panel = root.querySelector('#panel')!.cloneNode(true) as Element;
@@ -56,15 +62,18 @@ describe('the page in use', () => {
     panel.querySelectorAll('.reply-fade-text').forEach((glimpse) => glimpse.remove());
     return panel.textContent;
   };
-  const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+  const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
+    {
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+  await rendered();
+};
 
   it("draws a Markdown artifact's links as claude-collab does, redraws a new version in place, and opens it as drawn in a new window", async () => {
     const { page, source } = start();
 
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan\n\n[page](p.html) [notes](plan/notes.txt) [up](../x.md) [web](https://example.com/a) [uri](file:///D:/w/src/a.ts#L3)\n\n| a | b |\n|---|---|\n| 1 | 2 |' };
-    hello(source);
-    click('#head .artifact-tab[data-path="chat/plan.md"]');
+    await hello(source);
+    await click('#head .artifact-tab[data-path="chat/plan.md"]');
     await flush();
     await flush();
 
@@ -87,6 +96,7 @@ describe('the page in use', () => {
 
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan v2\n\n![pic](plan/pic.png) [page](p.html)' };
     source.emit('artifact', { artifact: { ...artifact('chat/plan.md', 'markdown', 'md'), updatedAt: 2_000 } });
+    await rendered();
     await flush();
     await flush();
     expect(posts.filter((post) => post.url.includes('/artifact/')).length).toBe(fetches + 1);
@@ -96,6 +106,7 @@ describe('the page in use', () => {
 
     // The same version is not fetched again on a redraw.
     source.emit('unread', { workItemId: 1, count: 0 });
+    await rendered();
     await flush();
     expect(posts.filter((post) => post.url.includes('/artifact/')).length).toBe(fetches + 1);
 
@@ -104,9 +115,11 @@ describe('the page in use', () => {
 
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan v3', wait: new Promise<void>((resolve) => (late = resolve)) };
     source.emit('artifact', { artifact: { ...artifact('chat/plan.md', 'markdown', 'md'), updatedAt: 3_000 } });
+    await rendered();
     await flush();
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan v2\n\n![pic](plan/pic.png) [page](p.html)' };
     source.emit('artifact', { artifact: { ...artifact('chat/plan.md', 'markdown', 'md'), updatedAt: 4_000 } });
+    await rendered();
     await flush();
     await flush();
     late();
@@ -119,6 +132,7 @@ describe('the page in use', () => {
     const before = posts.filter((post) => post.url.includes('/artifact/')).length;
 
     source.emit('scope', { scope: { ...scope, scopeGen: scope.scopeGen + 1 } });
+    await rendered();
     await flush();
     await flush();
     expect(posts.filter((post) => post.url.includes('/artifact/')).length).toBe(before + 1);
@@ -144,7 +158,7 @@ describe('the page in use', () => {
     let blob: Blob | null = null;
 
     Object.assign(URL, { createObjectURL: vi.fn((value: Blob) => ((blob = value), 'blob:x')), revokeObjectURL: vi.fn() });
-    click('[data-action="artifact-window"]');
+    await click('[data-action="artifact-window"]');
     expect(opened).toHaveBeenCalledWith('blob:x', '_blank', 'noopener');
 
     const html = await blob!.text();
@@ -171,9 +185,10 @@ describe('the page in use', () => {
     // A link to another artifact opens it in place.
     answers['/artifact/'] = { status: 200, body: {}, text: '[page](p.html)' };
     source.emit('artifact', { artifact: { ...artifact('chat/plan.md', 'markdown', 'md'), updatedAt: 3_000 } });
+    await rendered();
     await flush();
     await flush();
-    click('.artifact-doc a[data-path="chat/p.html"]');
+    await click('.artifact-doc a[data-path="chat/p.html"]');
     expect(root.querySelector('iframe')!.getAttribute('src')).toBe('/v1/conversation/artifact/pk/chat/p.html?v=1500');
     page.close();
   });
@@ -182,8 +197,8 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan\n\n[to notes](#notes) and a note[^1] [hidden](#hidden)\n\n## Notes\n\n<details>\n<summary>Out</summary>\n\n<details>\n<summary>In</summary>\n\n### Hidden\n\n</details>\n</details>\n\n[^1]: The note.' };
-    hello(source);
-    click('#head .artifact-tab[data-path="chat/plan.md"]');
+    await hello(source);
+    await click('#head .artifact-tab[data-path="chat/plan.md"]');
     await flush();
     await flush();
 
@@ -198,13 +213,14 @@ describe('the page in use', () => {
 
     const hash = location.hash;
 
-    click('.artifact-doc a.anchor-link[data-target="notes"]');
-    click('.artifact-doc sup.footnote-ref a');
+    await click('.artifact-doc a.anchor-link[data-target="notes"]');
+    await click('.artifact-doc sup.footnote-ref a');
     doc.querySelector<HTMLElement>('.footnote-backref')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await rendered();
     expect(shown).toEqual(['notes', '^fn1', '^fnref1']);
     // A place inside closed sections opens each of them first.
     expect([...doc.querySelectorAll('details')].map((one) => one.open)).toEqual([false, false]);
-    click('.artifact-doc a.anchor-link[data-target="hidden"]');
+    await click('.artifact-doc a.anchor-link[data-target="hidden"]');
     expect([...doc.querySelectorAll('details')].map((one) => one.open)).toEqual([true, true]);
     expect(shown.at(-1)).toBe('hidden');
     expect(location.hash).toBe(hash);
@@ -213,7 +229,7 @@ describe('the page in use', () => {
     let blob: Blob | null = null;
 
     Object.assign(URL, { createObjectURL: vi.fn((value: Blob) => ((blob = value), 'blob:x')), revokeObjectURL: vi.fn() });
-    click('[data-action="artifact-window"]');
+    await click('[data-action="artifact-window"]');
     expect(opened).toHaveBeenCalled();
 
     const html = await blob!.text();
@@ -229,14 +245,14 @@ describe('the page in use', () => {
 
     answers['/local-file?'] = { status: 200, body: { path: 'D:/git/wt/1/reply.md', name: 'reply.md', kind: 'markdown', contents: '# Reply', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
 
-    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, url: 'https://github.com/o/r/issues/1' })])] });
-    click('button.actions');
+    await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, url: 'https://github.com/o/r/issues/1' })])] });
+    await click('button.actions');
     // One group: what opens in VS Code, History, then the ticket.
     expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open in VS Code', 'Open report', 'History', 'Open ticket']);
     expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(0);
     expect(root.querySelector('.actions-menu [data-action="row-command"] .codicon-vscode')).not.toBeNull();
     // Open report reads its draft through local-file into a file tab, never through VS Code.
-    click('.actions-menu [data-action="row-report"]');
+    await click('.actions-menu [data-action="row-report"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-command'))).toBeUndefined();
     expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent('D:/git/wt/1/reply.md')}`))).toBe(true);
@@ -244,8 +260,8 @@ describe('the page in use', () => {
     expect(root.querySelector('[data-action="local-tab"]')?.textContent).toContain('reply.md');
 
     answers['/row-command'] = { status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } };
-    click('button.actions');
-    click('.actions-menu [data-action="row-command"]');
+    await click('button.actions');
+    await click('.actions-menu [data-action="row-command"]');
     await flush();
     await flush();
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('VS Code did not start: Code.exe was not found beside code on PATH.');
@@ -262,7 +278,7 @@ describe('the page in use', () => {
     answers[`path=${encodeURIComponent('.wip/artifacts/w1/chat/plan.md')}`] = read('D:/w/.wip/artifacts/w1/chat/plan.md', 'plan.md', 'chat/plan.md');
     answers['notes.md'] = read('D:/w/notes.md', 'notes.md');
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
-    hello(source, {
+    await hello(source, {
       groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open report', icon: 'symbol-file', file: draft }] })])],
       items: [reply('r1', 2, { opening: 'See [plan](.wip/artifacts/w1/chat/plan.md), [notes](notes.md) and [the same notes](D:/w/notes.md).' })],
       artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/review.md', 'markdown', 'md')],
@@ -273,29 +289,29 @@ describe('the page in use', () => {
     const shownArtifact = () => root.querySelector<HTMLElement>('#detail .artifact-tab.selected')?.dataset['path'];
 
     // A link to an artifact's file shows the artifact's tab once read, and no file tab; the link again reads it again, so the server checks it.
-    click('#panel a.path-link[data-target=".wip/artifacts/w1/chat/plan.md"]');
+    await click('#panel a.path-link[data-target=".wip/artifacts/w1/chat/plan.md"]');
     await flush();
     expect(files()).toEqual([]);
     expect(shownArtifact()).toBe('chat/plan.md');
-    click('#detail [data-action="diff-tab"]');
+    await click('#detail [data-action="diff-tab"]');
     const read1 = reads();
 
-    click('#panel a.path-link[data-target=".wip/artifacts/w1/chat/plan.md"]');
+    await click('#panel a.path-link[data-target=".wip/artifacts/w1/chat/plan.md"]');
     await flush();
     expect(reads()).toBe(read1 + 1);
     expect(shownArtifact()).toBe('chat/plan.md');
 
     // Two spellings of one file give one tab, the first.
-    click('#panel a.path-link[data-target="notes.md"]');
+    await click('#panel a.path-link[data-target="notes.md"]');
     await flush();
-    click('#panel a.path-link[data-target="D:/w/notes.md"]');
+    await click('#panel a.path-link[data-target="D:/w/notes.md"]');
     await flush();
     expect(files()).toEqual(['notes.md']);
     expect(root.querySelector('#detail .local-tab.selected .tab-label')?.textContent).toBe('notes.md');
 
     // Open report on a draft that is an artifact selects that artifact.
-    click('button.actions');
-    click('.actions-menu [data-action="row-report"]');
+    await click('button.actions');
+    await click('.actions-menu [data-action="row-report"]');
     await flush();
     expect(shownArtifact()).toBe('chat/review.md');
     expect(files()).toEqual(['notes.md']);
@@ -316,23 +332,23 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     answers['local-file'] = read(`D:/w/${plan}`, 'chat/plan.md');
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
-    hello(source, { items: [reply('r1', 2, { opening: `See [plan](${plan}).` })] });
-    click(link);
+    await hello(source, { items: [reply('r1', 2, { opening: `See [plan](${plan}).` })] });
+    await click(link);
     await settle();
     expect(shown()).toBe('artifact:chat/plan.md');
-    click('#detail [data-action="diff-tab"]');
+    await click('#detail [data-action="diff-tab"]');
 
     // The link now resolves to a file outside the artifact folder: it opens that file, not the artifact it named before.
     answers['local-file'] = read('D:/elsewhere/plan.md');
-    click(link);
+    await click(link);
     await settle();
     expect(shown()).toBe('file:D:/elsewhere/plan.md');
-    click('#detail .local-tab.selected [data-action="local-close"]');
-    click('#detail [data-action="diff-tab"]');
+    await click('#detail .local-tab.selected [data-action="local-close"]');
+    await click('#detail [data-action="diff-tab"]');
 
     // A read the server refuses now, as on a paired device, says why and opens no artifact.
     answers['local-file'] = { status: 403, body: { error: 'This device can only open files in the work item’s folders.' } };
-    click(link);
+    await click(link);
     await settle();
     expect(shown()).toBe(`file:${plan}`);
     expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('This device can only open files in the work item’s folders.');
@@ -351,10 +367,10 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     const { page, source } = start();
 
-    hello(source, { items: [reply('r1', 2, { opening: `See [plan](${plan}).` })] });
-    click(`#panel a.path-link[data-target="${plan}"]`);
+    await hello(source, { items: [reply('r1', 2, { opening: `See [plan](${plan}).` })] });
+    await click(`#panel a.path-link[data-target="${plan}"]`);
     await flush();
-    click('#detail [data-action="diff-tab"]');
+    await click('#detail [data-action="diff-tab"]');
 
     const before = kept();
 
@@ -375,13 +391,14 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     const keptBefore = kept();
     const narrow = start();
 
-    hello(narrow.source);
+    await hello(narrow.source);
     await flush();
     await flush();
     expect(root.querySelector('#head [data-tab="conversation"]')?.getAttribute('aria-selected')).toBe('true');
     expect(root.classList.contains('off-conversation')).toBe(false);
     expect(root.querySelector('#head .local-tab')).toBeNull();
     resizeTo(1920);
+    await rendered();
     expect(root.querySelector('#detail .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/plan.md');
     expect(kept()).toBe(keptBefore);
     narrow.page.close();
@@ -397,14 +414,15 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     let release = (): void => {};
 
     answers['local-file'] = { status: 403, body: { error: 'Not this page.' }, wait: new Promise((resolve) => (release = resolve)) };
-    hello(source, { items });
-    click('#panel a.path-link');
+    await hello(source, { items });
+    await click('#panel a.path-link');
     await flush();
     expect(reads()).toBe(1);
 
     answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Fresh', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
     source.emit('hello', { key: 'pk9', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 }, items });
+    await rendered();
+    await hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 }, items });
     await flush();
     await flush();
     // A tab is read once at a time, so the new stream's read waits for the earlier one.
@@ -421,12 +439,15 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     // A loaded tab read again as a turn ends, its read still on its way at a reconnect, is read again then, and the earlier answer never shows.
     answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Stale', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 }, wait: new Promise((resolve) => (release = resolve)) };
     source.emit('session', { session: session({ state: 'running' }) });
+    await rendered();
     source.emit('session', { session: session({ state: 'idle' }) });
+    await rendered();
     await flush();
     expect(reads()).toBe(3);
     answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Current', tooLarge: false, size: 9, entries: null, more: false, modified: 1_000 } };
     source.emit('hello', { key: 'pk10', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    hello(source, { key: 'pk10', scope: { ...scope, scopeGen: 7 }, items });
+    await rendered();
+    await hello(source, { key: 'pk10', scope: { ...scope, scopeGen: 7 }, items });
     await flush();
     expect(reads()).toBe(3);
     expect(text()).toBe('Fresh');
@@ -446,55 +467,57 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     answers['/local-file?'] = { status: 404, body: { error: 'Not found.' } };
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
-    hello(source, { items: [reply('r1', 2, { opening: 'See [a](src/a.ts) and [b](src/b.ts).' })] });
+    await hello(source, { items: [reply('r1', 2, { opening: 'See [a](src/a.ts) and [b](src/b.ts).' })] });
 
     const shown = () => root.querySelector('#detail .side-switch > .selected[data-id]')?.getAttribute('data-id');
     const kept = () => posts.filter((post) => post.url.endsWith('/page-tabs')).map((post) => post.body);
 
-    click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
-    click('#panel a.path-link[data-target="src/a.ts"]');
-    click('#panel a.path-link[data-target="src/b.ts"]');
+    await click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
+    await click('#panel a.path-link[data-target="src/a.ts"]');
+    await click('#panel a.path-link[data-target="src/b.ts"]');
     await flush();
-    click('#detail .local-tab [data-action="local-tab"]');
+    await click('#detail .local-tab [data-action="local-tab"]');
     expect([...root.querySelectorAll('#detail .side-switch > [data-id]')].map((tab) => tab.getAttribute('data-id'))).toEqual(['changes', 'files', 'artifact:chat/p.html', 'artifact:chat/plan.md', 'file:src/a.ts', 'file:src/b.ts', 'console']);
     expect(shown()).toBe('file:src/a.ts');
 
     // Closing a tab not shown changes nothing else, a file's or an artifact's.
     const before = kept().length;
 
-    click('#detail .local-tab:not(.selected) [data-action="local-close"]');
+    await click('#detail .local-tab:not(.selected) [data-action="local-close"]');
     expect(shown()).toBe('file:src/a.ts');
-    click('#detail .artifact-tab[data-path="chat/plan.md"] .tab-close');
+    await click('#detail .artifact-tab[data-path="chat/plan.md"] .tab-close');
     expect(shown()).toBe('file:src/a.ts');
     expect(kept().slice(before)).toEqual([expect.objectContaining({ close: { path: 'chat/plan.md', updatedAt: 1_500 } })]);
 
     // Closing the tab shown shows the one before it, an artifact here, then with no document left Changes; neither is kept as a choice.
-    click('#detail .local-tab.selected [data-action="local-close"]');
+    await click('#detail .local-tab.selected [data-action="local-close"]');
     expect(shown()).toBe('artifact:chat/p.html');
     expect(kept().slice(before)).toHaveLength(1);
-    click('#detail .artifact-tab.selected .tab-close');
+    await click('#detail .artifact-tab.selected .tab-close');
     expect(shown()).toBe('changes');
     expect(kept().slice(before)).toEqual([expect.objectContaining({ close: { path: 'chat/plan.md', updatedAt: 1_500 } }), expect.objectContaining({ close: { path: 'chat/p.html', updatedAt: 1_500 } })]);
     page.close();
   });
 
-  it('shows the conversation in place of an artifact another device closes on a narrow page, and Status on a wide one, keeping no choice', () => {
+  it('shows the conversation in place of an artifact another device closes on a narrow page, and Status on a wide one, keeping no choice', async () => {
     window.innerWidth = 1000;
     const { page, source } = start();
     const kept = () => posts.filter((post) => post.url.endsWith('/page-tabs')).length;
 
-    hello(source);
-    click('#head .artifact-tab[data-path="chat/plan.md"] .tab-open');
+    await hello(source);
+    await click('#head .artifact-tab[data-path="chat/plan.md"] .tab-open');
     expect(root.querySelector('#head .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/plan.md');
 
     const before = kept();
 
     source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    await rendered();
     expect(root.querySelector('#head .artifact-tab[data-path="chat/plan.md"]')).toBeNull();
     expect(root.querySelector('#head [data-tab="conversation"]')?.getAttribute('aria-selected')).toBe('true');
     expect(root.classList.contains('off-conversation')).toBe(false);
     // On a wider page the column shows Changes, as it would have.
     resizeTo(1920);
+    await rendered();
     expect(root.querySelector('#detail [data-action="diff-tab"]')?.getAttribute('aria-selected')).toBe('true');
     expect(kept()).toBe(before);
     page.close();
@@ -517,18 +540,21 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     let release = (): void => {};
 
     answers['local-file'] = read('# One');
-    hello(source, { items });
-    click('#panel a.path-link');
+    await hello(source, { items });
+    await click('#panel a.path-link');
     await settle();
     expect(text()).toBe('One');
     doc()!.scrollTop = 200;
     doc()!.dispatchEvent(new Event('scroll'));
+    await rendered();
 
     // A turn that ends reads it again, showing what it read until the answer comes, then the new text where the reader was.
     answers['local-file'] = read('# Two', new Promise((resolve) => (release = resolve)));
     source.emit('session', { session: session({ state: 'running' }) });
+    await rendered();
     expect(reads()).toBe(1);
     source.emit('session', { session: session({ state: 'idle' }) });
+    await rendered();
     await settle();
     expect(reads()).toBe(2);
     expect(text()).toBe('One');
@@ -539,8 +565,8 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     // Chosen again, it reads again; a failed read keeps what it shows.
     answers['local-file'] = { status: 500, body: { error: 'The disk is busy.' } };
-    click('#detail [data-action="diff-tab"]');
-    click('#detail [data-action="local-tab"]');
+    await click('#detail [data-action="diff-tab"]');
+    await click('#detail [data-action="local-tab"]');
     await settle();
     expect(reads()).toBe(3);
     expect(text()).toBe('Two');
@@ -548,17 +574,18 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     // A reconnect tries it again once the new stream shows the work item.
     answers['local-file'] = read('# Three');
     source.emit('hello', { key: 'pk9', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
     expect(reads()).toBe(3);
-    hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 }, items });
+    await hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 }, items });
     await settle();
     expect(reads()).toBe(4);
     expect(text()).toBe('Three');
 
     // Chosen again while a read is on its way, the tab is read again once that read answers, and the earlier answer is dropped.
     answers['local-file'] = read('# Old', new Promise((resolve) => (release = resolve)));
-    click('#detail [data-action="local-tab"]');
+    await click('#detail [data-action="local-tab"]');
     answers['local-file'] = read('# New');
-    click('#detail [data-action="local-tab"]');
+    await click('#detail [data-action="local-tab"]');
     await settle();
     expect(reads()).toBe(5);
     release();
@@ -580,7 +607,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     const { page, source } = start();
     const kept = () => posts.filter((post) => post.url.endsWith('/page-tabs')).map((post) => post.body);
 
-    hello(source);
+    await hello(source);
     await flush();
     await flush();
     expect(root.querySelector('#detail .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/plan.md');
@@ -592,7 +619,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: tabs(plan) }));
     const again = start();
 
-    hello(again.source, { tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    await hello(again.source, { tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
     await flush();
     await flush();
     expect(root.querySelector('#detail .artifact-tab[data-path="chat/plan.md"]')).toBeNull();
@@ -604,12 +631,13 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Late', tooLarge: false, size: 6, entries: null, more: false, modified: 1_000 }, wait: new Promise((resolve) => (release = resolve)) };
     again.source.emit('reply', { reply: reply('r2', 3, { opening: 'See [notes](notes.md).' }) });
-    click('#panel a.path-link[data-target="notes.md"]');
-    click('[data-work-item="2"]');
-    hello(again.source, { scope: { ...scope, workItemId: 2, scopeGen: 4 } });
+    await rendered();
+    await click('#panel a.path-link[data-target="notes.md"]');
+    await click('[data-work-item="2"]');
+    await hello(again.source, { scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Now', tooLarge: false, size: 5, entries: null, more: false, modified: 1_000 } };
-    click('[data-work-item="1"]');
-    hello(again.source, { scope: { ...scope, scopeGen: 5 }, items: [reply('r2', 3, { opening: 'See [notes](notes.md).' })] });
+    await click('[data-work-item="1"]');
+    await hello(again.source, { scope: { ...scope, scopeGen: 5 }, items: [reply('r2', 3, { opening: 'See [notes](notes.md).' })] });
     await flush();
     await flush();
     release();
@@ -619,18 +647,18 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     again.page.close();
   });
 
-  it('ends its listeners when it closes, so a page started again on the same root handles each click once', () => {
+  it('ends its listeners when it closes, so a page started again on the same root handles each click once', async () => {
     window.innerWidth = 1440;
     const first = start();
 
-    hello(first.source);
+    await hello(first.source);
     first.page.close();
 
     const second = start();
 
-    hello(second.source);
+    await hello(second.source);
     posts = [];
-    click('#detail [data-side="console"]');
+    await click('#detail [data-side="console"]');
     expect(posts.filter((post) => post.url.endsWith('/page-tabs')).map((post) => post.body)).toEqual([expect.objectContaining({ tab: 'console' })]);
     second.page.close();
   });

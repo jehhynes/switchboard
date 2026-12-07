@@ -7,7 +7,7 @@ import { SEND_RETRY_MS } from '../conversation/messageSends.js';
 import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
-import { drawAtOnce } from './drawAtOnce.js';
+import { rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -54,16 +54,22 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => void act(() => root.querySelector<HTMLElement>(selector)!.click());
+  const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+  };
+  const click = async (selector: string) => {
+  act(() => root.querySelector<HTMLElement>(selector)!.click());
+  await rendered();
+};
   /** Opens History from the conversation header's ··· menu. */
-  const openHistory = () => {
-    click('[data-action="actions"]');
-    click('.actions-menu [data-action="row-history"]');
+  const openHistory = async () => {
+    await click('[data-action="actions"]');
+    await click('.actions-menu [data-action="row-history"]');
   };
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
@@ -72,19 +78,24 @@ describe('the page in use', () => {
     panel.querySelectorAll('.reply-fade-text').forEach((glimpse) => glimpse.remove());
     return panel.textContent;
   };
-  const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, ...patch });
+  const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
+    {
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, ...patch });
+  await rendered();
+};
 
   it("puts back a message a stopped server left unsent, only that, with why, and dictates with the browser's own speech recognition, telling the server nothing", async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     // A message a stopped server left, which every page showing the session takes back.
     source.emit('message', { message: message('m9', 9, { delivery: 'not-sent', error: 'The holder did not answer.', text: 'lost words' }), giveBack: true });
+    await rendered();
     // One this page did not send stays out of its composer.
     source.emit('message', { message: message('m8', 8, { delivery: 'not-sent', error: 'x', text: 'not mine' }) });
+    await rendered();
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('lost words');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The holder did not answer.');
     // The composer's one voice control is the mic, off, before Send.
@@ -95,7 +106,7 @@ describe('the page in use', () => {
     // The click starts the browser's recognition; the server hears of neither the mic nor the box's focus.
     const earlier = posts.length;
 
-    click('.composer-mic button.mic');
+    await click('.composer-mic button.mic');
     expect(micLook()).toEqual(['mic starting', 'true', 'true', 'codicon codicon-mic-filled']);
     FakeRecognition.last!.listen();
     expect(micLook()).toEqual(['mic listening', 'true', null, 'codicon codicon-mic-filled']);
@@ -103,7 +114,9 @@ describe('the page in use', () => {
     const box = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
     box.focus();
+    await rendered();
     box.blur();
+    await rendered();
     await flush();
     expect(posts.slice(earlier).map((post) => post.url).filter((url) => /\/(mic|composer|mic-timing)$/.test(url))).toEqual([]);
     page.close();
@@ -112,12 +125,13 @@ describe('the page in use', () => {
   it('offers Send again on an unconfirmed message, which puts its text in the composer and sends nothing', async () => {
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     source.emit('message', { message: message('m7', 7, { delivery: 'unconfirmed', error: "The session's record does not show this message.", text: 'lost words' }) });
+    await rendered();
     await flush();
     expect(root.querySelector('li[data-id="m7"] .delivery')!.textContent).toBe('Not confirmed');
     expect(root.querySelector('li[data-id="m7"] .delivery')!.getAttribute('title')).toBe("The session's record does not show this message.");
-    click('li[data-id="m7"] .resend');
+    await click('li[data-id="m7"] .resend');
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('.composer textarea')!.value).toBe('lost words');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Check the terminal first: the session may already have this message.');
@@ -125,15 +139,15 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("offers the same mic on a paired device's page, which needs no permission from this computer", () => {
+  it("offers the same mic on a paired device's page, which needs no permission from this computer", async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false });
 
-    hello(FakeSource.last!);
+    await hello(FakeSource.last!);
     expect(micLook()).toEqual(['mic off', 'false', null, 'codicon codicon-mic']);
-    click('.composer-mic button.mic');
+    await click('.composer-mic button.mic');
     expect(FakeRecognition.last!.started).toBe(true);
     page.close();
   });
@@ -146,13 +160,14 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => now });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
 
-    hello(FakeSource.last!);
+    await hello(FakeSource.last!);
     // The unread reply's dot is its plain bullet: unread replies are marked only on conversations not selected (PRD R100).
     expect(root.querySelector('.reply[data-unread="r1"] .dot')!.getAttribute('title')).toBeNull();
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
+    await rendered();
     expect(posts.find((post) => post.url.endsWith('/seen'))?.body).toMatchObject({ sessionId: 's', ids: ['r1'], scopeGen: 3 });
     page.close();
   });
@@ -165,24 +180,30 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => now });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
     const seenState = () => posts.filter((post) => post.url.endsWith('/seen') && (post.body['ids'] as string[]).includes('st-r1')).length;
 
-    hello(FakeSource.last!);
-    openHistory();
+    await hello(FakeSource.last!);
+    await openHistory();
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
+    await rendered();
     expect(seenState()).toBe(1);
     // Seen, it is not reported again while it stays as it was.
     FakeSource.last!.emit('state', { state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: 'Same.', stale: null, unread: false } });
+    await rendered();
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
+    await rendered();
     expect(seenState()).toBe(1);
     // A changed body marks it unread again, and it is reported once more.
     FakeSource.last!.emit('state', { state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: 'More.', stale: null, unread: true } });
+    await rendered();
     await vi.advanceTimersByTimeAsync(300);
+    await rendered();
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
+    await rendered();
     expect(seenState()).toBe(2);
     page.close();
   });
@@ -197,20 +218,21 @@ describe('the page in use', () => {
     expect(location.hash).toBe('#w=1&t=history');
     // The stream's first hello, before the page selected the work item on it.
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
     expect(location.hash).toBe('#w=1&t=history');
-    hello(source);
+    await hello(source);
     expect(root.classList.contains('listing')).toBe(false);
     // Where the column folds into the conversation's strip, the opening shows the Chat tab (PRD R109), and the address follows it.
     expect(root.querySelector<HTMLElement>('#head .tab.selected')?.dataset['tab']).toBe('conversation');
     expect(location.hash).toBe('#w=1');
     if (root.querySelector('#head [data-action="artifact"][data-path="chat/plan.md"]') === null) {
-      click('#head .tab-more-button');
+      await click('#head .tab-more-button');
     }
 
-    click('#head [data-action="artifact"][data-path="chat/plan.md"]');
+    await click('#head [data-action="artifact"][data-path="chat/plan.md"]');
     expect(location.hash).toBe('#w=1&t=artifact%3Achat%2Fplan.md');
     expect(localStorage.getItem('switchboard.route')).toBe('#w=1&t=artifact%3Achat%2Fplan.md');
-    click('#head [data-tab="conversation"]');
+    await click('#head [data-tab="conversation"]');
     expect(location.hash).toBe('#w=1');
     expect(localStorage.getItem('switchboard.route')).toBe('#w=1');
     page.close();
@@ -225,7 +247,7 @@ describe('the page in use', () => {
     const first = start();
     const panel = root.querySelector<HTMLElement>('#panel')!;
 
-    hello(first.source);
+    await hello(first.source);
     Object.defineProperty(panel, 'scrollHeight', { value: 2000, configurable: true });
     Object.defineProperty(panel, 'clientHeight', { value: 500, configurable: true });
     vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 600 } as DOMRect);
@@ -236,7 +258,9 @@ describe('the page in use', () => {
 
     panel.scrollTop = 40;
     panel.dispatchEvent(new Event('scroll'));
+    await rendered();
     window.dispatchEvent(new Event('pagehide'));
+    await rendered();
     expect(JSON.parse(sessionStorage.getItem('switchboard.scroll')!)).toEqual({ '1 conversation s': { id: 'r1', offset: -20, pinned: false, top: 40 } });
     first.page.close();
     vi.restoreAllMocks();
@@ -259,7 +283,7 @@ describe('the page in use', () => {
       return found;
     }) as typeof again.querySelectorAll);
     Object.defineProperty(again, 'scrollHeight', { value: 2000, configurable: true });
-    hello(second.source);
+    await hello(second.source);
     // From the end (scrollHeight), up by the anchor's offset: 2000 + (400 - 100 - -20).
     expect(again.scrollTop).toBe(2000 + 320);
     second.page.close();
@@ -300,7 +324,7 @@ describe('the page in use', () => {
 
         const { page, source } = start();
 
-        hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] });
+        await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] });
         await flush();
 
         // Where the column folds into the conversation's strip, the opening shows Chat (PRD R109) and the route's tab waits for the column.
@@ -308,6 +332,7 @@ describe('the page in use', () => {
           expect(root.querySelector<HTMLElement>('#head .tabs [role="tab"][aria-selected="true"]')?.dataset['tab']).toBe('conversation');
           expect(location.hash).toBe('#w=1');
           resizeTo(1440);
+          await rendered();
           await flush();
         }
 
@@ -332,7 +357,7 @@ describe('the page in use', () => {
 
     const first = start();
 
-    hello(first.source);
+    await hello(first.source);
     await flush();
     expect(root.querySelector('#detail .detail-body')!.classList.contains('diff-pane')).toBe(true);
     expect(posts.some((post) => post.url.startsWith('/v1/conversation/changes?'))).toBe(true);
@@ -344,7 +369,7 @@ describe('the page in use', () => {
 
     const second = start();
 
-    hello(second.source);
+    await hello(second.source);
     await flush();
     expect(posts.some((post) => post.url.includes('/local-file') && post.url.includes(encodeURIComponent('D:/w/README.md')))).toBe(true);
     expect(location.hash).toBe('#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4');
@@ -357,7 +382,7 @@ describe('the page in use', () => {
 
     const files = start();
 
-    hello(files.source);
+    await hello(files.source);
     await flush();
     expect(posts.some((post) => post.url.startsWith('/v1/conversation/file?') && post.url.includes('path=src%2Fa.ts'))).toBe(true);
     expect(root.querySelector('#detail [data-side="files"]')?.getAttribute('aria-selected')).toBe('true');
@@ -370,7 +395,7 @@ describe('the page in use', () => {
 
     const third = start();
 
-    hello(third.source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] });
+    await hello(third.source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] });
     await flush();
     expect(root.querySelector('#detail [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
     expect(posts.find((post) => post.url.endsWith('/page-history'))?.body).toMatchObject({ ticketId: 7 });
@@ -385,7 +410,10 @@ describe('the page in use', () => {
 
     const entries = history.length;
     const groups = [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])];
-    const listHello = (source: FakeSource) => source.emit('hello', { key: 'pk', groups, scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    const listHello = async (source: FakeSource) => {
+      source.emit('hello', { key: 'pk', groups, scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+      await rendered();
+    };
     const popped = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
     const first = start();
 
@@ -393,7 +421,7 @@ describe('the page in use', () => {
     expect(history.length).toBe(entries + 1);
     expect(history.state).toEqual({ switchboardConversation: true });
     expect(location.hash).toBe('#w=1');
-    hello(first.source);
+    await hello(first.source);
     expect(localStorage.getItem('switchboard.route')).toBe('#w=1');
     first.page.close();
 
@@ -401,13 +429,14 @@ describe('the page in use', () => {
     const second = start();
 
     expect(history.length).toBe(entries + 1);
-    hello(second.source);
+    await hello(second.source);
     expect(root.classList.contains('listing')).toBe(false);
 
     let pop = popped();
 
     history.back();
     await pop;
+    await rendered();
     expect(root.classList.contains('listing')).toBe(true);
     expect(location.hash).toBe('#list');
     second.page.close();
@@ -417,7 +446,7 @@ describe('the page in use', () => {
 
     const third = start();
 
-    listHello(third.source);
+    await listHello(third.source);
     await flush();
     expect(root.classList.contains('listing')).toBe(true);
     expect(posts.some((post) => post.url.endsWith('/select'))).toBe(false);
@@ -431,7 +460,7 @@ describe('the page in use', () => {
 
     const fourth = start();
 
-    listHello(fourth.source);
+    await listHello(fourth.source);
     await flush();
     expect(posts.find((post) => post.url.endsWith('/select'))?.body['workItemId']).toBe(1);
     expect(location.hash).toBe('#w=1');
@@ -439,19 +468,21 @@ describe('the page in use', () => {
     pop = popped();
     history.back();
     await pop;
+    await rendered();
     window.innerWidth = 1024;
   });
 
-  it("puts #list in the address for a phone's Back from a conversation with no entry of its own, as after a wider page narrowed, and keeps the device's route", () => {
+  it("puts #list in the address for a phone's Back from a conversation with no entry of its own, as after a wider page narrowed, and keeps the device's route", async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     expect(history.state).toBeNull();
     resizeTo(375);
-    click('.header > button.back-toggle');
+    await rendered();
+    await click('.header > button.back-toggle');
     expect(root.classList.contains('listing')).toBe(true);
     expect(location.hash).toBe('#list');
     expect(localStorage.getItem('switchboard.route')).toMatch(/^#w=1\b/);
@@ -469,24 +500,28 @@ describe('the page in use', () => {
 
     history.back();
     await pop;
+    await rendered();
 
     const { page, source } = start();
 
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
     await flush();
     expect(root.classList.contains('listing')).toBe(true);
     expect(posts.some((post) => post.url.endsWith('/select'))).toBe(false);
     pop = popped();
     history.forward();
     await pop;
+    await rendered();
     await flush();
     expect(root.classList.contains('listing')).toBe(false);
     expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2]);
-    hello(source, { scope: { ...scope, workItemId: 2 } });
+    await hello(source, { scope: { ...scope, workItemId: 2 } });
     expect(root.querySelector<HTMLElement>('#head .tab.selected')?.dataset['tab']).toBe('conversation');
     expect(location.hash).toBe('#w=2');
     // The route's tab is the column's choice: a wider page shows it.
     resizeTo(1440);
+    await rendered();
     expect(root.querySelector('#detail [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
     page.close();
     window.innerWidth = 1024;
@@ -502,7 +537,7 @@ describe('the page in use', () => {
     const selected = () => root.querySelector('#detail .artifact-tab.selected');
 
     // Closed on every device: the route does not open it again.
-    hello(source, { tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    await hello(source, { tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
     await flush();
     expect(root.querySelector('#detail .changes-tab')?.getAttribute('aria-selected')).toBe('true');
     expect(selected()).toBeNull();
@@ -514,12 +549,14 @@ describe('the page in use', () => {
     // The address edited by hand: its route, as no choice of the operator's.
     history.pushState(null, '', '#w=1&t=artifact%3Achat%2Fp.html');
     window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    await rendered();
     expect(selected()?.getAttribute('data-path')).toBe('chat/p.html');
     expect(location.hash).toBe('#w=1&t=artifact%3Achat%2Fp.html');
     expect(kept()).toEqual([]);
 
     // A tabs event, as another device's kept tab, only reconciles the closed artifacts.
     source.emit('tabs', { workItemId: 1, tabs: { tab: 'artifact:chat/plan.md', closed: [] } });
+    await rendered();
     expect(selected()?.getAttribute('data-path')).toBe('chat/p.html');
     expect(location.hash).toBe('#w=1&t=artifact%3Achat%2Fp.html');
     page.close();
@@ -534,7 +571,7 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     // The page puts back the kept artifact, then the hello's closed tabs, which the features read after the kept tabs are back, close it.
-    hello(source, { tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    await hello(source, { tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
     await flush();
     expect(root.querySelector('#detail .artifact-tab.selected')).toBeNull();
     expect(root.querySelector('#detail .artifact-view')).toBeNull();
@@ -544,24 +581,27 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('keeps the Chat tab chosen where an artifact shown closed on another device, after another artifact is chosen on a wider page and the page narrows again', () => {
+  it('keeps the Chat tab chosen where an artifact shown closed on another device, after another artifact is chosen on a wider page and the page narrows again', async () => {
     window.innerWidth = 1000;
 
     const { page, source } = start();
     const chat = () => root.querySelector('#head [data-tab="conversation"]')?.getAttribute('aria-selected');
 
-    hello(source);
+    await hello(source);
     if (root.querySelector('#head .artifact-tab[data-path="chat/plan.md"]') === null) {
-      click('#head .tab-more-button');
+      await click('#head .tab-more-button');
     }
 
-    click('#head [data-action="artifact"][data-path="chat/plan.md"]');
+    await click('#head [data-action="artifact"][data-path="chat/plan.md"]');
     expect(chat()).toBe('false');
     source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    await rendered();
     expect(chat()).toBe('true');
     resizeTo(1920);
-    click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
+    await rendered();
+    await click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
     resizeTo(1000);
+    await rendered();
     expect(chat()).toBe('true');
     page.close();
     window.innerWidth = 1024;
@@ -583,7 +623,7 @@ describe('the page in use', () => {
           posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} });
           return { status: 200, ok: true, json: async () => serverAnswer(url, init) };
         }) as unknown as typeof globalThis.fetch,
-        EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false, openUrl: () => undefined,
+        EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false, standalone: () => false, openUrl: () => undefined,
         extensionInstallable: () => true, toExtension: async () => (extension ? { ok: true } : null),
       });
 
@@ -591,30 +631,32 @@ describe('the page in use', () => {
 
     const first = open(true);
 
-    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, items: [reply('r1', 2, { opening: `See the [Guide](${docs}).` })] });
     await flush();
     // A web link of the conversation opens a link tab of its own, named by its link.
     root.querySelector<HTMLElement>(`#panel .timeline a[href="${docs}"]`)!.click();
+    await rendered();
     await flush();
     expect(selected()).toBe(docs);
     // The ticket's link tab closed.
-    click(`#detail [data-action="iframe-close"][data-url="${issue}"]`);
-    click(`#detail [data-action="iframe-open"][data-url="${pr.url}"]`);
+    await click(`#detail [data-action="iframe-close"][data-url="${issue}"]`);
+    await click(`#detail [data-action="iframe-open"][data-url="${pr.url}"]`);
     await flush();
     expect(links()).toEqual([pr.url, docs]);
     expect(location.hash).toBe(`#w=1&t=link&u=${encodeURIComponent(pr.url)}`);
 
     // Another work item and back.
-    click('#list [data-work-item="2"]');
-    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2, scopeGen: 4 } });
+    await click('#list [data-work-item="2"]');
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     await flush();
     expect(links()).toEqual(['https://github.com/o/r/issues/2']);
-    click('#list [data-work-item="1"]');
-    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, scopeGen: 5 } });
+    await click('#list [data-work-item="1"]');
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, scopeGen: 5 } });
     await flush();
     expect(links()).toEqual([pr.url, docs]);
     expect(selected()).toBe(pr.url);
     window.dispatchEvent(new Event('pagehide'));
+    await rendered();
     first.close();
 
     // A reload, with the extension and without it: the same tabs, the ticket's still closed, and the link the route names selected.
@@ -623,7 +665,7 @@ describe('the page in use', () => {
 
       const again = open(extension);
 
-      hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups });
+      await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups });
       await flush();
       expect(links()).toEqual([pr.url, docs]);
       expect(selected()).toBe(docs);
@@ -644,7 +686,7 @@ describe('the page in use', () => {
 
     Object.defineProperty(panel, 'scrollHeight', { value: 2000, configurable: true });
     vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 600 } as DOMRect);
-    hello(first.source);
+    await hello(first.source);
     // At the end, as a conversation with no place of its own.
     expect(panel.scrollTop).toBe(2000);
     first.page.close();
@@ -658,16 +700,17 @@ describe('the page in use', () => {
     const withHistory = { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] };
     const second = start();
 
-    hello(second.source, withHistory);
+    await hello(second.source, withHistory);
     await vi.waitFor(() => expect(root.querySelector('#detail .hist-body .hist-toolbar')).not.toBeNull());
     root.querySelector<HTMLElement>('#detail .hist-body')!.scrollTop = 180;
     window.dispatchEvent(new Event('pagehide'));
+    await rendered();
     expect(JSON.parse(sessionStorage.getItem('switchboard.scroll')!)['1 history']).toMatchObject({ top: 180 });
     second.page.close();
 
     const third = start();
 
-    hello(third.source, withHistory);
+    await hello(third.source, withHistory);
     await vi.waitFor(() => expect(root.querySelector('#detail .hist-body .hist-toolbar')).not.toBeNull());
     expect(root.querySelector<HTMLElement>('#detail .hist-body')!.scrollTop).toBe(180);
     third.page.close();
@@ -682,33 +725,35 @@ describe('the page in use', () => {
     // The list's reads; the tree reads the uncommitted changes beside it.
     const reads = () => posts.filter((post) => post.url.startsWith('/v1/conversation/changes?') && !post.url.endsWith('&from=HEAD&to=worktree')).length;
 
-    hello(source);
-    click('#head [data-action="diff-tab"]');
+    await hello(source);
+    await click('#head [data-action="diff-tab"]');
     await flush();
     expect(root.querySelector('#panel')!.classList.contains('diff-pane')).toBe(true);
     const before = reads();
 
     // Approve runs the approval prompt in a new session of the same work item: the server sends `scope`, then its `hello`.
     source.emit('scope', { scope: { ...scope, scopeGen: 4, sessionId: 's2' } });
-    hello(source, { scope: { ...scope, scopeGen: 4, sessionId: 's2' }, sessions: [session({ id: 's2', title: 'Task session s2', state: 'running' })], items: [] });
+    await rendered();
+    await hello(source, { scope: { ...scope, scopeGen: 4, sessionId: 's2' }, sessions: [session({ id: 's2', title: 'Task session s2', state: 'running' })], items: [] });
     await flush();
     expect(root.querySelector('#panel')!.classList.contains('diff-pane')).toBe(true);
     // The new session can change the worktree, so the open tab reads its list again.
     expect(reads()).toBe(before + 1);
 
     // A tab's scroll place stays too.
-    openHistory();
+    await openHistory();
     const panel = root.querySelector<HTMLElement>('#panel')!;
 
     panel.scrollTop = 237;
     source.emit('scope', { scope: { ...scope, scopeGen: 5, sessionId: 's4' } });
-    hello(source, { scope: { ...scope, scopeGen: 5, sessionId: 's4' }, sessions: [session({ id: 's4' })], items: [] });
+    await rendered();
+    await hello(source, { scope: { ...scope, scopeGen: 5, sessionId: 's4' }, sessions: [session({ id: 's4' })], items: [] });
     await flush();
     expect(root.querySelector('#head [data-tab="history"]')!.getAttribute('aria-selected')).toBe('true');
     expect(panel.scrollTop).toBe(237);
 
     // Another work item starts from its own tabs.
-    hello(source, { scope: { ...scope, workItemId: 2, scopeGen: 6, sessionId: 's3' }, sessions: [session({ id: 's3' })] });
+    await hello(source, { scope: { ...scope, workItemId: 2, scopeGen: 6, sessionId: 's3' }, sessions: [session({ id: 's3' })] });
     await flush();
     expect(root.querySelector('#panel')!.classList.contains('diff-pane')).toBe(false);
     page.close();
@@ -724,10 +769,10 @@ describe('the page in use', () => {
     const { page, source } = start();
     const selects = () => posts.filter((post) => post.url.endsWith('/select')).map((post) => ({ workItemId: post.body['workItemId'], sessionId: post.body['sessionId'] }));
 
-    const openPicker = () => root.querySelector('.conversation-menu') !== null || click('button.picker');
+    const openPicker = async () => root.querySelector('.conversation-menu') !== null || (await click('button.picker'));
 
-    hello(source, { scope: listed, sessions: [session({ id: 's2', title: 'Task session s2' })] });
-    openPicker();
+    await hello(source, { scope: listed, sessions: [session({ id: 's2', title: 'Task session s2' })] });
+    await openPicker();
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [row.querySelector('.title')!.textContent, row.getAttribute('aria-checked'), row.querySelector('.menu-note')?.textContent ?? null])).toEqual([
       ['Fix the badge count', 'true', null],
       ['Task session s1', 'false', '3 h ago'],
@@ -736,21 +781,21 @@ describe('the page in use', () => {
     expect(root.querySelector('.session-row .codicon')!.getAttribute('aria-label')).toBe('Ended');
 
     // The artifact open stays open through choosing a session.
-    click('[data-action="artifact"][data-path="chat/plan.md"] .tab-open, [data-action="artifact"][data-path="chat/plan.md"]');
+    await click('[data-action="artifact"][data-path="chat/plan.md"] .tab-open, [data-action="artifact"][data-path="chat/plan.md"]');
     expect(root.querySelector('.artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/plan.md');
-    openPicker();
-    click('.session-row[data-session="s1"]');
+    await openPicker();
+    await click('.session-row[data-session="s1"]');
     await flush();
     expect(selects()).toEqual([{ workItemId: 1, sessionId: 's1' }]);
     expect(root.querySelector('.artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/plan.md');
 
     // Choosing the current session again before the server's scope for s1 came asks for it, so the late scope cannot win.
-    openPicker();
-    click('.conversation-menu [data-action="select"][data-work-item="1"]');
+    await openPicker();
+    await click('.conversation-menu [data-action="select"][data-work-item="1"]');
     await flush();
     expect(selects()).toEqual([{ workItemId: 1, sessionId: 's1' }, { workItemId: 1, sessionId: undefined }]);
-    openPicker();
-    click('.session-row[data-session="s1"]');
+    await openPicker();
+    await click('.session-row[data-session="s1"]');
     await flush();
     expect(selects()).toHaveLength(3);
 
@@ -758,7 +803,8 @@ describe('the page in use', () => {
     const shown = { ...listed, scopeGen: 4, sessionId: 's1', earlier: true };
 
     source.emit('scope', { scope: shown });
-    hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', conversation: 'read-only', reason: 'This is an earlier session of the work item, shown read-only.' })], items: [reply('old', 1)] });
+    await rendered();
+    await hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', conversation: 'read-only', reason: 'This is an earlier session of the work item, shown read-only.' })], items: [reply('old', 1)] });
     expect(root.querySelector('.session-note-text')!.textContent).toBe('Earlier session, read-only.');
     expect(root.querySelector('[data-action="resume"]')).toBeNull();
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.disabled).toBe(true);
@@ -771,28 +817,30 @@ describe('the page in use', () => {
     // Its timeline ends where the current session started: an artifact written before then shows in it, one written after only in the current one.
     for (const [path, updatedAt] of [['chat/early.md', 1_100], ['chat/late.md', 1_300]] as const) {
       source.emit('artifact', { artifact: { path, owner: 'chat', kind: 'note', title: path, ext: 'md', type: 'markdown', updatedAt } });
+      await rendered();
     }
     expect(root.querySelector('#panel .artifact-open[data-path="chat/early.md"]')).not.toBeNull();
     expect(root.querySelector('#panel .artifact-open[data-path="chat/late.md"]')).toBeNull();
-    openPicker();
+    await openPicker();
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => row.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
 
     // A new stream, as after a server restart, asks for the same earlier session again.
-    hello(source, { key: 'pk2', scope: null, sessions: [], items: [] });
+    await hello(source, { key: 'pk2', scope: null, sessions: [], items: [] });
     await flush();
     expect(selects().slice(3)).toEqual([{ workItemId: 1, sessionId: 's1' }]);
     source.emit('scope', { scope: { ...shown, key: 'pk2', scopeGen: 5 } });
-    hello(source, { key: 'pk2', scope: { ...shown, key: 'pk2', scopeGen: 5 }, sessions: [session({ id: 's1', state: 'ended', conversation: 'read-only' })], items: [reply('old', 1)] });
+    await rendered();
+    await hello(source, { key: 'pk2', scope: { ...shown, key: 'pk2', scopeGen: 5 }, sessions: [session({ id: 's1', state: 'ended', conversation: 'read-only' })], items: [reply('old', 1)] });
     await flush();
     expect(selects()).toHaveLength(4);
 
     // The conversation's own row, or the note's button, goes back to the current session.
-    openPicker();
-    click('.conversation-menu [data-action="select"][data-work-item="1"]');
+    await openPicker();
+    await click('.conversation-menu [data-action="select"][data-work-item="1"]');
     await flush();
     expect(selects().at(-1)).toEqual({ workItemId: 1, sessionId: undefined });
     // The note's button asks for the same, so it is not asked twice while the server's scope is on its way.
-    click('.session-note [data-action="select"]');
+    await click('.session-note [data-action="select"]');
     await flush();
     expect(selects()).toHaveLength(5);
     page.close();
@@ -804,14 +852,15 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
 
     // A to B: A's place is kept; back to A, the conversation takes it again rather than its end.
     const panel = root.querySelector<HTMLElement>('#panel')!;
 
-    click('#head [data-tab="conversation"]');
+    await click('#head [data-tab="conversation"]');
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
-    hello(source, { scope: { ...scope, workItemId: 2, scopeGen: 4 } });
+    await rendered();
+    await hello(source, { scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     // Where A was when it was left, as the operator had scrolled it.
     sessionStorage.setItem('switchboard.scroll', JSON.stringify({ '1 conversation s': { id: 'r1', offset: 0, pinned: false, top: 0 } }));
     vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 600 } as DOMRect);
@@ -828,14 +877,15 @@ describe('the page in use', () => {
       return found;
     }) as typeof panel.querySelectorAll);
     root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    hello(source, { scope: { ...scope, scopeGen: 5 } });
+    await rendered();
+    await hello(source, { scope: { ...scope, scopeGen: 5 } });
     expect(panel.scrollTop).toBe(2000 + 300);
     vi.restoreAllMocks();
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 
     // The Changes tab, kept through a reconnect, reads its list again once the new stream shows the work item.
     answers['/v1/conversation/changes'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
-    click('#head [data-action="diff-tab"]');
+    await click('#head [data-action="diff-tab"]');
     // The list's reads; the tree reads the uncommitted changes beside it.
     const reads = () => posts.filter((post) => post.url.startsWith('/v1/conversation/changes?') && !post.url.endsWith('&from=HEAD&to=worktree')).length;
     const before = reads();
@@ -843,8 +893,9 @@ describe('the page in use', () => {
     expect(before).toBeGreaterThan(0);
 
     source.emit('hello', { key: 'pk9', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
     expect(reads()).toBe(before);
-    hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 } });
+    await hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 } });
     expect(reads()).toBe(before + 1);
     page.close();
     window.innerWidth = 1024;
@@ -858,17 +909,18 @@ describe('the page in use', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     await vi.waitFor(() => expect(root.querySelector<HTMLElement>('#detail .artifact-doc')?.textContent).toContain('Long.'));
     expect(root.querySelector<HTMLElement>('#detail .artifact-doc')!.scrollTop).toBe(240);
     root.querySelector<HTMLElement>('#detail .artifact-doc')!.scrollTop = 300;
     window.dispatchEvent(new Event('pagehide'));
+    await rendered();
     expect(JSON.parse(sessionStorage.getItem('switchboard.scroll')!)['1 artifact:chat/plan.md']).toMatchObject({ top: 300 });
     page.close();
     window.innerWidth = 1024;
   });
 
-  it('keeps each tab its own scroll place for the work item, and gives it back when the tab shows again', () => {
+  it('keeps each tab its own scroll place for the work item, and gives it back when the tab shows again', async () => {
     window.innerWidth = 375;
     history.replaceState(null, '', '#w=1');
     sessionStorage.clear();
@@ -876,13 +928,13 @@ describe('the page in use', () => {
     const { page, source } = start();
     const panel = root.querySelector<HTMLElement>('#panel')!;
 
-    hello(source);
-    openHistory();
+    await hello(source);
+    await openHistory();
     // History scrolls its own body.
     panel.querySelector<HTMLElement>('.hist-body')!.scrollTop = 120;
-    click('#head [data-tab="conversation"]');
+    await click('#head [data-tab="conversation"]');
     expect(JSON.parse(sessionStorage.getItem('switchboard.scroll')!)['1 history']).toMatchObject({ top: 120 });
-    click('#head [data-tab="history"]');
+    await click('#head [data-tab="history"]');
     expect(panel.querySelector<HTMLElement>('.hist-body')!.scrollTop).toBe(120);
     page.close();
     window.innerWidth = 1024;
@@ -894,7 +946,10 @@ describe('the page in use', () => {
 
     const groups = [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Other' })])];
     const scopeOf = (workItemId: number) => ({ ...scope, workItemId, scopeGen: 3 + workItemId, title: `Item ${workItemId}`, workItem: { ...scope.workItem!, workItemId, title: `Item ${workItemId}` } });
-    const helloFor = (source: FakeSource, workItemId: number) => source.emit('hello', { key: 'pk', groups, scope: scopeOf(workItemId), sessions: [session()], items: [reply('r1', 2, { opening: 'See [a](src/a.ts#L3) and [b](src/b.ts).' })], more: false, state: null, artifacts: [artifact('chat/plan.md', 'markdown', 'md')] });
+    const helloFor = async (source: FakeSource, workItemId: number) => {
+      source.emit('hello', { key: 'pk', groups, scope: scopeOf(workItemId), sessions: [session()], items: [reply('r1', 2, { opening: 'See [a](src/a.ts#L3) and [b](src/b.ts).' })], more: false, state: null, artifacts: [artifact('chat/plan.md', 'markdown', 'md')] });
+      await rendered();
+    };
     const fileTabs = () => [...root.querySelectorAll<HTMLElement>('#detail .detail-head [data-action="local-tab"]')].map((one) => `${one.title}${one.getAttribute('aria-selected') === 'true' ? ' *' : ''}`);
     const shown = () => root.querySelector<HTMLElement>('#detail .detail-head [aria-selected="true"]');
     // Read or not, a file tab is named by its link's target.
@@ -902,54 +957,54 @@ describe('the page in use', () => {
     answers['changes'] = { status: 404, body: { error: 'No changes here.' } };
     let { page, source } = start();
 
-    helloFor(source, 1);
-    click('#panel a.path-link');
-    click('#panel a.path-link:nth-of-type(2)');
-    click('#detail .changes-tab');
-    click('#detail [data-action="local-tab"]');
+    await helloFor(source, 1);
+    await click('#panel a.path-link');
+    await click('#panel a.path-link:nth-of-type(2)');
+    await click('#detail .changes-tab');
+    await click('#detail [data-action="local-tab"]');
     await flush();
     expect(fileTabs()).toEqual(['src/a.ts:3 *', 'src/b.ts']);
     expect(root.querySelector('#detail .changes-tab')).not.toBeNull();
 
     // Another work item opens on its own tabs.
-    click('[data-work-item="2"]');
-    helloFor(source, 2);
+    await click('[data-work-item="2"]');
+    await helloFor(source, 2);
     await flush();
     expect(fileTabs()).toEqual([]);
     expect(shown()?.classList.contains('changes-tab')).toBe(true);
-    click('#detail [data-side="console"]');
+    await click('#detail [data-side="console"]');
     expect(shown()?.dataset['side']).toBe('console');
 
     // Back: the same file tabs in their order, a.ts shown, and the Changes tab.
-    click('[data-work-item="1"]');
-    helloFor(source, 1);
+    await click('[data-work-item="1"]');
+    await helloFor(source, 1);
     await flush();
     expect(fileTabs()).toEqual(['src/a.ts:3 *', 'src/b.ts']);
     expect(root.querySelector('#detail .changes-tab')).not.toBeNull();
     // And work item 2 again on Console.
-    click('[data-work-item="2"]');
-    helloFor(source, 2);
+    await click('[data-work-item="2"]');
+    await helloFor(source, 2);
     expect(shown()?.dataset['side']).toBe('console');
 
     // A reload, with only the work item in the address, brings them back from this device's storage.
-    click('[data-work-item="1"]');
-    helloFor(source, 1);
-    click('#detail .changes-tab');
+    await click('[data-work-item="1"]');
+    await helloFor(source, 1);
+    await click('#detail .changes-tab');
     page.close();
     history.replaceState(null, '', '#w=1');
     ({ page, source } = start());
-    helloFor(source, 1);
+    await helloFor(source, 1);
     await flush();
     expect(fileTabs()).toEqual(['src/a.ts:3', 'src/b.ts']);
     expect(root.querySelector('#detail .changes-tab')?.classList.contains('selected')).toBe(true);
 
     // A closed tab stays closed.
-    click('#detail [data-action="local-close"]');
+    await click('#detail [data-action="local-close"]');
     await flush();
-    click('[data-work-item="2"]');
-    helloFor(source, 2);
-    click('[data-work-item="1"]');
-    helloFor(source, 1);
+    await click('[data-work-item="2"]');
+    await helloFor(source, 2);
+    await click('[data-work-item="1"]');
+    await helloFor(source, 1);
     await flush();
     expect(fileTabs()).toEqual(['src/b.ts']);
     expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)).toMatchObject({ w1: { parts: { documents: { files: [{ target: 'src/b.ts', line: null }] }, repository: { changes: true } } } });
@@ -961,50 +1016,56 @@ describe('the page in use', () => {
     history.replaceState(null, '', '#w=1');
 
     const groups = [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Other' })])];
-    const helloFor = (source: FakeSource, workItemId: number) => source.emit('hello', { key: 'pk', groups, scope: { ...scope, workItemId, scopeGen: 3 + workItemId, workItem: { ...scope.workItem!, workItemId, title: `Item ${workItemId}` } }, sessions: [session()], items: [reply('r1', 2, { opening: 'See [notes](notes.md).' })], more: false, state: null, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')] });
+    const helloFor = async (source: FakeSource, workItemId: number) => {
+      source.emit('hello', { key: 'pk', groups, scope: { ...scope, workItemId, scopeGen: 3 + workItemId, workItem: { ...scope.workItem!, workItemId, title: `Item ${workItemId}` } }, sessions: [session()], items: [reply('r1', 2, { opening: 'See [notes](notes.md).' })], more: false, state: null, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')] });
+      await rendered();
+    };
     const doc = () => root.querySelector<HTMLElement>('#detail .detail-body .file-viewer .artifact-doc')!;
 
     answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Notes', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
     answers['artifact'] = { status: 200, body: {}, text: '# Plan' };
     let { page, source } = start();
 
-    helloFor(source, 1);
-    click('#panel a.path-link');
+    await helloFor(source, 1);
+    await click('#panel a.path-link');
     await flush();
     await flush();
     doc().scrollTop = 380;
     doc().dispatchEvent(new Event('scroll'));
-    click('#detail [data-side="console"]');
+    await rendered();
+    await click('#detail [data-side="console"]');
     expect(root.querySelector('#detail .file-viewer')).toBeNull();
     // Back on the file tab, and after another work item and back, it is where it was left.
-    click('#detail [data-action="local-tab"]');
+    await click('#detail [data-action="local-tab"]');
     expect(doc().scrollTop).toBe(380);
-    click('[data-work-item="2"]');
-    helloFor(source, 2);
-    click('[data-work-item="1"]');
-    helloFor(source, 1);
+    await click('[data-work-item="2"]');
+    await helloFor(source, 2);
+    await click('[data-work-item="1"]');
+    await helloFor(source, 1);
     await flush();
     await flush();
     expect(doc().scrollTop).toBe(380);
     // The column folded into tabs and back draws the file anew, at the same place.
     resizeTo(1000);
+    await rendered();
     resizeTo(1440);
+    await rendered();
     expect(doc().scrollTop).toBe(380);
 
     // An artifact shown on work item 1 stays its tab after another work item and back.
-    click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
+    await click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
     expect(root.querySelector('#detail .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/p.html');
-    click('#list [data-work-item="2"]');
-    helloFor(source, 2);
-    click('#list [data-work-item="1"]');
-    helloFor(source, 1);
+    await click('#list [data-work-item="2"]');
+    await helloFor(source, 2);
+    await click('#list [data-work-item="1"]');
+    await helloFor(source, 1);
     expect(root.querySelector('#detail .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/p.html');
 
     // Another page of this device keeps work item 2's tabs meanwhile; this page's next change keeps them.
     const other = JSON.parse(localStorage.getItem('switchboard.tabs')!) as Record<string, unknown>;
 
     localStorage.setItem('switchboard.tabs', JSON.stringify({ ...other, w2: { side: 'console', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
-    click('#detail [data-side="console"]');
+    await click('#detail [data-side="console"]');
     expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)).toMatchObject({ w2: { side: 'console' }, w1: { side: 'console' } });
     page.close();
   });

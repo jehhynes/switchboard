@@ -89,10 +89,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const rowAction = rowActions(store, ports, listed, session, toast);
   const drawer = listDrawer(store, ports, signal, layout, rowAction);
   let listFocus: string | null = null;
-  /** A row's menu closes when its `closeOn` changes (menu.tsx): `closes` counts what closed every row's menu, `rowCloses` what closed one row's. */
-  let closes = 0;
-  const rowCloses = new Map<string, number>();
-  const menuCloseOn = (key: string): string => `${closes}:${rowCloses.get(key) ?? 0}`;
+  /** A row's menu closes when its `closeOn` changes (menu.tsx): `all` counts what closed every row's menu, `rows` what closed one row's. */
+  const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });
+  const menuCloseOn = (key: string): string => `${menuCloses.get().all}:${menuCloses.get().rows.get(key) ?? 0}`;
   const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
   /** Pills clipped onto line 2's hidden wrap are not keyboard stops, nor are pills outside the list's Tab stop row (setListTabStop). */
   const fitListLinks = (): void => {
@@ -387,10 +386,11 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     },
     /** Whether a control waiting for its work item waits for the row the list's focus is on. */
     waitsForFocus: (): boolean => rowControl.waitsFor(listFocus),
-    /** Closes every row's menu, or with `key` that row's, at the next draw. */
+    /** Closes every row's menu, or with `key` that row's. */
     closeRowMenus: (key?: string): void => {
-      if (key === undefined) closes++;
-      else rowCloses.set(key, (rowCloses.get(key) ?? 0) + 1);
+      const { all, rows } = menuCloses.get();
+
+      menuCloses.set(key === undefined ? { all: all + 1, rows } : { all, rows: new Map(rows).set(key, (rows.get(key) ?? 0) + 1) });
     },
     /** Closes the row control's form, as another work item is chosen. */
     cancelDialog: rowAction.cancel,

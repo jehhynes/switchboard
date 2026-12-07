@@ -28,7 +28,6 @@ export interface RepositoryDeps {
   requests: RequestDeps;
   /** The page key, null before the stream's hello. */
   key(): string | null;
-  draw(): void;
   /** A list was read: the Changes tab gives its viewer the rows. */
   listRead(): void;
   /** The range's commit is no longer on the branch, as after a rebase: the Changes tab goes back to every change since the base. */
@@ -86,7 +85,6 @@ export function repository(store: Store, deps: RepositoryDeps) {
     const reading = ++listReads;
 
     update({ loading: true });
-    deps.draw();
 
     const answered = await readRoute(deps.requests, CHANGES, key, onlyRange(slice.get().range));
 
@@ -111,7 +109,6 @@ export function repository(store: Store, deps: RepositoryDeps) {
       update({ error: errorOf(answered) });
     }
 
-    deps.draw();
   };
 
   /**
@@ -171,7 +168,6 @@ export function repository(store: Store, deps: RepositoryDeps) {
       reads({ uncommitted: uncommitted.value });
     }
 
-    deps.draw();
   };
 
   /** Reads an ignored folder's entries when it is opened in the tree, as VS Code's Explorer reads a folder only when it is opened. */
@@ -200,7 +196,6 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
     if (gen === generation && ignoredReads.get(dir) === read && slice.get().reads.ignored.get(dir) === 'loading') {
       folders((map) => map.set(dir, answer));
-      deps.draw();
     }
   };
 
@@ -297,7 +292,6 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
       if (gen === generation && slice.get().reads.peeks.has(sha)) {
         reads({ peeks: new Map(slice.get().reads.peeks).set(sha, answer) });
-        deps.draw();
       }
     },
 

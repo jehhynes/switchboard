@@ -2,6 +2,7 @@
 // beside the file chosen, shown as it is on disk and read again while it shows, so a file the session changes shows its new version. It owns
 // the `files` slice; the tab's component draws it and its controls run the commands below.
 import type { VNode } from 'preact';
+import { useReducer } from 'preact/hooks';
 import { RepositoryTree, ExplorerHandlersContext } from './repositoryTree.js';
 import { DiffButton, RepositoryFileHead } from './repositoryFileView.js';
 import { RepositoryPane } from './repositoryPane.js';
@@ -181,6 +182,8 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
   const { host } = usePanePlace();
   const view = useSlice(files);
   const repository = useSlice(files.repository);
+  // The Wrap choice this device keeps, which no slice holds: a change draws the pane again.
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
   const closeFlyout = (pinned: boolean): void => {
     if (!pinned) {
       files.flyout(false);
@@ -223,7 +226,11 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
             extra={diskDiff(repository, view.file.path) === null ? null : <DiffButton onDiff={files.openDiff} />}
             wrapped={shown.wrap}
             pageKey={ports.key() ?? ''}
-            handlers={{ quote: files.quoteFile, source: files.toggleSource, wrap: () => files.wrap(shown) }}
+            handlers={{ quote: files.quoteFile, source: files.toggleSource, wrap: () => {
+                  files.wrap(shown);
+                  redraw(undefined);
+                },
+              }}
           />
         ),
       ]}

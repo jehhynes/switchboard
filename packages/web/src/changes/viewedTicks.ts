@@ -18,7 +18,6 @@ export interface ViewedTicksDeps {
   workItemId(): number | null;
   /** Ticks a file viewed, or clears its tick, for the conversation the page shows, with its `scopeGen`. */
   markViewed(tick: Omit<ViewedTick, 'scopeGen' | 'opId'>): Promise<Called<{ path: string; hash: string; viewed: boolean }>>;
-  draw(): void;
 }
 
 /** The Viewed ticks of the Changes tab's files and of the tree's uncommitted files. */
@@ -83,7 +82,6 @@ export function viewedTicks(deps: ViewedTicksDeps) {
     changes.tickCollapse(path, viewed);
     // A list to disk keeps its ticks with the uncommitted list's, so the tree's tick follows.
     repository.tick(path, row.hash, viewed, { list: true, uncommitted: list.to === 'worktree' });
-    deps.draw();
 
     await post(path, row.hash, posted ?? rangeOf(list), viewed, (sent, error) => {
       // A refusal after another range or work item was chosen leaves the list shown now as it is.
@@ -94,7 +92,6 @@ export function viewedTicks(deps: ViewedTicksDeps) {
       repository.tick(path, row.hash, !sent, { list: true, uncommitted: list.to === 'worktree' });
       changes.setCollapsed(path, !sent, true);
       repository.fail(error);
-      deps.draw();
       void changes.refresh();
     });
   };
@@ -121,7 +118,6 @@ export function viewedTicks(deps: ViewedTicksDeps) {
       const item = repository.get().for;
 
       repository.tick(path, row.hash, viewed, { list: false, uncommitted: true });
-      deps.draw();
       await post(path, row.hash, UNCOMMITTED, viewed, (sent, error) => {
         // A refusal after the page left the work item leaves the work item shown now as it is.
         if (item !== repository.get().for) {
@@ -131,7 +127,6 @@ export function viewedTicks(deps: ViewedTicksDeps) {
         repository.tick(path, row.hash, !sent, { list: false, uncommitted: true });
         repository.fail(error);
         void repository.readTree();
-        deps.draw();
       });
     },
 
@@ -159,7 +154,6 @@ export function viewedTicks(deps: ViewedTicksDeps) {
 
       if (ours && (data['range'] ?? '') === '' && uncommitted?.rows.some((one) => one.path === data['path'] && one.hash === data['hash'])) {
         repository.tick(data['path'], data['hash'], data['viewed'], { list: false, uncommitted: true });
-        deps.draw();
       }
 
       const list = repository.get().list;
@@ -176,7 +170,6 @@ export function viewedTicks(deps: ViewedTicksDeps) {
           changes.remoteTick(row.path, data['viewed']);
         }
 
-        deps.draw();
       }
     },
   };

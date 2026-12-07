@@ -5,18 +5,18 @@ import { startPage } from '../../main.js';
 import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
 import { FOLDER_CHECK_MS, OTHER_MODEL, RUN_AS_KEY } from '../newSession.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 
 import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice, orphans, posts, answers, root, reloads, start, flush, click, review, hello } from './listHeaderFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 describe('the list header (architecture.md § Web page)', () => {
-  it("draws each source kind's logo, grey while off, with the server's tooltip, and a plug for a kind without a logo", () => {
+  it("draws each source kind's logo, grey while off, with the server's tooltip, and a plug for a kind without a logo", async () => {
     const { page, source } = start();
     const host = root.querySelector<HTMLElement>('.side-head')!;
 
-    hello(source, { header: header({ sources: [github, { ...zoho, enabled: false }, { kind: 'jira', enabled: true, title: 'jira: polled', sources: [{ name: 'jira', enabled: true }] }] }) });
+    await hello(source, { header: header({ sources: [github, { ...zoho, enabled: false }, { kind: 'jira', enabled: true, title: 'jira: polled', sources: [{ name: 'jira', enabled: true }] }] }) });
 
     const buttons = [...host.querySelectorAll<HTMLElement>('.source-toggle')];
 
@@ -45,21 +45,24 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(buttons[2]!.querySelector('.codicon-plug.source-logo')).not.toBeNull();
     // No sources, no icons.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
+    await rendered();
     expect(host.querySelector('.header-sources')).toBeNull();
     page.close();
   });
 
-  it('shows no bell and nothing above the groups without an action notice, and a bell counting the action notices with one', () => {
+  it('shows no bell and nothing above the groups without an action notice, and a bell counting the action notices with one', async () => {
     const { page, source } = start();
     const bell = () => root.querySelector<HTMLElement>('.notice-bell');
 
-    hello(source);
+    await hello(source);
     expect(bell()).toBeNull();
     expect(root.querySelector('.list-header')?.nextElementSibling?.matches('.notice-panel, .list-note, .holder-notice')).not.toBe(true);
     // A transient notice alone is no reason for a bell.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('holder-restarting', { class: 'transient' })] }) });
+    await rendered();
     expect(bell()).toBeNull();
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient' }), orphans] }) });
+    await rendered();
     expect(bell()?.querySelector('.notice-count')?.textContent).toBe('2');
     expect(bell()?.getAttribute('aria-label')).toBe('Notices: 2');
     expect(bell()?.getAttribute('aria-expanded')).toBe('false');
@@ -69,12 +72,12 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it("opens the bell's notices with each one's time, action and ×, and Dismiss all, and closes them with Escape or once no action notice is left", () => {
+  it("opens the bell's notices with each one's time, action and ×, and Dismiss all, and closes them with Escape or once no action notice is left", async () => {
     const { page, source } = start(true);
     const notices = [notice('settings', { text: 'Settings: bad JSON', action: { kind: 'settings', label: 'Open Settings' } }), orphans, notice('holder-restarting', { class: 'transient', text: 'Restarting…', at: 10_000 - 2 * 3_600_000 })];
 
-    hello(source, { header: header({ notices }) });
-    click('.notice-bell');
+    await hello(source, { header: header({ notices }) });
+    await click('.notice-bell');
     expect(root.querySelector('.notice-bell')?.getAttribute('aria-expanded')).toBe('true');
     expect([...root.querySelectorAll('.notice-panel .notice')].map((one) => [one.getAttribute('data-id'), one.querySelector('.notice-text')?.textContent, one.querySelector('time')?.textContent, one.querySelector('[data-action="list-notice-action"]')?.textContent ?? null, one.querySelector('[data-action="list-notice-dismiss"]') !== null])).toEqual([
       ['settings', 'Settings: bad JSON', '8 min ago', 'Open Settings', false],
@@ -83,16 +86,19 @@ describe('the list header (architecture.md § Web page)', () => {
     ]);
     expect(root.querySelector('.notice-panel [data-action="list-notice-dismiss-all"]')?.textContent).toBe('Dismiss all');
     act(() => void root.querySelector('.notice-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await rendered();
     expect(root.querySelector('.notice-panel')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
     // Open, then the server's next list has no action notice: the bell and its notices go.
-    click('.notice-bell');
+    await click('.notice-bell');
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('holder-restarting', { class: 'transient' })] }) });
+    await rendered();
     expect(root.querySelector('.notice-bell')).toBeNull();
     expect(root.querySelector('.notice-panel')).toBeNull();
     // With nothing dismissible, no Dismiss all.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings')] }) });
-    click('.notice-bell');
+    await rendered();
+    await click('.notice-bell');
     expect(root.querySelector('[data-action="list-notice-dismiss-all"]')).toBeNull();
     page.close();
   });
@@ -100,12 +106,12 @@ describe('the list header (architecture.md § Web page)', () => {
   it('posts × and Dismiss all to the server, which keeps them, and shows its refusal in the toast', async () => {
     const { page, source } = start();
 
-    hello(source, { header: header({ notices: [notice('settings'), orphans] }) });
-    click('.notice-bell');
-    click('[data-action="list-notice-dismiss"][data-id="orphans:1"]');
+    await hello(source, { header: header({ notices: [notice('settings'), orphans] }) });
+    await click('.notice-bell');
+    await click('[data-action="list-notice-dismiss"][data-id="orphans:1"]');
     await flush();
     answers['/page-notice-dismiss'] = { status: 409, body: { error: 'That notice is gone.' } };
-    click('[data-action="list-notice-dismiss-all"]');
+    await click('[data-action="list-notice-dismiss-all"]');
     await flush();
     await flush();
     const sent = posts.filter((one) => one.url === '/v1/conversation/page-notice-dismiss').map((one) => one.body);
@@ -117,18 +123,22 @@ describe('the list header (architecture.md § Web page)', () => {
     // The page hides nothing itself: the notice goes with the server's next list.
     expect(root.querySelector('.notice-bell .notice-count')?.textContent).toBe('2');
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings')] }) });
+    await rendered();
     expect(root.querySelector('.notice-bell .notice-count')?.textContent).toBe('1');
     page.close();
   });
 
-  it('draws a plugin path with its color and width in the header and phone menu, and grays disabled icons', () => {
+  it('draws a plugin path with its color and width in the header and phone menu, and grays disabled icons', async () => {
     const icon = { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z', color: '#357abc', width: 24, fillRule: 'evenodd' as const };
     const sources = [{ kind: 'forum', label: 'Community', icon, enabled: true, title: 'forum', sources: [{ name: 'forum', enabled: true }] }];
     const { page, source } = start();
     const host = root.querySelector<HTMLElement>('.side-head')!;
-    const list = (patch: Partial<PageHeader>) => source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header(patch) });
+    const list = async (patch: Partial<PageHeader>) => {
+      source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header(patch) });
+      await rendered();
+    };
 
-    hello(source, { header: header({ sources }) });
+    await hello(source, { header: header({ sources }) });
     const svg = host.querySelector<SVGElement>('svg.source-logo')!;
     expect(svg.getAttribute('viewBox')).toBe(icon.viewBox);
     expect(svg.querySelector('path')?.getAttribute('d')).toBe(icon.path);
@@ -139,11 +149,11 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(svg.style.getPropertyValue('--source-icon-width')).toBe('24px');
     expect(svg.classList.contains('off')).toBe(false);
 
-    list({ sources: [{ ...sources[0]!, enabled: false }] });
+    await list({ sources: [{ ...sources[0]!, enabled: false }] });
     expect(host.querySelector('.source-toggle svg.source-logo.off path')?.getAttribute('d')).toBe(icon.path);
 
-    list({ sources: [{ ...sources[0]!, sources: [{ name: 'forum', enabled: false }] }] });
-    click('.more-actions');
+    await list({ sources: [{ ...sources[0]!, sources: [{ name: 'forum', enabled: false }] }] });
+    await click('.more-actions');
     expect(host.querySelector('.more-menu svg.source-logo.off path')?.getAttribute('d')).toBe(icon.path);
     page.close();
   });
@@ -151,52 +161,59 @@ describe('the list header (architecture.md § Web page)', () => {
   it("turns a kind's one source on or off with a click, opens a check menu for several that stays open, and shows a refusal in the toast", async () => {
     const { page, source } = start();
 
-    hello(source);
-    click('.source-toggle[data-kind="github"]');
+    await hello(source);
+    await click('.source-toggle[data-kind="github"]');
     await flush();
     expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-source', body: { pageKey: 'pk', name: 'gh', enabled: false } });
     expect(root.querySelector('.source-menu')).toBeNull();
 
-    click('.source-toggle[data-kind="zoho"]');
+    await click('.source-toggle[data-kind="zoho"]');
     expect(root.querySelector('.source-menu')?.getAttribute('aria-label')).toBe('Zoho Desk sources');
     expect([...root.querySelectorAll('.source-menu .menu-row')].map((row) => [row.textContent, row.getAttribute('aria-checked')])).toEqual([['desk', 'true'], ['help', 'false']]);
-    click('.source-menu [data-source="help"]');
+    await click('.source-menu [data-source="help"]');
     await flush();
     expect(posts.at(-1)?.body).toMatchObject({ name: 'help', enabled: true });
     // The menu stays open, and its check follows the server's next list.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [github, { ...zoho, sources: [{ name: 'desk', enabled: true }, { name: 'help', enabled: true }] }] }) });
+    await rendered();
     expect(root.querySelector('.source-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('true');
 
     answers['/page-source'] = { status: 409, body: { error: 'No source is named help.' } };
-    click('.source-menu [data-source="help"]');
+    await click('.source-menu [data-source="help"]');
     await flush();
     await flush();
     expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('No source is named help.');
-    click('[data-action="toast-dismiss"]');
+    await click('[data-action="toast-dismiss"]');
     expect(root.querySelector('.toast')).toBeNull();
 
     // Escape closes the menu and gives the focus back to its icon; a press outside closes it too.
     root.querySelector<HTMLElement>('.source-menu .menu-row')!.focus();
+    await rendered();
     act(() => void root.querySelector('.source-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await rendered();
     expect(root.querySelector('.source-menu')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.source-toggle[data-kind="zoho"]'));
-    click('.source-toggle[data-kind="zoho"]');
+    await click('.source-toggle[data-kind="zoho"]');
     act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    await rendered();
     expect(root.querySelector('.source-menu')).toBeNull();
     page.close();
   });
 
-  const input = (text: string) => {
+  const input = async (text: string) => {
     const box = root.querySelector<HTMLInputElement>('.search-box')!;
 
     box.value = text;
     box.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
   };
   // A request's answer takes a few more turns through the page's timeouts (request.ts).
   const settle = async () => {
     for (let i = 0; i < 30; i++) {
       await Promise.resolve();
     }
+
+    await rendered();
   };
   const titles = () => [...root.querySelectorAll('#list .group')].map((group) => [group.getAttribute('data-group'), [...group.querySelectorAll('.row-title')].map((title) => title.textContent)]);
   const searchHello = (source: FakeSource) =>
@@ -234,36 +251,41 @@ describe('the list header (architecture.md § Web page)', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
 
-    searchHello(source);
+    await searchHello(source);
     expect(titles()).toEqual([['progress', ['Fix the inbox', 'Quotes']], ['done', []]]);
-    click('.search-toggle');
+    await click('.search-toggle');
     expect(document.activeElement).toBe(root.querySelector('.search-box'));
     expect(root.querySelector('.search-range')?.textContent).toBe('Last 2 weeks');
-    input('in');
+    await input('in');
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    await rendered();
     expect(titles()).toHaveLength(2);
-    input('inbox');
+    await input('inbox');
     vi.advanceTimersByTime(SEARCH_DELAY_MS - 1);
+    await rendered();
     expect(titles()).toHaveLength(2);
     vi.advanceTimersByTime(1);
+    await rendered();
     expect(titles()).toEqual([['progress', ['Fix the inbox']], ['done', ['Old inbox fix']]]);
     // Two weeks is the list the page has: nothing is asked of the server.
     expect(posts.some((post) => post.url.endsWith('/page-search'))).toBe(false);
     // A key searches at once, a link's too.
-    input('PR #19002');
+    await input('PR #19002');
     expect(titles()).toEqual([['progress', ['Quotes']]]);
-    input('zzz');
+    await input('zzz');
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    await rendered();
     expect(titles()).toEqual([]);
     expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “zzz” in the last 2 weeks.');
     expect([...root.querySelectorAll('.search-links button')].map((button) => button.textContent)).toEqual(['Search further back', 'All time', 'Clear search']);
-    click('.search-links [data-action="list-search-clear"]');
+    await click('.search-links [data-action="list-search-clear"]');
     expect(root.querySelector<HTMLInputElement>('.search-box')!.value).toBe('');
     expect(titles()).toEqual([['progress', ['Fix the inbox', 'Quotes']], ['done', []]]);
     // Escape closes the box, which clears the search.
-    input('#2');
+    await input('#2');
     expect(titles()).toEqual([['progress', ['Quotes']]]);
     root.querySelector('.search-box')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await rendered();
     expect(root.querySelector('.search-box')).toBeNull();
     expect(titles()).toHaveLength(2);
     page.close();
@@ -283,21 +305,21 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
     root.replaceChildren();
 
-    const second = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => new Date(2026, 10, 21, 12).getTime() });
+    const second = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => new Date(2026, 10, 21, 12).getTime() });
     const stream = FakeSource.last!;
 
-    searchHello(stream);
-    click('.search-toggle');
-    input('#3');
-    click('.search-range');
+    await searchHello(stream);
+    await click('.search-toggle');
+    await input('#3');
+    await click('.search-range');
     expect([...root.querySelectorAll('.range-menu .menu-row')].map((row) => [row.textContent, row.getAttribute('aria-checked')])).toEqual([['Last 2 weeks', 'true'], ['Last month', 'false'], ['Last 3 months', 'false'], ['All time', 'false']]);
-    click('.range-menu [data-range="1"]');
+    await click('.range-menu [data-range="1"]');
     expect(root.querySelector('.range-menu')).toBeNull();
     expect(root.querySelector('.search-range')?.textContent).toBe('Last month');
     expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-search', body: { pageKey: 'pk', text: '3', since: new Date(2026, 9, 21, 12).getTime() } });
     expect(root.querySelector('.search-note')?.textContent).toBe('Searching…');
     // No "No matches" while the server searches.
-    input('#4');
+    await input('#4');
     expect(root.querySelector('.search-none')).toBeNull();
     replies.push({ status: 200, body: { rows: [listRow(30, { title: 'Late answer', search: 'gh 30' })], more: false } });
     replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', search: 'Older work · gh 4' })], more: true } });
@@ -310,44 +332,44 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('.search-note')?.textContent).toBe('Showing the newest 1 matches from before the last 2 weeks. Add words to narrow the search.');
     // An older row's key is a key too: it searches at once.
     replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', ticket: 'zd 4077', search: 'Older work · zd 4077' })], more: false } });
-    input('older');
+    await input('older');
     // The search goes after its pause.
     await vi.waitFor(() => expect(posts.filter((post) => post.url.endsWith('/page-search')).at(-1)?.body['text']).toBe('older'));
     releases.shift()!();
     await settle();
-    input('zd 4077');
+    await input('zd 4077');
     expect(posts.filter((post) => post.url.endsWith('/page-search')).at(-1)?.body['text']).toBe('zd 4077');
     replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', ticket: 'zd 4077', search: 'Older work · zd 4077' })], more: false } });
     releases.shift()!();
     await settle();
     expect(titles()).toEqual([['done', ['Older work']]]);
-    input('#4');
+    await input('#4');
     replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', search: 'Older work · gh 4' })], more: true } });
     releases.shift()!();
     await settle();
     // Search further back widens the range one step; All time is the last.
-    click('[data-action="list-search-further"]');
+    await click('[data-action="list-search-further"]');
     expect(root.querySelector('.search-range')?.textContent).toBe('Last 3 months');
     replies.push({ status: 500, body: { error: 'disk full' } });
     releases.shift()!();
     await settle();
     expect(root.querySelector('.search-note')?.textContent).toBe('Switchboard could not search further back: disk full');
-    click('[data-action="list-search-further"]');
+    await click('[data-action="list-search-further"]');
     replies.push({ status: 200, body: { rows: [], more: false } });
     releases.shift()!();
     await settle();
     expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “4”.');
     expect([...root.querySelectorAll('.search-links button')].map((button) => button.textContent)).toEqual(['Clear search']);
     // Closing the search drops its range.
-    click('.search-toggle');
-    click('.search-toggle');
+    await click('.search-toggle');
+    await click('.search-toggle');
     expect(root.querySelector('.search-range')?.textContent).toBe('Last 2 weeks');
     // An answer whose rows the page cannot read shows as a failure, never as rows.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    input('#4');
-    click('.search-range');
-    click('.range-menu [data-range="1"]');
+    await input('#4');
+    await click('.search-range');
+    await click('.range-menu [data-range="1"]');
     replies.push({ status: 200, body: { rows: [{ title: 'Unreadable row' }], more: false } });
     releases.shift()!();
     await settle();
@@ -357,7 +379,7 @@ describe('the list header (architecture.md § Web page)', () => {
     second.close();
   });
 
-  const change = (selector: string, value: string | boolean) => {
+  const change = async (selector: string, value: string | boolean) => {
     const field = root.querySelector<HTMLInputElement>(selector)!;
 
     if (typeof value === 'boolean') {
@@ -367,30 +389,32 @@ describe('the list header (architecture.md § Web page)', () => {
     }
 
     field.dispatchEvent(new Event(field.tagName === 'SELECT' || field.type === 'checkbox' ? 'change' : 'input', { bubbles: true }));
+    await rendered();
   };
 
 
   it("lists More Actions in its groups, the sources first for a phone", async () => {
     const { page, source } = start();
 
-    hello(source);
-    click('.more-actions');
+    await hello(source);
+    await click('.more-actions');
     expect(root.querySelector('.more-actions')?.getAttribute('aria-expanded')).toBe('true');
     expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Held sessions', '-', 'Check sources now', 'Reload page', 'Show server log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Pair a device…', 'Settings…']);
     // The source rows are the phone's: page.css hides them outside the phone's layout, where the icons are in the header.
     expect([...root.querySelectorAll('.more-menu .more-source')]).toHaveLength(4);
     expect(root.querySelector('.more-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('false');
-    click('.more-menu [data-source="help"]');
+    await click('.more-menu [data-source="help"]');
     await flush();
     expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-source', body: { name: 'help', enabled: true } });
     expect(root.querySelector('.more-menu')).not.toBeNull();
 
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
+    await rendered();
     expect(menuRows()[0]).toBe('Held sessions');
 
     // Refresh sources polls; the server's refusal shows in the toast.
     answers['/page-poll'] = { status: 409, body: { error: 'Every source is off.' } };
-    click('.more-menu [data-action="list-poll"]');
+    await click('.more-menu [data-action="list-poll"]');
     await flush();
     await flush();
     expect(posts.at(-1)?.url).toBe('/v1/conversation/page-poll');
@@ -400,20 +424,20 @@ describe('the list header (architecture.md § Web page)', () => {
     // Reload reloads the page, for an installed app with no browser reload, and closes the menu.
     const before = reloads;
 
-    click('.more-actions');
-    click('.more-menu [data-action="list-reload"]');
+    await click('.more-actions');
+    await click('.more-menu [data-action="list-reload"]');
     expect(reloads).toBe(before + 1);
     expect(root.querySelector('.more-menu')).toBeNull();
 
-    click('.more-actions');
-    click('.more-menu [data-action="list-log"]');
+    await click('.more-actions');
+    await click('.more-menu [data-action="list-log"]');
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Server log');
     expect(root.querySelector('[aria-label="Filter log"]')).not.toBeNull();
-    click('#list-dialog .dialog-close');
+    await click('#list-dialog .dialog-close');
 
     // Get the browser extension downloads this computer's copy and says how to load it unpacked (PRD R121).
-    click('.more-actions');
-    click('.more-menu [data-action="list-extension"]');
+    await click('.more-actions');
+    await click('.more-menu [data-action="list-extension"]');
     expect(root.querySelector('.more-menu')).toBeNull();
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Get the browser extension');
     expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('href')).toBe('/page/switchboard-extension.zip');
@@ -425,12 +449,12 @@ describe('the list header (architecture.md § Web page)', () => {
       'Select Load unpacked and choose the extracted switchboard-extension folder.',
     ]);
     expect(posts.map((one) => one.url)).not.toContain('/v1/conversation/page-extension');
-    click('#list-dialog .dialog-close');
+    await click('#list-dialog .dialog-close');
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
 
     // Open Settings opens the page's Settings, which reads settings.json from the server.
-    click('.more-actions');
-    click('.more-menu [data-action="list-settings"]');
+    await click('.more-actions');
+    await click('.more-menu [data-action="list-settings"]');
     await flush();
     expect(root.querySelector('.more-menu')).toBeNull();
     expect(root.querySelector('.settings')).not.toBeNull();
@@ -440,6 +464,7 @@ describe('the list header (architecture.md § Web page)', () => {
     // The toast stays live over it: a failure is read out and Dismiss works.
     expect(root.querySelector('#toast')?.closest('[inert]')).toBeNull();
     root.querySelector<HTMLButtonElement>('.settings-close')!.click();
+    await rendered();
     expect(root.querySelector('.settings')).toBeNull();
     expect(root.querySelector('[inert]')).toBeNull();
 
@@ -447,63 +472,69 @@ describe('the list header (architecture.md § Web page)', () => {
   });
 
   /** A key pressed where the focus is, as the keyboard sends it. */
-  const key = (name: string, target: Element = document.activeElement!) => act(() => void target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
+  const key = async (name: string, target: Element = document.activeElement!) => {
+  act(() => void target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
+  await rendered();
+};
 
-  it('takes Escape, Up and Down in each of its menus, Escape giving the focus back to the button that opened it', () => {
+  it('takes Escape, Up and Down in each of its menus, Escape giving the focus back to the button that opened it', async () => {
     const { page, source } = start();
 
-    hello(source, { header: header({ notices: [orphans] }) });
-    click('.search-toggle');
+    await hello(source, { header: header({ notices: [orphans] }) });
+    await click('.search-toggle');
 
     for (const [opener, menu] of [['.source-toggle[data-kind="zoho"]', '.source-menu'], ['.more-actions', '.more-menu'], ['.search-range', '.range-menu']] as const) {
-      click(opener);
+      await click(opener);
       root.querySelector<HTMLElement>(opener)!.focus();
+      await rendered();
 
       const rows = [...root.querySelectorAll<HTMLElement>(`${menu} .menu-row`)];
 
       expect(rows.length).toBeGreaterThan(1);
       // Down from the button takes the first row, then the next; Up goes back and stops at the first; Down stops at the last.
-      key('ArrowDown');
+      await key('ArrowDown');
       expect(document.activeElement).toBe(rows[0]);
-      key('ArrowDown');
+      await key('ArrowDown');
       expect(document.activeElement).toBe(rows[1]);
-      key('ArrowUp');
-      key('ArrowUp');
+      await key('ArrowUp');
+      await key('ArrowUp');
       expect(document.activeElement).toBe(rows[0]);
-      key('ArrowUp');
-      for (const _ of rows) key('ArrowDown');
+      await key('ArrowUp');
+      for (const _ of rows) await key('ArrowDown');
       expect(document.activeElement).toBe(rows.at(-1));
-      key('Escape');
+      await key('Escape');
       expect(root.querySelector(menu)).toBeNull();
       expect(document.activeElement).toBe(root.querySelector(opener));
     }
 
     // Up from the button takes the last row.
-    click('.more-actions');
-    key('ArrowUp', root.querySelector('.more-actions')!);
+    await click('.more-actions');
+    await key('ArrowUp', root.querySelector('.more-actions')!);
     expect(document.activeElement).toBe([...root.querySelectorAll('.more-menu .menu-row')].at(-1));
     // An Escape with the focus fallen to the page's body closes the open menu too.
     (document.activeElement as HTMLElement).blur();
-    key('Escape', document.body);
+    await rendered();
+    await key('Escape', document.body);
     expect(root.querySelector('.more-menu')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.more-actions'));
 
     // The bell's notices hold no menu rows: Escape closes them and gives the focus back to the bell.
-    click('.notice-bell');
+    await click('.notice-bell');
     root.querySelector<HTMLElement>('[data-action="list-notice-dismiss-all"]')!.focus();
-    key('Escape');
+    await rendered();
+    await key('Escape');
     expect(root.querySelector('.notice-panel')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
 
     // An Escape a part already used closes nothing.
-    click('.more-actions');
+    await click('.more-actions');
     root.querySelector<HTMLElement>('.more-menu .menu-row')!.addEventListener('keydown', (event) => event.preventDefault());
-    key('Escape', root.querySelector('.more-menu .menu-row')!);
+    await key('Escape', root.querySelector('.more-menu .menu-row')!);
     expect(root.querySelector('.more-menu')).not.toBeNull();
     page.close();
   });
 
-  it("moves Up and Down past More's source rows on a page wider than a phone's, whose stylesheet hides them there", () => {
+  it("moves Up and Down past More's source rows on a page wider than a phone's, whose stylesheet hides them there", async () => {
     const style = document.createElement('style');
 
     style.textContent = PAGE_ASSETS['page.css']!.body;
@@ -513,39 +544,41 @@ describe('the list header (architecture.md § Web page)', () => {
 
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     expect(document.documentElement.classList.contains('phone')).toBe(false);
-    click('.more-actions');
-    key('ArrowDown', root.querySelector('.more-actions')!);
+    await click('.more-actions');
+    await key('ArrowDown', root.querySelector('.more-actions')!);
     expect(document.activeElement).toBe(root.querySelector('.more-menu [data-action="list-later-held"]'));
-    key('ArrowUp');
+    await key('ArrowUp');
     expect(document.activeElement).toBe(root.querySelector('.more-menu [data-action="list-later-held"]'));
     page.close();
   });
 
   it('gives the focus back to the bell when a dialog a notice opened closes', async () => {
     const { page, source } = start();
-    const press = (selector: string) => {
+    const press = async (selector: string) => {
       act(() => void root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
-      click(selector);
+      await rendered();
+      await click(selector);
     };
 
-    hello(source, { header: header({ notices: [orphans] }) });
-    press('.notice-bell');
-    press('[data-action="list-notice-action"][data-kind="held"]');
+    await hello(source, { header: header({ notices: [orphans] }) });
+    await press('.notice-bell');
+    await press('[data-action="list-notice-action"][data-kind="held"]');
     await flush();
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Held sessions');
-    press('#list-dialog .dialog-close');
+    await press('#list-dialog .dialog-close');
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
 
     // Chosen by the keyboard too.
-    click('.notice-bell');
+    await click('.notice-bell');
     root.querySelector<HTMLElement>('[data-action="list-notice-action"][data-kind="held"]')!.focus();
-    key('Enter');
-    click('[data-action="list-notice-action"][data-kind="held"]');
+    await rendered();
+    await key('Enter');
+    await click('[data-action="list-notice-action"][data-kind="held"]');
     await flush();
-    key('Escape', root.querySelector('#list-dialog .dialog')!);
+    await key('Escape', root.querySelector('#list-dialog .dialog')!);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
     page.close();
@@ -561,17 +594,19 @@ describe('the list header (architecture.md § Web page)', () => {
 
     answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
     answers['/page-settings-read'] = read('v1', 2);
-    hello(source);
-    click('.more-actions');
-    click('.more-menu [data-action="list-settings"]');
+    await hello(source);
+    await click('.more-actions');
+    await click('.more-menu [data-action="list-settings"]');
     await flush();
     await flush();
     root.querySelector<HTMLButtonElement>('.settings-nav-entry')!.click();
+    await rendered();
     await flush();
     expect(concurrency().value).toBe('2');
 
     answers['/page-settings-read'] = read('v2', 4);
     source.emit('settings-reloaded', {});
+    await rendered();
     await flush();
     await flush();
     expect(concurrency().value).toBe('4');
@@ -579,8 +614,10 @@ describe('the list header (architecture.md § Web page)', () => {
 
     concurrency().value = '5';
     concurrency().dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
     answers['/page-settings-read'] = read('v3', 6);
     source.emit('settings-reloaded', {});
+    await rendered();
     await flush();
     await flush();
     expect(concurrency().value).toBe('5');
@@ -594,29 +631,38 @@ describe('the list header (architecture.md § Web page)', () => {
     vi.useFakeTimers();
     const { source } = start();
 
-    hello(source, { groups: [listGroup('blocked', [listRow(1), listRow(2)])] });
+    await hello(source, { groups: [listGroup('blocked', [listRow(1), listRow(2)])] });
     source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }, { workItemId: 2, message: 'gh 2 asks for permission.' }] });
+    await rendered();
     expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('gh 2 asks for permission.');
     expect(root.querySelector('.toast')?.getAttribute('role')).toBe('status');
     // The pointer on it keeps it; off it, 10 s hide it.
     root.querySelector('.toast-open')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    await rendered();
     vi.advanceTimersByTime(15_000);
+    await rendered();
     expect(root.querySelector('.toast')).not.toBeNull();
     root.querySelector('#toast')!.dispatchEvent(new Event('pointerleave'));
+    await rendered();
     vi.advanceTimersByTime(9_000);
+    await rendered();
     expect(root.querySelector('.toast')).not.toBeNull();
     vi.advanceTimersByTime(1_000);
+    await rendered();
     expect(root.querySelector('.toast')).toBeNull();
 
     // A click on the message opens its work item and clears it; Dismiss only clears.
     source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }] });
-    click('.toast-open');
+    await rendered();
+    await click('.toast-open');
     expect(root.querySelector('.toast')).toBeNull();
     expect(location.hash).toBe('#w=1');
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(posts.filter((one) => one.url.endsWith('/select')).map((one) => one.body['workItemId'])).toEqual([1]);
     source.emit('needs', { items: [{ workItemId: 2, message: 'gh 2 asks for permission.' }] });
-    click('[data-action="toast-dismiss"]');
+    await rendered();
+    await click('[data-action="toast-dismiss"]');
     expect(root.querySelector('.toast')).toBeNull();
     expect(location.hash).toBe('#w=1');
   });
@@ -624,13 +670,13 @@ describe('the list header (architecture.md § Web page)', () => {
   it("runs a notice's action as More actions runs it: Review opens Held sessions, Check again polls, on a paired device too", async () => {
     const { page, source } = start(false);
 
-    hello(source, { header: header({ notices: [orphans, notice('source:gh', { action: { kind: 'poll', label: 'Check again' } })] }) });
-    review();
+    await hello(source, { header: header({ notices: [orphans, notice('source:gh', { action: { kind: 'poll', label: 'Check again' } })] }) });
+    await review();
     expect(root.querySelector('.notice-panel')).toBeNull();
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Held sessions');
-    click('#list-dialog .dialog-close');
-    click('.notice-bell');
-    click('[data-action="list-notice-action"][data-id="source:gh"]');
+    await click('#list-dialog .dialog-close');
+    await click('.notice-bell');
+    await click('[data-action="list-notice-action"][data-id="source:gh"]');
     await flush();
     expect(posts.some((one) => one.url === '/v1/conversation/page-poll')).toBe(true);
     page.close();
@@ -640,9 +686,9 @@ describe('the list header (architecture.md § Web page)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { page, source } = start();
 
-    hello(source, { header: header({ notices: [orphans] }) });
+    await hello(source, { header: header({ notices: [orphans] }) });
     answers['/held-list'] = { status: 200, body: { held: [{ session: 'orphan' }] } };
-    review();
+    await review();
     await flush();
     expect(root.querySelectorAll('.held-row')).toHaveLength(0);
     expect(root.querySelector('.dialog-error')?.textContent).toBe('That did not work. Try again.');
@@ -657,9 +703,9 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/page-settings-read'] = { status: 200, body: { settings: { path: 'C:/s.json', version: 'v1', value: {}, error: null }, providers: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' } };
     answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
     answers['/page-devices'] = { status: 200, body: { devices: [phone] } };
-    hello(source);
-    click('.more-actions');
-    click('.more-menu [data-action="list-devices"]');
+    await hello(source);
+    await click('.more-actions');
+    await click('.more-menu [data-action="list-devices"]');
     await flush();
     await flush();
     expect(root.querySelector('.more-menu')).toBeNull();
@@ -670,17 +716,17 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it('offers a shortcut download on this computer and on a paired device, without a local server command', () => {
+  it('offers a shortcut download on this computer and on a paired device, without a local server command', async () => {
     for (const local of [true, false]) {
-      const { page, source } = start(local); hello(source);
-      click('.more-actions'); click('.more-menu [data-action="list-shortcut"]');
+      const { page, source } = start(local); await hello(source);
+      await click('.more-actions'); await click('.more-menu [data-action="list-shortcut"]');
       expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Download app shortcut');
       expect(root.querySelector<HTMLButtonElement>('#list-dialog button.primary')?.disabled).toBe(false);
       expect(root.querySelector('#list-dialog button.primary')?.textContent).toBe('Download shortcut');
       expect(root.querySelector<HTMLInputElement>('#list-dialog input')?.value).toBe('Default');
       expect(document.activeElement?.tagName).toBe('SELECT');
       expect(root.querySelector('#list-dialog')?.textContent).toContain('No installer is needed.');
-      click('#list-dialog .dialog-close');
+      await click('#list-dialog .dialog-close');
       expect(root.querySelector('#list-dialog .dialog')).toBeNull(); page.close();
     }
     expect(posts.every((post) => post.url === '/v1/conversation/page-focus')).toBe(true);
@@ -690,29 +736,29 @@ describe('the list header (architecture.md § Web page)', () => {
     const { page, source } = start();
     const confirm = { question: 'Restart held sessions on the installed build?', detail: 'This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
     const older = notice('holder-older:b1', { text: 'The terminal holder that runs held sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm } });
-    const restart = () => {
-      click('.notice-bell');
-      click('[data-action="list-notice-action"][data-kind="holder-restart"]');
+    const restart = async () => {
+      await click('.notice-bell');
+      await click('[data-action="list-notice-action"][data-kind="holder-restart"]');
     };
 
-    hello(source, { header: header({ notices: [older] }) });
-    restart();
+    await hello(source, { header: header({ notices: [older] }) });
+    await restart();
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart held sessions on the installed build?');
     expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toBe(confirm.detail);
     expect(document.activeElement?.textContent).toBe('Cancel');
-    click('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
+    await click('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(posts.filter((one) => one.url.endsWith('/page-holder-restart'))).toEqual([]);
 
     // A refusal stays in the dialog; a start closes it.
     answers['/page-holder-restart'] = { status: 409, body: { error: 'The terminal holder is already restarting.' } };
-    restart();
-    click('#list-dialog [data-action="list-dialog-go"]');
+    await restart();
+    await click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The terminal holder is already restarting.');
     answers['/page-holder-restart'] = { status: 200, body: { started: true } };
-    click('#list-dialog [data-action="list-dialog-go"]');
+    await click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(posts.filter((one) => one.url === '/v1/conversation/page-holder-restart').map((one) => one.body['detail'])).toEqual([confirm.detail, confirm.detail]);
@@ -720,28 +766,30 @@ describe('the list header (architecture.md § Web page)', () => {
 
     // While it runs there is nothing to press: a restart begun meanwhile leaves the dialog nothing to confirm.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient', text: 'Restarting held sessions on the installed build…' })] }) });
-    click('.notice-bell');
+    await rendered();
+    await click('.notice-bell');
     expect(root.querySelector('[data-action="list-notice-action"]')).toBeNull();
     page.close();
   });
 
-  it('lists the holder notice on a paired device without Restart and resume (architecture.md § Remote access)', () => {
+  it('lists the holder notice on a paired device without Restart and resume (architecture.md § Remote access)', async () => {
     const { page, source } = start(false);
     const older = notice('holder-older:b1', { text: 'The terminal holder that runs held sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart held sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } } });
 
-    hello(source, { header: header({ notices: [older] }) });
-    click('.notice-bell');
+    await hello(source, { header: header({ notices: [older] }) });
+    await click('.notice-bell');
     expect(root.querySelector('.notice[data-id="holder-older:b1"] .notice-text')?.textContent).toBe(older.text);
     expect(root.querySelector('[data-action="list-notice-action"]')).toBeNull();
     expect(root.querySelector('[data-action="list-notice-dismiss"][data-id="holder-older:b1"]')).not.toBeNull();
     page.close();
   });
 
-  it('shows a one-time notice the server sends as a toast, and keeps it nowhere', () => {
+  it('shows a one-time notice the server sends as a toast, and keeps it nowhere', async () => {
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Held sessions restarted and 2 sessions resumed.', at: 5 } });
+    await rendered();
     expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Held sessions restarted and 2 sessions resumed.');
     expect(root.querySelector('.notice-bell')).toBeNull();
     page.close();
@@ -756,8 +804,8 @@ describe('the list header (architecture.md § Web page)', () => {
   };
   const go = () => root.querySelector<HTMLButtonElement>('[data-action="list-dialog-go"]')!;
   const openForm = async (source: FakeSource, patch: Partial<PageHeader> = {}) => {
-    hello(source, { header: header(patch) });
-    click('[data-action="list-new-session"]');
+    await hello(source, { header: header(patch) });
+    await click('[data-action="list-new-session"]');
     await flush();
     await flush();
   };
@@ -765,32 +813,34 @@ describe('the list header (architecture.md § Web page)', () => {
 
   it('draws its sheets at the page\'s root, over every column, with the list under them inert, and gives the focus back to the button that opened one', async () => {
     const { page, source } = start();
-    const press = (selector: string) => {
+    const press = async (selector: string) => {
       root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-      click(selector);
+      await rendered();
+      await click(selector);
     };
 
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
-    hello(source, { header: header() });
+    await hello(source, { header: header() });
     // Not inside the list's column, whose drawer and phone views would stack or hide it.
     expect(root.querySelector('#list-dialog')!.parentElement).toBe(root);
-    press('[data-action="list-new-session"]');
+    await press('[data-action="list-new-session"]');
     await flush();
     await flush();
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
     expect(root.querySelector('.side')!.closest('[inert]')).not.toBeNull();
     expect(root.querySelector('#list-dialog')!.hasAttribute('inert')).toBe(false);
-    press('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
+    await press('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(root.querySelector('[inert]')).toBeNull();
     // Back to New session, not More Actions.
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-new-session"]'));
 
     // One opened from More Actions' menu gives it back to More Actions.
-    press('.more-actions');
-    press('.more-menu [data-action="list-extension"]');
+    await press('.more-actions');
+    await press('.more-menu [data-action="list-extension"]');
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await rendered();
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.more-actions'));
     page.close();
@@ -817,22 +867,22 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(go().textContent).toBe('Start');
 
     // Codex has its own models, and its Default names the provider's own.
-    click('[data-provider="codex"]');
+    await click('[data-provider="codex"]');
     expect([...root.querySelectorAll('[data-field="model"] option')].map((one) => one.textContent)).toEqual(["Default (Codex's default)", 'GPT-6.2 Sol', 'Other…']);
-    click('[data-provider="claude"]');
+    await click('[data-provider="claude"]');
     // Other… shows a box; Start waits for a name in it.
-    change('[data-field="model"]', OTHER_MODEL);
+    await change('[data-field="model"]', OTHER_MODEL);
     expect(go().disabled).toBe(true);
-    change('[data-field="otherModel"]', 'claude-opus-4-1');
+    await change('[data-field="otherModel"]', 'claude-opus-4-1');
     expect(go().disabled).toBe(false);
-    click('[data-action="list-dialog-go"]');
+    await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session')[0]?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/switchboard', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
     expect(sent('select').at(-1)?.body['workItemId']).toBe(11);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     // More Actions no longer makes work.
-    click('.more-actions');
+    await click('.more-actions');
     expect(root.querySelector('.more-menu [data-action="list-new-session"]')).toBeNull();
     page.close();
   });
@@ -847,12 +897,12 @@ describe('the list header (architecture.md § Web page)', () => {
 
     // One provider installed: no switch, and that provider.
     expect(root.querySelector('.provider-switch')).toBeNull();
-    change('[data-field="prompt"]', '  Find why the inbox badge counts archived threads.  ');
+    await change('[data-field="prompt"]', '  Find why the inbox badge counts archived threads.  ');
     expect([...root.querySelectorAll('.run-as .dialog-choice')].map((one) => one.textContent)).toEqual(['Interactive, start now', 'Task, start when there is room', 'Task, wait for me to start it']);
     expect(root.querySelector<HTMLInputElement>('[data-field="run"][value="now"]')!.checked).toBe(true);
-    change('[data-field="run"][value="wait"]', true);
+    await change('[data-field="run"][value="wait"]', true);
     expect(go().textContent).toBe('Add');
-    click('[data-action="list-dialog-go"]');
+    await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session')[0]?.body).toMatchObject({ provider: 'codex', model: null, prompt: 'Find why the inbox badge counts archived threads.', run: 'wait' });
@@ -861,7 +911,7 @@ describe('the list header (architecture.md § Web page)', () => {
 
     // A retry is the same request, so the server creates once; the task's row opens too.
     answers['/page-new-session'] = { status: 200, body: { workItemId: 12, folder: 'D:/git/switchboard', run: 'wait' } };
-    click('[data-action="list-dialog-go"]');
+    await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session')[1]?.body['opId']).toBe(sent('page-new-session')[0]?.body['opId']);
@@ -869,16 +919,16 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(localStorage.getItem(RUN_AS_KEY)).toBe('wait');
 
     // The next form offers it; an empty message still starts an empty conversation.
-    click('[data-action="list-new-session"]');
+    await click('[data-action="list-new-session"]');
     await flush();
     await flush();
-    change('[data-field="prompt"]', 'x');
+    await change('[data-field="prompt"]', 'x');
     expect(root.querySelector<HTMLInputElement>('[data-field="run"][value="wait"]')!.checked).toBe(true);
-    change('[data-field="run"][value="queue"]', true);
+    await change('[data-field="run"][value="queue"]', true);
     expect(go().textContent).toBe('Start');
-    change('[data-field="prompt"]', ' ');
+    await change('[data-field="prompt"]', ' ');
     expect(root.querySelector('.run-as')).toBeNull();
-    click('[data-action="list-dialog-go"]');
+    await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session').at(-1)?.body).toMatchObject({ run: 'now' });
@@ -890,7 +940,7 @@ describe('the list header (architecture.md § Web page)', () => {
     const { page, source } = start();
     const refusal = () => root.querySelector('#list-dialog p.dialog-error')?.textContent ?? null;
     const refuse = async () => {
-      click('[data-action="list-dialog-go"]');
+      await click('[data-action="list-dialog-go"]');
       await flush();
       await flush();
       expect(refusal()).toBe('The folder D:/git/gone does not exist.');
@@ -902,37 +952,37 @@ describe('the list header (architecture.md § Web page)', () => {
     await openForm(source, { schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] });
 
     await refuse();
-    click('[data-action="list-folder-toggle"]');
-    click('[data-action="list-folder-pick"][data-path="D:/git/widgets"]');
+    await click('[data-action="list-folder-toggle"]');
+    await click('[data-action="list-folder-pick"][data-path="D:/git/widgets"]');
     expect(refusal()).toBeNull();
 
     await refuse();
     // Typing opens the folder list, which offers Browse… below.
-    change('[data-field="folder"]', 'D:/git/switchboard');
+    await change('[data-field="folder"]', 'D:/git/switchboard');
     expect(refusal()).toBeNull();
 
     await refuse();
     answers['/page-folders'] = { status: 200, body: { path: 'D:/git/support', parent: null, folders: [], more: false } };
-    click('[data-action="list-folder-browse"]');
+    await click('[data-action="list-folder-browse"]');
     await flush();
     await flush();
-    click('[data-action="list-browse-use"]');
+    await click('[data-action="list-browse-use"]');
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/support');
     expect(refusal()).toBeNull();
 
     await refuse();
     // More options opened and closed with no schedule chosen leaves the form as it was sent.
-    click('[data-action="list-more-options"]');
-    click('[data-action="list-more-options"]');
+    await click('[data-action="list-more-options"]');
+    await click('[data-action="list-more-options"]');
     expect(refusal()).toBe('The folder D:/git/gone does not exist.');
-    click('[data-provider="codex"]');
+    await click('[data-provider="codex"]');
     expect(refusal()).toBeNull();
 
     // A refusal that comes after the folder changed answered the folder before, so it does not show.
     let answer: () => void = () => {};
     answers['/page-new-session'] = { status: 400, body: { error: 'The folder D:/git/gone does not exist.' }, wait: new Promise<void>((resolve) => { answer = resolve; }) };
-    click('[data-action="list-dialog-go"]');
-    change('[data-field="folder"]', 'D:/git/widgets');
+    await click('[data-action="list-dialog-go"]');
+    await change('[data-field="folder"]', 'D:/git/widgets');
     answer();
     await flush();
     await flush();
@@ -941,14 +991,14 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(go().disabled).toBe(false);
 
     // The provider lookup's failure is no answer to a folder, so it stays.
-    click('[data-action="list-dialog-cancel"]');
+    await click('[data-action="list-dialog-cancel"]');
     answers['/providers'] = { status: 500, body: { error: 'The server is busy.' } };
     answers['/page-folders'] = { status: 200, body: PLACES };
-    click('[data-action="list-new-session"]');
+    await click('[data-action="list-new-session"]');
     await flush();
     await flush();
     expect(refusal()).toBe('The server is busy.');
-    change('[data-field="folder"]', 'D:/git/widgets');
+    await change('[data-field="folder"]', 'D:/git/widgets');
     expect(refusal()).toBe('The server is busy.');
     page.close();
   });
@@ -959,26 +1009,30 @@ describe('the list header (architecture.md § Web page)', () => {
 
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
-    hello(source);
-    click('[data-action="list-new-session"]');
+    await hello(source);
+    await click('[data-action="list-new-session"]');
     await vi.runOnlyPendingTimersAsync();
+    await rendered();
     await vi.runOnlyPendingTimersAsync();
+    await rendered();
 
-    click('[data-action="list-folder-toggle"]');
+    await click('[data-action="list-folder-toggle"]');
     const rows = () => [...root.querySelectorAll('.folder-menu > li')].map((li) => li.textContent);
     expect(rows()).toEqual(['Recent', 'D:/git/switchboard', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
-    change('[data-field="folder"]', 'widgets');
+    await change('[data-field="folder"]', 'widgets');
     expect(rows()).toEqual(['Repo roots', 'D:/git/widgets', 'Worktrees', 'D:/git/widgets.worktrees/i19139', 'Browse…']);
-    click('[data-action="list-folder-pick"][data-path="D:/git/widgets"]');
+    await click('[data-action="list-folder-pick"][data-path="D:/git/widgets"]');
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/widgets');
     expect(root.querySelector('.folder-menu')).toBeNull();
 
     // A typed path is checked shortly after the last key; the server's refusal shows under the field and holds Start.
     answers['/page-folders'] = { status: 400, body: { error: 'D:/nowhere is not a folder a session can run in.' } };
-    change('[data-field="folder"]', 'D:/nowhere');
+    await change('[data-field="folder"]', 'D:/nowhere');
     expect(sent('page-folders').filter((post) => post.body['path'] === 'D:/nowhere')).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(FOLDER_CHECK_MS);
+    await rendered();
     await vi.runOnlyPendingTimersAsync();
+    await rendered();
     expect(sent('page-folders').filter((post) => post.body['path'] === 'D:/nowhere')).toHaveLength(1);
     expect(root.querySelector('.folder-field .dialog-error')?.textContent).toBe('D:/nowhere is not a folder a session can run in.');
     expect(go().disabled).toBe(true);
@@ -991,20 +1045,22 @@ describe('the list header (architecture.md § Web page)', () => {
 
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
-    hello(source);
-    click('[data-action="list-new-session"]');
+    await hello(source);
+    await click('[data-action="list-new-session"]');
     expect(document.activeElement).toBe(root.querySelector('[data-field="prompt"]'));
     await flush();
     await flush();
     answers['/page-folders'] = { status: 400, body: { error: 'D:/nowhere is not a folder a session can run in.' }, wait: new Promise<void>((resolve) => { refuse = resolve; }) };
-    change('[data-field="folder"]', 'D:/nowhere');
+    await change('[data-field="folder"]', 'D:/nowhere');
     await vi.waitFor(() => expect(sent('page-folders').filter((post) => post.body['path'] === 'D:/nowhere')).toHaveLength(1));
+    // The typed folder's listing is still on its way while the starting places show.
+    answers['/page-folders'] = { status: 200, body: PLACES, wait: new Promise<void>(() => {}) };
+    await click('[data-action="list-folder-browse"]');
     answers['/page-folders'] = { status: 200, body: { path: 'D:/git/widgets', parent: null, folders: [], more: false } };
-    click('[data-action="list-folder-browse"]');
-    click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
+    await click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
     await flush();
     await flush();
-    click('[data-action="list-browse-use"]');
+    await click('[data-action="list-browse-use"]');
     refuse();
     await flush();
     await flush();
@@ -1020,10 +1076,10 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
     answers['/page-folders'] = { status: 200, body: { ...PLACES, computer: [] } };
     await openForm(source);
-    change('[data-field="folder"]', '');
-    click('[data-action="list-folder-browse"]');
+    await change('[data-field="folder"]', '');
+    await click('[data-action="list-folder-browse"]');
     answers['/page-folders'] = { status: 200, body: { path: 'D:/git/widgets', parent: 'D:/git', folders: [], more: false } };
-    click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
+    await click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
     await flush();
     await flush();
     expect(root.querySelector('.folder-empty')?.textContent?.trim()).toBe('No folders here. Use this folder, or go up a level.');
@@ -1038,8 +1094,8 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/page-folders'] = { status: 200, body: { ...PLACES, computer: [] } };
     await openForm(source);
     // Typing opens the list; with no folder, Browse… starts at the starting places.
-    change('[data-field="folder"]', '');
-    click('[data-action="list-folder-browse"]');
+    await change('[data-field="folder"]', '');
+    await click('[data-action="list-folder-browse"]');
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Choose a folder');
     // Browse… goes with the form it was on, so Back takes the focus.
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-browse-back"]'));
@@ -1048,36 +1104,38 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-browse-use"]')!.disabled).toBe(true);
 
     answers['/page-folders'] = { status: 200, body: { path: 'D:/git/widgets', parent: null, folders: [{ name: 'apps', path: 'D:/git/widgets/apps' }], more: false } };
-    click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
+    await click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
     await flush();
     await flush();
     expect(sent('page-folders').at(-1)?.body).toMatchObject({ path: 'D:/git/widgets' });
     expect([...root.querySelectorAll('.folder-crumb')].map((one) => one.textContent)).toEqual(['D:', 'git', 'widgets']);
     expect([...root.querySelectorAll('.folder-browser .folder-name')].map((one) => one.textContent)).toEqual(['apps']);
     // The starting places are one click away from any folder.
-    click('[data-action="list-browse-places"]');
+    await click('[data-action="list-browse-places"]');
     expect(root.querySelector('.folder-crumbs')).toBeNull();
     expect([...root.querySelectorAll('.folder-browser > li')][0]?.textContent).toBe('Recent');
-    click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
+    await click('[data-action="list-browse-open"][data-path="D:/git/widgets"]');
     await flush();
     await flush();
 
     answers['/page-folders'] = { status: 400, body: { error: 'D:/git/widgets/apps cannot be read.' } };
-    click('[data-action="list-browse-open"][data-path="D:/git/widgets/apps"]');
+    await click('[data-action="list-browse-open"][data-path="D:/git/widgets/apps"]');
     await flush();
     await flush();
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('D:/git/widgets/apps cannot be read.');
     // The listing it could not replace stays, and its folder is used.
-    click('[data-action="list-browse-use"]');
+    await click('[data-action="list-browse-use"]');
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/widgets');
     // Escape leaves the browser for the form, then closes the form.
-    click('[data-action="list-folder-toggle"]');
-    click('[data-action="list-folder-browse"]');
+    await click('[data-action="list-folder-toggle"]');
+    await click('[data-action="list-folder-browse"]');
     await flush();
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await rendered();
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await rendered();
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     page.close();
   });
@@ -1092,24 +1150,24 @@ describe('the list header (architecture.md § Web page)', () => {
 
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The server is busy.');
     expect(go().disabled).toBe(true);
-    click('[data-action="list-more-options"]');
+    await click('[data-action="list-more-options"]');
     expect([...root.querySelectorAll('[data-field="schedule"] option')].map((one) => one.textContent)).toEqual(['None', 'Run nightly now · dev:sweep']);
-    change('[data-field="schedule"]', 'nightly');
+    await change('[data-field="schedule"]', 'nightly');
     expect(root.querySelector('[data-field="folder"]')).toBeNull();
     expect(root.querySelector('[data-field="prompt"]')).toBeNull();
     expect(go().textContent).toBe('Run');
     expect(go().disabled).toBe(false);
     // A refused run shows its refusal; going back to a New session shows the provider lookup's failure again.
     answers['/page-adhoc'] = { status: 409, body: { error: 'nightly is already running.' } };
-    click('[data-action="list-dialog-go"]');
+    await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('nightly is already running.');
-    change('[data-field="schedule"]', '');
+    await change('[data-field="schedule"]', '');
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The server is busy.');
-    change('[data-field="schedule"]', 'nightly');
+    await change('[data-field="schedule"]', 'nightly');
     answers['/page-adhoc'] = { status: 200, body: { done: true, workItemId: 21 } };
-    click('[data-action="list-dialog-go"]');
+    await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-adhoc').at(-1)?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), schedule: 'nightly' });
@@ -1117,10 +1175,12 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(sent('select').at(-1)?.body['workItemId']).toBe(21);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     // A press on the backdrop closes the form; one on the dialog does not.
-    click('[data-action="list-new-session"]');
+    await click('[data-action="list-new-session"]');
     root.querySelector<HTMLElement>('#list-dialog .dialog')!.click();
+    await rendered();
     expect(root.querySelector('#list-dialog .dialog')).not.toBeNull();
     root.querySelector<HTMLElement>('#list-dialog .dialog-backdrop')!.click();
+    await rendered();
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     page.close();
   });
@@ -1140,13 +1200,14 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /));
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-folders answered in another form: recent: /));
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await rendered();
 
     // A made work item the page cannot read keeps the form open with the failure and opens nothing.
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/switchboard', run: 'now' } };
     await openForm(source);
-    click('[data-action="list-dialog-go"]');
+    await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session')).toHaveLength(1);

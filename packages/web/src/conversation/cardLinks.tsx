@@ -75,24 +75,31 @@ export function cardLinks(store: Store, { panel }: Pick<ConversationPanes, 'pane
   const chip = store.own<'questionsChip', Chip>('questionsChip', { count: 0, key: null, hidden: true });
   let wanted: Wanted | null = null;
 
-  /** Shows what `find` finds, on the conversation's tab when no tab shown holds it, scrolled into view and flashed. */
-  const show = (find: () => HTMLElement | null): void => {
-    if (find() === null) {
-      tabs.showHome();
-    }
-
+  /** What a link showed on the conversation's tab, which the page's next draw brings into view (`drawn`). */
+  let showing: { find(): HTMLElement | null; focus(): HTMLElement | null } | null = null;
+  /** Brings what `find` finds into view, flashed, and focuses what `focus` finds. */
+  const bring = (find: () => HTMLElement | null, focus: () => HTMLElement | null): void => {
     const target = find();
 
     if (target !== null) {
       target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
       flash(target);
     }
+
+    focus()?.focus({ preventScroll: true });
+  };
+  /** Shows what `find` finds, on the conversation's tab once drawn when no tab shown holds it, scrolled into view and flashed. */
+  const show = (find: () => HTMLElement | null, focus: () => HTMLElement | null = () => null): void => {
+    if (find() !== null) {
+      bring(find, focus);
+      return;
+    }
+
+    tabs.showHome();
+    showing = { find, focus };
   };
   /** Shows a card a link or the chip found, giving it the focus. */
-  const reach = (key: string): void => {
-    show(() => cardNamed(key));
-    cardNamed(key, '.question-card.qc')?.focus({ preventScroll: true });
-  };
+  const reach = (key: string): void => show(() => cardNamed(key), () => cardNamed(key, '.question-card.qc'));
   /**
    * Shows the card wanted: the oldest open card of the work item whose row's waiting questions were pressed, once its current session's questions
    * have come, or the card a link goes to, reading earlier pages while the page does not hold its reply.
@@ -132,6 +139,11 @@ export function cardLinks(store: Store, { panel }: Pick<ConversationPanes, 'pane
     // The conversation is shown first, then read back a page at a time while the card is older than the items the page holds.
     if (!tabs.homeChosen()) {
       tabs.showHome();
+      return;
+    }
+
+    // Its reply is held but not drawn yet: the page's next draw, which runs this again, shows it.
+    if (state.items.some((item) => `${item.type}:${item.id}` === key)) {
       return;
     }
 
@@ -210,6 +222,14 @@ export function cardLinks(store: Store, { panel }: Pick<ConversationPanes, 'pane
       }
     },
     showWanted,
+    /** The page drew: what a link showed on the conversation's tab comes into view. */
+    drawn: (): void => {
+      const shown = showing;
+
+      showing = null;
+
+      if (shown !== null) bring(shown.find, shown.focus);
+    },
     /** A row's waiting questions were pressed: its work item's oldest open card shows within a few seconds of its conversation coming. */
     forRow: (workItemId: number, selection: Promise<unknown>): void => {
       const wanting: Wanted = { workItemId, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: false };

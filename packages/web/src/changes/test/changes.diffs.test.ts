@@ -5,7 +5,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
 import type { PageRow } from '@switchboard/protocol';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -87,13 +87,18 @@ describe('the Changes list', () => {
     vi.restoreAllMocks();
   });
 
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+  };
   const mounts: Array<{ path: string; layout: string; wrap: boolean; sets: string[]; disposed: boolean; onLine?: (side: 'old' | 'new', line: number) => void }> = [];
   const files: Array<{ path: string; side: string; line: number | null }> = [];
   const fileSets: string[] = [];
   let module: DiffModule | null;
   /** Held while a test keeps the diff viewer's module loading. */
   let moduleGate: Promise<void> | undefined;
+  /** Held while a test keeps a file's read back. */
+  let fileGate: Promise<void> | undefined;
   let diffAnswers: Record<string, { status: number; body: unknown }>;
   /** What each mountChanges was given and asked, and the rows the fake view says are on screen. */
   type FakeChanges = { header: (path: string) => void; meta: (path: string) => HTMLElement | null; rows: string[]; layout: string; wrap: boolean; layouts: string[]; scrolls: string[]; sets: Array<[string, string]>; collapsed: string[]; disposed: boolean; onLine?: (path: string, side: 'old' | 'new', line: number) => void; loadSides: (path: string) => Promise<unknown>; want: () => void };
@@ -123,6 +128,7 @@ describe('the Changes list', () => {
     fileSets.length = 0;
     diffAnswers = {};
     moduleGate = undefined;
+    fileGate = undefined;
     module = {
       mountDiff: (host, data, _version, options) => {
         const mount = { path: data.path, layout: options.layout, wrap: options.wrap, sets: [] as string[], disposed: false, ...(options.onLine === undefined ? {} : { onLine: options.onLine }) };
@@ -185,7 +191,7 @@ describe('the Changes list', () => {
   let treeGets: string[] = [];
   let lastUrl = '';
 
-  const start = (deps: Partial<Parameters<typeof startPage>[1]> = {}) => {
+  const start = async (deps: Partial<Parameters<typeof startPage>[1]> = {}) => {
     treeGets = [];
     const fetch = vi.fn(async (url: string, init?: unknown) => {
       // The tree reads its uncommitted list right after the worktree's files, in one go; it answers with no rows here.
@@ -207,6 +213,7 @@ describe('the Changes list', () => {
 
         const params = new URLSearchParams(url.slice(url.indexOf('?')));
 
+        await fileGate;
         return { status: 200, ok: true, json: async () => ({ path: params.get('path'), side: params.get('side'), contents: 'x', binary: false, tooLarge: false, bytes: 1, media: null, digest: 'd1' }) } as unknown as Response;
       }
 
@@ -254,12 +261,13 @@ describe('the Changes list', () => {
 
       return { status: answer.status, ok: answer.status === 200, headers: new Headers(etag === undefined ? {} : { ETag: etag }), json: async () => answer.body } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => (await moduleGate, module), ...deps });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadDiff: async () => (await moduleGate, module), ...deps });
     const source = FakeSource.last!;
 
     pages.push(page);
 
     source.emit('hello', { key: 'pk', groups: [], scope: scope(), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     return { page, source };
   };
   const button = () => root.querySelector<HTMLElement>('.changes-tab')!;
@@ -268,8 +276,10 @@ describe('the Changes list', () => {
   /** Opens the Changes tab and its Go to menu. */
   const openList = async () => {
     button().click();
+    await rendered();
     await flush();
     act(() => goToButton().click());
+    await rendered();
     await flush();
   };
 
@@ -289,12 +299,14 @@ describe('the Changes list', () => {
       target.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       target.click();
     });
+    await rendered();
 
     await flush();
   };
   const openRow = async (index: number) => {
     await openList();
     root.querySelectorAll<HTMLElement>('.change-row')[index]!.click();
+    await rendered();
     await flush();
     await flush();
     await flush();
@@ -302,7 +314,7 @@ describe('the Changes list', () => {
   const diffGets = () => gets.filter((one) => one.startsWith('/v1/conversation/diff'));
 
   it('scrolls the Changes tab to a picked file under its bar', async () => {
-    start();
+    await start();
     await openRow(1);
 
     expect(root.querySelector('.changes-menu')).toBeNull();
@@ -330,6 +342,7 @@ describe('the Changes list', () => {
 
     // Ticking in a header ticks the list's row too.
     root.querySelectorAll<HTMLElement>('.diff-host .diff-viewed input')[0]!.click();
+    await rendered();
     await flush();
     expect(gets.at(-1)).toBe('VIEWED docs/a.md h-a true 3');
     expect(root.querySelector('.changes-tab')!.getAttribute('aria-label')).toBe('Changes, 2 of 3 files viewed');
@@ -345,11 +358,13 @@ describe('the Changes list', () => {
     const reads = listGets().length;
 
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await rendered();
     await flush();
     expect(root.querySelector('.diff-view')).toBeNull();
     expect(changesMounts[0]!.disposed).toBe(true);
     expect(root.querySelectorAll('.changes-tab')).toHaveLength(1);
     button().click();
+    await rendered();
     await flush();
     await flush();
     expect(root.querySelectorAll('.changes-tab')).toHaveLength(1);
@@ -363,7 +378,7 @@ describe('the Changes list', () => {
     const unread = () => ({ ...LIST, rows: LIST.rows.map((row) => ({ ...row, viewed: false, binary: false, additions: row.additions ?? 1, deletions: row.deletions ?? 0 })) });
 
     answers.push({ status: 200, body: unread() }, { status: 200, body: unread() });
-    start({ local: false });
+    await start({ local: false });
     visible = { first: 0, last: 1 };
     await openRow(0);
     await flush();
@@ -379,7 +394,7 @@ describe('the Changes list', () => {
     const unread = () => ({ ...LIST, rows: LIST.rows.map((row) => ({ ...row, viewed: false, binary: false, additions: row.additions ?? 1, deletions: row.deletions ?? 0 })) });
 
     answers.push({ status: 200, body: unread() }, { status: 200, body: unread() });
-    start();
+    await start();
     visible = { first: 0, last: 1 };
     await openRow(0);
     await flush();
@@ -407,7 +422,7 @@ describe('the Changes list', () => {
       diffAnswers[`f${index}.ts`] = { status: 200, body: { path: `f${index}.ts`, status: 'M', patch: 'diff --git a/x b/x', old: null, new: null, binary: false, tooLarge: null, partial: true }, wait: held } as never;
     }
 
-    start();
+    await start();
     visible = { first: 0, last: 2 };
     await openRow(0);
     await flush();
@@ -417,6 +432,7 @@ describe('the Changes list', () => {
     // Scrolled far down before they answer: the rows wanted then are read next, never the ones left behind.
     visible = { first: 9, last: 9 };
     changesMounts[0]!.want();
+    await rendered();
     release();
     for (let index = 0; index < 8; index++) {
       await flush();
@@ -429,7 +445,7 @@ describe('the Changes list', () => {
     const many: ChangesList = { ...LIST, rows: Array.from({ length: 142 }, (_, index) => ({ ...LIST.rows[0]!, path: `f${index}.ts`, hash: `h${index}` })), shown: 142, total: 142 };
 
     answers.push({ status: 200, body: many }, { status: 200, body: many });
-    start();
+    await start();
     // The tab is not laid out yet: no height, so nothing is on screen.
     visible = null;
     await openRow(0);
@@ -443,6 +459,7 @@ describe('the Changes list', () => {
     // Laid out with two files on screen: those and the next three, nothing more however long it waits.
     visible = { first: 0, last: 1 };
     changesMounts[0]!.want();
+    await rendered();
     for (let index = 0; index < 10; index++) {
       await flush();
     }
@@ -452,6 +469,7 @@ describe('the Changes list', () => {
     // A jump from the list far down reads only there.
     visible = { first: 100, last: 100 };
     changesMounts[0]!.want();
+    await rendered();
     for (let index = 0; index < 10; index++) {
       await flush();
     }
@@ -461,7 +479,7 @@ describe('the Changes list', () => {
 
   it('reads a changed file again with its ETag and keeps it on 304', async () => {
     let etag = '"e1"';
-    const { source } = start();
+    const { source } = await start();
 
     etags['docs/a.md'] = () => etag;
     await openRow(0);
@@ -470,7 +488,9 @@ describe('the Changes list', () => {
 
     // The turn's end reads the list again: an unchanged row is not read again.
     source.emit('session', { session: { ...session, state: 'running' } });
+    await rendered();
     source.emit('session', { session: { ...session, state: 'idle' } });
+    await rendered();
     await flush();
     await flush();
     expect(diffGets().filter((one) => one.includes('docs%2Fa.md'))).toHaveLength(1);
@@ -479,7 +499,9 @@ describe('the Changes list', () => {
     answers.push({ status: 200, body: { ...LIST, rows: LIST.rows.map((row) => (row.path === 'docs/a.md' ? { ...row, hash: 'h-a2' } : row)) } });
     notModified.add('docs/a.md');
     source.emit('session', { session: { ...session, state: 'running' } });
+    await rendered();
     source.emit('session', { session: { ...session, state: 'idle' } });
+    await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
     }
@@ -493,14 +515,16 @@ describe('the Changes list', () => {
   it('drops a diff answer for a row changed meanwhile and reads it again', async () => {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    const { source } = start();
+    const { source } = await start();
 
     diffAnswers['docs/a.md'] = { status: 200, body: { path: 'docs/a.md', status: 'M', patch: 'diff --git a/x b/x', old: null, new: null, binary: false, tooLarge: null, partial: true }, wait: held } as never;
     await openRow(0);
     // The list is read again while the first read is on its way, and the file's content changed.
     answers.push({ status: 200, body: { ...LIST, rows: LIST.rows.map((row) => (row.path === 'docs/a.md' ? { ...row, hash: 'h-a2', status: 'R' as const, from: 'docs/old.md' } : row)) } });
     source.emit('session', { session: { ...session, state: 'running' } });
+    await rendered();
     source.emit('session', { session: { ...session, state: 'idle' } });
+    await rendered();
     await flush();
     await flush();
     // Its header data changed, so its placeholder is drawn again from the new row.
@@ -517,7 +541,7 @@ describe('the Changes list', () => {
   });
 
   it('returns no sides for a file changed since its patch and reads it again', async () => {
-    start();
+    await start();
     await openRow(0);
     await flush();
     diffAnswers['docs/a.md'] = { status: 200, body: { path: 'docs/a.md', status: 'M', patch: 'diff --git a/y b/y', old: 'a', new: 'b', binary: false, tooLarge: null } };
@@ -528,7 +552,7 @@ describe('the Changes list', () => {
   });
 
   it('collapses and expands a file with the chevron in its header', async () => {
-    start();
+    await start();
     await openRow(0);
 
     const chevron = (path: string) => root.querySelector<HTMLElement>(`.diff-host .diff-chevron[data-path="${path}"]`)!;
@@ -536,25 +560,30 @@ describe('the Changes list', () => {
     expect([...root.querySelectorAll<HTMLElement>('.diff-host .diff-chevron')].map((one) => one.dataset['path'])).toEqual(['docs/a.md', 'src/new.ts', 'logo.png']);
     expect(chevron('docs/a.md').getAttribute('aria-expanded')).toBe('true');
     chevron('docs/a.md').click();
+    await rendered();
     // The viewed file started collapsed.
     // The viewed file and the binary one started collapsed.
     expect(changesMounts[0]!.collapsed).toEqual(['src/new.ts true', 'logo.png true', 'docs/a.md true']);
     expect(chevron('docs/a.md').getAttribute('aria-expanded')).toBe('false');
     expect(chevron('docs/a.md').querySelector('.codicon-chevron-right')).not.toBeNull();
     chevron('docs/a.md').click();
+    await rendered();
     expect(changesMounts[0]!.collapsed).toEqual(['src/new.ts true', 'logo.png true', 'docs/a.md true', 'docs/a.md false']);
     expect(chevron('docs/a.md').getAttribute('aria-expanded')).toBe('true');
   });
 
   it('expands only the chosen file after collapsing all files', async () => {
-    start();
+    await start();
     await openRow(0);
     button().click();
+    await rendered();
     await flush();
     root.querySelector<HTMLElement>('[data-action="changes-collapse-all"]')!.click();
+    await rendered();
     expect(root.querySelectorAll('.diff-host .diff-chevron[aria-expanded="false"]')).toHaveLength(3);
 
     changesMounts[0]!.header('src/new.ts');
+    await rendered();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('src/new.ts false');
     expect([...root.querySelectorAll<HTMLElement>('.diff-host .diff-chevron')].map((one) => one.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false']);
 
@@ -562,10 +591,12 @@ describe('the Changes list', () => {
     const before = changesMounts[0]!.collapsed.length;
 
     changesMounts[0]!.header('src/new.ts');
+    await rendered();
     expect(changesMounts[0]!.collapsed).toHaveLength(before);
 
     // Collapse all and Expand all still apply to every file.
     root.querySelector<HTMLElement>('[data-action="changes-expand-all"]')!.click();
+    await rendered();
     expect(root.querySelectorAll('.diff-host .diff-chevron[aria-expanded="true"]')).toHaveLength(3);
   });
 
@@ -573,16 +604,19 @@ describe('the Changes list', () => {
     const many: ChangesList = { ...LIST, rows: Array.from({ length: 142 }, (_, index) => ({ ...LIST.rows[0]!, path: `f${index}.ts`, hash: `h${index}` })), shown: 142, total: 142 };
 
     answers.push({ status: 200, body: many }, { status: 200, body: many }, { status: 200, body: many });
-    start();
+    await start();
     visible = null;
     await openRow(0);
     await flush();
     button().click();
+    await rendered();
     await flush();
     root.querySelector<HTMLElement>('[data-action="changes-collapse-all"]')!.click();
+    await rendered();
     // Collapsed, many headers fit the view: none of their diffs is read.
     visible = { first: 0, last: 20 };
     changesMounts[0]!.want();
+    await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
     }
@@ -591,6 +625,7 @@ describe('the Changes list', () => {
 
     // Expanding one reads it alone.
     changesMounts[0]!.header('f3.ts');
+    await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
     }
@@ -599,7 +634,7 @@ describe('the Changes list', () => {
   });
 
   it('collapses a file when its header\'s viewed box is ticked and expands it when unticked', async () => {
-    start();
+    await start();
     await openRow(0);
 
     const box = (index: number) => root.querySelectorAll<HTMLElement>('.diff-host .diff-viewed input')[index]!;
@@ -607,29 +642,33 @@ describe('the Changes list', () => {
     // A viewed file starts collapsed when the tab opens, as a binary one does.
     expect(changesMounts[0]!.collapsed).toEqual(['src/new.ts true', 'logo.png true']);
     box(0).click();
+    await rendered();
     await flush();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('docs/a.md true');
     // Not at the top, so the view stays where it is.
     expect(changesMounts[0]!.scrolls).toEqual(['docs/a.md']);
     box(0).click();
+    await rendered();
     await flush();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('docs/a.md false');
   });
 
   it('brings the next file up when the file at the top is marked viewed', async () => {
-    start();
+    await start();
     await openRow(0);
     current = 'docs/a.md';
     root.querySelectorAll<HTMLElement>('.diff-host .diff-viewed input')[0]!.click();
+    await rendered();
     await flush();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('docs/a.md true');
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('src/new.ts');
   });
 
   it('expands the file again when marking it viewed is refused', async () => {
-    start();
+    await start();
     await openRow(2);
     root.querySelectorAll<HTMLElement>('.diff-host .diff-viewed input')[2]!.click();
+    await rendered();
     for (let index = 0; index < 4; index++) {
       await flush();
     }
@@ -638,13 +677,15 @@ describe('the Changes list', () => {
   });
 
   it('collapses only an off-screen file marked viewed from another device', async () => {
-    const { source } = start();
+    const { source } = await start();
 
     await openRow(0);
     visible = { first: 0, last: 0 };
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    await rendered();
     expect(changesMounts[0]!.collapsed).not.toContain('docs/a.md true');
     source.emit('viewed', { workItemId: 1, path: 'logo.png', hash: 'h-logo', viewed: true });
+    await rendered();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('logo.png true');
     // Every file viewed: the tab's dot goes.
     expect(root.querySelector('.changes-tab .unread-dot')).toBeNull();
@@ -652,38 +693,50 @@ describe('the Changes list', () => {
 
     // Cleared there again: the file collapsed for its tick opens.
     source.emit('viewed', { workItemId: 1, path: 'logo.png', hash: 'h-logo', viewed: false });
+    await rendered();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('logo.png false');
   });
 
   it('collapses a file another device ticked while the diffs were away once they show again, unless the tick was cleared meanwhile', async () => {
-    const { source } = start();
+    const { source } = await start();
 
     await openRow(0);
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await rendered();
     await flush();
     expect(changesMounts[0]!.disposed).toBe(true);
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    await rendered();
     await openRow(0);
     expect(changesMounts[1]!.collapsed).toContain('docs/a.md true');
 
     // Ticked and cleared again while away: the file shows as it was.
     changesMounts[1]!.header('docs/a.md');
+    await rendered();
     expect(changesMounts[1]!.collapsed.at(-1)).toBe('docs/a.md false');
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await rendered();
     await flush();
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    await rendered();
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    await rendered();
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    await rendered();
     await openRow(0);
     expect(changesMounts[2]!.collapsed).not.toContain('docs/a.md true');
 
     // Ticked while away, then the file changed and a list read dropped the tick: it shows as it is now.
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await rendered();
     await flush();
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    await rendered();
     answers.push({ status: 200, body: { ...LIST, rows: LIST.rows.map((row) => (row.path === 'docs/a.md' ? { ...row, hash: 'h-a2', viewed: false } : row)) } });
     source.emit('session', { session: { ...session, state: 'running' } });
+    await rendered();
     source.emit('session', { session: { ...session, state: 'idle' } });
+    await rendered();
     for (let index = 0; index < 4; index++) {
       await flush();
     }
@@ -695,11 +748,12 @@ describe('the Changes list', () => {
   it('reads no diff of a large file a refreshed list adds in view until it is expanded', async () => {
     const lock = { ...LIST.rows[0]!, path: 'package-lock.json', hash: 'h-lock', viewed: false };
 
-    start();
+    await start();
     visible = { first: 0, last: 3 };
     await openRow(0);
     answers.push({ status: 200, body: { ...LIST, rows: [LIST.rows[0]!, lock, ...LIST.rows.slice(1)], shown: 4, total: 4 } });
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
     }
@@ -708,6 +762,7 @@ describe('the Changes list', () => {
     expect(diffGets().filter((one) => one.includes('package-lock.json'))).toEqual([]);
 
     changesMounts[0]!.header('package-lock.json');
+    await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
     }
@@ -720,39 +775,48 @@ describe('the Changes list', () => {
     const four = { ...LIST, rows: [{ ...LIST.rows[0]!, path: 'a-first.md', hash: 'h-0' }, ...LIST.rows], shown: 4, total: 4 };
 
     answers.push(...[0, 1, 2].map(() => ({ status: 200, body: structuredClone(four) })));
-    start();
+    await start();
     await openRow(1);
     button().click();
+    await rendered();
     await flush();
     root.querySelector<HTMLElement>('[data-action="changes-hide-viewed"]')!.click();
+    await rendered();
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await rendered();
     current = 'docs/a.md';
     root.querySelector<HTMLElement>('.diff-host .diff-viewed input[data-path="docs/a.md"]')!.click();
+    await rendered();
     await flush();
     // src/new.ts is viewed and hidden, so logo.png comes up, never a file before it.
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('logo.png');
   });
 
   it('expands a file when a change removes its viewed tick and keeps an expanded file open', async () => {
-    const { source } = start();
+    const { source } = await start();
 
     await openRow(0);
     // Expanded by the operator: a list read again keeps it so.
     changesMounts[0]!.header('src/new.ts');
+    await rendered();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('src/new.ts false');
     source.emit('session', { session: { ...session, state: 'running' } });
+    await rendered();
     source.emit('session', { session: { ...session, state: 'idle' } });
+    await rendered();
     await flush();
     await flush();
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('src/new.ts false');
 
     // Collapsed by its tick (unticked and ticked again), then the file changed and the server dropped the tick: it expands.
     root.querySelectorAll<HTMLElement>('.diff-host .diff-viewed input')[1]!.click();
+    await rendered();
     for (let index = 0; index < 4; index++) {
       await flush();
     }
 
     root.querySelectorAll<HTMLElement>('.diff-host .diff-viewed input')[1]!.click();
+    await rendered();
     for (let index = 0; index < 4; index++) {
       await flush();
     }
@@ -760,7 +824,9 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('src/new.ts true');
     answers.push({ status: 200, body: { ...LIST, rows: LIST.rows.map((row) => (row.path === 'src/new.ts' ? { ...row, hash: 'h-new2', viewed: false } : row)) } });
     source.emit('session', { session: { ...session, state: 'running' } });
+    await rendered();
     source.emit('session', { session: { ...session, state: 'idle' } });
+    await rendered();
     for (let index = 0; index < 4; index++) {
       await flush();
     }
@@ -779,7 +845,7 @@ describe('the Changes list', () => {
     const list = { ...LIST, rows, shown: 4, total: 4 };
 
     answers.push(...[0, 1, 2].map(() => ({ status: 200, body: structuredClone(list) })));
-    start();
+    await start();
     visible = { first: 0, last: 3 };
     await openRow(0);
     for (let index = 0; index < 6; index++) {
@@ -791,95 +857,109 @@ describe('the Changes list', () => {
 
     // Expanding one reads it; it is not collapsed again when the list is read again.
     changesMounts[0]!.header('big.ts');
+    await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
     }
 
     expect(diffGets().map((one) => /path=([^&]*)/.exec(one)![1])).toEqual(['small.ts', 'big.ts']);
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    await rendered();
     await flush();
     await flush();
     expect(changesMounts[0]!.collapsed.filter((one) => one === 'big.ts true')).toHaveLength(1);
   });
 
   it('moves between files and changes, marks viewed and collapses files with keys in the Changes tab', async () => {
-    start();
+    await start();
     await openRow(0);
 
     const view = root.querySelector<HTMLElement>('.diff-view')!;
-    const press = (key: string, target: Element = view, extra: KeyboardEventInit = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }));
+    const press = async (key: string, target: Element = view, extra: KeyboardEventInit = {}) => {
+      const result = target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }));
+
+      await rendered();
+      return result;
+    };
 
     expect(view.tabIndex).toBe(0);
     current = 'docs/a.md';
     changesMounts[0]!.scrolls.length = 0;
-    press('j');
-    press('k');
+    await press('j');
+    await press('k');
     expect(changesMounts[0]!.scrolls).toEqual(['src/new.ts']);
     current = 'src/new.ts';
-    press('k');
+    await press('k');
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('docs/a.md');
 
     // ] skips the viewed file to the next one not viewed; [ goes back.
     current = 'docs/a.md';
-    press(']');
+    await press(']');
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('logo.png');
     current = 'logo.png';
-    press('[');
+    await press('[');
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('docs/a.md');
 
     // n and p walk the changes of the file at the top, then on to the next file.
     hunks = { 'docs/a.md': [3, 40] };
     current = 'docs/a.md';
-    press('n');
-    press('n');
-    press('p');
+    await press('n');
+    await press('n');
+    await press('p');
     expect(changesMounts[0]!.scrolls.slice(-3)).toEqual(['docs/a.md:3', 'docs/a.md:40', 'docs/a.md:3']);
-    press('n');
-    press('n');
+    await press('n');
+    await press('n');
     // src/new.ts is collapsed (viewed), so the walk goes to it whole.
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('src/new.ts');
 
     // x collapses and expands the file at the top; v ticks it.
-    press('x');
+    await press('x');
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('docs/a.md true');
-    press('x');
+    await press('x');
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('docs/a.md false');
-    press('v');
+    await press('v');
     await flush();
     expect(gets.at(-1)).toBe('VIEWED docs/a.md h-a true 3');
 
     // Not with a modifier, and not outside the tab.
     const before = changesMounts[0]!.scrolls.length;
 
-    press('j', view, { ctrlKey: true });
-    press('j', document.body);
+    await press('j', view, { ctrlKey: true });
+    await press('j', document.body);
     expect(changesMounts[0]!.scrolls).toHaveLength(before);
   });
 
   it('continues hunk navigation from the line at the top after scrolling', async () => {
-    start();
+    await start();
     await openRow(0);
 
     const view = root.querySelector<HTMLElement>('.diff-view')!;
-    const press = (key: string) => view.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const press = async (key: string) => {
+      const result = view.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+      await rendered();
+      return result;
+    };
 
     hunks = { 'docs/a.md': [3, 40, 90] };
     current = 'docs/a.md';
     // Scrolled by hand to line 50: n goes on to 90, never back to 3.
     topLines = { 'docs/a.md': 50 };
-    press('n');
+    await press('n');
     expect(changesMounts[0]!.scrolls.at(-1)).toBe('docs/a.md:90');
 
     // Choosing the tab again forgets where n went; from line 20, p goes back to 3.
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await rendered();
     await openRow(0);
     topLines = { 'docs/a.md': 20 };
     root.querySelector<HTMLElement>('.diff-view')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true, cancelable: true }));
+    await rendered();
     expect(changesMounts[1]!.scrolls.at(-1)).toBe('docs/a.md:3');
   });
 
   it('keeps the viewed box\'s name for screen readers when only the box shows', async () => {
-    start();
+    await start();
     await openRow(0);
 
     const box = root.querySelector<HTMLInputElement>('.diff-host .diff-viewed input')!;
@@ -890,34 +970,41 @@ describe('the Changes list', () => {
   });
 
   it('returns to the diffs on Escape in a file view', async () => {
-    start();
+    await start();
     await openRow(1);
     changesMounts[0]!.onLine!('src/new.ts', 'old', 12);
+    await rendered();
     await flush();
     await flush();
     // From inside the file view, which leaves the page: the focus goes back to the Changes view, so its keys keep working.
     root.querySelector('.file-overlay .fake')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await rendered();
     expect(root.querySelector('.file-overlay')).toBeNull();
     expect(changesMounts[0]!.disposed).toBe(false);
     expect(document.activeElement).toBe(root.querySelector('.diff-view'));
   });
 
   it('hides viewed files, collapses all files and expands all files from the Changes menu', async () => {
-    start();
+    await start();
     await openRow(0);
     goToButton().click();
+    await rendered();
     await flush();
     root.querySelector<HTMLElement>('[data-action="changes-hide-viewed"]')!.click();
+    await rendered();
     expect(changesMounts[0]!.rows).toEqual(['docs/a.md', 'logo.png']);
     expect(root.querySelector('[data-action="changes-hide-viewed"]')!.getAttribute('aria-pressed')).toBe('true');
     root.querySelector<HTMLElement>('[data-action="changes-collapse-all"]')!.click();
+    await rendered();
     // The viewed file started collapsed, and so did the binary one; the viewed file is hidden now, so only the other collapses.
     expect(changesMounts[0]!.collapsed).toEqual(['src/new.ts true', 'logo.png true', 'docs/a.md true']);
     root.querySelector<HTMLElement>('[data-action="changes-expand-all"]')!.click();
+    await rendered();
     expect(changesMounts[0]!.collapsed.slice(3)).toEqual(['docs/a.md false', 'logo.png false']);
 
     // Picking a hidden viewed file shows the viewed files again.
     root.querySelectorAll<HTMLElement>('.change-row')[1]!.click();
+    await rendered();
     await flush();
     expect(changesMounts[0]!.rows).toEqual(['docs/a.md', 'src/new.ts', 'logo.png']);
   });
@@ -928,7 +1015,7 @@ describe('the Changes list', () => {
 
     // The tab's read, then the commit's list.
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: commit });
-    start();
+    await start();
     await openRow(0);
     expect(diffGets()[0]).toBe('/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md&sides=0');
 
@@ -945,12 +1032,15 @@ describe('the Changes list', () => {
 
     // A line's file on the old side is the file in the commit's parent, and on the new side the file in the commit.
     changesMounts[1]!.onLine!('docs/a.md', 'old', 2);
+    await rendered();
     await flush();
     await flush();
     expect(gets.at(-1)).toBe(`/v1/conversation/file?pageKey=pk&path=docs%2Fa.md&side=base${range}`);
     expect(root.querySelector('.changes-bar .diff-at')!.textContent).toBe(':2 at 1111111');
     root.querySelector<HTMLElement>('[data-action="changes-back"]')!.click();
+    await rendered();
     changesMounts[1]!.onLine!('docs/a.md', 'new', 3);
+    await rendered();
     await flush();
     await flush();
     expect(gets.at(-1)).toBe(`/v1/conversation/file?pageKey=pk&path=docs%2Fa.md&side=disk${range}`);
@@ -962,19 +1052,22 @@ describe('the Changes list', () => {
 
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: commit });
 
-    const { source } = start();
+    const { source } = await start();
 
     await openList();
     await pick('Second change');
     act(() => goToButton().click());
+    await rendered();
 
     const boxes = () => [...root.querySelectorAll<HTMLInputElement>('.change-viewed input')].map((box) => box.checked);
 
     expect(boxes()).toEqual([false, true, false]);
     // A tick in the changes to disk is not one in the commit.
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true, range: '' });
+    await rendered();
     expect(boxes()).toEqual([false, true, false]);
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true, range: `${FIRST}..${HEAD}` });
+    await rendered();
     expect(boxes()).toEqual([true, true, false]);
   });
 
@@ -983,7 +1076,7 @@ describe('the Changes list', () => {
 
     moduleGate = new Promise<void>((resolve) => (release = resolve));
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: { ...LIST, rows: [], shown: 0, total: 0, from: 'HEAD' } });
-    start();
+    await start();
     await openRow(0);
     expect(root.querySelector('.diff-host')!.textContent).toBe('Loading the diff viewer…');
 
@@ -1000,7 +1093,7 @@ describe('the Changes list', () => {
     let answer: () => void = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
 
-    start();
+    await start();
     await openList();
 
     const box = () => root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!;
@@ -1008,8 +1101,11 @@ describe('the Changes list', () => {
     // The first post waits for its answer while a second click and the toggle come.
     ticksGate = held;
     box().click();
+    await rendered();
     box().click();
+    await rendered();
     root.querySelector<HTMLElement>('.changes-tree [data-action="tree-range"][data-from="HEAD"]')!.click();
+    await rendered();
     answer();
     await flush();
     await flush();
@@ -1019,10 +1115,11 @@ describe('the Changes list', () => {
   });
 
   it("shows a clicked line's file on disk in Files and a revision over the diffs", async () => {
-    start();
+    await start();
     await openRow(1);
     // The new side of the changes to disk is the file on disk, which the Files tab shows at the line, beside its tree.
     changesMounts[0]!.onLine!('src/new.ts', 'new', 12);
+    await rendered();
     await flush();
     await flush();
     expect(gets.at(-1)).toBe('/v1/conversation/file?pageKey=pk&path=src%2Fnew.ts&side=disk&from=HEAD&to=worktree');
@@ -1034,14 +1131,17 @@ describe('the Changes list', () => {
 
     // Its Diff goes back to the file's diff in Changes; the Files tab keeps the file.
     root.querySelector<HTMLElement>('.changes-bar [data-action="file-diff"]')!.click();
+    await rendered();
     await flush();
     await flush();
     expect(root.querySelector('.changes-tab')!.getAttribute('aria-selected')).toBe('true');
     expect(root.querySelector('.diff-view.files-view')).toBeNull();
     root.querySelector<HTMLElement>('[data-side="files"], [data-tab="files"]')!.click();
+    await rendered();
     await flush();
     expect(root.querySelector('.diff-view.files-view .file-overlay .fake')!.textContent).toBe('file src/new.ts at 12');
     root.querySelector<HTMLElement>('.changes-tab')!.click();
+    await rendered();
     await flush();
     await flush();
 
@@ -1054,15 +1154,17 @@ describe('the Changes list', () => {
     expect(root.querySelector('.file-overlay .diff-head')).toBeNull();
     expect(root.querySelector('.file-overlay [data-action="changes-back"], .file-overlay .diff-back')).toBeNull();
     root.querySelector<HTMLElement>('.changes-bar [data-action="changes-back"]')!.click();
+    await rendered();
     await flush();
     expect(root.querySelector('.file-overlay')).toBeNull();
     expect(changesMounts.at(-1)!.disposed).toBe(false);
   });
 
   it('shows the file on disk in Files when its diff header is chosen', async () => {
-    start();
+    await start();
     await openRow(1);
     root.querySelector<HTMLElement>('.diff-host [data-action="diff-file"][data-path="src/new.ts"]')!.click();
+    await rendered();
     await flush();
     await flush();
     expect(files.at(-1)).toEqual({ path: 'src/new.ts', side: 'disk', line: null });
@@ -1070,17 +1172,20 @@ describe('the Changes list', () => {
   });
 
   it('offers the way back from a file view before the viewer draws its header', async () => {
-    start();
+    await start();
     await openRow(1);
+    fileGate = new Promise<void>(() => {});
     changesMounts[0]!.onLine!('src/new.ts', 'old', 12);
+    await rendered();
     expect(root.querySelector('.file-overlay .empty')!.textContent).toBe('Reading the file…');
     expect(root.querySelector('.changes-bar [data-action="changes-back"]')).not.toBeNull();
   });
 
   it("leaves Open in VS Code out of the Changes menu while the row offers it", async () => {
-    const { source } = start();
+    const { source } = await start();
 
     source.emit('list', { groups: [{ key: 'progress', title: 'progress', glyph: '', empty: null, rows: [listRow({ opens: [{ label: 'Open in VS Code', icon: 'vscode' }] })] }] });
+    await rendered();
     await openList();
     // It stays in the work item's Actions menu only.
     expect(root.querySelector('.changes-menu')).not.toBeNull();
@@ -1089,7 +1194,7 @@ describe('the Changes list', () => {
 
   it('says so when the diff viewer cannot load', async () => {
     module = null;
-    start();
+    await start();
     await openRow(0);
     expect(root.querySelector('.diff-host')!.textContent).toBe('The diff viewer could not be loaded. Reload the page to try again.');
   });
@@ -1105,25 +1210,29 @@ describe('the Changes list', () => {
       observe(): void {}
       disconnect(): void {}
     });
-    start();
+    await start();
     await openRow(0);
 
     const pane = root.querySelector<HTMLElement>('.diff-pane')!;
 
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 1200 });
     observers.forEach((callback) => callback([{ target: pane }]));
+    await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('split false');
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 500 });
     observers.forEach((callback) => callback([{ target: pane }]));
+    await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked true');
 
     // A file view wraps as its pane narrows, and stays stacked.
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 1200 });
     changesMounts[0]!.onLine!('docs/a.md', 'new', 2);
+    await rendered();
     await flush();
     await flush();
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 500 });
     observers.forEach((callback) => callback([{ target: pane }]));
+    await rendered();
     expect(fileSets.at(-1)).toBe('stacked true');
     vi.unstubAllGlobals();
   });
@@ -1141,7 +1250,7 @@ describe('the Changes list', () => {
       observe(): void {}
       disconnect(): void {}
     });
-    start();
+    await start();
     await openRow(0);
     // A phone's width under auto: wrapped, so Wrap shows pressed.
     expect(wrapButton().getAttribute('aria-pressed')).toBe('true');
@@ -1152,6 +1261,7 @@ describe('the Changes list', () => {
 
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 1200 });
     observers.forEach((callback) => callback([{ target: pane }]));
+    await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('split false');
     expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
     expect(wrapButton().title).toBe('Wrap long lines');
@@ -1160,14 +1270,16 @@ describe('the Changes list', () => {
   });
 
   it("applies a clicked wrap choice at once and keeps it on the device", async () => {
-    start();
+    await start();
     await openRow(0);
     wrapButton().click();
+    await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
     expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
 
     wrapButton().click();
+    await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked true');
     expect(wrapButton().getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('on');
@@ -1196,14 +1308,14 @@ describe('the Changes list', () => {
 
   it('opens the diffs with the layout saved on this device', async () => {
     localStorage.setItem('switchboard.diffLayoutChoice', 'split');
-    start();
+    await start();
     await openRow(0);
     expect(changesMounts[0]).toMatchObject({ layout: 'split', wrap: false });
   });
 
   it("starts the next page with the stored wrap choice", async () => {
     localStorage.setItem('switchboard.diffWrap', 'off');
-    start();
+    await start();
     await openRow(0);
     // Auto would wrap at a phone's width; the stored choice does not.
     expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: false });
@@ -1212,15 +1324,16 @@ describe('the Changes list', () => {
 
   it("uses automatic wrapping when the stored choice is unknown", async () => {
     localStorage.setItem('switchboard.diffWrap', 'sometimes');
-    start();
+    await start();
     await openRow(0);
     expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: true });
   });
 
   it("wraps the file when the wrap toggle is clicked in a file view", async () => {
-    start();
+    await start();
     await openRow(1);
     changesMounts[0]!.onLine!('src/new.ts', 'new', 12);
+    await rendered();
     await flush();
     await flush();
     // The file view lies under the bar, whose Wrap wraps the file too; the file's header has no Wrap of its own.
@@ -1230,19 +1343,22 @@ describe('the Changes list', () => {
 
     expect(fileWrap().getAttribute('aria-pressed')).toBe('true');
     fileWrap().click();
+    await rendered();
     expect(fileSets.at(-1)).toBe('stacked false');
     expect(fileWrap().getAttribute('aria-pressed')).toBe('false');
     expect(fileWrap().title).toBe('Wrap long lines');
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
     fileWrap().click();
+    await rendered();
     expect(fileSets.at(-1)).toBe('stacked true');
     expect(fileWrap().getAttribute('aria-pressed')).toBe('true');
   });
 
   it("disables the wrap toggle for an empty list", async () => {
     answers.push({ status: 200, body: { ...structuredClone(LIST), rows: [], shown: 0, total: 0 } });
-    start();
+    await start();
     button().click();
+    await rendered();
     await flush();
     expect(wrapButton().hasAttribute('disabled')).toBe(true);
   });

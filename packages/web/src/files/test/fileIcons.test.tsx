@@ -7,12 +7,15 @@ import type { FileIconMap } from '../fileIcons.js';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { html } from '../../test/html.js';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const MAP = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../seti/file-icons.json'), 'utf8')) as FileIconMap;
-const flush = () => new Promise((resolve) => setImmediate(resolve));
+const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+  };
 const answer = (status: number, body: unknown) => ({ status, ok: status === 200, json: async () => body }) as unknown as Response;
 
 describe("VS Code's Seti file icons", () => {
@@ -190,9 +193,10 @@ describe('the page', () => {
     // History open, so the strip has a tab to switch to that keeps every artifact out of the chosen one.
     history.replaceState(null, '', '#w=1&t=history');
 
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
 
     FakeSource.last!.emit('hello', { key: 'pk', groups: [], scope, sessions: [session], items: [], more: false, status: null, artifacts, unread: 0 });
+    await rendered();
     await flush();
     await flush();
 
@@ -208,15 +212,20 @@ describe('the page', () => {
 
     const narrow = vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue({ width: 1 } as DOMRect);
     strip.querySelector<HTMLElement>('[data-side="history"], [data-tab="history"]')!.click();
+    await rendered();
     act(() => root.querySelector<HTMLElement>('.tab-more-button')!.click());
+    await rendered();
     expect([...root.querySelectorAll('.tab-menu [data-action="artifact"] .menu-gutter > span')].map((icon) => icon.className)).toEqual(shown);
     // Measured unmeasured again, the strip shows every tab, Changes among them.
     narrow.mockRestore();
     strip.querySelector<HTMLElement>('[data-side="history"], [data-tab="history"]')!.click();
+    await rendered();
 
     root.querySelector<HTMLElement>('.changes-tab')!.click();
+    await rendered();
     await flush();
     root.querySelector<HTMLElement>('.changes-goto')!.click();
+    await rendered();
     await flush();
     expect([...root.querySelectorAll('.change-row > span:first-child')].map((icon) => icon.className)).toEqual(['file-icon seti-5', 'file-icon seti-6']);
     expect(fetch.mock.calls.filter(([url]) => url === '/page/file-icons.json')).toHaveLength(1);

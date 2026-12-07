@@ -5,7 +5,7 @@ import { earlierLabel, EMPTY_HISTORY_UI, entryShown, expandable, historyAction, 
 import type { HistoryHead, HistoryOpen } from '../history.js';
 import { html } from '../../test/html.js';
 import type { HistoryCategory, HistoryEntry, HistoryView, PageGroup, PageRow, StateView } from '@switchboard/protocol';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, resizeTo, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -323,31 +323,39 @@ describe("the page's History tab in use", () => {
 
       return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => T0, openUrl: (url) => opened.push(url), ...deps });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => T0, openUrl: (url) => opened.push(url), ...deps });
 
     return { page, source: FakeSource.last! };
   };
   const flush = async () => {
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
   };
   const row = (patch: Partial<PageRow> = {}): PageRow => ({ workItemId: 1, ticketId: null, title: 'Inbox badge', priority: null, time: null, ticket: 'gh 77', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: { ticketId: 77, key: 'gh 77' }, ...patch });
   const groups = (rows: PageRow[]): PageGroup[] => [{ key: 'progress', title: 'In progress', glyph: 'p', empty: null, rows }];
   const conversation = (workItemId: number) => ({ workItemId, title: `Item ${workItemId}`, sessionId: `s${workItemId}`, state: 'idle', conversation: 'full', unread: 0 });
   const scopeOf = (workItemId: number) => ({ kind: 'page', key: 'pk', folder: 'D:/w', title: `Item ${workItemId}`, scopeGen: workItemId, workItem: conversation(workItemId), workItemId, cwd: 'D:/w', sessionId: `s${workItemId}` });
   const rows = [row(), row({ workItemId: 2, ticket: 'gh 78', history: { ticketId: 78, key: 'gh 78' } }), row({ workItemId: 3, history: null }), row({ workItemId: null, ticketId: 79, url: 'https://github.com/o/r/issues/79', history: { ticketId: 79, key: 'gh 79' } })];
-  const hello = (source: FakeSource, workItemId = 1) => source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(workItemId), sessions: [], items: [], more: false, status: null, artifacts: [] });
+  const hello = async (source: FakeSource, workItemId = 1) => {
+    source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(workItemId), sessions: [], items: [], more: false, status: null, artifacts: [] });
+    await rendered();
+  };
   const histories = () => posts.filter((one) => one.url === '/v1/conversation/page-history').map((one) => one.body['ticketId']);
   const historyTab = () => root.querySelector<HTMLElement>('[data-side="history"], [data-tab="history"]');
   /** Opens a work item as a click on its row does, then its stream's `hello`. */
-  const openItem = (source: FakeSource, workItemId: number) => {
+  const openItem = async (source: FakeSource, workItemId: number) => {
     root.querySelector<HTMLElement>(`#list [data-action="select"][data-work-item="${workItemId}"]`)!.click();
-    hello(source, workItemId);
+    await rendered();
+    await hello(source, workItemId);
   };
   /** Opens the History tab as the operator asks for it, from the conversation header's ··· menu, which selects it. */
-  const openTab = () => {
+  const openTab = async () => {
     act(() => root.querySelector<HTMLElement>('.header [data-action="actions"]')!.click());
+    await rendered();
     act(() => root.querySelector<HTMLElement>('.actions-menu [data-action="row-history"]')!.click());
+    await rendered();
   };
 
   it('drops an answer that a later read overtook', async () => {
@@ -357,19 +365,23 @@ describe("the page's History tab in use", () => {
         ? new Promise<Response>((resolve) => releases.push((body) => resolve({ status: 200, ok: true, json: async () => body } as unknown as Response)))
         : Promise.resolve({ status: 200, ok: true, json: async () => serverAnswer(url, init) } as unknown as Response),
     );
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => T0 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => T0 });
     const source = FakeSource.last!;
 
     vi.useFakeTimers();
-    hello(source);
-    openTab();
+    await hello(source);
+    await openTab();
     source.emit('list', { groups: groups(rows) });
+    await rendered();
     await vi.advanceTimersByTimeAsync(1_000);
+    await rendered();
     expect(releases).toHaveLength(2);
     releases[1]!({ view: view({ title: 'Newer' }), categories: CATEGORIES });
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     releases[0]!({ view: view({ title: 'Older' }), categories: CATEGORIES });
     await vi.advanceTimersByTimeAsync(0);
+    await rendered();
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Newer');
     page.close();
   });
@@ -379,12 +391,12 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     // History has no tab until asked for, and reads nothing meanwhile.
     expect(historyTab()).toBeNull();
     await flush();
     expect(histories()).toEqual([]);
-    openTab();
+    await openTab();
     expect(historyTab()?.textContent).toBe('History');
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     expect(root.querySelector('.actions-menu')).toBeNull();
@@ -401,30 +413,40 @@ describe("the page's History tab in use", () => {
 
     // A chip, the filter and a group the operator closed stay through the next read.
     root.querySelector<HTMLElement>('.hist-chip[data-category="session"]')!.click();
+    await rendered();
     expect(root.querySelector('[data-section="w1"] .hist-group-facts')?.textContent).toBe('Started 09:00 · 2 of 3 match');
     const filter = root.querySelector<HTMLInputElement>('.hist-filter')!;
 
     filter.value = 'first saw';
     filter.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
     expect(root.querySelector('[data-section="ticket"] .hist-group-facts')?.textContent).toBe('1 entry');
     expect(root.querySelector('[data-section="w1"] .hist-group-facts')?.textContent).toBe('Started 09:00 · 0 of 3 match');
     const toggles = () => [...root.querySelectorAll('.hist-group-toggle')].map((one) => one.getAttribute('aria-expanded'));
 
     root.querySelector<HTMLElement>('[data-action="history-section"][data-section="w1"]')!.click();
+    await rendered();
     expect(toggles()).toEqual(['false', 'false']);
     root.querySelector<HTMLElement>('[data-action="history-all"][data-all="open"]')!.click();
+    await rendered();
     expect(toggles()).toEqual(['true', 'true']);
     root.querySelector<HTMLElement>('[data-action="history-all"][data-all="close"]')!.click();
+    await rendered();
     expect(toggles()).toEqual(['false', 'false']);
     root.querySelector<HTMLElement>('[data-action="history-all"][data-all="open"]')!.click();
+    await rendered();
 
     // A list change reads it again a second later, and so does the 30-second tick; a failed read keeps the view and says why.
     source.emit('list', { groups: groups(rows) });
+    await rendered();
     source.emit('list', { groups: groups(rows) });
+    await rendered();
     await vi.advanceTimersByTimeAsync(1_000);
+    await rendered();
     expect(histories()).toEqual([77, 77]);
     answers['/page-history'] = { status: 409, body: { error: 'Unknown ticket 77.' } };
     await vi.advanceTimersByTimeAsync(30_000);
+    await rendered();
     expect(histories()).toEqual([77, 77, 77]);
     expect(root.querySelector('.hist-error')?.textContent).toBe('Unknown ticket 77.');
     expect(root.querySelector('.history-view h1')).not.toBeNull();
@@ -432,18 +454,23 @@ describe("the page's History tab in use", () => {
 
     // An http link opens in a tab.
     root.querySelector<HTMLElement>('.hist-head-links .hist-link')!.click();
+    await rendered();
     expect(opened).toEqual(['https://github.com/o/r/issues/77']);
 
     // Another tab stops the reads, a list change included.
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await rendered();
     expect(root.querySelector('.history-view')).toBeNull();
     source.emit('list', { groups: groups(rows) });
+    await rendered();
     await vi.advanceTimersByTimeAsync(60_000);
+    await rendered();
     expect(histories()).toEqual([77, 77, 77]);
 
     // Chosen again, it shows what it showed with the operator's settings, and reads again.
     answers['/page-history'] = { status: 200, body: { view: view({ title: 'Renamed' }), categories: CATEGORIES } };
     historyTab()!.click();
+    await rendered();
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
     expect(root.querySelector('.hist-chip[data-category="session"]')?.getAttribute('aria-pressed')).toBe('false');
     await flush();
@@ -457,8 +484,8 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
 
-    hello(source);
-    openTab();
+    await hello(source);
+    await openTab();
     await flush();
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
     // An entry whose body is not text, which the filter could not search.
@@ -467,7 +494,9 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view({ title: 'Broken', sections: [{ ...first, entries: [{ ...first.entries[0]!, body: 42 as unknown as string }] }] }), categories: CATEGORIES } };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     source.emit('list', { groups: groups(rows) });
+    await rendered();
     await vi.advanceTimersByTimeAsync(1_000);
+    await rendered();
     expect(histories()).toEqual([77, 77]);
     expect(root.querySelector('.hist-error')?.textContent).toBe('That did not work. Try again.');
     expect(warn.mock.calls).toEqual([['Switchboard: /v1/conversation/page-history answered in another form: view: sections: [0] entries: [0] body: Expected text.']]);
@@ -480,15 +509,17 @@ describe("the page's History tab in use", () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     root.querySelector<HTMLElement>('#list [data-action="select"][data-work-item="2"]')!.click();
+    await rendered();
     await vi.waitFor(() => expect(root.querySelector('.opening-failed')?.textContent).toContain('That did not work. Try again.'));
     // The page's first open, of work item 1, got the same answer.
     expect(warn.mock.calls).toEqual(Array(2).fill(['Switchboard: /v1/conversation/select answered in another form: scopeGen: Expected a number.']));
     warn.mockRestore();
     answers['/select'] = { status: 200, body: { scopeGen: 2 } };
     root.querySelector<HTMLElement>('.opening-failed [data-action="open-retry"]')!.click();
-    hello(source, 2);
+    await rendered();
+    await hello(source, 2);
     await vi.waitFor(() => expect(root.querySelector('.opening-failed')).toBeNull());
     expect(posts.filter((one) => one.url.endsWith('/select')).map((one) => one.body['workItemId'])).toEqual([1, 2, 2]);
     page.close();
@@ -501,16 +532,21 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view({ sections: [{ ...view().sections[0]!, entries: older }] }), categories: CATEGORIES } };
     const { page, source } = start();
 
-    hello(source);
-    openTab();
+    await hello(source);
+    await openTab();
     await flush();
     expect(histories()).toEqual([77]);
     source.emit('state', { state: pinned({ id: 'st-9' }) });
+    await rendered();
     source.emit('state', { state: pinned({ id: 'st-9', body: 'Grown.' }) });
+    await rendered();
     await vi.advanceTimersByTimeAsync(1_000);
+    await rendered();
     expect(histories()).toEqual([77, 77]);
     source.emit('state', { state: pinned({ id: 'st-9', stale: 'turn' }) });
+    await rendered();
     await vi.advanceTimersByTimeAsync(1_000);
+    await rendered();
     expect(histories()).toEqual([77, 77]);
     expect(root.querySelector('.hist-now-headline')?.textContent).toBe('2/5 fixing tests');
 
@@ -524,17 +560,19 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view({ sections: [{ ...view().sections[0]!, entries: older }] }), categories: CATEGORIES } };
     const { page, source } = start();
 
-    hello(source);
-    openTab();
+    await hello(source);
+    await openTab();
     await flush();
     // The pinned state is newer than the read, so the dialog adds it as the latest.
     source.emit('state', { state: pinned({ id: 'st-9', at: T0 + 10 * MINUTE }) });
+    await rendered();
     const dialog = () => root.querySelector<HTMLElement>('.hist-state-dialog');
     const shown = () => [dialog()?.querySelector('.hist-state-headline')?.textContent, dialog()?.querySelector('.hist-state-count')?.textContent];
     const earlier = root.querySelector<HTMLElement>('.hist-now [data-action="history-state"]')!;
 
     expect(earlier.textContent).toBe('Earlier states · 3');
     earlier.click();
+    await rendered();
     expect(dialog()?.getAttribute('role')).toBe('dialog');
     expect(dialog()?.getAttribute('aria-labelledby')).toBe('hist-state-title');
     expect(shown()).toEqual(['2/5 fixing tests', '4 of 4 · latest']);
@@ -543,13 +581,15 @@ describe("the page's History tab in use", () => {
     expect(dialog()?.closest('.history-pane')).toBeNull();
     expect(root.querySelector('.history-pane')?.closest('[inert]')).not.toBeNull();
     root.querySelector<HTMLElement>('[data-action="history-state-step"][data-step="-1"]')!.click();
+    await rendered();
     expect(shown()).toEqual(['State 2', '3 of 4']);
     expect(dialog()?.querySelector('.hist-state-body')?.textContent?.trim()).toBe('Body 2');
     // Left from the dialog's buttons steps older; at the oldest it stays.
     const older1 = root.querySelector<HTMLElement>('[data-action="history-state-step"][data-step="-1"]')!;
 
     older1.focus();
-    for (let press = 0; press < 4; press++) older1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    await rendered();
+    for (let press = 0; press < 4; press++) { older1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })); await rendered(); }
     expect(shown()).toEqual(['State 0', '1 of 4']);
     expect(root.querySelector<HTMLButtonElement>('[data-action="history-state-step"][data-step="-1"]')!.disabled).toBe(true);
     // The disabled button gives the focus to the picker.
@@ -559,39 +599,52 @@ describe("the page's History tab in use", () => {
 
     pick.value = 'r1';
     pick.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
     expect(shown()).toEqual(['State 1', '2 of 4']);
     // A read keeps the dialog where it was.
     await vi.advanceTimersByTimeAsync(30_000);
+    await rendered();
     expect(shown()).toEqual(['State 1', '2 of 4']);
     root.querySelector<HTMLElement>('[data-action="history-state-latest"]')!.click();
+    await rendered();
     expect(shown()).toEqual(['2/5 fixing tests', '4 of 4 · latest']);
     expect(root.querySelector('[data-action="history-state-latest"]')).toBeNull();
     // Escape closes it and gives the focus back to Earlier states.
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await rendered();
     expect(dialog()).toBeNull();
     expect(document.activeElement?.className).toBe('hist-now-earlier');
 
     // A timeline headline opens it at that state; a press inside the dialog keeps it, one on its backdrop or X closes it.
     root.querySelector<HTMLElement>('[data-entry="r0"] [data-action="history-state"]')!.click();
+    await rendered();
     expect(shown()).toEqual(['State 0', '1 of 4']);
     dialog()!.querySelector<HTMLElement>('.hist-state-headline')!.click();
+    await rendered();
     expect(dialog()).not.toBeNull();
     root.querySelector<HTMLElement>('.dialog-backdrop')!.click();
+    await rendered();
     expect(dialog()).toBeNull();
     expect(document.activeElement?.closest('[data-entry]')?.getAttribute('data-entry')).toBe('r0');
     root.querySelector<HTMLElement>('[data-entry="r2"] [data-action="history-state"]')!.click();
+    await rendered();
     root.querySelector<HTMLElement>('.dialog-close')!.click();
+    await rendered();
     expect(dialog()).toBeNull();
     expect(root.querySelector('.history-pane')?.closest('[inert]')).toBeNull();
     // Another tab hides the dialog with History; History shown again shows it where it was.
     root.querySelector<HTMLElement>('[data-entry="r2"] [data-action="history-state"]')!.click();
+    await rendered();
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await rendered();
     expect(dialog()).toBeNull();
     root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
+    await rendered();
     expect(shown()).toEqual(['State 2', '3 of 4']);
     // A read whose answer no longer holds the dialog's group takes the dialog away, and the page under it is live again.
     answers['/page-history'] = { status: 200, body: { view: view({ sections: [] }), categories: CATEGORIES } };
     await vi.advanceTimersByTimeAsync(30_000);
+    await rendered();
     expect(dialog()).toBeNull();
     expect(root.querySelector('.history-pane')?.closest('[inert]')).toBeNull();
     page.close();
@@ -603,23 +656,25 @@ describe("the page's History tab in use", () => {
     let { page, source } = start();
     const kept = () => JSON.parse(localStorage.getItem('switchboard.tabs') ?? '{}') as Record<string, { parts: { history?: unknown }; tab?: string }>;
 
-    hello(source);
-    openTab();
+    await hello(source);
+    await openTab();
     await flush();
     expect(kept()['w1']).toMatchObject({ parts: { history: { history: true } }, tab: 'history' });
 
     // Opened for one work item only: another has none, and the first has it again, the strip on the conversation (PRD R109).
-    openItem(source, 2);
+    await openItem(source, 2);
     expect(historyTab()).toBeNull();
     expect(kept()['w2']!.parts).not.toHaveProperty('history');
-    openTab();
-    openItem(source, 1);
+    await openTab();
+    await openItem(source, 1);
     expect(historyTab()?.getAttribute('aria-selected')).toBe('false');
     expect(root.querySelector('[data-tab="conversation"]')?.getAttribute('aria-selected')).toBe('true');
 
     // Its close mark closes it for that work item alone; the tab shown closed, the strip shows its neighbour or the conversation.
     historyTab()!.click();
+    await rendered();
     root.querySelector<HTMLElement>('.history-tab [data-action="close-history"]')!.click();
+    await rendered();
     expect(historyTab()).toBeNull();
     expect(root.querySelector('[data-tab="conversation"]')?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(root.querySelector('[data-tab="conversation"]'));
@@ -629,15 +684,16 @@ describe("the page's History tab in use", () => {
     const reads = histories().length;
 
     await vi.advanceTimersByTimeAsync(60_000);
+    await rendered();
     expect(histories()).toHaveLength(reads);
     page.close();
 
     // A reload keeps each as it was left on this device.
     history.replaceState(null, '', '#w=2');
     ({ page, source } = start());
-    hello(source, 2);
+    await hello(source, 2);
     expect(historyTab()).not.toBeNull();
-    openItem(source, 1);
+    await openItem(source, 1);
     expect(historyTab()).toBeNull();
     page.close();
   });
@@ -647,11 +703,14 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     source.emit('artifact', { artifact: { path: 'chat/a.md', owner: 'chat', kind: 'note', title: 'A', ext: 'md', type: 'markdown', updatedAt: 1 } });
-    openTab();
+    await rendered();
+    await openTab();
     root.querySelector<HTMLElement>('#head .artifact-tab[data-path="chat/a.md"] .tab-open')!.click();
+    await rendered();
     root.querySelector<HTMLElement>('#head [data-action="close-artifact"][data-path="chat/a.md"]')!.click();
+    await rendered();
     // History is the closed tab's neighbour before it, so it shows, with the focus, rather than the conversation.
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(historyTab());
@@ -664,9 +723,12 @@ describe("the page's History tab in use", () => {
     const { page, source } = start();
 
     source.emit('hello', { key: 'pk', groups: [], scope: scopeOf(1), sessions: [], items: [], more: false, state: pinned(), artifacts: [] });
+    await rendered();
     act(() => root.querySelector<HTMLElement>('.header [data-action="actions"]')!.click());
+    await rendered();
     expect([...root.querySelectorAll('.actions-menu .menu-row')].map((one) => one.textContent)).toEqual(['History']);
     act(() => root.querySelector<HTMLElement>('.actions-menu [data-action="open-history"]')!.click());
+    await rendered();
     expect(root.querySelector('.actions-menu')).toBeNull();
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     expect(root.querySelector('.history-view .hist-now-headline')?.textContent).toBe('2/5 fixing tests');
@@ -677,22 +739,23 @@ describe("the page's History tab in use", () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     resizeTo(1800);
+    await rendered();
     const { page, source } = start();
     const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk').length;
 
-    hello(source);
+    await hello(source);
     await flush();
     expect(changesReads()).toBe(1);
-    openTab();
+    await openTab();
     await flush();
-    openItem(source, 2);
+    await openItem(source, 2);
     await flush();
     // Work item 2 has History closed, so its column falls back to Changes and reads it.
     expect(root.querySelector('#detail .changes-tab')?.getAttribute('aria-selected')).toBe('true');
     const reads = changesReads();
 
     expect(reads).toBeGreaterThan(1);
-    openItem(source, 1);
+    await openItem(source, 1);
     await flush();
     // Back on work item 1, History shows again, and Changes, open only as the fallback before, is neither kept open nor read.
     expect(root.querySelector('#detail [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
@@ -705,10 +768,11 @@ describe("the page's History tab in use", () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     resizeTo(1800);
+    await rendered();
     history.replaceState(null, '', '#w=1&t=history');
     let { page, source } = start();
 
-    hello(source);
+    await hello(source);
     await flush();
     expect(root.querySelector('#detail [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
     expect(histories()).toEqual([77]);
@@ -717,7 +781,7 @@ describe("the page's History tab in use", () => {
     // The route without History, as a reload of the address keeps: the tab is still open, kept for the work item.
     history.replaceState(null, '', '#w=1');
     ({ page, source } = start());
-    hello(source);
+    await hello(source);
     expect(root.querySelector('#detail [data-side="history"]')).not.toBeNull();
     page.close();
   });
@@ -726,11 +790,13 @@ describe("the page's History tab in use", () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     resizeTo(1800);
+    await rendered();
     const { page, source } = start();
     const side = () => root.querySelector('#detail [role="tab"][aria-selected="true"]');
     const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk').length;
 
     source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, state: pinned({ id: 'st-9', unread: true }), artifacts: [] });
+    await rendered();
     await flush();
     // Closed, the column shows Changes, its first tab, and reads its list; nothing anywhere marks the unread state.
     expect(root.querySelector('#detail [data-side="history"]')).toBeNull();
@@ -740,12 +806,13 @@ describe("the page's History tab in use", () => {
     expect(histories()).toEqual([]);
 
     // Opened from the menu it is selected after Changes; the close mark leaves the column on Changes again.
-    openTab();
+    await openTab();
     await flush();
     expect([...root.querySelectorAll('#detail .side-switch > [data-id]')].map((one) => one.getAttribute('data-id'))).toEqual(['changes', 'files', 'history']);
     expect(side()?.getAttribute('data-side')).toBe('history');
     expect(histories()).toEqual([77]);
     root.querySelector<HTMLElement>('#detail [data-action="close-history"]')!.click();
+    await rendered();
     expect(side()?.classList.contains('changes-tab')).toBe(true);
     expect(root.querySelector('#detail [data-side="history"]')).toBeNull();
     expect(root.querySelector('.tabs .unread-dot')).toBeNull();
@@ -755,20 +822,23 @@ describe("the page's History tab in use", () => {
   it("opens History chosen from another row's menu once that work item's hello has put its kept tabs back, kept or not", async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
-    const pick = () => {
+    const pick = async () => {
       act(() => void root.querySelector<HTMLElement>('#list .row[data-row="item:2"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+      await rendered();
       act(() => root.querySelector<HTMLElement>('.row-menu [data-action="row-history"]')!.click());
+      await rendered();
     };
     let { page, source } = start();
 
     // Work item 2 has kept tabs with History closed.
-    hello(source);
-    openItem(source, 2);
-    openItem(source, 1);
-    pick();
+    await hello(source);
+    await openItem(source, 2);
+    await openItem(source, 1);
+    await pick();
     source.emit('scope', { scope: scopeOf(2) });
+    await rendered();
     await flush();
-    hello(source, 2);
+    await hello(source, 2);
     await flush();
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(historyTab());
@@ -779,11 +849,12 @@ describe("the page's History tab in use", () => {
     localStorage.clear();
     history.replaceState(null, '', '#w=1');
     ({ page, source } = start());
-    hello(source);
-    pick();
+    await hello(source);
+    await pick();
     source.emit('scope', { scope: scopeOf(2) });
+    await rendered();
     await flush();
-    hello(source, 2);
+    await hello(source, 2);
     await flush();
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     page.close();
@@ -794,41 +865,45 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
 
-    hello(source);
-    openTab();
+    await hello(source);
+    await openTab();
     await flush();
     root.querySelector<HTMLElement>('.hist-chip[data-category="you"]')!.click();
+    await rendered();
     expect(histories()).toEqual([77]);
 
     // Another work item's conversation opens on its own tabs, History closed; History chosen there reads that work item's ticket, at Loading… first.
-    openItem(source, 2);
+    await openItem(source, 2);
     expect(historyTab()).toBeNull();
-    openTab();
+    await openTab();
     expect(root.querySelector('.history-view > .hist-empty')?.textContent).toBe('Loading…');
     await flush();
     expect(histories()).toEqual([77, 78]);
     expect(root.querySelector('.hist-chip[data-category="you"]')?.getAttribute('aria-pressed')).toBe('true');
 
     // Back on the first, the strip opens on the conversation (PRD R109). History chosen, its chips are as the operator set them.
-    openItem(source, 1);
+    await openItem(source, 1);
     expect(historyTab()?.getAttribute('aria-selected')).toBe('false');
     historyTab()!.click();
+    await rendered();
     await flush();
     expect(histories()).toEqual([77, 78, 77]);
     expect(root.querySelector('.hist-chip[data-category="you"]')?.getAttribute('aria-pressed')).toBe('false');
 
     // A work item whose row offers no ticket History has the menu item all the same, its tab showing its head, the state and why, and reads nothing.
-    openItem(source, 3);
-    openTab();
+    await openItem(source, 3);
+    await openTab();
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Item 3');
     expect(root.querySelector('.history-view .hist-empty')?.textContent).toBe('No History for this work item. It shows for a work item with a ticket.');
     expect(root.querySelector('.history-view .hist-toolbar')).toBeNull();
 
     // A pool ticket's menu has no History, since it has no work item whose tab would show it.
     act(() => root.querySelector<HTMLElement>('[data-action="pool-menu"]')!.click());
+    await rendered();
     expect(root.querySelector('.row-menu .menu-row')).not.toBeNull();
     expect(root.querySelector('.row-menu [data-action="row-history"]')).toBeNull();
     await vi.advanceTimersByTimeAsync(60_000);
+    await rendered();
     expect(histories()).toEqual([77, 78, 77]);
     page.close();
   });
@@ -847,22 +922,26 @@ describe("the page's History tab in use", () => {
     answers[`path=${encodeURIComponent('D:/w/draft.md')}`] = { status: 200, body: { path: 'D:/w/draft.md', name: 'draft.md', kind: 'markdown', contents: '# Draft', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
     const { page, source } = start();
 
-    hello(source);
-    openTab();
+    await hello(source);
+    await openTab();
     await flush();
     expect(root.querySelector('[data-entry="l"] [data-action="history-session"]')?.textContent).toBe('Show session');
     root.querySelector<HTMLElement>('[data-entry="l"] [data-action="history-file"]')!.click();
+    await rendered();
     await flush();
     expect(posts.some((one) => one.url.startsWith('/v1/conversation/local-file?') && one.url.includes(encodeURIComponent('D:/w/draft.md')))).toBe(true);
 
     historyTab()!.click();
+    await rendered();
     await flush();
     root.querySelector<HTMLElement>('[data-entry="l"] [data-action="history-session"]')!.click();
+    await rendered();
     await flush();
     expect(posts.filter((one) => one.url === '/v1/conversation/select').at(-1)?.body).toMatchObject({ workItemId: 1, sessionId: 's0' });
 
     answers['/row-command'] = { status: 200, body: { done: true } };
     root.querySelector<HTMLElement>('[data-entry="l"] [data-action="history-folder"]')!.click();
+    await rendered();
     await flush();
     expect(posts.filter((one) => one.url === '/v1/conversation/row-command').at(-1)?.body).toEqual({ pageKey: expect.any(String) as string, scopeGen: expect.any(Number) as number, opId: expect.any(String) as string, workItemId: 1 });
     expect(root.querySelector('.toast')).toBeNull();
@@ -878,8 +957,8 @@ describe("the page's History tab in use", () => {
     answers['/select'] = { status: 200, body: { scopeGen: 2 } };
     const { page, source } = start({ local: false });
 
-    hello(source);
-    openTab();
+    await hello(source);
+    await openTab();
     await flush();
     expect(root.querySelector('[data-entry="l"] .hist-link.off')?.textContent).toBe('Open');
     expect(root.querySelector('[data-action="history-folder"]')).toBeNull();
@@ -901,10 +980,12 @@ describe("the page's History tab in use", () => {
       const { page, source } = start({ extensionInstallable: () => true, toExtension: async (_id, message) => (message['type'] === 'links' ? null : { ok: true }) });
 
       source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, status: null, artifacts: [], settings: { iframeBrowser: embedded } });
+      await rendered();
       await flush();
-      openTab();
+      await openTab();
       await flush();
       root.querySelector<HTMLElement>('.hist-head-links [data-action="history-open"]')!.click();
+      await rendered();
       await flush();
       const tab = root.querySelector<HTMLElement>('[data-action="iframe-open"][aria-selected="true"]');
 
@@ -932,12 +1013,16 @@ describe("the page's History tab in use", () => {
     const { page, source } = start({ extensionInstallable: () => true, toExtension: async (_id, message) => (message['type'] === 'links' ? null : { ok: true }) });
 
     source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, status: null, artifacts: [], settings: { iframeBrowser: true } });
+    await rendered();
     await flush();
-    openTab();
+    await openTab();
     await flush();
     source.emit('state', { state: pinned({ id: 'st-9', at: T0 + 10 * MINUTE, body: `See [the thread](${url}).` }) });
+    await rendered();
     root.querySelector<HTMLElement>('.hist-now [data-action="history-state"]')!.click();
+    await rendered();
     root.querySelector<HTMLElement>(`.hist-state-dialog .hist-state-body a[href="${url}"]`)!.click();
+    await rendered();
     await flush();
 
     expect(root.querySelector<HTMLElement>('[data-action="iframe-open"][aria-selected="true"]')?.dataset['url']).toBe(url);
@@ -951,12 +1036,12 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
 
-    hello(source);
+    await hello(source);
     expect(document.documentElement.classList.contains('phone')).toBe(true);
     const tabs = () => [...root.querySelectorAll('#head .tabs > .tab')].map((one) => one.textContent);
 
     expect(tabs()).toEqual(['Chat', 'Changes', 'Files']);
-    openTab();
+    await openTab();
     expect(tabs()).toEqual(['Chat', 'Changes', 'Files', 'History']);
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     await flush();

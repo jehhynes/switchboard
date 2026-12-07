@@ -13,7 +13,7 @@ import { newChanges } from '../../changes/changes.js';
 import { html } from '../../test/html.js';
 import type { SessionView } from '@switchboard/protocol';
 import { PAGE_ASSETS } from '../../../dist/index.js';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { NOTHING, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -222,44 +222,54 @@ describe("the console's colours", () => {
     expect(css).toContain(`.console .xterm .xterm-scrollable-element > .scrollbar.vertical { width: ${XTERM_SCROLLBAR_PX}px !important;`);
   });
 
-  it("writes the program's colours as drawn in the dark scheme, and Claude Code's light theme colours in the light one", () => {
+  it("writes the program's colours as drawn in the dark scheme, and Claude Code's light theme colours in the light one", async () => {
     systemScheme(true).set(true);
 
     const { term, source } = mounted();
 
     source().emit('terminal', CLAUDE_TERMINAL);
+    await rendered();
     source().emit('data', { data: DARK_DRAWN });
+    await rendered();
     expect(term.written).toEqual([LIGHT_DRAWN]);
     expect(term.created.theme).toMatchObject({ background: '#F8F8F8', white: '#555555' });
     expect(term.created.minimumContrastRatio).toBe(4.5);
   });
 
-  it('uses an unfamiliar terminal colour map and refuses a malformed one', () => {
+  it('uses an unfamiliar terminal colour map and refuses a malformed one', async () => {
     systemScheme(true).set(true);
     const { term, source } = mounted();
     source().emit('terminal', { lightColors: { text: { '#123456': '#654321' }, background: {} } });
+    await rendered();
     source().emit('data', { data: '\u001b[38;2;18;52;86mcustom' });
+    await rendered();
     expect(term.written).toEqual(['\u001b[38;2;101;67;33mcustom']);
     source().emit('terminal', { lightColors: { text: { '#123456': 'invalid' }, background: {} } });
+    await rendered();
     expect(source().closed).toBe(true);
     source().emit('data', { data: 'after refusal' });
+    await rendered();
     expect(term.written).toEqual(['\u001b[38;2;101;67;33mcustom']);
   });
 
-  it('rewrites a colour cut between two chunks once the second completes it, and writes what is held back before an exit note', () => {
+  it('rewrites a colour cut between two chunks once the second completes it, and writes what is held back before an exit note', async () => {
     systemScheme(true).set(true);
 
     const { term, source } = mounted();
 
     source().emit('terminal', CLAUDE_TERMINAL);
+    await rendered();
     source().emit('data', { data: 'a\u001b[48;2;55;' });
+    await rendered();
     source().emit('data', { data: '55;55mb\u001b' });
+    await rendered();
     source().emit('exited', { exitCode: 0 });
+    await rendered();
     expect(term.written.slice(0, 3)).toEqual(['a', '\u001b[48;2;240;240;240mb', '\u001b']);
     expect(term.written[3]).toContain('The session exited with code 0.');
   });
 
-  it("switches live with the system's scheme, drawing a streaming session again from a new replay in the new colours", () => {
+  it("switches live with the system's scheme, drawing a streaming session again from a new replay in the new colours", async () => {
     const scheme = systemScheme(false);
 
     scheme.set(false);
@@ -268,6 +278,7 @@ describe("the console's colours", () => {
     const first = source();
 
     first.emit('data', { data: DARK_DRAWN });
+    await rendered();
     scheme.set(true);
     // The old stream closes, the screen clears after what it already wrote, and the new stream's replay is drawn in light colours.
     expect(first.closed).toBe(true);
@@ -277,13 +288,18 @@ describe("the console's colours", () => {
     // Dim text takes the light scheme's dim colours, for the default colour and the 256 numbered ones.
     expect(host.querySelector('style')!.textContent!.split('\n')).toHaveLength(257);
     first.emit('data', { data: 'late' });
+    await rendered();
     source().emit('terminal', CLAUDE_TERMINAL);
+    await rendered();
     source().emit('data', { data: DARK_DRAWN });
+    await rendered();
     expect(term.written).toEqual([DARK_DRAWN, '\u001bc', LIGHT_DRAWN]);
 
     scheme.set(false);
     source().emit('terminal', CLAUDE_TERMINAL);
+    await rendered();
     source().emit('data', { data: DARK_DRAWN });
+    await rendered();
     expect(term.written.slice(3)).toEqual(['\u001bc', DARK_DRAWN]);
     expect(term.options.theme).toMatchObject({ background: '#181818', white: '#E5E5E5' });
     expect(term.options.minimumContrastRatio).toBe(1);
@@ -294,7 +310,7 @@ describe("the console's colours", () => {
     expect(scheme.listeners).toHaveLength(0);
   });
 
-  it('keeps an ended console on screen at a scheme change, taking only the new colours, and Reconnect draws it in them', () => {
+  it('keeps an ended console on screen at a scheme change, taking only the new colours, and Reconnect draws it in them', async () => {
     const scheme = systemScheme(false);
 
     scheme.set(false);
@@ -302,12 +318,16 @@ describe("the console's colours", () => {
     const { host, term, source } = mounted();
 
     source().emit('exited', { exitCode: 1 });
+    await rendered();
     scheme.set(true);
     expect(FakeSource.all).toHaveLength(1);
     expect(term.options.theme).toMatchObject({ background: '#F8F8F8' });
     host.querySelector<HTMLButtonElement>('.console-reconnect')!.click();
+    await rendered();
     source().emit('terminal', CLAUDE_TERMINAL);
+    await rendered();
     source().emit('data', { data: DARK_DRAWN });
+    await rendered();
     expect(term.written.at(-1)).toBe(LIGHT_DRAWN);
   });
 });
@@ -319,8 +339,11 @@ describe('the console', () => {
     expect(source().url).toBe('/v1/conversation/console?pageKey=pk&sessionId=s');
     expect(term.created).toMatchObject({ fontSize: CONSOLE_FONT_PX, scrollback: 10_000 });
     source().emit('size', { cols: 120, rows: 40 });
+    await rendered();
     source().emit('data', { data: 'hello' });
+    await rendered();
     source().emit('replayed', {});
+    await rendered();
     expect(term.calls).toEqual(['reset', 'resize 120x40']);
     expect(term.written).toEqual(['hello']);
     // No bar and no instruction text: the screen names itself, and only the focus border shows that it types.
@@ -331,6 +354,7 @@ describe('the console', () => {
     expect(host.textContent).not.toMatch(/120|Click|Watching/);
     // Data that no key produced, such as the terminal's answer to a query, never reaches the session.
     term.emit('\u001b[?1;2c');
+    await rendered();
     term.press('x');
     await tick();
     expect(typed).toEqual([]);
@@ -341,6 +365,7 @@ describe('the console', () => {
     const { host, term, typed } = mounted();
 
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     await tick();
     expect(host.classList.contains('typing')).toBe(true);
     expect(typed).toEqual([{ data: '', size: expect.objectContaining({ cols: expect.any(Number), rows: expect.any(Number) }) }]);
@@ -357,18 +382,20 @@ describe('the console', () => {
     // A mouse report, even inside a key's event, and an answer to a query are dropped.
     term.press('\u001b[<0;10;5M');
     term.emit('\u001b[2;1R');
+    await rendered();
     await tick();
     const sent = typed.length;
 
     expect(typed.map((one) => one.data).join('')).not.toContain('[<0;10;5M');
     term.textarea!.dispatchEvent(new Event('blur'));
+    await rendered();
     term.press('y');
     await tick();
     expect(typed).toHaveLength(sent);
     expect(host.classList.contains('typing')).toBe(false);
   });
 
-  it("keeps the page's own shortcuts from a key the console types, and leaves them while it watches", () => {
+  it("keeps the page's own shortcuts from a key the console types, and leaves them while it watches", async () => {
     const { host, term } = mounted();
     const outside = vi.fn();
 
@@ -376,6 +403,7 @@ describe('the console', () => {
     term.press('a');
     expect(outside).toHaveBeenCalledTimes(1);
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     term.press('\u001b');
     expect(outside).toHaveBeenCalledTimes(1);
     document.body.removeEventListener('keydown', outside);
@@ -387,6 +415,7 @@ describe('the console', () => {
     const { host, term } = mounted(async () => (refuse ? 'The session has ended.' : null));
 
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     await tick();
     expect(host.querySelector('.console-note')!.textContent).toBe('Not typed: The session has ended.');
     refuse = false;
@@ -401,6 +430,7 @@ describe('the console', () => {
     const paste = 'a'.repeat(CONSOLE_INPUT_CHARS) + '\u{1F600}' + 'b'.repeat(CONSOLE_INPUT_CHARS);
 
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     term.press(paste, 'paste');
     await tick();
     await tick();
@@ -436,32 +466,40 @@ describe('the console', () => {
     expect(term.keyHandler!(new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(true);
   });
 
-  it('ends at an exit, an unavailable console, a close or a lost stream, never reconnecting by itself, and starts over on Reconnect', () => {
+  it('ends at an exit, an unavailable console, a close or a lost stream, never reconnecting by itself, and starts over on Reconnect', async () => {
     const { host, term, source } = mounted();
     const reconnect = host.querySelector<HTMLButtonElement>('.console-reconnect')!;
 
     expect(reconnect.hidden).toBe(true);
     source().emit('exited', { exitCode: 0 });
+    await rendered();
     expect(source().closed).toBe(true);
     expect(term.written.at(-1)).toContain('The session exited with code 0.');
     expect(host.querySelector('.console-note')!.textContent).toBe('The session exited.');
     expect(reconnect.hidden).toBe(false);
     reconnect.click();
+    await rendered();
     expect(FakeSource.all).toHaveLength(2);
     expect(term.calls.filter((call) => call === 'reset')).toHaveLength(2);
     source().emit('unavailable', { reason: 'The terminal holder is not running.' });
+    await rendered();
     expect(host.querySelector('.console-note')!.textContent).toBe('The terminal holder is not running.');
     // The error the closed stream raises afterwards keeps the reason.
     source().emit('error', {});
+    await rendered();
     expect(host.querySelector('.console-note')!.textContent).toBe('The terminal holder is not running.');
     reconnect.click();
+    await rendered();
     source().emit('error', {});
+    await rendered();
     expect(host.querySelector('.console-note')!.textContent).toBe('The console lost its connection to the server.');
     // Ended, its reason and Reconnect are centred over the dimmed screen (page.css).
     expect(host.classList.contains('ended')).toBe(true);
     expect(FakeSource.all).toHaveLength(3);
     reconnect.click();
+    await rendered();
     source().emit('closed', { error: 'The terminal holder closed the connection.' });
+    await rendered();
     expect(host.querySelector('.console-note')!.textContent).toBe('The terminal holder closed the connection.');
   });
 
@@ -652,19 +690,22 @@ describe("the console's keys bar", () => {
   });
 
   /** Taps a key on the bar as a finger does: the press, which must not take the focus, then the click. */
-  const tap = (host: HTMLElement, id: string): { pointer: boolean; mouse: boolean } => {
+  const tap = async (host: HTMLElement, id: string): Promise<{ pointer: boolean; mouse: boolean }> => {
     const button = host.querySelector<HTMLButtonElement>(`.console-keys [data-key="${id}"]`)!;
     const pointer = new Event('pointerdown', { bubbles: true, cancelable: true });
     const mouse = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
 
     button.dispatchEvent(pointer);
+    await rendered();
     button.dispatchEvent(mouse);
+    await rendered();
     button.click();
+    await rendered();
     return { pointer: pointer.defaultPrevented, mouse: mouse.defaultPrevented };
   };
   const sent = (typed: Array<{ data: string }>): string[] => typed.map((one) => one.data).filter((data) => data !== '');
 
-  it('offers Esc, Tab, Shift+Tab, Ctrl and the arrows as buttons that never take the focus, arrows drawn as codicons', () => {
+  it('offers Esc, Tab, Shift+Tab, Ctrl and the arrows as buttons that never take the focus, arrows drawn as codicons', async () => {
     const { host } = mounted();
     const buttons = [...host.querySelectorAll<HTMLButtonElement>('.console-keys > button')];
 
@@ -674,23 +715,24 @@ describe("the console's keys bar", () => {
     expect(buttons.slice(4).map((button) => button.querySelector('.codicon')!.className)).toEqual(['codicon codicon-arrow-left', 'codicon codicon-arrow-up', 'codicon codicon-arrow-down', 'codicon codicon-arrow-right']);
     expect(buttons.every((button) => button.type === 'button' && button.tabIndex === -1)).toBe(true);
     expect(buttons.filter((button) => button.hasAttribute('aria-pressed')).map((button) => button.dataset['key'])).toEqual(['ctrl']);
-    expect(tap(host, 'esc')).toEqual({ pointer: true, mouse: true });
+    expect((await tap(host, 'esc'))).toEqual({ pointer: true, mouse: true });
   });
 
   it('types each key as its escape sequence while the console types, and nothing while it watches', async () => {
     const { host, term, typed } = mounted();
 
     for (const key of CONSOLE_KEYS) {
-      tap(host, key.id);
+      await tap(host, key.id);
     }
 
     await tick();
     expect(typed).toEqual([]);
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     await tick();
 
     for (const id of ['esc', 'tab', 'shift-tab', 'left', 'up', 'down', 'right']) {
-      tap(host, id);
+      await tap(host, id);
       await tick();
     }
 
@@ -702,10 +744,11 @@ describe("the console's keys bar", () => {
 
     term.modes.applicationCursorKeysMode = true;
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     await tick();
 
     for (const id of ['left', 'up', 'down', 'right', 'shift-tab']) {
-      tap(host, id);
+      await tap(host, id);
       await tick();
     }
 
@@ -717,25 +760,28 @@ describe("the console's keys bar", () => {
     const ctrl = host.querySelector<HTMLButtonElement>('[data-key="ctrl"]')!;
 
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     await tick();
-    tap(host, 'ctrl');
+    await tap(host, 'ctrl');
     expect(ctrl.getAttribute('aria-pressed')).toBe('true');
     term.press('c');
     await tick();
     expect(ctrl.getAttribute('aria-pressed')).toBe('false');
     term.press('c');
     await tick();
-    tap(host, 'ctrl');
-    tap(host, 'left');
+    await tap(host, 'ctrl');
+    await tap(host, 'left');
     await tick();
-    tap(host, 'ctrl');
-    tap(host, 'ctrl');
+    await tap(host, 'ctrl');
+    await tap(host, 'ctrl');
     term.press('d');
     await tick();
-    tap(host, 'ctrl');
+    await tap(host, 'ctrl');
     term.textarea!.dispatchEvent(new Event('blur'));
+    await rendered();
     expect(ctrl.getAttribute('aria-pressed')).toBe('false');
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     term.press('e');
     await tick();
     expect(sent(typed)).toEqual(['\u0003', 'c', '\u001b[1;5D', 'd', 'e']);
@@ -764,41 +810,51 @@ describe("the console's keys bar", () => {
     Object.defineProperty(bar, 'offsetHeight', { value: 53 });
     viewport.height = 450;
     viewport.dispatchEvent(new Event('resize'));
+    await rendered();
     // It watches: the bar is not shown, so nothing moves.
     expect(padded()).toBe('');
     term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     await tick();
     expect(padded()).toBe('350px');
     // The page panned up 300 px under the keyboard: the bar's own bottom is 50 px below the visible area.
     viewport.offsetTop = 300;
     viewport.dispatchEvent(new Event('scroll'));
+    await rendered();
     expect(padded()).toBe('50px');
     viewport.offsetTop = 0;
     viewport.height = 800;
     viewport.dispatchEvent(new Event('resize'));
+    await rendered();
     expect(padded()).toBe('0px');
     viewport.height = 450;
     viewport.dispatchEvent(new Event('resize'));
+    await rendered();
     expect(padded()).toBe('350px');
     // A keyboard taller than the console leaves room for the bar, however often the viewport reports it, and closing it drops the padding.
     viewport.height = 140;
 
     for (let report = 0; report < 6; report++) {
       viewport.dispatchEvent(new Event('resize'));
+      await rendered();
     }
 
     expect(padded()).toBe('647px');
     viewport.height = 800;
     viewport.dispatchEvent(new Event('resize'));
+    await rendered();
     expect(padded()).toBe('0px');
     viewport.height = 450;
     viewport.dispatchEvent(new Event('resize'));
+    await rendered();
     term.textarea!.dispatchEvent(new Event('blur'));
+    await rendered();
     expect(padded()).toBe('');
     console.dispose();
     bottom = 0;
     viewport.height = 100;
     viewport.dispatchEvent(new Event('resize'));
+    await rendered();
     expect(padded()).toBe('');
   });
 
@@ -900,6 +956,7 @@ it('scales a screen taller than the pane down until its rows fit, so only xterm.
 
     // 80 columns fit at 13 px; 30 rows of 16 px do not.
     pane.source().emit('size', { cols: 80, rows: 30 });
+    await rendered();
     await run(pane.settle, 500);
     expect(pane.term.options.fontSize).toBeLessThan(CONSOLE_FONT_PX);
     expect(pane.term.options.fontSize).toBeGreaterThan(CONSOLE_MIN_FONT_PX);
@@ -907,6 +964,7 @@ it('scales a screen taller than the pane down until its rows fit, so only xterm.
     expect(pane.fits()).toBe(true);
     // A screen that fits again at 13 px goes back to it.
     pane.source().emit('size', { cols: 80, rows: 20 });
+    await rendered();
     await run(pane.settle, 500);
     expect(pane.term.options.fontSize).toBe(CONSOLE_FONT_PX);
     expect(pane.typed).toEqual([]);
@@ -926,10 +984,12 @@ it('scales a screen taller than the pane down until its rows fit, so only xterm.
       });
 
     pane.source().emit('size', { cols: 120, rows: 40 });
+    await rendered();
     await run(pane.settle, 500);
     const watching = boxes();
 
     pane.term.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     await run(pane.settle, 2000);
     expect(pane.host.classList.contains('typing')).toBe(true);
     expect(boxes()).toEqual(watching);
@@ -942,6 +1002,7 @@ it('scales a screen taller than the pane down until its rows fit, so only xterm.
     const pane = laidOut({ width: 640, height: 500 });
 
     pane.source().emit('size', { cols: 120, rows: 24 });
+    await rendered();
     await run(pane.settle, 500);
     expect(pane.term.options.fontSize).toBe(9);
     pane.rescale(0.8);
@@ -1007,13 +1068,15 @@ describe('the Console tab', () => {
 
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadConsole });
     const source = FakeSource.all[0]!;
 
     source.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, status: null, artifacts: [] });
+    await rendered();
     await tick();
     expect(loadConsole).not.toHaveBeenCalled();
     root.querySelector<HTMLElement>('[data-tab="console"]')!.click();
+    await rendered();
     await tick();
     expect(loadConsole).toHaveBeenCalledTimes(1);
     expect(mounts).toHaveLength(1);
@@ -1025,11 +1088,14 @@ describe('the Console tab', () => {
 
     // A redraw keeps the mounted console; another tab ends it.
     source.emit('session', { type: 'session', session: session({ state: 'running' }) });
+    await rendered();
     expect(mounts).toHaveLength(1);
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await rendered();
     expect(mounts[0]!.disposed).toBe(true);
     expect(root.querySelector('.console')).toBeNull();
     root.querySelector<HTMLElement>('[data-tab="console"]')!.click();
+    await rendered();
     await tick();
     expect(mounts).toHaveLength(2);
     expect(loadConsole).toHaveBeenCalledTimes(1);
@@ -1050,16 +1116,19 @@ describe('the Console tab', () => {
 
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadConsole });
     const earlier = { ...scope, scopeGen: 4, sessionId: 's0', earlier: true };
 
     // The earlier session still waits at a permission prompt; the server shows its conversation read-only.
     FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope: earlier, sessions: [session({ id: 's0', launch: 'L0', state: 'waiting', waitingFor: 'permission', conversation: 'read-only', reason: 'This is an earlier session of the work item, shown read-only.' })], items: [], more: false, status: null, artifacts: [] });
+    await rendered();
     root.querySelector<HTMLElement>('[data-tab="console"]')!.click();
+    await rendered();
     await tick();
     expect(FakeSource.all.map((one) => one.url)).toContain('/v1/conversation/console?pageKey=pk&sessionId=s0');
     // A click into it types: it takes the session's size, then the key that answers the prompt.
     terms[0]!.textarea!.dispatchEvent(new Event('focus'));
+    await rendered();
     await tick();
     terms[0]!.press('1');
     await tick();
@@ -1087,11 +1156,13 @@ describe('the Console tab', () => {
     window.innerWidth = 900;
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadConsole });
 
     try {
       FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, status: null, artifacts: [] });
+      await rendered();
       root.querySelector<HTMLElement>('[data-tab="console"]')!.click();
+      await rendered();
       await tick();
       expect(mounts).toHaveLength(1);
 
@@ -1101,6 +1172,7 @@ describe('the Console tab', () => {
       // The wide page shows the Console in its column: the same console, moved, not mounted again.
       window.innerWidth = 1920;
       window.dispatchEvent(new Event('resize'));
+      await rendered();
       await tick();
       expect(root.classList.contains('wide')).toBe(true);
       expect(root.querySelector('#detail .console')).toBe(host);
@@ -1110,6 +1182,7 @@ describe('the Console tab', () => {
       // And back in the conversation's tabs on a narrower page.
       window.innerWidth = 900;
       window.dispatchEvent(new Event('resize'));
+      await rendered();
       await tick();
       expect(root.classList.contains('wide')).toBe(false);
       expect(root.querySelector('#panel .console')).toBe(host);
@@ -1129,10 +1202,12 @@ describe('the Console tab', () => {
 
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: vi.fn() as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: vi.fn() as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadConsole });
 
     FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session({ provider: 'codex' })], items: [], more: false, status: null, artifacts: [] });
+    await rendered();
     root.querySelector<HTMLElement>('[data-tab="console"]')!.click();
+    await rendered();
     await tick();
     expect(root.querySelector('#panel')!.textContent).not.toContain("Codex's app-server");
     expect(loadConsole).toHaveBeenCalledTimes(1);
@@ -1176,7 +1251,7 @@ describe('loading the console', () => {
   });
 
   /** Starts a load and settles its stylesheet and script with these events, in this order. */
-  const load = (styles: 'load' | 'error', script: 'load' | 'error', scriptFirst: boolean) => {
+  const load = async (styles: 'load' | 'error', script: 'load' | 'error', scriptFirst: boolean) => {
     const loading = loadConsole();
     const link = document.head.querySelector('link[rel="stylesheet"]')!;
     const tag = document.head.querySelector('script')!;
@@ -1184,7 +1259,7 @@ describe('loading the console', () => {
     expect(link.getAttribute('href')).toBe('/page/xterm-fedcba0987654321.css');
     expect(tag.getAttribute('src')).toBe('/page/console-1234567890abcdef.js');
 
-    for (const [node, type] of scriptFirst ? [[tag, script], [link, styles]] as const : [[link, styles], [tag, script]] as const) node.dispatchEvent(new Event(type));
+    for (const [node, type] of scriptFirst ? [[tag, script], [link, styles]] as const : [[link, styles], [tag, script]] as const) { node.dispatchEvent(new Event(type)); await rendered(); }
     return loading;
   };
 

@@ -10,7 +10,7 @@ import { fileNote } from '../../files/repositoryModel.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import type { PageRow } from '@switchboard/protocol';
-import { drawAtOnce } from '../../test/drawAtOnce.js';
+import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -92,7 +92,10 @@ describe('the Changes list', () => {
     vi.restoreAllMocks();
   });
 
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const flush = async (): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    await rendered();
+  };
   const mounts: Array<{ path: string; layout: string; wrap: boolean; sets: string[]; disposed: boolean; onLine?: (side: 'old' | 'new', line: number) => void }> = [];
   const files: Array<{ path: string; side: string; line: number | null }> = [];
   const fileSets: string[] = [];
@@ -190,7 +193,7 @@ describe('the Changes list', () => {
   let treeGets: string[] = [];
   let lastUrl = '';
 
-  const start = () => {
+  const start = async () => {
     treeGets = [];
     const fetch = vi.fn(async (url: string, init?: unknown) => {
       // The tree reads its uncommitted list right after the worktree's files, in one go; it answers with no rows here.
@@ -259,12 +262,13 @@ describe('the Changes list', () => {
 
       return { status: answer.status, ok: answer.status === 200, headers: new Headers(etag === undefined ? {} : { ETag: etag }), json: async () => answer.body } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => (await moduleGate, module) });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadDiff: async () => (await moduleGate, module) });
     const source = FakeSource.last!;
 
     pages.push(page);
 
     source.emit('hello', { key: 'pk', groups: [], scope: scope(), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     return { page, source };
   };
   const button = () => root.querySelector<HTMLElement>('.changes-tab')!;
@@ -273,20 +277,28 @@ describe('the Changes list', () => {
   /** Opens the Changes tab and its Go to menu. */
   const openList = async () => {
     button().click();
+    await rendered();
     await flush();
     act(() => goToButton().click());
+    await rendered();
     await flush();
   };
 
   it('reads the chosen Changes tab\'s list and draws each Go to row with its name, folder, counts and status', async () => {
-    start();
+    await start();
     expect(root.querySelectorAll('.changes-tab')).toHaveLength(1);
     expect(button().querySelector('.unread-dot')).toBeNull();
     expect(gets).toEqual([]);
 
+    let answer!: () => void;
+
+    answers.push({ status: 200, body: structuredClone(LIST), wait: new Promise<void>((resolve) => (answer = resolve)) });
     button().click();
+    await rendered();
     act(() => goToButton().click());
+    await rendered();
     expect(root.querySelector('.changes-menu')!.textContent).toContain('Reading the changes');
+    answer();
     await flush();
 
     expect(listGets()).toEqual(['/v1/conversation/changes?pageKey=pk']);
@@ -312,23 +324,29 @@ describe('the Changes list', () => {
   });
 
   it('reads it again on Refresh, and its Go to menu closes on Escape or a press outside it', async () => {
-    start();
+    await start();
     await openList();
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    await rendered();
     await flush();
     expect(listGets()).toHaveLength(2);
 
     goToButton().focus();
+    await rendered();
     act(() => void goToButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await rendered();
     expect(root.querySelector('.changes-menu')).toBeNull();
     expect(document.activeElement).toBe(goToButton());
 
     act(() => goToButton().click());
+    await rendered();
     await flush();
     expect(root.querySelector('.changes-menu')).not.toBeNull();
     act(() => void root.querySelector<HTMLElement>('.change-row')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    await rendered();
     expect(root.querySelector('.changes-menu')).not.toBeNull();
     act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    await rendered();
     expect(root.querySelector('.changes-menu')).toBeNull();
   });
 
@@ -348,13 +366,14 @@ describe('the Changes list', () => {
       target.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       target.click();
     });
+    await rendered();
 
     await flush();
   };
 
   it('names the range the diffs compare in the bar, with a way back to every change since the base', async () => {
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: structuredClone({ ...LIST, from: FIRST, to: HEAD }) }, { status: 200, body: structuredClone(LIST) });
-    start();
+    await start();
     await openList();
     expect(rangeButton().textContent).toBe('All changes');
     expect(rangeButton().title).toBe('Comparing: All changes since the base, 0123456');
@@ -373,7 +392,7 @@ describe('the Changes list', () => {
 
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: only }, { status: 200, body: { ...only, rows: [], shown: 0, total: 0 } });
 
-    const { source } = start();
+    const { source } = await start();
 
     await openList();
     expect(button().title).toBe("Every changed file's diff since the base\n1 of 3 files viewed");
@@ -383,6 +402,7 @@ describe('the Changes list', () => {
     expect(rangeButton().textContent).toBe('Uncommitted');
     expect(rangeButton().querySelector('.codicon-diff-modified')).not.toBeNull();
     act(() => goToButton().click());
+    await rendered();
     expect(root.querySelectorAll('.change-row')).toHaveLength(2);
     expect(root.querySelector<HTMLElement>('.changes-note')!.title).toBe('Uncommitted changes, against the last commit');
     expect(button().getAttribute('aria-label')).toBe('Changes, 1 of 2 uncommitted files viewed');
@@ -390,10 +410,12 @@ describe('the Changes list', () => {
 
     // A tick names the range it was shown in.
     root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
     await flush();
     expect(ticks.at(-1)).toMatchObject({ path: 'src/new.ts', from: 'HEAD', to: 'worktree' });
 
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    await rendered();
     await flush();
     expect(root.querySelector('.changes-empty')!.textContent).toBe('No uncommitted changes.');
     // Nothing of the range is kept on the device.
@@ -401,8 +423,11 @@ describe('the Changes list', () => {
 
     // Another conversation starts on every change since the base again.
     source.emit('scope', { scope: scope(4, 2) });
+    await rendered();
     source.emit('hello', { key: 'pk', groups: [], scope: scope(4, 2), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     button().click();
+    await rendered();
     await flush();
     expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk');
     expect(rangeButton().textContent).toBe('All changes');
@@ -412,7 +437,7 @@ describe('the Changes list', () => {
     const commit = structuredClone({ ...LIST, from: FIRST, to: HEAD, rows: LIST.rows.slice(0, 1), shown: 1, total: 1 });
 
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: commit }, { status: 200, body: { ...commit, rows: [], shown: 0, total: 0 } });
-    start();
+    await start();
     await openList();
     await pick('Second change');
 
@@ -424,14 +449,16 @@ describe('the Changes list', () => {
     expect(button().title).toBe("Every changed file's diff: Commit fedcba9: Second change\n0 of 1 file viewed");
 
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    await rendered();
     await flush();
     act(() => goToButton().click());
+    await rendered();
     expect(root.querySelector('.changes-empty')!.textContent).toBe('This commit changes no files. Choose another range in the tree.');
   });
 
   it('falls back to every change since the base when a picked commit is gone after a rebase', async () => {
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 409, body: { error: 'The chosen commit is no longer on this branch.', stale: true } });
-    start();
+    await start();
     await openList();
     await pick('First change');
     await flush();
@@ -439,12 +466,13 @@ describe('the Changes list', () => {
     expect(listGets().slice(-2)).toEqual([`/v1/conversation/changes?pageKey=pk&from=${BASE}&to=${FIRST}`, '/v1/conversation/changes?pageKey=pk']);
     expect(rangeButton().textContent).toBe('All changes');
     act(() => goToButton().click());
+    await rendered();
     expect(root.querySelectorAll('.change-row')).toHaveLength(3);
   });
 
   it('falls back to every change since the base when a diff read finds its commit gone', async () => {
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: structuredClone({ ...LIST, from: FIRST, to: HEAD }) });
-    start();
+    await start();
     await openRow(0);
     diffAnswers['docs/a.md'] = { status: 409, body: { error: 'The chosen commit is no longer on this branch.', stale: true } };
     await pick('Second change');
@@ -457,12 +485,13 @@ describe('the Changes list', () => {
 
   it("says why when the server refuses, and says when the worktree matches its base", async () => {
     answers.push({ status: 409, body: { error: 'D:/w is not in a git repository.' } }, { status: 200, body: { ...LIST, rows: [], shown: 0, total: 0 } });
-    start();
+    await start();
     await openList();
     expect(root.querySelector('.changes-empty.error')!.textContent).toBe('D:/w is not in a git repository.');
     expect(root.querySelector('.diff-host')!.textContent).toBe('D:/w is not in a git repository.');
 
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    await rendered();
     await flush();
     expect(root.querySelector('.changes-empty')!.textContent).toBe('No changes since the merge base. They appear here when the session edits a file.');
   });
@@ -470,20 +499,24 @@ describe('the Changes list', () => {
   it("drops the list when the page moves to another conversation, and an answer read for the one it left", async () => {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    const { source } = start();
+    const { source } = await start();
 
     await openList();
     expect(root.querySelectorAll('.change-row')).toHaveLength(3);
 
     source.emit('scope', { scope: scope(4, 2) });
+    await rendered();
     source.emit('hello', { key: 'pk', groups: [], scope: scope(4, 2), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     expect(root.querySelector('.changes-menu')).toBeNull();
     expect(button().querySelector('.unread-dot')).toBeNull();
 
     // A read that answers after the page left its conversation is dropped.
     answers.push({ status: 200, body: LIST, wait: held });
     button().click();
+    await rendered();
     source.emit('hello', { key: 'pk', groups: [], scope: scope(5, 3), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     release();
     await flush();
     await flush();
@@ -492,14 +525,17 @@ describe('the Changes list', () => {
   });
 
   it("reads an opened Changes tab's list again when the session's turn ends", async () => {
-    const { source } = start();
+    const { source } = await start();
 
     button().click();
+    await rendered();
     await flush();
     source.emit('session', { session: { ...session, state: 'running' } });
+    await rendered();
     await flush();
     expect(listGets()).toHaveLength(1);
     source.emit('session', { session: { ...session, state: 'idle' } });
+    await rendered();
     await flush();
     expect(listGets()).toHaveLength(2);
   });
@@ -507,6 +543,7 @@ describe('the Changes list', () => {
   const openRow = async (index: number) => {
     await openList();
     root.querySelectorAll<HTMLElement>('.change-row')[index]!.click();
+    await rendered();
     await flush();
     await flush();
     await flush();
@@ -514,25 +551,30 @@ describe('the Changes list', () => {
   const diffGets = () => gets.filter((one) => one.startsWith('/v1/conversation/diff'));
 
   it('ticks a file viewed at the hash it was shown with, follows another device, and takes back a refused tick', async () => {
-    const { source } = start();
+    const { source } = await start();
 
     await openList();
     root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
     await flush();
     expect(gets.at(-1)).toBe('VIEWED docs/a.md h-a true 3');
     expect(root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!.checked).toBe(true);
 
     // Another device clears it at that hash; one at another hash, or for another work item, changes nothing.
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'other', viewed: false });
+    await rendered();
     source.emit('viewed', { workItemId: 2, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    await rendered();
     expect(root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!.checked).toBe(true);
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    await rendered();
     expect(root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!.checked).toBe(false);
 
     // A file that changed since is not ticked: the list says so and reads again.
     const before = gets.length;
 
     root.querySelectorAll<HTMLElement>('.change-viewed input')[2]!.click();
+    await rendered();
     await flush();
     await flush();
     // logo.png is among the files read ahead, so its diff may be read too.
@@ -540,7 +582,7 @@ describe('the Changes list', () => {
   });
 
   it('sends a file\'s ticks one at a time, ending on the last click', async () => {
-    start();
+    await start();
     await openList();
 
     const box = () => root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!;
@@ -548,6 +590,7 @@ describe('the Changes list', () => {
     // Ticked and unticked before the first answer: the untick follows the tick, never beside it.
     box().click();
     box().click();
+    await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
     }
@@ -559,6 +602,7 @@ describe('the Changes list', () => {
     box().click();
     box().click();
     box().click();
+    await rendered();
     for (let index = 0; index < 6; index++) {
       await flush();
     }
@@ -569,18 +613,22 @@ describe('the Changes list', () => {
 
   it("keeps another work item's ticks apart from those still on their way, and leaves its list alone when one of them is refused", async () => {
     let release = () => {};
-    const { source } = start();
+    const { source } = await start();
 
     await openList();
     ticksGate = new Promise<void>((done) => (release = done));
     root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
     root.querySelectorAll<HTMLElement>('.change-viewed input')[2]!.click();
+    await rendered();
     await flush();
 
     // Another work item, whose list has the same files at the same content, while both ticks are on their way.
     source.emit('hello', { key: 'pk', groups: [], scope: scope(4, 2), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     await openList();
     root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
 
     const reads = listGets().length;
 
@@ -596,7 +644,7 @@ describe('the Changes list', () => {
   });
 
   it("ends the Changes tab's view and its diff viewer when the page closes", async () => {
-    const { page } = start();
+    const { page } = await start();
 
     await openRow(0);
     expect(changesMounts[0]!.disposed).toBe(false);
@@ -606,10 +654,11 @@ describe('the Changes list', () => {
   });
 
   it('drops the Changes tab when the page moves to another conversation', async () => {
-    const { source } = start();
+    const { source } = await start();
 
     await openRow(0);
     source.emit('hello', { key: 'pk', groups: [], scope: scope(4, 2), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
     expect(root.querySelector('.changes-tab.selected')).toBeNull();
     expect(root.querySelector('.changes-tab .unread-dot')).toBeNull();
     expect(root.querySelector('.diff-view')).toBeNull();

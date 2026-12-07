@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePageEvent, PAGE_EVENTS } from '@switchboard/protocol/events';
 import type { NativeRequest, TerminalPrompt } from '@switchboard/protocol';
 import { startPage } from '../main.js';
-import { drawAtOnce } from './drawAtOnce.js';
+import { rendered } from './rendered.js';
 import { artifact, FakeSource, listGroup, listRow, message, scope, session, serverAnswer } from './pageFixtures.js';
 import { UNDECLARED } from '../../scripts/browser-process.mjs';
 import { LINK_KINDS } from './linkKinds.js';
@@ -70,21 +70,24 @@ describe('the page stream events', () => {
 
     const start = () => {
       const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-      const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+      const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
 
       return { page, source: FakeSource.last! };
     };
     const shown = (): string[] => [...root.querySelectorAll<HTMLElement>('#panel li[data-id]')].map((one) => one.dataset['id']!);
 
-    it('drops a malformed known event with a protocol warning, keeping what it shows, and goes on with the next event', () => {
+    it('drops a malformed known event with a protocol warning, keeping what it shows, and goes on with the next event', async () => {
       const { page, source } = start();
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
       source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [message('m1', 1)], more: false, state: null, artifacts: [] });
+      await rendered();
       expect(shown()).toEqual(['m1']);
 
       source.emit('message', { message: { ...message('m2', 2), ord: 'second' } });
+      await rendered();
       source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 7 as unknown as string })])] });
+      await rendered();
       expect(warn.mock.calls).toEqual([['Switchboard: the server sent an event in another form: message: message: ord: Expected a number.'], ['Switchboard: the server sent an event in another form: list: groups: [0] rows: [0] title: Expected text.']]);
       // The form the web tests' setup and the browser checks watch for.
       expect(warn.mock.calls.filter(([text]) => UNDECLARED.test(String(text)))).toHaveLength(2);
@@ -92,17 +95,20 @@ describe('the page stream events', () => {
       expect(root.querySelector('#list')!.textContent).toContain('Fix it');
 
       source.emit('message', { message: message('m3', 3) });
+      await rendered();
       expect(shown()).toEqual(['m1', 'm3']);
       page.close();
     });
 
-    it('listens only to the declared events, so an event it does not know is ignored', () => {
+    it('listens only to the declared events, so an event it does not know is ignored', async () => {
       const { page, source } = start();
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
       expect([...source.listeners.keys()].sort()).toEqual([...PAGE_EVENTS.map((event) => event.name), 'error'].sort());
       source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [message('m1', 1)], more: false, state: null, artifacts: [] });
+      await rendered();
       source.emit('later', { message: message('m2', 2) });
+      await rendered();
       expect(shown()).toEqual(['m1']);
       expect(warn).not.toHaveBeenCalled();
       page.close();
