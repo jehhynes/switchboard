@@ -4,7 +4,7 @@ import type { ConversationAdapter, ConversationSink, DeliveryOutcome, NativeRequ
 import { SUPERSEDED } from '@switchboard/conversation';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
-import { items, notMaterialized } from '../app-server/appServerRunner.js';
+import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
 import type { AppServerRunner } from '../app-server/appServerRunner.js';
 import { settingsDifferences, threadSettings } from '../app-server/threadSettings.js';
 import type { ThreadSettings } from '../app-server/threadSettings.js';
@@ -37,6 +37,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #skillPaths = new Map<string, Map<string, string>>();
   #retryAt = new Map<string, number>();
   #errors = new Map<string, string>();
+  /** When a read of each session's thread was first refused because Codex had not written its rollout yet. */
+  #rolloutWait = new Map<string, number>();
   #buffered = new Map<string, Json[]>();
   #uncertainChecks = new Map<string, number>();
   #toolItems = new Map<string, Json>();
@@ -132,7 +134,18 @@ export class CodexConversationAdapter implements ConversationAdapter {
         this.#buffered.delete(session.id);
         await this.#skills(session).catch(error => this.deps.log(`Codex skill list unavailable: ${String(error)}`, 'warn'));
         this.#errors.delete(session.id);
+        this.#rolloutWait.delete(session.id);
       } catch (error) {
+        // A thread whose first turn has just started cannot be read until Codex writes its rollout, within a second: the next poll reads it
+        // again, and only a rollout still empty `ROLLOUT_WAIT_MS` after the first refusal says the conversation is unavailable.
+        if (rolloutEmpty(error)) {
+          const since = this.#rolloutWait.get(session.id) ?? this.deps.now();
+          this.#rolloutWait.set(session.id, since);
+          if (this.deps.now() - since < ROLLOUT_WAIT_MS) {
+            this.#errors.delete(session.id);
+            continue;
+          }
+        }
         // A thread with no turn yet, as one started elsewhere before its first message, cannot be joined or read: its conversation is empty, not
         // broken, and the next poll tries again until Codex has materialized it (mechanics M108).
         if (notMaterialized(error)) {

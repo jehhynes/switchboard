@@ -38,14 +38,14 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   let turns:Json[]=[];
   let start:Json|null={model:null,approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'};
   let windows:Json[]=[];
-  const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async()=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
+  const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
   const service=declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
   service.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   service.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{service.stop();store.close();});
   const body={pageKey:key,scopeGen:scopes.scope(key)!.scopeGen,sessionId:'s1',launch:'launch-1',opId:'op-1',text:'hello'};
-  return {store,service,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:()=>{now+=6_000;},start:(value:Json|null)=>{start=value;}};
+  return {store,service,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:(ms=6_000)=>{now+=ms;},start:(value:Json|null)=>{start=value;}};
 }
 
 describe('Codex conversation adapter and shared service',()=>{
@@ -111,6 +111,32 @@ describe('Codex conversation adapter and shared service',()=>{
     p.runner.follow.mockRejectedValueOnce(new AppServerError('Codex refused the request.',true));
     ++p.appServer.generation;p.advance();await p.service.poll();
     expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toContain('Codex conversation unavailable');
+  });
+  it("reads a new thread whose rollout Codex has not written yet as not read yet, never as unavailable, and reads it again at the next poll",async()=>{
+    const p=setup();
+    const rollout='/home/ada/.codex/sessions/2026/12/07/rollout-2026-12-07T10-00-00-thread-1.jsonl';
+    // Codex's refusal of a read a few milliseconds after the thread's first turn started (live check, 2026-12-07).
+    const refusal=new AppServerError(`failed to read thread: thread-store internal error: failed to read session metadata ${rollout}: rollout at ${rollout} is empty`,true);
+    let refusals=1;
+    p.runner.follow.mockImplementation(async(session)=>{if(session.id==='s1'&&refusals>0){refusals--;throw refusal;}return {status:{type:'idle'}};});
+    const reads=()=>p.runner.follow.mock.calls.filter(([one])=>one.id==='s1').length;
+    p.turns([{items:[(recorded.user['params'] as Json)['item'],(recorded.reply['params'] as Json)['item']]}]);
+    await p.service.poll();
+    expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toBeNull();
+    expect(JSON.stringify(p.frames)).not.toContain('Codex conversation unavailable');
+    // The next poll, with no time passed, reads the thread once Codex has written its rollout.
+    await p.service.poll();
+    expect(reads()).toBe(2);
+    expect(p.store.conversations.conversation('s1',null,10).items.map(i=>i.type)).toEqual(['message','reply']);
+    // A rollout still empty 3 seconds (architecture.md, Codex lifetime) after the first refusal says the conversation is unavailable.
+    refusals=3;
+    ++p.appServer.generation;p.advance();await p.service.poll();
+    expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toBeNull();
+    p.advance(2_999);await p.service.poll();
+    expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toBeNull();
+    p.advance(1);await p.service.poll();
+    expect(reads()).toBe(5);
+    expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toContain('Codex conversation unavailable: Error: failed to read thread');
   });
   it('refuses a message to an ended thread when the server cannot resume it',async()=>{
     const p=setup();await p.service.poll();

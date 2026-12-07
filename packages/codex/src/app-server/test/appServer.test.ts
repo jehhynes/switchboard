@@ -317,6 +317,20 @@ describe('Codex app-server runner', () => {
     expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-2')).toBe(false);
   });
 
+  it("names a new thread whose rollout Codex has not written yet unobserved, so the roster read does not fail its turn", async () => {
+    const rollout = '/home/ada/.codex/sessions/2026/12/07/rollout-2026-12-07T10-00-00-thread-1.jsonl';
+    // Codex's refusal of a read a few milliseconds after the thread's first turn started (live check, 2026-12-07).
+    const p = setup((method) => {
+      if (method === 'thread/read') throw new Error(`failed to read thread: thread-store internal error: failed to read session metadata ${rollout}: rollout at ${rollout} is empty`);
+      return method === 'thread/start' ? { thread: { id: 'thread-1' } } : {};
+    });
+
+    await p.runner.start(p.action);
+    p.session.state = 'running';
+    expect(await p.runner.observe([p.session])).toEqual({ sessions: [], unobserved: ['s1'] });
+    expect(p.sent.filter((m) => m['method'] === 'thread/read')).toHaveLength(1);
+  });
+
   it('names a session with a release pending unobserved without reading its thread, so the roster read leaves it to the release', async () => {
     const p = setup(() => ({ thread: { status: { type: 'idle' } } }));
     const releasing = { ...p.session, nativeSessionId: 'thread-1', state: 'idle' as const, releasing: true };

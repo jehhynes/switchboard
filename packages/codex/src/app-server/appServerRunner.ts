@@ -56,12 +56,12 @@ export function notMaterialized(error: unknown): boolean {
  * Whether Codex refused to read a thread whose rollout file it has not written yet: "failed to read thread: … rollout at … is empty", as for a
  * read a few milliseconds after the thread's first turn started (live check, 2026-12-07; a read 500 ms after worked).
  */
-function rolloutEmpty(error: unknown): boolean {
+export function rolloutEmpty(error: unknown): boolean {
   return error instanceof AppServerError && error.refused && /rollout at .* is empty/i.test(error.message);
 }
 
-/** How long a stop waits for a new thread's rollout, and how often it reads the thread again meanwhile. */
-const ROLLOUT_WAIT_MS = 3_000;
+/** How long a stop or the conversation waits for a new thread's rollout, and how often a stop reads the thread again meanwhile. */
+export const ROLLOUT_WAIT_MS = 3_000;
 const ROLLOUT_RETRY_MS = 100;
 
 export class AppServerRunner implements SessionRunner {
@@ -432,6 +432,8 @@ export class AppServerRunner implements SessionRunner {
         // An ended thread that runs again, as after a client outside Switchboard resumed it, is held again under a new launch (PRD R107).
         observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }), ...(session.state === 'ended' ? { launchId: randomUUID() } : {}) });
         } catch (error) {
+          // A new thread whose rollout Codex has not written yet cannot be read: its state is not known yet, not failed.
+          if (rolloutEmpty(error)) { unobserved.push(session.id); continue; }
           if (error instanceof AppServerError && error.refused) {
             if (session.state !== 'ended' && !/not found|no .*thread|archived|does not exist/i.test(error.message)) observed.push({ sessionId: session.id, state: 'failed' as const, detail: error.message });
             continue;
