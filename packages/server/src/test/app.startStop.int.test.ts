@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { claude } from '@switchboard/claude';
-import { codex } from '@switchboard/codex';
+import { AppServer, codex } from '@switchboard/codex';
+import type { Json } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { SessionRunner, SessionTarget, StartAction } from '@switchboard/core';
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
@@ -151,4 +152,122 @@ describe('Stop while a New session start runs, through the page with the snapsho
       expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' });
     });
   });
+});
+
+/**
+ * Codex's daemon for one thread, as the live check met it: the thread's rollout stays empty from its first turn's start until `refusals` reads of
+ * it after Stop was pressed have been refused with the daemon's error, so the Stop's first read is always refused.
+ */
+function codexDaemon(refusals: number) {
+  const sent: Json[] = [];
+  let turned = false;
+  let stopPressed = false;
+  let refused = 0;
+  let interrupted = false;
+  const appServer = new AppServer({
+    codexPath: () => 'unused',
+    codexHome: join(temp.home, '.codex'),
+    env: {},
+    log: () => {},
+    connect: async (receive) => ({
+      close: () => {},
+      send: (message: Json) => {
+        sent.push(message);
+        if (message['id'] === undefined || message['method'] === undefined) return;
+        const reply = (result: Json) => queueMicrotask(() => receive({ id: message['id'], result }));
+        const refuse = (text: string) => queueMicrotask(() => receive({ id: message['id'], error: { message: text } }));
+        const notify = (method: string, params: Json) => queueMicrotask(() => receive({ method, params }));
+
+        switch (message['method']) {
+          case 'thread/start':
+            return reply({ thread: { id: 'thread-1', status: { type: 'idle' } } });
+          case 'turn/start':
+            turned = true;
+            notify('turn/started', { threadId: 'thread-1', turn: { id: 'turn-1', status: 'inProgress' } });
+            return reply({ turn: { id: 'turn-1', status: 'inProgress', items: [] } });
+          case 'thread/read':
+            if (!turned || !stopPressed || refused < refusals) {
+              if (stopPressed) refused++;
+              const rollout = join(temp.home, '.codex', 'sessions', 'rollout-thread-1.jsonl');
+
+              return refuse(`failed to read thread: thread-store internal error: failed to read session metadata ${rollout}: rollout at ${rollout} is empty`);
+            }
+            return reply({ thread: { id: 'thread-1', status: interrupted ? { type: 'idle' } : { type: 'active', activeFlags: [] } } });
+          case 'thread/turns/list':
+            return reply({ data: [{ id: 'turn-1', status: interrupted ? 'interrupted' : 'inProgress', items: [] }] });
+          case 'turn/interrupt':
+            interrupted = true;
+            notify('turn/completed', { threadId: 'thread-1', turn: { id: 'turn-1', status: 'interrupted', items: [] } });
+            return reply({});
+          default:
+            return reply({});
+        }
+      },
+    }),
+  });
+
+  closers.push(() => appServer.close());
+
+  return { appServer, sent, interrupted: () => interrupted, refused: () => refused, pressStop: () => { stopPressed = true; } };
+}
+
+/** A Codex New session start through the page against `daemon`, selected, with Stop pressed 30 ms after the start was accepted, as the live check did. */
+async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
+  writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
+
+  const logs: string[] = [];
+  const { script, contributions } = await testRoot('builtInRoot.mjs');
+  const app = await createServerApp({
+    contributions: { ...contributions, providers: [['claude', claude({ runner: fakeRunner() })], ['codex', codex({ appServer: daemon.appServer, trust: async () => null })]] },
+    sourcePlugins: BUILT_IN_PLUGINS,
+    codeHosts: BUILT_IN_CODE_HOSTS,
+    home: temp.home,
+    log: (line) => logs.push(line),
+    deps: { exec: noCli, osHome: temp.home, newSessionId: () => 's1' },
+    snapshotWorker: script,
+  });
+
+  closers.push(() => app.close());
+
+  const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+
+  closers.push(() => store.close());
+
+  const page = app.page!.opened(false, false, 'sign-in-a');
+  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-1', folder: temp.home, provider: 'codex', model: null, prompt: 'Reply with the word OK and nothing else.', run: 'now' });
+  const workItemId = (started.body as { workItemId: number }).workItemId;
+  const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select-1', workItemId })).body as { scopeGen: number };
+
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  daemon.pressStop();
+
+  const stopped = await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: 'stop-1', workItemId, id: 'stop' });
+
+  return { app, store, logs, workItemId, stopped };
+}
+
+describe('Stop right after a Codex start, through the page', () => {
+  it("ends the session with one Stop 30 ms after the start while the thread's rollout is still empty", async () => {
+    const daemon = codexDaemon(3);
+    const h = await codexStartStopped(daemon);
+
+    expect(h.stopped).toEqual({ status: 200, body: { done: true } });
+    await vi.waitFor(() => expect(h.store.work.workItem(h.workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }), { timeout: 5_000 });
+    await h.app.activity.settled();
+    expect(daemon.refused()).toBe(3);
+    expect(daemon.sent.filter((m) => m['method'] === 'turn/interrupt').map((m) => m['params'])).toEqual([{ threadId: 'thread-1', turnId: 'turn-1' }]);
+    expect(daemon.sent.some((m) => m['method'] === 'thread/unsubscribe')).toBe(true);
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' });
+  }, 15_000);
+
+  it('writes a Stop that still fails when the wait for the rollout ends to the server log, and leaves the session live', async () => {
+    const daemon = codexDaemon(Infinity);
+    const h = await codexStartStopped(daemon);
+
+    await vi.waitFor(() => expect(h.logs.some((line) => /stop of session s1 \(thread-1\) failed: .*rollout at .* is empty/.test(line))).toBe(true), { timeout: 10_000 });
+    await h.app.activity.settled();
+    expect(daemon.interrupted()).toBe(false);
+    expect(h.store.sessions.session('s1')?.state).not.toBe('ended');
+    expect(h.store.work.workItem(h.workItemId)?.error).toMatch(/^Stop failed: .*rollout at .* is empty/);
+  }, 15_000);
 });

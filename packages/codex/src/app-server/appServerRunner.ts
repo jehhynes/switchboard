@@ -52,6 +52,18 @@ export function notMaterialized(error: unknown): boolean {
   return error instanceof AppServerError && error.refused && /not materialized|no rollout found/i.test(error.message);
 }
 
+/**
+ * Whether Codex refused to read a thread whose rollout file it has not written yet: "failed to read thread: … rollout at … is empty", as for a
+ * read a few milliseconds after the thread's first turn started (live check, 2026-12-07; a read 500 ms after worked).
+ */
+function rolloutEmpty(error: unknown): boolean {
+  return error instanceof AppServerError && error.refused && /rollout at .* is empty/i.test(error.message);
+}
+
+/** How long a stop waits for a new thread's rollout, and how often it reads the thread again meanwhile. */
+const ROLLOUT_WAIT_MS = 3_000;
+const ROLLOUT_RETRY_MS = 100;
+
 export class AppServerRunner implements SessionRunner {
   readonly #joined = new Map<string, number>();
   readonly #states = new Map<string, { state: LiveState; detail: string | null }>();
@@ -446,7 +458,7 @@ export class AppServerRunner implements SessionRunner {
       return now == null || now.launchId === target.launchId ? null : 'the session runs under another launch now, so its thread was left as it is';
     };
     try {
-      const thread = await this.deps.appServer.request('thread/read', { threadId });
+      const thread = await this.#readForStop(threadId);
       if (object(object(thread['thread'])['status'])['type'] === 'active') {
         if (reason === 'release') return { error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true };
         const turns = await this.history(threadId);
@@ -461,6 +473,25 @@ export class AppServerRunner implements SessionRunner {
       this.#joined.delete(threadId);
       return null;
     } catch (error) { return { error: `Codex ${reason} failed: ${String(error)}` }; }
+  }
+
+  /**
+   * Reads the thread for a stop, reading again while the rollout of a thread whose first turn has just started is empty, until `ROLLOUT_WAIT_MS`
+   * after the first read; a read itself can still take up to the connection's timeout.
+   */
+  async #readForStop(threadId: string): Promise<Json> {
+    const deadline = Date.now() + ROLLOUT_WAIT_MS;
+
+    for (;;) {
+      try {
+        return await this.deps.appServer.request('thread/read', { threadId });
+      } catch (error) {
+        if (!rolloutEmpty(error) || Date.now() + ROLLOUT_RETRY_MS > deadline) throw error;
+        await new Promise((resolve) => setTimeout(resolve, ROLLOUT_RETRY_MS));
+        // A timer that woke late starts no read past the deadline.
+        if (Date.now() > deadline) throw error;
+      }
+    }
   }
 
   async reconcile(sessions: Session[], current?: (session: Session) => boolean): Promise<Reconciled[]> {

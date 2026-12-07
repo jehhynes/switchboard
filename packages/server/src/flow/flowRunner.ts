@@ -328,6 +328,8 @@ export class FlowRunner {
     } else if (this.deps.store.sessions.session(action.sessionId) === null) {
       // Delete removed the session row, so the flow has nowhere to show the failure (PRD R120).
       this.deps.log(`stop of deleted session ${action.sessionId} (${action.shortId}) failed; it may still be running: ${failure.error}`, 'warn');
+    } else {
+      this.deps.log(`${action.reason === 'release' ? 'release' : 'stop'} of session ${action.sessionId} (${action.shortId}) failed: ${failure.error}`, 'warn');
     }
 
     this.send(
