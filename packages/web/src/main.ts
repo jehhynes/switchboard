@@ -1,6 +1,6 @@
-import { applyEvent, EMPTY, pageTitle, selectedRow, withEarlier } from './shell/pageState.js';
+import { applyDocuments, pageTitle } from './shell/pageState.js';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
-import type { PageState } from './shell/pageState.js';
+import type { PageDocuments, PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
 import { MarkdownLinksContext } from './markdown/markdownLinks.js';
 import type { MarkdownLinks } from './markdown/markdownLinks.js';
@@ -14,7 +14,6 @@ import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
-import { sourceIcons } from './list/list.js';
 import { HeaderActionsContext, renderHeader, RowMenuActionsContext } from './conversation/header.js';
 import type { HeaderActions } from './conversation/header.js';
 import { renderMaximize, renderSideSwitch, renderTabs } from './tabs/strip.js';
@@ -42,7 +41,7 @@ import type { List } from './list/listFeature.js';
 import { call } from './connection/call.js';
 import type { Called, Post } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
-import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { RESUME } from '@switchboard/core/sessionInputRoutes';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
@@ -52,11 +51,10 @@ import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
 import { holdViewport } from './shell/viewportHold.js';
 import { pageMoments } from './shell/moments.js';
 import { settings } from './settings/settings.js';
-import { Connection } from './connection/connection.js';
+import { connectionSlice } from './connection/connectionSlice.js';
 import { COMMAND_MS, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch } from './connection/request.js';
 import type { Answer } from './connection/request.js';
 import { dotView, renderBanner, renderScreen, renderUpdate } from './connection/connectionView.js';
-import type { ConnectionView } from './connection/connectionView.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './shell/opening.js';
 import { fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
 import type { TabKind, TabView } from './tabs/tabs.js';
@@ -74,7 +72,7 @@ import { LIST_HASH, parseRoute, parseScrolls, ROUTE_KEY, routeHash, routing as r
 import type { Route, ScrollPlace } from './shell/route.js';
 import { tabSets } from './tabs/tabSets.js';
 
-import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
+import { askForNotifications, notifyNeeds, playChime } from './list/alerts.js';
 import { FileViews, quoteText } from './files/fileView.js';
 import { diffLayout, keepWrap, storedWrap } from './files/wrapPreference.js';
 import { watchPictures } from './files/localLinks.js';
@@ -84,13 +82,14 @@ import { Store } from './shell/store.js';
 import { selection as selectionSlice } from './shell/selection.js';
 import { rowControl as rowControlSlice } from './list/rowControl.js';
 import type { Answered, Target } from './shell/selection.js';
+import { sessionSlice } from './conversation/sessionSlice.js';
+import { listSlice } from './list/listSlice.js';
+import { webSettings } from './settings/webSettings.js';
+import { seenMarks } from './conversation/seenMarks.js';
 
 
 /** The events of the page's stream the page reads; the connection hears `tick` itself. */
 export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => name !== TICK.name);
-/** How long an unread reply or state must be visible on a focused page before it counts as seen (architecture.md § Unread). */
-export const SEEN_MS = 1_000;
-const SEEN_CHECK_MS = 250;
 /** The widths the sashes allow for the work items and the conversation, in pixels, their arrow-key step, and where the page keeps them. */
 export const SIDE_MIN = 200;
 export const SIDE_MAX = 600;
@@ -249,20 +248,19 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   relayout();
-  const localPage = (): boolean => deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname);
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
   /** Chooses the opened work item's tabs by the opening rules (`TabChoice.open`), from the tab the server keeps for it. */
   const openTabs = (): void => {
     moments.chosen.announce();
-    choice.open(state.tabs?.workItemId === state.scope?.workItemId ? state.tabs?.tab : null);
+    choice.open(pageDocs.tabs?.workItemId === session.scope()?.workItemId ? pageDocs.tabs?.tab : null);
   };
   /**
    * Keeps the operator's choice of Console or an artifact for the open work item in the server, for every device; History or Browser chosen keeps no
    * tab, so the work item opens by the opening rules again (`openTabs`).
    */
   const saveTab = (): void => {
-    const workItemId = state.scope?.workItemId ?? null;
+    const workItemId = session.scope()?.workItemId ?? null;
     const shown = wide() ? choice.side() : choice.main();
 
     // A tab the server does not keep, as Changes, lasts as long as the page shows the work item.
@@ -273,8 +271,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const tab = shown.saved === 'clears' ? null : shown.route().t;
 
     // Over the server's until its echo (`tabs`), so the work item's tabs opened meanwhile open on it.
-    if (state.tabs?.workItemId === workItemId) {
-      state = { ...state, tabs: { ...state.tabs, tab } };
+    if (pageDocs.tabs?.workItemId === workItemId) {
+      pageDocs = { ...pageDocs, tabs: { ...pageDocs.tabs, tab } };
     }
 
     void callRoute(PAGE_TABS, { workItemId, tab });
@@ -311,7 +309,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   };
 
-  let state: PageState = EMPTY;
   const view: PageUiState = newView();
   // What a link in Markdown output opens (markdownLinks.tsx), wherever the page draws Markdown.
   const markdownLinks: MarkdownLinks = {
@@ -334,7 +331,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   });
   /** A path as a file's head shows it: relative to the session's working folder inside it, else as it is. */
   const shownPath = (path: string): string => {
-    const folder = (state.scope?.cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
+    const folder = (session.scope()?.cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
     const inside = folder !== '' && path.length > folder.length + 1 && path[folder.length] === '/' && path.slice(0, folder.length).toLowerCase() === folder.toLowerCase();
 
     return inside ? path.slice(folder.length + 1) : path;
@@ -357,6 +354,52 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const listening = new AbortController();
   // The page's state (store.ts): the page's other state moves into slices feature by feature.
   const store = new Store();
+  // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
+  const reloadFailedFonts = fontReloader(document);
+  let wasLive = false;
+  // The page's connection (connectionSlice.ts): it owns the stream, says whether the page is live, offline or signed out, and holds its page key.
+  const link = connectionSlice(store, {
+    open: () => new deps.EventSource(installedApp ? '/v1/conversation/events?page=1&installed=1' : '/v1/conversation/events?page=1'),
+    events: EVENTS,
+    event: (type, raw) => onEvent(type, raw),
+    fetch: (url, init) => deps.fetch(url, init),
+    now: () => deps.now(),
+    setTimeout: (run, ms) => setTimeout(run, ms),
+    clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+    build: deps.build ?? null,
+    local: deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname),
+  });
+
+  listening.signal.addEventListener(
+    'abort',
+    link.subscribe(() => {
+      if (link.state() === 'live' && !wasLive) {
+        reloadFailedFonts();
+      }
+
+      wasLive = link.state() === 'live';
+      drawSoon();
+    }),
+  );
+  // What the page shows of the work item it selected (sessionSlice.ts), the list (listSlice.ts) and the web settings (webSettings.ts), from its stream.
+  const session = sessionSlice(store);
+  const listed = listSlice(store, link, session);
+  const settingsShown = webSettings(store);
+  /** What the page keeps for its artifact and file tabs, which no slice holds yet. */
+  let pageDocs: PageDocuments = { artifacts: [], tabs: null };
+  /** The page's state as the features that read it whole still take it, composed again only when a part changed. */
+  let composed: { parts: readonly unknown[]; state: PageState } | null = null;
+  const page = (): PageState => {
+    const parts = [link.key(), link.connected(), listed.get(), session.get(), settingsShown.get(), pageDocs];
+
+    if (composed === null || parts.some((part, index) => part !== composed!.parts[index])) {
+      composed = { parts, state: { key: link.key(), connected: link.connected(), ...listed.get(), ...session.get(), ...settingsShown.get(), ...pageDocs } };
+    }
+
+    return composed.state;
+  };
+  // What the operator sees, for unread items and needs-you alerts (seenMarks.ts): the page's focus and the unread items in view.
+  const seen = seenMarks(session, link, { post: (name, body, options) => post(name, body, false, options), panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal: listening.signal });
   // The work item whose tabs were last chosen on its opening (tabs.ts), which its `hello` brings.
   const opened = openedSlice(store);
   // The route whose tab shows once its work item has come (route.ts, `applyRoute`).
@@ -368,10 +411,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // Which of the list header's dialogs shows (headerDialog.ts).
   const headerDialogs = headerDialog(store);
   /** What the server shows the page: its scope's work item and the earlier session shown, null for the current one. */
-  const shownTarget = (): Target | null => (state.scope?.workItemId == null ? null : { workItemId: state.scope.workItemId, sessionId: state.scope.earlier === true ? state.scope.sessionId : null });
+  const shownTarget = (): Target | null => {
+    const scope = session.scope();
+
+    return scope?.workItemId == null ? null : { workItemId: scope.workItemId, sessionId: scope.earlier === true ? scope.sessionId : null };
+  };
   // Opening a work item (selection.ts): one select at a time, the latest choice wins whatever order the answers and scope events come in.
   const selection = selectionSlice(store, {
-    key: () => state.key,
+    key: link.key,
     shown: shownTarget,
     send: async (target) => {
       const answer = await callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
@@ -391,10 +438,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       const drawn = timelineDrawn.get(pane);
 
       // A timeline drawn from the same inputs is left as it is, so an event that changes nothing in it, such as a list change, costs nothing here.
-      if (drawn === undefined || !preactPanes.has(pane) || timelineInputs(state, view, at, drafting()).some((one, index) => one !== drawn[index])) {
-        drawPane(pane, renderTimeline(state, view, at, timelineActions, cardActions, drafting()));
+      if (drawn === undefined || !preactPanes.has(pane) || timelineInputs(page(), view, at, drafting()).some((one, index) => one !== drawn[index])) {
+        drawPane(pane, renderTimeline(page(), view, at, timelineActions, cardActions, drafting()));
         // After the draw, which opens the newest reply for good in `view.open` when it has to.
-        timelineDrawn.set(pane, timelineInputs(state, view, at, drafting()));
+        timelineDrawn.set(pane, timelineInputs(page(), view, at, drafting()));
       }
 
       drawDiagrams(pane);
@@ -416,7 +463,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const repository = repositoryFeature({
     store,
     requests: timers,
-    page: () => state,
+    page,
     draw: () => draw(),
     show: (kind) => {
       leaving(kind);
@@ -425,8 +472,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
     drawPane: (pane, tree) => drawPane(pane, tree),
-    markViewed: (tick) => callRoute(MARK_VIEWED, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), ...tick }),
-    local: () => localPage(),
+    markViewed: (tick) => callRoute(MARK_VIEWED, { scopeGen: session.scope()?.scopeGen ?? -1, opId: newOp(), ...tick }),
+    local: link.local,
     drawDiagrams: (element) => drawDiagrams(element),
     quote: (text) => composer.quote(text),
     shownPath: (path) => shownPath(path),
@@ -444,12 +491,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     listening.signal,
     statesHost,
     {
-      row: () => selectedRow(state),
-      scope: () => state.scope,
-      state: () => state.state,
-      icons: () => sourceIcons(state.header),
+      row: listed.row,
+      scope: session.scope,
+      state: session.state,
+      icons: listed.icons,
       now: () => deps.now(),
-      local: () => localPage(),
+      local: link.local,
       scrollPlaces: () => scrollPlaces(),
       opened,
       moments,
@@ -486,17 +533,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     ...(deps.extensionInstallable === undefined ? {} : { installable: deps.extensionInstallable }),
     openNewTab: (url) => openNewTab(url),
     now: () => deps.now(),
-    enabled: () => state.iframeBrowser === true,
-    connected: () => state.connected,
-    row: () => selectedRow(state),
-    icons: () => sourceIcons(state.header),
-    review: () => state.groups.some((group) => group.key === 'review' && group.rows.includes(selectedRow(state)!)),
-    rowByKey: (key) => listView.rowByKey(key),
-    scope: () => state.scope,
+    enabled: settingsShown.iframeBrowser,
+    connected: link.connected,
+    row: listed.row,
+    icons: listed.icons,
+    review: listed.review,
+    rowByKey: listed.rowByKey,
+    scope: session.scope,
     selection,
     opening: () => openingShown() !== null,
-    session: () => state.session !== null,
-    ahead: () => state.state === null || !historyKind.shows(),
+    session: () => session.session() !== null,
+    ahead: () => session.state() === null || !historyKind.shows(),
     phone: () => isPhone(),
     listing: () => isPhone() && root.classList.contains('listing'),
     shown: () => (wide() ? choice.side() : choice.main()),
@@ -518,10 +565,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (!choice.chosen) openTabs();
     },
     dialogs: headerDialogs,
-    hostFocus: (focused) => {
-      hostFocused = focused;
-      reportFocus(true);
-    },
+    hostFocus: seen.hostFocus,
     moments,
   });
   const linksKind = links.kind;
@@ -532,7 +576,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     storage: device,
     signal: listening.signal,
     requests: timers,
-    page: () => state,
+    page,
     now: () => deps.now(),
     views: fileViews,
     shownPath: (path) => shownPath(path),
@@ -559,9 +603,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     EventSource: deps.EventSource,
     load: () => deps.loadConsole?.() ?? Promise.resolve(null),
     signal: listening.signal,
-    key: () => state.key,
-    scope: () => state.scope,
-    session: () => state.session,
+    key: link.key,
+    scope: session.scope,
+    session: session.session,
     takePane: (pane) => takePane(pane),
     choose: (kind) => chooseTab(kind),
     // History, while open, in place of a Console gone.
@@ -624,33 +668,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       history.replaceState(history.state, '', routeHash(firstRoute));
     }
   }
-  // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
-  const reloadFailedFonts = fontReloader(document);
-  let wasLive = false;
-  // The page's connection (architecture.md § Web page, Connection): it owns the stream and says whether the page is live, offline or signed out.
-  const connection = new Connection({
-    open: () => new deps.EventSource(installedApp ? '/v1/conversation/events?page=1&installed=1' : '/v1/conversation/events?page=1'),
-    events: EVENTS,
-    event: (type, raw) => onEvent(type, raw),
-    fetch: (url, init) => deps.fetch(url, init),
-    now: () => deps.now(),
-    setTimeout: (run, ms) => setTimeout(run, ms),
-    clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-    build: deps.build ?? null,
-    changed: () => {
-      // Commands may go through the grace period, so the composer stays as it was until the page is offline.
-      if (state.connected !== connection.usable) {
-        state = { ...state, connected: connection.usable };
-      }
-
-      if (connection.state === 'live' && !wasLive) {
-        reloadFailedFonts();
-      }
-
-      wasLive = connection.state === 'live';
-      drawSoon();
-    },
-  });
   let opId = 0;
   const newOp = (): string => `${deps.now().toString(36)}-${(++opId).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -660,21 +677,23 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * for a command the server runs once per `opId`.
    */
   const post = async (name: string, body: Record<string, unknown> | (() => Record<string, unknown>), keepalive = false, options: { timeout?: number; retryFor?: number; opId?: string } = {}): Promise<Answer> => {
-    if (connection.state === 'offline' || connection.state === 'signedOut') {
-      return { status: 0, body: { error: connection.state === 'offline' ? FAILURE_TEXT.network : FAILURE_TEXT.signedOut }, failure: connection.state === 'offline' ? 'network' : 'signedOut' };
+    const offline = link.state();
+
+    if (offline === 'offline' || offline === 'signedOut') {
+      return { status: 0, body: { error: offline === 'offline' ? FAILURE_TEXT.network : FAILURE_TEXT.signedOut }, failure: offline === 'offline' ? 'network' : 'signedOut' };
     }
 
     const op = options.opId ?? newOp();
     const answer = await request(
       timers,
       `/v1/conversation/${name}`,
-      () => ({ method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: state.key, opId: op, ...(typeof body === 'function' ? body() : body) }), ...(keepalive ? { keepalive } : {}) }),
-      { timeout: options.timeout ?? COMMAND_MS, retryFor: options.retryFor ?? 0, ready: (ms) => connection.whenLive(ms), now: () => Date.now() },
+      () => ({ method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: link.key(), opId: op, ...(typeof body === 'function' ? body() : body) }), ...(keepalive ? { keepalive } : {}) }),
+      { timeout: options.timeout ?? COMMAND_MS, retryFor: options.retryFor ?? 0, ready: (ms) => link.whenLive(ms), now: () => Date.now() },
     );
 
     // The sign-in may have gone with the stream still open: the connection asks the server.
     if (answer.status === 401) {
-      connection.check();
+      link.check();
     }
 
     return answer;
@@ -691,7 +710,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   window.addEventListener('focus', () => void settingsPane.reload(), { signal: listening.signal });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void settingsPane.reload(), { signal: listening.signal });
-  const local = deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname);
 
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
   const headerPost: Post<Answer> = (name, body, options) => post(name, body, false, options);
@@ -710,10 +728,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     mount(
       shell.sideHead,
       h(ListHeader, {
-        header: state.header,
-        groups: state.groups,
+        header: page().header,
+        groups: page().groups,
         dot: view.connection ?? null,
-        local,
+        local: link.local(),
         now: deps.now(),
         // The pin shows only where it changes the list: with no work item open the list is a column either way.
         pinned: listView.drawer.pinWorks() ? listPinned : undefined,
@@ -729,7 +747,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         reload: () => (deps.reload ?? (() => location.reload()))(),
       }),
     );
-    mount(listDialog, h(HeaderDialogs, { dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, header: state.header, local, fetch: readLog }));
+    mount(listDialog, h(HeaderDialogs, { dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, header: page().header, local: link.local(), fetch: readLog }));
   };
   /** Calls a declared route (call.ts) with the page key. */
   const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
@@ -747,7 +765,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const openWorkItem = (workItemId: number): void => {
     listView.focusRow(null);
 
-    if (state.scope?.workItemId === workItemId && state.scope.earlier === true) {
+    if (session.scope()?.workItemId === workItemId && session.scope()!.earlier === true) {
       void selectSession(workItemId, null);
     } else {
       void select(workItemId);
@@ -761,7 +779,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
     // New session in this work item… opens on the Chat tab.
     newSession: () => {
-      if (state.scope?.workItemId != null) {
+      if (session.scope()?.workItemId != null) {
         choice.showHome();
       }
 
@@ -786,13 +804,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     search,
     pool: links.pool,
     view,
-    page: () => state,
+    page,
     selection,
     rowControl,
     signal: listening.signal,
     now: () => deps.now(),
     wanted: () => wanted(),
-    local: () => localPage(),
+    local: link.local,
     standalone: () => standalone(),
     settingsOpen: () => settingsPane.isOpen(),
     callRoute,
@@ -817,10 +835,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const composer = composerFeature(
     store,
     composerHost,
-    { requests: timers, callRoute, callRetrying, newOp: () => newOp(), expired: () => connection.check() },
+    { requests: timers, callRoute, callRetrying, newOp: () => newOp(), expired: link.check },
     {
-      state: () => state,
-      connection: () => connection.state,
+      state: page,
+      connection: link.state,
       chip: () => cards.chip(),
       offConversation: () => root.classList.contains('off-conversation'),
       homeShown: () => choice.homeShown() && !panelMaximized,
@@ -830,7 +848,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     listening.signal,
   );
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
-  const drafting = (): boolean => composer.newDraft.drafting(state.scope?.workItemId ?? null);
+  const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
   /** The ended session's note's Resume, and the earlier session's Show current session. */
   const endedActions: EndedNoteActions = { resume: () => void resume(), showCurrent: (workItemId) => openWorkItem(workItemId) };
   /** The composer, and the note above it: New session in this work item…'s draft, or the ended or earlier session's. */
@@ -838,7 +856,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     composer.update();
     // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
     // terminal holder, or a Codex thread in its daemon, without a terminal.
-    mount(note, composer.draftNote() ?? renderEndedNote(state.session, resuming, endedActions, state.scope?.earlier === true ? (state.scope.workItemId ?? null) : null));
+    mount(note, composer.draftNote() ?? renderEndedNote(session.session(), resuming, endedActions, session.scope()?.earlier === true ? (session.scope()!.workItemId ?? null) : null));
   };
 
   // ---- Drawing ----
@@ -910,13 +928,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (choice.homeShown() && next !== choice.home && state.scope !== null && !wide()) {
-      left = { conversation: `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`, pinned, top: panel.scrollTop };
+    if (choice.homeShown() && next !== choice.home && session.scope() !== null && !wide()) {
+      left = { conversation: `${session.scope()!.workItemId ?? ''} ${session.session()?.id ?? ''}`, pinned, top: panel.scrollTop };
     }
   };
   const atEnd = (): boolean => panel.scrollHeight - panel.scrollTop - panel.clientHeight < 24;
   const followEnd = (): void => {
-    if (choice.homeShown() && state.scope !== null && pinned && panel.scrollTop < panel.scrollHeight - panel.clientHeight - 1) {
+    if (choice.homeShown() && session.scope() !== null && pinned && panel.scrollTop < panel.scrollHeight - panel.clientHeight - 1) {
       panel.scrollTop = panel.scrollHeight;
       ownTop = panel.scrollTop;
     }
@@ -928,7 +946,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
-  const cards = cardLinks({ page: () => state, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError, drawComposer: () => composer.draw() });
+  const cards = cardLinks({ page, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError, drawComposer: () => composer.draw() });
 
   // The page shows the composer on every tab while dictation is on, and New session in this work item…'s draft in its head, Chat tab and note;
   // the conversation stays at its end as the live words change the box's height, and comes to its end for a send.
@@ -1029,6 +1047,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let wasListing = true;
   /** Draws the state; Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const drawRegions = (): void => {
+    const state = page();
     view.connection = dotView(connectionView(), deps.now());
     // A pool ticket shown has its Browser pane alone, with no column beside it. As it comes in the work item's place, where the work item's
     // panes were, and its tabs, are kept from the draw before.
@@ -1205,7 +1224,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     followEnd();
     rememberTabs();
-    checkSeen();
+    seen.check();
     cards.showWaiting();
     cards.showWanted();
     moments.panesDrawn.announce();
@@ -1219,11 +1238,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
   const fitStripTabs = (): boolean => tabFit.measure((wide() && listView.poolView.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
   /** Retry and Try now: the connection tries at once. */
-  const retryNow = (): void => connection.retryNow();
+  const retryNow = (): void => link.retryNow();
   /** Update ready's Reload. */
   const reload = (): void => (deps.reload ?? (() => location.reload()))();
   /** The connection as the page draws it. */
-  const connectionView = (): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
+  const connectionView = link.view;
   const bannerHosts = shell.banners;
   const connectionHost = shell.connection;
   /** Redraws the countdown of the next attempt each second while offline. */
@@ -1232,7 +1251,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const drawConnection = (): void => {
     const shown = connectionView();
     const now = deps.now();
-    const screen = renderScreen(shown, local, now, retryNow);
+    const screen = renderScreen(shown, link.local(), now, retryNow);
 
     for (const host of bannerHosts) {
       mount(host, renderBanner(shown, now, retryNow));
@@ -1352,7 +1371,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // No work item: none to come back to.
-    const waiting = routing.waiting() !== null || (wanted() !== null && (openingShown() !== null || state.scope?.workItemId !== wanted()));
+    const waiting = routing.waiting() !== null || (wanted() !== null && (openingShown() !== null || session.scope()?.workItemId !== wanted()));
     const hash = waiting ? null : routeHash(routeOf());
 
     if (hash === null || hash === keptRoute) {
@@ -1371,14 +1390,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** A conversation's place's key: by work item and session, so an earlier session shown keeps its own place and lends it to no other. */
   /** Whether the last draw showed a pool ticket in the work item's place. */
   let covered = false;
-  const conversationPlace = (w: number): string => `${w} conversation ${state.session?.id ?? ''}`;
+  const conversationPlace = (w: number): string => `${w} conversation ${session.session()?.id ?? ''}`;
   /**
    * Keeps where each pane shown is, by work item and tab, for this tab's life and a reload, as its kind keeps it (`TabPane.keep`): the
    * conversation by the first item in view and how far below the pane's top it starts, History and an artifact by their scroll tops, the file
    * tabs by each one's scroll top as left, which they keep themselves (filePlaces.ts). A kind whose viewer scrolls itself keeps none; the Changes tab's place is its file in the route.
    */
   const keepScroll = (): void => {
-    const w = state.scope?.workItemId;
+    const w = session.scope()?.workItemId;
 
     // A pool ticket drawn in the work item's place, whose panes' places were kept as it came (`drawRegions`).
     if (w == null || openingShown() !== null || restoringTabs || covered) {
@@ -1398,7 +1417,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   /** Keeps the shown work item's tabs (tabSets.ts) once its own are drawn. */
   const rememberTabs = (): void => {
-    const w = state.scope?.workItemId;
+    const w = session.scope()?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
     if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || covered) {
@@ -1432,92 +1451,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The link tabs' state changed outside a draw or an event (linksFeature.ts).
   listening.signal.addEventListener('abort', links.subscribe(() => settling || listening.signal.aborted || drawSoon()));
 
-  // ---- Seen ----
-  const visibleSince = new Map<string, number>();
-  const reported = new Set<string>();
-  let seenFor: string | null = null;
-  let hostFocused = false;
-  const focusedVisible = (): boolean => document.visibilityState !== 'hidden' && (document.hasFocus() || hostFocused);
-  const checkSeen = (): void => {
-    const key = state.scope === null || state.session === null ? null : `${state.scope.scopeGen} ${state.session.id}`;
-
-    if (key !== seenFor) {
-      seenFor = key;
-      reported.clear();
-      visibleSince.clear();
-    }
-
-    if (key === null || !focusedVisible()) {
-      visibleSince.clear();
-      return;
-    }
-
-    // The conversation's pane, and on a wide screen the History and Artifacts column beside it.
-    const visible = [panel, ...(wide() ? [detailBody] : [])]
-      .flatMap((pane) => {
-        const box = pane.getBoundingClientRect();
-
-        return [...pane.querySelectorAll<HTMLElement>('[data-unread]')].filter((element) => {
-          const rect = element.getBoundingClientRect();
-          const shown = Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top);
-
-          return box.height === 0 || (shown > 0 && shown >= Math.min(rect.height, box.height) / 2);
-        });
-      })
-      .map((element) => element.dataset['unread']!)
-      .filter((id) => !reported.has(id));
-    const now = deps.now();
-
-    for (const id of [...visibleSince.keys()].filter((id) => !visible.includes(id))) {
-      visibleSince.delete(id);
-    }
-
-    const due: string[] = [];
-
-    for (const id of visible) {
-      const since = visibleSince.get(id) ?? now;
-
-      visibleSince.set(id, since);
-
-      if (now - since >= SEEN_MS) {
-        due.push(id);
-      }
-    }
-
-    if (due.length > 0 && state.session !== null) {
-      for (const id of due) {
-        reported.add(id);
-        visibleSince.delete(id);
-      }
-
-      void callRoute(SEEN, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, ids: due }).then((answer) => {
-        if ('failed' in answer) {
-          for (const id of due) {
-            reported.delete(id);
-          }
-        }
-      });
-    }
-  };
-  const seenTimer = setInterval(checkSeen, SEEN_CHECK_MS);
-
-  // ---- Focus: whether the page is focused and visible, for unread replies and needs-you alerts ----
-  let focusSent: boolean | null = null;
-  const reportFocus = (force = false): void => {
-    const focused = focusedVisible();
-
-    if (state.key !== null && (force || focused !== focusSent)) {
-      focusSent = focused;
-      void callRoute(PAGE_FOCUS, { focused, notify: notificationsAllowed() });
-    }
-
-    checkSeen();
-  };
-
-  window.addEventListener('focus', () => reportFocus(), { signal: listening.signal });
-  window.addEventListener('blur', () => reportFocus(), { signal: listening.signal });
-  document.addEventListener('visibilitychange', () => reportFocus(), { signal: listening.signal });
-
+  // Whether the page is focused and visible goes to the server as it changes (seenMarks.ts), after a draw the link tabs flush on focus.
+  window.addEventListener('focus', () => seen.report(), { signal: listening.signal });
+  window.addEventListener('blur', () => seen.report(), { signal: listening.signal });
+  document.addEventListener('visibilitychange', () => seen.report(), { signal: listening.signal });
 
   // ---- Selecting ----
   /** The comment the newest `select` or `selectSession` waits to send first. */
@@ -1566,7 +1503,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // A session of the shown work item opens under the same head.
     // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
     // list hides.
-    selection.choose({ workItemId, sessionId }, !behind && state.scope?.workItemId !== workItemId);
+    selection.choose({ workItemId, sessionId }, !behind && session.scope()?.workItemId !== workItemId);
     showError(null);
 
     view.list = stay;
@@ -1584,7 +1521,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // Where the column folds into the conversation's tabs, the work item already open shows its Chat tab again; another opens on it
     // with its hello (`openTabs`), so a refused select leaves the open work item's tab as it was.
-    if (state.scope?.workItemId === workItemId && !wide()) {
+    if (session.scope()?.workItemId === workItemId && !wide()) {
       choice.fold();
     }
 
@@ -1638,11 +1575,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   }
   /** The first row waiting on you in Blocked on you, which the empty conversation pane offers. */
   function firstBlocked(): { workItemId: number; title: string } | null {
-    const row = state.groups.find((group) => group.key === 'blocked')?.rows.find((one) => one.workItemId !== null && one.stripe !== null);
+    const row = page().groups.find((group) => group.key === 'blocked')?.rows.find((one) => one.workItemId !== null && one.stripe !== null);
 
     return row === undefined ? null : { workItemId: row.workItemId!, title: row.title };
   }
-  const rowTitle = (workItemId: number): string => state.groups.flatMap((group) => group.rows).find((row) => row.workItemId === workItemId)?.title ?? 'Work item';
+  const rowTitle = (workItemId: number): string => page().groups.flatMap((group) => group.rows).find((row) => row.workItemId === workItemId)?.title ?? 'Work item';
   /** A failed open's controls: Try again asks for the open once more. */
   const openingActions: OpeningActions = {
     retry: () => {
@@ -1764,7 +1701,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (cause === 'start') {
       selection.start(route.w);
-    } else if (route.w === wanted() && state.scope?.workItemId === route.w && opened.item() === route.w && openingShown() === null) {
+    } else if (route.w === wanted() && session.scope()?.workItemId === route.w && opened.item() === route.w && openingShown() === null) {
       routeTab();
       draw();
     } else {
@@ -1779,7 +1716,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const routeTab = (): void => {
     const route = routing.take();
 
-    if (route === null || route.w !== state.scope?.workItemId) {
+    if (route === null || route.w !== session.scope()?.workItemId) {
       return;
     }
 
@@ -1822,7 +1759,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const asked = interactions({
     root,
     view,
-    page: () => state,
+    page,
     callRoute,
     callRetrying,
     takeUnsent: (messageId) => composer.takeUnsent(messageId),
@@ -1934,14 +1871,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // ---- Resume (architecture.md § Web page) ----
   let resuming = false;
   const resume = async (): Promise<void> => {
-    if (state.session === null || state.session.state !== 'ended' || resuming) {
+    const ended = session.session();
+
+    if (ended === null || ended.state !== 'ended' || resuming) {
       return;
     }
 
     resuming = true;
     draw();
 
-    const answer = await callRoute(RESUME, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: state.session.id });
+    const answer = await callRoute(RESUME, { scopeGen: session.scope()?.scopeGen ?? -1, opId: newOp(), sessionId: ended.id });
 
     resuming = false;
     showError('value' in answer ? null : String(answer.failed.body['error'] ?? `The session did not resume (status ${answer.failed.status}).`));
@@ -1950,22 +1889,23 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   /** Reads the page of items before the oldest the page holds; whether it added any. */
   const earlier = async (): Promise<boolean> => {
-    const oldest = state.items[0];
+    const oldest = session.items()[0];
+    const current = session.session();
 
-    if (state.session === null) {
+    if (current === null) {
       return false;
     }
 
-    const shown = `${state.key} ${state.scope?.scopeGen} ${state.session.id}`;
-    const answer = await callRoute(CONVERSATION_HISTORY, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, before: oldest?.id ?? null });
+    const shown = `${link.key()} ${session.scope()?.scopeGen} ${current.id}`;
+    const answer = await callRoute(CONVERSATION_HISTORY, { scopeGen: session.scope()?.scopeGen ?? -1, sessionId: current.id, before: oldest?.id ?? null });
 
     // A page that moved on meanwhile never takes another conversation's history.
-    if ('value' in answer && shown === `${state.key} ${state.scope?.scopeGen} ${state.session?.id}`) {
-      const before = state.items.length;
+    if ('value' in answer && shown === `${link.key()} ${session.scope()?.scopeGen} ${session.session()?.id}`) {
+      const before = session.items().length;
 
-      state = withEarlier(state, answer.value.items, answer.value.more);
+      session.earlier(answer.value.items, answer.value.more);
       draw();
-      return state.items.length > before;
+      return session.items().length > before;
     }
 
     return false;
@@ -2002,7 +1942,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // ---- The stream ----
   // The installed app says so, since `alerts.surface: auto` raises needs-you alerts only there (architecture.md § Web page).
   // The server routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
-  askForNotifications(document, () => reportFocus(true));
+  askForNotifications(document, () => seen.report(true));
   const installedApp = deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
   /** A new stream since the work item was last shown on one, whose Changes tab reads again once it shows it. */
   let rebound = false;
@@ -2032,15 +1972,21 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       const data = decoded.value;
-      const keyBefore = state.key;
+      const keyBefore = link.key();
       // A new stream's hello, before the page has selected its work item again on it, keeps what the page shows, so a reconnect within the grace
       // period changes nothing the operator sees.
-      const keep = data.type === 'hello' && typeof data.key === 'string' && data.key !== keyBefore && data.scope == null && wanted() !== null && state.scope?.workItemId === wanted();
-      const before = state;
+      const keep = data.type === 'hello' && typeof data.key === 'string' && data.key !== keyBefore && data.scope == null && wanted() !== null && session.scope()?.workItemId === wanted();
+      const before = page();
 
-      state = applyEvent(state, data, localPage());
+      if (data.type === 'hello') link.hello(data.key);
+      listed.apply(data);
+      settingsShown.apply(data);
+      if (!keep) session.apply(data);
+      const docs = applyDocuments(pageDocs, data, before.scope);
+      pageDocs = keep ? { ...docs, artifacts: before.artifacts, tabs: before.tabs } : docs;
+      const state = page();
       // A state whose body changed is unread again under the same ID, so it is reported seen again once it shows.
-      if (type === 'state' && state.state?.unread === true) reported.delete(state.state.id);
+      if (type === 'state' && state.state?.unread === true) seen.unreadAgain(state.state.id);
       // A pending choice ends with a scope that comes while no select is outstanding, its own or one the server showed itself; a late scope of an
       // earlier choice, a reconnect's hello with none, or any other event leaves it.
       if (state.scope != null && state.scope !== before.scope) selection.scoped();
@@ -2049,12 +1995,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (state.scope?.workItemId === wanted() && rowControl.waitsFor(waitingRow)) {
         const run = rowControl.take()!;
         queueMicrotask(() => {
-          if (state.scope?.workItemId === wanted() && waitingRow === `item:${wanted()}`) run();
+          if (session.scope()?.workItemId === wanted() && waitingRow === `item:${wanted()}`) run();
         });
-      }
-
-      if (keep) {
-        state = { ...state, scope: before.scope, session: before.session, items: before.items, more: before.more, state: before.state, artifacts: before.artifacts, tabs: before.tabs, unread: before.unread, questions: before.questions };
       }
 
       // The Changes tab kept through a reconnect reads its list again once the new stream shows the work item, as a new stream reads anew.
@@ -2081,8 +2023,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
         const resume = (): void => {
           if (fresh) {
-            focusSent = null;
-            reportFocus(true);
+            seen.report(true);
           }
 
           selection.ask();
@@ -2090,7 +2031,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
         // An offline page refuses its own commands, and the connection marks itself live only once the page has read its hello, so after an
         // outage past the grace period these go once the hello's handling ends.
-        if (connection.state === 'offline') {
+        if (link.state() === 'offline') {
           queueMicrotask(resume);
         } else {
           resume();
@@ -2184,15 +2125,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the watchdog.
   for (const type of ['online', 'focus', 'pageshow'] as const) {
-    window.addEventListener(type, () => connection.wake(), { signal: listening.signal });
+    window.addEventListener(type, () => link.wake(), { signal: listening.signal });
   }
 
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && connection.wake(), { signal: listening.signal });
-  connection.start();
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && link.wake(), { signal: listening.signal });
+  link.start();
   draw();
 
   return {
-    state: () => state,
+    state: page,
     close: () => {
       // A draw still asked for would draw the closed page.
       if (frame !== null) {
@@ -2200,7 +2141,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         frame = null;
       }
 
-      clearInterval(seenTimer);
       clearInterval(filePoll);
       strips?.disconnect();
       layers.close();
@@ -2218,7 +2158,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       unmount(detailHead);
       unmount(listDialog);
       toastBox.close();
-      connection.close();
+      link.close();
       clearInterval(connectionTick);
     },
   };

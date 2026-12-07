@@ -9,11 +9,11 @@ export const GREY_MS = 60_000;
 
 /** The connection as the page draws it. */
 export interface ConnectionView {
-  state: ConnectionState;
-  since: number;
-  lastLiveAt: number | null;
-  nextAt: number | null;
-  update: boolean;
+  readonly state: ConnectionState;
+  readonly since: number;
+  readonly lastLiveAt: number | null;
+  readonly nextAt: number | null;
+  readonly update: boolean;
 }
 
 /** The dot's colour and words: none before the page first connected. */

@@ -27,7 +27,7 @@ export type Entry = { type: 'message'; item: Extract<ItemView, { type: 'message'
  * written since the oldest item shown, and before `until`, after the last item from no later than its write. An earlier session's timeline ends
  * where the next session starts (`sessionEnd`), so an artifact last written in a later session shows only there.
  */
-export function timeline(items: ItemView[], artifacts: readonly ArtifactView[], until = Infinity): Entry[] {
+export function timeline(items: readonly ItemView[], artifacts: readonly ArtifactView[], until = Infinity): Entry[] {
   const replies = new Map(items.filter((item): item is ReplyView => item.type === 'reply' && !item.withdrawn).map((reply) => [reply.id, reply]));
   const placed = new Set<string>();
   const entries: Entry[] = [];

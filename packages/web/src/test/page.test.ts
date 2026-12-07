@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
-import { applyEvent, EMPTY } from '../shell/pageState.js';
+import { EMPTY } from '../shell/pageState.js';
 import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
 import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
 import { newView } from '../shell/pageUiState.js';
@@ -41,7 +41,7 @@ describe('question cards', () => {
 
 describe('question cards in replies', () => {
   const ending = 'Before I go on:\n\n1. Port?\n   - A) 1\n   - B) 2';
-  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [], settings: { foldReplyDetails: true } });
+  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...EMPTY, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
 
   it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
     const host = document.createElement('div');
@@ -198,7 +198,7 @@ describe('question cards in replies', () => {
 
 describe('drawing', () => {
   // The page's state with these items, as a hello brings them.
-  const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [], settings: { foldReplyDetails: true } });
+  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...EMPTY, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
 
   it('shows a reply once unfolded when its primary response is not at the start', () => {
     const host = document.createElement('div');
@@ -428,7 +428,7 @@ describe('drawing', () => {
     const answered = [message('m1', 1), reply('r1', 2, { answers: 'm1' })];
     const draw = (patch: Partial<SessionView>): HTMLElement => {
       const host = document.createElement('div');
-      const state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session(patch)], items: answered, more: false, state: null, artifacts: [] });
+      const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session(patch), items: answered });
 
       host.innerHTML = html(timelineOf(state, newView()));
       return host;
@@ -451,7 +451,7 @@ describe('drawing', () => {
   it('shows Thinking for a message sent while only background tasks run, until a reply answers it', () => {
     const draw = (items: Array<MessageView | ReplyView>): HTMLElement => {
       const host = document.createElement('div');
-      const state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } })], items, more: false, state: null, artifacts: [] });
+      const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }), items });
 
       host.innerHTML = html(timelineOf(state, newView()));
       return host;
@@ -465,7 +465,7 @@ describe('drawing', () => {
   it('shows no Thinking for an unconfirmed message, which may never have reached the session, and no Send again on an answer message', () => {
     const draw = (items: Array<MessageView | ReplyView>): HTMLElement => {
       const host = document.createElement('div');
-      const state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } })], items, more: false, state: null, artifacts: [] });
+      const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }), items });
 
       host.innerHTML = html(timelineOf(state, newView()));
       return host;

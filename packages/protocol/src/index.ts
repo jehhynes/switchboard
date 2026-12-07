@@ -13,10 +13,10 @@ import type { BackgroundCounts, Mark } from '@switchboard/core/group';
  * not known.
  */
 export interface ContextView {
-  used: number;
-  window: number | null;
-  compactAt: number | null;
-  model: string | null;
+  readonly used: number;
+  readonly window: number | null;
+  readonly compactAt: number | null;
+  readonly model: string | null;
 }
 
 /** The latest request's tokens by kind (architecture.md § Context meter); together they make its size. Codex reports no cache write. */
@@ -124,27 +124,27 @@ export interface LedgerCard {
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended';
 
 export interface SessionView {
-  id: string;
-  title: string;
-  state: SessionState;
-  waitingFor: 'question' | 'permission' | 'start-prompt' | null;
-  launch: string | null;
-  current: boolean;
-  conversation: 'full' | 'read-only' | 'none';
-  reason: string | null;
-  provider?: string;
+  readonly id: string;
+  readonly title: string;
+  readonly state: SessionState;
+  readonly waitingFor: 'question' | 'permission' | 'start-prompt' | null;
+  readonly launch: string | null;
+  readonly current: boolean;
+  readonly conversation: 'full' | 'read-only' | 'none';
+  readonly reason: string | null;
+  readonly provider?: string;
   /** What the session waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal. */
-  interactions: Interaction[];
+  readonly interactions: readonly Interaction[];
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
   /** `throttle` for a provider's rate limit rather than a usage limit (architecture.md § Rate limits). */
-  limit: { until: number; retry: boolean; throttle?: boolean } | null;
+  readonly limit: { readonly until: number; readonly retry: boolean; readonly throttle?: boolean } | null;
   /** The session's context size, null while the server cannot read it (architecture.md § Context meter). */
-  context: ContextView | null;
+  readonly context: ContextView | null;
   /**
    * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind
    * (architecture.md § Conversation view); null otherwise.
    */
-  background: BackgroundCounts | null;
+  readonly background: Readonly<BackgroundCounts> | null;
 }
 
 /** A question or approval a session asks through its provider's own protocol, answered with the `answer` command. */
@@ -180,34 +180,34 @@ export interface SessionEntry {
 
 /** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */
 export interface WorkItemEntry {
-  workItemId: number;
-  title: string;
-  sessionId: string | null;
-  state: SessionState | null;
-  conversation: SessionView['conversation'] | null;
-  unread: number;
-  provider?: string;
+  readonly workItemId: number;
+  readonly title: string;
+  readonly sessionId: string | null;
+  readonly state: SessionState | null;
+  readonly conversation: SessionView['conversation'] | null;
+  readonly unread: number;
+  readonly provider?: string;
   /** On the web page, the current session's name as its CLI gives it, else its first message, else Setup or Task session; left out with no session. */
-  sessionTitle?: string;
+  readonly sessionTitle?: string;
   /** On the web page, when the current session started, which ends the earlier sessions' artifacts; left out with no session. */
-  sessionStartedAt?: number;
+  readonly sessionStartedAt?: number;
   /** On the web page, the work item's earlier sessions, newest first; left out with none. */
-  sessions?: SessionEntry[];
+  readonly sessions?: readonly SessionEntry[];
 }
 
 export interface ScopeView {
-  kind: 'page';
-  key: string;
-  folder: string | null;
-  title: string;
-  scopeGen: number;
+  readonly kind: 'page';
+  readonly key: string;
+  readonly folder: string | null;
+  readonly title: string;
+  readonly scopeGen: number;
   /** The selected work item's entry; null with none selected or one that is gone. */
-  workItem: WorkItemEntry | null;
-  workItemId: number | null;
-  cwd: string | null;
-  sessionId: string | null;
+  readonly workItem: WorkItemEntry | null;
+  readonly workItemId: number | null;
+  readonly cwd: string | null;
+  readonly sessionId: string | null;
   /** The page shows `sessionId`, an earlier session of its work item, read-only; left out for the current session. */
-  earlier?: true;
+  readonly earlier?: true;
 }
 
 export interface MessageView {
@@ -240,19 +240,19 @@ export interface CardDraft {
 
 /** A session's questions as the server sends them (`questions` event, `hello.questions`). */
 export interface QuestionsView {
-  sessionId: string;
+  readonly sessionId: string;
   /** How many questions are open across the conversation. */
-  open: number;
+  readonly open: number;
   /** The card of the oldest open question, which the chip goes to; null with none. */
-  oldest: string | null;
+  readonly oldest: string | null;
   /** Each card's draft by card key. */
-  drafts: Record<string, CardDraft>;
+  readonly drafts: Record<string, CardDraft>;
   /** Every card of the conversation, carried past retention ones first, then in conversation order, each question as it stands now. */
-  cards: LedgerCard[];
+  readonly cards: readonly LedgerCard[];
   /** The keys of the cards whose reply retention deleted, while one of their questions is open or an answer is still being sent; the page draws them in its Still open section. */
-  carried: string[];
+  readonly carried: readonly string[];
   /** The questions each message answered or dismissed, by message ID, as question keys in the order the message gave them. */
-  answers: Record<string, string[]>;
+  readonly answers: Record<string, string[]>;
 }
 
 export interface ReplyView {
@@ -275,16 +275,16 @@ export type ItemView = MessageView | ReplyView;
 
 /** The state History shows at its top (`StateView` in the server's `conversation.ts`). */
 export interface StateView {
-  id: string;
-  sessionId: string | null;
-  at: number;
-  headline: string;
-  body: string | null;
-  stale: 'turn' | 'session' | null;
-  unread: boolean;
+  readonly id: string;
+  readonly sessionId: string | null;
+  readonly at: number;
+  readonly headline: string;
+  readonly body: string | null;
+  readonly stale: 'turn' | 'session' | null;
+  readonly unread: boolean;
   /** The short ID of the session that wrote it, and when that session ended; null without a session or before it has one. */
-  shortId?: string | null;
-  endedAt?: number | null;
+  readonly shortId?: string | null;
+  readonly endedAt?: number | null;
 }
 
 export interface ArtifactView {
@@ -450,14 +450,14 @@ export interface InfoNotice {
 /** What the list's header shows besides the list (`PageHeader` in the server's `page.ts`). */
 export interface PageHeader {
   /** The bell's notices, oldest first; empty with none. */
-  notices: PageNotice[];
-  sources: SourceGroup[];
+  readonly notices: readonly PageNotice[];
+  readonly sources: readonly SourceGroup[];
   /** The repos an ad-hoc prompt can run in, the first being the default. */
-  repoRoots: string[];
+  readonly repoRoots: readonly string[];
   /** The schedules the New session form can run now. */
-  schedules: Array<{ name: string; playbook: string }>;
+  readonly schedules: Array<{ name: string; playbook: string }>;
   /** The registered providers in display order. */
-  providers: ProviderDescriptor[];
+  readonly providers: readonly ProviderDescriptor[];
 }
 
 /** A slash command a session offers: a built-in or one of its skills, without its slash. */
@@ -518,12 +518,12 @@ export interface PageForm {
 
 /** One group of the page's list, in its order (PRD R27). */
 export interface PageGroup {
-  key: string;
-  title: string;
+  readonly key: string;
+  readonly title: string;
   /** The group's codicon glyph. */
-  glyph: string;
-  empty: string | null;
-  rows: PageRow[];
+  readonly glyph: string;
+  readonly empty: string | null;
+  readonly rows: readonly PageRow[];
 }
 
 /** A change row's status letter, as VS Code's Source Control shows it: added, modified, deleted, renamed, untracked, or a conflict (PRD R118). */

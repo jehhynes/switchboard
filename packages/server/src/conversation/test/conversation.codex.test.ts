@@ -219,7 +219,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const requests=p.adapter().requests(p.store.sessions.session('s1')!);
     expect(requests).toEqual([{shape:'request',id:'1:0',kind:'question',title:'Codex has a question',questions:[{id:'color',question:'Which color do you choose?',options:['Red','Blue']}],decisions:[{id:'accept',label:'Allow once'},{id:'decline',label:'Deny'},{id:'cancel',label:'Cancel'}]}]);
     // The page gets the request as the session's interaction, with no prompt in a terminal to read.
-    expect((p.service.hello(p.key) as {sessions:Array<{interactions:unknown[]}>}).sessions[0]!.interactions).toEqual(requests);
+    expect((p.service.hello(p.key) as {sessions:Array<{interactions:readonly unknown[]}>}).sessions[0]!.interactions).toEqual(requests);
     const answer={...p.body,requestId:'1:0',answer:{color:'Red'}};
     expect((await answerVia(p.service, {...answer,pageKey:p.other})).status).toBe(403);
     expect((await answerVia(p.service, {...answer,scopeGen:99})).status).toBe(409);
