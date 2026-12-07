@@ -529,7 +529,7 @@ describe('drawing', () => {
       listGroup('unstarted', [], { empty: 'Nothing waits to be started.' }),
     ];
 
-    root.innerHTML = html(renderList(groups, 3, new Set(), false, null, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON }));
+    root.innerHTML = html(renderList(groups, 3, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON }));
 
     expect([...root.querySelectorAll('.group-head')].map((head) => [head.querySelector('.group-title')!.textContent, head.querySelector('.group-count')!.textContent, head.getAttribute('aria-expanded')])).toEqual([
       ['Ready for review', '2', 'true'],
@@ -569,8 +569,8 @@ describe('drawing', () => {
     expect(root.querySelector('[data-work-item="9"] .playbook')!.textContent).toBe('session');
     expect(root.querySelector('.count')).toBeNull();
     // The dropdown shows no count, and no dot for the selected conversation's own unread items.
-    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session(), unread: 3 }, { ...newView(), picker: true }))).not.toContain('class="count"');
-    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session(), unread: 3 }, { ...newView(), picker: true }))).not.toContain('unread-dot');
+    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session(), unread: 3 }, newView()), 'button.picker')).not.toContain('class="count"');
+    expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, workItem: { ...scope.workItem!, unread: 3 } }, session: session(), unread: 3 }, newView()), 'button.picker')).not.toContain('unread-dot');
   });
 
   it("draws a row's three lines from the server's list row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
@@ -586,7 +586,7 @@ describe('drawing', () => {
     ];
     const full = listRow(1, { priority: 'Priority: P1', time: { text: '2h', title: 'In queue since 11:40' }, url: 'https://github.com/o/r/issues/1', links, returned: 2, comment: { glyph: '\u{ea6b}', title: 'Nov 20\nWaits on Sam' }, mark: { kind: 'limited', glyph: '\u{eba2}', title: 'Usage limit' }, details });
 
-    root.innerHTML = html(renderList([listGroup('progress', [full, listRow(2)])], null, new Set(), false, null, new Map(), false, { github: GITHUB_ICON }));
+    root.innerHTML = html(renderList([listGroup('progress', [full, listRow(2)])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON }));
 
     const row = root.querySelector<HTMLElement>('[data-work-item="1"]')!;
     const [head, line2, line3] = [...row.children] as HTMLElement[];
@@ -646,7 +646,7 @@ describe('drawing', () => {
       listRow(3, { ticket: 'wiki 7', ticketNumber: '7', sourceKind: 'wiki' }),
     ];
 
-    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, null, new Map(), false, icons));
+    root.innerHTML = html(renderList([listGroup('progress', rows)], null, new Set(), false, undefined, new Map(), false, icons));
 
     // The label before the number is a part of its own, which page.css hides from view, as the logo stands for it.
     const logos = [icons.github.path, icons.zoho.path, icons.wiki.path];
@@ -715,7 +715,7 @@ describe('drawing', () => {
     // A closed band still shows the selected row; the operator's choice opens or closes a band; a search opens every band.
     root.innerHTML = html(renderList([done], 9, new Set()));
     expect(bands()[2]![3]).toEqual(['9']);
-    root.innerHTML = html(renderList([done], null, new Set(), false, null, new Map([['done:Today', false], ['done:Last week', true]])));
+    root.innerHTML = html(renderList([done], null, new Set(), false, undefined, new Map([['done:Today', false], ['done:Last week', true]])));
     expect(bands().map((band) => band[2])).toEqual(['false', 'true', 'true']);
     root.innerHTML = html(renderList([done], null, new Set(), true));
     expect(bands().map((band) => band[3])).toEqual([['5', '6'], ['7'], ['8', '9']]);
@@ -734,7 +734,7 @@ describe('drawing', () => {
     // The provider's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
     // names it; the button shows the work item's title over the session's name, both in its tooltip.
     const workItem = { ...scope.workItem!, provider: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, provider: 'claude' }, { sessionId: 'e0', title: 'Setup session', state: 'ended' as const, startedAt: 0 }] };
-    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }, { ...newView(), picker: true }));
+    root.innerHTML = html(renderHeader({ ...EMPTY, connected: true, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, scope: { ...scope, workItem }, session: session({ provider: 'codex' }) }, newView()), 'button.picker');
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.provider')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
       [['codicon', 'provider', 'title'], 'Codex', 'Review PR 21576'],
       [['codicon', 'provider', 'title'], 'Claude', 'Fix the badge'],

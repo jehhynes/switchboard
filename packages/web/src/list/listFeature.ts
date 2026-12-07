@@ -5,10 +5,10 @@ import type { Route as Declared } from '@switchboard/core/route';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import { h } from 'preact';
-import type { ComponentChild, VNode } from 'preact';
+import type { ComponentChild } from 'preact';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import { HeaderActionsContext, menuRows, renderPoolHead, RowMenuActionsContext } from '../conversation/header.js';
+import { HeaderActionsContext, renderPoolHead, RowMenuActionsContext, rowMenuState } from '../conversation/header.js';
 import type { HeaderActions, RowMenuActions } from '../conversation/header.js';
 import { renderDialog } from '../dialogs/dialog.js';
 import type { DialogActions } from '../dialogs/dialog.js';
@@ -26,7 +26,7 @@ import type { Pool } from '../tabs/linksFeature.js';
 import { renderPoolTabs } from '../tabs/strip.js';
 import type { TabStripOptions } from '../tabs/strip.js';
 import { listDrawer } from './drawer.js';
-import { ListActionsContext, renderList, renderListPane, sourceIcons } from './list.js';
+import { ListActionsContext, placeRowMenu, renderList, renderListPane, sourceIcons } from './list.js';
 import type { ListActions } from './list.js';
 import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
@@ -95,7 +95,10 @@ export function listFeature(inputs: ListInputs) {
   const standalone = inputs.standalone;
   const openNewTab = inputs.openNewTab;
   let listFocus: string | null = null;
-  let rowMenuPoint: { x: number; y: number } | undefined;
+  /** A row's menu closes when its `closeOn` changes (menu.tsx): `closes` counts what closed every row's menu, `rowCloses` what closed one row's. */
+  let closes = 0;
+  const rowCloses = new Map<string, number>();
+  const menuCloseOn = (key: string): string => `${closes}:${rowCloses.get(key) ?? 0}`;
   const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
   /** Pills clipped onto line 2's hidden wrap are not keyboard stops, nor are pills outside the list's Tab stop row (setListTabStop). */
   const fitListLinks = (): void => {
@@ -133,12 +136,6 @@ export function listFeature(inputs: ListInputs) {
   const listResized = typeof ResizeObserver === 'function' ? new ResizeObserver(fitListLinks) : null;
   listResized?.observe(list);
   signal.addEventListener('abort', () => listResized?.disconnect());
-  /** The row whose menu is open, while the list still has that row. */
-  const rowMenu = (): { row: string; rows: VNode[]; point?: { x: number; y: number } } | null => {
-    const row = view.rowMenu === null ? undefined : page().groups.flatMap((group) => group.rows).find((one) => rowKey(one) === view.rowMenu);
-
-    return row === undefined ? null : { row: rowKey(row), rows: menuRows(row, view), ...(rowMenuPoint === undefined ? {} : { point: rowMenuPoint }) };
-  };
   /** Keeps a group's open or closed choice for the next load; a page whose storage refuses keeps it until it reloads. */
   const keepGroup = (group: string, open: boolean): void => {
     const read = device.readJson(GROUPS_KEY);
@@ -147,22 +144,9 @@ export function listFeature(inputs: ListInputs) {
     // Storage full or refused: the choice lasts this load.
     device.writeJson(GROUPS_KEY, { ...kept, [group]: open });
   };
-  /**
-   * Places a row's open menu at its row in the viewport: where the right click was, kept as its offset from the row, or under the row's start;
-   * its row's place is read again on each draw and scroll, so the menu stays with it. Kept inside the viewport.
-   */
+  /** Places each open row menu at its row again (`placeRowMenu`), as after a draw that moved its row. */
   const placeRowMenus = (): void => {
-    const width = document.documentElement.clientWidth;
-    const height = document.documentElement.clientHeight;
-
-    for (const anchor of list.querySelectorAll<HTMLElement>('.row-menu-anchor')) {
-      const box = anchor.parentElement!.getBoundingClientRect();
-      const x = box.left + (anchor.dataset['x'] === undefined ? 8 : Number(anchor.dataset['x']));
-      const y = box.top + (anchor.dataset['y'] === undefined ? box.height - 4 : Number(anchor.dataset['y']));
-
-      anchor.style.left = `${Math.round(width === 0 ? x : Math.min(Math.max(0, x), width))}px`;
-      anchor.style.top = `${Math.round(height === 0 ? y : Math.min(Math.max(0, y), height))}px`;
-    }
+    for (const anchor of list.querySelectorAll<HTMLElement>('.row-menu-anchor')) placeRowMenu(anchor);
   };
   /**
    * Scope-bound menu controls select their row only when chosen, and wait for the server's matching scope before running, since the server runs a work
@@ -191,30 +175,6 @@ export function listFeature(inputs: ListInputs) {
     rowControl.wait(key, run);
     void select(row.workItemId, null, !opens);
   };
-  const openRowMenu = (key: string, point?: { x: number; y: number }): void => {
-    const row = rowByKey(key);
-    if (row === null || menuRows(row, view).length === 0) return;
-    listFocus = key;
-    closeMenus();
-    view.picker = false;
-    view.rowMenu = key;
-    rowMenuPoint = point;
-    draw();
-    // The menu itself takes the focus, with no row chosen, so Enter alone runs nothing; Down or Up chooses the first or last row.
-    list.querySelector<HTMLElement>('.row-menu')?.focus();
-  };
-  list.addEventListener('contextmenu', (event) => {
-    const target = event.target as HTMLElement;
-    const entry = target.closest<HTMLElement>('.list-row');
-    if (entry === null) return;
-    event.preventDefault();
-    if (target.closest('.row-menu') !== null) return;
-    const row = entry.querySelector<HTMLElement>('.row')!;
-    // Windows can follow the Menu key's keydown with contextmenu after focus has moved into the menu.
-    if (view.rowMenu === row.dataset['row'] && event.button !== 2) return;
-    const box = row.parentElement!.getBoundingClientRect();
-    openRowMenu(row.dataset['row']!, { x: event.clientX - box.left, y: event.clientY - box.top });
-  }, { signal });
   list.addEventListener('focusin', (event) => {
     const target = event.target as HTMLElement;
     const stop = target.closest('.row, .group-head, .band-head');
@@ -228,7 +188,7 @@ export function listFeature(inputs: ListInputs) {
     target.scrollIntoView?.({ block: 'nearest' });
   }, { signal });
   list.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || view.rowMenu !== null) return;
+    if (event.defaultPrevented) return;
     const target = event.target as HTMLElement;
     if (target.matches('.pill[data-action="open-link"], .row-head .questions') && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
@@ -237,10 +197,7 @@ export function listFeature(inputs: ListInputs) {
     }
     if (!target.matches('.row, .group-head, .band-head')) return;
     const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-    if (target.matches('.row') && ((plain && event.key === 'ContextMenu') || (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === 'F10'))) {
-      event.preventDefault();
-      openRowMenu(target.dataset['row']!);
-    } else if (plain && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    if (plain && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();
       const stops = [...list.querySelectorAll<HTMLElement>('.row, .group-head, .band-head')];
       const next = stops[stops.indexOf(target) + (event.key === 'ArrowDown' ? 1 : -1)];
@@ -253,11 +210,11 @@ export function listFeature(inputs: ListInputs) {
       target.click();
     }
   }, { signal });
+  // A control waiting for its work item takes Escape before any part of the page, a menu reopened meanwhile included, so Escape always cancels it.
   root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && rowControl.take() !== null) {
-      event.preventDefault();
-      return;
-    }
+    if (event.key === 'Escape' && rowControl.take() !== null) event.preventDefault();
+  }, { capture: true, signal });
+  root.addEventListener('keydown', (event) => {
     if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !page().connected || view.dialog !== null || settingsOpen() || root.querySelector('.dialog-backdrop') !== null) return;
     event.preventDefault();
     const rows = page().groups.flatMap((group) => group.rows.map((row) => ({ group, row })));
@@ -269,7 +226,6 @@ export function listFeature(inputs: ListInputs) {
       const entry = rows[((start + (event.shiftKey ? -step : step)) % rows.length + rows.length) % rows.length]!;
       // A stripe is the server's operator-turn signal.
       if (!['blocked', 'review'].includes(entry.group.key) || entry.row.stripe === null || entry.row.workItemId === null) continue;
-      closeMenus();
       listFocus = rowKey(entry.row);
       const hidden = !search.filtered(page().groups).groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus));
       if (hidden) search.clearAll();
@@ -291,15 +247,9 @@ export function listFeature(inputs: ListInputs) {
   /** Opens a row's link in this computer's default browser, or shows why not. */
   const openOnComputer = (row: PageRow, url: string): void =>
     void callRoute(ROW_OPEN, { opId: newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || showError(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
-  /** Closes the header's actions menu and the list's row menu. */
-  const closeMenus = (): void => {
-    view.actions = false;
-    view.rowMenu = null;
-    view.linkMenu = false;
-  };
   /**
    * Shows a pool ticket in the work item's place (`pool.show`), at `url` for one of its links: the list's focus moves to its row, and the
-   * menus, the session dropdown and the drawer close. False where it does not show.
+   * drawer closes. False where it does not show.
    */
   const showPool = (key: string, url: string | null = null): boolean => {
     if (!pool.show(key, url)) {
@@ -307,8 +257,6 @@ export function listFeature(inputs: ListInputs) {
     }
 
     listFocus = key;
-    closeMenus();
-    view.picker = false;
     drawer.close();
     draw();
     return true;
@@ -321,11 +269,6 @@ export function listFeature(inputs: ListInputs) {
     const row = rowByKey(key);
     const url = row === null ? null : rowLink(row, which);
     const target = url === null ? null : tabUrl(url);
-
-    if (view.actions || view.rowMenu !== null) {
-      closeMenus();
-      draw();
-    }
 
     if (row === null || url === null || target === null) {
       return;
@@ -360,8 +303,6 @@ export function listFeature(inputs: ListInputs) {
     const row = rowByKey(key);
     const action = row?.actions.find((one) => one.id === id);
 
-    closeMenus();
-
     // A work item's controls run only on the open one, as the server checks.
     if (row === null || action === undefined || view.acting || (row.workItemId !== null && row.workItemId !== selectedRow(page())?.workItemId)) {
       draw();
@@ -387,8 +328,6 @@ export function listFeature(inputs: ListInputs) {
   /** A row's VS Code control on the selected work item: the server opens its window in VS Code, or says why not. */
   const runCommand = async (): Promise<void> => {
     const row = selectedRow(page());
-
-    closeMenus();
 
     // The selected row is always a work item's.
     if (row === null || row.workItemId === null || view.acting) {
@@ -473,14 +412,6 @@ export function listFeature(inputs: ListInputs) {
 
   dialogHost.addEventListener('input', keepDialog);
   dialogHost.addEventListener('change', keepDialog);
-  // A row's menu closes on a press outside it and its row; the row's own click closes or toggles it.
-  document.addEventListener('pointerdown', (event) => {
-    if (view.rowMenu !== null && !(event.target instanceof Element && event.target.closest('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'] === view.rowMenu)) {
-      view.rowMenu = null;
-      view.linkMenu = false;
-      draw();
-    }
-  }, { signal });
   /** The row the list draws selected: the pool ticket shown, else the work item opening or open. */
   const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (selection.pending() ?? page().scope?.workItemId ?? null));
 
@@ -489,16 +420,9 @@ export function listFeature(inputs: ListInputs) {
     act: (key, id) => forRow(key, () => chooseAction(key, id)),
     command: (key) => forRow(key, () => void runCommand()),
     report: (key, file) =>
-      forRow(key, () => {
-        closeMenus();
-        openFile(file);
-      }, true),
+      forRow(key, () => openFile(file), true),
     history: (key) => inputs.openHistory(key),
     openLink: (key, which, external) => openLink(key, which, external),
-    linkMenu: () => {
-      view.linkMenu = !view.linkMenu;
-      draw();
-    },
   };
   /** What the list's rows, headings and pills do (list.tsx). */
   const listActions: ListActions = {
@@ -511,14 +435,10 @@ export function listFeature(inputs: ListInputs) {
       listFocus = key;
       inputs.gotoQuestions(workItemId);
     },
-    poolRow: (key) => {
-      // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
-      if (showPool(key)) {
-        return;
-      }
-
-      // The menu is fixed to the viewport and flips up where the row has no room under it (`fitMenus`), so the list does not scroll for it.
-      if (view.rowMenu === key) { closeMenus(); draw(); } else { openRowMenu(key); }
+    // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
+    poolRow: (key) => showPool(key),
+    menu: (key) => {
+      listFocus = key;
     },
     openLink: (key, which, external) => openLink(key, which, external),
     group: (group) => {
@@ -572,7 +492,7 @@ export function listFeature(inputs: ListInputs) {
       const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
       const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
       if (listFocus !== null && !page().groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus))) listFocus = null;
-      mount(list, rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenu(), view.bands, true, sourceIcons(page().header)), h(SearchEnd, { search, empty: listed.groups.every((group) => group.rows.length === 0) })))));
+      mount(list, rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenuState(view), view.bands, true, sourceIcons(page().header), menuCloseOn), h(SearchEnd, { search, empty: listed.groups.every((group) => group.rows.length === 0) })))));
       if (focusedRow !== undefined && document.activeElement !== focused) {
         const group = page().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
         const row = listRowElement(focusedRow);
@@ -588,7 +508,6 @@ export function listFeature(inputs: ListInputs) {
     placeRowMenus,
     rowByKey,
     forRow,
-    closeMenus,
     runCommand,
     dialogGo,
     /** The list's focus moves to a row, without drawing. */
@@ -597,19 +516,10 @@ export function listFeature(inputs: ListInputs) {
     },
     /** Whether a control waiting for its work item waits for the row the list's focus is on. */
     waitsForFocus: (): boolean => rowControl.waitsFor(listFocus),
-    /** Closes the open row menu, giving the focus back to its row; false with none open. */
-    closeRowMenu: (): boolean => {
-      const opener = view.rowMenu;
-
-      if (opener === null) {
-        return false;
-      }
-
-      view.rowMenu = null;
-      view.linkMenu = false;
-      draw();
-      listRowElement(opener)?.focus();
-      return true;
+    /** Closes every row's menu, or with `key` that row's, at the next draw. */
+    closeRowMenus: (key?: string): void => {
+      if (key === undefined) closes++;
+      else rowCloses.set(key, (rowCloses.get(key) ?? 0) + 1);
     },
     /** A pool ticket shown in the work item's place (PRD R125). */
     poolView: {

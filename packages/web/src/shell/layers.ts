@@ -28,28 +28,18 @@ export interface Layers {
 const live = (child: Element): boolean => child.id === 'toast' || child.id === 'connection' || child.classList.contains('live');
 
 /**
- * The control a press, a key or the focus on `target` means. In a menu, which is gone by the time its row's dialog closes, it is what opened
- * the menu: the list row the menu belongs to, else the menu button that is open.
+ * The control a press, a key or the focus on `target` means. In a `Menu` (menu.tsx), whose menu is gone by the time its row's dialog closes,
+ * anything the menu opened, as the bell's notices, means its button, as a list row's menu means the row.
  */
-export function controlOf(target: EventTarget | null, root: ParentNode): HTMLElement | null {
+export function controlOf(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) {
     return null;
   }
 
-  // A `Menu` (menu.tsx), its button or anything it opened, as the bell's notices: its button.
-  const anchor = target.closest('[data-menu]');
+  // The Menu draws its button first, so its first control is its button; a control in the button, as a list row's pill, is itself.
+  const button = target.closest('[data-menu]')?.querySelector<HTMLElement>(CONTROL);
 
-  if (anchor !== null) {
-    return anchor.querySelector<HTMLElement>('[aria-expanded]');
-  }
-
-  const menu = target.closest('[role="menu"]');
-
-  if (menu !== null) {
-    return menu.closest('.list-row')?.querySelector<HTMLElement>('.row') ?? root.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded="true"]');
-  }
-
-  return target.closest<HTMLElement>(CONTROL);
+  return button != null && !button.contains(target) ? button : target.closest<HTMLElement>(CONTROL);
 }
 
 /** Follows the modal dialogs drawn under `root`; `root`'s children are the hosts each dialog is drawn into. */
@@ -59,7 +49,7 @@ export function modalLayers(root: HTMLElement): Layers {
   let last: HTMLElement | null = null;
   const listening = new AbortController();
   const note = (event: Event): void => {
-    last = controlOf(event.target, root) ?? last;
+    last = controlOf(event.target) ?? last;
   };
 
   document.addEventListener('pointerdown', note, { capture: true, signal: listening.signal });

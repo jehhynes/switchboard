@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { Markup, renderMarkdown } from '../markdown/markdown.js';
-import { menuRows } from '../conversation/header.js';
+import { menuRows, rowMenuState } from '../conversation/header.js';
 import { html } from './html.js';
 import { composerMax } from '../conversation/composer.js';
 import type { PageAction, PageRow } from '@switchboard/protocol';
@@ -193,7 +193,7 @@ describe('the page on a phone', () => {
       const row = { workItemId: 1, ticketId: null, ticket: 'gh 1', url: '', links: [], actions: [{ id: 'stop', label: 'Stop session', icon: 'debug-stop', group: 'state' } as PageAction, main], opens: [], history: null } as unknown as PageRow;
       const host = document.createElement('ul');
 
-      host.innerHTML = html(menuRows(row, { acting: false, linkMenu: false }));
+      host.innerHTML = html(menuRows(row, rowMenuState({ acting: false }), { open: false, toggle: () => {} }, () => {}));
       expect(host.querySelector('[data-action="row-action"] .title')?.textContent).toBe(label);
     }
   });

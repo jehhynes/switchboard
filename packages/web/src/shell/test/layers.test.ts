@@ -162,11 +162,19 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
     expect(seen).toEqual(['root:first', 'body']);
   });
 
-  it('names the opener of a menu row as the menu: the list row it belongs to, else the open menu button', () => {
-    root.innerHTML = '<div class="list-row"><div class="row" tabindex="0"></div><ul role="menu"><li><button class="in-row">Snooze…</button></li></ul></div><button class="actions" aria-haspopup="menu" aria-expanded="true"></button><ul role="menu"><li><button class="in-head">Delete</button></li></ul>';
-    expect(controlOf(root.querySelector('.in-row'), root)).toBe(root.querySelector('.row'));
-    expect(controlOf(root.querySelector('.in-head'), root)).toBe(root.querySelector('.actions'));
-    expect(controlOf(document, root)).toBeNull();
+  it("names what a Menu's menu opened as its button, a list row's as the row, and a control in the button as itself", () => {
+    root.innerHTML =
+      '<li class="list-row" data-menu=""><div class="row" tabindex="0"><span class="pill" tabindex="0">gh 1</span></div><div class="row-menu-anchor"><ul role="menu"><li><button class="in-row">Snooze…</button></li><li><button class="link-menu" aria-expanded="false">Open link</button></li></ul></div></li>' +
+      '<div class="menu-anchor" data-menu=""><button class="actions" aria-haspopup="menu" aria-expanded="true"></button><ul role="menu"><li><button class="in-head">Delete</button></li></ul></div>' +
+      '<button class="plain">Plain</button>';
+    expect(controlOf(root.querySelector('.in-row'))).toBe(root.querySelector('.row'));
+    expect(controlOf(root.querySelector('.link-menu'))).toBe(root.querySelector('.row'));
+    expect(controlOf(root.querySelector('.pill'))).toBe(root.querySelector('.pill'));
+    expect(controlOf(root.querySelector('.row'))).toBe(root.querySelector('.row'));
+    expect(controlOf(root.querySelector('.in-head'))).toBe(root.querySelector('.actions'));
+    expect(controlOf(root.querySelector('.actions'))).toBe(root.querySelector('.actions'));
+    expect(controlOf(root.querySelector('.plain'))).toBe(root.querySelector('.plain'));
+    expect(controlOf(document)).toBeNull();
   });
 
   it('stops following the page once closed, or once its root leaves the document', () => {

@@ -61,7 +61,6 @@ export interface HistoryInputs {
   show(kind: TabKind): void;
   /** Runs a row menu's control once its work item shows (`forRow`). */
   forRow(key: string, run: () => void, opens: boolean): void;
-  closeMenus(): void;
   /** Closes a tab by its ID, through its kind (`closeDoc`). */
   closeTab(id: string, focused: boolean): void;
   openLink(url: string, label: string): void;
@@ -481,7 +480,6 @@ export function historyFeature(inputs: HistoryInputs): History {
       inputs.forRow(
         row,
         () => {
-          inputs.closeMenus();
           const w = inputs.scope()?.workItemId;
 
           // A row's menu runs this once its work item's scope comes; its `hello` then puts its kept tabs back, so History opens after that.
@@ -494,9 +492,6 @@ export function historyFeature(inputs: HistoryInputs): History {
         },
         true,
       ),
-    openHere: () => {
-      inputs.closeMenus();
-      openTab();
-    },
+    openHere: () => openTab(),
   };
 }

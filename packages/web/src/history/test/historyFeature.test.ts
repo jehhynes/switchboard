@@ -52,7 +52,6 @@ describe('the History feature (historyFeature.ts)', () => {
       choose: noop,
       show: noop,
       forRow: noop,
-      closeMenus: noop,
       closeTab: noop,
       openLink: noop,
       openFile: noop,

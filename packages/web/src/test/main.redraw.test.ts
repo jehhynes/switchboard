@@ -1,4 +1,5 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { timeline } from '../conversation/timelineModel.js';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
@@ -33,6 +34,14 @@ describe('the page', () => {
     return { page, source: FakeSource.last! };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
+  /** A press on a control, as a pointer gives it: pointerdown, then click. */
+  const press = (selector: string) =>
+    act(() => {
+      const target = root.querySelector<HTMLElement>(selector)!;
+
+      target.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      target.click();
+    });
   /** Gives the page the browser's speech recognition, a fake a test drives. */
   const speech = (): void => {
     FakeRecognition.made.length = 0;
@@ -350,8 +359,9 @@ describe('the page', () => {
     control.focus();
     source.emit('unread', { workItemId: 1, count: 1 });
     expect(document.activeElement).toBe(control);
-    root.querySelector<HTMLElement>('button.actions')!.click();
-    root.querySelector<HTMLElement>('button.picker')!.click();
+    press('button.actions');
+    expect(root.querySelector('.actions-menu')).not.toBeNull();
+    press('button.picker');
     expect(root.querySelectorAll('.conversation-menu')).toHaveLength(1);
     expect(root.querySelector('.actions-menu')).toBeNull();
     // The header has no View options button (operator decision 2026-11-26).
@@ -359,19 +369,64 @@ describe('the page', () => {
     page.close();
   });
 
-  it('closes the conversation dropdown on a press outside the header and on Escape', () => {
+  it("closes the conversation dropdown on a press outside it, the header's other controls too, and on Escape, which gives the focus back to its button", () => {
     const { page, source } = start();
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
-    root.querySelector<HTMLElement>('button.picker')!.click();
+    const picker = root.querySelector<HTMLElement>('button.picker')!;
+
+    press('button.picker');
     expect(root.querySelector('.conversation-menu')).not.toBeNull();
-    root.querySelector('.conversation-menu')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(picker.getAttribute('aria-expanded')).toBe('true');
+    act(() => void root.querySelector('.conversation-menu')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(root.querySelector('.conversation-menu')).not.toBeNull();
-    root.querySelector('.timeline')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => void root.querySelector('.timeline')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(root.querySelector('.conversation-menu')).toBeNull();
-    root.querySelector<HTMLElement>('button.picker')!.click();
-    root.querySelector<HTMLElement>('button.picker')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    press('button.picker');
+    act(() => void root.querySelector('.header .list-toggle')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(root.querySelector('.conversation-menu')).toBeNull();
+    press('button.picker');
+    act(() => void root.querySelector('.conversation-menu .menu-row')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    expect(root.querySelector('.conversation-menu')).toBeNull();
+    expect(document.activeElement).toBe(picker);
+    expect(picker.getAttribute('aria-expanded')).toBe('false');
+    page.close();
+  });
+
+  it('walks the session dropdown and the actions menu with Up and Down, and Escape closes each and gives the focus back to its button', () => {
+    const { page, source } = start();
+    const workItem = { ...scope.workItem, sessions: [{ sessionId: 'e1', title: 'Earlier', state: 'ended' as const, startedAt: 0 }] };
+    const actions = [{ id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null }];
+    const key = (name: string) => act(() => void (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
+    const rows = (menu: string) => [...root.querySelectorAll<HTMLElement>(`${menu} .menu-row`)];
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { actions })])], scope: { ...scope, workItem }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+
+    for (const [button, menu, count] of [['button.picker', '.conversation-menu', 3], ['button.actions', '.actions-menu', 2]] as const) {
+      const opener = root.querySelector<HTMLElement>(button)!;
+
+      press(button);
+      opener.focus();
+      expect(rows(menu)).toHaveLength(count);
+      key('ArrowDown');
+      expect(document.activeElement).toBe(rows(menu)[0]);
+      key('ArrowDown');
+      expect(document.activeElement).toBe(rows(menu)[1]);
+      key('ArrowUp');
+      expect(document.activeElement).toBe(rows(menu)[0]);
+      // Up from the first row stays on it; Up with no row chosen goes to the last.
+      key('ArrowUp');
+      expect(document.activeElement).toBe(rows(menu)[0]);
+      key('Escape');
+      expect(root.querySelector(menu)).toBeNull();
+      expect(document.activeElement).toBe(opener);
+      press(button);
+      key('ArrowUp');
+      expect(document.activeElement).toBe(rows(menu).at(-1));
+      key('Escape');
+      expect(document.activeElement).toBe(opener);
+    }
+
     page.close();
   });
 

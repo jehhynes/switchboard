@@ -1,4 +1,5 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { loadMermaid, startPage } from '../main.js';
@@ -47,7 +48,7 @@ describe('the page in use', () => {
     return { page, source: FakeSource.last!, mermaid, opened };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  const click = (selector: string) => void act(() => root.querySelector<HTMLElement>(selector)!.click());
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
     const panel = root.querySelector('#panel')!.cloneNode(true) as Element;

@@ -1,4 +1,5 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { timeline } from '../conversation/timelineModel.js';
 import { collapsedGroups } from '../list/listState.js';
 import { startPage } from '../main.js';
@@ -196,11 +197,11 @@ describe('the page', () => {
     expect(root.classList.contains('listing')).toBe(false);
 
     // With the header's dropdown open the swipe is the menu's, and the conversation stays.
-    root.querySelector<HTMLElement>('.header .picker')!.click();
+    act(() => root.querySelector<HTMLElement>('.header .picker')!.click());
     expect(root.querySelector('.menu, [role="menu"]')).not.toBeNull();
     swipe(root.querySelector('#panel .timeline')!);
     expect(root.classList.contains('listing')).toBe(false);
-    root.querySelector<HTMLElement>('.header .picker')!.click();
+    act(() => root.querySelector<HTMLElement>('.header .picker')!.click());
     expect(root.querySelector('.menu, [role="menu"]')).toBeNull();
 
     swipe(root.querySelector('#panel .timeline')!);
@@ -537,8 +538,8 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     // with no loading note when the page widens.
     resizeTo(1000);
     refuse = true;
-    root.querySelector<HTMLElement>('[data-action="actions"]')!.click();
-    root.querySelector<HTMLElement>('.actions-menu [data-action="row-history"]')!.click();
+    act(() => root.querySelector<HTMLElement>('[data-action="actions"]')!.click());
+    act(() => root.querySelector<HTMLElement>('.actions-menu [data-action="row-history"]')!.click());
     expect(root.querySelector('#head [data-tab="history"]')?.getAttribute('aria-selected')).toBe('true');
     expect(root.classList.contains('off-conversation')).toBe(true);
     root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();

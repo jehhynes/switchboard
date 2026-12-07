@@ -593,9 +593,10 @@ const measure = `(() => {
     // Each key's and issue link's logo, and whether its source label shows, which its logo stands for.
     keys: [...document.querySelectorAll('#list .row-line .pill.ticket, #list .row-line .pill.link.issue')].filter(shown).map((pill) => { const label = pill.querySelector('.key-label'); return { text: pill.querySelector('.pill-text').textContent, issue: pill.classList.contains('issue'), logo: pill.querySelector(':scope > svg.source-logo path')?.getAttribute('d') ?? null, label: label === null ? null : label.getBoundingClientRect().width > 1.5 }; }),
     pills: [...document.querySelectorAll('#list .row-line:not(.row-details)')].filter(shown).flatMap((line, at) => {
-      // The list has one Tab stop (listFeature.ts, setListTabStop): focused, this row is it, and only its pills that show are keyboard stops.
-      line.closest('.row').focus({ preventScroll: true });
-      // A dialog over the list, as Settings, keeps the focus, so its rows' stops are not measured.
+      // The list has one Tab stop (listFeature.ts, setListTabStop): focused, this row is it, and only its pills that show are keyboard stops. An
+      // open row menu, which closes once the focus leaves it (menu.tsx), keeps the focus.
+      if (document.querySelector('#list .row-menu') === null) line.closest('.row').focus({ preventScroll: true });
+      // A dialog over the list, as Settings, keeps the focus too, so its rows' stops are not measured.
       const focused = document.activeElement === line.closest('.row');
       const others = focused ? [...document.querySelectorAll('#list .pill[data-action]')].filter((pill) => pill.tabIndex === 0 && pill.closest('.row') !== line.closest('.row')).length : 0;
       const edge = line.getBoundingClientRect();

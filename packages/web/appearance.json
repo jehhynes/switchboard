@@ -325,8 +325,8 @@
     "shell/dark-ipad-landscape-questions.png": "caad37946d11796b02023f15606bd6e4",
     "shell/dark-ipad-landscape-row-comment.png": "da26a76827fb3132e4973abb1971a659",
     "shell/dark-ipad-landscape-row-done.png": "993984e02b64b1dbb7fc1e1ad88abbd7",
-    "shell/dark-ipad-landscape-row-menu-open.png": "11f97f67e1df4d54a05764d3062fd0b8",
-    "shell/dark-ipad-landscape-row-menu.png": "11f97f67e1df4d54a05764d3062fd0b8",
+    "shell/dark-ipad-landscape-row-menu-open.png": "bf4bdb2c872f94254eaeef0067bd16cd",
+    "shell/dark-ipad-landscape-row-menu.png": "bf4bdb2c872f94254eaeef0067bd16cd",
     "shell/dark-ipad-landscape-row-snooze.png": "721c32a37fe732fafabd7b2e64492f2b",
     "shell/dark-ipad-landscape-settings-advanced.png": "61ecd61dd0183c8395b33443f473e022",
     "shell/dark-ipad-landscape-settings-devices.png": "432d5640c89d47ef97f4238295e34bae",
@@ -420,8 +420,8 @@
     "shell/dark-iphone-landscape-questions.png": "eb8ee12ee72e98f81db166ae6fcbfb7b",
     "shell/dark-iphone-landscape-row-comment.png": "1effa07fe6ab6690e85d79b9e8ab9611",
     "shell/dark-iphone-landscape-row-done.png": "4a46445cb81b3d8b4683f3833a062ea9",
-    "shell/dark-iphone-landscape-row-menu-open.png": "61430c8b188e3d1c5b020fea9bc02ecb",
-    "shell/dark-iphone-landscape-row-menu.png": "c96ce397f9ba2bfad3759059179b2f14",
+    "shell/dark-iphone-landscape-row-menu-open.png": "e9a2bb531a91af19d27b27d6dee66a50",
+    "shell/dark-iphone-landscape-row-menu.png": "1a7bd4fe3957256bde2f11fb5d581e9a",
     "shell/dark-iphone-landscape-row-snooze.png": "c2218499e008ec95f4c22a00caa62e78",
     "shell/dark-iphone-landscape-settings-advanced.png": "829b45304fe5699bcba525d0242cf1bf",
     "shell/dark-iphone-landscape-settings-devices.png": "6c4c315867aa74cde49f50df9b17a22d",
@@ -516,8 +516,8 @@
     "shell/dark-iphone-portrait-questions.png": "a116ef79456ae47da5a50eaf366fc6be",
     "shell/dark-iphone-portrait-row-comment.png": "22d79448878aef1c5454c939e54276c0",
     "shell/dark-iphone-portrait-row-done.png": "6b8c1bf1369c0f26e921f51208c014c5",
-    "shell/dark-iphone-portrait-row-menu-open.png": "edf8a509efc137ee31cb557c800fb577",
-    "shell/dark-iphone-portrait-row-menu.png": "edf8a509efc137ee31cb557c800fb577",
+    "shell/dark-iphone-portrait-row-menu-open.png": "feccbaea07067febf423db0844c89283",
+    "shell/dark-iphone-portrait-row-menu.png": "feccbaea07067febf423db0844c89283",
     "shell/dark-iphone-portrait-row-snooze.png": "7a40df29e184bd8f41872c3786074e31",
     "shell/dark-iphone-portrait-settings-advanced.png": "07ea2456092fb651b3c51a1a5d132638",
     "shell/dark-iphone-portrait-settings-devices.png": "8bc8822c42766fc7fbadf445cc6e2009",
@@ -694,8 +694,8 @@
     "shell/light-ipad-landscape-questions.png": "ce48c32eb77410280871e3bb986c093a",
     "shell/light-ipad-landscape-row-comment.png": "6a10da43c6b1c3e59f1f21c9ab31207c",
     "shell/light-ipad-landscape-row-done.png": "8f83d5368752b2987c0f3304d3cb8f0a",
-    "shell/light-ipad-landscape-row-menu-open.png": "c8d9c519e27e34b048be9abc3c0c5eca",
-    "shell/light-ipad-landscape-row-menu.png": "c8d9c519e27e34b048be9abc3c0c5eca",
+    "shell/light-ipad-landscape-row-menu-open.png": "4d89363dbd9387d2d0266442789b2fdb",
+    "shell/light-ipad-landscape-row-menu.png": "4d89363dbd9387d2d0266442789b2fdb",
     "shell/light-ipad-landscape-row-snooze.png": "b4181d6fcfd20eda489fe0490ecf4ebd",
     "shell/light-ipad-landscape-settings-advanced.png": "1e8223c400179db67752fb64bd0aa0df",
     "shell/light-ipad-landscape-settings-devices.png": "1dc108b9ccb32db222ef817a8444de40",
@@ -789,8 +789,8 @@
     "shell/light-iphone-landscape-questions.png": "f2bd3fc87e2c0561e9bb205e0f3c461e",
     "shell/light-iphone-landscape-row-comment.png": "9850ee7bf85ad2998dcb8affa845c134",
     "shell/light-iphone-landscape-row-done.png": "343805481179394e88e0d2d841b69ae4",
-    "shell/light-iphone-landscape-row-menu-open.png": "e54120d2e3e41c3a37e82ac1508fe02c",
-    "shell/light-iphone-landscape-row-menu.png": "3f7aac6c20a787136c8e746a00b0e783",
+    "shell/light-iphone-landscape-row-menu-open.png": "973d715cfd9456769b7cb1415cf477c3",
+    "shell/light-iphone-landscape-row-menu.png": "ae67a7f85f9c188f387f3103b5386e00",
     "shell/light-iphone-landscape-row-snooze.png": "e10298c4b065a6da0ffd4560fedfe4f4",
     "shell/light-iphone-landscape-settings-advanced.png": "2632cf9d0527f43041e36d67aaaefd30",
     "shell/light-iphone-landscape-settings-devices.png": "68eb77ad81f533c360de91e5b4f9c954",
@@ -885,8 +885,8 @@
     "shell/light-iphone-portrait-questions.png": "fbb68ae33ab6e8828101fe9ab28c12a4",
     "shell/light-iphone-portrait-row-comment.png": "ed3174719cc293fe3553c998bc0899b4",
     "shell/light-iphone-portrait-row-done.png": "1edd8948247526dbd67491a4ee4302ca",
-    "shell/light-iphone-portrait-row-menu-open.png": "1bc8312e77aebfc7fa284d4f71be8e86",
-    "shell/light-iphone-portrait-row-menu.png": "1bc8312e77aebfc7fa284d4f71be8e86",
+    "shell/light-iphone-portrait-row-menu-open.png": "977d68a91ce8e2fb6c3647251d304c89",
+    "shell/light-iphone-portrait-row-menu.png": "977d68a91ce8e2fb6c3647251d304c89",
     "shell/light-iphone-portrait-row-snooze.png": "2f29447468e3b14f4fa52ef88a3b2556",
     "shell/light-iphone-portrait-settings-advanced.png": "19e3d53507a7e5806346e4de5c4fc427",
     "shell/light-iphone-portrait-settings-devices.png": "528fe203276e73f191545d64f97e73aa",
@@ -910,5 +910,79 @@
     "shell/light-iphone-portrait-tab-menu-open.png": "5f20587216cd7bfea058fce971962cdd",
     "shell/light-iphone-portrait-tab-menu.png": "677866598e7492f580850ac6a968c5e2",
     "shell/light-iphone-portrait-tabs.png": "3f3b5ea05c0aea4a1edc8d8e9c782a35"
-  }
+  },
+  "accepted": [
+    {
+      "shot": "shell/dark-ipad-landscape-row-menu-open.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-row-menu.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-row-menu-open.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-row-menu.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-row-menu-open.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-row-menu.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-row-menu-open.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-row-menu.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-row-menu-open.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-row-menu.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-row-menu-open.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-row-menu.png",
+      "reason": "The shell check no longer focuses each list row while a row menu is open, since a Menu closes when the focus leaves it; the shot shows the menu with its own focus, without the last row's focus ring and the list scroll that focusing it caused",
+      "commit": "ad99cb14d",
+      "date": "2026-12-07"
+    }
+  ]
 }

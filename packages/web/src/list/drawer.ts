@@ -79,7 +79,7 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
   const drawerKept = (): boolean => {
     const focused = document.activeElement;
 
-    return overDrawer || root.classList.contains('resizing') || view.rowMenu !== null || view.dialog !== null || drawer.querySelector('.menu') !== null || listDialog.querySelector('.dialog-backdrop') !== null || ((focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && drawer.contains(focused));
+    return overDrawer || root.classList.contains('resizing') || view.dialog !== null || drawer.querySelector('.menu') !== null || listDialog.querySelector('.dialog-backdrop') !== null || ((focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && drawer.contains(focused));
   };
   const openDrawer = (how: 'open' | 'hover'): void => {
     if (!drawerMode()) {

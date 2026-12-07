@@ -777,7 +777,7 @@ describe('the page in use', () => {
       // The comment's send waits; Open report and then History from the row's menu open the work item on its History tab once it is sent, and
       // the report, chosen first, never opens.
       answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>((done) => (release = done)) };
-      const menu = () => root.querySelector('.row[data-row="item:1"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }));
+      const menu = () => act(() => void root.querySelector('.row[data-row="item:1"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true })));
 
       menu();
       click('.row-menu [data-action="row-report"]');

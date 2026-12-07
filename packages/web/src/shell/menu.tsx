@@ -18,17 +18,17 @@ function shows(row: HTMLElement, menu: HTMLElement): boolean {
 }
 
 /** Places a menu under its button in the viewport (`placeMenus`), as wide as its CSS allows. */
-function placeInView(anchor: HTMLElement): void {
+export function placeInView(anchor: HTMLElement): void {
   placeMenus(anchor, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
 }
 
 export interface MenuProps {
   /** The element that holds the button and the menu, and its class. */
-  as?: 'div' | 'span';
+  as?: 'div' | 'span' | 'li';
   class: string;
   attrs?: Record<string, string>;
-  /** Draws the button, which opens and closes the menu with `toggle`. */
-  button(open: boolean, toggle: (event: MouseEvent) => void): ComponentChildren;
+  /** Draws the button, which opens and closes the menu with `toggle`, or with `on` opens or closes it, as a list row's right click opens its menu. */
+  button(open: boolean, toggle: (event: Event, on?: boolean) => void): ComponentChildren;
   /** Draws the open menu; a row that is done with it calls `close`, with `refocus` to give the focus back to the button. */
   children(close: (refocus?: boolean) => void): ComponentChildren;
   /** Places the open menu after each draw, a resize and a scroll; by default under its button in the viewport. */
@@ -53,9 +53,9 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
     setOpen(false);
     if (refocus) opener.current?.focus();
   };
-  const toggle = (event: MouseEvent): void => {
+  const toggle = (event: Event, on = !open): void => {
     opener.current = event.currentTarget as HTMLElement;
-    setOpen(!open);
+    setOpen(on);
   };
   const keyDown = (event: KeyboardEvent): void => {
     if (!open || event.defaultPrevented || anchor.current === null) return;

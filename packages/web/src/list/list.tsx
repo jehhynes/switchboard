@@ -1,5 +1,6 @@
 // The page's list of work items (architecture.md § Web page).
 import type { ComponentChildren, VNode } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@switchboard/core/group';
 import { bandOpen, rowKey } from './listState.js';
 import type { PageGroup, PageHeader, PageRow } from '@switchboard/protocol';
@@ -8,6 +9,9 @@ import type { SourceIcon } from '@switchboard/core';
 import { WindowRows } from './windowRows.js';
 import { kept } from '../shell/island.js';
 import { handlersContext } from '../shell/handlersContext.js';
+import { Menu, placeInView } from '../shell/menu.js';
+import { hasRowMenu, RowMenu, rowMenuState } from '../conversation/header.js';
+import type { RowMenuState } from '../conversation/header.js';
 
 /** What the list's rows, headings and pills do, by the row's key (`rowKey`), given by the list feature. */
 export interface ListActions {
@@ -15,8 +19,10 @@ export interface ListActions {
   open(row: string, workItemId: number): void;
   /** A row's waiting questions: opens its work item at its oldest open card. */
   questions(row: string, workItemId: number): void;
-  /** A pool ticket's row: shows its ticket, or opens its menu. */
-  poolRow(row: string): void;
+  /** A pool ticket's row: shows its ticket; false where the page shows none, so the row opens its menu. */
+  poolRow(row: string): boolean;
+  /** A row's menu opened: the list's keyboard place moves to its row, as F8 starts from it. */
+  menu(row: string): void;
   /** A pill with a link: opens it, `external` in a browser tab outside the page. */
   openLink(row: string, which: string, external: boolean): void;
   /** Opens or closes a group, or a band by `<group>:<band>`. */
@@ -61,7 +67,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * pills and Returned whole, from the last, where they do not fit (list.css, Line 2); line 3 the mark and the
  * details, a muted " · " between them, in their tones. The row's stripe is on its left edge.
  */
-function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }: { row: PageRow; selected: boolean; menu: ComponentChildren | null; menuPoint: { x: number; y: number } | undefined; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>> }) {
+function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>> }) {
   const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
   // The questions waiting on the operator: an icon after the title on line 1, where only the title gives up room, so it is never cut or left out;
@@ -82,7 +88,8 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }:
     );
   const classes = ['row', ...(row.stripe === null ? [] : [`stripe-${row.stripe}`]), ...(row.dim ? ['dim'] : []), ...(selected ? ['selected'] : [])].join(' ');
   const key = rowKey(row);
-  const hasMenu = row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || row.workItemId !== null;
+  // Where a right click opened the row's menu, from the row's corner; undefined for under the row's start.
+  const [point, setPoint] = useState<{ x: number; y: number } | undefined>(undefined);
   // Without the browser pane a pill with a link opens it instead of the row's click (PRD R52).
   const opens = (which: string): Opens | undefined =>
     pillsOpen
@@ -117,48 +124,136 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, index, total, icons }:
       ? { 'data-action': 'pool-menu', 'data-row': key, ...(selected ? { 'aria-current': 'true' } : {}) }
       : { 'data-action': 'select', 'data-work-item': String(workItemId), 'aria-current': String(selected) };
 
+  const attrs: Record<string, string> = index === undefined ? {} : { 'data-window-row': key, 'aria-posinset': String(index + 1), 'aria-setsize': String(total) };
+  const plain = (event: KeyboardEvent): boolean => !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+
+  // The row and its menu, which a right click, the Menu key or Shift+F10 opens, and a pool ticket's click where it shows no ticket. Any click in the
+  // row, a pill's too, closes it.
   return (
-    <li class="list-row" data-window-row={index === undefined ? undefined : key} aria-posinset={index === undefined ? undefined : index + 1} aria-setsize={total}>
-      <div role="group" aria-label={row.title} aria-description="Press Enter to open" tabIndex={0} class={classes} data-row={key} {...click} title={row.title} onClick={() => (workItemId === null ? actions.poolRow(key) : actions.open(key, workItemId))}>
-        <span class="row-head">
-          {row.priority === null ? null : <span class="priority" role="img" title={row.priority} aria-label={row.priority}></span>}
-          <span class="row-title">{row.title}</span>
-          {waiting === 0 ? null : (
-            <span class="questions" role="button" tabIndex={-1} aria-label={waitingText} aria-description="Opens the work item at its questions" title={`${waitingText}\nOpens the work item at its questions`} data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
-                event.stopPropagation();
-                actions.questions(key, row.workItemId!);
-              }}>
-              <span class="codicon codicon-question" aria-hidden="true"></span>
+    <Menu
+      as="li"
+      class="list-row"
+      attrs={attrs}
+      place={placeAtRow}
+      closeOn={closeOn}
+      button={(open, toggle) => {
+        /** Opens the row's menu, at `at` in the row for a right click; a row with nothing to offer opens none. */
+        const openMenu = (event: Event, at?: { x: number; y: number }): void => {
+          if (!hasRowMenu(row)) return;
+          setPoint(at);
+          toggle(event, true);
+          actions.menu(key);
+        };
+
+        return (
+          <div
+            role="group"
+            aria-label={row.title}
+            aria-description="Press Enter to open"
+            tabIndex={0}
+            class={classes}
+            data-row={key}
+            {...click}
+            title={row.title}
+            onClickCapture={(event) => {
+              if (open) toggle(event, false);
+            }}
+            onClick={(event) => {
+              if (workItemId !== null) actions.open(key, workItemId);
+              else if (!actions.poolRow(key) && !open) openMenu(event);
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              // Windows can follow the Menu key's keydown with contextmenu after the menu has opened.
+              if (open && event.button !== 2) return;
+              const box = event.currentTarget.parentElement!.getBoundingClientRect();
+              openMenu(event, { x: event.clientX - box.left, y: event.clientY - box.top });
+            }}
+            onKeyDown={(event) => {
+              if (event.defaultPrevented || event.target !== event.currentTarget) return;
+              if ((plain(event) && event.key === 'ContextMenu') || (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === 'F10')) {
+                event.preventDefault();
+                openMenu(event);
+              }
+            }}
+          >
+            <span class="row-head">
+              {row.priority === null ? null : <span class="priority" role="img" title={row.priority} aria-label={row.priority}></span>}
+              <span class="row-title">{row.title}</span>
+              {waiting === 0 ? null : (
+                <span class="questions" role="button" tabIndex={-1} aria-label={waitingText} aria-description="Opens the work item at its questions" title={`${waitingText}\nOpens the work item at its questions`} data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
+                    event.stopPropagation();
+                    actions.questions(key, row.workItemId!);
+                  }}>
+                  <span class="codicon codicon-question" aria-hidden="true"></span>
+                </span>
+              )}
+              {row.time === null ? null : <span class="row-time" title={row.time.title}>{row.time.text}</span>}
             </span>
-          )}
-          {row.time === null ? null : <span class="row-time" title={row.time.title}>{row.time.text}</span>}
-        </span>
-        <span class="row-line">
-          {row.comment === null ? null : <span class="codicon comment" role="img" title={row.comment.title} aria-label="Comments">{row.comment.glyph}</span>}
-          {playbook}
-          <Pill classes={`ticket${icon?.keyColor === undefined ? '' : ' key-color'}`} style={icon?.keyColor === undefined ? undefined : themeColor('key', icon.keyColor)} logo={<SourceLogo enabled={true} icon={icon} />} {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })} text={number ?? row.ticket} title={row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`} opens={row.url === '' ? undefined : opens('ticket')} />
-          {pills.length === 0 ? null : (
-            <span class="row-links">
-              {pills.map((pill) => (
-                <Pill {...pill} />
-              ))}
+            <span class="row-line">
+              {row.comment === null ? null : <span class="codicon comment" role="img" title={row.comment.title} aria-label="Comments">{row.comment.glyph}</span>}
+              {playbook}
+              <Pill classes={`ticket${icon?.keyColor === undefined ? '' : ' key-color'}`} style={icon?.keyColor === undefined ? undefined : themeColor('key', icon.keyColor)} logo={<SourceLogo enabled={true} icon={icon} />} {...(number === null ? {} : { label: row.ticket.slice(0, -number.length) })} text={number ?? row.ticket} title={row.url === '' ? row.ticket : `${row.ticket}\n${row.url}`} opens={row.url === '' ? undefined : opens('ticket')} />
+              {pills.length === 0 ? null : (
+                <span class="row-links">
+                  {pills.map((pill) => (
+                    <Pill {...pill} />
+                  ))}
+                </span>
+              )}
             </span>
-          )}
-        </span>
-        {mark === null && details.length === 0 ? null : (
-          <span class="row-line row-details">
-            {mark}
-            {details}
-          </span>
-        )}
-      </div>
-      {menu === null ? null : (
-        <div class="row-menu-anchor" data-x={menuPoint === undefined ? undefined : String(menuPoint.x)} data-y={menuPoint === undefined ? undefined : String(menuPoint.y)}>
-          <ul class="glass menu row-menu" role="menu" aria-label={`Actions for ${row.title}`} tabIndex={-1}>{menu}</ul>
-        </div>
-      )}
-    </li>
+            {mark === null && details.length === 0 ? null : (
+              <span class="row-line row-details">
+                {mark}
+                {details}
+              </span>
+            )}
+          </div>
+        );
+      }}
+    >
+      {(close) => <OpenRowMenu row={row} point={point} menuState={menuState} close={close} />}
+    </Menu>
   );
+}
+
+/**
+ * A row's open menu (`RowMenu`), fixed to the viewport at its row (`placeRowMenu`). It takes the focus as it opens, with no row chosen, so Enter
+ * alone runs nothing and Down or Up chooses the first or last row.
+ */
+function OpenRowMenu({ row, point, menuState, close }: { row: PageRow; point: { x: number; y: number } | undefined; menuState: RowMenuState; close: () => void }) {
+  const anchor = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => anchor.current?.querySelector<HTMLElement>('.row-menu')?.focus(), [point]);
+
+  return (
+    <div ref={anchor} class="row-menu-anchor" data-x={point === undefined ? undefined : String(point.x)} data-y={point === undefined ? undefined : String(point.y)} onContextMenu={(event) => event.preventDefault()}>
+      <RowMenu row={row} menuState={menuState} close={close} class="glass menu row-menu" label={`Actions for ${row.title}`} focusable />
+    </div>
+  );
+}
+
+/**
+ * Places a row's open menu at its row in the viewport: where the right click was, kept as its offset from the row, or under the row's start;
+ * the row's place is read again on each placing, so the menu stays with it. Kept inside the viewport.
+ */
+export function placeRowMenu(anchor: HTMLElement): void {
+  const width = document.documentElement.clientWidth;
+  const height = document.documentElement.clientHeight;
+  const box = anchor.parentElement!.getBoundingClientRect();
+  const x = box.left + (anchor.dataset['x'] === undefined ? 8 : Number(anchor.dataset['x']));
+  const y = box.top + (anchor.dataset['y'] === undefined ? box.height - 4 : Number(anchor.dataset['y']));
+
+  anchor.style.left = `${Math.round(width === 0 ? x : Math.min(Math.max(0, x), width))}px`;
+  anchor.style.top = `${Math.round(height === 0 ? y : Math.min(Math.max(0, y), height))}px`;
+}
+
+/** A row menu's place: at its row (`placeRowMenu`), then turned and sized to fit the viewport (`placeInView`). */
+function placeAtRow(entry: HTMLElement): void {
+  const anchor = entry.querySelector<HTMLElement>(':scope > .row-menu-anchor');
+
+  if (anchor !== null) placeRowMenu(anchor);
+  placeInView(entry);
 }
 
 /** A row drawn again only when its row or its place in the list changed (`kept`). */
@@ -203,24 +298,23 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
 /**
  * The page's list (architecture.md § Web page): the work item groups in their order, each a header with its codicon, title and count that opens or
  * collapses it, then its rows; a collapsed group still shows the selected row, so the selection is never hidden. While a search `filtering` it,
- * only the groups with rows show, every one open, and the search's end says when none matched. `menu` is the row whose menu is
- * open, by its key, with the menu's rows. An open group's rows with a band, Done's, sit under their band's heading, a muted label with its count
+ * only the groups with rows show, every one open, and the search's end says when none matched. `menuState` is what the rows'
+ * menus read of the page (`rowMenuState`). An open group's rows with a band, Done's, sit under their band's heading, a muted label with its count
  * and a rule that opens or closes it (`bands`, else `OPEN_BANDS`); a closed band still shows the selected row, and a search opens every band.
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
  * hover and an open row menu never move it, and the focus shows only as the focus ring (list.css).
- * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour.
+ * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
+ * `closeOn(rowKey)` changes.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menu: Menu = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState({ acting: false }), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => ''): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Switchboard starts one.</p>;
   }
 
-  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menu={menu} bands={bands} pillsOpen={pillsOpen} icons={icons} />;
+  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} />;
 }
 
-type Menu = { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null;
-
-function WorkList({ groups, selected, collapsed, filtering, menu, bands, pillsOpen, icons }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menu: Menu; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>> }) {
+function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: Readonly<Record<string, SourceIcon>>; closeOn: (row: string) => string }) {
   const actions = ListActionsContext.use();
 
   return (
@@ -232,12 +326,12 @@ function WorkList({ groups, selected, collapsed, filtering, menu, bands, pillsOp
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
             <WindowRows rows={shown} selected={typeof selected === 'number' ? selected : null} renderRow={(row, index) => (
-              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menu={menu !== null && menu.row === rowKey(row) ? menu.rows : null} menuPoint={menu?.row === rowKey(row) ? menu.point : undefined} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} />
+              <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} index={index} total={shown.length} icons={icons} />
             )} />
           ) : (
             <ul class="rows">
               {shown.map((row) => (
-                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menu={menu !== null && menu.row === rowKey(row) ? menu.rows : null} menuPoint={menu?.row === rowKey(row) ? menu.point : undefined} pillsOpen={pillsOpen} icons={icons} />
+                <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menuState={menuState} closeOn={closeOn(rowKey(row))} pillsOpen={pillsOpen} icons={icons} />
               ))}
             </ul>
           );

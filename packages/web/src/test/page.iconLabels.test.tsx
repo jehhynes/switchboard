@@ -210,8 +210,8 @@ describe('the label beside an icon', () => {
     const selector = labelSelector();
     const hosts = [
       draw(drawTabs('conversation', state, true, { openArtifactPath: null, fit: room(3), now: 0, changes }, true), '.tab-more-button'),
-      draw(renderHeader(state, { ...newView(), picker: true })),
-      draw(renderHeader(state, { ...newView(), actions: true })),
+      draw(renderHeader(state, newView()), 'button.picker'),
+      draw(renderHeader(state, newView()), 'button.actions'),
     ];
     const rows = hosts.flatMap((host) => [...host.querySelectorAll<HTMLElement>('.menu-row, .tab, .tab-open, button.picker')].filter((row) => row.querySelector(':scope > .codicon, :scope > .file-icon, :scope > .menu-gutter')));
     // The picker's title and session name stand in one column beside its icons, each a text of its own.

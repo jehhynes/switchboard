@@ -1,5 +1,7 @@
 // The conversation's header (architecture.md § Web page): the selected work item's session dropdown and the row's actions.
 import type { ComponentChildren, VNode } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Menu, placeInView } from '../shell/menu.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { selectedRow, stateIcon } from '../shell/pageState.js';
 import type { PageState } from '../shell/pageState.js';
@@ -33,9 +35,6 @@ export interface HeaderActions {
   back(): void;
   /** Opens or closes the list's drawer. */
   drawer(): void;
-  /** Opens or closes the session dropdown, or the work item's actions menu. */
-  picker(): void;
-  actions(): void;
   /** Shows the work item's current session. */
   open(workItemId: number): void;
   /** Shows an earlier session of the work item, read-only. */
@@ -60,8 +59,6 @@ export interface RowMenuActions {
   history(row: string): void;
   /** Opens the row's ticket (`ticket`) or a link by its index, `external` in a browser tab outside the page. */
   openLink(row: string, which: string, external: boolean): void;
-  /** Opens or closes the Open link submenu. */
-  linkMenu(): void;
 }
 
 export const RowMenuActionsContext = handlersContext<RowMenuActions>('A row menu');
@@ -77,61 +74,84 @@ function MenuItem({ attrs, press, disabled, title, children }: { attrs: Record<s
   );
 }
 
+/** What a row's menu and main control read of the page: whether an action runs, or the page is offline and could not send one (the operator's decision: no queue). */
+export interface RowMenuState {
+  acting: boolean;
+  offline: boolean;
+}
+
+/** The four `RowMenuState`, one object each, so a list row drawn again only for a changed prop is not drawn again for an equal one. */
+const STATES: readonly RowMenuState[] = [false, true].flatMap((acting) => [false, true].map((offline) => ({ acting, offline })));
+
+/** The page's `RowMenuState`. */
+export const rowMenuState = (view: Pick<PageUiState, 'acting' | 'connection'>): RowMenuState => {
+  const offline = view.connection != null && view.connection.tone !== 'live';
+
+  return STATES.find((one) => one.acting === view.acting && one.offline === offline)!;
+};
+
+/** Whether a row's actions wait. */
+const waiting = (menu: RowMenuState): boolean => menu.acting || menu.offline;
+
+/** Why a row's action waits while offline, as its tooltip. */
+const offlineTitle = (menu: RowMenuState): string | undefined => (menu.offline ? 'This cannot be done while offline.' : undefined);
+
+/** Whether a row has a menu (`menuRows`): any control, a report or VS Code, History for a work item, its ticket or a link. */
+export const hasRowMenu = (row: PageRow): boolean => row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || row.workItemId !== null;
+
 /**
  * A row's menu, as rows of a `menu` list (architecture.md § Web page), grouped: the main control, the work controls, the
  * state controls, Add comment…, the order controls, what the row opens (Open in VS Code and Open report, History for a work item's row, Open ticket and its
- * links, more than two of them in an Open link submenu), then the controls that ask first; empty when the row offers none. Each item names its
- * row, so a pool ticket's menu in the list runs as the header's does.
+ * links, more than two of them in an Open link submenu, open while `links.open`), then the controls that ask first; empty when the row offers none. Each item names its
+ * row, so a pool ticket's menu in the list runs as the header's does. An item chosen closes the menu (`close`) before it runs.
  */
-/** Whether a row's actions wait: one is running, or the page is offline and could not send it (the operator's decision: no queue). */
-const waiting = (view: Pick<PageUiState, 'acting' | 'connection'>): boolean => view.acting || (view.connection != null && view.connection.tone !== 'live');
-
-/** Why a row's action waits while offline, as its tooltip. */
-const offlineTitle = (view: Pick<PageUiState, 'connection'>): string | undefined => (view.connection != null && view.connection.tone !== 'live' ? 'This cannot be done while offline.' : undefined);
-
-export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkMenu' | 'connection'>): VNode[] {
+export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: boolean; toggle(): void }, close: () => void): VNode[] {
   const actions = row.actions;
   const commands = row.opens;
   const key = rowKey(row);
   const item = (attrs: Record<string, string>, press: (actions: RowMenuActions, event: MouseEvent) => void, icon: string | null, label: string, after: ComponentChildren = null, classes = ''): VNode => (
     <li role="none">
-      <MenuItem attrs={{ class: `menu-row${classes === '' ? '' : ` ${classes}`}`, 'data-row': key, ...attrs }} press={press} disabled={waiting(view)} title={offlineTitle(view) ?? attrs['title']}>
+      <MenuItem attrs={{ class: `menu-row${classes === '' ? '' : ` ${classes}`}`, 'data-row': key, ...attrs }} press={press} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? attrs['title']}>
         <span class="menu-gutter" aria-hidden="true">{icon === null ? null : <span class={`codicon codicon-${icon}`}></span>}</span>
         <span class="title">{label}</span>
         {after}
       </MenuItem>
     </li>
   );
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, (on) => on.act(key, action.id), action.icon, action.label);
+  const chosen = (press: (actions: RowMenuActions, event: MouseEvent) => void) => (on: RowMenuActions, event: MouseEvent): void => {
+    close();
+    press(on, event);
+  };
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id)), action.icon, action.label);
   const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).map(act);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
     item(
       { 'data-action': 'open-link', 'data-link': which, ...(label.length > LINK_LABEL_MAX ? { title: label } : {}) },
-      (on, event) => {
+      chosen((on, event) => {
         event.preventDefault();
         on.openLink(key, which, event.ctrlKey || event.metaKey);
-      },
+      }),
       icon,
       clipLabel(label),
       null,
       classes,
     );
   const submenu = [
-    item({ 'data-action': 'link-menu', 'aria-haspopup': 'true', 'aria-expanded': String(view.linkMenu) }, (on) => on.linkMenu(), 'link-external', 'Open link', <span class={`codicon codicon-chevron-${view.linkMenu ? 'down' : 'right'}`} aria-hidden="true"></span>),
-    ...(view.linkMenu ? row.links.map((one, index) => link(String(index), one.label, null, 'submenu-row')) : []),
+    item({ 'data-action': 'link-menu', 'aria-haspopup': 'true', 'aria-expanded': String(links.open) }, () => links.toggle(), 'link-external', 'Open link', <span class={`codicon codicon-chevron-${links.open ? 'down' : 'right'}`} aria-hidden="true"></span>),
+    ...(links.open ? row.links.map((one, index) => link(String(index), one.label, null, 'submenu-row')) : []),
   ];
   const opens = [
     // Open report opens its draft in a file tab of the page; Open in VS Code asks the server to start VS Code.
     ...commands.map((one) =>
       one.file === undefined
-        ? item({ 'data-action': 'row-command' }, (on) => on.command(key), one.icon, one.label)
-        : item({ 'data-action': 'row-report', 'data-file': one.file, title: one.file }, (on) => on.report(key, one.file!), one.icon, one.label),
+        ? item({ 'data-action': 'row-command' }, chosen((on) => on.command(key)), one.icon, one.label)
+        : item({ 'data-action': 'row-report', 'data-file': one.file, title: one.file }, chosen((on) => on.report(key, one.file!)), one.icon, one.label),
     ),
     // History, which opens the work item's History tab and shows it, in the header's menu and a row's (operator decision 2026-11-27: History is
     // a tab only on request), for every work item, since the tab shows its state without a ticket's History too; a pool ticket has no work item
     // open, so no tab to show it in.
-    ...(row.workItemId === null ? [] : [item({ 'data-action': 'row-history' }, (on) => on.history(key), 'history', 'History')]),
+    ...(row.workItemId === null ? [] : [item({ 'data-action': 'row-history' }, chosen((on) => on.history(key)), 'history', 'History')]),
     ...(row.url === '' ? [] : [link('ticket', 'Open ticket', 'link-external')]),
     ...(row.links.length > MENU_LINKS ? submenu : row.links.map((one, index) => link(String(index), `Open ${one.label}`, 'link-external'))),
   ];
@@ -141,27 +161,37 @@ export function menuRows(row: PageRow, view: Pick<PageUiState, 'acting' | 'linkM
 }
 
 /**
- * The header's row actions (architecture.md § Web page): the row's main control as a button, then the row's menu (`menuRows`) under an
- * ellipsis; nothing when the row offers none. A work item open without a row in the list still has History, so its menu holds that alone.
+ * A row's menu as a `menu` list (`menuRows`), which holds whether its Open link submenu is open; opening or closing it changes the menu's height,
+ * so the menu is placed again (`placeInView`).
  */
-function Actions({ row, view, workItem }: { row: PageRow | null; view: PageUiState; workItem: boolean }) {
+export function RowMenu({ row, menuState, close, class: classes, label, focusable = false }: { row: PageRow; menuState: RowMenuState; close: () => void; class: string; label: string; focusable?: boolean }) {
+  const [links, setLinks] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+
+  useLayoutEffect(() => {
+    const menu = list.current?.closest<HTMLElement>('[data-menu]');
+
+    if (menu != null) placeInView(menu);
+  }, [links]);
+
+  return (
+    <ul ref={list} class={classes} role="menu" aria-label={label} tabIndex={focusable ? -1 : undefined}>
+      {menuRows(row, menuState, { open: links, toggle: () => setLinks(!links) }, close)}
+    </ul>
+  );
+}
+
+/**
+ * The header's row actions (architecture.md § Web page): the row's main control as a button, then the row's menu (`RowMenu`) under an
+ * ellipsis; nothing when the row offers none. A work item open without a row in the list still has History, so its menu holds that alone. The
+ * menu closes when `closeOn` changes, as when another work item shows.
+ */
+function Actions({ row, view, workItem, closeOn }: { row: PageRow | null; view: PageUiState; workItem: boolean; closeOn: string }) {
   const header = HeaderActionsContext.use();
   const rowActions = RowMenuActionsContext.use();
-  const rows =
-    row !== null
-      ? menuRows(row, view)
-      : workItem
-        ? [
-            <li role="none">
-              <button type="button" class="menu-row" role="menuitem" data-action="open-history" onClick={header.history}>
-                <span class="menu-gutter" aria-hidden="true"><span class="codicon codicon-history"></span></span>
-                <span class="title">History</span>
-              </button>
-            </li>,
-          ]
-        : [];
+  const menuState = rowMenuState(view);
 
-  if (rows.length === 0) {
+  if (row === null ? !workItem : !hasRowMenu(row)) {
     return null;
   }
 
@@ -170,21 +200,44 @@ function Actions({ row, view, workItem }: { row: PageRow | null; view: PageUiSta
   return (
     <>
       {main === undefined ? null : (
-        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(view)} title={offlineTitle(view) ?? main.label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
+        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? main.label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
           <span class="row-main-label">{main.label}</span>
         </button>
       )}
-      <div class="menu-anchor actions-anchor">
-        <button type="button" class="actions" data-action="actions" onClick={header.actions} aria-haspopup="menu" aria-expanded={view.actions} title="Work item actions" aria-label="Work item actions">
-          <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-        </button>
-        {view.actions ? (
-          <ul class="glass menu actions-menu" role="menu" aria-label="Work item actions">
-            {rows}
-          </ul>
-        ) : null}
-      </div>
+      <Menu
+        class="menu-anchor actions-anchor"
+        closeOn={closeOn}
+        button={(open, toggle) => (
+          <button type="button" class="actions" data-action="actions" onClick={toggle} aria-haspopup="menu" aria-expanded={open} title="Work item actions" aria-label="Work item actions">
+            <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
+          </button>
+        )}
+      >
+        {(close) =>
+          row !== null ? (
+            <RowMenu row={row} menuState={menuState} close={close} class="glass menu actions-menu" label="Work item actions" />
+          ) : (
+            <ul class="glass menu actions-menu" role="menu" aria-label="Work item actions">
+              <li role="none">
+                <button
+                  type="button"
+                  class="menu-row"
+                  role="menuitem"
+                  data-action="open-history"
+                  onClick={() => {
+                    close();
+                    header.history();
+                  }}
+                >
+                  <span class="menu-gutter" aria-hidden="true"><span class="codicon codicon-history"></span></span>
+                  <span class="title">History</span>
+                </button>
+              </li>
+            </ul>
+          )
+        }
+      </Menu>
     </>
   );
 }
@@ -204,14 +257,17 @@ function SessionMark({ provider, state }: { provider: string | undefined; state:
  * An earlier session's row under its conversation's in the dropdown: its state codicon, provider's mark, CLI name and age, checked while the page
  * shows it; choosing it opens it read-only. `SessionLabel` draws it, as it draws the dropdown's button while the page shows it.
  */
-function SessionRowButton({ entry, one, state, now }: { entry: Entry; one: SessionRow; state: PageState; now: number }) {
+function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: PageState; now: number; close: () => void }) {
   const actions = HeaderActionsContext.use();
   const shown = state.scope?.earlier === true && state.scope.sessionId === one.sessionId;
   const icon = shown ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : stateIcon(one.state);
 
   return (
     <li role="none" key={one.sessionId}>
-      <button type="button" class="menu-row conversation-row session-row" role="menuitemradio" aria-checked={shown} data-action="select-session" data-work-item={String(entry.workItemId)} data-session={one.sessionId} onClick={() => actions.openSession(entry.workItemId, one.sessionId)} title={`${one.title}, started ${ago(one.startedAt, now)}`}>
+      <button type="button" class="menu-row conversation-row session-row" role="menuitemradio" aria-checked={shown} data-action="select-session" data-work-item={String(entry.workItemId)} data-session={one.sessionId} onClick={() => {
+          close();
+          actions.openSession(entry.workItemId, one.sessionId);
+        }} title={`${one.title}, started ${ago(one.startedAt, now)}`}>
         <SessionLabel icon={icon} mark={<SessionMark provider={one.provider} state={state} />} title={one.title} />
         <span class="menu-note">{ago(one.startedAt, now)}</span>
       </button>
@@ -285,28 +341,49 @@ function Header({ state, view, now }: { state: PageState; view: PageUiState; now
   const tooltip = shownName === undefined || shownName === title ? title : `${shownName} · ${title}`;
   // New session in this work item…'s draft shows in the shown work item in place of its current session until its first message starts one.
   const drafting = view.newDraft !== null && view.newDraft.workItemId === scope.workItemId;
-  const pickerMenu =
-    view.picker ? (
-      <ul class="glass menu conversation-menu" role="menu" aria-label="Sessions">
-        {selected === null ? null : <>
-          <li role="none">
-            <button type="button" class="menu-row conversation-row" role="menuitemradio" aria-checked={scope.earlier !== true && !drafting} data-action="select" data-work-item={String(selected.workItemId)} onClick={() => actions.open(selected.workItemId)}>
-              <ConversationLabel entry={selected} state={state} />
-            </button>
-          </li>
-          {(selected.sessions ?? []).map((one) => <SessionRowButton entry={selected} one={one} state={state} now={now} />)}
-        </>}
-        <Separator />
+  // The dropdown and the actions menu close when another work item shows.
+  const shown = String(scope.workItemId ?? '');
+  const pickerMenu = (close: () => void) => (
+    <ul class="glass menu conversation-menu" role="menu" aria-label="Sessions">
+      {selected === null ? null : <>
         <li role="none">
-          <button type="button" class="menu-row new-row" role="menuitem" data-action="new-conversation" onClick={actions.newSession}>
-            <span class="menu-gutter" aria-hidden="true">
-              <span class="codicon codicon-add"></span>
-            </span>
-            <span class="title">New session in this work item…</span>
+          <button
+            type="button"
+            class="menu-row conversation-row"
+            role="menuitemradio"
+            aria-checked={scope.earlier !== true && !drafting}
+            data-action="select"
+            data-work-item={String(selected.workItemId)}
+            onClick={() => {
+              close();
+              actions.open(selected.workItemId);
+            }}
+          >
+            <ConversationLabel entry={selected} state={state} />
           </button>
         </li>
-      </ul>
-    ) : null;
+        {(selected.sessions ?? []).map((one) => <SessionRowButton entry={selected} one={one} state={state} now={now} close={close} />)}
+      </>}
+      <Separator />
+      <li role="none">
+        <button
+          type="button"
+          class="menu-row new-row"
+          role="menuitem"
+          data-action="new-conversation"
+          onClick={() => {
+            close();
+            actions.newSession();
+          }}
+        >
+          <span class="menu-gutter" aria-hidden="true">
+            <span class="codicon codicon-add"></span>
+          </span>
+          <span class="title">New session in this work item…</span>
+        </button>
+      </li>
+    </ul>
+  );
   return (
     <header class="header">
       <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
@@ -315,22 +392,27 @@ function Header({ state, view, now }: { state: PageState; view: PageUiState; now
       <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>
         <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
       </button>
-      <div class="menu-anchor picker-anchor">
-        <button type="button" class="picker" data-action="picker" onClick={actions.picker} aria-haspopup="menu" aria-expanded={view.picker} title={drafting ? `New session · ${title}` : tooltip}>
-          {drafting ? (
-            <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} title={title} session="New session" />
-          ) : earlier !== null ? (
-            <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark provider={state.session?.provider ?? earlier.provider} state={state} />} title={title} session={earlier.title} />
-          ) : selected === null ? (
-            <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} title={title} />
-          ) : (
-            <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={<SessionMark provider={conversationProvider(selected, state)} state={state} />} title={title} session={selected.sessionTitle} />
-          )}
-          <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-        </button>
+      <Menu
+        class="menu-anchor picker-anchor"
+        closeOn={shown}
+        button={(open, toggle) => (
+          <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} title={drafting ? `New session · ${title}` : tooltip}>
+            {drafting ? (
+              <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} title={title} session="New session" />
+            ) : earlier !== null ? (
+              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark provider={state.session?.provider ?? earlier.provider} state={state} />} title={title} session={earlier.title} />
+            ) : selected === null ? (
+              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} title={title} />
+            ) : (
+              <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={<SessionMark provider={conversationProvider(selected, state)} state={state} />} title={title} session={selected.sessionTitle} />
+            )}
+            <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
+          </button>
+        )}
+      >
         {pickerMenu}
-      </div>
-      <Actions row={selectedRow(state)} view={view} workItem={state.scope?.workItemId != null} />
+      </Menu>
+      <Actions row={selectedRow(state)} view={view} workItem={state.scope?.workItemId != null} closeOn={shown} />
       <ConnectionDot dot={view.connection} />
     </header>
   );
@@ -356,7 +438,7 @@ function PoolHead({ row, view }: { row: PageRow; view: PageUiState }) {
       <button type="button" class="picker opening-title" title={row.title} tabindex={-1} disabled>
         <span class="title">{row.title}</span>
       </button>
-      <Actions row={row} view={view} workItem={false} />
+      <Actions row={row} view={view} workItem={false} closeOn={rowKey(row)} />
       <ConnectionDot dot={view.connection} />
     </header>
   );

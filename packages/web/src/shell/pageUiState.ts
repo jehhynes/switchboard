@@ -6,10 +6,9 @@ import type { DotView } from '../connection/connectionView.js';
 import { COLLAPSED_GROUPS } from '../list/listState.js';
 
 
-/** What the page keeps beside the server's state: open folds, the open dropdown and the cards. */
+/** What the page keeps beside the server's state: open folds and the cards. */
 export interface PageUiState {
   open: Set<string>;
-  picker: boolean;
   cards: Map<string, CardDraft>;
   /** What the operator picked or typed for a Codex request's questions, by `<request ID>:<question ID>`. */
   requestValues: Map<string, string>;
@@ -21,11 +20,6 @@ export interface PageUiState {
   list: boolean;
   /** The work items' drawer, outside the phone's layout until the list column fits: shown by its button or a key ('open'), by a pointer resting on its sliver ('hover'), or hidden (null). Never kept. */
   drawer: 'open' | 'hover' | null;
-  /** Whether the header's actions menu is open, and in it the Open link submenu. */
-  actions: boolean;
-  linkMenu: boolean;
-  /** The pool ticket row whose menu is open in the list, by its key, or null. */
-  rowMenu: string | null;
   /** The dialog over the page that asks before an action or picks a snooze. */
   dialog: FormDialog | null;
   /** A row action is running, so its controls wait. */
@@ -41,4 +35,4 @@ export interface PageUiState {
   connection?: DotView | null;
 }
 
-export const newView = (): PageUiState => ({ open: new Set(), picker: false, cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null });
+export const newView = (): PageUiState => ({ open: new Set(), cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, dialog: null, acting: false, prompt: null, newDraft: null });

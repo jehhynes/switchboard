@@ -21,7 +21,7 @@ describe('Done windowing', () => {
   const scrollIntoView = vi.fn();
   const rows = Array.from({ length: 1000 }, (_, i) => row(i + 1));
   const draw = (shown = rows, selected: number | null = null, collapsed = new Set<string>(), bands = new Map<string, boolean>(), filtering = false, key = 'done'): void => {
-    act(() => mount(host, inertControls(renderList([{ key, title: key, glyph: '', empty: null, rows: shown }], selected, collapsed, filtering, null, bands))));
+    act(() => mount(host, inertControls(renderList([{ key, title: key, glyph: '', empty: null, rows: shown }], selected, collapsed, filtering, undefined, bands))));
   };
   const scroll = (value: number): void => {
     top = value;

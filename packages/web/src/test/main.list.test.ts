@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
@@ -46,7 +47,7 @@ describe('the page in use', () => {
     return { page, source: FakeSource.last!, mermaid, opened };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  const click = (selector: string) => void act(() => root.querySelector<HTMLElement>(selector)!.click());
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
 
@@ -134,7 +135,10 @@ describe('the page in use', () => {
 
     // The menu belongs to the work item it was opened on.
     click('button.actions');
-    click('#list [data-work-item="1"]');
+    act(() => {
+      root.querySelector('#list [data-work-item="1"]')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      root.querySelector<HTMLElement>('#list [data-work-item="1"]')!.click();
+    });
     expect(root.querySelector('.actions-menu')).toBeNull();
     page.close();
   });
@@ -172,7 +176,7 @@ describe('the page in use', () => {
     const shown = vi.fn();
 
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: shown, configurable: true });
-    row().click();
+    act(() => row().click());
     // The menu is fixed to the viewport and flips where it has no room, so the list does not scroll for it.
     expect(shown.mock.contexts).not.toContain(root.querySelector('#list .row-menu'));
     delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
@@ -187,7 +191,7 @@ describe('the page in use', () => {
     expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).not.toHaveProperty('workItemId');
     expect(root.querySelector('#list .row-menu')).toBeNull();
 
-    row().click();
+    act(() => row().click());
     click('#list .row-menu [data-id="start-with-guidance"]');
     root.querySelector<HTMLTextAreaElement>('.dialog-input')!.value = 'Use staging';
     root.querySelector('.dialog-input')!.dispatchEvent(new Event('input', { bubbles: true }));
@@ -199,7 +203,7 @@ describe('the page in use', () => {
     // A pool ticket's refusal shows in the toast too.
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The ticket is no longer in the pool.');
 
-    row().click();
+    act(() => row().click());
     click('#list .row-menu [data-id="snooze"]');
     expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
     expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Pool ticket');
@@ -210,11 +214,11 @@ describe('the page in use', () => {
     expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, id: 'snooze', until: expect.any(Number) });
 
     // The menu closes on Escape and on a press outside it, and without the browser pane its pill opens the ticket without opening the menu.
-    row().click();
-    root.querySelector('#list .row-menu .menu-row')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(() => row().click());
+    act(() => void root.querySelector('#list .row-menu .menu-row')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(root.querySelector('#list .row-menu')).toBeNull();
-    row().click();
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    act(() => row().click());
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(root.querySelector('#list .row-menu')).toBeNull();
     row().querySelector<HTMLElement>('.pill.ticket')!.click();
     expect(opened).toEqual(['https://github.com/o/r/issues/9']);
@@ -242,7 +246,7 @@ describe('the page in use', () => {
     click('button.actions');
     // A list event drops it too, and the row's own menu shows the same rows.
     source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', opens })])] });
-    root.querySelector('#list .row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    act(() => void root.querySelector('#list .row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
     expect([...root.querySelectorAll('#list .row-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open report', 'History']);
     expect(root.querySelector('[data-action="row-command"]')).toBeNull();
     page.close();

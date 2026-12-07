@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
 import { FakeRecognition } from './fakeRecognition.js';
@@ -58,7 +59,7 @@ describe('the page in use', () => {
     return { page, source: FakeSource.last!, mermaid, opened };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
-  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  const click = (selector: string) => void act(() => root.querySelector<HTMLElement>(selector)!.click());
   /** Opens History from the conversation header's ··· menu. */
   const openHistory = () => {
     click('[data-action="actions"]');

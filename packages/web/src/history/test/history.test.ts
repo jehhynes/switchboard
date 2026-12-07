@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { earlierLabel, EMPTY_HISTORY_UI, entryShown, expandable, historyAction, historyStates, historyUrl, needsYou, renderHistory, renderStatesDialog, stateIndex, stateOption, stateStep, RUN_LIMIT } from '../history.js';
 import type { HistoryHead, HistoryOpen } from '../history.js';
@@ -345,8 +346,8 @@ describe("the page's History tab in use", () => {
   };
   /** Opens the History tab as the operator asks for it, from the conversation header's ··· menu, which selects it. */
   const openTab = () => {
-    root.querySelector<HTMLElement>('.header [data-action="actions"]')!.click();
-    root.querySelector<HTMLElement>('.actions-menu [data-action="row-history"]')!.click();
+    act(() => root.querySelector<HTMLElement>('.header [data-action="actions"]')!.click());
+    act(() => root.querySelector<HTMLElement>('.actions-menu [data-action="row-history"]')!.click());
   };
 
   it('drops an answer that a later read overtook', async () => {
@@ -658,9 +659,9 @@ describe("the page's History tab in use", () => {
     const { page, source } = start();
 
     source.emit('hello', { key: 'pk', groups: [], scope: scopeOf(1), sessions: [], items: [], more: false, state: pinned(), artifacts: [] });
-    root.querySelector<HTMLElement>('.header [data-action="actions"]')!.click();
+    act(() => root.querySelector<HTMLElement>('.header [data-action="actions"]')!.click());
     expect([...root.querySelectorAll('.actions-menu .menu-row')].map((one) => one.textContent)).toEqual(['History']);
-    root.querySelector<HTMLElement>('.actions-menu [data-action="open-history"]')!.click();
+    act(() => root.querySelector<HTMLElement>('.actions-menu [data-action="open-history"]')!.click());
     expect(root.querySelector('.actions-menu')).toBeNull();
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     expect(root.querySelector('.history-view .hist-now-headline')?.textContent).toBe('2/5 fixing tests');
@@ -750,8 +751,8 @@ describe("the page's History tab in use", () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const pick = () => {
-      root.querySelector<HTMLElement>('#list .row[data-row="item:2"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-      root.querySelector<HTMLElement>('.row-menu [data-action="row-history"]')!.click();
+      act(() => void root.querySelector<HTMLElement>('#list .row[data-row="item:2"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+      act(() => root.querySelector<HTMLElement>('.row-menu [data-action="row-history"]')!.click());
     };
     let { page, source } = start();
 
@@ -819,7 +820,7 @@ describe("the page's History tab in use", () => {
     expect(root.querySelector('.history-view .hist-toolbar')).toBeNull();
 
     // A pool ticket's menu has no History, since it has no work item whose tab would show it.
-    root.querySelector<HTMLElement>('[data-action="pool-menu"]')!.click();
+    act(() => root.querySelector<HTMLElement>('[data-action="pool-menu"]')!.click());
     expect(root.querySelector('.row-menu .menu-row')).not.toBeNull();
     expect(root.querySelector('.row-menu [data-action="row-history"]')).toBeNull();
     await vi.advanceTimersByTimeAsync(60_000);

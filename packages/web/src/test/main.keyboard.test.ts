@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act } from 'preact/test-utils';
 import type { PageGroup, PageRow } from '@switchboard/protocol';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
@@ -28,9 +29,11 @@ let gate: Promise<void> | null;
 const el = (selector: string): HTMLElement => root.querySelector<HTMLElement>(selector)!;
 const key = (target: HTMLElement, name: string, patch: KeyboardEventInit = {}): KeyboardEvent => {
   const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...patch });
-  target.dispatchEvent(event);
+  act(() => void target.dispatchEvent(event));
   return event;
 };
+/** A right click on `target`, as a mouse's contextmenu event. */
+const rightClick = (target: HTMLElement, init: MouseEventInit = {}): void => void act(() => void target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...init })));
 const flush = async (): Promise<void> => { await new Promise((resolve) => setImmediate(resolve)); };
 const start = (groups: PageGroup[]): Source => {
   const page = startPage(root, {
@@ -283,7 +286,7 @@ it.each(['Escape', 'reconnect'])('cancels a deferred control on %s before a matc
 it('anchors right-click menus at the pointer and does not open an empty menu', () => {
   // A pool ticket with nothing to offer: a work item's row always offers History.
   start([group('review', [row(1, { url: 'https://example.test/1' }), row(2, { workItemId: null })])]);
-  el('.row').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 70 }));
+  rightClick(el('.row'), { clientX: 80, clientY: 70 });
   expect(el('.row-menu-anchor').style.left).toBe('80px');
   expect(el('.row-menu-anchor').style.top).toBe('70px');
   const native = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
@@ -302,7 +305,7 @@ it('fixes a row menu to the viewport at its row, inside it near its right edge, 
   // The list's right edge is at 340 px; the right click lands near it.
   const entry = el('.list-row');
   vi.spyOn(entry, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 340, top: 200, bottom: 250, width: 340, height: 50 } as DOMRect);
-  el('.row').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 330, clientY: 220 }));
+  rightClick(el('.row'), { clientX: 330, clientY: 220 });
   const anchor = el('.row-menu-anchor');
   expect([anchor.style.left, anchor.style.top]).toEqual(['330px', '220px']);
   // The list scrolls the row up 100 px: the menu follows it.
@@ -315,7 +318,7 @@ it('fixes a row menu to the viewport at its row, inside it near its right edge, 
   expect([el('.row-menu-anchor').style.left, el('.row-menu-anchor').style.top]).toEqual(['8px', '146px']);
   key(el('.row-menu .menu-row'), 'Escape');
   vi.spyOn(entry, 'getBoundingClientRect').mockReturnValue({ left: 900, right: 1240, top: 780, bottom: 830, width: 340, height: 50 } as DOMRect);
-  el('.row').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 1200, clientY: 820 }));
+  rightClick(el('.row'), { clientX: 1200, clientY: 820 });
   expect([el('.row-menu-anchor').style.left, el('.row-menu-anchor').style.top]).toEqual(['1000px', '800px']);
   // page.css: the anchor is fixed, so the list's scroll box does not clip it, and the list rises to the header menus' layer while one is open.
   expect(css).toMatch(/\.row-menu-anchor \{ position: fixed;/);
@@ -388,7 +391,7 @@ it.each(['ContextMenu', 'F10', 'right-click'])('opens a work-item menu with %s, 
   start([group('progress', [row(1, { url: 'https://example.test/1' })])]);
   const target = el('.row');
   target.focus();
-  if (method === 'right-click') target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  if (method === 'right-click') rightClick(target);
   else key(target, method, { shiftKey: method === 'F10' });
   expect(el('.row-menu').textContent).toContain('Open ticket');
   expect(el('.row-menu').getAttribute('aria-label')).toBe('Actions for Item 1');
@@ -400,6 +403,35 @@ it.each(['ContextMenu', 'F10', 'right-click'])('opens a work-item menu with %s, 
   expect(root.querySelector('.row-menu')).toBeNull();
   expect(document.activeElement).toBe(target);
   expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
+});
+
+it('walks into the Open link submenu with Down once it opens, and Escape closes the whole menu and gives the focus back to the row', () => {
+  const links = [1, 2, 3].map((n) => ({ kind: 'issue' as const, label: `Issue ${n}`, url: `https://example.test/issues/${n}`, badge: `#${n}`, glyph: '', color: null, mentioned: false }));
+  start([group('progress', [row(1, { links })])]);
+  const target = el('.row');
+  const rows = () => [...root.querySelectorAll<HTMLElement>('.row-menu .menu-row')];
+  target.focus();
+  key(target, 'ContextMenu');
+  key(document.activeElement as HTMLElement, 'ArrowUp');
+  expect(document.activeElement).toBe(el('.row-menu [data-action="link-menu"]'));
+  act(() => el('.row-menu [data-action="link-menu"]').click());
+  // The submenu opens in place under its item and keeps the menu open, with the focus on its item.
+  expect(el('.row-menu [data-action="link-menu"]').getAttribute('aria-expanded')).toBe('true');
+  expect(document.activeElement).toBe(el('.row-menu [data-action="link-menu"]'));
+  key(document.activeElement as HTMLElement, 'ArrowDown');
+  expect(document.activeElement).toBe(rows().find((one) => one.matches('.submenu-row')));
+  expect((document.activeElement as HTMLElement).textContent).toContain('Issue 1');
+  key(document.activeElement as HTMLElement, 'ArrowDown');
+  expect((document.activeElement as HTMLElement).textContent).toContain('Issue 2');
+  key(document.activeElement as HTMLElement, 'ArrowUp');
+  expect((document.activeElement as HTMLElement).textContent).toContain('Issue 1');
+  key(document.activeElement as HTMLElement, 'Escape');
+  expect(root.querySelector('.row-menu')).toBeNull();
+  expect(document.activeElement).toBe(target);
+  // It opens again with its submenu closed.
+  key(target, 'ContextMenu');
+  expect(el('.row-menu [data-action="link-menu"]').getAttribute('aria-expanded')).toBe('false');
+  expect(root.querySelector('.row-menu .submenu-row')).toBeNull();
 });
 
 it('keeps a phone list and its menu shown without opening a conversation, and reports a refused menu control selection', async () => {
@@ -469,7 +501,7 @@ it('keeps the selection on the open work item while the focus, a hover or a row 
   expect(root.querySelector('.row-menu')).not.toBeNull();
   expect(marked()).toEqual([['item:1', 'true']]);
   key(document.activeElement as HTMLElement, 'Escape');
-  el('.row[data-row="item:3"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+  rightClick(el('.row[data-row="item:3"]'), { button: 2 });
   expect(root.querySelector('.row-menu')).not.toBeNull();
   expect(marked()).toEqual([['item:1', 'true']]);
   key(document.activeElement as HTMLElement, 'Escape');
@@ -612,4 +644,115 @@ it('keeps focus on a row moved between open groups, or the destination heading w
   field.focus();
   source.emit('list', { groups: [group('review', [row(1)]), group('progress', [row(2)])] });
   expect(document.activeElement).toBe(field);
+});
+
+const scopeOf = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });
+const markDone = { id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null };
+
+it('cancels a control waiting for its work item on Escape from the row menu opened again meanwhile, so the matching scope runs nothing', async () => {
+  const source = start([group('review', [row(1), row(2, { actions: [markDone] })])]);
+  source.emit('scope', { scope: scopeOf(1) });
+  key(el('.row[data-work-item="2"]'), 'ContextMenu');
+  act(() => el('.row-menu [data-id="mark-done"]').click());
+  await flush();
+  key(el('.row[data-work-item="2"]'), 'ContextMenu');
+  key(el('.row-menu'), 'Escape');
+  source.emit('scope', { scope: scopeOf(2) });
+  await flush();
+  expect(posts.filter((post) => post.url.endsWith('/row-action'))).toEqual([]);
+});
+
+it('closes an open row menu when another work item opens from the browser history, with no press anywhere', async () => {
+  const source = start([group('review', [row(1), row(2)])]);
+  source.emit('scope', { scope: scopeOf(1) });
+  key(el('.row[data-work-item="1"]'), 'ContextMenu');
+  expect(root.querySelector('.row-menu')).not.toBeNull();
+  history.replaceState(null, '', '#w=2');
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+  await flush();
+  source.emit('scope', { scope: scopeOf(2) });
+  await flush();
+  expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body['workItemId']).toBe(2);
+  expect(root.querySelector('.row-menu')).toBeNull();
+});
+
+it("closes a row's menu opened again while its select waits once the server refuses that select", async () => {
+  window.innerWidth = 375;
+  history.replaceState(null, '', '#list');
+  const source = start([group('review', [row(1), row(2, { actions: [markDone] })])]);
+  source.emit('scope', { scope: scopeOf(1) });
+  let release!: () => void;
+  gate = new Promise((resolve) => (release = resolve));
+  refused = true;
+  key(el('.row[data-work-item="2"]'), 'ContextMenu');
+  act(() => el('.row-menu [data-id="mark-done"]').click());
+  await flush();
+  key(el('.row[data-work-item="2"]'), 'ContextMenu');
+  expect(root.querySelector('.row-menu')).not.toBeNull();
+  await act(async () => {
+    release();
+    await flush();
+    await flush();
+  });
+  expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('No longer available.');
+  expect(root.querySelector('.row-menu')).toBeNull();
+});
+
+it('starts F8 from the row whose link pill a right click opened the menu of, not the row focused before', async () => {
+  start([group('review', [row(1, { stripe: 'turn' }), row(2, { stripe: 'turn', url: 'https://example.test/2' }), row(3, { stripe: 'turn' })])]);
+  el('.row[data-work-item="1"]').focus();
+  const pill = el('.row[data-work-item="2"] .pill.ticket');
+  pill.focus();
+  rightClick(pill, { button: 2 });
+  key(el('.row-menu'), 'F8');
+  await flush();
+  expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([3]);
+});
+
+it('closes the row menu when F8 comes back round to its own row', async () => {
+  const source = start([group('review', [row(1, { stripe: 'turn' })])]);
+  source.emit('scope', { scope: scopeOf(1) });
+  el('.row').focus();
+  key(el('.row'), 'ContextMenu');
+  key(el('.row-menu'), 'F8');
+  await flush();
+  expect(document.activeElement).toBe(el('.row'));
+  expect(root.querySelector('.row-menu')).toBeNull();
+});
+
+it('places a row menu again when its Open link submenu opens and makes it taller than the room below', () => {
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(800);
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+  const links = [1, 2, 3].map((n) => ({ kind: 'issue' as const, label: `Issue ${n}`, url: `https://example.test/${n}`, badge: `#${n}`, glyph: '', color: null, mentioned: false }));
+  start([group('review', [row(1, { links })])]);
+  // The menu is 80 px tall closed and 240 px with the submenu open, under a row 650 px down an 800 px viewport.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const height = this.matches('.row-menu') ? (this.querySelector('.submenu-row') === null ? 80 : 240) : 0;
+    return { left: 80, right: 240, top: 650, bottom: 650 + height, width: 160, height } as DOMRect;
+  });
+  key(el('.row'), 'ContextMenu');
+  expect(el('.row-menu').classList.contains('flip-y')).toBe(false);
+  act(() => el('.row-menu [data-action="link-menu"]').click());
+  expect(el('.row-menu').classList.contains('flip-y')).toBe(true);
+  act(() => el('.row-menu [data-action="link-menu"]').click());
+  expect(el('.row-menu').classList.contains('flip-y')).toBe(false);
+});
+
+it("closes a row's menu when a link pill in that row opens its link, by click or by Enter", async () => {
+  start([group('review', [row(1, { url: 'https://example.test/1' })])]);
+  key(el('.row'), 'ContextMenu');
+  const pill = el('.pill.ticket');
+  act(() => {
+    pill.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    pill.focus();
+    pill.click();
+  });
+  await flush();
+  expect(root.querySelector('.row-menu')).toBeNull();
+  key(el('.row'), 'ContextMenu');
+  el('.pill.ticket').focus();
+  key(el('.pill.ticket'), 'Enter');
+  await flush();
+  expect(opened.length).toBe(2);
+  expect(root.querySelector('.row-menu')).toBeNull();
 });

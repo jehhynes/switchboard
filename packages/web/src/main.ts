@@ -448,7 +448,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       (wide() ? detailHead : head).querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
     },
     forRow: (key, run, opens) => listView.forRow(key, run, opens),
-    closeMenus: () => listView.closeMenus(),
     closeTab: (id, focused) => closeDoc(id, focused),
     openLink: (url, label) => links.openLink(url, label),
     openFile: (path) => documents.openFile(path),
@@ -754,26 +753,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const headerActions: HeaderActions = {
     back: () => back(),
     drawer: () => listView.toggleDrawer(),
-    picker: () => {
-      view.picker = !view.picker;
-      // One header menu at a time.
-      view.actions = false;
-      draw();
-    },
-    actions: () => {
-      view.actions = !view.actions;
-      view.linkMenu = false;
-      view.rowMenu = null;
-      view.picker = false;
-      draw();
-    },
     open: (workItemId) => openWorkItem(workItemId),
     // An earlier session of the shown work item, read-only.
     openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
-    newSession: () => {
-      view.picker = false;
-      composer.newSession();
-    },
+    newSession: () => composer.newSession(),
     history: () => historyTab.openHere(),
   };
   /** A head drawn with the header's controls and the open work item's row menu. */
@@ -1531,7 +1514,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     listView.focusRow(`item:${workItemId}`);
     if (!listView.waitsForFocus()) rowControl.take();
-    listView.closeMenus();
+    listView.closeRowMenus();
 
     // Where the work item left is kept, and its tabs, for when it is opened again.
     keepScroll();
@@ -1549,8 +1532,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     showError(null);
 
     view.list = stay;
-    view.picker = false;
-    view.actions = false;
     view.dialog = null;
     composer.leave();
     moments.chosen.announce();
@@ -1584,10 +1565,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    listView.closeMenus();
+    listView.closeRowMenus();
     listView.poolView.end();
     composer.leave();
-    view.picker = false;
     showError(null);
     selection.chooseSession({ workItemId, sessionId });
     selection.ask();
@@ -1662,7 +1642,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       listView.focusRow(shown === null ? null : `item:${shown}`);
       rowControl.take();
-      if (view.rowMenu === `item:${asked}`) listView.closeMenus();
+      listView.closeRowMenus(`item:${asked}`);
       // A phone's list keeps its own address.
       history.replaceState(history.state, '', isPhone() && view.list ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
       showError(error);
@@ -1884,13 +1864,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       moments.chosen.announce();
       draw();
       saveTab();
-      return;
-    }
-
-    // The dropdown closes on a click outside the header, as a key's press on a control there.
-    if (view.picker && target.closest('.header') === null) {
-      view.picker = false;
-      draw();
     }
   }, { signal: listening.signal });
   root.addEventListener('toggle', (event) => {
@@ -1905,23 +1878,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     }
   }, { capture: true, signal: listening.signal });
-  // The dropdown closes on a press outside the header and on Escape, which gives the focus back to its button.
-  document.addEventListener('pointerdown', (event) => {
-    if ((view.picker || view.actions) && !(event.target instanceof Node && head.querySelector('.header')?.contains(event.target) === true)) {
-      view.picker = false;
-      view.actions = false;
-      draw();
-    }
-  }, { signal: listening.signal });
-  // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the page's
-  // menus close when its window loses the focus, as a desktop app's menus do. Dialogs stay.
-  window.addEventListener('blur', () => {
-    if (view.picker || view.actions || view.rowMenu !== null) {
-      view.picker = false;
-      listView.closeMenus();
-      draw();
-    }
-  }, { signal: listening.signal });
   root.addEventListener('keydown', (event) => {
     // Left and Right, Home and End move between a tab strip's tabs, as in a tab list; Enter or Space then chooses one.
     const tab = event.target instanceof HTMLElement && event.target.getAttribute('role') === 'tab' ? event.target : null;
@@ -1952,16 +1908,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.dialog = null;
       draw();
       event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && listView.closeRowMenu()) {
-      event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && (view.picker || view.actions)) {
-      const opener = view.picker ? 'button.picker' : 'button.actions';
-
-      view.picker = false;
-      view.actions = false;
-      draw();
-      head.querySelector<HTMLElement>(opener)?.focus();
-      event.stopImmediatePropagation();
     } else if (event.key === 'Escape' && view.drawer !== null) {
       listView.drawer.close();
       event.stopImmediatePropagation();
@@ -1969,15 +1915,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // A console typing into its session stops its keys first (console.ts), so its Escape stays the session's.
       maximizePanel(false);
       event.stopImmediatePropagation();
-    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.defaultPrevented && (view.picker || view.actions || view.rowMenu !== null)) {
-      // Up and Down move between the open menu's enabled rows.
-      const rows = [...(view.rowMenu !== null ? list.querySelectorAll<HTMLElement>('.row-menu .menu-row:not(:disabled)') : head.querySelectorAll<HTMLElement>('.header .menu .menu-row:not(:disabled)'))];
-      const at = rows.indexOf(document.activeElement as HTMLElement);
-
-      if (rows.length > 0) {
-        rows[at === -1 ? (event.key === 'ArrowDown' ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)))]!.focus();
-        event.preventDefault();
-      }
     }
   }, { signal: listening.signal });
   /** Opens a folded reply for good; the reply takes the focus its fade had, rather than leaving it to the page. */
