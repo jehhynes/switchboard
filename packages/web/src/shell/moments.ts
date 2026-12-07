@@ -3,6 +3,7 @@
 // event's handling, once every slice it changes is written and the work item's kept tabs are back. A moment holds no value; what a feature reads
 // then is the page's state.
 import type { StateView } from '@switchboard/protocol';
+import { listeners } from './listeners.js';
 import type { PageEvent } from '@switchboard/protocol/events';
 
 /** A moment as a subscriber sees it. */
@@ -17,22 +18,9 @@ export interface Announced<T> extends Moment<T> {
 }
 
 export function moment<T>(): Announced<T> {
-  // One entry per subscription, so a listener removed during an announcement is not run, and one added waits for the next.
-  const listeners = new Set<{ readonly run: (value: T) => void }>();
+  const announced = listeners<[value: T]>();
 
-  return {
-    announce: (value) => {
-      for (const listener of [...listeners]) {
-        if (listeners.has(listener)) listener.run(value);
-      }
-    },
-    subscribe: (listener) => {
-      const entry = { run: listener };
-
-      listeners.add(entry);
-      return () => void listeners.delete(entry);
-    },
-  };
+  return { announce: announced.run, subscribe: announced.subscribe };
 }
 
 /** A stream event the page applied (`data`), with the pinned state before it. */

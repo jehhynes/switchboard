@@ -6,6 +6,7 @@ import type { ComponentChild, VNode } from 'preact';
 import { useContext, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { tabStorage } from './deviceStorage.js';
 import { parseScrolls, SCROLL_KEY, withScroll } from './route.js';
+import { listeners } from './listeners.js';
 
 /** What a pane host shows: a tab kind's pane, or what the page shows in a pane's place. */
 export interface PaneShown {
@@ -58,17 +59,12 @@ function PaneBox({ host, shown, given, refused }: { host: HTMLElement; shown: Pa
     element.className = 'pane-box';
     return element;
   }, []);
-  const listeners = useMemo(() => new Set<{ readonly run: () => void }>(), []);
+  const placed = useMemo(() => listeners<[]>(), []);
   const place = useMemo<PanePlace>(
     () => ({
       host,
       box,
-      placed: (run) => {
-        const entry = { run };
-
-        listeners.add(entry);
-        return () => void listeners.delete(entry);
-      },
+      placed: placed.subscribe,
       refused,
     }),
     [host],
@@ -96,7 +92,7 @@ function PaneBox({ host, shown, given, refused }: { host: HTMLElement; shown: Pa
       }
 
       if (focused !== null && document.activeElement !== focused) focused.focus({ preventScroll: true });
-      [...listeners].forEach((listener) => listeners.has(listener) && listener.run());
+      placed.run();
     }
   };
 

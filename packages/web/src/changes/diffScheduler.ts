@@ -9,6 +9,7 @@ import { DIFF } from '@switchboard/protocol/changeRoutes';
 import type { ChangeRow, ChangesList, DiffData } from '@switchboard/protocol';
 import { errorOf, onlyRange } from '../files/repositoryModel.js';
 import type { RowContent } from '../diff/types.js';
+import { listeners } from '../shell/listeners.js';
 
 /** A file's diff as read: on its way, read, or why not. */
 export type DiffEntry = { state: 'loading' } | { state: 'ok'; data: DiffData; version: string } | { state: 'error'; error: string };
@@ -79,7 +80,7 @@ export class DiffScheduler {
   readonly #inFlight = new Map<string, string>();
   /** The keys a read failed for, retried once the list is read again. */
   readonly #failed = new Set<string>();
-  readonly #listeners = new Set<(answer: DiffAnswer) => void>();
+  readonly #answered = listeners<[answer: DiffAnswer]>();
 
   constructor(private readonly deps: DiffSchedulerDeps) {}
 
@@ -98,14 +99,11 @@ export class DiffScheduler {
 
   /** Runs `listener` after each read answers, and after a retry, until the returned function is called. */
   subscribe(listener: (answer: DiffAnswer) => void): () => void {
-    this.#listeners.add(listener);
-    return () => void this.#listeners.delete(listener);
+    return this.#answered.subscribe(listener);
   }
 
   #announce(answer: DiffAnswer): void {
-    for (const listener of [...this.#listeners]) {
-      listener(answer);
-    }
+    this.#answered.run(answer);
   }
 
   /** What is held of a file's diff, for the viewer's row. */

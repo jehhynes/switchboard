@@ -1,5 +1,6 @@
 // The page's frame (architecture.md § Web page, Drawing): the page's tree draws again at most once a frame, however many changes came in it.
 import type { Readable } from './store.js';
+import { listeners } from './listeners.js';
 
 /**
  * Runs `run` before the next repaint (`requestAnimationFrame`); where the page has no repaint to wait for, as in jsdom, once the current task's
@@ -16,7 +17,7 @@ const SETTLE_MAX = 10;
  * `SETTLE_MAX` times. `stop` ends it, and a frame asked for before then counts nothing.
  */
 export function perFrame(sources: ReadonlyArray<(run: () => void) => () => void>, frame: (run: () => void) => void): Readable<number> & { stop(): void } {
-  const listeners = new Set<{ readonly run: (next: number, before: number) => void }>();
+  const counted = listeners<[next: number, before: number]>();
   let count = 0;
   let asked = false;
   let stopped = false;
@@ -24,10 +25,7 @@ export function perFrame(sources: ReadonlyArray<(run: () => void) => () => void>
   let settling: number | null = null;
   const take = (): void => {
     count++;
-
-    for (const listener of [...listeners]) {
-      if (listeners.has(listener)) listener.run(count, count - 1);
-    }
+    counted.run(count, count - 1);
   };
   const changed = (): void => {
     if (stopped) {
@@ -62,12 +60,7 @@ export function perFrame(sources: ReadonlyArray<(run: () => void) => () => void>
 
   return {
     get: () => count,
-    subscribe: (listener) => {
-      const entry = { run: listener };
-
-      listeners.add(entry);
-      return () => void listeners.delete(entry);
-    },
+    subscribe: counted.subscribe,
     stop: () => {
       stopped = true;
       ends.forEach((end) => end());

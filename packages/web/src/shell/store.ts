@@ -2,6 +2,7 @@
 // writer and writes it; other features read it through the selectors the owner exports, and subscribe to it through the `subscribe` the
 // owner exports. src/shell/test/store.test.ts refuses a writer outside its owner.
 import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
+import { listeners } from './listeners.js';
 
 /** What a slice's owner exports for others to read it: its value and its changes. */
 export interface Readable<T> {
@@ -53,7 +54,7 @@ export function useSlice<T, S>(slice: Readable<T>, select?: (value: T) => S): T 
 export class Store {
   readonly #values = new Map<string, unknown>();
   /** What runs after each change of any slice, with the slice's name. */
-  readonly #changed = new Set<{ readonly run: (name: string) => void }>();
+  readonly #changed = listeners<[name: string]>();
 
   /**
    * The count of changes of every slice but those `except` names, as a slice to read: the page's tree draws again on each, since what it draws
@@ -61,32 +62,17 @@ export class Store {
    */
   changes(except: readonly string[]): Readable<number> {
     const skipped = new Set(except);
-    const listeners = new Set<{ readonly run: (next: number, before: number) => void }>();
+    const counted = listeners<[next: number, before: number]>();
     let count = 0;
 
-    this.#changed.add({
-      run: (name) => {
-        if (skipped.has(name)) {
-          return;
-        }
-
+    this.#changed.subscribe((name) => {
+      if (!skipped.has(name)) {
         count++;
-
-        for (const listener of [...listeners]) {
-          if (listeners.has(listener)) listener.run(count, count - 1);
-        }
-      },
+        counted.run(count, count - 1);
+      }
     });
 
-    return {
-      get: () => count,
-      subscribe: (listener) => {
-        const entry = { run: listener };
-
-        listeners.add(entry);
-        return () => void listeners.delete(entry);
-      },
-    };
+    return { get: () => count, subscribe: counted.subscribe };
   }
 
   /** Adds the slice `name` and gives its owner the writer; a name is owned once. */
@@ -96,8 +82,7 @@ export class Store {
     }
 
     this.#values.set(name, initial);
-    // One entry per subscription, so a callback removed and subscribed again during a change waits for the next change.
-    const listeners = new Set<{ readonly run: (next: T, before: T) => void }>();
+    const changed = listeners<[next: T, before: T]>();
 
     return {
       get: () => this.#values.get(name) as T,
@@ -109,22 +94,10 @@ export class Store {
         }
 
         this.#values.set(name, next);
-
-        // A listener added during the run waits for the next change; one removed during it is not run.
-        for (const listener of [...listeners]) {
-          if (listeners.has(listener)) listener.run(next, before);
-        }
-
-        for (const one of [...this.#changed]) {
-          if (this.#changed.has(one)) one.run(name);
-        }
+        changed.run(next, before);
+        this.#changed.run(name);
       },
-      subscribe: (listener) => {
-        const entry = { run: listener };
-
-        listeners.add(entry);
-        return () => void listeners.delete(entry);
-      },
+      subscribe: changed.subscribe,
     };
   }
 }

@@ -10,6 +10,7 @@ import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { SelectionSlice } from '../shell/selection.js';
+import { listeners } from '../shell/listeners.js';
 import type { Store } from '../shell/store.js';
 import type { Pool } from './linksFeature.js';
 import { tabChoice } from './tabChoice.js';
@@ -61,14 +62,10 @@ export interface TabPanes {
 export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { layout, session, selection, parts }: TabOwners, panes: TabPanes) {
   const slice = store.own<'savedTabs', SavedTabs | null>('savedTabs', null);
   /** What runs after each change of the tab choice (`subscribeChoice`), which owners built before the tab kinds subscribe to. */
-  const choosing = new Set<{ readonly run: () => void }>();
+  const choosing = listeners<[]>();
   /** What runs when a feature's own choice ends (`clearChoices`). */
-  const clearing = new Set<{ readonly run: () => void }>();
-  const clearChoices = (): void => {
-    for (const one of [...clearing]) {
-      if (clearing.has(one)) one.run();
-    }
-  };
+  const clearing = listeners<[]>();
+  const clearChoices = (): void => clearing.run();
   let registered: { choice: TabChoice; kinds: readonly TabKind[] } | null = null;
   const kinds = (): { choice: TabChoice; kinds: readonly TabKind[] } => {
     if (registered === null) {
@@ -141,11 +138,7 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
       const built = tabChoice(set, layout, store);
 
       registered = { choice: built, kinds: set.kinds };
-      built.subscribe(() => {
-        for (const one of [...choosing]) {
-          if (choosing.has(one)) one.run();
-        }
-      });
+      built.subscribe(() => choosing.run());
       return built;
     },
 
@@ -163,19 +156,9 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     /** The `savedTabs` slice's changes. */
     subscribeSaved: slice.subscribe,
     /** Runs `listener` after each change of the tab choice's `tabChoice` slice, until the returned function is called. */
-    subscribeChoice(listener: () => void): () => void {
-      const entry = { run: listener };
-
-      choosing.add(entry);
-      return () => void choosing.delete(entry);
-    },
+    subscribeChoice: choosing.subscribe,
     /** Runs `listener` each time a feature's own choice ends (`clearChoices`), until the returned function is called. */
-    subscribeClear(listener: () => void): () => void {
-      const entry = { run: listener };
-
-      clearing.add(entry);
-      return () => void clearing.delete(entry);
-    },
+    subscribeClear: clearing.subscribe,
 
     // ---- Commands ----
     /** Chooses a tab of the column or of the conversation (`TabChoice.choose`). */
