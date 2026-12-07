@@ -44,7 +44,7 @@ vi.mock('../main.js', async (importOriginal) => {
 });
 
 /**
- * The page's warnings that an answer or event did not parse by its declaration (connection/call.ts, main.ts). A fake server's answer that the
+ * The page's warnings that an answer or event did not parse by its declaration (connection/call.ts, shell/streamEvents.ts). A fake server's answer that the
  * declaration refuses fails its test, so a fake cannot drift from the route it stands in for; a test that sends one on purpose replaces
  * `console.warn` with its own implementation, which never reaches this one.
  */

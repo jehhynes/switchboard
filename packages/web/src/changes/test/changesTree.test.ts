@@ -414,6 +414,25 @@ describe('the Changes tree', () => {
     expect(localStorage.getItem('switchboard.changesTreePinned')).toBe('1');
   });
 
+  it('opens the unpinned tree on Ctrl+P and focuses its search box once the flyout shows', async () => {
+    localStorage.setItem('switchboard.changesTreePinned', '0');
+    await fixture.start();
+    await fixture.openTab();
+
+    const view = () => fixture.root.querySelector<HTMLElement>('.diff-view')!;
+    const box = fixture.tree().querySelector<HTMLInputElement>('input[data-tree-search]')!;
+    // A browser focuses nothing a closed flyout hides, so the box must be shown when it takes the focus.
+    let openAtFocus: boolean | null = null;
+
+    expect(view().classList.contains('tree-open')).toBe(false);
+    box.addEventListener('focus', () => (openAtFocus = view().classList.contains('tree-open')), { once: true });
+    view().dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true }));
+    await rendered();
+    expect(view().classList.contains('tree-open')).toBe(true);
+    expect(document.activeElement).toBe(fixture.tree().querySelector('input[data-tree-search]'));
+    expect(openAtFocus).toBe(true);
+  });
+
   it('never pins on a phone, and Escape in the flyout gives the focus to the tree button', async () => {
     localStorage.setItem('switchboard.changesTreePinned', '1');
     // A phone in landscape: a wide window on a screen whose short side is a phone's.

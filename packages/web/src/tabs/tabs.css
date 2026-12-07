@@ -15,7 +15,7 @@
    content (max-content), so a strip with room draws each tab whole, and a crowded one takes room from the widest tabs first until all are as
    wide, then shrinks them all alike, cutting their labels with an ellipsis, but never below its least width (min-width): its padding, icon,
    border, close mark (--sb-tab-close-room), and a label of --sb-tab-label-least, about five characters and the ellipsis. The strip shows only the tabs whose least widths fit it
-   (fitTabs in tabs.ts, measured by main.ts from these numbers), and More lists the rest, so no label is ever hidden and no tab passes the strip.
+   (fitTabs in tabs.ts, measured by tabs.ts from these numbers), and More lists the rest, so no label is ever hidden and no tab passes the strip.
    Every tab has the same padding, --sb-tab-pad, at its sides, and a tab of two buttons (an artifact's, a link's, History, a file's) reaches its
    open button and close mark into it, so the tabs grow from the same width. A label is cut at --sb-tab-label-max. */
 .tabs { --sb-tab-label-max: 100px; --sb-tab-label-least: 44px; }

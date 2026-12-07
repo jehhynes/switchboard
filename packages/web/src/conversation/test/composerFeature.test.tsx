@@ -61,7 +61,7 @@ function heldFetch() {
 }
 
 /**
- * A composer over the session `patch` gives, which `page.show` changes as the stream does, the note above it drawn as main.ts does on each change
+ * A composer over the session `patch` gives, which `page.show` changes as the stream does, the note above it drawn as the page's tree does on each change
  * of the session and of New session in this work item…'s draft. Each route it calls is recorded by name; the routes `hold` names wait until the
  * test answers them (sends by default). The page's toast shows what the composer says.
  */

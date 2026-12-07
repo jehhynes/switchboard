@@ -84,6 +84,8 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   const treeRef = useRef<HTMLElement>(null);
   /** Whether the next draw focuses the bar's tree button, after the tree that had the focus closed. */
   const focusTreeButton = useRef(false);
+  /** Whether the next draw focuses the tree's search box, in the flyout Ctrl+P opened. */
+  const focusTreeSearch = useRef(false);
   const treeButton = useRef<HTMLButtonElement>(null);
   const latest = useRef(props);
   // What the pane reads from this device and from its own size, which no slice holds: a change to either draws the pane again.
@@ -172,12 +174,14 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     if (event.key === 'b') {
       togglePin();
     } else {
-      if (!pinnedIn(pane)) {
+      if (pinnedIn(pane)) {
+        target.closest('.diff-view')!.querySelector<HTMLInputElement>('.changes-tree input[data-tree-search]')?.focus();
+      } else {
+        // The flyout takes the focus once drawn open: a browser focuses nothing it hides.
         commands.flyout(true);
+        focusTreeSearch.current = true;
         redraw(undefined);
       }
-
-      target.closest('.diff-view')!.querySelector<HTMLInputElement>('.changes-tree input[data-tree-search]')?.focus();
     }
 
     return true;
@@ -303,6 +307,11 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     if (focusTreeButton.current) {
       focusTreeButton.current = false;
       bar.querySelector<HTMLElement>('.changes-tree-button')?.focus();
+    }
+
+    if (focusTreeSearch.current) {
+      focusTreeSearch.current = false;
+      treeRef.current?.querySelector<HTMLInputElement>('input[data-tree-search]')?.focus();
     }
 
     // The flyout opens under the bar, however many lines the bar wraps to, so it never covers the bar's controls.

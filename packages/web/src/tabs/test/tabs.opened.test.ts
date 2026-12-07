@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Store } from '../../shell/store.js';
 import { opened } from '../tabs.js';
 
-// The slices main.ts held as variables, each built from a store alone.
+// Slices built from a store alone.
 describe('the slices that wait for a work item to show', () => {
   it('tells its subscribers of a work item opened anew, with the one left, and not of the same one shown again', () => {
     const item = opened(new Store());

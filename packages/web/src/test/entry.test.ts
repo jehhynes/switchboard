@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { PageDeps } from '../main.js';
+import type { PageDeps } from '../shell/pageFeatures.js';
 import { frameLink } from '../tabs/linkTab.js';
 
 /** What the entry file started the page with. */

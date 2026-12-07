@@ -215,12 +215,16 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       listFocus = key;
       const hidden = !search.filtered(listed.get().groups).groups.some((group) => group.rows.some((row) => rowKey(row) === key));
       if (hidden) search.clearAll();
-      // Drawn at once, with its group and band open.
+      // Its group and band open.
       groups.show(entry.group.key, entry.row.band);
       void selecting.select(entry.row.workItemId);
-      const target = listRowElement(key);
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView?.({ block: 'nearest' });
+      // Its row, drawn with its group open and no filter, takes the focus.
+      ports.focusAfterDraw(() => {
+        const target = listRowElement(key);
+
+        target?.scrollIntoView?.({ block: 'nearest' });
+        return target ?? null;
+      });
       break;
     }
   }, { signal });

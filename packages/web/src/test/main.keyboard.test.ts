@@ -687,7 +687,7 @@ it('keeps the latest work item choice selected while a late scope of an earlier 
 
 });
 
-it('cycles F8 in list order through operator-turn rows, opens a closed group and clears a hiding search', async () => {
+it('cycles F8 in list order through operator-turn rows, opens a closed group, clears a hiding search and focuses the row', async () => {
   await start([group('review', [row(1, { dim: true }), row(2, { stripe: 'turn' }), row(6)]), group('blocked', [row(3, { stripe: 'warning' })]), group('progress', [row(4, { stripe: 'turn' })]), group('unstarted', [row(5, { workItemId: null })])]);
   el('.group-head[data-group="review"]').click();
   await rendered();
@@ -699,12 +699,17 @@ it('cycles F8 in list order through operator-turn rows, opens a closed group and
   // The search applies after its pause.
   await vi.waitFor(() => expect(root.querySelector('.row')).toBeNull());
   await key(search, 'F8');
+  await rendered();
   expect(el('.row.selected').dataset['row']).toBe('item:2');
   expect(el('.group-head[data-group="review"]').getAttribute('aria-expanded')).toBe('true');
   expect(search.value).toBe('');
+  // The row the search hid and its closed group held takes the focus once drawn.
+  expect(document.activeElement).toBe(el('.row[data-row="item:2"]'));
   await flush();
   await key(el('.row.selected'), 'F8'); await flush();
+  await rendered();
   expect(el('.row.selected').dataset['row']).toBe('item:3');
+  expect(document.activeElement).toBe(el('.row[data-row="item:3"]'));
   await key(el('.row.selected'), 'F8'); await flush();
   expect(el('.row.selected').dataset['row']).toBe('item:2');
   await key(el('.row.selected'), 'F8', { shiftKey: true }); await flush();
@@ -737,6 +742,16 @@ it('keeps focus on a row moved between open groups, or the destination heading w
   source.emit('list', { groups: [group('review', [row(1)]), group('progress', [row(2)])] });
   await rendered();
   expect(document.activeElement).toBe(field);
+});
+
+it('opens and closes the search on two presses of Search before the header draws again', async () => {
+  await start([group('progress', [row(1)])]);
+  const toggle = el('[data-action="list-search"]');
+  toggle.click();
+  toggle.click();
+  await rendered();
+  expect(root.querySelector('.search-box')).toBeNull();
+  expect(toggle.getAttribute('aria-pressed')).toBe('false');
 });
 
 const scopeOf = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', sessionId: null });

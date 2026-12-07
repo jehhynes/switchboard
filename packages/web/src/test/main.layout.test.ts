@@ -137,13 +137,18 @@ describe('the page in use', () => {
       ['stripe-warning', '168px', '32px'],
     ]);
 
-    // The button shows it, with the focus on the open work item's row, and it stays while the pointer is elsewhere.
+    // The button shows it, with the focus on the open work item's row once the drawer shows, since a browser focuses no row it hides, and it
+    // stays while the pointer is elsewhere.
+    let shownAtFocus: boolean | null = null;
+
+    root.querySelector('[data-work-item="1"]')!.addEventListener('focus', () => (shownAtFocus = root.classList.contains('drawer-held')), { once: true });
     toggle().click();
     await rendered();
     expect(isOpen()).toBe(true);
     expect(root.classList.contains('drawer-held')).toBe(true);
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(root.querySelector('[data-work-item="1"]'));
+    expect(shownAtFocus).toBe(true);
     vi.advanceTimersByTime(2_000);
     await rendered();
     expect(isOpen()).toBe(true);
@@ -462,6 +467,12 @@ describe('the page in use', () => {
     expect(root.classList.contains('drawer-open')).toBe(false);
     expect(localStorage.getItem('switchboard.listUnpinned')).toBeNull();
     expect(document.activeElement).toBe(pin());
+    // Two presses before the header draws again unpin and pin it again.
+    pin().click();
+    pin().click();
+    await rendered();
+    expect(root.classList.contains('drawers')).toBe(false);
+    expect(localStorage.getItem('switchboard.listUnpinned')).toBeNull();
     again.page.close();
   });
 

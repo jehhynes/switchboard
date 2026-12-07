@@ -225,7 +225,7 @@ export class LocalFiles {
     void this.#read(tab.id, had !== undefined);
   }
 
-  /** Shows a tab without opening it (`showDoc` in main.ts), read again. */
+  /** Shows a tab without opening it, read again. */
   select(id: number): void {
     const tab = this.#tab(id);
 

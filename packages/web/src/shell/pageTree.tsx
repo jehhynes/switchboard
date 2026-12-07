@@ -136,7 +136,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         now: ports.now(),
         // The pin shows only where it changes the list: with no work item open the list is a column either way.
         pinned: list.drawer.pinWorks() ? list.drawer.pinned() : undefined,
-        pin: list.drawer.pin,
+        togglePin: () => list.drawer.pin(!list.drawer.pinned()),
         ...header,
       }),
       hosts.sideHead,

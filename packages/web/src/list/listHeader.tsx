@@ -192,8 +192,8 @@ export interface ListHeaderProps {
   now: number;
   /** Whether the list is pinned, for the pin button at the header's end; left out, the header has no pin. */
   pinned?: boolean | undefined;
-  /** The pin button: pins the list as a column, or unpins it into the drawer. */
-  pin(pinned: boolean): void;
+  /** The pin button: unpins the list into the drawer if it is pinned as it is pressed, else pins it as a column. */
+  togglePin(): void;
   search: ListSearch;
   dialogs: HeaderDialog;
   newSession: NewSession;
@@ -212,7 +212,7 @@ export interface ListHeaderProps {
  * actions and the pin; and the box and the searched range under it while the search is open. Each menu is a `Menu`, which holds whether it is
  * open and takes its keys.
  */
-export function ListHeader({ list, connection, now, pinned, pin, search, dialogs, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
+export function ListHeader({ list, connection, now, pinned, togglePin, search, dialogs, newSession, held, restart, post, toast, settings }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLInputElement>(null);
   /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
@@ -290,7 +290,7 @@ export function ListHeader({ list, connection, now, pinned, pin, search, dialogs
             </>
           )}
           <NoticeBell header={header} local={local} now={now} act={act} dismiss={dismiss} />
-          <button ref={toggleButton} type="button" class="icon search-toggle" data-action="list-search" aria-pressed={searched.open} title="Search" aria-label="Search" onClick={() => setSearch(!searched.open)}>
+          <button ref={toggleButton} type="button" class="icon search-toggle" data-action="list-search" aria-pressed={searched.open} title="Search" aria-label="Search" onClick={() => setSearch(!search.get().open)}>
             <span class="codicon codicon-search" aria-hidden="true"></span>
           </button>
           <button type="button" class="icon" data-action="list-new-session" title="New session" aria-label="New session" onClick={() => void newSession.open()}>
@@ -330,9 +330,9 @@ export function ListHeader({ list, connection, now, pinned, pin, search, dialogs
               );
             }}
           </Menu>
-          {/* Outside the phone's layout (list.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (main.ts). */}
+          {/* Outside the phone's layout (list.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (pageTree.tsx). */}
           {pinned === undefined ? null : (
-            <button type="button" class="icon list-pin" data-action="list-pin" title={pinned ? 'Unpin list' : 'Pin list'} aria-label={pinned ? 'Unpin list' : 'Pin list'} aria-controls="list" onClick={() => pin(!pinned)}>
+            <button type="button" class="icon list-pin" data-action="list-pin" title={pinned ? 'Unpin list' : 'Pin list'} aria-label={pinned ? 'Unpin list' : 'Pin list'} aria-controls="list" onClick={togglePin}>
               <span class={`codicon codicon-${pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>
             </button>
           )}

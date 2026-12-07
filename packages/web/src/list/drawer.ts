@@ -32,6 +32,8 @@ export interface DrawerHosts {
   /** The list header's dialogs and the page's dialog, a press in which keeps the drawer. */
   listDialog: HTMLElement;
   dialogHost: HTMLElement;
+  /** Focuses the element `find` gives once the page has drawn the change a command made. */
+  focusAfterDraw(find: () => HTMLElement | null): void;
 }
 
 /**
@@ -39,7 +41,7 @@ export interface DrawerHosts {
  * work item's conversation shows in place of the list and keeps the list's pin, and `rowAction` whether a row's form is open, which keeps the
  * drawer.
  */
-export function listDrawer(store: Store, { root, drawer, sliver, backdrop, list, head, listDialog, dialogHost }: DrawerHosts, signal: AbortSignal, layout: Pick<PageLayoutSlice, 'workItemOpen' | 'pinned' | 'pin'>, rowAction: Pick<RowActions, 'dialog'>) {
+export function listDrawer(store: Store, { root, drawer, sliver, backdrop, list, head, listDialog, dialogHost, focusAfterDraw }: DrawerHosts, signal: AbortSignal, layout: Pick<PageLayoutSlice, 'workItemOpen' | 'pinned' | 'pin'>, rowAction: Pick<RowActions, 'dialog'>) {
   const slice = store.own<'drawer', DrawerShown>('drawer', null);
   /** Whether the list's pin changes it: only while a work item's conversation shows; with none open it is a column either way. */
   const pinWorks = layout.workItemOpen;
@@ -110,9 +112,9 @@ export function listDrawer(store: Store, { root, drawer, sliver, backdrop, list,
 
     slice.set(how);
 
-    // Opened by its button, the drawer takes the focus, on the open work item's row.
+    // Opened by its button, the drawer takes the focus, on the open work item's row, once it shows.
     if (how === 'open') {
-      (list.querySelector<HTMLElement>('.row.selected') ?? list.querySelector<HTMLElement>('.row'))?.focus();
+      focusAfterDraw(() => list.querySelector<HTMLElement>('.row.selected') ?? list.querySelector<HTMLElement>('.row'));
     }
   };
 
@@ -177,7 +179,7 @@ export function listDrawer(store: Store, { root, drawer, sliver, backdrop, list,
 
   backdrop.addEventListener('click', () => closeDrawer());
   // Escape hides the drawer, once the parts under the page's root have had it: an Escape one used, as a row's menu or the composer's list, does
-  // not. Used here, it does not restore the maximized column too (main.ts).
+  // not. Used here, it does not restore the maximized column too (pageTree.tsx).
   document.addEventListener(
     'keydown',
     (event) => {

@@ -94,7 +94,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
   /** Whether the page shows the file tab now, not the phone's list, another work item's placeholder or a pool ticket over it. */
   const fileShown = (): boolean => tabs.showing() === file;
 
-  /** Follows the page's work item (`followed` in main.ts): another one closes every file tab; a new session of the same one does not. */
+  /** Follows the page's work item: another one closes every file tab; a new session of the same one does not. */
   const followItem = (): void => {
     const key = link.key();
     const scope = session.scope();
