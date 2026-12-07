@@ -486,45 +486,26 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   for (const slice of historyTab.changes) listening.signal.addEventListener('abort', slice.subscribe(() => draw()));
   const historyKind: TabKind = historyTab.kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
-  const links = linksFeature({
-    store,
-    linkKinds: deps.linkKinds,
-    layers,
-    panes: [detailBody, panel],
-    signal: listening.signal,
-    ...(deps.toExtension === undefined ? {} : { toExtension: deps.toExtension }),
-    ...(deps.extensionInstallable === undefined ? {} : { installable: deps.extensionInstallable }),
-    openNewTab: (url) => openNewTab(url),
-    now: () => deps.now(),
-    enabled: settingsShown.iframeBrowser,
-    connected: link.connected,
-    row: listed.row,
-    icons: listed.icons,
-    review: listed.review,
-    rowByKey: listed.rowByKey,
-    scope: session.scope,
-    selection,
-    opening: () => openingShown() !== null,
-    session: () => session.session() !== null,
-    ahead: () => session.state() === null || !historyKind.shows(),
-    phone: () => isPhone(),
-    listing: shownLayout.listing,
-    shown: tabs.shown,
-    choose: tabs.choose,
-    show: tabs.show,
-    saveTab: tabs.saveTab,
-    select: selecting.select,
-    forRow: (key, run, opens) => listView.forRow(key, run, opens),
-    closeTab: tabs.closeTab,
-    takePane: (pane) => takePane(pane),
-    flush: () => {
-      if (frame !== null) draw();
+  const links = linksFeature(
+    {
+      store,
+      linkKinds: deps.linkKinds,
+      layers,
+      panes: [detailBody, panel],
+      signal: listening.signal,
+      ...(deps.toExtension === undefined ? {} : { toExtension: deps.toExtension }),
+      ...(deps.extensionInstallable === undefined ? {} : { installable: deps.extensionInstallable }),
+      openNewTab: (url) => openNewTab(url),
+      now: () => deps.now(),
+      phone: () => isPhone(),
+      takePane: (pane) => takePane(pane),
+      flush: () => {
+        if (frame !== null) draw();
+      },
+      moments,
     },
-    ready: tabs.ready,
-    dialogs: headerDialogs,
-    hostFocus: seen.hostFocus,
-    moments,
-  });
+    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, layout: shownLayout, seen, dialogs: headerDialogs, history: historyTab, rows: () => listView },
+  );
   const linksKind = links.kind;
   // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
   const documents = documentsFeature({
@@ -1396,7 +1377,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     });
   };
-  // The link tabs' state changed outside a draw or an event (linksFeature.ts).
+  // The link tabs' state also changes outside a draw or an event, as the extension answers or its host asks (linksFeature.ts), when nothing
+  // else draws the page; a change during a draw or an event is drawn as it ends (`settling`), so it asks for no draw of its own.
   listening.signal.addEventListener('abort', links.subscribe(() => settling || listening.signal.aborted || drawSoon()));
 
   // Whether the page is focused and visible goes to the server as it changes (seenMarks.ts), after a draw the link tabs flush on focus.

@@ -5,6 +5,7 @@ import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@switchbo
 import { frameUrl } from './linkTab.js';
 import type { FrameLink, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';
+import type { HeaderDialog } from '../list/headerDialog.js';
 
 /** Must match the key-derived ID verified by extensions/chrome/src/test/manifest.test.ts. */
 export const IFRAME_EXTENSION_ID = BROWSER_EXTENSION_ID;
@@ -90,8 +91,8 @@ export interface IframeBrowserDeps {
   tabs: LinksSlice;
   send(message: Record<string, unknown>): Promise<unknown>;
   external(url: string): void;
-  /** Offers the browser extension's download (Get the browser extension). */
-  extension(): void;
+  /** The list header's dialogs, where Get the browser extension offers the extension's download. */
+  dialogs: Pick<HeaderDialog, 'open'>;
 }
 
 /**
@@ -233,7 +234,7 @@ export class IframeBrowser {
       const actions = document.createElement('div');
       actions.className = 'iframe-actions';
       if (!reload && frameUrl(url)) actions.append(button('Open in a browser tab', () => this.deps.external(url)));
-      if (!reload) actions.append(button('Get the browser extension', () => this.deps.extension()));
+      if (!reload) actions.append(button('Get the browser extension', () => this.deps.dialogs.open('extension')));
       actions.append(button(reload ? 'Reload page' : 'Retry', () => (this.deps.tabs.reload() ? location.reload() : void this.renew())));
       host.append(note, actions);
       return;

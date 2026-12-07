@@ -1,20 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageEvent } from '@switchboard/protocol/events';
-import type { PageRow, ScopeView } from '@switchboard/protocol';
+import type { PageRow, ScopeView, StateView } from '@switchboard/protocol';
 import { linksFeature } from '../linksFeature.js';
-import type { LinksInputs } from '../linksFeature.js';
+import type { LinksPorts } from '../linksFeature.js';
 import type { PageLayers } from '../../shell/layers.js';
 import { parseTabSets } from '../tabSets.js';
 import { pageMoments } from '../../shell/moments.js';
 import { Store } from '../../shell/store.js';
 import type { TabKind } from '../tabs.js';
-import { listRow } from '../../test/pageFixtures.js';
+import { listRow, session } from '../../test/pageFixtures.js';
 import { mount } from '../../shell/island.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 const issue = 'https://github.com/o/r/issues/1';
 const docs = 'https://example.com/docs';
+const state: StateView = { id: 'st-1', sessionId: 's', at: 1_000, headline: 'Fixing tests', body: '', stale: null, unread: false, shortId: 'abc12345', endedAt: null };
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** Layers with none open, as the page's are while nothing floats over it. */
 const noLayers: PageLayers = { sync: () => {}, close: () => {}, floating: () => [], backdrops: () => [], modal: () => false, follow: () => {} };
@@ -27,14 +28,14 @@ describe('the link tabs (linksFeature.ts)', () => {
     for (const page of pages.splice(0)) page.abort();
   });
 
-  const build = (extension: (message: Record<string, unknown>) => unknown = () => null, patch: Partial<LinksInputs> = {}) => {
+  const build = (extension: (message: Record<string, unknown>) => unknown = () => null, patch: Partial<LinksPorts> = {}, rowByKey: (key: string) => PageRow | null = () => null) => {
     const page = new AbortController();
     const sent: Array<Record<string, unknown>> = [];
     const opened: string[] = [];
     const calls: string[] = [];
     const now = { row: listRow(1, { url: issue }) as PageRow | null, enabled: true };
     const moments = pageMoments();
-    const inputs: LinksInputs = {
+    const ports: LinksPorts = {
       store: new Store(),
       linkKinds: LINK_KINDS,
       layers: noLayers,
@@ -44,35 +45,34 @@ describe('the link tabs (linksFeature.ts)', () => {
       installable: () => true,
       openNewTab: (url) => void opened.push(url),
       now: () => 10_000,
-      enabled: () => now.enabled,
-      connected: () => true,
-      row: () => now.row,
-      icons: () => ({}),
-      review: () => false,
-      rowByKey: () => null,
-      scope: () => scope,
-      selection: { wanted: () => 1 },
-      opening: () => false,
-      session: () => true,
-      ahead: () => false,
       phone: () => false,
-      listing: () => false,
-      shown: () => feature.kind,
-      choose: (kind: TabKind) => void calls.push(`choose ${kind.id}`),
-      show: (kind: TabKind) => void calls.push(`show ${kind.id}`),
-      saveTab: () => void calls.push('save'),
-      select: (id) => void calls.push(`select ${id}`),
-      forRow: (key, run) => (calls.push(`forRow ${key}`), run()),
-      closeTab: (id) => void calls.push(`close ${id}`),
       takePane: () => {},
       flush: () => {},
-      ready: () => void calls.push('ready'),
-      dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
-      hostFocus: () => {},
       moments,
       ...patch,
     };
-    const feature = linksFeature(inputs);
+    const feature = linksFeature(ports, {
+      settings: { iframeBrowser: () => now.enabled },
+      connection: { connected: () => true },
+      list: { row: () => now.row, icons: () => ({}), review: () => false, rowByKey },
+      // A work item with a session and a state, whose History shows: its links do not open on Browser ahead of the conversation.
+      session: { scope: () => scope, session: () => session(), state: () => state },
+      selection: { wanted: () => 1, placeholder: () => null },
+      selecting: { select: (id) => void calls.push(`select ${id}`) },
+      tabs: {
+        shown: () => feature.kind,
+        choose: (kind: TabKind) => void calls.push(`choose ${kind.id}`),
+        show: (kind: TabKind) => void calls.push(`show ${kind.id}`),
+        saveTab: () => void calls.push('save'),
+        closeTab: (id) => void calls.push(`close ${id}`),
+        ready: () => void calls.push('ready'),
+      },
+      layout: { listing: () => false },
+      seen: { hostFocus: () => {} },
+      dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
+      history: { kind: { shows: () => true } },
+      rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()) }),
+    });
 
     pages.push(page);
     return { feature, moments, page, sent, opened, calls, now };
@@ -230,7 +230,7 @@ describe('the link tabs (linksFeature.ts)', () => {
 
   it("opens a row's link in the extension's tab group, else as the page says, and shows no pool ticket outside the extension's host", async () => {
     const pool = listRow(0, { workItemId: null, ticketId: 9, url: issue });
-    const { feature, sent, opened } = build((message) => (message['type'] === 'links' ? { links: false } : null), { rowByKey: () => pool });
+    const { feature, sent, opened } = build((message) => (message['type'] === 'links' ? { links: false } : null), {}, () => pool);
 
     await tick();
     expect(feature.pool.show('pool:9')).toBe(false);

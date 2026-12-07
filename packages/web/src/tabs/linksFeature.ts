@@ -1,17 +1,23 @@
 // The link tabs (architecture.md § Embedded link tabs): the work item's embedded link tabs and their Browser pane, a pool ticket's link tabs
 // shown in the work item's place, the bridge to the browser extension (its host's messages, its Switchboard tab group) and the website frame's
-// place under the page's layers. Its state is the link tabs' slice (linksSlice.ts); the page composes it from the inputs below, reaches it through
-// what it returns and draws on the slice's changes.
-import type { PageRow, ScopeView } from '@switchboard/protocol';
+// place under the page's layers. Its state is the link tabs' slice (linksSlice.ts); it reads the page through the owners' selectors and acts
+// through their commands, and the page reaches it through what it returns and draws on the slice's changes.
+import type { PageRow } from '@switchboard/protocol';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
-import type { SourceIcon } from '@switchboard/core';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from './tabSets.js';
 import type { Store } from '../shell/store.js';
 import type { SelectionSlice } from '../shell/selection.js';
+import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
+import type { ListSlice } from '../list/listSlice.js';
+import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import type { SessionSlice } from '../conversation/sessionSlice.js';
+import type { SeenMarks } from '../conversation/seenMarks.js';
+import type { WebSettingsSlice } from '../settings/webSettings.js';
+import type { TabCommands } from './tabCommands.js';
 import { canInstallExtension, frameCover, IframeBrowser, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS, postToHost } from './iframeBrowser.js';
 import type { BrowserIdentity, FrameCover } from './iframeBrowser.js';
 import { hostMessage } from '@switchboard/core/embedding';
@@ -28,8 +34,8 @@ const LINK_MARGIN_MS = 500;
 /** How often the website frame's place is sent again, so a host that missed one catches up. */
 const PLACE_MS = 5_000;
 
-/** What the link tabs read from the page and ask of it. */
-export interface LinksInputs {
+/** What the link tabs take from the browser and the page's shell. */
+export interface LinksPorts {
   /** The page's store, which the link tabs' slice is added to. */
   store: Store;
   /** The link kinds that name the link tabs. */
@@ -47,55 +53,43 @@ export interface LinksInputs {
   /** Opens a link in a new browser tab. */
   openNewTab(url: string): void;
   now(): number;
-  /** Whether embedded link tabs are enabled (`web.iframeBrowser`), and whether the page is connected. */
-  enabled(): boolean;
-  connected(): boolean;
-  /** The open work item's row, and whether it is in Ready for review, whose link tabs open on its pull request. */
-  row(): PageRow | null;
-  review(): boolean;
-  /** The source kinds' declared logos by kind (list.tsx `sourceIcons`), which a ticket's link tab shows. */
-  icons(): Readonly<Record<string, SourceIcon>>;
-  /** A row of the list by its key; null for one it does not have. */
-  rowByKey(key: string): PageRow | null;
-  /** The page's scope. */
-  scope(): ScopeView | null;
-  /** Opening a work item, whose selector says which the page asks the server to show. */
-  selection: Pick<SelectionSlice, 'wanted'>;
-  /** Whether another work item is opening under its placeholder. */
-  opening(): boolean;
-  /** Whether the work item has a session. */
-  session(): boolean;
-  /** Whether a work item with links opens on Browser, not only before any session: one with no state yet, or with History closed. */
-  ahead(): boolean;
-  /** Whether the page has the phone's layout, and shows the phone's list over the work item. */
+  /** Whether the page has the phone's layout. */
   phone(): boolean;
-  listing(): boolean;
-  /** The kind whose pane shows: the column's on a wide page, else the conversation pane's. */
-  shown(): TabKind;
-  /** Chooses a kind's tab, as a press on it does. */
-  choose(kind: TabKind): void;
-  /** Shows a kind's tab as the operator's choice: keeps the conversation's place, chooses it and draws. */
-  show(kind: TabKind): void;
-  /** Keeps the tab shown as the operator's choice for the work item, in the server (`page-tabs`). */
-  saveTab(): void;
-  /** Opens a work item, as a row's click does. */
-  select(workItemId: number): void;
-  /** Runs a row's control once its work item shows (`forRow`). */
-  forRow(key: string, run: () => void, opens: boolean): void;
-  /** Closes a tab by its ID and shows its neighbour when it showed (`closeDoc`). */
-  closeTab(id: string): void;
-  /** Takes a pane from the tree the page drew in it, so the feature draws into it itself. */
+  /** Takes a pane from the tree the page drew in it, so the feature draws into it itself, and runs at once a draw asked for and not yet run: the draw loop's, until W13. */
   takePane(pane: HTMLElement): void;
-  /** Runs at once a draw asked for and not yet run. */
   flush(): void;
-  /** The extension's host answered that it shows link tabs, the first time since it stopped: the work item opens on its opening tabs again unless a tab was chosen (`openTabs`). */
-  ready(): void;
+  /**
+   * The draw loop's moments the link tabs follow until W13: each draw's start, where the frame follows what the panes are about to draw; its
+   * end, where the frame's place is measured from what was drawn; and each stream event once all its slices are written.
+   */
+  moments: Pick<PageMoments, 'shown' | 'drawn' | 'event'>;
+}
+
+/** The owners whose selectors the link tabs read and whose commands they call, each as its module exports them. */
+export interface LinksOwners {
+  /** Whether embedded link tabs are enabled (`web.iframeBrowser`). */
+  settings: Pick<WebSettingsSlice, 'iframeBrowser'>;
+  connection: Pick<ConnectionSlice, 'connected'>;
+  /** The open work item's row, whether it is in Ready for review, the source kinds' logos and any row by its key. */
+  list: Pick<ListSlice, 'row' | 'review' | 'icons' | 'rowByKey'>;
+  session: Pick<SessionSlice, 'scope' | 'session' | 'state'>;
+  /** The work item asked for and the one opening under its placeholder. */
+  selection: Pick<SelectionSlice, 'wanted' | 'placeholder'>;
+  /** Opens a work item, as a row's click does (selectCommands.ts); typed here, since the selection's commands take the link tabs. */
+  selecting: { select(workItemId: number): unknown };
+  tabs: Pick<TabCommands, 'shown' | 'choose' | 'show' | 'saveTab' | 'closeTab' | 'ready'>;
+  layout: Pick<PageLayoutSlice, 'listing'>;
+  /** The extension's host says whether it has the focus, for the page's seen marks. */
+  seen: Pick<SeenMarks, 'hostFocus'>;
   /** The list header's dialogs, where Get the browser extension offers the extension's download. */
   dialogs: Pick<HeaderDialog, 'open'>;
-  /** The extension's host says whether it has the focus, for the page's seen marks. */
-  hostFocus(focused: boolean): void;
-  /** The page's moments the link tabs follow: each draw's start and end, and the stream's events. */
-  moments: Pick<PageMoments, 'shown' | 'drawn' | 'event'>;
+  /** History's tab kind: a work item with links opens on Browser while History is closed. */
+  history: { readonly kind: Pick<TabKind, 'shows'> };
+  /**
+   * The list, which runs a row's control once its work item shows (listFeature.ts `forRow`); built after the link tabs and typed here, since
+   * it shows their pool ticket.
+   */
+  rows(): { forRow(key: string, run: () => void, opens: boolean): void };
 }
 
 /** A pool ticket shown in the work item's place (architecture.md § Web page, Row actions): its link tabs alone, with no conversation beside them. */
@@ -151,23 +145,25 @@ const sendMessage = (extensionId: string, message: Record<string, unknown>): Pro
   return new Promise((resolve) => runtime.sendMessage!(extensionId, message, (answer) => resolve(runtime.lastError === undefined ? (answer ?? null) : null)));
 };
 
-export function linksFeature(inputs: LinksInputs): Links {
-  const { signal, layers } = inputs;
-  const toExtension = inputs.toExtension ?? sendMessage;
+export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
+  const { signal, layers } = ports;
+  /** Whether another work item is opening under its placeholder. */
+  const opening = (): boolean => owners.selection.placeholder() !== null;
+  const toExtension = ports.toExtension ?? sendMessage;
   /** Whether this browser can install the extension embedded link tabs need, as desktop Chrome and Edge can, and a phone's or Safari's cannot. */
   const installable =
-    inputs.installable?.() ??
+    ports.installable?.() ??
     canInstallExtension({
       userAgent: navigator.userAgent,
       userAgentData: (navigator as Navigator & BrowserIdentity).userAgentData,
       ...(typeof window.matchMedia === 'function' ? { finePointer: window.matchMedia('(any-pointer: fine)').matches } : {}),
     });
-  const tabs = linksSlice(inputs.store, inputs.linkKinds);
+  const tabs = linksSlice(ports.store, ports.linkKinds);
   /**
    * Whether this page shows embedded link tabs: they are enabled, and this browser can install the extension or has it answering. Where it can
    * do neither, as on an iPhone, the page makes no Browser tabs and never asks for the extension; its links open as ordinary links do.
    */
-  const browserTab = (): boolean => inputs.enabled() && (installable || tabs.embedded());
+  const browserTab = (): boolean => owners.settings.iframeBrowser() && (installable || tabs.embedded());
   /**
    * Opens a web link in the extension's Switchboard tab group, one tab per kind, while the extension answers and no embedded link tab shows
    * the links; runs `otherwise` without the extension, or when the extension does not open it.
@@ -196,7 +192,7 @@ export function linksFeature(inputs: LinksInputs): Links {
     signal.addEventListener('abort', () => clearTimeout(late), { once: true });
 
     // The extension refuses a link whose turn comes after `until`, on the same computer's clock, so a slow open seldom lands beside the page's own tab.
-    void toExtension(BROWSER_EXTENSION_ID, { type: 'open', url, until: inputs.now() + LINK_ANSWER_MS - LINK_MARGIN_MS }).then((answer) => {
+    void toExtension(BROWSER_EXTENSION_ID, { type: 'open', url, until: ports.now() + LINK_ANSWER_MS - LINK_MARGIN_MS }).then((answer) => {
       clearTimeout(late);
 
       if ((answer as { opened?: unknown } | null)?.opened === true) {
@@ -206,12 +202,12 @@ export function linksFeature(inputs: LinksInputs): Links {
       }
     });
   };
-  const workItemId = (): number | null => inputs.scope()?.workItemId ?? null;
-  const itemLinks = (): boolean => frameLinks(inputs.linkKinds, inputs.row()).length > 0 || (tabs.linkItem() !== null && tabs.linkItem() === inputs.scope()?.workItemId);
+  const workItemId = (): number | null => owners.session.scope()?.workItemId ?? null;
+  const itemLinks = (): boolean => frameLinks(ports.linkKinds, owners.list.row()).length > 0 || (tabs.linkItem() !== null && tabs.linkItem() === owners.session.scope()?.workItemId);
   /** Whether the Browser tab shows: embedded tabs enabled for this page, and links of the open work item to show; the operator's History or Browser choice stays. */
   const showBrowser = (): boolean => browserTab() && itemLinks();
   /** Whether a click on a pool ticket's row shows its ticket: where the extension's host shows this page's link tabs, for a ticket with a web link. */
-  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !inputs.phone() && browserTab() && iframe.hosted && iframe.available && frameLinks(inputs.linkKinds, row).length > 0;
+  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !ports.phone() && browserTab() && iframe.hosted && iframe.available && frameLinks(ports.linkKinds, row).length > 0;
   /**
    * The pool ticket whose ticket the page shows in the Browser pane, in the place of a work item's conversation (PRD R125). A pool ticket has no
    * work item, so the server is told nothing and keeps the page's work item, which shows again when its row is chosen.
@@ -223,10 +219,10 @@ export function linksFeature(inputs: LinksInputs): Links {
       return null;
     }
 
-    const row = inputs.rowByKey(pool.key);
+    const row = owners.list.rowByKey(pool.key);
 
     // Not `browserTab`, which a host's wait for a tab's site rules can turn off for a moment.
-    if (row === null || row.workItemId !== null || frameLinks(inputs.linkKinds, row).length === 0 || !inputs.enabled() || !iframe.hosted || inputs.opening() || workItemId() !== pool.over) {
+    if (row === null || row.workItemId !== null || frameLinks(ports.linkKinds, row).length === 0 || !owners.settings.iframeBrowser() || !iframe.hosted || opening() || workItemId() !== pool.over) {
       tabs.endPool();
       return null;
     }
@@ -238,7 +234,7 @@ export function linksFeature(inputs: LinksInputs): Links {
    * covers keeps its place for when its row is chosen again.
    */
   const showPool = (key: string, url: string | null = null): boolean => {
-    const row = inputs.rowByKey(key);
+    const row = owners.list.rowByKey(key);
 
     if (row === null || !poolOpens(row) || (url !== null && !frameUrl(url))) {
       return false;
@@ -246,23 +242,23 @@ export function linksFeature(inputs: LinksInputs): Links {
 
     tabs.showPool(key, workItemId());
     iframe.follow(row);
-    iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(inputs.linkKinds, row)[0]!.url));
+    iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(ports.linkKinds, row)[0]!.url));
     return true;
   };
-  const browserReady = (): boolean => iframe.available && inputs.scope() !== null;
+  const browserReady = (): boolean => iframe.available && owners.session.scope() !== null;
   /** Opens a web link in its link tab, one named `name` when the work item has none for it (`frameLink`), else as `openTab` does. */
   const openBrowserLink = (url: string, name = ''): void => {
-    iframe.follow(inputs.row());
+    iframe.follow(owners.list.row());
     if (iframe.open(url, workItemId(), name)) {
       tabs.linkedIn(workItemId());
-      inputs.show(kind);
-      inputs.saveTab();
-    } else openTab(url, () => inputs.openNewTab(url));
+      owners.tabs.show(kind);
+      owners.tabs.saveTab();
+    } else openTab(url, () => ports.openNewTab(url));
   };
   /** Opens a web link of the conversation or History: in a link tab while the extension shows them, else as `openTab` does. */
   const openWebLink = (url: string, name: string): void => {
     if (browserReady()) openBrowserLink(url, name);
-    else openTab(url, () => inputs.openNewTab(url));
+    else openTab(url, () => ports.openNewTab(url));
   };
   /**
    * Opens a web link's tab, named `name` when the work item has none for it, or selects the tab it has. Without `chosen`, as for a route, it is
@@ -277,17 +273,17 @@ export function linksFeature(inputs: LinksInputs): Links {
 
         iframe.restore(w, { ...kept, open: kept.open.some((one) => one.url === url) ? kept.open : [...kept.open, { url, name: '' }], selected: url });
         tabs.linkedIn(w);
-        inputs.choose(kind);
+        owners.tabs.choose(kind);
       }
     } else if (browserTab() && !iframe.available && iframe.select(url)) {
       // Without the extension a link tab selects all the same, and its pane offers the link in a browser tab.
-      inputs.show(kind);
+      owners.tabs.show(kind);
     } else {
       openWebLink(url, name);
     }
   };
   /** Whether the work item's links can show in embedded tabs. */
-  const browserUseful = (): boolean => browserTab() && iframe.ready && inputs.row() !== null && itemLinks();
+  const browserUseful = (): boolean => browserTab() && iframe.ready && owners.list.row() !== null && itemLinks();
   /** A link's tab or its More row chosen: a pool ticket's link tab is its own, not the work item's the server has the page on. */
   const showTab = (url: string): void => {
     if (poolRow() !== null) {
@@ -309,7 +305,7 @@ export function linksFeature(inputs: LinksInputs): Links {
         tabs.endPool();
       }
     } else {
-      inputs.closeTab(`link:${url}`);
+      owners.tabs.closeTab(`link:${url}`);
     }
   };
   const kind: TabKind = linksKind({
@@ -318,37 +314,38 @@ export function linksFeature(inputs: LinksInputs): Links {
     links: () => (browserTab() ? iframe.tabs : undefined),
     link: () => iframe.selected,
     browser: () => showBrowser(),
-    icons: inputs.icons,
+    icons: owners.list.icons,
     iframe: () => iframe,
     draw: (pane) => {
-      inputs.takePane(pane);
-      iframe.draw(pane, inputs.row(), inputs.review());
+      ports.takePane(pane);
+      iframe.draw(pane, owners.list.row(), owners.list.review());
     },
     openLink: (url) => openLink(url, '', false),
-    choose: () => inputs.choose(kind),
+    choose: () => owners.tabs.choose(kind),
     useful: () => browserUseful(),
-    ahead: () => inputs.ahead(),
-    first: () => browserUseful() && !inputs.session(),
+    // A work item with links opens on Browser, not only before any session: one with no state yet, or with History closed.
+    ahead: () => owners.session.state() === null || !owners.history.kind.shows(),
+    first: () => browserUseful() && owners.session.session() === null,
   });
   /** Shows what the host asked for once its work item shows with the frame ready. */
   const applyHostSelection = (): void => {
     const request = tabs.waiting();
-    if (request === null || !iframe.ready || inputs.scope()?.workItemId !== request.workItemId || inputs.selection.wanted() !== request.workItemId) return;
+    if (request === null || !iframe.ready || owners.session.scope()?.workItemId !== request.workItemId || owners.selection.wanted() !== request.workItemId) return;
     tabs.drop();
-    iframe.follow(inputs.row());
+    iframe.follow(owners.list.row());
     openBrowserLink(request.url);
   };
   const iframe = new IframeBrowser({
     tabs,
     send: (message) => toExtension(IFRAME_EXTENSION_ID, message),
-    external: (url) => { if (frameUrl(url)) inputs.openNewTab(url); },
-    extension: () => inputs.dialogs.open('extension'),
+    external: (url) => { if (frameUrl(url)) ports.openNewTab(url); },
+    dialogs: owners.dialogs,
   });
 
   // What the extension answered changed: the work item opens on its opening tabs again the first time it embeds them since it stopped, and what
   // the host asked to show may show now.
   tabs.answers((becameReady) => {
-    if (becameReady) inputs.ready();
+    if (becameReady) owners.tabs.ready();
     applyHostSelection();
   });
   // The sibling frame draws over the page, so the host cuts each of the page's floating layers (layers.ts) that overlaps the frame out of it:
@@ -361,15 +358,15 @@ export function linksFeature(inputs: LinksInputs): Links {
   /** Tells the extension's host where the website frame shows, if it shows, and what of the page covers it. */
   const reportFrames = (): void => {
     if (signal.aborted) return;
-    inputs.flush();
+    ports.flush();
     // With no Browser tab no frame shows, so the layers over one are not looked for: reportFrames runs at every draw.
     const shown = browserTab();
-    iframe.place(shown && inputs.connected() && !inputs.opening() && (poolRow() !== null || (showBrowser() && inputs.shown() === kind)) && !inputs.listing() ? frameLayers() : null);
+    iframe.place(shown && owners.connection.connected() && !opening() && (poolRow() !== null || (showBrowser() && owners.tabs.shown() === kind)) && !owners.layout.listing() ? frameLayers() : null);
   };
 
   const iframeRenew = setInterval(() => void iframe.renew(), IFRAME_RENEW_MS);
   const resumeIframe = (): void => {
-    if (inputs.enabled() && inputs.connected() && document.visibilityState !== 'hidden') { void iframe.renew(); reportFrames(); }
+    if (owners.settings.iframeBrowser() && owners.connection.connected() && document.visibilityState !== 'hidden') { void iframe.renew(); reportFrames(); }
   };
   window.addEventListener('focus', resumeIframe, { signal });
   document.addEventListener('visibilitychange', resumeIframe, { signal });
@@ -377,19 +374,19 @@ export function linksFeature(inputs: LinksInputs): Links {
     if (window.parent === window || event.source !== window.parent || event.origin !== `chrome-extension://${IFRAME_EXTENSION_ID}`) return;
     const message = hostMessage(event.data, location.href);
     if (message?.type === 'switchboard-iframe-resume') resumeIframe();
-    if (message?.type === 'switchboard-iframe-focus') inputs.hostFocus(message.focused);
+    if (message?.type === 'switchboard-iframe-focus') owners.seen.hostFocus(message.focused);
     if (message?.type === 'switchboard-iframe-select') {
       tabs.wait(message.workItemId, message.url);
-      if (inputs.scope()?.workItemId !== message.workItemId || inputs.selection.wanted() !== message.workItemId) inputs.select(message.workItemId);
+      if (owners.session.scope()?.workItemId !== message.workItemId || owners.selection.wanted() !== message.workItemId) owners.selecting.select(message.workItemId);
       applyHostSelection();
     }
   }, { signal });
   window.addEventListener('pagehide', () => iframe.configure(false), { signal });
-  window.addEventListener('pageshow', () => { if (tabs.atLoad() === inputs.enabled()) iframe.configure(inputs.enabled()); }, { signal });
+  window.addEventListener('pageshow', () => { if (tabs.atLoad() === owners.settings.iframeBrowser()) iframe.configure(owners.settings.iframeBrowser()); }, { signal });
   const iframePlace = setInterval(() => reportFrames(), PLACE_MS);
   const browserResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportFrames()) : null;
 
-  for (const pane of inputs.panes) {
+  for (const pane of ports.panes) {
     browserResize?.observe(pane);
   }
 
@@ -441,32 +438,32 @@ export function linksFeature(inputs: LinksInputs): Links {
     row: poolRow,
     show: showPool,
     end: () => tabs.endPool(),
-    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: inputs.icons, open: showTab, close: closeTab }),
+    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: owners.list.icons, open: showTab, close: closeTab }),
     draw: (pane, row) => {
-      inputs.takePane(pane);
+      ports.takePane(pane);
       iframe.draw(pane, row, false);
     },
   };
 
   // Each draw: the tabs follow the pool ticket shown, else the work item shown, none while another opens.
-  inputs.moments.shown.subscribe(() => {
+  ports.moments.shown.subscribe(() => {
     const row = poolRow();
 
     if (row !== null) {
       iframe.follow(row);
-    } else if (inputs.scope() === null || inputs.opening()) {
+    } else if (owners.session.scope() === null || opening()) {
       iframe.follow(null);
     } else {
-      iframe.follow(inputs.row(), inputs.review());
+      iframe.follow(owners.list.row(), owners.list.review());
     }
   });
-  inputs.moments.drawn.subscribe(() => reportFrames());
-  inputs.moments.event.subscribe(({ type }) => {
-    if (type === 'hello') tabs.loaded(inputs.enabled());
+  ports.moments.drawn.subscribe(() => reportFrames());
+  ports.moments.event.subscribe(({ type }) => {
+    if (type === 'hello') tabs.loaded(owners.settings.iframeBrowser());
     if (type === 'hello' || type === 'settings') {
-      if (tabs.atLoad() !== inputs.enabled()) iframe.requireReload();
-      else iframe.configure(inputs.enabled());
-      if (tabs.atLoad() === true && !inputs.enabled() && window.parent !== window) postToHost({ type: 'switchboard-iframe-disabled' });
+      if (tabs.atLoad() !== owners.settings.iframeBrowser()) iframe.requireReload();
+      else iframe.configure(owners.settings.iframeBrowser());
+      if (tabs.atLoad() === true && !owners.settings.iframeBrowser() && window.parent !== window) postToHost({ type: 'switchboard-iframe-disabled' });
     }
 
     if (type === 'hello' || type === 'scope') {
@@ -505,8 +502,8 @@ export function linksFeature(inputs: LinksInputs): Links {
     pool,
     openLink,
     openRowLink: (key, row, url, otherwise) => {
-      if (inputs.enabled() && iframe.available && row.workItemId !== null && frameUrl(url)) {
-        inputs.forRow(key, () => openBrowserLink(url), true);
+      if (owners.settings.iframeBrowser() && iframe.available && row.workItemId !== null && frameUrl(url)) {
+        owners.rows().forRow(key, () => openBrowserLink(url), true);
         return;
       }
 

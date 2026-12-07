@@ -14,7 +14,7 @@ async function rig(answer: unknown = { ok: true }) {
   const send = vi.fn(async (_message: Record<string, unknown>) => answer);
   const external = vi.fn();
   const extension = vi.fn();
-  const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send, external, extension });
+  const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send, external, dialogs: { open: extension } });
   const host = document.createElement('div');
   document.body.append(host);
   browser.configure(true);
@@ -151,7 +151,7 @@ describe('embedded browser tabs', () => {
   });
   it('ignores enable answers after disable and offers recovery for missing extensions', async () => {
     let resolve!: (value: unknown) => void;
-    const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), external: vi.fn(), extension: vi.fn() });
+    const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), external: vi.fn(), dialogs: { open: vi.fn() } });
     browser.configure(true); browser.configure(false); resolve({ ok: true });
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); expect(browser.ready).toBe(false);
     const r = await rig(null); r.browser.follow(row());
@@ -165,7 +165,7 @@ describe('embedded browser tabs', () => {
     expect(buttons().map((button) => button.textContent)).toEqual(['Open in a browser tab', 'Get the browser extension', 'Retry']);
     buttons()[0]!.click(); buttons()[1]!.click();
     expect(r.external.mock.calls).toEqual([['https://example.com/']]);
-    expect(r.extension).toHaveBeenCalledTimes(1);
+    expect(r.extension.mock.calls).toEqual([['extension']]);
     // A closed tab selected again comes back.
     r.browser.close('https://github.com/o/r/pull/3'); r.browser.select('https://github.com/o/r/pull/3');
     expect(r.browser.tabs.map((link) => link.url)).toContain('https://github.com/o/r/pull/3');
