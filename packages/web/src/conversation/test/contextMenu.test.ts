@@ -21,7 +21,8 @@ function start() {
   const menu = contextMenu(
     new Store(),
     { callRoute: (() => new Promise((resolve) => (answer = () => resolve({ value: { details } })))) as never, newOp: () => 'op' },
-    () => page.state,
+    { scope: () => page.state.scope, session: () => page.state.session },
+    { key: () => page.state.key, connected: () => page.state.connected },
     createRef(),
     closing.signal,
   );

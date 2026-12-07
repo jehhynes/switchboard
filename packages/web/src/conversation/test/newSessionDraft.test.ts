@@ -20,7 +20,8 @@ describe('New session in this work item…', () => {
         callRetrying: () => new Promise((resolve) => (answer = resolve as typeof answer)) as never,
         newOp: () => `op${++opIds}`,
       },
-      () => ({ connected: true, scope, session: null }) as never,
+      { scope: () => scope as never, session: () => null },
+      { connected: () => true },
       { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1 },
     );
 

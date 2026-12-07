@@ -11,6 +11,4 @@ export interface ComposerServer {
   /** Calls a declared route whose `opId` makes a repeat harmless, trying a transient failure again for `retryFor` with the input `build` gives then. */
   callRetrying<I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>>;
   newOp(): string;
-  /** The server answered 401: the connection asks whether the sign-in is gone. */
-  expired(): void;
 }

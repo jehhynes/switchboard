@@ -763,29 +763,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const showError = (text: string | null): void => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning'));
   // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
   const cards = cardLinks(store, { page, panel, homeShown: () => choice.homeShown(), showHome: tabs.showHome, show: showLinked, earlier: () => earlier(), showError });
-  // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send.
-  const composer = composerFeature(
-    store,
-    composerHost,
-    { requests: timers, callRoute, callRetrying, newOp: () => newOp(), expired: link.check },
-    {
-      state: page,
-      connection: link.state,
-      cards,
-      offConversation: shownLayout.offConversation,
-      homeShown: tabs.homeShown,
-      showHome: tabs.showHome,
-    },
-    selection,
-    listening.signal,
-  );
+  // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send; it follows the session shown and the
+  // connection itself and ends with the page.
+  const composer = composerFeature(store, composerHost, { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, session, link, selection, shownLayout, tabs, cards, listening.signal);
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
   const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
   /** The ended session's note's Resume, and the earlier session's Show current session. */
   const endedActions: EndedNoteActions = { resume: () => void resume(), showCurrent: (workItemId) => openWorkItem(workItemId) };
-  /** The composer, and the note above it: New session in this work item…'s draft, or the ended or earlier session's. */
-  const drawComposer = (): void => {
-    composer.update();
+  /** The note above the composer: New session in this work item…'s draft, or the ended or earlier session's. */
+  const drawNote = (): void => {
     // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
     // terminal holder, or a Codex thread in its daemon, without a terminal.
     mount(note, composer.draftNote() ?? renderEndedNote(session.session(), resuming, endedActions, session.scope()?.earlier === true ? (session.scope()!.workItemId ?? null) : null));
@@ -973,8 +959,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The columns follow the width as it changes; a draw moves each pane to its place only when they change.
   window.addEventListener('resize', () => relayout() && draw(), { signal: listening.signal });
 
-  /** Whether the last draw showed the list in the conversation's place on a narrow screen; true at first, so a load is no leaving. */
-  let wasListing = true;
   /** Draws the state; Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const drawRegions = (): void => {
     const state = page();
@@ -996,14 +980,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
     const listing = view.list || wanted() === null;
-
-    // Leaving the conversation for the list in the phone's layout (Back, a swipe right or the browser's back, all through back(), or a refused
-    // open) leaves the work item, so dictation stops, after this draw, since stopping draws again.
-    if (listing && !wasListing && isPhone() && composer.dictating()) {
-      queueMicrotask(() => composer.stopDictation());
-    }
-
-    wasListing = listing;
 
     shownLayout.showList(listing);
 
@@ -1058,7 +1034,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       listView.poolView.draw(pool, { fit: tabFit.fit, row: rowKey(pool) });
       // The work item's panes are drawn anew, at their kept places, when it shows again.
       shown = null;
-      drawComposer();
+      drawNote();
       return;
     }
 
@@ -1076,7 +1052,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       shown = null;
-      drawComposer();
+      drawNote();
       return;
     }
 
@@ -1106,8 +1082,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       mount(detailHead, renderSideSwitch(choice.side().id, strip, renderMaximize(shownLayout.maximized(), () => maximizePanel(!shownLayout.maximized()))));
       drawKind(detailBody, choice.side());
     }
-    // The composer first, so the conversation is scrolled against its final height.
-    drawComposer();
+    // The note first, so the conversation is scrolled against its final height.
+    drawNote();
 
     // By work item and session, not scope generation, so a reconnect's new generation keeps the operator's place; a tab other than the
     // conversation by work item alone, so a new session of the work item keeps its place too.
@@ -1956,7 +1932,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // The panes' components end with the page, and with them their listeners and observers.
       [...preactPanes].forEach(takePane);
 
-      composer.close();
       listening.abort();
       listView.drawer.drop();
       dropFileIcons();

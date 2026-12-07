@@ -2,6 +2,7 @@
 // module writes, kept over a reload; each one's upload to the server; and their chips above the box.
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { upload as post } from '../connection/call.js';
+import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { RequestDeps } from '../connection/request.js';
 import { device } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
@@ -24,21 +25,17 @@ export interface Attached {
 
 type Kept = Record<string, Array<{ name: string; path: string; image: boolean }>>;
 
-export interface AttachmentDeps extends RequestDeps {
-  /** The server did not take a work item's file, with why. */
-  refused(workItemId: number, error: string): void;
-  /** The server answered 401: the page's sign-in is gone. */
-  expired(): void;
-}
-
 const kept = (): Kept => {
   const all = device.readJson(ATTACHMENTS);
 
   return typeof all === 'object' && all !== null ? (all as Kept) : {};
 };
 
-/** Adds the attached files' slice to the store, each work item's files, and gives its selectors and commands. */
-export function attachments(store: Store, deps: AttachmentDeps) {
+/**
+ * Adds the attached files' slice to the store, each work item's files, and gives its selectors and commands. `requests` sends the files; the
+ * connection asks whether the sign-in is gone when the server answers 401; `refused` hears that the server did not take a work item's file, with why.
+ */
+export function attachments(store: Store, requests: RequestDeps, connection: Pick<ConnectionSlice, 'check'>, refused: (workItemId: number, error: string) => void) {
   let attachedId = 0;
   const slice = store.own<'attachments', ReadonlyMap<number, readonly Attached[]>>('attachments', new Map());
   const of = (workItemId: number): readonly Attached[] => slice.get().get(workItemId) ?? [];
@@ -82,7 +79,7 @@ export function attachments(store: Store, deps: AttachmentDeps) {
     let taken: { path: string; image: boolean } | null = null;
 
     try {
-      const send = (retry: boolean) => post(deps, UPLOAD, key, { scopeGen: String(scopeGen), name: entry.name, ...(retry ? { retry: '1' as const } : {}) }, file, entry.abort!.signal);
+      const send = (retry: boolean) => post(requests, UPLOAD, key, { scopeGen: String(scopeGen), name: entry.name, ...(retry ? { retry: '1' as const } : {}) }, file, entry.abort!.signal);
       let answer: Awaited<ReturnType<typeof send>>;
 
       try {
@@ -99,7 +96,7 @@ export function attachments(store: Store, deps: AttachmentDeps) {
         taken = { path: answer.value.path, image: answer.value.image };
       } else {
         if (answer.failed.status === 401) {
-          deps.expired();
+          connection.check();
         }
 
         error = String(answer.failed.body['error'] ?? `${entry.name} was not attached (status ${answer.failed.status}).`);
@@ -121,7 +118,7 @@ export function attachments(store: Store, deps: AttachmentDeps) {
 
     if (error !== null) {
       put(workItemId, list.filter((one) => one.id !== entry.id));
-      deps.refused(workItemId, error);
+      refused(workItemId, error);
     } else {
       put(workItemId, list.map((one) => (one.id === entry.id ? { ...one, ...taken!, abort: null } : one)));
     }

@@ -16,7 +16,8 @@ function start() {
   const list = composerList(
     new Store(),
     { requests: timers as never, callRoute: (() => new Promise((resolve) => (answer = (commands) => resolve({ value: { commands } })))) as never },
-    () => page.state,
+    { scope: () => page.state.scope, session: () => page.state.session },
+    { key: () => page.state.key },
     { choice: () => chosen, latest: (one) => one === chosen },
     composerInput(),
   );

@@ -4,10 +4,11 @@
 // module writes it.
 import type { ComponentProps, RefObject } from 'preact';
 import { CONTEXT_DETAILS, SEND } from '@switchboard/protocol/sessionRoutes';
-import type { PageState } from '../shell/pageState.js';
+import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerServer } from './composerServer.js';
 import type { ContextDetailsState, ContextMenuState, ContextMeter, ContextMeterActions } from './contextMeter.js';
+import type { SessionSlice } from './sessionSlice.js';
 
 /** What details were asked for: the page key, scope generation and session then. */
 interface Asked {
@@ -24,17 +25,13 @@ export interface ContextMenu {
 const CLOSED: ContextMenu = { menu: 'closed', details: null };
 
 /**
- * Adds the `contextMenu` slice to the store. `page` reads the page key, the scope and session shown and whether the page is connected; `host` is
- * the meter's element, which holds its controls; `signal` ends its listener with the page.
+ * Adds the `contextMenu` slice to the store. It reads the scope and session shown, the page key and whether commands can go; `host` is the meter's
+ * element, which holds its controls; `signal` ends its listener with the page.
  */
-export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRoute' | 'newOp'>, page: () => Pick<PageState, 'connected' | 'key' | 'scope' | 'session'>, host: RefObject<HTMLElement | null>, signal: AbortSignal) {
+export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRoute' | 'newOp'>, session: Pick<SessionSlice, 'scope' | 'session'>, connection: Pick<ConnectionSlice, 'connected' | 'key'>, host: RefObject<HTMLElement | null>, signal: AbortSignal) {
   const slice = store.own<'contextMenu', ContextMenu>('contextMenu', CLOSED);
   /** Whether the page shows what the details were asked for. */
-  const shownFor = (asked: Asked): boolean => {
-    const state = page();
-
-    return asked.key === state.key && asked.scopeGen === (state.scope?.scopeGen ?? null) && asked.sessionId === state.session?.id;
-  };
+  const shownFor = (asked: Asked): boolean => asked.key === connection.key() && asked.scopeGen === (session.scope()?.scopeGen ?? null) && asked.sessionId === session.session()?.id;
   /** Sets the menu, giving the focus to the control `focus` names (`data-context`); closed, it drops the details. */
   const set = (menu: ContextMenuState, focus: string | null = null): void => {
     slice.set(menu === 'closed' ? CLOSED : { ...slice.get(), menu });
@@ -45,32 +42,31 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
   };
   /** Sends /compact to the session shown; answers why it was refused, or null. */
   const compact = async (): Promise<string | null> => {
-    const state = page();
-    const session = state.session;
+    const shown = session.session();
 
     set('closed', 'toggle');
 
-    if (session === null || session.conversation !== 'full' || !state.connected) {
+    if (shown === null || shown.conversation !== 'full' || !connection.connected()) {
       return null;
     }
 
-    const answer = await server.callRoute(SEND, { scopeGen: state.scope?.scopeGen ?? -1, opId: server.newOp(), sessionId: session.id, launch: session.launch, text: '/compact', command: true });
+    const answer = await server.callRoute(SEND, { scopeGen: session.scope()?.scopeGen ?? -1, opId: server.newOp(), sessionId: shown.id, launch: shown.launch, text: '/compact', command: true });
 
     return 'failed' in answer ? String(answer.failed.body['error'] ?? 'The session did not run /compact.') : null;
   };
   const showDetails = async (): Promise<void> => {
-    const state = page();
-    const session = state.session;
+    const shown = session.session();
 
-    if (session === null) {
+    if (shown === null) {
       return;
     }
 
-    const asked = { key: state.key, scopeGen: state.scope?.scopeGen ?? null, sessionId: session.id, state: { state: 'loading' } as const };
+    const scopeGen = session.scope()?.scopeGen ?? null;
+    const asked = { key: connection.key(), scopeGen, sessionId: shown.id, state: { state: 'loading' } as const };
 
     slice.set({ ...slice.get(), details: asked });
 
-    const answer = await server.callRoute(CONTEXT_DETAILS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: session.id });
+    const answer = await server.callRoute(CONTEXT_DETAILS, { scopeGen: scopeGen ?? -1, sessionId: shown.id });
 
     // The menu closed or was asked again meanwhile.
     if (slice.get().details !== asked) {
@@ -101,7 +97,7 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
      * composer can talk to, and `refused` says why its /compact was refused.
      */
     meter(compactable: boolean, refused: (error: string) => void): ComponentProps<typeof ContextMeter> | null {
-      const session = page().session;
+      const shown = session.session();
       const { menu, details } = slice.get();
       const actions: ContextMeterActions = {
         toggle: () => set(slice.get().menu === 'closed' ? 'open' : 'closed'),
@@ -112,10 +108,10 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
         escape: () => set('closed', 'toggle'),
       };
 
-      return session === null
+      return shown === null
         ? null
         : {
-            view: session.context,
+            view: shown.context,
             // Confirm asks only while the session still takes /compact.
             menu: !compactable && menu === 'confirm' ? 'open' : menu,
             compact: compactable,

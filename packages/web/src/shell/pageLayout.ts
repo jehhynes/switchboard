@@ -29,6 +29,8 @@ export function pageLayout(store: Store, root: HTMLElement, phone: () => boolean
     listing: (): boolean => phone() && slice.get().listing,
     offConversation: (): boolean => slice.get().offConversation,
     maximized: (): boolean => slice.get().maximized,
+    /** Runs `listener` after each change of the layout, with the layout before it. */
+    subscribe: slice.subscribe,
 
     // ---- Commands ----
     /** Shows the list in the conversation's place, which it does only in the phone's layout, or the conversation. */

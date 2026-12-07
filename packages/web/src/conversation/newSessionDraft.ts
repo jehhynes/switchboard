@@ -2,8 +2,8 @@
 // message, in a provider chosen from those installed, kept over a reload; nothing starts until that message is sent. The `newDraft` slice holds
 // the draft; only this module writes it, and the page's header and Chat tab read it through `drafting`.
 import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
+import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { NO_PROVIDER } from '../list/newSession.js';
-import type { PageState } from '../shell/pageState.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -11,9 +11,10 @@ import type { ComposerServer } from './composerServer.js';
 import { keepNewDraft, newDraftOf } from './drafts.js';
 import { SEND_RETRY_MS } from './messageSends.js';
 import type { NewDraft } from './newDraft.js';
+import type { SessionSlice } from './sessionSlice.js';
 
-/** Adds the `newDraft` slice to the store; `page` reads the work item shown, its session and whether the page is connected. */
-export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'callRoute' | 'callRetrying' | 'newOp'>, page: () => Pick<PageState, 'connected' | 'scope' | 'session'>, selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>) {
+/** Adds the `newDraft` slice to the store; it reads the work item and session shown, whether commands can go and the page's choice of a work item or session. */
+export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'callRoute' | 'callRetrying' | 'newOp'>, session: Pick<SessionSlice, 'scope' | 'session'>, connection: Pick<ConnectionSlice, 'connected'>, selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>) {
   const slice = store.own<'newDraft', NewDraft | null>('newDraft', null);
   const update = (change: Partial<NewDraft>): void => {
     const draft = slice.get();
@@ -27,7 +28,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
   const still = (draft: number): boolean => draft === made && slice.get() !== null;
   const keep = (draft: NewDraft, text: string): void => keepNewDraft(draft.workItemId, { provider: draft.provider, text, opId: draft.opId });
   /** Whether the page shows the draft for the work item it shows. */
-  const shown = (): boolean => drafting(page().scope?.workItemId ?? null);
+  const shown = (): boolean => drafting(session.scope()?.workItemId ?? null);
   const drafting = (workItemId: number | null): boolean => slice.get() !== null && slice.get()!.workItemId === workItemId;
   /** Asks which providers are installed for the draft, keeping its provider when installed, else the server's default; `text` is the box's text then. */
   const askProviders = async (text: () => string): Promise<void> => {
@@ -64,9 +65,8 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
     sending: (): boolean => slice.get()?.sending === true,
     /** Starts an empty draft in a work item, in the provider of the conversation shown; `text` is the box's text when the providers answer. */
     start(workItemId: number, text: () => string): void {
-      const state = page();
       // The session shown, current or earlier, names the provider; with none, the server's default once the installed providers are known.
-      const draft: NewDraft = { workItemId, provider: state.session?.provider ?? state.scope?.workItem?.provider ?? '', installed: null, opId: server.newOp(), sending: false };
+      const draft: NewDraft = { workItemId, provider: session.session()?.provider ?? session.scope()?.workItem?.provider ?? '', installed: null, opId: server.newOp(), sending: false };
 
       made++;
       slice.set(draft);
@@ -126,7 +126,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
     async send(text: string): Promise<boolean> {
       const draft = slice.get();
 
-      if (draft === null || draft.sending || !shown() || text.trim() === '' || !page().connected) {
+      if (draft === null || draft.sending || !shown() || text.trim() === '' || !connection.connected()) {
         return false;
       }
 
@@ -138,7 +138,7 @@ export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'call
 
       // A retry after the page moved to another work item goes with no scope generation the server takes, so it never starts there; one after a
       // reconnect to the same work item takes its new generation.
-      const answer = await server.callRetrying(PAGE_SESSION, () => ({ scopeGen: page().scope?.workItemId === draft.workItemId ? page().scope!.scopeGen : -1, opId: draft.opId, provider: draft.provider, text }), SEND_RETRY_MS);
+      const answer = await server.callRetrying(PAGE_SESSION, () => ({ scopeGen: session.scope()?.workItemId === draft.workItemId ? session.scope()!.scopeGen : -1, opId: draft.opId, provider: draft.provider, text }), SEND_RETRY_MS);
       // One change of the slice, read and made at once: a draw it causes can show another work item's draft, which this answer leaves alone.
       const same = still(sent);
 

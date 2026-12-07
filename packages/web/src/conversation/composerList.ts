@@ -3,13 +3,14 @@
 import { COMMANDS } from '@switchboard/protocol/sessionRoutes';
 import { PICKER_FILES } from '@switchboard/core/sessionInputRoutes';
 import { read } from '../connection/call.js';
-import type { PageState } from '../shell/pageState.js';
+import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerMenu } from './composer.js';
 import { commandQuery, mentionOf, mentionQuery } from './composerInput.js';
 import type { ComposerInput } from './composerInput.js';
 import type { ComposerServer } from './composerServer.js';
+import type { SessionSlice } from './sessionSlice.js';
 
 /** The list shown: its options, where a file list's `@` query starts in the box, and the option the arrow keys mark. */
 export interface ComposerList {
@@ -25,10 +26,10 @@ export interface Chosen {
 }
 
 /**
- * Adds the `composerList` slice to the store. `page` reads the page key and the scope and session asked about; `selection` the page's choice of
- * a work item or session, so an answer asked for an earlier one is left; `editing` the box's edits, which drop a list asked for before them.
+ * Adds the `composerList` slice to the store. It reads the scope and session asked about and the page key; `selection` the page's choice of a work
+ * item or session, so an answer asked for an earlier one is left; `editing` the box's edits, which drop a list asked for before them.
  */
-export function composerList(store: Store, server: Pick<ComposerServer, 'requests' | 'callRoute'>, page: () => Pick<PageState, 'key' | 'scope' | 'session'>, selection: Pick<SelectionSlice, 'choice' | 'latest'>, editing: ComposerInput) {
+export function composerList(store: Store, server: Pick<ComposerServer, 'requests' | 'callRoute'>, session: Pick<SessionSlice, 'scope' | 'session'>, connection: Pick<ConnectionSlice, 'key'>, selection: Pick<SelectionSlice, 'choice' | 'latest'>, editing: ComposerInput) {
   const slice = store.own<'composerList', ComposerList | null>('composerList', null);
 
   // Closing the list drops its request still on the way, so its answer does not open it again.
@@ -78,24 +79,25 @@ export function composerList(store: Store, server: Pick<ComposerServer, 'request
     subscribe: slice.subscribe,
     /** The `@` picker and the `/` list follow the box's text before the caret; New session in this work item…'s draft (`drafting`) has no session to list commands. */
     async follow(text: string, caret: number, drafting: boolean): Promise<void> {
-      const state = page();
       const before = text.slice(0, caret);
       const mention = mentionQuery(before);
       const slash = commandQuery(before);
       const ask = editing.ask();
-      const scopeGen = state.scope?.scopeGen;
+      const scopeGen = session.scope()?.scopeGen;
+      const shown = session.session();
+      const key = connection.key();
       // A later choice of a work item or session leaves the answer for the earlier one.
       const picked = selection.choice();
-      const current = (): boolean => editing.current(ask) && scopeGen === page().scope?.scopeGen && selection.latest(picked);
+      const current = (): boolean => editing.current(ask) && scopeGen === session.scope()?.scopeGen && selection.latest(picked);
 
-      if (mention !== null && state.key !== null) {
-        const answer = await read(server.requests, PICKER_FILES, state.key, { q: mention.query });
+      if (mention !== null && key !== null) {
+        const answer = await read(server.requests, PICKER_FILES, key, { q: mention.query });
 
         if (current()) {
           slice.set({ list: { kind: 'files', items: 'value' in answer ? answer.value.files : [] }, start: mention.start, active: 0 });
         }
-      } else if (slash !== null && state.session !== null && !drafting) {
-        const answer = await server.callRoute(COMMANDS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id });
+      } else if (slash !== null && shown !== null && !drafting) {
+        const answer = await server.callRoute(COMMANDS, { scopeGen: scopeGen ?? -1, sessionId: shown.id });
         const commands = ('value' in answer ? answer.value.commands : []).filter((one) => one.name.toLowerCase().includes(slash.toLowerCase()));
 
         if (current()) {

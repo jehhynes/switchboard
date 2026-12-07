@@ -3,7 +3,7 @@ import type { MessageView } from '@switchboard/protocol';
 import { failureOf } from '../../connection/request.js';
 import type { Answer } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';
-import { EMPTY } from '../../shell/pageState.js';
+import { pageLayout } from '../../shell/pageLayout.js';
 import type { PageState } from '../../shell/pageState.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
@@ -11,7 +11,6 @@ import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { message, PROVIDERS, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
 import { keepNewDraft } from '../drafts.js';
-import type { ComposerPage } from '../composerFeature.js';
 import { MIC_LISTENING_TIP, MIC_OFF_TIP, MIC_STARTING_TIP } from '../voiceControls.js';
 
 const flush = async () => {
@@ -31,9 +30,14 @@ interface Called {
 
 type Reply = { value: unknown } | { failed: Answer };
 
+/** What the composer reads of the session and the connection, which the test's own slice holds. */
+type Shown = Pick<PageState, 'key' | 'connected' | 'scope' | 'session' | 'items'>;
+
 interface Options {
-  /** What the composer reads of the page besides its state. */
-  page?: Partial<Omit<ComposerPage, 'state'>>;
+  /** What the composer reads of the tab choice. */
+  page?: { homeShown?(): boolean; showHome?(): void };
+  /** Whether the page has the phone's layout. */
+  phone?: boolean;
   fetch?: typeof globalThis.fetch;
   /** The routes whose answers wait until the test gives them; null answers every one at once. */
   hold?: RegExp | null;
@@ -56,18 +60,37 @@ function heldFetch() {
 }
 
 /**
- * A composer over the session `patch` gives, its page draws calling its update and drawing the note above it as main.ts does, when dictation
- * starts or stops and when New session in this work item…'s draft changes. Each route it calls is recorded by name; the routes `hold` names
- * wait until the test answers them (sends by default). The page's toast shows what the composer says.
+ * A composer over the session `patch` gives, which `page.show` changes as the stream does, the note above it drawn as main.ts does on each change
+ * of the session and of New session in this work item…'s draft. Each route it calls is recorded by name; the routes `hold` names wait until the
+ * test answers them (sends by default). The page's toast shows what the composer says.
  */
-function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, page: reads = {} }: Options = {}) {
+function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, page: reads = {}, phone = false }: Options = {}) {
   const host = document.createElement('div');
   const note = document.createElement('div');
   const toastHost = document.createElement('div');
   const closing = new AbortController();
   const calls: Called[] = [];
   const pending: Called[] = [];
-  const page = { state: { ...EMPTY, key: 'pk', connected: true, scope, session: session(), ...patch } as PageState };
+  const store = new Store();
+  const initial: Shown = { key: 'pk', connected: true, scope, session: session(), items: [], ...patch };
+  // The session and the connection change apart, each with its own notice, as their owners' slices do.
+  const shownSession = store.own<'shownSession', Pick<Shown, 'scope' | 'session' | 'items'>>('shownSession', { scope: initial.scope, session: initial.session, items: initial.items });
+  const shownConnection = store.own<'shownConnection', Pick<Shown, 'key' | 'connected'>>('shownConnection', { key: initial.key, connected: initial.connected });
+  const page = {
+    get state(): Shown {
+      return { ...shownSession.get(), ...shownConnection.get() };
+    },
+    /** The page shows another state of the session or the connection, as a stream event gives it. */
+    show: (change: Partial<Shown>): void => {
+      const { key, connected, ...rest } = change;
+
+      if (Object.keys(rest).length > 0) shownSession.set({ ...shownSession.get(), ...rest });
+      if (key !== undefined || connected !== undefined) shownConnection.set({ ...shownConnection.get(), ...(key === undefined ? {} : { key }), ...(connected === undefined ? {} : { connected }) });
+    },
+  };
+  // The page's layout, whose root takes its classes.
+  const layoutRoot = document.createElement('div');
+  const layout = pageLayout(store, layoutRoot, () => phone);
   const toastBox = toast(toastHost, { open: () => {} });
   let ops = 0;
   let taken = 0;
@@ -100,35 +123,27 @@ function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$
   document.body.append(note, host);
 
   const composer = composerFeature(
-    new Store(),
+    store,
     host,
     {
       requests: { ...timers, fetch },
       callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
       callRetrying: ((declared: { path: string }, build: () => Record<string, unknown>) => route(declared, build())) as never,
       newOp: () => `op-${++ops}`,
-      expired: () => {},
     },
-    {
-      state: () => page.state,
-      connection: () => 'live',
-      cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
-      offConversation: () => false,
-      homeShown: () => true,
-      showHome: () => {},
-      ...reads,
-    },
+    { scope: () => shownSession.get().scope, session: () => shownSession.get().session, items: () => shownSession.get().items, subscribe: shownSession.subscribe as never },
+    { connected: () => shownConnection.get().connected, key: () => shownConnection.get().key, state: () => 'live', check: () => {}, subscribe: (listener) => shownConnection.subscribe(() => listener()) },
     selection,
+    layout,
+    { homeShown: reads.homeShown ?? (() => true), showHome: reads.showHome ?? (() => {}) },
+    { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
     closing.signal,
   );
-  const drawPage = (): void => {
-    composer.update();
-    mount(note, composer.draftNote());
-  };
+  const drawNote = (): void => mount(note, composer.draftNote());
 
-  composer.subscribe((next, before) => next.dictation !== before.dictation && drawPage());
-  composer.newDraft.subscribe(drawPage);
-  drawPage();
+  shownSession.subscribe(drawNote);
+  composer.newDraft.subscribe(drawNote);
+  drawNote();
 
   const box = host.querySelector('textarea')!;
   const type = (text: string): void => {
@@ -141,6 +156,8 @@ function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$
     note,
     composer,
     page,
+    layout,
+    layoutRoot,
     calls,
     pending,
     /** The refusal the toast shows, or null. */
@@ -168,7 +185,6 @@ function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$
     mic: () => host.querySelector<HTMLButtonElement>('button.mic'),
     menu: () => host.querySelector<HTMLElement>('.composer-menu')!,
     close: () => {
-      composer.close();
       closing.abort();
       toastBox.close();
       host.remove();
@@ -221,10 +237,8 @@ describe('the composer', () => {
     type('fix the bug now');
     box.setSelectionRange(4, 7, 'backward');
     // Stream events change what the composer draws around the box: the session's context, then its state.
-    page.state = { ...page.state, session: session({ context: { used: 50_000, window: 200_000, compactAt: null, model: 'm' } }) };
-    composer.update();
-    page.state = { ...page.state, session: session({ state: 'running', context: { used: 60_000, window: 200_000, compactAt: null, model: 'm' } }) };
-    composer.update();
+    page.show({ session: session({ context: { used: 50_000, window: 200_000, compactAt: null, model: 'm' } }) });
+    page.show({ session: session({ state: 'running', context: { used: 60_000, window: 200_000, compactAt: null, model: 'm' } }) });
 
     expect(host.querySelector('textarea')).toBe(box);
     expect(document.activeElement).toBe(box);
@@ -309,9 +323,93 @@ describe('the composer', () => {
     expect(mic()!.getAttribute('aria-pressed')).toBe('false');
 
     // A session the composer cannot talk to has no mic.
-    page.state = { ...page.state, session: session({ conversation: 'read-only', reason: 'Ended.' }) };
-    composer.update();
+    page.show({ session: session({ conversation: 'read-only', reason: 'Ended.' }) });
     expect(mic()).toBeNull();
+    close();
+  });
+});
+
+describe('the composer and the connection', () => {
+  it('is disabled with why while commands cannot go, and takes a message again once they can', () => {
+    const { box, type, send, page, close } = start();
+
+    type('fix it');
+    page.show({ connected: false });
+    expect(box.disabled).toBe(true);
+    expect(box.placeholder).toBe('Connecting to the server…');
+    expect(send().disabled).toBe(true);
+    page.show({ connected: true });
+    expect(box.disabled).toBe(false);
+    expect(send().disabled).toBe(false);
+    close();
+  });
+});
+
+describe('the composer in the page\'s layout', () => {
+  /** Lays the box out as a browser does: 108 px of text while it shows, none while the layout hides it; counts each measure of its height. */
+  const laidOut = (box: HTMLTextAreaElement, root: HTMLElement) => {
+    const measured = { count: 0 };
+
+    Object.defineProperty(box, 'scrollHeight', {
+      get: () => {
+        measured.count += 1;
+        return root.classList.contains('off-conversation') ? 0 : 108;
+      },
+    });
+
+    return measured;
+  };
+
+  it("stops dictation when the phone's list takes the conversation's place, but keeps the last words of a Stop still to come", async () => {
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+
+    const { box, mic, layout, close } = start({}, { phone: true });
+
+    mic()!.click();
+    FakeRecognition.last!.listen();
+    layout.showList(true);
+    await flush();
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(mic()!.getAttribute('aria-pressed')).toBe('false');
+
+    // Stop, then Back before the browser sends the words it was still hearing: they still join the box.
+    layout.showList(false);
+    mic()!.click();
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['first', true]);
+    mic()!.click();
+    layout.showList(true);
+    await flush();
+    FakeRecognition.last!.hear(['last', true]);
+    expect(FakeRecognition.last!.aborted).toBe(false);
+    expect(box.value).toBe('first last');
+    close();
+  });
+
+  it('sizes a box drawn while another tab hid it again when the conversation shows', () => {
+    const { box, page, layout, layoutRoot, typeIn, close } = start();
+
+    laidOut(box, layoutRoot);
+    typeIn('one\ntwo\nthree\nfour');
+    expect(box.style.height).toBe('108px');
+    layout.hideConversation(true);
+    // A reply's session state comes while another tab shows.
+    page.show({ session: session({ state: 'running' }) });
+    expect(box.style.height).toBe('0px');
+    layout.hideConversation(false);
+    expect(box.style.height).toBe('108px');
+    close();
+  });
+
+  it('does not draw the box again for messages and replies the stream adds, only for a change of the session shown', () => {
+    const { box, page, layoutRoot, close } = start();
+    const measured = laidOut(box, layoutRoot);
+
+    for (let i = 1; i <= 20; i++) page.show({ items: [...page.state.items, message(`m${i}`, i)] });
+
+    expect(measured.count).toBe(0);
+    page.show({ session: session({ state: 'running' }) });
+    expect(measured.count).toBeGreaterThan(0);
     close();
   });
 });
@@ -363,12 +461,10 @@ describe("the composer's sends", () => {
     pending.shift()!.answer(sendAnswer('m2'));
     await flush();
     expect(box.value).toBe('');
-    page.state = { ...page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 } };
-    composer.update();
+    page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     notSent('m2', 'The session ended.', 'second words');
     expect(box.value).toBe('');
-    page.state = { ...page.state, scope: { ...scope, scopeGen: 5 } };
-    composer.update();
+    page.show({ scope: { ...scope, scopeGen: 5 } });
     expect(box.value).toBe('second words');
     expect(error()).toBe('The session ended.');
     close();
@@ -429,8 +525,7 @@ describe("the composer's sends", () => {
     FakeRecognition.last!.hear(['check the logs', true]);
     const first = FakeRecognition.last!;
 
-    page.state = { ...page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) };
-    composer.update();
+    page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) });
     expect(first.aborted).toBe(true);
     first.hear(['too late', true]);
     expect(box.value).toBe('');
@@ -441,8 +536,7 @@ describe("the composer's sends", () => {
     expect(sends().at(-1)).not.toHaveProperty('dictated');
     pending.shift()!.answer(sendAnswer('m8'));
     await flush();
-    page.state = { ...page.state, scope: { ...scope, scopeGen: 5 }, session: session() };
-    composer.update();
+    page.show({ scope: { ...scope, scopeGen: 5 }, session: session() });
     expect(box.value).toBe('check the logs');
     key('Enter');
     await flush();
@@ -490,7 +584,9 @@ describe("the composer's sends", () => {
   it('says Sent in the toast after a send that ends off the Chat tab, and shows the Chat tab for files dropped there', async () => {
     const showHome = vi.fn();
     const { fetch, waiting } = heldFetch();
-    const { host, type, key, sends, said, close } = start({}, { fetch, hold: null, page: { offConversation: () => true, showHome } });
+    const { host, type, key, sends, said, layout, close } = start({}, { fetch, hold: null, page: { showHome } });
+
+    layout.hideConversation(true);
 
     type('From the status');
     key('Enter');
@@ -656,8 +752,7 @@ describe('the composer list', () => {
     await flush();
     expect(menu().hidden).toBe(true);
 
-    page.state = { ...page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 } };
-    composer.update();
+    page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 } });
 
     // Sending closes a list open for the text sent, and drops one still on its way.
     typeIn('/co');
@@ -674,8 +769,7 @@ describe('the composer list', () => {
     expect(menu().hidden).toBe(true);
 
     // A list already open closes at once.
-    page.state = { ...page.state, scope: { ...scope, scopeGen: 5 } };
-    composer.update();
+    page.show({ scope: { ...scope, scopeGen: 5 } });
     typeIn('see @sr');
     waiting.shift()!.answer(200, files);
     await flush();
@@ -826,8 +920,8 @@ describe('New session in this work item…', () => {
     await flush();
     type('First message');
     key('Enter');
-    // The page took work item 2's scope and has not drawn it yet when the answer comes.
-    page.state = { ...page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 } };
+    // The page shows work item 2 when the answer comes.
+    page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     pending.shift()!.answer({ workItemId: 1, sessionId: 's2' });
     await flush();
     expect(composer.newDraft.drafting(2)).toBe(true);
@@ -974,8 +1068,7 @@ describe('attaching files from the composer', () => {
     const second = start({}, { fetch });
 
     expect(chipNames(second.host).map(([name]) => name)).toEqual(Array.from({ length: 10 }, (_, index) => `c${index}.txt`));
-    second.page.state = { ...second.page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 } };
-    second.composer.update();
+    second.page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     expect(chipNames(second.host)).toEqual([]);
     second.close();
   });
@@ -1011,8 +1104,7 @@ describe('attaching files from the composer', () => {
     expect(uploads.map((call) => call.url)).toEqual(['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=image.png', '/v1/conversation/upload?pageKey=pk&scopeGen=3&name=report.pdf']);
 
     // A session the page cannot talk to takes no file, and a drop still does not open the file in the tab.
-    page.state = { ...page.state, session: session({ conversation: 'read-only', reason: 'The session is unobserved: sessions.installHooks is off.' }) };
-    feature.update();
+    page.show({ session: session({ conversation: 'read-only', reason: 'The session is unobserved: sessions.installHooks is off.' }) });
     expect(composer.querySelector<HTMLButtonElement>('button.attach')!.disabled).toBe(true);
 
     const refused = carrying('drop', 'dataTransfer', [file]);
@@ -1040,8 +1132,7 @@ describe("the context meter's menu", () => {
     expect(ring().classList.contains('warn')).toBe(true);
     expect(ring().title).toContain('Context: 75% · 150k / 200k tokens');
     expect(slot.querySelector('.context-menu')).toBeNull();
-    page.state = { ...page.state, session: session({ context: { ...context, used: 20_000 } }) };
-    composer.update();
+    page.show({ session: session({ context: { ...context, used: 20_000 } }) });
     expect(ring().classList.contains('ok')).toBe(true);
 
     input.value = 'my draft';
@@ -1103,12 +1194,10 @@ describe("the context meter's menu", () => {
     slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
     slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
     await flush();
-    page.state = { ...page.state, scope: { ...scope, workItemId: 2, sessionId: 's2', scopeGen: 4 }, session: session({ id: 's2' }) };
-    composer.update();
+    page.show({ scope: { ...scope, workItemId: 2, sessionId: 's2', scopeGen: 4 }, session: session({ id: 's2' }) });
     pending.shift()!.answer(details);
     await flush();
-    page.state = { ...page.state, scope: { ...scope, scopeGen: 5 }, session: session({ context }) };
-    composer.update();
+    page.show({ scope: { ...scope, scopeGen: 5 }, session: session({ context }) });
     if (menu() === null) slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
     expect(menu()!.querySelector('.context-details')).toBeNull();
     expect(slot.querySelector('[data-context="details"]')).not.toBeNull();
