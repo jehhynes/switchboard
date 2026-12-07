@@ -611,6 +611,60 @@ describe('the Changes list', () => {
     expect((box() as HTMLInputElement).checked).toBe(true);
   });
 
+  it('sends a tick clicked again while the first is on its way at the scope generation it was ticked in, after the page moves to another work item', async () => {
+    let release = () => {};
+    const { source } = await start();
+
+    await openList();
+    ticksGate = new Promise<void>((done) => (release = done));
+    // Ticked, then unticked while the tick is on its way: the untick waits for the tick's answer.
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
+    await flush();
+    // Another work item, at scope generation 4, before the tick answers.
+    source.emit('hello', { key: 'pk', groups: [], scope: scope(4, 2), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    release();
+    for (let index = 0; index < 6; index++) {
+      await flush();
+    }
+
+    expect(gets.filter((one) => one.startsWith('VIEWED'))).toEqual(['VIEWED docs/a.md h-a true 3', 'VIEWED docs/a.md h-a false 3']);
+  });
+
+  it('sends a click in a later scope of the same work item after the tick on its way, in place of the click queued in the earlier scope', async () => {
+    let release = () => {};
+    const { source } = await start();
+
+    await openList();
+    ticksGate = new Promise<void>((done) => (release = done));
+    // Ticked, then unticked while the tick is on its way, at scope generation 3.
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
+    await flush();
+    // The same work item at generation 4, before the tick answers, and the file's box clicked there.
+    source.emit('hello', { key: 'pk', groups: [], scope: scope(4, 1), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    await flush();
+    // The Go to menu stays open on the same work item.
+    const box = root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!;
+    const wanted = !box.checked;
+
+    box.click();
+    await rendered();
+    release();
+    for (let index = 0; index < 6; index++) {
+      await flush();
+    }
+
+    expect(gets.filter((one) => one.startsWith('VIEWED'))).toEqual(['VIEWED docs/a.md h-a true 3', `VIEWED docs/a.md h-a ${wanted} 4`]);
+    expect(root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!.checked).toBe(wanted);
+  });
+
   it("keeps another work item's ticks apart from those still on their way, and leaves its list alone when one of them is refused", async () => {
     let release = () => {};
     const { source } = await start();

@@ -106,7 +106,8 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const ticks = viewedTicks({
     repository: repo,
     changes,
-    markViewed: (tick) => call(ports.post, MARK_VIEWED, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), ...tick }),
+    scopeGen: () => session.scope()?.scopeGen ?? -1,
+    markViewed: (tick) => call(ports.post, MARK_VIEWED, { opId: ports.newOp(), ...tick }),
     workItemId: () => session.scope()?.workItemId ?? null,
   });
   const files = filesSlice(store, {
