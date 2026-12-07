@@ -36,6 +36,13 @@ export function routing(store: Store) {
 
 /** The phone's list, an address of its own, so a reload after Back to the list shows the list. */
 export const LIST_HASH = '#list';
+/** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list (architecture.md § Web page). */
+export const CONVERSATION_ENTRY = 'switchboardConversation';
+
+/** Whether a history entry's state carries the conversation's mark (`CONVERSATION_ENTRY`). */
+export function conversationEntry(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[CONVERSATION_ENTRY] === true;
+}
 
 /** Where this device keeps the route for a start with no hash. */
 export const ROUTE_KEY = 'switchboard.route';

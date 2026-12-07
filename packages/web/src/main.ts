@@ -69,7 +69,7 @@ import { documents as documentsFeature } from './documents/documents.js';
 import { consoleFeature } from './console/consoleFeature.js';
 import type { ConsoleModule } from './console/consoleFeature.js';
 import type { Opening, OpeningActions } from './shell/opening.js';
-import { LIST_HASH, parseRoute, parseScrolls, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, withScroll } from './shell/route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, parseScrolls, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, withScroll } from './shell/route.js';
 import type { Route, ScrollPlace } from './shell/route.js';
 import { tabSets } from './tabs/tabSets.js';
 
@@ -81,6 +81,7 @@ import type { DiffModule } from './diff/types.js';
 import { registerFileIconLoader } from './files/fileIcons.js';
 import { Store } from './shell/store.js';
 import { selection as selectionSlice } from './shell/selection.js';
+import { selectCommands } from './shell/selectCommands.js';
 import { rowControl as rowControlSlice } from './list/rowControl.js';
 import type { Answered, Target } from './shell/selection.js';
 import { sessionSlice } from './conversation/sessionSlice.js';
@@ -105,8 +106,6 @@ const CHAT_WIDTH = 'switchboard.chatWidth';
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
 export { LINK_ANSWER_MS } from './tabs/linksFeature.js';
-/** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list (architecture.md § Web page). */
-const CONVERSATION_ENTRY = 'switchboardConversation';
 
 export interface PageDeps {
   fetch: typeof fetch;
@@ -159,7 +158,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const store = new Store();
   // The phone's list in the conversation's place, the conversation hidden and the column maximized, as the draw sets them (pageLayout.ts).
   const shownLayout = pageLayout(store, root, isPhone);
-  const toastBox = toast(shell.toast, { open: (workItemId) => void select(workItemId) });
+  const toastBox = toast(shell.toast, { open: (workItemId) => void selecting.select(workItemId) });
   // The open work item takes the room first (layout.ts): the list is a column while the operator keeps it pinned, and a drawer otherwise;
   // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise.
   let layout: Layout | null = null;
@@ -408,6 +407,23 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     keepScroll: () => keepScroll(),
     leaving: (next) => leaving(next),
   });
+  // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
+  const selecting = selectCommands({
+    selection,
+    scope: session.scope,
+    rowControl,
+    tabs,
+    view,
+    toast: toastBox,
+    moments,
+    history,
+    phone: isPhone,
+    wide,
+    keepScroll: () => keepScroll(),
+    rememberTabs: () => rememberTabs(),
+    draw: () => draw(),
+    parts: () => ({ list: listView, links, composer, interactions: asked, cards }),
+  });
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
    * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
@@ -484,7 +500,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       openLink: (url, label) => links.openLink(url, label),
       openFile: (path) => documents.openFile(path),
       openFolder: () => void listView.runCommand(),
-      openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
+      openSession: selecting.openSession,
       drawDiagrams: (pane) => drawDiagrams(pane),
       links: markdownLinks,
     },
@@ -520,7 +536,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     choose: tabs.choose,
     show: tabs.show,
     saveTab: tabs.saveTab,
-    select: (workItemId) => void select(workItemId),
+    select: selecting.select,
     forRow: (key, run, opens) => listView.forRow(key, run, opens),
     closeTab: tabs.closeTab,
     takePane: (pane) => takePane(pane),
@@ -678,7 +694,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
   const headerPost: Post<Answer> = (name, body, options) => post(name, body, false, options);
   const search = listSearch(store, headerPost, () => deps.now(), listening.signal);
-  const sessionForm = newSession(store, headerPost, headerDialogs, (workItemId) => void select(workItemId), () => deps.now(), listening.signal);
+  const sessionForm = newSession(store, headerPost, headerDialogs, selecting.select, () => deps.now(), listening.signal);
   const held = heldSessions(store, headerPost, headerDialogs, listening.signal);
   const holderRestart = restartHolder(store, headerPost, headerDialogs);
 
@@ -721,9 +737,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     listView.focusRow(null);
 
     if (session.scope()?.workItemId === workItemId && session.scope()!.earlier === true) {
-      void selectSession(workItemId, null);
+      void selecting.openSession(workItemId, null);
     } else {
-      void select(workItemId);
+      void selecting.select(workItemId);
     }
   };
   const headerActions: HeaderActions = {
@@ -731,7 +747,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     drawer: () => listView.toggleDrawer(),
     open: (workItemId) => openWorkItem(workItemId),
     // An earlier session of the shown work item, read-only.
-    openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
+    openSession: selecting.openSession,
     // New session in this work item… opens on the Chat tab.
     newSession: () => {
       if (session.scope()?.workItemId != null) {
@@ -772,13 +788,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     callRoute,
     newOp: () => newOp(),
     showError: (text) => showError(text),
-    select: (workItemId, sessionId, behind) => select(workItemId, sessionId, behind),
+    select: selecting.select,
     openRowLink: (key, row, url, otherwise) => links.openRowLink(key, row, url, otherwise),
     openNewTab: (url) => openNewTab(url),
     openFile: (path) => documents.openFile(path),
     openHistory: () => historyTab.openWithTabs(),
     // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
-    gotoQuestions: (workItemId) => cards.forRow(workItemId, select(workItemId)),
+    gotoQuestions: (workItemId) => cards.forRow(workItemId, selecting.select(workItemId)),
     headerActions,
     layered: () => layers.sync(),
     draw: () => draw(),
@@ -1412,97 +1428,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   document.addEventListener('visibilitychange', () => seen.report(), { signal: listening.signal });
 
   // ---- Selecting ----
-  /** The comment the newest `select` or `selectSession` waits to send first. */
-  /**
-   * Sends each comment still waiting to its conversation before the page moves on, while the server still takes it from this page. True when no later
-   * choice came meanwhile, which wins over this one.
-   */
-  const leaveComments = (): boolean | Promise<boolean> => {
-    const mine = selection.next();
-    const flushing = asked.leave();
-
-    cards.drop();
-
-    // Nothing waiting: the choice goes on at once, in the same task.
-    return flushing === null || flushing.then(() => selection.latest(mine));
-  };
-  /**
-   * Opens a work item. `sessionId` names an earlier session of it to show read-only; null shows its current session. `behind` selects it for a
-   * row menu's control that acts in place: a phone's list and a drawer stay shown, and a refusal shows in the toast.
-   */
-  const select = async (workItemId: number, sessionId: string | null = null, behind = false): Promise<void> => {
-    const left = leaveComments();
-
-    if (left !== true && !(await left)) {
-      return;
-    }
-
-    links.selected(workItemId);
-    const listing = view.list || wanted() === null;
-    // The phone's list stays in the conversation's place.
-    const stay = behind && listing && isPhone();
-
-    listView.focusRow(`item:${workItemId}`);
-    if (!listView.waitsForFocus()) rowControl.take();
-    listView.closeRowMenus();
-
-    // Where the work item left is kept, and its tabs, for when it is opened again.
-    keepScroll();
-    rememberTabs();
-    // A work item chosen shows in a pool ticket's place.
-    listView.poolView.end();
-
-    // Choosing a work item hides the drawer, unless the control acts in place.
-    if (!behind) listView.drawer.close();
-    // Another work item shows its own head and a placeholder at once, not the one shown before (opening.tsx).
-    // A session of the shown work item opens under the same head.
-    // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
-    // list hides.
-    selection.choose({ workItemId, sessionId }, !behind && session.scope()?.workItemId !== workItemId);
-    showError(null);
-
-    view.list = stay;
-    view.dialog = null;
-    composer.leave();
-    moments.chosen.announce();
-    // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
-    // Behind the phone's list the address stays the list's (keepRoute).
-    if (!stay && listing && isPhone() && !conversationEntry(history.state)) {
-      history.replaceState(history.state, '', LIST_HASH);
-      history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${workItemId}`);
-    } else if (!stay) {
-      history.replaceState(history.state, '', `#w=${workItemId}`);
-    }
-
-    // Where the column folds into the conversation's tabs, the work item already open shows its Chat tab again; another opens on it
-    // with its hello (`openTabs`), so a refused select leaves the open work item's tab as it was.
-    if (session.scope()?.workItemId === workItemId && !wide()) {
-      choice.fold();
-    }
-
-    selection.settle();
-    // A narrow screen leaves the list at once; the conversation follows with the select's scope.
-    draw();
-  };
-  /**
-   * Shows one session of the shown work item from its dropdown or the earlier session's note: an earlier one read-only, or with null its current
-   * one, through the same requests as `select`, keeping the tab, the artifact and the places shown.
-   */
-  const selectSession = async (workItemId: number, sessionId: string | null): Promise<void> => {
-    const left = leaveComments();
-
-    if (left !== true && !(await left)) {
-      return;
-    }
-
-    listView.closeRowMenus();
-    listView.poolView.end();
-    composer.leave();
-    showError(null);
-    selection.chooseSession({ workItemId, sessionId });
-    selection.ask();
-    draw();
-  };
   /** The opening to draw: one whose work item is not the one the page shows yet. */
   // Until the work item's own hello clears it: a `scope` event alone brings none of its conversation.
   const openingShown = (): Opening | null => {
@@ -1660,7 +1585,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       routeTab();
       draw();
     } else {
-      void select(route.w);
+      void selecting.select(route.w);
     }
   };
   /**
@@ -1976,7 +1901,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           toastBox.show(last.message, 'info', last.workItemId);
         }
 
-        notifyNeeds(data.items, (workItemId) => void select(workItemId));
+        notifyNeeds(data.items, (workItemId) => void selecting.select(workItemId));
 
         if (data.sound === true) {
           playChime();
@@ -2098,10 +2023,6 @@ function flash(element: HTMLElement): void {
   void element.offsetWidth;
   element.classList.add('linked');
   setTimeout(() => element.classList.remove('linked'), FLASH_MS);
-}
-
-function conversationEntry(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[CONVERSATION_ENTRY] === true;
 }
 
 /** Mermaid's options: strict, drawn on demand, in its `default` theme while the operating system is light and its `dark` one otherwise. */

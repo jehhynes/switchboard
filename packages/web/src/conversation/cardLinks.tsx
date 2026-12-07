@@ -208,3 +208,5 @@ export function cardLinks(store: Store, inputs: CardLinksInputs) {
     },
   };
 }
+
+export type CardLinks = ReturnType<typeof cardLinks>;
