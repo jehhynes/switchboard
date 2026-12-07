@@ -6,11 +6,12 @@ import ts from 'typescript';
 // The page's state rule (store.ts, architecture.md § Web page, State): each slice has one owner, the module that takes its writer from the
 // store, and only that module holds the writer; other features read the slice through the selectors the owner exports, and a slice's
 // value has no writable property, so what a selector returns cannot change it. Only main.ts, which puts the page together, the Changes and
-// Files tabs' feature, which builds their three slices, and the slices' owners refer to the store, so no component receives the whole store.
+// Files tabs' feature, which builds their three slices, the link tabs' feature, which builds theirs, and the slices' owners refer to the
+// store, so no component receives the whole store.
 const PACKAGE = join(import.meta.dirname, '..');
 const STORE = join(PACKAGE, 'src/shell/store.ts').replaceAll('\\', '/');
 const PAGE = join(PACKAGE, 'src/main.ts').replaceAll('\\', '/');
-const COMPOSERS = new Set([PAGE, join(PACKAGE, 'src/files/repositoryFeature.tsx').replaceAll('\\', '/')]);
+const COMPOSERS = new Set([PAGE, ...['src/files/repositoryFeature.tsx', 'src/tabs/linksFeature.ts'].map((path) => join(PACKAGE, path).replaceAll('\\', '/'))]);
 
 /** Each break of the rule in `files`, as `<path> <line>: <rule>`, the path relative to the package, and where each slice is owned. */
 function sliceRule(program, checker, files) {
@@ -137,4 +138,4 @@ assert.match(owners.get('selection') ?? '', /^src\/shell\/selection\.ts /, 'Owne
 assert.match(owners.get('opened') ?? '', /^src\/tabs\/tabs\.ts /, 'Owner of opened');
 assert.match(owners.get('routing') ?? '', /^src\/shell\/route\.ts /, 'Owner of routing');
 assert.match(owners.get('rowControl') ?? '', /^src\/list\/rowControl\.ts /, 'Owner of rowControl');
-assert.match(owners.get('hostSelection') ?? '', /^src\/tabs\/linksFeature\.ts /, 'Owner of hostSelection');
+assert.match(owners.get('links') ?? '', /^src\/tabs\/linksSlice\.ts /, 'Owner of links');

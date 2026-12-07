@@ -16,7 +16,7 @@ import type { PageState } from '../../shell/pageState.js';
 import { newView } from '../../shell/pageUiState.js';
 import { mount } from '../../shell/island.js';
 import { act } from 'preact/test-utils';
-import { frameLink } from '../iframeBrowser.js';
+import { frameLink } from '../linkTab.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 

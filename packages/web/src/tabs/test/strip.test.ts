@@ -7,7 +7,7 @@ import type { TabFit } from '../tabs.js';
 import { EMPTY } from '../../shell/pageState.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
-import { frameLink } from '../iframeBrowser.js';
+import { frameLink } from '../linkTab.js';
 import { changesTab, newChanges } from '../../changes/changes.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { LINK_KINDS } from '../../test/linkKinds.js';

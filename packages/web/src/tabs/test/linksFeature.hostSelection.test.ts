@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { hostSelection } from '../linksFeature.js';
+import { linksSlice } from '../linksSlice.js';
 import { Store } from '../../shell/store.js';
+import { LINK_KINDS } from '../../test/linkKinds.js';
 
 // The slices main.ts held as variables, each built from a store alone.
 describe('the slices that wait for a work item to show', () => {
   it("keeps what the extension's host asked to show until dropped, a later ask replacing it", () => {
-    const host = hostSelection(new Store());
+    const host = linksSlice(new Store(), LINK_KINDS);
 
     expect(host.waiting()).toBeNull();
 

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { IframeBrowser, canInstallExtension, colorAlpha, frameCover, frameLink, frameUrl, frameLinks } from '../iframeBrowser.js';
+import { IframeBrowser, canInstallExtension, colorAlpha, frameCover } from '../iframeBrowser.js';
+import { frameLink, frameUrl, frameLinks } from '../linkTab.js';
+import { linksSlice } from '../linksSlice.js';
+import { Store } from '../../shell/store.js';
 import { FRAME_HOLES_MAX } from '@switchboard/core/embedding';
 import type { PageRow } from '@switchboard/protocol';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -11,7 +14,7 @@ async function rig(answer: unknown = { ok: true }) {
   const send = vi.fn(async (_message: Record<string, unknown>) => answer);
   const external = vi.fn();
   const extension = vi.fn();
-  const browser = new IframeBrowser({ linkKinds: LINK_KINDS, send, changed: vi.fn(), external, extension });
+  const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send, external, extension });
   const host = document.createElement('div');
   document.body.append(host);
   browser.configure(true);
@@ -148,7 +151,7 @@ describe('embedded browser tabs', () => {
   });
   it('ignores enable answers after disable and offers recovery for missing extensions', async () => {
     let resolve!: (value: unknown) => void;
-    const browser = new IframeBrowser({ linkKinds: LINK_KINDS, send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), changed: vi.fn(), external: vi.fn(), extension: vi.fn() });
+    const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send: (message) => message['type'] === 'iframe-check' ? new Promise((done) => { resolve = done; }) : Promise.resolve(null), external: vi.fn(), extension: vi.fn() });
     browser.configure(true); browser.configure(false); resolve({ ok: true });
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); expect(browser.ready).toBe(false);
     const r = await rig(null); r.browser.follow(row());

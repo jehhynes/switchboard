@@ -363,6 +363,22 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const rowControl = rowControlSlice(store);
   // The shown strip's room for its tabs (tabs.ts), which the strips follow.
   const tabFit = fitting(store);
+  // Which of the list header's dialogs shows (headerDialog.ts).
+  const headerDialogs = headerDialog(store);
+  /** What the server shows the page: its scope's work item and the earlier session shown, null for the current one. */
+  const shownTarget = (): Target | null => (state.scope?.workItemId == null ? null : { workItemId: state.scope.workItemId, sessionId: state.scope.earlier === true ? state.scope.sessionId : null });
+  // Opening a work item (selection.ts): one select at a time, the latest choice wins whatever order the answers and scope events come in.
+  const selection = selectionSlice(store, {
+    key: () => state.key,
+    shown: shownTarget,
+    send: async (target) => {
+      const answer = await callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
+
+      // A 200 answer the declaration does not read is no answer (status 0), so it is not taken.
+      return 'value' in answer ? { status: 200, error: '' } : { status: answer.failed.status === 200 ? 0 : answer.failed.status, error: String(answer.failed.body['error'] ?? FAILURE_TEXT.bad) };
+    },
+    answered: (target, outcome, error) => answeredSelect(target.workItemId, outcome, error),
+  });
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
    * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
@@ -473,7 +489,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     review: () => state.groups.some((group) => group.key === 'review' && group.rows.includes(selectedRow(state)!)),
     rowByKey: (key) => listView.rowByKey(key),
     scope: () => state.scope,
-    wanted: () => wanted(),
+    selection,
     opening: () => openingShown() !== null,
     session: () => state.session !== null,
     ahead: () => state.state === null || !historyKind.shows(),
@@ -491,14 +507,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     forRow: (key, run, opens) => listView.forRow(key, run, opens),
     closeTab: (id) => closeDoc(id),
     takePane: (pane) => takePane(pane),
-    draw: () => draw(),
     flush: () => {
       if (frame !== null) draw();
     },
     ready: () => {
       if (!choice.chosen) openTabs();
     },
-    offerExtension: () => headerDialogs.open('extension'),
+    dialogs: headerDialogs,
     hostFocus: (focused) => {
       hostFocused = focused;
       reportFocus(true);
@@ -576,20 +591,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     } finally {
       restoringTabs = false;
     }
-  });
-  /** What the server shows the page: its scope's work item and the earlier session shown, null for the current one. */
-  const shownTarget = (): Target | null => (state.scope?.workItemId == null ? null : { workItemId: state.scope.workItemId, sessionId: state.scope.earlier === true ? state.scope.sessionId : null });
-  // Opening a work item (selection.ts): one select at a time, the latest choice wins whatever order the answers and scope events come in.
-  const selection = selectionSlice(store, {
-    key: () => state.key,
-    shown: shownTarget,
-    send: async (target) => {
-      const answer = await callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
-
-      // A 200 answer the declaration does not read is no answer (status 0), so it is not taken.
-      return 'value' in answer ? { status: 200, error: '' } : { status: answer.failed.status === 200 ? 0 : answer.failed.status, error: String(answer.failed.body['error'] ?? FAILURE_TEXT.bad) };
-    },
-    answered: (target, outcome, error) => answeredSelect(target.workItemId, outcome, error),
   });
   /** The work item the page asks to show; null before any choice. */
   const wanted = (): number | null => selection.wanted();
@@ -691,7 +692,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
   const headerPost: Post<Answer> = (name, body, options) => post(name, body, false, options);
   const search = listSearch(store, headerPost, () => deps.now(), listening.signal);
-  const headerDialogs = headerDialog(store);
   const sessionForm = newSession(store, headerPost, headerDialogs, (workItemId) => void select(workItemId), () => deps.now(), listening.signal);
   const held = heldSessions(store, headerPost, headerDialogs, listening.signal);
   const holderRestart = restartHolder(store, headerPost, headerDialogs);
@@ -1225,6 +1225,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   // A draw asked for before the next repaint (`drawSoon`), which a draw meanwhile makes unneeded.
   let frame: { cancelled: boolean } | null = null;
+  /** Whether the page is drawing or applying a stream event, each of which ends drawn, so a slice's change meanwhile asks for no draw of its own. */
+  let settling = false;
   // Fold reply details' fades, fitted to the lines their details draw, before the page paints them, and again as their width changes. Each observes
   // its details' box, which the fade's own height does not resize, so fitting one never asks for another. Details that would hide less than 1.5
   // lines open for good instead, with no fade and nothing to click.
@@ -1277,18 +1279,26 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       frame = null;
     }
 
-    drawRegions();
+    const was = settling;
 
-    // Measured again after a draw that changed the tabs, since More and the tabs drawn may have changed; twice at most.
-    for (let again = 0; again < 3 && fitStripTabs(); again++) {
+    settling = true;
+
+    try {
       drawRegions();
-    }
 
-    fitMenus();
-    watchFades();
-    moments.drawn.announce();
-    drawConnection();
-    keepRoute();
+      // Measured again after a draw that changed the tabs, since More and the tabs drawn may have changed; twice at most.
+      for (let again = 0; again < 3 && fitStripTabs(); again++) {
+        drawRegions();
+      }
+
+      fitMenus();
+      watchFades();
+      moments.drawn.announce();
+      drawConnection();
+      keepRoute();
+    } finally {
+      settling = was;
+    }
   };
   /** The route for what the page shows: its work item, and the part of the address of the kind whose pane shows, the column's on a wide page, else the conversation pane's (route.ts). */
   const routeOf = (): Route => {
@@ -1392,6 +1402,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     });
   };
+  // The link tabs' state changed outside a draw or an event (linksFeature.ts).
+  listening.signal.addEventListener('abort', links.subscribe(() => settling || listening.signal.aborted || drawSoon()));
 
   // ---- Seen ----
   const visibleSince = new Map<string, number>();
@@ -1969,6 +1981,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let rebound = false;
   // Every event of the page's stream, which the connection opens and opens again (connection.ts).
   const onEvent = (type: string, raw: string): boolean => {
+    const was = settling;
+
+    settling = true;
+
+    try {
+      return takeEvent(type, raw);
+    } finally {
+      settling = was;
+    }
+  };
+  const takeEvent = (type: string, raw: string): boolean => {
       const decoded = decodePageEvent(type, raw);
 
       // The connection listens only to the declared events; one that does not parse is a protocol failure, reported and dropped.

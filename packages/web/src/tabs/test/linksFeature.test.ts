@@ -51,7 +51,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       review: () => false,
       rowByKey: () => null,
       scope: () => scope,
-      wanted: () => 1,
+      selection: { wanted: () => 1 },
       opening: () => false,
       session: () => true,
       ahead: () => false,
@@ -65,10 +65,9 @@ describe('the link tabs (linksFeature.ts)', () => {
       forRow: (key, run) => (calls.push(`forRow ${key}`), run()),
       closeTab: (id) => void calls.push(`close ${id}`),
       takePane: () => {},
-      draw: () => void calls.push('draw'),
       flush: () => {},
       ready: () => void calls.push('ready'),
-      offerExtension: () => void calls.push('offer'),
+      dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
       hostFocus: () => {},
       moments,
       ...patch,
@@ -190,6 +189,30 @@ describe('the link tabs (linksFeature.ts)', () => {
     second.moments.shown.announce({ tab: 'browser', turnEnded: false });
     expect(tabUrls(second.feature.kind)).toEqual([docs]);
     expect(second.feature.kind.shows()).toBe(true);
+  });
+
+  it("hides the link tabs while the extension's host takes the site rules again after a close, where this browser cannot install the extension", async () => {
+    const postMessage = vi.fn();
+    const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
+
+    try {
+      let hold: ((answer: unknown) => void) | null = null;
+      const { feature, moments, now } = build((message) => (message['type'] !== 'iframe-enable' ? null : hold === null ? { ok: true } : new Promise((done) => (hold = done))), { installable: () => false });
+
+      now.row = listRow(1, { url: issue, links: [{ label: 'Docs', url: docs, kind: 'url' } as PageRow['links'][number]] });
+      moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
+      moments.shown.announce({ tab: 'browser', turnEnded: false });
+      await tick();
+      await tick();
+      expect(tabUrls(feature.kind)).toEqual([issue, docs]);
+
+      // The close changes the tabs' sites, so the host is asked for their rules again; until it answers, no tab shows.
+      hold = () => {};
+      feature.kind.close!({ id: `link:${docs}`, fit: 0, selected: false, unread: false, closable: true, subject: docs, tab: () => null as never, row: () => null as never });
+      expect(tabUrls(feature.kind)).toEqual([]);
+    } finally {
+      parent.mockRestore();
+    }
   });
 
   it("closes a work item's link tab by its close mark through the page's close", async () => {

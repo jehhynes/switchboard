@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseTabSets, TAB_SETS_KEPT, tabSets, withTabSet } from '../tabSets.js';
 import type { ChosenTabs, TabSet, TabSetPart } from '../tabSets.js';
-import { isLinkSet } from '../iframeBrowser.js';
+import { isLinkSet } from '../linkTab.js';
 import { validDocuments } from '../../documents/documents.js';
 import { validRepositoryTabs } from '../../files/repositoryFeature.js';
 import { deviceStorage } from '../../shell/deviceStorage.js';

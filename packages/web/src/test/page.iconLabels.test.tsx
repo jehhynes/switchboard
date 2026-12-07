@@ -10,7 +10,7 @@ import type { PageState } from '../shell/pageState.js';
 import { newView } from '../shell/pageUiState.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import type { TabFit } from '../tabs/tabs.js';
-import { frameLink } from '../tabs/iframeBrowser.js';
+import { frameLink } from '../tabs/linkTab.js';
 import type { ComponentChild } from 'preact';
 import type { ArtifactView, SessionView } from '@switchboard/protocol';
 import { LINK_KINDS } from './linkKinds.js';

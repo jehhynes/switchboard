@@ -1,6 +1,7 @@
 // The embedded link tabs' kind (architecture.md § Embedded link tabs): a tab per link while the page has them, else the Browser tab, and the
 // Browser pane the extension's frame shows in (iframeBrowser.ts).
-import type { FrameLink, IframeBrowser } from './iframeBrowser.js';
+import type { IframeBrowser } from './iframeBrowser.js';
+import type { FrameLink } from './linkTab.js';
 import { SourceLogo } from '../list/listHeader.js';
 import type { SourceIcon } from '@switchboard/core';
 import { linkColor } from '../list/list.js';
