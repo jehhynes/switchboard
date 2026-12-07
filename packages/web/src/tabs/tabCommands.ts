@@ -59,6 +59,8 @@ export interface TabPanes {
 /** Adds the `savedTabs` slice to the store and gives the tab choice's commands and selectors; `register` takes the page's tab kinds. */
 export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { layout, session, selection, parts }: TabOwners, panes: TabPanes) {
   const slice = store.own<'savedTabs', SavedTabs | null>('savedTabs', null);
+  /** What runs after each change of the tab choice (`subscribeChoice`), which owners built before the tab kinds subscribe to. */
+  const choosing = new Set<{ readonly run: () => void }>();
   /** What runs when a feature's own choice ends (`clearChoices`). */
   const clearing = new Set<{ readonly run: () => void }>();
   const clearChoices = (): void => {
@@ -122,9 +124,14 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
   return {
     /** Builds the choice of the page's tab kinds, given in strip order, once they are built; the page reads the choice for its draw. */
     register(set: TabKindSet): TabChoice {
-      const built = tabChoice(set, layout);
+      const built = tabChoice(set, layout, store);
 
       registered = { choice: built, kinds: set.kinds };
+      built.subscribe(() => {
+        for (const one of [...choosing]) {
+          if (choosing.has(one)) one.run();
+        }
+      });
       return built;
     },
 
@@ -141,6 +148,13 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     saved: (): SavedTabs | null => slice.get(),
     /** The `savedTabs` slice's changes. */
     subscribeSaved: slice.subscribe,
+    /** Runs `listener` after each change of the tab choice's `tabChoice` slice, until the returned function is called. */
+    subscribeChoice(listener: () => void): () => void {
+      const entry = { run: listener };
+
+      choosing.add(entry);
+      return () => void choosing.delete(entry);
+    },
     /** Runs `listener` each time a feature's own choice ends (`clearChoices`), until the returned function is called. */
     subscribeClear(listener: () => void): () => void {
       const entry = { run: listener };

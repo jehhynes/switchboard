@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Store } from '../../shell/store.js';
 import { tabChoice } from '../tabChoice.js';
 import type { TabKind } from '../tabs.js';
 
@@ -21,7 +22,7 @@ const setup = (layout = { wide: true }, opens: { browser?: boolean; history?: bo
   const browser = kind('browser', { everyLayout: true, opens: () => opens.browser === true, opensFolded: () => opens.browser === true });
   const console = kind('console', { showing: () => opens.console !== false, saved: { reopen: (t) => t === 'console' }, fallback: () => history });
   const kinds = [chat, changes, history, browser, console];
-  const choice = tabChoice({ home: chat, kinds, fallbacks: [history, changes] }, { wide: () => layout.wide });
+  const choice = tabChoice({ home: chat, kinds, fallbacks: [history, changes] }, { wide: () => layout.wide }, new Store());
 
   return { choice, chat, history, changes, browser, console, layout };
 };
@@ -54,6 +55,20 @@ describe('the choice of tabs', () => {
     choice.choose(changes);
     expect(shown(choice)).toEqual(['conversation', 'changes']);
     expect(choice.kept()).toEqual({ side: 'changes', tab: 'conversation' });
+  });
+
+  it('tells its subscribers of each change of the choice, and of none when a command leaves it as it was', () => {
+    const { choice, changes, history } = setup();
+    let told = 0;
+
+    choice.subscribe(() => void told++);
+    choice.choose(changes);
+    expect(told).toBe(1);
+    choice.choose(changes);
+    choice.replaceColumn(history, changes);
+    expect(told).toBe(1);
+    choice.chosen = false;
+    expect(told).toBe(2);
   });
 
   it('opens a work item on the tab the server keeps, else the kind that opens, else the column fallback, and on Chat or the folded kind where narrow', () => {
