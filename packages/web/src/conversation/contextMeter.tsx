@@ -8,7 +8,7 @@ import { timeAgo, timeAt } from '@switchboard/core/time';
 import type { ContextDetails, ContextView, UsageWindow } from '@switchboard/protocol';
 
 /** The details' state in the menu: not asked for, being read, shown, or failed with the reason. */
-export type ContextDetailsState = { state: 'none' } | { state: 'loading' } | { state: 'shown'; details: ContextDetails } | { state: 'failed'; error: string };
+export type ContextDetailsState = { readonly state: 'none' } | { readonly state: 'loading' } | { readonly state: 'shown'; readonly details: ContextDetails } | { readonly state: 'failed'; readonly error: string };
 
 /** The share of the window, or of the auto-compact threshold, from which the ring turns to the warning colour and the menu advises compacting. */
 export const CONTEXT_WARN = 0.8;

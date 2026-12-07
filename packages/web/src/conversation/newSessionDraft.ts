@@ -1,143 +1,146 @@
 // New session in this work item… (architecture.md § Web page): an empty draft in the shown work item whose composer types the new session's first
-// message, in a provider chosen from those installed, kept over a reload; nothing starts until that message is sent.
+// message, in a provider chosen from those installed, kept over a reload; nothing starts until that message is sent. The `newDraft` slice holds
+// the draft; only this module writes it, and the page's header and Chat tab read it through `drafting`.
 import { PAGE_SESSION, PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
-import type { Route as Declared } from '@switchboard/core/route';
-import type { Called } from '../connection/call.js';
-import type { Answer } from '../connection/request.js';
 import { NO_PROVIDER } from '../list/newSession.js';
 import type { PageState } from '../shell/pageState.js';
-import type { PageUiState } from '../shell/pageUiState.js';
 import type { SelectionSlice } from '../shell/selection.js';
+import type { Store } from '../shell/store.js';
+import { showToast } from '../shell/toast.js';
+import type { ComposerServer } from './composerServer.js';
 import { keepNewDraft, newDraftOf } from './drafts.js';
 import { SEND_RETRY_MS } from './messageSends.js';
 import type { NewDraft } from './newDraft.js';
 
-export interface NewSessionInputs {
-  /** Holds the draft, which the page draws as New session in this work item…. */
-  view: Pick<PageUiState, 'newDraft'>;
-  page(): Pick<PageState, 'connected' | 'scope' | 'session'>;
-  selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent'>;
-  /** The work item the page asks to show; null before any choice. */
-  wanted(): number | null;
-  callRoute<I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>>;
-  callRetrying<I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>>;
-  newOp(): string;
-  /** The composer box's text, which the draft's first message is. */
-  text(): string;
-  /** Puts the work item's own draft back in the box, the draft left. */
-  restoreBox(): void;
-  showError(text: string | null): void;
-  /** Draws the page. */
-  draw(): void;
-}
+/** Adds the `newDraft` slice to the store; `page` reads the work item shown, its session and whether the page is connected. */
+export function newSessionDraft(store: Store, server: Pick<ComposerServer, 'callRoute' | 'callRetrying' | 'newOp'>, page: () => Pick<PageState, 'connected' | 'scope' | 'session'>, selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>) {
+  const slice = store.own<'newDraft', NewDraft | null>('newDraft', null);
+  const update = (change: Partial<NewDraft>): void => {
+    const draft = slice.get();
 
-export function newSessionDraft(inputs: NewSessionInputs) {
-  const { view, page } = inputs;
-  const keep = (draft: NewDraft): void => keepNewDraft(draft.workItemId, { provider: draft.provider, text: inputs.text(), opId: draft.opId });
+    if (draft !== null) {
+      slice.set({ ...draft, ...change });
+    }
+  };
+  /** Counts the drafts made, so an answer for a draft that has gone, or was made again from what was kept, changes nothing. */
+  let made = 0;
+  const still = (draft: number): boolean => draft === made && slice.get() !== null;
+  const keep = (draft: NewDraft, text: string): void => keepNewDraft(draft.workItemId, { provider: draft.provider, text, opId: draft.opId });
   /** Whether the page shows the draft for the work item it shows. */
-  const shown = (): boolean => view.newDraft !== null && view.newDraft.workItemId === (page().scope?.workItemId ?? null);
-  /** Asks which providers are installed for the draft, keeping its provider when installed, else the server's default. */
-  const askProviders = async (draft: NewDraft): Promise<void> => {
-    const answer = await inputs.callRoute(PROVIDER_LIST, {});
+  const shown = (): boolean => drafting(page().scope?.workItemId ?? null);
+  const drafting = (workItemId: number | null): boolean => slice.get() !== null && slice.get()!.workItemId === workItemId;
+  /** Asks which providers are installed for the draft, keeping its provider when installed, else the server's default; `text` is the box's text then. */
+  const askProviders = async (text: () => string): Promise<void> => {
+    const draft = made;
+    const answer = await server.callRoute(PROVIDER_LIST, {});
 
-    if (view.newDraft !== draft) {
+    if (!still(draft)) {
       return;
     }
 
     const installed = 'value' in answer ? answer.value.providers : [];
     const preferred = 'value' in answer ? answer.value.defaultProvider : '';
     const has = (id: string) => installed.some((one) => one.id === id);
-
-    draft.installed = installed;
+    const provider = slice.get()!.provider;
 
     if (installed.length === 0) {
-      inputs.showError(String(('value' in answer ? answer.value.error : answer.failed.body['error']) ?? ('value' in answer ? NO_PROVIDER : 'The server did not answer.')));
-    } else if (!has(draft.provider)) {
-      draft.provider = has(preferred) ? preferred : installed[0]!.id;
-      keep(draft);
+      update({ installed });
+      showToast(String(('value' in answer ? answer.value.error : answer.failed.body['error']) ?? ('value' in answer ? NO_PROVIDER : 'The server did not answer.')));
+    } else if (!has(provider)) {
+      update({ installed, provider: has(preferred) ? preferred : installed[0]!.id });
+      keep(slice.get()!, text());
+    } else {
+      update({ installed });
     }
-
-    inputs.draw();
   };
 
   return {
+    get: (): NewDraft | null => slice.get(),
+    subscribe: slice.subscribe,
     shown,
+    /** Whether the page shows New session in this work item…'s draft for this work item. */
+    drafting,
     /** Whether the draft's first message is on its way. */
-    sending: (): boolean => view.newDraft?.sending === true,
-    /** Starts an empty draft in a work item, in the provider of the conversation shown, its box emptied first. */
-    start(workItemId: number): void {
+    sending: (): boolean => slice.get()?.sending === true,
+    /** Starts an empty draft in a work item, in the provider of the conversation shown; `text` is the box's text when the providers answer. */
+    start(workItemId: number, text: () => string): void {
       const state = page();
       // The session shown, current or earlier, names the provider; with none, the server's default once the installed providers are known.
-      const draft: NewDraft = { workItemId, provider: state.session?.provider ?? state.scope?.workItem?.provider ?? '', installed: null, opId: inputs.newOp(), sending: false };
+      const draft: NewDraft = { workItemId, provider: state.session?.provider ?? state.scope?.workItem?.provider ?? '', installed: null, opId: server.newOp(), sending: false };
 
-      view.newDraft = draft;
-      keep(draft);
-      void askProviders(draft);
+      made++;
+      slice.set(draft);
+      keep(draft, '');
+      void askProviders(text);
     },
     /**
      * Another work item shows: a draft of another work item goes, and one this work item left unsent, as before a reload, comes back with its
      * provider and opId; answers its text then.
      */
-    follow(workItemId: number | null): string | undefined {
-      if (view.newDraft !== null && view.newDraft.workItemId !== workItemId) {
-        view.newDraft = null;
+    follow(workItemId: number | null, text: () => string): string | undefined {
+      if (slice.get() !== null && slice.get()!.workItemId !== workItemId) {
+        slice.set(null);
       }
 
-      const kept = workItemId === null || view.newDraft !== null ? undefined : newDraftOf(workItemId);
+      const kept = workItemId === null || slice.get() !== null ? undefined : newDraftOf(workItemId);
 
       if (workItemId === null || kept === undefined) {
         return undefined;
       }
 
-      view.newDraft = { workItemId, provider: kept.provider, installed: null, opId: kept.opId, sending: false };
-      void askProviders(view.newDraft);
+      made++;
+      slice.set({ workItemId, provider: kept.provider, installed: null, opId: kept.opId, sending: false });
+      void askProviders(text);
       return kept.text;
     },
     /** Keeps the draft shown with the box's text. */
-    keep(): void {
-      keep(view.newDraft!);
+    keep(text: string): void {
+      keep(slice.get()!, text);
     },
-    /** The provider switch: the draft starts in that provider. */
-    provider(id: string): void {
-      if (view.newDraft !== null && !view.newDraft.sending) {
-        view.newDraft.provider = id;
-        keep(view.newDraft);
+    /** The provider switch: the draft starts in that provider; `text` is the box's text. */
+    provider(id: string, text: string): void {
+      const draft = slice.get();
+
+      if (draft !== null && !draft.sending) {
+        update({ provider: id });
+        keep(slice.get()!, text);
       }
     },
-    /** Cancel, or the page choosing another work item or session: the draft goes unsent, starting nothing, and the box gets the work item's own draft. */
-    leave(): void {
-      if (view.newDraft === null) {
-        return;
+    /** Cancel, or the page choosing another work item or session: the draft goes unsent, starting nothing; true when there was one. */
+    leave(): boolean {
+      const draft = slice.get();
+
+      if (draft === null) {
+        return false;
       }
 
-      keepNewDraft(view.newDraft.workItemId, null);
-      view.newDraft = null;
-      inputs.restoreBox();
+      keepNewDraft(draft.workItemId, null);
+      slice.set(null);
+      return true;
     },
     /**
-     * Sends the draft's first message: the server starts a new session of the work item with it as its prompt and shows that session, its earlier
-     * ones staying in the dropdown. The draft keeps its opId across retries, so the server starts one session however often it arrives; refused,
-     * the text stays in the draft with why.
+     * Sends `text` as the draft's first message: the server starts a new session of the work item with it as its prompt and shows that session,
+     * its earlier ones staying in the dropdown. The draft keeps its opId across retries, so the server starts one session however often it
+     * arrives; refused, the text stays in the draft with why. True when the draft shown went, so the box takes the work item's own draft again.
      */
-    async send(): Promise<void> {
-      const draft = view.newDraft;
-      const text = inputs.text();
+    async send(text: string): Promise<boolean> {
+      const draft = slice.get();
 
       if (draft === null || draft.sending || !shown() || text.trim() === '' || !page().connected) {
-        return;
+        return false;
       }
 
       // The operator's choices of a work item or session so far; one made while it is sent stands.
-      const chosenBefore = inputs.selection.choice();
+      const chosenBefore = selection.choice();
+      const sent = made;
 
-      draft.sending = true;
-      inputs.draw();
+      update({ sending: true });
 
       // A retry after the page moved to another work item goes with no scope generation the server takes, so it never starts there; one after a
       // reconnect to the same work item takes its new generation.
-      const answer = await inputs.callRetrying(PAGE_SESSION, () => ({ scopeGen: page().scope?.workItemId === draft.workItemId ? page().scope!.scopeGen : -1, opId: draft.opId, provider: draft.provider, text }), SEND_RETRY_MS);
-
-      draft.sending = false;
+      const answer = await server.callRetrying(PAGE_SESSION, () => ({ scopeGen: page().scope?.workItemId === draft.workItemId ? page().scope!.scopeGen : -1, opId: draft.opId, provider: draft.provider, text }), SEND_RETRY_MS);
+      // One change of the slice, read and made at once: a draw it causes can show another work item's draft, which this answer leaves alone.
+      const same = still(sent);
 
       if ('value' in answer) {
         // A newer draft of the work item, opened while this one was sent, stays kept.
@@ -145,21 +148,25 @@ export function newSessionDraft(inputs: NewSessionInputs) {
           keepNewDraft(draft.workItemId, null);
         }
 
-        if (view.newDraft === draft) {
-          view.newDraft = null;
-          inputs.restoreBox();
+        if (same) {
+          slice.set(null);
         }
 
         // The server shows the new session, the work item's current one, so the page asks for no earlier one again, unless the operator chose
         // another session or work item while it was sent.
-        if (inputs.wanted() === draft.workItemId && inputs.selection.latest(chosenBefore)) {
-          inputs.selection.followCurrent();
+        if (selection.wanted() === draft.workItemId && selection.latest(chosenBefore)) {
+          selection.followCurrent();
         }
-      } else if (view.newDraft === draft) {
-        inputs.showError(String(answer.failed.body['error'] ?? 'The session was not started.'));
+
+        return same;
       }
 
-      inputs.draw();
+      if (same) {
+        update({ sending: false });
+        showToast(String(answer.failed.body['error'] ?? 'The session was not started.'));
+      }
+
+      return false;
     },
   };
 }

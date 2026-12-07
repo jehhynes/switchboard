@@ -1,6 +1,5 @@
 import type { ScreenPrompt } from '@switchboard/protocol';
 import type { CardDraft } from '../conversation/cardDraft.js';
-import type { NewDraft } from '../conversation/newDraft.js';
 import type { FormDialog } from '../dialogs/dialogModel.js';
 import type { DotView } from '../connection/connectionView.js';
 import { COLLAPSED_GROUPS } from '../list/listState.js';
@@ -24,15 +23,10 @@ export interface PageUiState {
   dialog: FormDialog | null;
   /** A row action is running, so its controls wait. */
   acting: boolean;
-  /**
-   * New session in this work item…'s draft in the shown work item (architecture.md § Web page), which starts nothing until its first message is sent; null
-   * while the page shows a session.
-   */
-  newDraft: NewDraft | null;
   /** The prompt the session waits on in its terminal, as last read, for the session it was read for; a key being sent waits. */
   prompt: { sessionId: string; prompt: ScreenPrompt | null; sending: boolean } | null;
   /** The connection's dot in the conversation's head (connectionView.tsx); none before the page first connected. */
   connection?: DotView | null;
 }
 
-export const newView = (): PageUiState => ({ open: new Set(), cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, dialog: null, acting: false, prompt: null, newDraft: null });
+export const newView = (): PageUiState => ({ open: new Set(), cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, dialog: null, acting: false, prompt: null });

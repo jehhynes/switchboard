@@ -26,6 +26,8 @@ import { fitFade } from './conversation/replyFade.js';
 import type { CardActions } from './conversation/questionCard.js';
 import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
 import { toast } from './shell/toast.js';
+import { renderEndedNote } from './conversation/composer.js';
+import type { EndedNoteActions } from './conversation/composer.js';
 import { composerFeature } from './conversation/composerFeature.js';
 import { barFrame, drawShell } from './shell/shell.js';
 import { ListHeader } from './list/listHeader.js';
@@ -389,10 +391,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       const drawn = timelineDrawn.get(pane);
 
       // A timeline drawn from the same inputs is left as it is, so an event that changes nothing in it, such as a list change, costs nothing here.
-      if (drawn === undefined || !preactPanes.has(pane) || timelineInputs(state, view, at).some((one, index) => one !== drawn[index])) {
-        drawPane(pane, renderTimeline(state, view, at, timelineActions, cardActions));
+      if (drawn === undefined || !preactPanes.has(pane) || timelineInputs(state, view, at, drafting()).some((one, index) => one !== drawn[index])) {
+        drawPane(pane, renderTimeline(state, view, at, timelineActions, cardActions, drafting()));
         // After the draw, which opens the newest reply for good in `view.open` when it has to.
-        timelineDrawn.set(pane, timelineInputs(state, view, at));
+        timelineDrawn.set(pane, timelineInputs(state, view, at, drafting()));
       }
 
       drawDiagrams(pane);
@@ -755,7 +757,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     open: (workItemId) => openWorkItem(workItemId),
     // An earlier session of the shown work item, read-only.
     openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
-    newSession: () => composer.newSession(),
+    // New session in this work item… opens on the Chat tab.
+    newSession: () => {
+      if (state.scope?.workItemId != null) {
+        choice.showHome();
+      }
+
+      composer.newSession();
+    },
     history: () => historyTab.openHere(),
   };
   /** A head drawn with the header's controls and the open work item's row menu. */
@@ -802,34 +811,33 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   /** Shows why something was refused or failed in the toast, or hides a refusal shown there with null. */
   const showError = (text: string | null): void => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning'));
-  // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send, and the note above it.
-  const composer = composerFeature({
-    host: composerHost,
-    note,
-    view,
-    page: () => state,
+  // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send.
+  const composer = composerFeature(
+    store,
+    composerHost,
+    { requests: timers, callRoute, callRetrying, newOp: () => newOp(), expired: () => connection.check() },
+    {
+      state: () => state,
+      connection: () => connection.state,
+      chip: () => cards.chip(),
+      offConversation: () => root.classList.contains('off-conversation'),
+      homeShown: () => choice.homeShown() && !panelMaximized,
+      showHome: () => showHome(),
+    },
     selection,
-    wanted: () => wanted(),
-    connection: () => connection.state,
-    requests: timers,
-    callRoute,
-    callRetrying,
-    newOp: () => newOp(),
-    chip: () => cards.chip(),
-    resuming: () => resuming,
-    ended: { resume: () => void resume(), showCurrent: (workItemId) => openWorkItem(workItemId) },
-    showError,
-    say: (text) => toastBox.show(text, 'info'),
-    offConversation: () => root.classList.contains('off-conversation'),
-    homeShown: () => choice.homeShown() && !panelMaximized,
-    showHome: () => showHome(),
-    chooseHome: () => choice.showHome(),
-    expired: () => connection.check(),
-    followEnd: () => followEnd(),
-    toEnd: () => toEnd(),
-    draw: () => draw(),
-    signal: listening.signal,
-  });
+    listening.signal,
+  );
+  /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
+  const drafting = (): boolean => composer.newDraft.drafting(state.scope?.workItemId ?? null);
+  /** The ended session's note's Resume, and the earlier session's Show current session. */
+  const endedActions: EndedNoteActions = { resume: () => void resume(), showCurrent: (workItemId) => openWorkItem(workItemId) };
+  /** The composer, and the note above it: New session in this work item…'s draft, or the ended or earlier session's. */
+  const drawComposer = (): void => {
+    composer.update();
+    // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
+    // terminal holder, or a Codex thread in its daemon, without a terminal.
+    mount(note, composer.draftNote() ?? renderEndedNote(state.session, resuming, endedActions, state.scope?.earlier === true ? (state.scope.workItemId ?? null) : null));
+  };
 
   // ---- Drawing ----
   let mermaidRun: Promise<boolean> | null = null;
@@ -919,6 +927,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
   const cards = cardLinks({ page: () => state, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError, drawComposer: () => composer.draw() });
+
+  // The page shows the composer on every tab while dictation is on, and New session in this work item…'s draft in its head, Chat tab and note;
+  // the conversation stays at its end as the live words change the box's height, and comes to its end for a send.
+  listening.signal.addEventListener(
+    'abort',
+    composer.subscribe((next, before) => {
+      if (next.dictation !== before.dictation) draw();
+      if (next.live !== before.live) followEnd();
+      if (next.sending && !before.sending) toEnd();
+    }),
+  );
+  listening.signal.addEventListener('abort', composer.newDraft.subscribe(() => draw()));
 
   panel.addEventListener('scroll', cards.showWaiting);
   window.addEventListener('resize', cards.showWaiting, { signal: listening.signal });
@@ -1083,7 +1103,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       listView.poolView.draw(pool, { fit: tabFit.fit, row: rowKey(pool) });
       // The work item's panes are drawn anew, at their kept places, when it shows again.
       shown = null;
-      composer.update();
+      drawComposer();
       return;
     }
 
@@ -1101,7 +1121,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       shown = null;
-      composer.update();
+      drawComposer();
       return;
     }
 
@@ -1122,7 +1142,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
     moments.shown.announce({ tab: isPhone() && root.classList.contains('listing') ? null : (side ? choice.side() : choice.main()).id, turnEnded });
     layers.sync();
-    mount(head, [headControls(barFrame(renderHeader(state, view, deps.now()))), side ? null : renderTabs(choice.main().id, strip)]);
+    mount(head, [headControls(barFrame(renderHeader(state, view, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)]);
 
     drawKind(panel, choice.main());
 
@@ -1132,7 +1152,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       drawKind(detailBody, choice.side());
     }
     // The composer first, so the conversation is scrolled against its final height.
-    composer.update();
+    drawComposer();
 
     // By work item and session, not scope generation, so a reconnect's new generation keeps the operator's place; a tab other than the
     // conversation by work item alone, so a new session of the work item keeps its place too.

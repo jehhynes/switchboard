@@ -2,14 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MessageView } from '@switchboard/protocol';
 import { failureOf } from '../../connection/request.js';
 import type { Answer } from '../../connection/request.js';
+import { mount } from '../../shell/island.js';
 import { EMPTY } from '../../shell/pageState.js';
 import type { PageState } from '../../shell/pageState.js';
-import { newView } from '../../shell/pageUiState.js';
-import type { SelectionSlice } from '../../shell/selection.js';
+import { Store } from '../../shell/store.js';
+import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { message, PROVIDERS, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
-import type { ComposerInputs } from '../composerFeature.js';
+import { keepNewDraft } from '../drafts.js';
+import type { ComposerPage } from '../composerFeature.js';
 import { MIC_LISTENING_TIP, MIC_OFF_TIP, MIC_STARTING_TIP } from '../voiceControls.js';
 
 const flush = async () => {
@@ -29,7 +31,9 @@ interface Called {
 
 type Reply = { value: unknown } | { failed: Answer };
 
-interface Options extends Partial<ComposerInputs> {
+interface Options {
+  /** What the composer reads of the page besides its state. */
+  page?: Partial<Omit<ComposerPage, 'state'>>;
   fetch?: typeof globalThis.fetch;
   /** The routes whose answers wait until the test gives them; null answers every one at once. */
   hold?: RegExp | null;
@@ -52,23 +56,24 @@ function heldFetch() {
 }
 
 /**
- * A composer over the session `patch` gives, its page draws calling its update as main.ts does. Each route it calls is recorded by name; the
- * routes `hold` names wait until the test answers them (sends by default).
+ * A composer over the session `patch` gives, its page draws calling its update and drawing the note above it as main.ts does, when dictation
+ * starts or stops and when New session in this work item…'s draft changes. Each route it calls is recorded by name; the routes `hold` names
+ * wait until the test answers them (sends by default). The page's toast shows what the composer says.
  */
-function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, ...overrides }: Options = {}) {
+function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, page: reads = {} }: Options = {}) {
   const host = document.createElement('div');
   const note = document.createElement('div');
+  const toastHost = document.createElement('div');
   const closing = new AbortController();
   const calls: Called[] = [];
   const pending: Called[] = [];
   const page = { state: { ...EMPTY, key: 'pk', connected: true, scope, session: session(), ...patch } as PageState };
-  const view = newView();
-  const showError = vi.fn();
+  const toastBox = toast(toastHost, { open: () => {} });
   let ops = 0;
   let taken = 0;
   // The page's choices of a work item or session, which only New session in this work item… and the `@` list consult.
   let chosen = 0;
-  const selection = { choice: () => chosen, latest: (one: number) => one === chosen, followCurrent: () => {} } as unknown as SelectionSlice;
+  const selection = { choice: () => chosen, latest: (one: number) => one === chosen, followCurrent: () => {}, wanted: () => 1 };
   const route = (declared: { path: string }, body: Record<string, unknown>) =>
     new Promise((resolve) => {
       const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
@@ -94,36 +99,36 @@ function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$
 
   document.body.append(note, host);
 
-  const composer = composerFeature({
+  const composer = composerFeature(
+    new Store(),
     host,
-    note,
-    view,
-    page: () => page.state,
+    {
+      requests: { ...timers, fetch },
+      callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
+      callRetrying: ((declared: { path: string }, build: () => Record<string, unknown>) => route(declared, build())) as never,
+      newOp: () => `op-${++ops}`,
+      expired: () => {},
+    },
+    {
+      state: () => page.state,
+      connection: () => 'live',
+      chip: () => ({ count: 0, hidden: true, go: () => {} }),
+      offConversation: () => false,
+      homeShown: () => true,
+      showHome: () => {},
+      ...reads,
+    },
     selection,
-    wanted: () => 1,
-    connection: () => 'live',
-    requests: { ...timers, fetch },
-    callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
-    callRetrying: ((declared: { path: string }, build: () => Record<string, unknown>) => route(declared, build())) as never,
-    newOp: () => `op-${++ops}`,
-    chip: () => ({ count: 0, hidden: true, go: () => {} }),
-    resuming: () => false,
-    ended: { resume: vi.fn(), showCurrent: vi.fn() },
-    showError,
-    say: vi.fn(),
-    offConversation: () => false,
-    homeShown: () => true,
-    showHome: () => {},
-    chooseHome: () => {},
-    expired: () => {},
-    followEnd: () => {},
-    toEnd: () => {},
-    draw: () => composer.update(),
-    signal: closing.signal,
-    ...overrides,
-  });
+    closing.signal,
+  );
+  const drawPage = (): void => {
+    composer.update();
+    mount(note, composer.draftNote());
+  };
 
-  composer.update();
+  composer.subscribe((next, before) => next.dictation !== before.dictation && drawPage());
+  composer.newDraft.subscribe(drawPage);
+  drawPage();
 
   const box = host.querySelector('textarea')!;
   const type = (text: string): void => {
@@ -134,14 +139,14 @@ function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$
   return {
     host,
     note,
-    view,
     composer,
     page,
     calls,
     pending,
-    showError,
-    /** The last refusal the composer showed, or null. */
-    error: (): string | null => (showError.mock.lastCall?.[0] as string | null | undefined) ?? null,
+    /** The refusal the toast shows, or null. */
+    error: (): string | null => (toastBox.current()?.tone === 'warning' ? toastBox.current()!.text : null),
+    /** What the toast says that is no refusal, or null. */
+    said: (): string | null => (toastBox.current()?.tone === 'info' ? toastBox.current()!.text : null),
     box,
     type,
     /** Types `text` into the box as the operator does, the caret at its end. */
@@ -165,6 +170,7 @@ function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$
     close: () => {
       composer.close();
       closing.abort();
+      toastBox.close();
       host.remove();
       note.remove();
     },
@@ -482,10 +488,9 @@ describe("the composer's sends", () => {
   });
 
   it('says Sent in the toast after a send that ends off the Chat tab, and shows the Chat tab for files dropped there', async () => {
-    const say = vi.fn();
     const showHome = vi.fn();
     const { fetch, waiting } = heldFetch();
-    const { host, type, key, sends, close } = start({}, { fetch, hold: null, offConversation: () => true, say, showHome });
+    const { host, type, key, sends, said, close } = start({}, { fetch, hold: null, page: { offConversation: () => true, showHome } });
 
     type('From the status');
     key('Enter');
@@ -493,7 +498,7 @@ describe("the composer's sends", () => {
     expect(sends().map((one) => one['text'])).toEqual(['From the status']);
     // The folded tabs hide the composer off the Chat tab, so the toast says it went, not the composer's own line.
     expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
-    expect(say).toHaveBeenCalledWith('Sent. Its reply shows on the Chat tab.');
+    expect(said()).toBe('Sent. Its reply shows on the Chat tab.');
     expect(SENT_NOTE_MS).toBe(4_000);
 
     // Files dropped on another tab show the Chat tab, where the composer shows their chips.
@@ -745,7 +750,7 @@ describe('New session in this work item…', () => {
   const providers = (defaultProvider: string) => ({ value: { defaultProvider, providers: PROVIDERS, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } });
 
   it('opens New session in this work item… as an empty draft in the shown work item, starting nothing until its first message is sent', async () => {
-    const { box: input, type: typed, note, view, composer, calls, pending, error, send, close } = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: providers('codex') } });
+    const { box: input, type: typed, note, composer, calls, pending, error, send, close } = start({ session: session({ provider: 'claude' }) }, { hold: /page-session/, answers: { providers: providers('codex') } });
     const draftPosts = () => calls.filter((one) => one.route === 'page-session');
     const click = (selector: string) => note.querySelector<HTMLElement>(selector)!.click();
 
@@ -798,7 +803,7 @@ describe('New session in this work item…', () => {
     expect(draftPosts()).toHaveLength(2);
     expect(draftPosts().at(-1)!.body['opId']).toBe(refused);
     expect(note.querySelector('.draft-note')).toBeNull();
-    expect(view.newDraft).toBeNull();
+    expect(composer.newDraft.drafting(scope.workItemId)).toBe(false);
     expect(input.value).toBe('The work item draft');
     close();
   });
@@ -809,6 +814,24 @@ describe('New session in this work item…', () => {
     composer.newSession();
     await flush();
     expect(note.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
+    close();
+  });
+
+  it("keeps another work item's draft shown when a draft's first message is taken after the page moved to that work item", async () => {
+    keepNewDraft(2, { provider: 'codex', text: 'The other first message', opId: 'kept' });
+
+    const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { providers: providers('codex') } });
+
+    composer.newSession();
+    await flush();
+    type('First message');
+    key('Enter');
+    // The page took work item 2's scope and has not drawn it yet when the answer comes.
+    page.state = { ...page.state, scope: { ...scope, workItemId: 2, scopeGen: 4 } };
+    pending.shift()!.answer({ workItemId: 1, sessionId: 's2' });
+    await flush();
+    expect(composer.newDraft.drafting(2)).toBe(true);
+    expect(box.value).toBe('The other first message');
     close();
   });
 
@@ -825,7 +848,7 @@ describe('New session in this work item…', () => {
     const second = start({}, { answers });
 
     await flush();
-    expect(second.view.newDraft).not.toBeNull();
+    expect(second.composer.newDraft.drafting(scope.workItemId)).toBe(true);
     expect(second.box.value).toBe('Start over');
     expect(second.note.querySelector('.draft-note [aria-pressed="true"]')!.textContent).toBe('Codex');
     second.note.querySelector<HTMLElement>('.draft-note .session-resume')!.click();

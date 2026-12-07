@@ -1,74 +1,62 @@
 // The context meter's menu (architecture.md § Context meter): closed, open, or asking to confirm Compact, which sends /compact as a chosen slash
 // command to the session the page shows, leaving the box's draft alone; and the details, read once on Show details for the page's scope and
-// session they were asked for, dropped when the menu closes or the page shows another scope.
-import type { ComponentProps } from 'preact';
-import type { Route as Declared } from '@switchboard/core/route';
+// session they were asked for, dropped when the menu closes or the page shows another scope. The `contextMenu` slice holds both; only this
+// module writes it.
+import type { ComponentProps, RefObject } from 'preact';
 import { CONTEXT_DETAILS, SEND } from '@switchboard/protocol/sessionRoutes';
-import type { Called } from '../connection/call.js';
-import type { Answer } from '../connection/request.js';
 import type { PageState } from '../shell/pageState.js';
+import type { Store } from '../shell/store.js';
+import type { ComposerServer } from './composerServer.js';
 import type { ContextDetailsState, ContextMenuState, ContextMeter, ContextMeterActions } from './contextMeter.js';
 
-export interface ContextMenuInputs {
-  page(): Pick<PageState, 'connected' | 'key' | 'scope' | 'session'>;
-  /** Whether the session shown takes /compact: one the composer can talk to. */
-  compactable(): boolean;
-  /** Calls a declared route (call.ts) with the page key. */
-  callRoute<I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>>;
-  newOp(): string;
-  /** The work item the composer shows, or null. */
-  shown(): number | null;
-  /** Says why a work item's /compact was refused, above its box now or when it shows again. */
-  refused(workItemId: number | null, error: string): void;
-  /** The meter's host, which holds its controls. */
-  host(): HTMLElement | null;
-  /** Draws the composer, which holds the meter. */
-  draw(): void;
-  signal: AbortSignal;
+/** What details were asked for: the page key, scope generation and session then. */
+interface Asked {
+  readonly key: string | null;
+  readonly scopeGen: number | null;
+  readonly sessionId: string;
 }
 
-type Asked = { key: string | null; scopeGen: number | null; sessionId: string };
+export interface ContextMenu {
+  readonly menu: ContextMenuState;
+  readonly details: (Asked & { readonly state: ContextDetailsState }) | null;
+}
 
-export function contextMenu(inputs: ContextMenuInputs) {
-  const { page } = inputs;
-  let menu: ContextMenuState = 'closed';
-  let details: (Asked & { state: ContextDetailsState }) | null = null;
+const CLOSED: ContextMenu = { menu: 'closed', details: null };
 
+/**
+ * Adds the `contextMenu` slice to the store. `page` reads the page key, the scope and session shown and whether the page is connected; `host` is
+ * the meter's element, which holds its controls; `signal` ends its listener with the page.
+ */
+export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRoute' | 'newOp'>, page: () => Pick<PageState, 'connected' | 'key' | 'scope' | 'session'>, host: RefObject<HTMLElement | null>, signal: AbortSignal) {
+  const slice = store.own<'contextMenu', ContextMenu>('contextMenu', CLOSED);
+  /** Whether the page shows what the details were asked for. */
   const shownFor = (asked: Asked): boolean => {
     const state = page();
 
     return asked.key === state.key && asked.scopeGen === (state.scope?.scopeGen ?? null) && asked.sessionId === state.session?.id;
   };
-  /** Sets the menu and draws it, giving the focus to the control `focus` names (`data-context`). */
-  const set = (next: ContextMenuState, focus: string | null = null): void => {
-    menu = next;
-
-    if (next === 'closed') {
-      details = null;
-    }
-
-    inputs.draw();
+  /** Sets the menu, giving the focus to the control `focus` names (`data-context`); closed, it drops the details. */
+  const set = (menu: ContextMenuState, focus: string | null = null): void => {
+    slice.set(menu === 'closed' ? CLOSED : { ...slice.get(), menu });
 
     if (focus !== null) {
-      inputs.host()?.querySelector<HTMLElement>(`[data-context="${focus}"]`)?.focus();
+      host.current?.querySelector<HTMLElement>(`[data-context="${focus}"]`)?.focus();
     }
   };
-  const compact = async (): Promise<void> => {
+  /** Sends /compact to the session shown; answers why it was refused, or null. */
+  const compact = async (): Promise<string | null> => {
     const state = page();
     const session = state.session;
 
     set('closed', 'toggle');
 
     if (session === null || session.conversation !== 'full' || !state.connected) {
-      return;
+      return null;
     }
 
-    const from = inputs.shown();
-    const answer = await inputs.callRoute(SEND, { scopeGen: state.scope?.scopeGen ?? -1, opId: inputs.newOp(), sessionId: session.id, launch: session.launch, text: '/compact', command: true });
+    const answer = await server.callRoute(SEND, { scopeGen: state.scope?.scopeGen ?? -1, opId: server.newOp(), sessionId: session.id, launch: session.launch, text: '/compact', command: true });
 
-    if ('failed' in answer) {
-      inputs.refused(from, String(answer.failed.body['error'] ?? 'The session did not run /compact.'));
-    }
+    return 'failed' in answer ? String(answer.failed.body['error'] ?? 'The session did not run /compact.') : null;
   };
   const showDetails = async (): Promise<void> => {
     const state = page();
@@ -78,72 +66,81 @@ export function contextMenu(inputs: ContextMenuInputs) {
       return;
     }
 
-    const asked = { key: state.key, scopeGen: state.scope?.scopeGen ?? null, sessionId: session.id, state: { state: 'loading' } as ContextDetailsState };
+    const asked = { key: state.key, scopeGen: state.scope?.scopeGen ?? null, sessionId: session.id, state: { state: 'loading' } as const };
 
-    details = asked;
-    inputs.draw();
+    slice.set({ ...slice.get(), details: asked });
 
-    const answer = await inputs.callRoute(CONTEXT_DETAILS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: session.id });
+    const answer = await server.callRoute(CONTEXT_DETAILS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: session.id });
 
-    // The menu closed, was asked again, or the page moved to another scope meanwhile.
-    if (details !== asked || !shownFor(asked)) {
+    // The menu closed or was asked again meanwhile.
+    if (slice.get().details !== asked) {
       return;
     }
 
-    details = {
-      ...asked,
-      state: 'value' in answer ? { state: 'shown', details: answer.value.details } : { state: 'failed', error: String(answer.failed.body['error'] ?? 'Switchboard could not read the details.') },
-    };
-    inputs.draw();
-  };
-  const actions: ContextMeterActions = {
-    toggle: () => set(menu === 'closed' ? 'open' : 'closed'),
-    compact: () => set('confirm', 'compact-confirm'),
-    cancel: () => set('open', 'compact'),
-    confirm: () => void compact(),
-    details: () => void showDetails(),
-    escape: () => set('closed', 'toggle'),
+    slice.set({
+      ...slice.get(),
+      details: { ...asked, state: 'value' in answer ? { state: 'shown', details: answer.value.details } : { state: 'failed', error: String(answer.failed.body['error'] ?? 'Switchboard could not read the details.') } },
+    });
   };
 
   // A click in the meter can redraw the element it hit, which is still on the click's path.
   document.addEventListener(
     'click',
     (event) => {
-      const host = inputs.host();
-
-      if (menu !== 'closed' && (host === null || !event.composedPath().includes(host))) {
+      if (slice.get().menu !== 'closed' && (host.current === null || !event.composedPath().includes(host.current))) {
         set('closed');
       }
     },
-    { signal: inputs.signal },
+    { signal },
   );
 
   return {
-    /** The meter as the composer draws it, for the session shown; null with none. */
-    meter(): ComponentProps<typeof ContextMeter> | null {
+    subscribe: slice.subscribe,
+    /**
+     * The meter as the composer draws it, for the session shown, null with none; `compactable` is whether that session takes /compact, one the
+     * composer can talk to, and `refused` says why its /compact was refused.
+     */
+    meter(compactable: boolean, refused: (error: string) => void): ComponentProps<typeof ContextMeter> | null {
       const session = page().session;
-      const compact = inputs.compactable();
+      const { menu, details } = slice.get();
+      const actions: ContextMeterActions = {
+        toggle: () => set(slice.get().menu === 'closed' ? 'open' : 'closed'),
+        compact: () => set('confirm', 'compact-confirm'),
+        cancel: () => set('open', 'compact'),
+        confirm: () => void compact().then((error) => error !== null && refused(error)),
+        details: () => void showDetails(),
+        escape: () => set('closed', 'toggle'),
+      };
 
-      if (!compact && menu === 'confirm') {
-        menu = 'open';
+      return session === null
+        ? null
+        : {
+            view: session.context,
+            // Confirm asks only while the session still takes /compact.
+            menu: !compactable && menu === 'confirm' ? 'open' : menu,
+            compact: compactable,
+            // Details asked for another scope or session, as before a reconnect or with another session shown, are not shown.
+            details: details !== null && shownFor(details) ? details.state : { state: 'none' },
+            actions,
+          };
+    },
+    /** The page drew another state of the work item shown: a Confirm the session no longer takes /compact for (`compactable`) is the open menu again. */
+    follow(compactable: boolean): void {
+      if (!compactable && slice.get().menu === 'confirm') {
+        slice.set({ ...slice.get(), menu: 'open' });
       }
-
-      if (details !== null && !shownFor(details)) {
-        details = null;
-      }
-
-      return session === null ? null : { view: session.context, menu, compact, details: details?.state ?? { state: 'none' }, actions };
     },
     /** Closes the menu, as when the page's window loses the focus. */
     close(): void {
-      if (menu !== 'closed') {
+      if (slice.get().menu !== 'closed') {
         set('closed');
       }
     },
-    /** Another work item shows: the menu starts closed, without drawing. */
+    /** Another work item shows: the menu starts closed. */
     reset(): void {
-      menu = 'closed';
-      details = null;
+      slice.set(CLOSED);
     },
   };
 }
+
+export type ContextMenuSlice = ReturnType<typeof contextMenu>;

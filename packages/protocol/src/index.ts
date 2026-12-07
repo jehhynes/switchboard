@@ -21,12 +21,12 @@ export interface ContextView {
 
 /** The latest request's tokens by kind (architecture.md § Context meter); together they make its size. Codex reports no cache write. */
 export interface ContextParts {
-  cacheRead: number;
-  cacheWrite: number | null;
-  input: number;
-  output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number | null;
+  readonly input: number;
+  readonly output: number;
   /** Codex's reasoning tokens, part of `output`; null for Claude. */
-  reasoning: number | null;
+  readonly reasoning: number | null;
 }
 
 /** A plan usage window: its length in minutes, null when not reported, the limit it belongs to when not the default, the share used and its reset. */
@@ -44,14 +44,14 @@ export interface UsageWindow {
  * details say under Usage limit while neither a window nor the limit shows, in the provider's terms.
  */
 export interface ContextDetails {
-  provider: string;
-  model: string | null;
-  effort: string | null;
-  parts: ContextParts | null;
-  compacted: { at: number; trigger: 'auto' | 'manual' | null } | null;
-  windows: UsageWindow[] | null;
-  usageNote: string;
-  limit: { kind: 'usage' | 'throttle'; resetsAt: number | null } | null;
+  readonly provider: string;
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly parts: ContextParts | null;
+  readonly compacted: { readonly at: number; readonly trigger: 'auto' | 'manual' | null } | null;
+  readonly windows: readonly Readonly<UsageWindow>[] | null;
+  readonly usageNote: string;
+  readonly limit: { readonly kind: 'usage' | 'throttle'; readonly resetsAt: number | null } | null;
 }
 
 /** One lettered option, its letter in capitals: its label, what choosing it changes, and whether the session recommends it. */

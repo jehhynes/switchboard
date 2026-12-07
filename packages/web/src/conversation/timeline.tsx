@@ -322,9 +322,10 @@ export function cardOf(key: string, questions: PageQuestions, view: PageUiState,
 
 /**
  * What `renderTimeline` draws from: a draw whose inputs are all `===` to the last one's draws the same timeline, so the page leaves it as it is.
- * The view's sets, maps and drafts change in place, so they are read as text; the day of `now`, for the day dividers' Today and Yesterday.
+ * The view's sets, maps and drafts change in place, so they are read as text; the day of `now`, for the day dividers' Today and Yesterday;
+ * `drafting`, whether New session in this work item…'s draft shows.
  */
-export function timelineInputs(state: PageState, view: PageUiState, now: number): unknown[] {
+export function timelineInputs(state: PageState, view: PageUiState, now: number, drafting = false): unknown[] {
   return [
     state.items,
     state.artifacts,
@@ -336,7 +337,7 @@ export function timelineInputs(state: PageState, view: PageUiState, now: number)
     state.more,
     state.foldReplyDetails,
     state.messageTimes,
-    JSON.stringify(view.newDraft),
+    drafting,
     JSON.stringify(view.prompt),
     [...view.open].join('\n'),
     JSON.stringify([...view.cards]),
@@ -352,22 +353,25 @@ function startOfDay(at: number): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
-/** The Chat tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner. */
-export function renderTimeline(state: PageState, view: PageUiState, now: number, actions: TimelineActions, cards: CardActions): VNode {
+/**
+ * The Chat tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner; with `drafting`, New session in
+ * this work item…'s draft shows in the shown work item instead.
+ */
+export function renderTimeline(state: PageState, view: PageUiState, now: number, actions: TimelineActions, cards: CardActions, drafting = false): VNode {
   return (
     <TimelineActionsContext.Provider value={actions}>
       <CardActionsContext.Provider value={cards}>
-        <Timeline state={state} view={view} now={now} />
+        <Timeline state={state} view={view} now={now} drafting={drafting} />
       </CardActionsContext.Provider>
     </TimelineActionsContext.Provider>
   );
 }
 
-function Timeline({ state, view, now }: { state: PageState; view: PageUiState; now: number }): VNode {
+function Timeline({ state, view, now, drafting }: { state: PageState; view: PageUiState; now: number; drafting: boolean }): VNode {
   const actions = TimelineActionsContext.use();
 
   // New session in this work item…'s draft is empty until its first message starts its session (architecture.md § Web page).
-  if (view.newDraft !== null && view.newDraft.workItemId === state.scope?.workItemId) {
+  if (drafting) {
     return <p class="empty new-draft">A new session in this work item. It starts when you send its first message; earlier sessions stay in the menu above.</p>;
   }
 

@@ -3,31 +3,24 @@
 import type { MessageView } from '@switchboard/protocol';
 import { SEND } from '@switchboard/protocol/sessionRoutes';
 import type { Send } from '@switchboard/protocol/sessionRoutes';
-import type { Route as Declared } from '@switchboard/core/route';
 import { REFUSAL } from '@switchboard/core/route';
-import type { Called } from '../connection/call.js';
 import { transient } from '../connection/request.js';
 import type { Answer } from '../connection/request.js';
 import { device } from '../shell/deviceStorage.js';
 import { isAnswerMessage } from './answersBubble.js';
+import type { ComposerServer } from './composerServer.js';
 
 /** How long a message's send is tried again on a transient failure, with the same `opId`; one try's deadline is core's `SEND_TRY_MS`. */
 export const SEND_RETRY_MS = 30_000;
 /** Where the page keeps the `opId` of each message sent without a settled answer. */
 const SEND_OPS = 'switchboard.sendOps';
 
-export interface MessageSendInputs {
-  /** Calls a declared route whose `opId` makes a repeat harmless, trying a transient failure again for `retryFor` with the input `build` gives then. */
-  callRetrying<I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>>;
-  newOp(): string;
-}
-
 /** A send's outcome: the server took it, a not-sent event refused it before its answer came, or it failed with why. */
 export type SendOutcome = { taken: true } | { refused: string } | { failed: string };
 
 type Kept = Record<string, { key: string; opId: string }>;
 
-export function messageSends({ callRetrying, newOp }: MessageSendInputs) {
+export function messageSends({ callRetrying, newOp }: Pick<ComposerServer, 'callRetrying' | 'newOp'>) {
   // The messages this page sent, by ID, and why each not-sent event whose send had not answered refused it, so a late refusal finds its send.
   const mine = new Set<string>();
   const unsent = new Map<string, string>();

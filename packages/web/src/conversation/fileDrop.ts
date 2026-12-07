@@ -1,15 +1,10 @@
 // Files dragged onto the page from the computer go to the composer; a drop it cannot take is still kept from opening the file in the tab.
 
-export interface FileDropInputs {
-  /** The composer's host, marked as the drop target while files that it takes are dragged over the page. */
-  host: HTMLElement;
-  /** Whether the composer takes files now. */
-  canAttach(): boolean;
-  dropped(files: File[]): void;
-  signal: AbortSignal;
-}
-
-export function fileDrop({ host, canAttach, dropped, signal }: FileDropInputs): void {
+/**
+ * Takes files dropped on the page for the composer: `host`, the composer's, is marked as the drop target while files it takes (`canAttach`) are
+ * dragged over the page, and `dropped` gets them; `signal` ends the listeners with the page.
+ */
+export function fileDrop(host: HTMLElement, canAttach: () => boolean, dropped: (files: File[]) => void, signal: AbortSignal): void {
   const carriesFiles = (event: DragEvent): boolean => [...(event.dataTransfer?.types ?? [])].includes('Files');
 
   document.addEventListener(

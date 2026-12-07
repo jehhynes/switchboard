@@ -326,11 +326,12 @@ function ConversationLabel({ entry, state }: { entry: Entry; state: PageState })
 
 
 /** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
-export function renderHeader(state: PageState, view: PageUiState, now = Date.now()): VNode {
-  return <Header state={state} view={view} now={now} />;
+export function renderHeader(state: PageState, view: PageUiState, now = Date.now(), drafting = false): VNode {
+  return <Header state={state} view={view} now={now} drafting={drafting} />;
 }
 
-function Header({ state, view, now }: { state: PageState; view: PageUiState; now: number }) {
+/** `drafting`: whether New session in this work item…'s draft shows in the shown work item, in place of its current session until its first message starts one. */
+function Header({ state, view, now, drafting }: { state: PageState; view: PageUiState; now: number; drafting: boolean }) {
   const actions = HeaderActionsContext.use();
   const scope = state.scope!;
   const selected = scope.workItem;
@@ -339,8 +340,6 @@ function Header({ state, view, now }: { state: PageState; view: PageUiState; now
   const shownName = earlier?.title ?? selected?.sessionTitle;
   const title = selected?.title ?? scope.title;
   const tooltip = shownName === undefined || shownName === title ? title : `${shownName} · ${title}`;
-  // New session in this work item…'s draft shows in the shown work item in place of its current session until its first message starts one.
-  const drafting = view.newDraft !== null && view.newDraft.workItemId === scope.workItemId;
   // The dropdown and the actions menu close when another work item shows.
   const shown = String(scope.workItemId ?? '');
   const pickerMenu = (close: () => void) => (

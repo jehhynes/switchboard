@@ -22,7 +22,7 @@ export function composerMax(view: { innerHeight: number; visualViewport?: { heig
 }
 
 /** What the composer's list shows: files and folders after `@`, or the session's slash commands after `/`. */
-export type ComposerMenu = { kind: 'files'; items: Array<{ path: string; dir: boolean }> } | { kind: 'commands'; items: Array<{ name: string; description: string }> };
+export type ComposerMenu = { readonly kind: 'files'; readonly items: ReadonlyArray<{ readonly path: string; readonly dir: boolean }> } | { readonly kind: 'commands'; readonly items: ReadonlyArray<{ readonly name: string; readonly description: string }> };
 
 /** What the composer shows. */
 export interface ComposerView {
@@ -31,7 +31,7 @@ export interface ComposerView {
   /** Whether the Sent line shows, for a message sent from another tab. */
   sent: boolean;
   /** The `@` or `/` list open, with its active option. */
-  menu: { list: ComposerMenu; active: number } | null;
+  menu: { readonly list: ComposerMenu; readonly active: number } | null;
   files: readonly Attached[];
   text: string;
   /** Dictated words that may still change; '' for none. */
