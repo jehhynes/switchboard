@@ -66,6 +66,14 @@ export function localFileUrl(key: string, path: string, raw = false): string {
   return routeUrl(raw ? LOCAL_FILE_RAW : LOCAL_FILE, key, { path });
 }
 
+/** A path as a file's head shows it: relative to the session's working folder `cwd` inside it, else as it is. */
+export function shownPath(path: string, cwd: string | null | undefined): string {
+  const folder = (cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
+  const inside = folder !== '' && path.length > folder.length + 1 && path[folder.length] === '/' && path.slice(0, folder.length).toLowerCase() === folder.toLowerCase();
+
+  return inside ? path.slice(folder.length + 1) : path;
+}
+
 /** Joins a relative link to the folder of the file it is in, with forward slashes; `..` steps out of it as a path does. */
 export function joinPath(dir: string, href: string): string {
   const parts = dir.split('/');

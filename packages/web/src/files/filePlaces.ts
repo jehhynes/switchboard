@@ -1,19 +1,8 @@
 // Where the file tabs were left (architecture.md § Web page, Tabs): each file tab's scroll top as the operator left it, by
 // `<work item> file:<target>`, kept with the page's scroll places when another file or kind takes its pane and when the page hides or goes,
 // whatever it shows then; a file in the code view keeps its line instead.
-import { withScroll } from '../shell/route.js';
-import type { ScrollPlace } from '../shell/route.js';
-
-/** What the file tabs' places read. */
-export interface FilePlacesInputs {
-  /** The work item shown, and the target of the file tab shown, once read and not drawn as code; null for none. */
-  shown(): { workItemId: number; target: string } | null;
-  /** The scroll places this tab kept (route.ts), and keeps them again; false when the tab's storage refused them. */
-  scrollPlaces(): Record<string, ScrollPlace>;
-  keepPlaces(places: Record<string, ScrollPlace>): boolean;
-  /** Ends the places' listeners with the page. */
-  signal: AbortSignal;
-}
+import type { DeviceStorage } from '../shell/deviceStorage.js';
+import { parseScrolls, SCROLL_KEY, withScroll } from '../shell/route.js';
 
 export interface FilePlaces {
   /** Brings a file tab drawn anew in a pane, once read, back to where it was left. */
@@ -22,7 +11,11 @@ export interface FilePlaces {
   leave(pane: HTMLElement): void;
 }
 
-export function filePlaces(inputs: FilePlacesInputs): FilePlaces {
+/**
+ * The file tabs' places, kept with the scroll places in this tab's `storage` (route.ts), for the file tab `shown` gives: the work item shown and
+ * the target of the file tab shown, once read and not drawn as code; null for none. Its listeners end with `signal`.
+ */
+export function filePlaces(signal: AbortSignal, storage: DeviceStorage, shown: () => { workItemId: number; target: string } | null): FilePlaces {
   /** Each file tab's scroll top as left, by its key, until the tab's storage holds it; read before the places kept. */
   const tops = new Map<string, number>();
   /** The file each pane last brought back to its place, the file viewer it showed in and the node that scrolls it, so a scroll there is that file's. */
@@ -30,9 +23,9 @@ export function filePlaces(inputs: FilePlacesInputs): FilePlaces {
   /** The panes whose scrolls are followed. */
   const followed = new WeakSet<HTMLElement>();
   const keyOf = (): string | null => {
-    const shown = inputs.shown();
+    const file = shown();
 
-    return shown === null ? null : `${shown.workItemId} file:${shown.target}`;
+    return file === null ? null : `${file.workItemId} file:${file.target}`;
   };
   /** Keeps the places left in the tab's storage; those it refuses are kept again next time. */
   const keep = (): void => {
@@ -40,19 +33,19 @@ export function filePlaces(inputs: FilePlacesInputs): FilePlaces {
       return;
     }
 
-    let places = inputs.scrollPlaces();
+    let places = parseScrolls(storage.read(SCROLL_KEY));
 
     for (const [key, top] of tops) {
       places = withScroll(places, key, { id: null, offset: 0, pinned: false, top });
     }
 
-    if (inputs.keepPlaces(places)) {
+    if (storage.writeJson(SCROLL_KEY, places)) {
       tops.clear();
     }
   };
 
-  window.addEventListener('pagehide', keep, { signal: inputs.signal });
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && keep(), { signal: inputs.signal });
+  window.addEventListener('pagehide', keep, { signal: signal });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && keep(), { signal: signal });
 
   const scroller = (pane: HTMLElement): HTMLElement => pane.querySelector<HTMLElement>(':scope > .file-viewer > .file-body > .artifact-doc') ?? pane;
   const follow = (pane: HTMLElement): void => {
@@ -67,7 +60,7 @@ export function filePlaces(inputs: FilePlacesInputs): FilePlaces {
           tops.set(at.key, at.node.scrollTop);
         }
       },
-      { capture: true, passive: true, signal: inputs.signal },
+      { capture: true, passive: true, signal: signal },
     );
   };
 
@@ -99,7 +92,7 @@ export function filePlaces(inputs: FilePlacesInputs): FilePlaces {
       keep();
       placed.set(pane, { key, view, node });
 
-      const top = tops.get(key) ?? inputs.scrollPlaces()[key]?.top;
+      const top = tops.get(key) ?? parseScrolls(storage.read(SCROLL_KEY))[key]?.top;
 
       if (top !== undefined) {
         node.scrollTop = top;

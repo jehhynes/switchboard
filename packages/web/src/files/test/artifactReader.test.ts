@@ -4,47 +4,56 @@ import { artifactReader } from '../artifactReader.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { FileViews } from '../fileView.js';
 import { markdownHandlers } from '../../test/pageFixtures.js';
+import { deviceStorage } from '../../shell/deviceStorage.js';
+import { mount } from '../../shell/island.js';
+import { SCROLL_KEY } from '../../shell/route.js';
+import { Store } from '../../shell/store.js';
 
 const artifact = (path: string, updatedAt = 1_000, type: ArtifactView['type'] = 'markdown'): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: path, ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt });
 const scope = (scopeGen: number): ScopeView => ({ kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen, workItem: null, workItemId: 1, cwd: null, sessionId: null });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-// The artifacts' reader built from its declared inputs alone: the page's key, scope and artifacts, a fetch, the file viewer and the tab's
-// scroll places, no page around it.
+// The artifacts' reader built from its arguments alone: a store, the page's key, scope and artifacts, a fetch, the file viewer and the tab's
+// storage, no page around it.
 describe("the artifacts' reader (artifactReader.ts)", () => {
   const build = (texts: Record<string, string>) => {
-    const now = { scope: scope(3), artifacts: [artifact('chat/plan.md'), artifact('chat/other.md')], chosen: 'chat/plan.md' as string | null, key: 'pk' as string | null };
+    const now = { scope: scope(3), artifacts: [artifact('chat/plan.md'), artifact('chat/other.md')], key: 'pk' as string | null };
     const fetches: string[] = [];
-    const draw = vi.fn();
     const drawDiagrams = vi.fn();
-    const drawPane = vi.fn((pane: HTMLElement) => void pane.replaceChildren(Object.assign(document.createElement('ul'), { className: 'artifact-list' })));
-    const reader = artifactReader({
-      page: () => ({ key: now.key, scope: now.scope, artifacts: now.artifacts, artifactsDir: 'D:/w/.wip' }),
-      fetch: (async (url: string) => {
+    const store = new Store();
+    // This tab's storage, with the place it kept for the plan.
+    const tab = new Map([[SCROLL_KEY, JSON.stringify({ '1 artifact:chat/plan.md': { id: null, offset: 0, pinned: false, top: 120 } })]]);
+    const storage = deviceStorage(() => ({ getItem: (key: string) => tab.get(key) ?? null, setItem: (key: string, value: string) => void tab.set(key, value) }) as unknown as Storage);
+    const reader = artifactReader(
+      store,
+      (async (url: string) => {
         fetches.push(url);
         const text = texts[url];
 
         return text === undefined ? new Response('', { status: 404 }) : new Response(text, { status: 200 });
       }) as typeof fetch,
-      views: new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => 2_000, links: markdownHandlers() }),
-      shownPath: (path) => path,
-      drawPane,
-      scrollPlaces: () => ({ '1 artifact:chat/plan.md': { id: null, offset: 0, pinned: false, top: 120 } }),
-      now: () => 2_000,
-      open: () => {},
-      chosen: () => now.chosen,
-      draw,
-    });
+      storage,
+      () => 2_000,
+      new FileViews(store, { loadDiff: async () => null, takePane: () => {}, drawDiagrams, now: () => 2_000, links: markdownHandlers() }, { quote: () => {} }, { scope: () => now.scope }),
+      { list: () => now.artifacts, dir: () => 'D:/w/.wip' },
+      { key: () => now.key },
+      { scope: () => now.scope },
+      () => {},
+    );
+    // The documents' changes, after each of which the page draws.
+    const draw = vi.fn();
 
-    return { reader, now, fetches, draw, drawDiagrams, drawPane };
+    reader.subscribe(draw);
+    return { reader, now, fetches, draw, drawDiagrams };
   };
 
-  it('reads a Markdown artifact, draws it once read with its links to other artifacts opening in place, and draws the page again only for the artifact chosen', async () => {
+  it('reads a Markdown artifact, and once read has the page draw it with its links to other artifacts opening in place', async () => {
     const { reader, fetches, draw, drawDiagrams } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan\n\n[other](other.md) [gone](gone.md)\n\n```mermaid\ngraph TD\n```' });
     const pane = document.body.appendChild(document.createElement('div'));
 
     reader.draw(pane, artifact('chat/plan.md'));
     expect(pane.querySelector('.artifact-doc')!.textContent).toBe('Loading…');
+    draw.mockClear();
     await flush();
     expect(fetches).toEqual([artifactUrl('pk', 'chat/plan.md')]);
     expect(draw).toHaveBeenCalledTimes(1);
@@ -61,14 +70,12 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     pane.remove();
   });
 
-  it('reads a new version again, drops an answer for an artifact no longer chosen, and comes back to the kept place of a document shown anew', async () => {
-    const { reader, now, fetches, draw } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan', [artifactUrl('pk', 'chat/other.md')]: '# Other' });
+  it('reads a new version again, and comes back to the kept place of a document shown anew', async () => {
+    const { reader, fetches } = build({ [artifactUrl('pk', 'chat/plan.md')]: '# Plan', [artifactUrl('pk', 'chat/other.md')]: '# Other' });
     const pane = document.body.appendChild(document.createElement('div'));
 
-    now.chosen = 'chat/plan.md';
     reader.draw(pane, artifact('chat/other.md'));
     await flush();
-    expect(draw).not.toHaveBeenCalled();
 
     reader.draw(pane, artifact('chat/plan.md'));
     await flush();
@@ -83,7 +90,7 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
   });
 
   it('says a document could not be read, shows text artifacts as code, and lists the artifacts before the page has a key', async () => {
-    const { reader, now, drawPane } = build({});
+    const { reader, now } = build({});
     const pane = document.body.appendChild(document.createElement('div'));
 
     reader.draw(pane, artifact('chat/plan.md'));
@@ -94,9 +101,8 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     expect(reader.code(artifact('chat/plan.md'))).toBe(false);
 
     now.key = null;
-    reader.draw(pane, artifact('chat/plan.md'));
-    expect(drawPane).toHaveBeenCalledTimes(1);
-    expect(pane.querySelector('.artifact-list')).not.toBeNull();
+    mount(pane, reader.draw(pane, artifact('chat/plan.md')) ?? null);
+    expect([...pane.querySelectorAll('.artifact-list .artifact-title')].map((one) => one.textContent)).toEqual(['chat/plan.md', 'chat/other.md']);
     pane.remove();
   });
 });

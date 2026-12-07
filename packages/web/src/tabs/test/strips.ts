@@ -37,7 +37,7 @@ export interface StripInputs {
   /** The artifact the Artifacts pane shows. */
   open: string | null;
   closed: ReadonlySet<string>;
-  files: LocalFilesView;
+  files: Pick<LocalFilesView, 'tabs' | 'open'>;
   /** Whether the strip has Changes and Files. */
   changes: boolean;
   console: boolean;
@@ -80,7 +80,7 @@ export interface DrawnStrip {
   now: number;
   closedArtifactPaths?: ReadonlySet<string>;
   unreadArtifactPaths?: ReadonlySet<string>;
-  files?: LocalFilesView;
+  files?: Pick<LocalFilesView, 'tabs' | 'open'>;
   changes?: ChangesView;
   history?: boolean;
   kinds?: readonly StripKind[];

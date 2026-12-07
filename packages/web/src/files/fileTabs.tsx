@@ -1,9 +1,9 @@
 // The file tabs' kind (architecture.md § Web page, Tabs): a tab per local file a link opened, in the order they were opened (localFiles.tsx).
 import { FileIcon } from './fileIcons.js';
-import { LocalTabButton, localTabName } from './localFiles.js';
-import type { LocalFilesController, LocalFilesView, LocalTab } from './localFiles.js';
+import { filePath, LocalTabButton, localTabName } from './localFiles.js';
+import type { LocalFiles, LocalFilesView, LocalTab } from './localFiles.js';
 import { MenuRow } from '../tabs/strip.js';
-import { filePath, FIT_REST } from '../tabs/tabs.js';
+import { FIT_REST } from '../tabs/tabs.js';
 import type { StripKind, TabKind, TabView } from '../tabs/tabs.js';
 import { routeWith, whole } from '../shell/route.js';
 
@@ -14,7 +14,7 @@ export interface FileTabActions {
 }
 
 /** The file tabs in the order they were opened, each with a close mark. */
-export function fileStrip(files: () => LocalFilesView, actions: FileTabActions): StripKind {
+export function fileStrip(files: () => Pick<LocalFilesView, 'tabs' | 'open'>, actions: FileTabActions): StripKind {
   return {
     tabs: (context) => {
       const view = files();
@@ -45,7 +45,7 @@ export function fileStrip(files: () => LocalFilesView, actions: FileTabActions):
 
 /** What the file tabs' kind does beyond its tabs: the file tabs, bringing a file back to its place, opening a file's tab, and choosing it. */
 export interface FileTabInput {
-  files: Pick<LocalFilesController, 'view' | 'shown' | 'codeShown' | 'draw' | 'select' | 'remove' | 'openTab' | 'closeTab'>;
+  files: Pick<LocalFiles, 'view' | 'shown' | 'codeShown' | 'draw' | 'select' | 'remove' | 'openTab' | 'closeTab'>;
   /** Brings a file tab drawn anew in a pane host back to where it was left. */
   place(host: HTMLElement): void;
   leave(host: HTMLElement): void;

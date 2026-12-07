@@ -97,7 +97,7 @@ export interface ArtifactsTabInput extends ArtifactsStripInput {
   chosen(): ArtifactView | undefined;
   /** Whether an artifact shows as code, in the diff viewer's pane, rather than framed. */
   code(artifact: ArtifactView): boolean;
-  draw(host: HTMLElement): void;
+  draw(host: HTMLElement): VNode | undefined;
   keep(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>;
   /** Opens an artifact's tab as no choice of the operator's (`openArtifactTab` in documents.ts). */
   openTab(path: string): void;

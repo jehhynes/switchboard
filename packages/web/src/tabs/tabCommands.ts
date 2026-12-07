@@ -111,6 +111,8 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
 
     // ---- Selectors ----
     shown,
+    /** The column's tab where no other applies (`TabChoice.sideFallback`). */
+    sideFallback: (): TabKind => choice().sideFallback(),
     /** Whether the conversation itself shows: its tab, with no maximized column over it. */
     homeShown: (): boolean => choice().homeShown() && !deps.maximized(),
     /** The tabs the server keeps for the shown work item; null before a `hello` with a work item. */
@@ -137,6 +139,16 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
         strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
       }
     },
+    /**
+     * Chooses the tab of a kind that opens one of its documents, keeping where the conversation was, as `show` does; the page draws once the
+     * kind's own state changes, so the tab left keeps its place before then.
+     */
+    open(kind: TabKind): void {
+      deps.leaving(kind);
+      choose(kind);
+    },
+    /** Makes `to` the column's choice in place of `from`, as on a narrow page, without changing what shows; false when `from` was not its choice. */
+    replaceColumn: (from: TabKind, to: TabKind): boolean => choice().replaceColumn(from, to),
     /** Shows the conversation's tab as the operator's choice, as for a link to a card or files dropped on another tab. */
     showHome(): void {
       choose(choice().home);

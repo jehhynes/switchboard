@@ -1,6 +1,6 @@
-import { applyDocuments, pageTitle } from './shell/pageState.js';
+import { pageTitle } from './shell/pageState.js';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
-import type { PageDocuments, PageState } from './shell/pageState.js';
+import type { PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
 import { MarkdownLinksContext } from './markdown/markdownLinks.js';
 import type { MarkdownLinks } from './markdown/markdownLinks.js';
@@ -74,9 +74,7 @@ import type { Route, ScrollPlace } from './shell/route.js';
 import { tabSets } from './tabs/tabSets.js';
 
 import { askForNotifications, notifyNeeds, playChime } from './list/alerts.js';
-import { FileViews, quoteText } from './files/fileView.js';
-import { diffLayout, keepWrap, storedWrap } from './files/wrapPreference.js';
-import { watchPictures } from './files/localLinks.js';
+import { shownPath as relativePath, watchPictures } from './files/localLinks.js';
 import type { DiffModule } from './diff/types.js';
 import { registerFileIconLoader } from './files/fileIcons.js';
 import { Store } from './shell/store.js';
@@ -275,25 +273,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openArtifact: (path) => documents.openArtifact(path),
     openWebLink: (url, name) => links.openTextLink(url, name),
   };
-  // The file viewer of file tabs and artifact tabs (fileView.tsx), whose code follows this device's Wrap as the Changes tab's does.
-  const fileViews = new FileViews({
-    loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
-    takePane: (pane) => takePane(pane),
-    draw: () => draw(),
-    drawDiagrams: (element) => drawDiagrams(element),
-    wrapped: (pane) => diffLayout('auto', storedWrap() ?? 'auto', pane?.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0)).wrap,
-    toggleWrap: (wrapped) => keepWrap(wrapped ? 'off' : 'on'),
-    quote: (path, start, end, lines) => composer.quote(quoteText(shownPath(path), start, end, null, null, lines)),
-    now: () => deps.now(),
-    links: markdownLinks,
-  });
   /** A path as a file's head shows it: relative to the session's working folder inside it, else as it is. */
-  const shownPath = (path: string): string => {
-    const folder = (session.scope()?.cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
-    const inside = folder !== '' && path.length > folder.length + 1 && path[folder.length] === '/' && path.slice(0, folder.length).toLowerCase() === folder.toLowerCase();
-
-    return inside ? path.slice(folder.length + 1) : path;
-  };
+  const shownPath = (path: string): string => relativePath(path, session.scope()?.cwd);
   /** The session state at the last draw, so a turn's end reads again what the page shows from disk. */
   let sessionState: string | null = null;
   // An open file tab, and the Files tab's file on disk, are read again while in view, so a file the session changes shows its new version.
@@ -338,15 +319,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const session = sessionSlice(store);
   const listed = listSlice(store, link, session);
   const settingsShown = webSettings(store);
-  /** What the page keeps for its artifact tabs, which no slice holds yet. */
-  let pageDocs: PageDocuments = { artifacts: [] };
   /** The page's state as the features that read it whole still take it, composed again only when a part changed. */
   let composed: { parts: readonly unknown[]; state: PageState } | null = null;
   const page = (): PageState => {
-    const parts = [link.key(), link.connected(), listed.get(), session.get(), settingsShown.get(), pageDocs, tabs.saved()];
+    const parts = [link.key(), link.connected(), listed.get(), session.get(), settingsShown.get(), documents.artifacts(), documents.artifactsDir(), tabs.saved()];
 
     if (composed === null || parts.some((part, index) => part !== composed!.parts[index])) {
-      composed = { parts, state: { key: link.key(), connected: link.connected(), ...listed.get(), ...session.get(), ...settingsShown.get(), ...pageDocs, tabs: tabs.saved() } };
+      composed = { parts, state: { key: link.key(), connected: link.connected(), ...listed.get(), ...session.get(), ...settingsShown.get(), artifacts: documents.artifacts(), artifactsDir: documents.artifactsDir(), tabs: tabs.saved() } };
     }
 
     return composed.state;
@@ -504,33 +483,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, layout: shownLayout, seen, dialogs: headerDialogs, history: historyTab, rows: () => listView },
   );
   const linksKind = links.kind;
-  // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
-  const documents = documentsFeature({
-    post: (name, body, options) => post(name, body, false, options),
-    newOp: () => newOp(),
-    storage: device,
-    signal: listening.signal,
-    requests: timers,
-    page,
-    now: () => deps.now(),
-    views: fileViews,
-    shownPath: (path) => shownPath(path),
-    fallback: () => choice.sideFallback(),
-    choose: tabs.choose,
-    show: (kind) => {
-      leaving(kind);
-      tabs.choose(kind);
-    },
-    replaceColumn: (from, to) => choice.replaceColumn(from, to),
-    saveTab: tabs.saveTab,
-    closeTab: tabs.closeTab,
-    openFolder: (path) => repository.openFolder(path),
-    draw: () => draw(),
-    drawPane: (pane, tree) => drawPane(pane, tree),
-    scrollPlaces: () => scrollPlaces(),
-    keepPlaces: (places) => tabStorage.writeJson(SCROLL_KEY, places),
-    moments,
-  });
   // The session's Console (consoleFeature.ts), which ends with the page.
   const consoleKind: TabKind = consoleFeature({
     post: (name, body, options) => post(name, body, false, options),
@@ -547,34 +499,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     fallback: () => historyKind,
     moments,
   }).kind;
-  const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
-  // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
-  // (`TabKind.openAsFallback`), Changes.
-  const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)] });
-  // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
-  const keptTabs = tabSets({ storage: device, choice, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
-
-  // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
-  opened.subscribe((item, left) => {
-    // The work item left takes its kept places when it is opened again.
-    if (left !== null) {
-      for (const key of placedConversations) {
-        if (key.startsWith(`${left} `)) {
-          placedConversations.delete(key);
-        }
-      }
-    }
-
-    choice.chosen = false;
-    tabs.openTabs();
-    restoringTabs = true;
-
-    try {
-      keptTabs.restore(item);
-    } finally {
-      restoringTabs = false;
-    }
-  });
   /** The work item the page asks to show; null before any choice. */
   const wanted = (): number | null => selection.wanted();
   /** The scroll places this tab kept, by `<work item> <tab>` (route.ts). */
@@ -723,6 +647,23 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send; it follows the session shown and the
   // connection itself and ends with the page.
   const composer = composerFeature(store, composerHost, { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, session, link, selection, shownLayout, tabs, cards, listening.signal);
+  // The artifact and file tabs (documents.ts): which are open, closed and unread, their opening and closing, and their readers, which draw them.
+  // After the composer, whose quote the file viewer's Quote fills.
+  const documents = documentsFeature(
+    {
+      store,
+      post: (name, body, options) => post(name, body, false, options),
+      newOp: () => newOp(),
+      storage: device,
+      tabStorage,
+      signal: listening.signal,
+      requests: timers,
+      now: () => deps.now(),
+      loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
+    },
+    { connection: link, session, tabs, repository, composer },
+    { moments, takePane: (pane) => takePane(pane), drawDiagrams: (element) => drawDiagrams(element), links: markdownLinks },
+  );
   // The list (listFeature.ts): its rows, row menus and controls, and the drawer.
   const listView: List = listFeature(
     {
@@ -746,6 +687,35 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane },
   );
+
+  const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
+  // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
+  // (`TabKind.openAsFallback`), Changes.
+  const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)] });
+  // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
+  const keptTabs = tabSets({ storage: device, choice, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
+
+  // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
+  opened.subscribe((item, left) => {
+    // The work item left takes its kept places when it is opened again.
+    if (left !== null) {
+      for (const key of placedConversations) {
+        if (key.startsWith(`${left} `)) {
+          placedConversations.delete(key);
+        }
+      }
+    }
+
+    choice.chosen = false;
+    tabs.openTabs();
+    restoringTabs = true;
+
+    try {
+      keptTabs.restore(item);
+    } finally {
+      restoringTabs = false;
+    }
+  });
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
   const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
   /** The ended session's note's Resume, and the earlier session's Show current session. */
@@ -1340,6 +1310,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The link tabs' state also changes outside a draw or an event, as the extension answers or its host asks (linksFeature.ts), when nothing
   // else draws the page; a change during a draw or an event is drawn as it ends (`settling`), so it asks for no draw of its own.
   listening.signal.addEventListener('abort', links.subscribe(() => settling || listening.signal.aborted || drawSoon()));
+  // The documents' state changed outside a draw or an event (documents.ts).
+  for (const slice of documents.changes) listening.signal.addEventListener('abort', slice.subscribe(() => settling || listening.signal.aborted || drawSoon()));
 
   // Whether the page is focused and visible goes to the server as it changes (seenMarks.ts), after a draw the link tabs flush on focus.
   window.addEventListener('focus', () => seen.report(), { signal: listening.signal });
@@ -1750,8 +1722,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       settingsShown.apply(data);
       if (!keep) session.apply(data);
       if (!keep) tabs.apply(data, before.scope);
-      const docs = applyDocuments(pageDocs, data);
-      pageDocs = keep ? { ...docs, artifacts: before.artifacts } : docs;
+      documents.apply(data, keep);
       const state = page();
       // A state whose body changed is unread again under the same ID, so it is reported seen again once it shows.
       if (type === 'state' && state.state?.unread === true) seen.unreadAgain(state.state.id);

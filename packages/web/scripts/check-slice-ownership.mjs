@@ -6,12 +6,12 @@ import ts from 'typescript';
 // The page's state rule (store.ts, architecture.md § Web page, State): each slice has one owner, the module that takes its writer from the
 // store, and only that module holds the writer; other features read the slice through the selectors the owner exports, and a slice's
 // value has no writable property, so what a selector returns cannot change it. Only main.ts, which puts the page together, the Changes and
-// Files tabs' feature, which builds their three slices, the link tabs' feature, the History feature and the list's feature, which build theirs,
+// Files tabs' feature, which builds their three slices, the link tabs' feature, the History feature, the list's feature and the documents, which build theirs,
 // and the slices' owners refer to the store, so no component receives the whole store.
 const PACKAGE = join(import.meta.dirname, '..');
 const STORE = join(PACKAGE, 'src/shell/store.ts').replaceAll('\\', '/');
 const PAGE = join(PACKAGE, 'src/main.ts').replaceAll('\\', '/');
-const COMPOSERS = new Set([PAGE, ...['src/files/repositoryFeature.tsx', 'src/tabs/linksFeature.ts', 'src/history/historyFeature.ts', 'src/list/listFeature.ts'].map((path) => join(PACKAGE, path).replaceAll('\\', '/'))]);
+const COMPOSERS = new Set([PAGE, ...['src/files/repositoryFeature.tsx', 'src/tabs/linksFeature.ts', 'src/history/historyFeature.ts', 'src/list/listFeature.ts', 'src/documents/documents.ts'].map((path) => join(PACKAGE, path).replaceAll('\\', '/'))]);
 
 /** Each break of the rule in `files`, as `<path> <line>: <rule>`, the path relative to the package, and where each slice is owned. */
 function sliceRule(program, checker, files) {

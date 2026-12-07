@@ -150,52 +150,53 @@ describe('drawing the page', () => {
     page.close();
   });
 
-  it('keeps only the current scope\'s artifact documents when work items switch with an artifact open', async () => {
-    const set = vi.spyOn(Map.prototype, 'set');
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# Plan of ${url.split('/').pop()}` : '') }) as unknown as Response);
+  it("reads an artifact's document anew in each scope, even at the same path and version", async () => {
+    let reads = 0;
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# Read ${++reads}` : '') }) as unknown as Response);
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
-    const groups = [listGroup('progress', [1, 2, 3].map((w) => listRow(w)))];
+    const groups = [listGroup('progress', [1, 2].map((w) => listRow(w)))];
     const scopeOf = (w: number, gen: number) => ({ ...scope, title: `Item ${w}`, scopeGen: gen, workItemId: w, sessionId: `s${w}`, workItem: { ...scope.workItem!, workItemId: w, sessionId: `s${w}` } });
-    let gen = 3;
 
-    for (let round = 0; round < 12; round++) {
-      const w = (round % 3) + 1;
+    // Work items 1, 2 and 1 again, each a new scope whose artifact has the same path and version: each shows its own read.
+    for (const [round, w] of [1, 2, 1].entries()) {
+      const gen = 4 + round;
 
       root.querySelector<HTMLElement>(`.row[data-row="item:${w}"]`)?.click();
       await flush();
-      gen++;
       FakeSource.last!.emit('scope', { scope: scopeOf(w, gen) });
-      FakeSource.last!.emit('hello', { key: 'pk', groups, scope: scopeOf(w, gen), sessions: [session({ id: `s${w}` })], items: [reply(`w${w}g${gen}`, 1, { sessionId: `s${w}` })], more: false, state: null, artifacts: [{ ...artifact(`chat/plan-${w}.md`, 'markdown', 'md'), updatedAt: 1_000 + gen }] });
-      root.querySelector<HTMLElement>(`[data-action="artifact"][data-path="chat/plan-${w}.md"]`)!.click();
+      FakeSource.last!.emit('hello', { key: 'pk', groups, scope: scopeOf(w, gen), sessions: [session({ id: `s${w}` })], items: [reply(`w${w}g${gen}`, 1, { sessionId: `s${w}` })], more: false, state: null, artifacts: [{ ...artifact('chat/plan.md', 'markdown', 'md'), updatedAt: 1_000 }] });
+      root.querySelector<HTMLElement>('[data-action="artifact"][data-path="chat/plan.md"]')!.click();
       await flush();
+      expect(root.querySelector('.artifact-doc h1')?.textContent).toBe(`Read ${round + 1}`);
     }
 
-    const docs = set.mock.contexts.find((map, at) => typeof set.mock.calls[at]![0] === 'string' && /^pk \d+ \d+ chat\/plan-\d\.md$/.test(set.mock.calls[at]![0] as string)) as Map<string, unknown> | undefined;
-
-    // Twelve opens, each in a new scope: only the last one's document is held, and it still shows.
-    expect(set.mock.calls.filter(([key]) => typeof key === 'string' && /^pk \d+ \d+ chat\/plan-\d\.md$/.test(key)).length).toBeGreaterThanOrEqual(12);
-    expect([...docs!.keys()]).toEqual([`pk 3 ${gen} chat/plan-3.md`]);
-    expect(root.querySelector('.artifact-doc h1')?.textContent).toBe('Plan of plan-3.md');
     page.close();
   });
 
-  it('keeps the newest artifact documents up to the cap when many open in one scope', async () => {
-    const set = vi.spyOn(Map.prototype, 'set');
+  it('keeps the newest artifact documents up to the cap when many open in one scope, and reads an older one again', async () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# ${url.split('/').pop()}` : '') }) as unknown as Response);
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const count = ARTIFACT_DOCS_KEPT + 3;
     const artifacts = Array.from({ length: count }, (_, i) => artifact(`chat/doc-${i}.md`, 'markdown', 'md'));
+    const reads = (i: number): number => fetch.mock.calls.filter(([url]) => url.startsWith('/v1/conversation/artifact/') && url.endsWith(`/doc-${i}.md`)).length;
+    const open = async (i: number): Promise<void> => {
+      root.querySelector<HTMLElement>(`[data-action="artifact"][data-path="chat/doc-${i}.md"]`)!.click();
+      await flush();
+    };
 
     FakeSource.last!.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts });
 
     for (let i = 0; i < count; i++) {
-      root.querySelector<HTMLElement>(`[data-action="artifact"][data-path="chat/doc-${i}.md"]`)!.click();
-      await flush();
+      await open(i);
     }
 
-    const docs = set.mock.contexts.find((map, at) => typeof set.mock.calls[at]![0] === 'string' && /^pk 1 3 chat\/doc-\d+\.md$/.test(set.mock.calls[at]![0] as string)) as Map<string, unknown>;
-
-    expect([...docs.keys()]).toEqual(Array.from({ length: ARTIFACT_DOCS_KEPT }, (_, i) => `pk 1 3 chat/doc-${i + 3}.md`));
+    // The newest documents opened are kept and shown without a read; the oldest, past the cap, is read again.
+    await open(count - 1);
+    await open(3);
+    expect([reads(count - 1), reads(3)]).toEqual([1, 1]);
+    expect(root.querySelector('.artifact-doc h1')?.textContent).toBe('doc-3.md');
+    await open(0);
+    expect(reads(0)).toBe(2);
     page.close();
   });
 });

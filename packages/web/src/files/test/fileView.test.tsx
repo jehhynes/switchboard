@@ -1,11 +1,12 @@
 // The file viewer (fileView.tsx): one head and one body for every file the page shows, in a file tab, an artifact's tab or the Changes tab.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FileHead, FileViews } from '../fileView.js';
-import type { FileSpec, FileViewsDeps } from '../fileView.js';
+import type { FileSpec, FileViewPorts } from '../fileView.js';
+import { Store } from '../../shell/store.js';
 import type { DiffModule, FileMountOptions, LineRange } from '../../diff/types.js';
 import { mount } from '../../shell/island.js';
 import { renderMarkdown } from '../../markdown/markdown.js';
-import { markdownHandlers } from '../../test/pageFixtures.js';
+import { markdownHandlers, scope } from '../../test/pageFixtures.js';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -23,11 +24,16 @@ function fakeModule() {
   return { module, mounted };
 }
 
-function viewer(patch: Partial<FileViewsDeps> = {}) {
+/** A viewer in a store of its own, for a session whose working folder is `D:/w`; `changes` counts its choices' changes, after each of which the page draws. */
+function viewer() {
   const { module, mounted } = fakeModule();
-  const deps: FileViewsDeps = { loadDiff: async () => module, takePane: () => {}, draw: vi.fn(), drawDiagrams: vi.fn(), wrapped: () => false, toggleWrap: vi.fn(), quote: vi.fn(), now: () => 10 * 60_000, links: markdownHandlers(), ...patch };
+  const ports: FileViewPorts = { loadDiff: async () => module, takePane: () => {}, drawDiagrams: vi.fn(), now: () => 10 * 60_000, links: markdownHandlers() };
+  const composer = { quote: vi.fn() };
+  const views = new FileViews(new Store(), ports, composer, { scope: () => ({ ...scope, cwd: 'D:/w' }) });
+  const changes = vi.fn();
 
-  return { views: new FileViews(deps), deps, mounted };
+  views.subscribe(changes);
+  return { views, deps: { ...ports, ...composer, draw: changes }, mounted };
 }
 
 const spec = (patch: Partial<FileSpec> = {}): FileSpec => ({ id: 'file:D:/w/docs/plan.md', version: 'v1', kind: 'markdown', title: 'plan.md', path: 'D:/w/docs/plan.md', shown: 'docs/plan.md', line: null, changed: 60_000, contents: '# Plan', markdown: renderMarkdown('# Plan'), note: null, open: 'window', ...patch });
@@ -126,12 +132,12 @@ describe('the file viewer', () => {
     expect(deps.draw).toHaveBeenCalledTimes(1);
     views.draw(pane, code);
     pane.querySelector<HTMLElement>('[data-action="viewer-quote"]')!.click();
-    expect(deps.quote).toHaveBeenCalledWith('D:/w/a.ts', 2, 3, ['two', 'three']);
+    expect(deps.quote).toHaveBeenCalledWith('`a.ts:2-3`:\n```\ntwo\nthree\n```\n');
 
     // A new version drawn in place is quoted as it is now, not as it was when the lines were selected.
     views.draw(pane, { ...code, version: 'v2', contents: 'one\nTWO\nTHREE\nfour' });
     pane.querySelector<HTMLElement>('[data-action="viewer-quote"]')!.click();
-    expect(deps.quote).toHaveBeenLastCalledWith('D:/w/a.ts', 2, 3, ['TWO', 'THREE']);
+    expect(deps.quote).toHaveBeenLastCalledWith('`a.ts:2-3`:\n```\nTWO\nTHREE\n```\n');
 
     // The selection belongs to its view: another file shown offers no Quote.
     views.draw(pane, spec());

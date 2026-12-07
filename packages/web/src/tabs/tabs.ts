@@ -1,6 +1,5 @@
 // The tabs of a strip as one ordered list (architecture.md § Web page), which the conversation's strip and the side column's switch both draw, so
 // both show the same tabs in the same order at every width.
-import type { LocalTab } from '../files/localFiles.js';
 import type { ComponentChild, VNode } from 'preact';
 import type { Route, ScrollPlace } from '../shell/route.js';
 import type { Readable, Store } from '../shell/store.js';
@@ -107,7 +106,6 @@ export interface TabKind extends StripKind {
 }
 
 /** A file tab's path, as its id names it: the file's own once read, else the target its link named. */
-export const filePath = (tab: LocalTab): string => (tab.entry.state === 'ok' ? tab.entry.data.path : tab.target);
 
 /** The strip's tabs, each only while it applies, each with the kind that gave it: in the kinds' order, and a kind's in the order it gives them. */
 export function stripTabs<K extends StripKind>(context: PaneContext, kinds: readonly K[]): Array<TabView & { readonly kind: K }> {

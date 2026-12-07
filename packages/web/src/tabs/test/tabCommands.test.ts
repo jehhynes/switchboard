@@ -135,6 +135,35 @@ describe('the tab choice commands', () => {
     head.remove();
   });
 
+  it("chooses a kind that opens one of its documents after keeping the conversation's place and the panes', and leaves the draw to the kind's change", () => {
+    const { tabs, calls, shownAt } = setup();
+    const chat = kind('conversation');
+    const files = kind('file');
+
+    tabs.register({ home: chat, kinds: [chat, files], fallbacks: [files] });
+    tabs.open(files);
+    expect(calls).toEqual(['leaving file', 'keepScroll', 'endPool']);
+    expect(shownAt).toEqual(['keep conversation']);
+    expect(tabs.shown()).toBe(files);
+  });
+
+  it("gives the column's fallback, and makes another kind the column's choice only in place of the one it names", () => {
+    const { tabs } = setup({ wide: true, maximized: false });
+    const chat = kind('conversation');
+    const history = kind('history', { shows: () => false });
+    const changes = kind('changes');
+    const files = kind('file');
+    const artifacts = kind('artifacts');
+
+    tabs.register({ home: chat, kinds: [chat, history, changes, files, artifacts], fallbacks: [history, changes] });
+    expect(tabs.sideFallback()).toBe(changes);
+    tabs.choose(files);
+    expect(tabs.replaceColumn(artifacts, chat)).toBe(false);
+    expect(tabs.shown()).toBe(files);
+    expect(tabs.replaceColumn(files, artifacts)).toBe(true);
+    expect(tabs.shown()).toBe(artifacts);
+  });
+
   it('shows the conversation as a choice kept in the server, and says it shows only while no maximized column covers it', () => {
     const { tabs, calls, posted, layout } = setup({ wide: false, maximized: false });
     const chat = kind('conversation', { saved: 'clears' });

@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PageEvent } from '@switchboard/protocol/events';
-import type { ArtifactView } from '@switchboard/protocol';
+import type { ArtifactView, ScopeView } from '@switchboard/protocol';
+import { Store } from '../../shell/store.js';
+import type { SavedTabs } from '../../tabs/tabCommands.js';
 import { documents } from '../documents.js';
-import type { DocumentsInputs } from '../documents.js';
+import type { DocumentPorts } from '../documents.js';
 import type { Answer } from '../../connection/request.js';
-import { FileViews } from '../../files/fileView.js';
 import { deviceStorage } from '../../shell/deviceStorage.js';
 import type { TabKind, TabView } from '../../tabs/tabs.js';
 import { markdownHandlers } from '../../test/pageFixtures.js';
@@ -19,8 +20,8 @@ type Closed = { path: string; updatedAt: number };
 /** A kind with nothing of its own, as the column's fallback. */
 const stub = (id: string): TabKind => ({ id, tabs: () => [], shows: () => true, pane: { draw: () => {} }, open: () => false, route: () => ({ t: id }) });
 
-// The documents built from their declared inputs alone: a post, the work item and its artifacts, device storage and the tab choices they ask
-// for, no page around them.
+// The documents built from their arguments alone: a store, a post, the work item and its artifacts, device storage and the tab choice they
+// ask of, no page around them.
 describe('the documents (documents.ts)', () => {
   beforeEach(() => localStorage.clear());
 
@@ -41,10 +42,13 @@ describe('the documents (documents.ts)', () => {
     };
     const reads: string[] = [];
     const moments = pageMoments();
-    const inputs: DocumentsInputs = {
+    const store = new Store();
+    const ports: DocumentPorts = {
+      store,
       post: async (name, body) => (posts.push({ name, body }), options.answer ?? ok),
       newOp: () => `op${posts.length + 1}`,
       storage: deviceStorage(() => localStorage),
+      tabStorage: deviceStorage(() => sessionStorage),
       signal: page.signal,
       requests: { setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>), fetch: async (url) => {
         const path = new URL(String(url), 'http://hub').searchParams.get('path') ?? '';
@@ -55,32 +59,35 @@ describe('the documents (documents.ts)', () => {
 
         return new Response(JSON.stringify({ path, name: path.split('/').pop(), kind: 'text', contents: 'x', tooLarge: false, size: 1, entries: null, more: false, modified: null, ...(named === undefined ? {} : { artifact: named.path }) }), { status: 200 });
       } },
-      page: () => ({
-        key: 'pk',
-        scope: now.workItemId === null ? null : { kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen: 1, workItem: null, workItemId: now.workItemId, cwd: null, sessionId: null },
-        artifacts: now.artifacts,
-        artifactsDir: null,
-        tabs: now.tabs,
-      }),
       now: () => 5_000,
-      views: new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => 5_000, links: markdownHandlers() }),
-      shownPath: (path) => path,
-      fallback: () => history,
-      choose: (kind) => void (chosen.push(kind.id), (now.shown = kind)),
-      show: (kind) => void (chosen.push(kind.id), (now.shown = kind)),
-      replaceColumn: (from, to) => now.column === from && ((now.column = to), true),
-      saveTab: () => void now.saves++,
-      closeTab: (id) => void closedTabs.push(id),
-      openFolder: () => {},
-      draw: () => void now.draws++,
-      drawPane: () => {},
-      scrollPlaces: () => ({}),
-      keepPlaces: () => true,
-      moments,
+      loadDiff: async () => null,
     };
-    const feature = documents(inputs);
+    const panes = { moments, takePane: () => {}, drawDiagrams: () => {}, links: markdownHandlers() };
+    // The tab choice, as far as the documents use it: the server's tabs for the work item, and the tabs chosen, shown and closed.
+    const tabs = {
+      shown: () => now.shown,
+      saved: (): SavedTabs | null => (now.tabs === null ? null : { tab: null, ...now.tabs }),
+      choose: (kind: TabKind) => void (chosen.push(kind.id), (now.shown = kind)),
+      open: (kind: TabKind) => void (chosen.push(kind.id), (now.shown = kind)),
+      sideFallback: () => history,
+      replaceColumn: (from: TabKind, to: TabKind) => now.column === from && ((now.column = to), true),
+      saveTab: () => void now.saves++,
+      closeTab: (id: string) => void closedTabs.push(id),
+    };
+    const scope = (): ScopeView | null => (now.workItemId === null ? null : { kind: 'page', key: 'pk', folder: null, title: 'Work item', scopeGen: 1, workItem: null, workItemId: now.workItemId, cwd: null, sessionId: null });
+    const feature = documents(ports, { connection: { key: () => 'pk' }, session: { scope }, tabs, repository: { openFolder: () => {} }, composer: { quote: () => {} } }, panes);
+
+    // The documents' changes, after each of which the page draws.
+    for (const slice of feature.changes) slice.subscribe(() => void now.draws++);
+    // The work item's artifacts, from the stream.
+    const artifacts = (list: ArtifactView[]): void => {
+      now.artifacts = list;
+      feature.apply({ type: 'hello', key: 'pk', artifacts: list } as PageEvent, false);
+    };
+
+    artifacts(now.artifacts);
     /** The artifact tabs the strip shows, by path, with the kind shown under it. */
-    const tabs = (): TabView[] => [...feature.artifactsKind.tabs({ shown: now.shown.id, layout: 'wide' })];
+    const tabsShown = (): TabView[] => [...feature.artifactsKind.tabs({ shown: now.shown.id, layout: 'wide' })];
 
     /** The artifacts' tabs and More rows the strip draws, drawn into a host of their own. */
     const strip = (): HTMLElement => {
@@ -102,12 +109,12 @@ describe('the documents (documents.ts)', () => {
     /** The artifact chosen, as the work item's kept tabs keep it. */
     const shownArtifact = (): unknown => feature.tabs.keep()['artifact'];
 
-    return { feature, moments, page, posts, chosen, closedTabs, now, reads, tabs, server, shownArtifact, choose: pressArtifact, strip };
+    return { feature, moments, page, posts, chosen, closedTabs, now, reads, tabs: tabsShown, artifacts, server, shownArtifact, choose: pressArtifact, strip };
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   it("closes an artifact's tab at its version for every device, and a `tabs` event older than the close does not open it again", async () => {
-    const { feature, shownArtifact, posts, now, tabs, server, choose } = build();
+    const { feature, shownArtifact, posts, now, tabs, artifacts, server, choose } = build();
 
     server('hello', 1, []);
     choose('chat/a.md');
@@ -130,7 +137,7 @@ describe('the documents (documents.ts)', () => {
 
     // A newer version opens it again; another work item's closed tabs close nothing here.
     server('tabs', 1, [{ path: 'chat/b.md', updatedAt: 2_000 }]);
-    now.artifacts = [artifact('chat/a.md', 1_000), artifact('chat/b.md', 3_000)];
+    artifacts([artifact('chat/a.md', 1_000), artifact('chat/b.md', 3_000)]);
     expect(tabs().map((tab) => tab.subject)).toEqual(['chat/b.md', 'chat/a.md']);
     server('hello', 2, [{ path: 'chat/a.md', updatedAt: 1_000 }]);
     expect(tabs()).toHaveLength(2);
@@ -164,14 +171,14 @@ describe('the documents (documents.ts)', () => {
   });
 
   it("counts a work item's artifacts as shown when this device first sees it, marks a later version unread until it shows, and reads another page's record", () => {
-    const { moments, page, now, tabs, choose } = build();
+    const { moments, page, now, tabs, artifacts, choose } = build();
     const unread = () => tabs().filter((tab) => tab.unread).map((tab) => tab.subject);
 
     moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
     expect(JSON.parse(localStorage.getItem(SEEN)!)).toEqual({ '1': { 'chat/a.md': 1_000, 'chat/b.md': 2_000 } });
     expect(unread()).toEqual([]);
 
-    now.artifacts = [artifact('chat/a.md', 4_000), artifact('chat/b.md', 2_000)];
+    artifacts([artifact('chat/a.md', 4_000), artifact('chat/b.md', 2_000)]);
     expect(unread()).toEqual(['chat/a.md']);
     choose('chat/a.md');
     moments.shown.announce({ tab: 'history', turnEnded: false });
@@ -181,7 +188,7 @@ describe('the documents (documents.ts)', () => {
     expect(JSON.parse(localStorage.getItem(SEEN)!)).toEqual({ '1': { 'chat/a.md': 4_000, 'chat/b.md': 2_000 } });
 
     // Another of this device's pages showed a newer version, unread here until its record is read.
-    now.artifacts = [artifact('chat/a.md', 4_000), artifact('chat/b.md', 6_000)];
+    artifacts([artifact('chat/a.md', 4_000), artifact('chat/b.md', 6_000)]);
     localStorage.setItem(SEEN, JSON.stringify({ '1': { 'chat/a.md': 4_000, 'chat/b.md': 6_000 } }));
     expect(unread()).toEqual(['chat/b.md']);
     const draws = now.draws;
@@ -223,6 +230,18 @@ describe('the documents (documents.ts)', () => {
     moments.shown.announce({ tab: 'history', turnEnded: false });
     expect(feature.tabs.keep()).toEqual({ artifact: 'chat/a.md', files: [], file: null });
     expect([{ artifact: null, files: [], file: null }, { artifact: 1, files: [], file: null }, { artifact: null, files: [{ target: 'x', line: 0 }], file: null }, { artifact: null, files: [], file: 0 }, { artifact: null }].map((one) => feature.tabs.valid(one))).toEqual([true, false, false, false, false]);
+  });
+
+  it('takes the page to the artifact a file link names when the file tab was chosen, before the page drew it', async () => {
+    const { feature, moments, shownArtifact, chosen, now } = build();
+
+    // The last draw showed History; the link chooses the file tab, and the read answers before the page draws again.
+    moments.shown.announce({ tab: 'history', turnEnded: false });
+    feature.openFile('D:/w/chat/b.md');
+    await settle();
+    expect(shownArtifact()).toBe('chat/b.md');
+    expect(chosen).toEqual(['file', 'artifacts']);
+    expect(now.saves).toBe(1);
   });
 
   it("opens an artifact from its tab, and closes one by its tab's close mark without opening it", () => {

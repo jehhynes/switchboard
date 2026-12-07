@@ -3,21 +3,20 @@
 import type { VNode } from 'preact';
 import type { Markup } from '../markdown/markdown.js';
 import { ArtifactIcon } from './artifactIcon.js';
-import type { PageState } from '../shell/pageState.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { artifactKind, artifactUrl } from './artifactFiles.js';
 import type { FileSpec } from './fileView.js';
 import type { ArtifactView } from '@switchboard/protocol';
 
 /** The Artifacts tab: the work item's artifacts newest first, each by its type's icon, its title and when it changed; a click opens one in the page. */
-export function renderArtifacts(state: Pick<PageState, 'artifacts'>, now: number, open: (path: string) => void): VNode {
-  if (state.artifacts.length === 0) {
+export function renderArtifacts(artifacts: readonly ArtifactView[], now: number, open: (path: string) => void): VNode {
+  if (artifacts.length === 0) {
     return <p class="empty">No artifacts yet. They appear here when the session writes one.</p>;
   }
 
   return (
     <ul class="artifact-list">
-      {state.artifacts.map((artifact) => (
+      {artifacts.map((artifact) => (
         <li key={artifact.path}>
           <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path} onClick={() => open(artifact.path)}>
             <ArtifactIcon artifact={artifact} named />

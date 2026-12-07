@@ -15,6 +15,10 @@ import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { openMarkdownWindow } from './markdownWindow.js';
+import { shownPath } from './localLinks.js';
+import { diffLayout, keepWrap, storedWrap } from './wrapPreference.js';
+import type { ScopeView } from '@switchboard/protocol';
+import type { Readable, Store } from '../shell/store.js';
 
 /** A file of code or text as the diff viewer's file view draws it. */
 /** The text a quote of lines puts in the composer: the path and lines, the side and the revision, and the lines in a fence. */
@@ -290,51 +294,78 @@ export interface FileSpec {
   artifact?: string;
 }
 
-export interface FileViewsDeps {
+/** What the file viewer reaches outside the page's tree until its panes are components: the diff viewer, the pane hosts, Mermaid, the clock and the Markdown handlers. */
+export interface FileViewPorts {
   loadDiff(): Promise<DiffModule | null>;
   /** Empties a pane Preact drew into, before the viewer draws into it itself. */
   takePane(pane: HTMLElement): void;
-  draw(): void;
   drawDiagrams(element: HTMLElement): void;
-  /** Whether code wraps in a pane, and the choice that toggles it (`viewer-wrap`). */
-  wrapped(pane: HTMLElement | null): boolean;
-  toggleWrap(wrapped: boolean): void;
-  /** Quotes lines of a file in the message being written. */
-  quote(path: string, start: number, end: number, lines: string[]): void;
   now(): number;
   /** What a link in a Markdown file's preview opens. */
   links: MarkdownLinks;
 }
 
+/** The lines selected in a code view, by drawing over their numbers. */
+interface Selected {
+  readonly id: string;
+  readonly path: string;
+  readonly range: Readonly<LineRange>;
+}
+
+/** What the viewer's tools chose: the views that show their source, by id, and the lines selected in the one shown. */
+interface ViewChoices {
+  readonly source: readonly string[];
+  readonly selection: Selected | null;
+}
+
+/** Adds the `fileViews` slice, whose writer only `FileViews` holds. */
+const ownChoices = (store: Store) => store.own<'fileViews', ViewChoices>('fileViews', { source: [], selection: null });
+
+/** Whether code wraps in a pane: this device's Wrap, else by the pane's width. */
+const wrapped = (pane: HTMLElement | null): boolean => diffLayout('auto', storedWrap() ?? 'auto', pane?.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0)).wrap;
+
 /**
- * The file tabs' and artifact tabs' viewer: it draws a file into a pane as `.artifact-view.file-viewer`, its head, then its body, and keeps
- * which views show their source and the lines selected in the one shown. One instance per page.
+ * The file tabs' and artifact tabs' viewer: it draws a file into a pane as `.artifact-view.file-viewer`, its head, then its body. Its `fileViews`
+ * slice keeps which views show their source and the lines selected in the one shown, which Quote puts in the composer's message with the path
+ * as the session's scope shows it. One instance per page.
  */
 export class FileViews {
   readonly #code: CodeDraw;
-  readonly #source = new Set<string>();
-  #selection: { id: string; path: string; range: LineRange } | null = null;
+  readonly #choices: ReturnType<typeof ownChoices>;
   /** The text each code view shows now, which a quote reads, so a new version drawn in place is quoted as it is. */
   readonly #texts = new Map<string, string>();
   /** What each body shows, drawn by the page: its mode, version and whether its Markdown is read. */
   readonly #drawn = new WeakMap<HTMLElement, string>();
 
-  constructor(private readonly deps: FileViewsDeps) {
-    this.#code = new CodeDraw({ loadDiff: () => deps.loadDiff() });
+  constructor(
+    store: Store,
+    private readonly ports: FileViewPorts,
+    private readonly composer: { quote(lines: string): void },
+    private readonly session: { scope(): ScopeView | null },
+  ) {
+    this.#choices = ownChoices(store);
+    this.#code = new CodeDraw({ loadDiff: () => ports.loadDiff() });
   }
+
+  /** The viewer's choices' changes, after which the page draws again. */
+  readonly subscribe: Readable<ViewChoices>['subscribe'] = (listener) => this.#choices.subscribe(listener);
 
   /** Whether a view of a kind shows as code: its renderer's, or its text by Source. */
   code(id: string, kind: ViewKind): boolean {
     const renderer = rendererOf(kind);
 
-    return renderer.code === true || (renderer.source === true && this.#source.has(id));
+    return renderer.code === true || (renderer.source === true && this.#choices.get().source.includes(id));
+  }
+
+  #select(selection: Selected | null): void {
+    this.#choices.set({ ...this.#choices.get(), selection });
   }
 
   draw(pane: HTMLElement, spec: FileSpec): void {
     let view = pane.querySelector<HTMLElement>(':scope > .file-viewer');
 
     if (view === null || view.dataset['view'] !== spec.id) {
-      this.deps.takePane(pane);
+      this.ports.takePane(pane);
       view = document.createElement('div');
       view.className = 'artifact-view file-viewer';
       view.dataset['view'] = spec.id;
@@ -343,7 +374,6 @@ export class FileViews {
       const body = document.createElement('div');
 
       head.className = 'artifact-head';
-      head.addEventListener('click', (event) => this.#click(event.target as HTMLElement));
       body.className = 'file-body';
       view.append(head, body);
       pane.replaceChildren(view);
@@ -361,13 +391,14 @@ export class FileViews {
     const head = view.querySelector<HTMLElement>(':scope > .artifact-head')!;
     const body = view.querySelector<HTMLElement>(':scope > .file-body')!;
     const renderer = rendererOf(spec.kind);
-    const source = renderer.source === true && spec.contents !== null && this.#source.has(spec.id);
+    const { source: sources, selection } = this.#choices.get();
+    const source = renderer.source === true && spec.contents !== null && sources.includes(spec.id);
     const mode = spec.note != null ? 'note' : renderer.code === true || source ? 'code' : spec.kind;
-    const wrap = this.deps.wrapped(pane);
-    const selected = this.#selection?.id === spec.id && mode === 'code';
+    const wrap = wrapped(pane);
+    const selected = selection?.id === spec.id && mode === 'code';
 
-    if (!selected && this.#selection?.id === spec.id) {
-      this.#selection = null;
+    if (!selected && selection?.id === spec.id) {
+      this.#select(null);
     }
 
     mount(
@@ -379,10 +410,22 @@ export class FileViews {
         pathTitle={spec.path}
         line={spec.line}
         changed={spec.changed}
-        now={this.deps.now()}
-        quote={selected ? { action: 'viewer-quote', view: spec.id } : null}
-        source={renderer.source === true && spec.contents !== null && spec.note == null ? { on: source, action: 'viewer-source', view: spec.id } : null}
-        wrap={mode === 'code' ? { on: wrap, action: 'viewer-wrap' } : null}
+        now={this.ports.now()}
+        quote={selected ? { action: 'viewer-quote', view: spec.id, onClick: () => this.#quote(spec.id) } : null}
+        source={renderer.source === true && spec.contents !== null && spec.note == null ? { on: source, action: 'viewer-source', view: spec.id, onClick: () => this.#toggleSource(spec.id) } : null}
+        wrap={
+          mode === 'code'
+            ? {
+                on: wrap,
+                action: 'viewer-wrap',
+                // The opposite of what the view shows, kept on this device for the Changes tab's diffs too; the view draws itself again.
+                onClick: () => {
+                  keepWrap(wrapped(pane) ? 'off' : 'on');
+                  this.draw(pane, spec);
+                },
+              }
+            : null
+        }
         open={source ? null : (spec.open ?? null)}
       />,
     );
@@ -401,13 +444,9 @@ export class FileViews {
       this.#texts.set(spec.id, contents);
 
       const onSelect = (range: LineRange | null): void => {
-        const was = this.#selection?.id === spec.id;
+        const was = this.#choices.get().selection;
 
-        this.#selection = range === null ? (was ? null : this.#selection) : { id: spec.id, path: spec.path, range };
-
-        if (was !== (range !== null)) {
-          this.deps.draw();
-        }
+        this.#select(range === null ? (was?.id === spec.id ? null : was) : { id: spec.id, path: spec.path, range });
       };
 
       this.#code.draw(body, { place: `${spec.id}\x00${spec.line ?? ''}\x00${source ? 'source' : ''}`, version: spec.version, path: spec.path, contents, line: spec.line, wrap, header: false, onSelect }, 'diff-view local-code');
@@ -431,51 +470,34 @@ export class FileViews {
       mode === 'note' ? (
         <p class="empty">{spec.note}</p>
       ) : (
-        <MarkdownLinksContext.Provider value={this.deps.links}>
+        <MarkdownLinksContext.Provider value={this.ports.links}>
           <FileBody kind={spec.kind} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />
         </MarkdownLinksContext.Provider>
       ),
     );
 
     if (mode !== 'note' && renderer.source === true && anew) {
-      this.deps.drawDiagrams(body);
+      this.ports.drawDiagrams(body);
     }
   }
 
-  /** Runs a click on a viewer's head: Source, Wrap and Quote. */
-  #click(target: HTMLElement): boolean {
-    const button = target.closest<HTMLElement>('[data-action]');
-    const action = button?.dataset['action'];
+  /** Source: a view shows its text in the code view, or its preview again; the lines selected are let go. */
+  #toggleSource(id: string): void {
+    const { source } = this.#choices.get();
 
-    if (action === 'viewer-source') {
-      const id = button!.dataset['view'] ?? '';
+    this.#choices.set({ source: source.includes(id) ? source.filter((one) => one !== id) : [...source, id], selection: null });
+  }
 
-      this.#source.has(id) ? this.#source.delete(id) : this.#source.add(id);
-      this.#selection = null;
-      this.deps.draw();
-      return true;
+  /** Quote: the lines selected in a view go to the message being written, with the path as the head shows it. */
+  #quote(id: string): void {
+    const selection = this.#choices.get().selection;
+
+    if (selection !== null && selection.id === id) {
+      const { start, end } = selection.range;
+      const lines = (this.#texts.get(selection.id) ?? '').split('\n').slice(start - 1, end);
+
+      this.composer.quote(quoteText(shownPath(selection.path, this.session.scope()?.cwd), start, end, null, null, lines));
     }
-
-    if (action === 'viewer-wrap') {
-      // The opposite of what the view shows, kept on this device for the Changes tab's diffs too.
-      this.deps.toggleWrap(this.deps.wrapped(button!.closest<HTMLElement>('.diff-pane')));
-      this.deps.draw();
-      return true;
-    }
-
-    if (action === 'viewer-quote') {
-      const selection = this.#selection;
-
-      if (selection !== null && selection.id === button!.dataset['view']) {
-        const { start, end } = selection.range;
-
-        this.deps.quote(selection.path, start, end, (this.#texts.get(selection.id) ?? '').split('\n').slice(start - 1, end));
-      }
-
-      return true;
-    }
-
-    return false;
   }
 
   /** Ends the code views whose host has left the page, or every one with `all`. */

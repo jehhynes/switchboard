@@ -2,12 +2,11 @@ import { SESSION_ICONS, SESSION_TONES, sessionIcon } from '@switchboard/core/gro
 import type { IconTone, SessionIcon } from '@switchboard/core/group';
 import { timeAt } from '@switchboard/core/time';
 import type { ArtifactView, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ScopeView, SessionView, StateView } from '@switchboard/protocol';
-import type { PageEvent } from '@switchboard/protocol/events';
 import type { SavedTabs } from '../tabs/tabCommands.js';
 
 /**
  * What the page shows, kept from its conversation stream (architecture.md § Web page): composed from the connection, list, session, web
- * settings and saved tabs slices and the documents' part, for the features that still read it whole.
+ * settings, saved tabs and artifacts slices, for the features that still read it whole.
  */
 export interface PageState {
   /** The page key the server gave in `hello`, which every command names. */
@@ -23,7 +22,7 @@ export interface PageState {
   more: boolean;
   /** The state History shows at its top (architecture.md § States). */
   state: StateView | null;
-  artifacts: ArtifactView[];
+  readonly artifacts: readonly ArtifactView[];
   /**
    * The tabs the server keeps for the selected work item (`page-tabs`), from its `hello` and each `tabs` event: the tab kept as the operator's
    * choice for every device, null for none, and the artifact tabs closed on every device, with the `opId` of this page's request a `tabs` event
@@ -42,26 +41,6 @@ export interface PageState {
 }
 
 export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], tabs: null, unread: 0, questions: null, foldReplyDetails: false, messageTimes: false };
-
-const newestFirst = (artifacts: ArtifactView[]): ArtifactView[] => [...artifacts].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
-
-/** What the page keeps for its artifact tabs from its stream, which no slice holds yet. */
-export type PageDocuments = Pick<PageState, 'artifacts' | 'artifactsDir'>;
-
-/** The documents' part after one event of the stream. */
-export function applyDocuments(documents: PageDocuments, event: PageEvent): PageDocuments {
-  switch (event.type) {
-    case 'hello':
-      return { artifacts: newestFirst(event.artifacts ?? []), artifactsDir: event.artifactsDir ?? null };
-    case 'artifact': {
-      const rest = documents.artifacts.filter((one) => one.path !== event.artifact.path);
-
-      return { ...documents, artifacts: event.removed === true ? rest : newestFirst([...rest, event.artifact]) };
-    }
-    default:
-      return documents;
-  }
-}
 
 /** The page's title: "(2) Switchboard" while the Blocked on you group holds two work items, else "Switchboard". */
 export function pageTitle(groups: readonly PageGroup[]): string {

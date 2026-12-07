@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { filePlaces } from '../filePlaces.js';
+import { SCROLL_KEY } from '../../shell/route.js';
 import type { ScrollPlace } from '../../shell/route.js';
+import { deviceStorage } from '../../shell/deviceStorage.js';
 
 const place = (top: number): ScrollPlace => ({ id: null, offset: 0, pinned: false, top });
 
@@ -18,7 +20,7 @@ const scrolled = (node: HTMLElement, top: number): void => {
   node.dispatchEvent(new Event('scroll'));
 };
 
-// The file tabs' places built from their declared inputs alone: the file shown, the tab's scroll places and the page's signal.
+// The file tabs' places built from their arguments alone: the file shown, the tab's storage and the page's signal.
 describe("the file tabs' places (filePlaces.ts)", () => {
   const pages: AbortController[] = [];
 
@@ -26,8 +28,25 @@ describe("the file tabs' places (filePlaces.ts)", () => {
 
   const build = (kept: Record<string, ScrollPlace> = {}) => {
     const page = new AbortController();
-    const now = { shown: { workItemId: 1, target: 'D:/w/a.md' } as { workItemId: number; target: string } | null, stored: kept, refuse: false };
-    const places = filePlaces({ shown: () => now.shown, scrollPlaces: () => now.stored, keepPlaces: (next) => !now.refuse && ((now.stored = next), true), signal: page.signal });
+    const items = new Map<string, string>([[SCROLL_KEY, JSON.stringify(kept)]]);
+    const now = {
+      shown: { workItemId: 1, target: 'D:/w/a.md' } as { workItemId: number; target: string } | null,
+      refuse: false,
+      /** The scroll places this tab's storage holds. */
+      get stored(): Record<string, ScrollPlace> {
+        return JSON.parse(items.get(SCROLL_KEY) ?? '{}') as Record<string, ScrollPlace>;
+      },
+    };
+    // The tab's session storage, which refuses a write while `refuse` is set, as a full one does.
+    const area = {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (now.refuse) throw new Error('QuotaExceededError');
+        items.set(key, value);
+      },
+      removeItem: (key: string) => void items.delete(key),
+    } as unknown as Storage;
+    const places = filePlaces(page.signal, deviceStorage(() => area), () => now.shown);
 
     pages.push(page);
     return { places, now, page };

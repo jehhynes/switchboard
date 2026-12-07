@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { renderArtifacts, artifactFileSpec } from '../artifacts.js';
 import { FileViews } from '../fileView.js';
+import { Store } from '../../shell/store.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { markdownBody } from '../../markdown/markdown.js';
 import type { Markup } from '../../markdown/markdown.js';
-import { EMPTY } from '../../shell/pageState.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
 import { artifact as pageArtifact } from '../../test/pageFixtures.js';
@@ -22,14 +22,14 @@ const parse = (markup: string): HTMLElement => {
 const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined; text?: string | null }, now = 1500): string => {
   const pane = document.createElement('div');
 
-  new FileViews({ loadDiff: async () => null, takePane: () => {}, draw: () => {}, drawDiagrams: () => {}, wrapped: () => false, toggleWrap: () => {}, quote: () => {}, now: () => now, links: markdownHandlers() }).draw(pane, artifactFileSpec('key', one, doc, null));
+  new FileViews(new Store(), { loadDiff: async () => null, takePane: () => {}, drawDiagrams: () => {}, now: () => now, links: markdownHandlers() }, { quote: () => {} }, { scope: () => null }).draw(pane, artifactFileSpec('key', one, doc, null));
   return pane.innerHTML;
 };
 
 describe('artifacts', () => {
 
   it('shows an artifact\'s type, icon, title and age instead of its kind in the Artifacts tab', () => {
-    const root = parse(html(renderArtifacts({ ...EMPTY, artifacts: [artifact('chat/plan.pdf', 'file')] }, 1_000 + 4 * 60_000, () => {})));
+    const root = parse(html(renderArtifacts([artifact('chat/plan.pdf', 'file')], 1_000 + 4 * 60_000, () => {})));
     const open = root.querySelector('.artifact-open')!;
 
     expect(open.querySelector('.artifact-type.codicon-file-pdf')!.getAttribute('aria-label')).toBe('PDF');
