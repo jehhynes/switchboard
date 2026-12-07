@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { fileKind, fileAt } from '../../files/repositoryModel.js';
-import { compareValid, emptyNote, listBase, listNote, rowTitle, rangeKind, rangeLabel, tickRange } from '../changes.js';
+import { emptyNote, listBase, listNote, rowTitle } from '../changes.js';
+import { compareValid, rangeKind, rangeLabel, tickRange } from '../rangeModel.js';
 import { diffNote, listRef } from '../diffScheduler.js';
 import { diffLayout } from '../../files/wrapPreference.js';
 import type { ChangesList } from '../changes.js';

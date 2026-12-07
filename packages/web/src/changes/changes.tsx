@@ -7,7 +7,9 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
-import { ALL_CHANGES, rangeOf, sameRange, short } from '../files/repositoryModel.js';
+import { ALL_CHANGES, rangeOf, sameRange } from '../files/repositoryModel.js';
+import { rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
+import type { ComparePoint, RangeKind } from './rangeModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData } from '@switchboard/protocol';
 
@@ -32,64 +34,7 @@ export interface ChangesView {
   readonly compare: { readonly point: string; readonly query: string } | null;
 }
 
-/** A point the Compare picker offers: a commit or a base, and whether it can be compared with the point chosen first. */
-export interface ComparePoint {
-  point: string;
-  kind: 'commit' | 'branch';
-  label: string;
-  sub: string;
-  valid: boolean;
-}
-
 export const newChanges = (): ChangesView => ({ list: null, loading: false, error: null, for: null, tab: false, hideViewed: false, range: ALL_CHANGES, ignoreSpace: false, compare: null });
-
-/** The range a list's viewed ticks are kept under in the server: empty for a range to disk, else `<from>..<to>` by commit IDs. */
-export function tickRange(list: ChangesList): string {
-  return list.to === 'worktree' ? '' : `${list.from === 'base' ? (list.base ?? list.head) : list.from}..${list.to === 'HEAD' ? list.head : list.to}`;
-}
-
-/** Which of the range menu's choices a range is: every change since the base, the uncommitted ones, one commit's own, or two points compared. */
-export type RangeKind = 'all' | 'uncommitted' | 'commit' | 'compare';
-
-export function rangeKind(range: ChangeRange, commits: readonly CommitInfo[], base: string | null = null): RangeKind {
-  if (range.to === 'worktree') {
-    return range.from === 'base' ? 'all' : range.from === 'HEAD' ? 'uncommitted' : 'compare';
-  }
-
-  const commit = commits.find((one) => one.sha === range.to);
-  const from = range.from === 'base' ? base : range.from;
-
-  return commit !== undefined && commit.parent !== null && commit.parent === from ? 'commit' : 'compare';
-}
-
-/** A point of a range by name: the base, the working tree, HEAD, or a commit by its short ID. */
-export function pointLabel(point: string, base: string | null): string {
-  return point === 'base' || point === base ? 'Base' : point === 'worktree' ? 'Working tree' : point === 'HEAD' ? 'HEAD' : short(point);
-}
-
-/** What the range button says: the range in a few words. */
-export function rangeLabel(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): string {
-  const kind = rangeKind(range, commits, base);
-  const commit = commits.find((one) => one.sha === range.to);
-
-  return kind === 'all' ? 'All changes' : kind === 'uncommitted' ? 'Uncommitted' : kind === 'commit' ? `${short(commit!.sha)} ${commit!.subject}` : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}`;
-}
-
-/** The range in full, for the range button's tooltip and the bar note's. */
-export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): string {
-  const kind = rangeKind(range, commits, base);
-  const commit = commits.find((one) => one.sha === range.to);
-
-  return kind === 'all'
-    ? base === null
-      ? 'Uncommitted changes only, no merge base'
-      : `All changes since the base, ${short(base)}`
-    : kind === 'uncommitted'
-      ? 'Uncommitted changes, against the last commit'
-      : kind === 'commit'
-        ? `Commit ${short(commit!.sha)}: ${commit!.subject}`
-        : `From ${pointLabel(range.from, base)} to ${pointLabel(range.to, base)}`;
-}
 
 const STATUS_TITLES: Record<ChangeStatus, string> = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', U: 'Untracked', C: 'Conflict' };
 const STAGE_TITLES: Record<ChangeStage, string> = { committed: 'committed', staged: 'staged', working: 'unstaged', untracked: 'untracked' };
@@ -285,21 +230,6 @@ function GoToMenu({ changes, close }: { changes: ChangesView; close: () => void 
 const inBar = (): void => undefined;
 
 const RANGE_ICONS: Record<RangeKind, string> = { all: 'diff-multiple', uncommitted: 'diff-modified', commit: 'git-commit', compare: 'git-compare' };
-
-/**
- * Where a point stands in the branch's history, so a range's end must be newer than its start: the working tree, then each commit since the
- * base, newest first, then the base.
- */
-export function pointOrder(point: string, commits: readonly CommitInfo[], base: string | null): number {
-  const at = commits.findIndex((one) => one.sha === point);
-
-  return point === 'worktree' ? -1 : point === 'HEAD' ? 0 : at !== -1 ? at : point === 'base' || point === base ? commits.length : Number.NaN;
-}
-
-/** Whether Compare can show a range: its end newer than its start. */
-export function compareValid(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): boolean {
-  return pointOrder(range.to, commits, base) < pointOrder(range.from, commits, base);
-}
 
 /** What the bar shows beside the list: the tree's button while the tree is not pinned, the file shown over the diffs, the Compare picker's points while it is open, and this device's choices. */
 export interface BarTree {

@@ -3,14 +3,15 @@
 // this module writes the slice; the tab's component draws it (changesPane.tsx).
 import { largeReason } from './changesWindow.js';
 import { DiffScheduler } from './diffScheduler.js';
-import { compareValid, patchLines, rowShape, tickRange } from './changes.js';
-import type { ChangesView, ComparePoint } from './changes.js';
-import { commitTime, setUseCommitterDate, usesCommitterDate } from './commitDate.js';
-import { timeAgo as ago } from '@switchboard/core/time';
+import { patchLines, rowShape } from './changes.js';
+import type { ChangesView } from './changes.js';
+import { branchCommits, comparePoints as comparePointsOf, compareRange, tickRange } from './rangeModel.js';
+import type { ComparePoint } from './rangeModel.js';
+import { setUseCommitterDate, usesCommitterDate } from './commitDate.js';
 import { device } from '../shell/deviceStorage.js';
 import { quoteText } from '../files/fileView.js';
 import { LAYOUT_KEY } from '../files/wrapPreference.js';
-import { ALL_CHANGES, UNCOMMITTED, openOf, pointName, rangeOf, sameRange, short } from '../files/repositoryModel.js';
+import { ALL_CHANGES, UNCOMMITTED, openOf, pointName, rangeOf, sameRange } from '../files/repositoryModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import { newTabView, tabCommands } from '../files/repositoryTab.js';
 import type { TabDeps, TabView } from '../files/repositoryTab.js';
@@ -261,20 +262,8 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     }
   };
 
-  /** This branch's commits newest first, as the stack orders them past the list's 200, else as the list does. */
-  const treeCommits = (): readonly CommitInfo[] => {
-    const stack = repository.get().reads.stack;
-    const list = repository.get().list?.commits ?? [];
-
-    if (stack === null) {
-      return list;
-    }
-
-    const infos = new Map([...(stack.infos ?? []), ...list].map((one) => [one.sha, one]));
-    const order = [...stack.commitIds, ...stack.links.filter((link) => link.relation === 'below').flatMap((link) => link.commitIds)];
-
-    return order.map((sha) => infos.get(sha)).filter((one): one is CommitInfo => one !== undefined);
-  };
+  /** This branch's commits newest first. */
+  const treeCommits = (): readonly CommitInfo[] => branchCommits(repository.get().list, repository.get().reads.stack);
 
   /** Closes the flyout, as choosing a row in it does, while the tree is not pinned. */
   const closeFlyout = (pinned: boolean): void => {
@@ -401,56 +390,8 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     });
   };
 
-  /**
-   * What the Compare picker offers for `point`: this branch's commits, then each base by name followed by its commits, then the default branch,
-   * leaving out `point` itself; a point that is no commit or base of the branch's line cannot be compared.
-   */
-  const comparePoints = (point: string): { label: string; points: ComparePoint[] } => {
-    const { list, reads } = repository.get();
-    const stack = reads.stack;
-    const commits = treeCommits();
-    const base = list?.base ?? null;
-    const infos = new Map<string, CommitInfo>([...(list?.commits ?? []), ...(stack?.infos ?? [])].map((one) => [one.sha, one]));
-    const all: ComparePoint[] = [];
-    const seen = new Set<string>();
-    const now = Date.now();
-    const useCommitterDate = usesCommitterDate();
-    const add = (one: Omit<ComparePoint, 'valid'>) => {
-      if (seen.has(one.point)) {
-        return;
-      }
-
-      seen.add(one.point);
-      all.push({ ...one, valid: compareValid({ from: one.point, to: point }, commits, base) || compareValid({ from: point, to: one.point }, commits, base) });
-    };
-    const commit = (sha: string) => {
-      const info = infos.get(sha);
-
-      add({ point: sha, kind: 'commit', label: info?.subject ?? short(sha), sub: info === undefined ? short(sha) : `${short(sha)} · ${ago(commitTime(info, useCommitterDate), now)}` });
-    };
-
-    (stack?.commitIds ?? list?.commits.map((one) => one.sha) ?? []).forEach(commit);
-
-    for (const link of stack?.links ?? []) {
-      if (link.relation !== 'below') {
-        continue;
-      }
-
-      if (link.forkPoint !== null) {
-        add({ point: link.forkPoint, kind: 'branch', label: link.name, sub: short(link.forkPoint) });
-      }
-
-      link.commitIds.forEach(commit);
-    }
-
-    const main = stack?.main.ref;
-
-    add({ point: 'base', kind: 'branch', label: main == null ? 'Default branch' : main.slice(main.indexOf('/') + 1), sub: 'default branch' });
-
-    const chosen = all.find((one) => one.point === point);
-
-    return { label: chosen?.label ?? short(point), points: all.filter((one) => one.point !== point) };
-  };
+  /** What the Compare picker offers for `point`. */
+  const comparePoints = (point: string): { label: string; points: ComparePoint[] } => comparePointsOf(repository.get().list, repository.get().reads.stack, point, Date.now(), usesCommitterDate());
 
   /** Goes to the next or previous change from the last one gone to, or from the file at the top, across files; a file with no diff drawn yet is gone to whole. */
   const stepHunk = (mount: ChangesMount, shown: readonly ChangeRow[], at: number, step: 1 | -1): void => {
@@ -696,11 +637,9 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       update({ compare: null });
 
       if (from !== null && list !== null) {
-        const forward = { from, to };
-        const commits = treeCommits();
-        const range = compareValid(forward, commits, list.base) ? forward : { from: to, to: from };
+        const range = compareRange(from, to, treeCommits(), list.base);
 
-        if (compareValid(range, commits, list.base)) {
+        if (range !== null) {
           closeFlyout(pinned);
           setRange(range);
           openChanges(null);
