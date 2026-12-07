@@ -1,5 +1,6 @@
 // The Changes tab's diff reads (architecture.md § Web page, Changes tab): which files' diffs are read and held for the viewer, through the
 // window changesWindow.ts sets, each read against the list's range and dropped when the range, the list's row or the conversation changes.
+// The viewer's component gives it the rows in view at each pump, and draws each answer it announces and a placeholder for each diff given up.
 import { DIFF_BUDGET, evictions, MAX_IN_FLIGHT, rowKey, wantedIndexes } from './changesWindow.js';
 import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
@@ -7,7 +8,7 @@ import type { RepositorySlice } from '../files/repository.js';
 import { DIFF } from '@switchboard/protocol/changeRoutes';
 import type { ChangeRow, ChangesList, DiffData } from '@switchboard/protocol';
 import { errorOf, onlyRange } from '../files/repositoryModel.js';
-import type { ChangesMount, RowContent } from '../diff/types.js';
+import type { RowContent } from '../diff/types.js';
 
 /** A file's diff as read: on its way, read, or why not. */
 export type DiffEntry = { state: 'loading' } | { state: 'ok'; data: DiffData; version: string } | { state: 'error'; error: string };
@@ -57,17 +58,18 @@ export interface DiffSchedulerDeps {
   key(): string | null;
   /** The repository whose list's diffs are read. */
   repository: RepositorySlice;
-  /** The viewer the diffs show in, null before it mounts. */
-  mount(): ChangesMount | null;
   /** The rows the Changes tab shows, in the list's order. */
   rows(): ChangeRow[];
-  /** Whether a file is collapsed to its header, so its diff is not read. */
-  collapsed(path: string): boolean;
+  /** The files collapsed to their header, whose diffs are not read. */
+  collapsed(): ReadonlySet<string>;
   /** Whether the diffs ignore whitespace (`ws=ignore`). */
   ignoreSpace(): boolean;
   /** Whether the page is this computer's, which can open VS Code. */
   local(): boolean;
 }
+
+/** A read answered: a row's content to draw, or null when only the view should be read for again. */
+export type DiffAnswer = { readonly path: string; readonly content: RowContent } | null;
 
 /** Reads the diffs the viewer wants, at most {@link MAX_IN_FLIGHT} at a time, and holds them within {@link DIFF_BUDGET}, the furthest given up first. */
 export class DiffScheduler {
@@ -77,6 +79,7 @@ export class DiffScheduler {
   readonly #inFlight = new Map<string, string>();
   /** The keys a read failed for, retried once the list is read again. */
   readonly #failed = new Set<string>();
+  readonly #listeners = new Set<(answer: DiffAnswer) => void>();
 
   constructor(private readonly deps: DiffSchedulerDeps) {}
 
@@ -90,6 +93,19 @@ export class DiffScheduler {
   /** A list was read: a read that failed is made again. */
   retry(): void {
     this.#failed.clear();
+    this.#announce(null);
+  }
+
+  /** Runs `listener` after each read answers, and after a retry, until the returned function is called. */
+  subscribe(listener: (answer: DiffAnswer) => void): () => void {
+    this.#listeners.add(listener);
+    return () => void this.#listeners.delete(listener);
+  }
+
+  #announce(answer: DiffAnswer): void {
+    for (const listener of [...this.#listeners]) {
+      listener(answer);
+    }
   }
 
   /** What is held of a file's diff, for the viewer's row. */
@@ -123,21 +139,18 @@ export class DiffScheduler {
     return ref === null ? null : `${ref}${this.deps.ignoreSpace() ? ' ws' : ''}`;
   }
 
-  /** Starts the reads the view wants, then gives up cached diffs past the budget, the furthest first. */
-  pump(): void {
-    const mounted = this.deps.mount();
+  /**
+   * Starts the reads the rows meeting the view (`visible`, the viewer's) want, then gives up cached diffs past the budget, the furthest first;
+   * gives the paths given up, which the viewer draws as placeholders.
+   */
+  pump(visible: { first: number; last: number } | null): string[] {
     const base = this.#ref();
-
-    if (mounted === null) {
-      return;
-    }
-
     const rows = this.deps.rows();
-    const visible = mounted.visible();
+    const collapsed = this.deps.collapsed();
     // A collapsed file shows only its header, so its diff is not read until it is expanded.
     const wanted = wantedIndexes(visible, rows.length)
       .map((index) => rows[index]!)
-      .filter((row) => !this.deps.collapsed(row.path));
+      .filter((row) => !collapsed.has(row.path));
 
     for (const row of wanted) {
       if (this.#inFlight.size >= MAX_IN_FLIGHT) {
@@ -161,15 +174,10 @@ export class DiffScheduler {
     );
 
     for (const path of out) {
-      const height = mounted.heightOf(path);
-
       this.#cached.delete(path);
-
-      // A placeholder as tall as the diff was, so the view does not move.
-      if (height !== undefined) {
-        mounted.setRow(path, null, mounted.linesFor(height));
-      }
     }
+
+    return out;
   }
 
   /** Reads one file's diff, the patch alone, sending the ETag of what is cached for it so an unchanged one answers 304. */
@@ -218,25 +226,21 @@ export class DiffScheduler {
 
     // The list was read again meanwhile and the row changed: this answer is for content no longer shown.
     if (now === undefined || rowKey(this.#ref(), now) !== key) {
-      this.pump();
+      this.#announce(null);
       return;
     }
 
     if (failed) {
       // A failed read shows why but holds nothing, so it is read again once the list is.
       this.#failed.add(key);
-      this.deps.mount()?.setRow(row.path, next.content);
-    } else {
-      const current = this.#cached.get(row.path);
-
-      this.#cached.set(row.path, next);
-
-      if (current === undefined || next.content !== current.content) {
-        this.deps.mount()?.setRow(row.path, next.content);
-      }
+      this.#announce({ path: row.path, content: next.content });
+      return;
     }
 
-    this.pump();
+    const current = this.#cached.get(row.path);
+
+    this.#cached.set(row.path, next);
+    this.#announce(current === undefined || next.content !== current.content ? { path: row.path, content: next.content } : null);
   }
 
   /** Reads a file's diff with both sides, for a region of its patch-only diff expanded; null when it cannot be read. */
@@ -266,7 +270,7 @@ export class DiffScheduler {
     // The file changed since its patch was read: its sides would not match, so its diff is read again instead.
     if (generation === model.get().rangeGen && cached !== undefined && data.patch !== shown) {
       cached.key = '';
-      this.pump();
+      this.#announce(null);
       return null;
     }
 

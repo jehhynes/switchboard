@@ -234,9 +234,12 @@ export function FilesPane({ pane, files, ports }: { pane: HTMLElement; files: Fi
       )}
       rowToggled={files.rowToggled}
       drawn={files.drawn}
-    >
-      <p class="empty">Choose a file in the tree to show it here.</p>
-    </RepositoryPane>
+      host={() => (
+        <div class="diff-host">
+          <p class="empty">Choose a file in the tree to show it here.</p>
+        </div>
+      )}
+    />
   );
 }
 

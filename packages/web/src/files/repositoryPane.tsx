@@ -69,14 +69,14 @@ export interface RepositoryPaneProps {
   bar(shown: Shown, treeButton: VNode | null): ComponentChildren;
   /** The tree, pinned or as a flyout, and whether it can pin. */
   tree(pinned: boolean, canPin: boolean): VNode;
-  /** What the tab shows under its bar. */
-  children: ComponentChildren;
+  /** What the tab shows under its bar, a `.diff-host` element, with the layout the view shows with. */
+  host(shown: Shown): VNode;
   /** A tree row was opened or closed, by its key; a commit's row names its commit. */
   rowToggled(key: string, open: boolean, sha: string | undefined): void;
   /** A key in the tab's view with no file shown; true when it was the view's. */
   viewKey?(event: KeyboardEvent): boolean;
   /** The view was drawn, its layout as given, or left the page (null). */
-  drawn(view: HTMLElement | null, shown: Shown): void;
+  drawn?(view: HTMLElement | null, shown: Shown): void;
 }
 
 /**
@@ -297,7 +297,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       resize?.disconnect();
       document.removeEventListener('pointerdown', press);
       window.removeEventListener('blur', blur);
-      latest.current.drawn(null, shownIn(pane));
+      latest.current.drawn?.(null, shownIn(pane));
     };
   }, [pane]);
 
@@ -311,7 +311,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
 
     // The flyout opens under the bar, however many lines the bar wraps to, so it never covers the bar's controls.
     treeRef.current!.style.top = pinned ? '' : `${bar.offsetHeight}px`;
-    latest.current.drawn(element.current!, shown);
+    latest.current.drawn?.(element.current!, shown);
   });
 
   const pageKey = ports.key() ?? '';
@@ -332,7 +332,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       <div class="changes-bar" ref={barRef}>
         {props.bar(shown, pinned ? null : <TreeButton flyout={view.flyout} files={mode === 'files'} onClick={flyout} buttonRef={treeButton} />)}
       </div>
-      <div class="diff-host">{props.children}</div>
+      {props.host(shown)}
       {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} pageKey={pageKey} loadDiff={ports.loadDiff} {...(ports.drawDiagrams === undefined ? {} : { drawDiagrams: ports.drawDiagrams })} links={ports.links} select={commands.selectInFile} />}
     </div>
   );

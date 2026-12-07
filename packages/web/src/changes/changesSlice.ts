@@ -1,9 +1,10 @@
 // The Changes tab's slice (PRD R118, architecture.md § Web page, Changes tab): what the tab shows of the repository's list, its toggles
-// and the Compare picker, which files are collapsed, and the commands its controls run, with the diff viewer and the diff reads the tab's view mounts. Only
-// this module writes the slice; the tab's component draws it (changesPane.tsx).
+// and the Compare picker, which files are collapsed, the file the diffs go to next, and the commands its controls run, with the diff reads
+// that outlast a mount of the viewer. Only this module writes the slice; the tab's components draw it (changesPane.tsx) and mount the diff
+// viewer over it (changesDiffs.tsx).
 import { largeReason } from './changesWindow.js';
 import { DiffScheduler } from './diffScheduler.js';
-import { patchLines, rowShape } from './changes.js';
+import { patchLines } from './changes.js';
 import type { ChangesView } from './changes.js';
 import { branchCommits, comparePoints as comparePointsOf, compareRange, tickRange } from './rangeModel.js';
 import type { ComparePoint } from './rangeModel.js';
@@ -15,13 +16,12 @@ import { ALL_CHANGES, UNCOMMITTED, openOf, pointName, rangeOf, sameRange } from 
 import type { ChangeRange } from '../files/repositoryModel.js';
 import { newTabView, tabCommands } from '../files/repositoryTab.js';
 import type { TabDeps, TabView } from '../files/repositoryTab.js';
-import type { Shown } from '../files/repositoryPane.js';
 import type { Store } from '../shell/store.js';
 import type { ChangeRow, CommitInfo } from '@switchboard/protocol';
+import type { LineRange } from '../diff/types.js';
 import type { Viewed } from '@switchboard/protocol/events';
 import type { ViewedTick } from '@switchboard/protocol/changeRoutes';
 import type { Called } from '../connection/call.js';
-import type { ChangesMount, DiffModule } from '../diff/types.js';
 
 interface ChangesTabView extends TabView {
   /** Whether the tab leaves out the files ticked viewed. */
@@ -40,9 +40,15 @@ interface ChangesTabView extends TabView {
   readonly largeSeen: ReadonlySet<string>;
   /** Whether the next mount collapses the viewed files: only when the tab opens, so a file the operator expanded stays so across remounts. */
   readonly collapseViewed: boolean;
+  /** The file the diffs bring to the top once the viewer shows the rows, as from a row picked; null for none. */
+  readonly jump: string | null;
+  /** The file last ticked viewed here: a new value brings the next shown file's header to the top while the ticked file's header is there. */
+  readonly tickedTop: { readonly path: string } | null;
+  /** The files another device ticked viewed since the diffs last looked, which collapse unless the diffs show them on screen. */
+  readonly remoteTicks: ReadonlySet<string>;
 }
 
-const newView = (): ChangesTabView => ({ ...newTabView(), hideViewed: false, ignoreSpace: false, compare: null, focusPath: null, collapsed: new Set(), viewedCollapsed: new Set(), largeSeen: new Set(), collapseViewed: false });
+const newView = (): ChangesTabView => ({ ...newTabView(), hideViewed: false, ignoreSpace: false, compare: null, focusPath: null, collapsed: new Set(), viewedCollapsed: new Set(), largeSeen: new Set(), collapseViewed: false, jump: null, tickedTop: null, remoteTicks: new Set() });
 
 export interface ChangesDeps extends TabDeps {
   /** Shows the Changes tab, in the side column on a wide screen and in the conversation's strip on a narrower one. */
@@ -57,36 +63,17 @@ export interface ChangesDeps extends TabDeps {
   local(): boolean;
 }
 
-/** The diff viewer as the tab's view mounted it: its host, the layout it was given, and the rows it was given, by their shape. */
-interface Viewer {
-  readonly host: HTMLElement;
-  readonly mount: ChangesMount;
-  layout: string;
-  paths: string[];
-}
-
 /** Adds the Changes tab's slice to the store and gives its selectors and commands. */
 export function changesSlice(store: Store, deps: ChangesDeps) {
   const slice = store.own<'changes', ChangesTabView>('changes', newView());
   const update = (change: Partial<ChangesTabView>): void => slice.set({ ...slice.get(), ...change });
   const commands = tabCommands(slice.get, update, deps);
   const repository = deps.repository;
-  /** The tab's diff viewer and the host it draws into, null before the tab's view mounts it or once its host left the page. */
-  let viewer: Viewer | null = null;
-  /** Each file's header element the viewer shows after its counts, and before its name, by path, drawn again on every draw. */
-  const metas = new Map<string, HTMLElement>();
-  const prefixes = new Map<string, HTMLElement>();
-  /** The file to bring to the top once the viewer has mounted. */
-  let jump: string | null = null;
-  /** The hunk n and p last went to, so the next press goes on from it while its file is the one at the top. */
-  let hunk: { path: string; index: number } | null = null;
   /**
    * The ticks being posted, by the server's tick they set: the work item's, the file's content and, for a list to a commit, its range; every
    * list to disk shares one tick, so the tree's tick and a diff's of the same file post one after the other.
    */
   const ticking = new Map<string, { viewed: boolean }>();
-  /** The view the tab drew last, while it is in the page. */
-  let drawn: HTMLElement | null = null;
   const set = (current: ReadonlySet<string>, path: string, on: boolean): ReadonlySet<string> => {
     const next = new Set(current);
 
@@ -100,14 +87,18 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     return slice.get().hideViewed ? all.filter((row) => row.viewed !== true) : all;
   };
-  const diffs = new DiffScheduler({ ...deps, mount: () => viewer?.mount ?? null, rows: () => [...rows()], collapsed: (path) => slice.get().collapsed.has(path), ignoreSpace: () => slice.get().ignoreSpace });
+  /**
+   * The files collapsed to their header: those the slice holds, and each binary, generated or large file the list has that `listRead` has not
+   * collapsed yet, so its diff is never read in between.
+   */
+  const collapsed = (): ReadonlySet<string> => {
+    const now = slice.get();
+    const unseen = (repository.get().list?.rows ?? []).filter((row) => !now.largeSeen.has(row.path) && largeReason(row) !== null);
 
-  /** Reads what the view wants, while the tab is open. */
-  const pump = (): void => {
-    if (slice.get().open) {
-      diffs.pump();
-    }
+    return unseen.length === 0 ? now.collapsed : new Set([...now.collapsed, ...unseen.map((row) => row.path)]);
   };
+  /** The diffs read for the rows, kept while the viewer mounts again, as when the tab is chosen again. */
+  const diffs = new DiffScheduler({ ...deps, rows: () => [...rows()], collapsed, ignoreSpace: () => slice.get().ignoreSpace });
 
   /** Collapses each binary, generated or large file the first time the list has it, so its diff is read only when it is expanded. */
   const collapseLarge = (): void => {
@@ -116,116 +107,30 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
       if (!now.largeSeen.has(row.path) && largeReason(row) !== null) {
         update({ largeSeen: set(now.largeSeen, row.path, true), collapsed: set(now.collapsed, row.path, true) });
-        viewer?.mount.setCollapsed(row.path, true);
       }
     }
   };
 
-  /** Gives the viewer the rows shown now, drops cached diffs of rows that went, and reads what the view wants. */
-  const syncRows = (): void => {
-    const list = repository.get().list;
-
-    // A file collapsed for its tick expands once the tick is gone, as when the file changed since it was ticked.
-    for (const path of [...slice.get().viewedCollapsed]) {
-      if (list?.rows.find((one) => one.path === path)?.viewed !== true) {
-        const now = slice.get();
-
-        update({ viewedCollapsed: set(now.viewedCollapsed, path, false), collapsed: set(now.collapsed, path, false) });
-        viewer?.mount.setCollapsed(path, false);
-      }
-    }
-
-    collapseLarge();
-
-    const shown = rows();
-
-    diffs.keep(new Set(list?.rows.map((row) => row.path) ?? []));
-
-    if (viewer !== null) {
-      const next = shown.map(rowShape);
-      const before = new Map(viewer.paths.map((shape) => [JSON.parse(shape)[0] as string, shape]));
-
-      if (next.join('\u0000') !== viewer.paths.join('\u0000')) {
-        viewer.paths = next;
-        viewer.mount.setRows([...shown]);
-
-        for (const [index, row] of shown.entries()) {
-          // A row shown again draws what is cached for it, and its collapse; a row whose header data changed gets a placeholder drawn from it.
-          if (before.get(row.path) !== next[index]) {
-            viewer.mount.setRow(row.path, diffs.content(row.path) ?? null);
-            viewer.mount.setCollapsed(row.path, slice.get().collapsed.has(row.path));
-          }
-        }
-      }
-    }
-
-    pump();
-  };
-
-  /** Collapses or expands a file, keeping that for when the viewer mounts again, and turns its chevron. */
+  /**
+   * Collapses or expands a file, kept for when the viewer mounts again; `byTick` when its Viewed tick collapses it. It settles another device's
+   * tick of the file still waiting for the diffs.
+   */
   const setCollapsed = (path: string, collapsed: boolean, byTick = false): void => {
     const now = slice.get();
 
-    update({ viewedCollapsed: set(now.viewedCollapsed, path, byTick && collapsed), collapsed: set(now.collapsed, path, collapsed) });
-    viewer?.mount.setCollapsed(path, collapsed);
-    deps.draw();
-    pump();
-  };
-
-  /** A tick changed: the tab's dot and counts follow, and with viewed files hidden, so do its rows. */
-  const viewedChanged = (): void => {
-    if (slice.get().hideViewed) {
-      syncRows();
-    }
-
+    update({ viewedCollapsed: set(now.viewedCollapsed, path, byTick && collapsed), collapsed: set(now.collapsed, path, collapsed), remoteTicks: set(now.remoteTicks, path, false) });
     deps.draw();
   };
 
   /**
    * A tick collapses the file and an untick expands it in place, as on a pull request; a file ticked while its header was at the top brings the
-   * next file's header there, so reading goes on downward.
+   * next file's header there, so reading goes on downward (`tickedTop`).
    */
   const tickCollapse = (path: string, viewed: boolean): void => {
-    const mounted = viewer;
-    const top = viewed && mounted !== null && mounted.mount.current() === path;
+    const now = slice.get();
 
-    setCollapsed(path, viewed, true);
-
-    if (top) {
-      // The next file after it in the list that the tab still shows: with viewed files hidden, the ticked file has already left the tab.
-      const all = repository.get().list?.rows ?? [];
-      const shown = new Set(rows().map((one) => one.path));
-      const next = all.slice(all.findIndex((one) => one.path === path) + 1).find((one) => shown.has(one.path));
-
-      if (next !== undefined) {
-        mounted.mount.scrollToFile(next.path);
-      }
-    }
-  };
-
-  /** Whether a row of the tab meets the view now. */
-  const onScreen = (path: string): boolean => {
-    const visible = viewer?.mount.visible() ?? null;
-    const index = rows().findIndex((one) => one.path === path);
-
-    return visible !== null && index >= visible.first && index <= visible.last;
-  };
-
-  const scrollToJump = (): void => {
-    if (jump !== null && viewer !== null) {
-      viewer.mount.scrollToFile(jump);
-      jump = null;
-    }
-  };
-
-  /** Ends the viewer, its header elements with it. */
-  const unmount = (): void => {
-    metas.clear();
-    prefixes.clear();
-    viewer?.mount.dispose();
-    // What the viewer drew goes with it, so the view says what it shows in its place.
-    viewer?.host.replaceChildren();
-    viewer = null;
+    update({ viewedCollapsed: set(now.viewedCollapsed, path, viewed), collapsed: set(now.collapsed, path, viewed), remoteTicks: set(now.remoteTicks, path, false), ...(viewed ? { tickedTop: { path } } : {}) });
+    deps.draw();
   };
 
   /**
@@ -284,10 +189,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     repository.setRange(range);
     diffs.clear();
-    hunk = null;
-    jump = null;
-    update({ selection: null, file: null, collapseViewed: true });
-    unmount();
+    update({ selection: null, file: null, collapseViewed: true, jump: null, tickedTop: null });
     void repository.readList();
   };
 
@@ -309,11 +211,9 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       // A file hidden as viewed shows again when picked.
       if (slice.get().hideViewed && repository.get().list?.rows.find((row) => row.path === path)?.viewed === true) {
         update({ hideViewed: false });
-        syncRows();
       }
 
-      jump = path;
-      scrollToJump();
+      update({ jump: path });
     }
 
     if (opening) {
@@ -338,10 +238,11 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     const viewed = row.viewed !== true;
     const gen = repository.get().rangeGen;
 
+    // Collapsed before the tick shows, so the diffs still have the file where it was when they look for it at the top.
+    tickCollapse(path, viewed);
     // A list to disk keeps its ticks with the uncommitted list's, so the tree's tick follows.
     repository.tick(path, row.hash, viewed, { list: true, uncommitted: list.to === 'worktree' });
-    tickCollapse(path, viewed);
-    viewedChanged();
+    deps.draw();
 
     await post(path, row.hash, posted ?? rangeOf(list), viewed, (sent, error) => {
       // A refusal after another range or work item was chosen leaves the list shown now as it is.
@@ -352,7 +253,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       repository.tick(path, row.hash, !sent, { list: true, uncommitted: list.to === 'worktree' });
       setCollapsed(path, !sent, true);
       repository.fail(error);
-      viewedChanged();
+      deps.draw();
       void refresh();
     });
   };
@@ -376,7 +277,7 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     const item = repository.get().for;
 
     repository.tick(path, row.hash, viewed, { list: false, uncommitted: true });
-    viewedChanged();
+    deps.draw();
     await post(path, row.hash, UNCOMMITTED, viewed, (sent, error) => {
       // A refusal after the page left the work item leaves the work item shown now as it is.
       if (item !== repository.get().for) {
@@ -386,45 +287,8 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       repository.tick(path, row.hash, !sent, { list: false, uncommitted: true });
       repository.fail(error);
       void repository.readTree();
-      viewedChanged();
+      deps.draw();
     });
-  };
-
-  /** What the Compare picker offers for `point`. */
-  const comparePoints = (point: string): { label: string; points: ComparePoint[] } => comparePointsOf(repository.get().list, repository.get().reads.stack, point, Date.now(), usesCommitterDate());
-
-  /** Goes to the next or previous change from the last one gone to, or from the file at the top, across files; a file with no diff drawn yet is gone to whole. */
-  const stepHunk = (mount: ChangesMount, shown: readonly ChangeRow[], at: number, step: 1 | -1): void => {
-    const collapsed = slice.get().collapsed;
-    // The first press in a file goes on from the line at the top of the view, so it never jumps back past what the operator scrolled to.
-    const here = shown[at]!.path;
-    const starts0 = collapsed.has(here) ? [] : mount.hunkStarts(here);
-    const line = mount.topLine(here);
-    const before = line === null ? -1 : starts0.filter((one) => one.line < line).length - 1;
-    const atLine = line !== null && starts0[before + 1]?.line === line ? before + 1 : before;
-    const from = hunk !== null && hunk.path === here ? hunk : { path: here, index: line === null ? (step === 1 ? -1 : 0) : step === 1 ? atLine : before + 1 };
-    let file = at;
-    let index = from.index + step;
-
-    while (file >= 0 && file < shown.length) {
-      const path = shown[file]!.path;
-      const starts = collapsed.has(path) ? [] : mount.hunkStarts(path);
-
-      if (file !== at && starts.length === 0) {
-        hunk = null;
-        mount.scrollToFile(path);
-        return;
-      }
-
-      if (index >= 0 && index < starts.length) {
-        hunk = { path, index };
-        mount.scrollToLine(path, starts[index]!.line, starts[index]!.side);
-        return;
-      }
-
-      file += step;
-      index = step === 1 ? 0 : file >= 0 && file < shown.length ? (collapsed.has(shown[file]!.path) ? 0 : mount.hunkStarts(shown[file]!.path).length) - 1 : -1;
-    }
   };
 
   /**
@@ -452,13 +316,17 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     get: slice.get,
     subscribe: slice.subscribe,
     rows,
+    collapsed,
+    diffs,
     setRange,
     refresh,
     openChanges,
     toggleViewed,
     tickUncommitted,
-    comparePoints,
-    treeCommits,
+    setCollapsed,
+
+    /** What the Compare picker offers for `point`, by the list and the stack read. */
+    comparePoints: (point: string): { label: string; points: ComparePoint[] } => comparePointsOf(repository.get().list, repository.get().reads.stack, point, Date.now(), usesCommitterDate()),
 
     /** The tab as its strip and bar draw it: the repository's list and range, and the tab's own toggles. */
     tabView(): ChangesView {
@@ -471,16 +339,27 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     /** The conversation changed: the diffs, the tab and its picker go. */
     reset(): void {
       diffs.clear();
-      hunk = null;
-      jump = null;
-      unmount();
       slice.set(newView());
     },
 
-    /** A list was read: its rows go to the viewer, and a diff whose read failed is read again. */
+    /**
+     * A list was read: a file collapsed for its tick expands once the tick is gone, as when the file changed since it was ticked, a large file
+     * new to the list collapses, the diffs of files the list no longer has go, and a diff whose read failed is read again.
+     */
     listRead(): void {
+      const list = repository.get().list;
+
+      for (const path of [...slice.get().viewedCollapsed]) {
+        if (list?.rows.find((one) => one.path === path)?.viewed !== true) {
+          const now = slice.get();
+
+          update({ viewedCollapsed: set(now.viewedCollapsed, path, false), collapsed: set(now.collapsed, path, false) });
+        }
+      }
+
+      collapseLarge();
+      diffs.keep(new Set(list?.rows.map((row) => row.path) ?? []));
       diffs.retry();
-      syncRows();
     },
 
     /** Another device ticked a file or cleared its tick: the list follows it while the file's content is the one ticked. */
@@ -499,16 +378,60 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       if (row !== undefined) {
         repository.tick(row.path, row.hash, data['viewed'], { list: true, uncommitted: false });
 
-        // Collapsed only while off screen, so nothing is pulled from under the reader.
-        if (data['viewed'] && !onScreen(row.path)) {
-          setCollapsed(row.path, true, true);
-        } else if (!data['viewed'] && slice.get().viewedCollapsed.has(row.path)) {
+        if (data['viewed']) {
+          // Collapsed only while off screen, so nothing is pulled from under the reader: the diffs decide (`settleRemoteTicks`).
+          update({ remoteTicks: set(slice.get().remoteTicks, row.path, true) });
+        } else if (slice.get().viewedCollapsed.has(row.path)) {
           // A file collapsed for its tick opens when another device clears it.
           setCollapsed(row.path, false);
+        } else {
+          update({ remoteTicks: set(slice.get().remoteTicks, row.path, false) });
         }
 
-        viewedChanged();
+        deps.draw();
       }
+    },
+
+    /** The diffs looked at the files another device ticked: each collapses for its tick unless `shown` says the diffs show it on screen. */
+    settleRemoteTicks(shown: (path: string) => boolean): void {
+      const now = slice.get();
+      const collapsing = [...now.remoteTicks].filter((path) => !shown(path));
+
+      update({
+        remoteTicks: new Set(),
+        viewedCollapsed: new Set([...now.viewedCollapsed, ...collapsing]),
+        collapsed: new Set([...now.collapsed, ...collapsing]),
+      });
+
+      if (collapsing.length > 0) {
+        deps.draw();
+      }
+    },
+
+    /**
+     * The viewer mounted with `shown`: when the tab has just opened, its viewed files start collapsed, as on a pull request; files another device
+     * ticked while no viewer showed collapse for their ticks.
+     */
+    diffsMounted(shown: readonly ChangeRow[]): void {
+      const now = slice.get();
+      const viewed = now.collapseViewed ? shown.filter((one) => one.viewed === true).map((one) => one.path) : [];
+      const collapsing = [...viewed, ...now.remoteTicks];
+
+      update({ collapseViewed: false, remoteTicks: new Set(), collapsed: new Set([...now.collapsed, ...collapsing]), viewedCollapsed: new Set([...now.viewedCollapsed, ...collapsing]) });
+    },
+
+    /** The diffs brought the file asked for to the top. */
+    jumped(): void {
+      update({ jump: null });
+    },
+
+    /** Lines selected in a file's diff, or the selection cleared (null): Quote is offered for them. */
+    selectDiff(path: string | null, range: LineRange | null): void {
+      // Lines selected across both sides of a change, from removed lines into added ones, are not one revision's text, so Quote is not offered.
+      const across = range !== null && range.endSide !== undefined && range.endSide !== (range.side ?? 'additions');
+
+      update({ selection: path === null || range === null || across ? null : { path, range, in: 'diff' } });
+      deps.draw();
     },
 
     /** Builds the quote of the selected lines, of the file view or of one file's diff, and puts it in the message. */
@@ -564,10 +487,9 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       deps.draw();
     },
 
+    /** Every cached diff was read with the other mode; the diffs read them again for this one. */
     whitespace(): void {
       update({ ignoreSpace: !slice.get().ignoreSpace });
-      // Every cached diff was read with the other mode; the view reads them again for this one.
-      syncRows();
       deps.draw();
     },
 
@@ -577,21 +499,18 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     hideViewed(): void {
       update({ hideViewed: !slice.get().hideViewed });
-      syncRows();
       deps.draw();
     },
 
     /** Collapses every file, or expands every file. */
     collapseAll(collapse: boolean): void {
-      update({ collapsed: collapse ? new Set(repository.get().list?.rows.map((row) => row.path)) : new Set(), viewedCollapsed: new Set() });
-      rows().forEach((row) => viewer?.mount.setCollapsed(row.path, collapse));
+      update({ collapsed: collapse ? new Set(repository.get().list?.rows.map((row) => row.path)) : new Set(), viewedCollapsed: new Set(), remoteTicks: new Set() });
       deps.draw();
-      pump();
     },
 
     /** A file's chevron: collapses or expands it. */
     toggleCollapsed(path: string): void {
-      setCollapsed(path, !slice.get().collapsed.has(path));
+      setCollapsed(path, !collapsed().has(path));
     },
 
     /** A tree row's link: shows a range's diffs. */
@@ -664,157 +583,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     /** File, on a diff of a file on disk: shows the file in the Files tab. */
     showOnDisk(path: string): void {
       deps.openDiskFile(path, null);
-    },
-
-    /** Whether the page shows the view the tab drew last. */
-    inPage: (): boolean => drawn?.isConnected === true,
-
-    /** Whether the viewer is mounted on `host`. */
-    mountedOn: (host: HTMLElement | null): boolean => host !== null && viewer?.host === host,
-
-    /**
-     * The view was drawn with the layout given, or left the page (null): the viewer takes the layout its pane's width calls for, and each file's
-     * header elements are drawn again.
-     */
-    drawn(view: HTMLElement | null, shown: Shown, header: (path: string, meta: HTMLElement | null, prefix: HTMLElement | null) => void): void {
-      drawn = view;
-
-      if (view === null) {
-        return;
-      }
-
-      if (viewer !== null && view.contains(viewer.host) && viewer.layout !== `${shown.layout} ${shown.wrap}`) {
-        viewer.layout = `${shown.layout} ${shown.wrap}`;
-        viewer.mount.set(shown.layout, shown.wrap);
-      }
-
-      for (const path of new Set([...metas.keys(), ...prefixes.keys()])) {
-        header(path, metas.get(path) ?? null, prefixes.get(path) ?? null);
-      }
-    },
-
-    /** Mounts the diff viewer on the view's host, with the rows shown now; `header` draws a file's header elements as the viewer asks for them. */
-    mountViewer(host: HTMLElement, module: DiffModule, shown: Shown, header: (path: string, meta: HTMLElement | null, prefix: HTMLElement | null) => void): void {
-      const shownRows = rows();
-      const slot = (made: Map<string, HTMLElement>, path: string): HTMLElement => {
-        let element = made.get(path);
-
-        if (element === undefined) {
-          element = document.createElement('span');
-          element.className = 'diff-slot';
-          made.set(path, element);
-          header(path, made === metas ? element : null, made === prefixes ? element : null);
-        }
-
-        return element;
-      };
-
-      host.replaceChildren();
-      viewer?.mount.dispose();
-
-      const mount = module.mountChanges(host, [...shownRows], {
-        layout: shown.layout,
-        wrap: shown.wrap,
-        loadSides: (path) => diffs.loadSides(path),
-        onLine: (path, side, line) => openFileView(path, side, line),
-        headerMeta: (path) => slot(metas, path),
-        headerPrefix: (path) => slot(prefixes, path),
-        // A collapsed file's header clicked, away from its controls: it expands.
-        onHeader: (path) => slice.get().collapsed.has(path) && setCollapsed(path, false),
-        onSelect: (path, range) => {
-          // Lines selected across both sides of a change, from removed lines into added ones, are not one revision's text, so Quote is not offered.
-          const across = range !== null && range.endSide !== undefined && range.endSide !== (range.side ?? 'additions');
-
-          update({ selection: path === null || range === null || across ? null : { path, range, in: 'diff' } });
-          deps.draw();
-        },
-      });
-
-      // Viewed files start collapsed when the tab opens, as on a pull request.
-      if (slice.get().collapseViewed) {
-        const viewed = shownRows.filter((one) => one.viewed === true).map((one) => one.path);
-        const now = slice.get();
-
-        update({ collapseViewed: false, collapsed: new Set([...now.collapsed, ...viewed]), viewedCollapsed: new Set([...now.viewedCollapsed, ...viewed]) });
-      }
-
-      viewer = { host, mount, layout: `${shown.layout} ${shown.wrap}`, paths: shownRows.map(rowShape) };
-      // A viewer mounted again, as when the tab is chosen again, starts n and p from the line at the top.
-      hunk = null;
-
-      for (const row of shownRows) {
-        const content = diffs.content(row.path);
-
-        if (content !== undefined) {
-          mount.setRow(row.path, content);
-        }
-
-        if (slice.get().collapsed.has(row.path)) {
-          mount.setCollapsed(row.path, true);
-        }
-      }
-
-      mount.onWant(() => pump());
-      scrollToJump();
-      pump();
-    },
-
-    /** The view's host left the page: the viewer on it ends. */
-    dropViewer(host: HTMLElement): void {
-      if (viewer?.host === host) {
-        viewer.mount.dispose();
-        metas.clear();
-        prefixes.clear();
-        viewer = null;
-      }
-    },
-
-    /**
-     * The diffs' keys: j and k the next and previous file, n and p the next and previous change, v ticks or clears the file at the top viewed,
-     * x collapses or expands it, ] and [ the next and previous file not viewed.
-     */
-    viewKey(event: KeyboardEvent): boolean {
-      const mounted = viewer;
-
-      if (mounted === null || !['j', 'k', 'n', 'p', 'v', 'x', '[', ']'].includes(event.key)) {
-        return false;
-      }
-
-      const shown = rows();
-      const current = mounted.mount.current();
-      const at = shown.findIndex((row) => row.path === current);
-
-      if (at === -1) {
-        return true;
-      }
-
-      const go = (path: string | undefined): void => {
-        if (path !== undefined) {
-          hunk = null;
-          mounted.mount.scrollToFile(path);
-        }
-      };
-
-      if (event.key === 'j' || event.key === 'k') {
-        go(shown[at + (event.key === 'j' ? 1 : -1)]?.path);
-      } else if (event.key === ']' || event.key === '[') {
-        const step = event.key === ']' ? 1 : -1;
-
-        for (let index = at + step; index >= 0 && index < shown.length; index += step) {
-          if (shown[index]!.viewed !== true) {
-            go(shown[index]!.path);
-            break;
-          }
-        }
-      } else if (event.key === 'v') {
-        void toggleViewed(current!);
-      } else if (event.key === 'x') {
-        setCollapsed(current!, !slice.get().collapsed.has(current!));
-      } else {
-        stepHunk(mounted.mount, shown, at, event.key === 'n' ? 1 : -1);
-      }
-
-      return true;
     },
   };
 }

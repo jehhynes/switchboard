@@ -655,6 +655,52 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.collapsed.at(-1)).toBe('logo.png false');
   });
 
+  it('collapses a file another device ticked while the diffs were away once they show again, unless the tick was cleared meanwhile', async () => {
+    const { source } = start();
+
+    await openRow(0);
+    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await flush();
+    expect(changesMounts[0]!.disposed).toBe(true);
+    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    await openRow(0);
+    expect(changesMounts[1]!.collapsed).toContain('docs/a.md true');
+
+    // Ticked and cleared again while away: the file shows as it was.
+    changesMounts[1]!.header('docs/a.md');
+    expect(changesMounts[1]!.collapsed.at(-1)).toBe('docs/a.md false');
+    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await flush();
+    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
+    await openRow(0);
+    expect(changesMounts[2]!.collapsed).not.toContain('docs/a.md true');
+  });
+
+  it('reads no diff of a large file a refreshed list adds in view until it is expanded', async () => {
+    const lock = { ...LIST.rows[0]!, path: 'package-lock.json', hash: 'h-lock', viewed: false };
+
+    start();
+    visible = { first: 0, last: 3 };
+    await openRow(0);
+    answers.push({ status: 200, body: { ...LIST, rows: [LIST.rows[0]!, lock, ...LIST.rows.slice(1)], shown: 4, total: 4 } });
+    root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
+    for (let index = 0; index < 6; index++) {
+      await flush();
+    }
+
+    expect(changesMounts[0]!.collapsed).toContain('package-lock.json true');
+    expect(diffGets().filter((one) => one.includes('package-lock.json'))).toEqual([]);
+
+    changesMounts[0]!.header('package-lock.json');
+    for (let index = 0; index < 6; index++) {
+      await flush();
+    }
+
+    expect(diffGets().filter((one) => one.includes('package-lock.json'))).toHaveLength(1);
+  });
+
   it('brings the next shown file up when the top file is marked viewed with viewed files hidden', async () => {
     // A file before the ticked one, so a jump back to the tab's first file would show.
     const four = { ...LIST, rows: [{ ...LIST.rows[0]!, path: 'a-first.md', hash: 'h-0' }, ...LIST.rows], shown: 4, total: 4 };
@@ -851,10 +897,10 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.rows).toEqual(['docs/a.md', 'logo.png']);
     expect(root.querySelector('[data-action="changes-hide-viewed"]')!.getAttribute('aria-pressed')).toBe('true');
     root.querySelector<HTMLElement>('[data-action="changes-collapse-all"]')!.click();
-    // The viewed file started collapsed; it is hidden now, so only the others collapse.
-    expect(changesMounts[0]!.collapsed).toEqual(['src/new.ts true', 'logo.png true', 'docs/a.md true', 'logo.png true']);
+    // The viewed file started collapsed, and so did the binary one; the viewed file is hidden now, so only the other collapses.
+    expect(changesMounts[0]!.collapsed).toEqual(['src/new.ts true', 'logo.png true', 'docs/a.md true']);
     root.querySelector<HTMLElement>('[data-action="changes-expand-all"]')!.click();
-    expect(changesMounts[0]!.collapsed.slice(4)).toEqual(['docs/a.md false', 'logo.png false']);
+    expect(changesMounts[0]!.collapsed.slice(3)).toEqual(['docs/a.md false', 'logo.png false']);
 
     // Picking a hidden viewed file shows the viewed files again.
     root.querySelectorAll<HTMLElement>('.change-row')[1]!.click();
