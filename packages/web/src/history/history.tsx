@@ -14,38 +14,72 @@ import { dayLabel } from '../conversation/timelineText.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
+import { handlersContext } from '../shell/handlersContext.js';
 
-/** Which state the States dialog shows: the History group it pages through, by its key, and the state's ID. */
+/** Which state the States dialog shows: the History group it pages through, by its key, the state's ID, and the button that opened it, by selector. */
 export interface StateAt {
-  section: string;
-  id: string;
+  readonly section: string;
+  readonly id: string;
+  readonly opener: string;
 }
 
 /** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, expanded runs and the open States dialog. */
 export interface HistoryUi {
-  hidden: string[];
-  query: string;
+  readonly hidden: readonly string[];
+  readonly query: string;
   /** Groups the operator opened or closed; the rest follow the default, which opens only the open work item's, else the first. */
-  sections: Record<string, boolean>;
+  readonly sections: Readonly<Record<string, boolean>>;
   /** Runs of state changes the operator expanded, by their newest entry's key. */
-  runs: string[];
+  readonly runs: readonly string[];
   /** The state the States dialog shows; null while it is closed. */
-  state: StateAt | null;
+  readonly state: StateAt | null;
   /** Whether a narrow pane shows the filter chips. */
-  chips: boolean;
+  readonly chips: boolean;
 }
 
 export const EMPTY_HISTORY_UI: HistoryUi = { hidden: [], query: '', sections: {}, runs: [], state: null, chips: false };
 
 /** The History the page shows: its ticket, the server's view and chips once read, why the last read failed, and the operator's settings. */
 export interface HistoryOpen {
-  ticketId: number;
-  key: string;
-  view: HistoryView | null;
-  categories: HistoryCategory[];
-  error: string | null;
-  ui: HistoryUi;
+  readonly ticketId: number;
+  readonly key: string;
+  readonly view: HistoryView | null;
+  readonly categories: readonly HistoryCategory[];
+  readonly error: string | null;
+  readonly ui: HistoryUi;
 }
+
+/** What a link opens on the page: an http or https URL in a link tab, a file in a file tab, the work item's folder in VS Code, or a session in the conversation. */
+export type HistoryTarget =
+  | { readonly kind: 'url'; readonly url: string; readonly label: string }
+  | { readonly kind: 'file'; readonly path: string }
+  | { readonly kind: 'folder' }
+  | { readonly kind: 'session'; readonly workItemId: number; readonly sessionId: string };
+
+/** What History's controls do (historyFeature.ts). */
+export interface HistoryActions {
+  /** Hides a chip's category, or shows it again. */
+  chip(category: string): void;
+  /** Shows or hides the filter chips on a narrow pane. */
+  chips(): void;
+  /** Opens or closes a group. */
+  section(key: string, open: boolean): void;
+  /** Expand all opens the groups and the runs; Collapse all closes them. */
+  all(open: boolean): void;
+  filter(query: string): void;
+  /** A run of state changes the operator opened or closed. */
+  run(key: string, open: boolean): void;
+  /** Opens the States dialog at a state. */
+  showState(at: StateAt): void;
+  /** Steps the States dialog `step` states newer, or older when negative; `Infinity` goes back to the latest. */
+  step(step: number): void;
+  /** Shows the state the picker chose. */
+  pick(id: string): void;
+  closeStates(): void;
+  open(target: HistoryTarget): void;
+}
+
+export const HistoryActionsContext = handlersContext<HistoryActions>('History');
 
 /**
  * What the page knows of the open work item before History loads, so the head shows at once: the key, title, source and playbook from its row
@@ -117,60 +151,72 @@ export function historyUrl(link: HistoryLink): string | null {
 }
 
 /**
- * What a link's button carries, as its `data-` attributes: an http or https URL opens in a browser tab, another `openUrl` in a file tab, a folder
- * with Open in VS Code on this computer's page (`local`) only, since VS Code starts on this computer, and a session in the conversation by its
- * work item and Switchboard session ID; null for a link the page cannot open.
+ * What a link opens on the page: an http or https URL in a browser tab, another `openUrl` in a file tab, a folder with Open in VS Code on this
+ * computer's page (`local`) only, since VS Code starts on this computer, and a session in the conversation by its work item and Switchboard
+ * session ID; null for a link the page cannot open.
  */
-export function historyAction(link: HistoryLink, local = true): Record<string, string> | null {
+export function historyTarget(link: HistoryLink, local = true): HistoryTarget | null {
   const url = historyUrl(link);
   const { open } = link;
 
   if (url !== null) {
-    return {
-      'data-action': 'history-open',
-      'data-url': url,
-      'data-label': link.label,
-    };
+    return { kind: 'url', url, label: link.label };
   }
 
   if (open.type === 'openUrl' && typeof open.url === 'string' && open.url !== '') {
-    return { 'data-action': 'history-file', 'data-path': open.url };
+    return { kind: 'file', path: open.url };
   }
 
   if (open.type === 'openFolder' && local) {
-    return { 'data-action': 'history-folder' };
+    return { kind: 'folder' };
   }
 
   if (open.type === 'open' && Number.isInteger(open['workItemId']) && typeof open['session'] === 'string' && open['session'] !== '') {
-    return {
-      'data-action': 'history-session',
-      'data-work-item': String(open['workItemId']),
-      'data-session': open['session'],
-    };
+    return { kind: 'session', workItemId: open['workItemId'] as number, sessionId: open['session'] };
   }
 
   return null;
 }
 
+/** What a link's button carries, as its `data-` attributes, which name what it opens (`historyTarget`); null for a link the page cannot open. */
+export function historyAction(link: HistoryLink, local = true): Record<string, string> | null {
+  const target = historyTarget(link, local);
+
+  switch (target?.kind) {
+    case 'url':
+      return { 'data-action': 'history-open', 'data-url': target.url, 'data-label': target.label };
+    case 'file':
+      return { 'data-action': 'history-file', 'data-path': target.path };
+    case 'folder':
+      return { 'data-action': 'history-folder' };
+    case 'session':
+      return { 'data-action': 'history-session', 'data-work-item': String(target.workItemId), 'data-session': target.sessionId };
+    default:
+      return null;
+  }
+}
+
 /** A link: a button that opens it on the page, or, for one the page cannot open, its label with its target in the tooltip. */
 function Link({ link, local }: { link: HistoryLink; local: boolean }) {
+  const actions = HistoryActionsContext.use();
+  const target = historyTarget(link, local);
   const action = historyAction(link, local);
   // A session shows in the conversation here, not in the terminal or the panel the server's label names.
-  const label = action?.['data-action'] === 'history-session' ? 'Show session' : link.label;
+  const label = target?.kind === 'session' ? 'Show session' : link.label;
   const title =
-    action?.['data-action'] === 'history-folder'
+    target?.kind === 'folder'
       ? `${link.title}\nOpens the work item in VS Code.`
-      : action?.['data-action'] === 'history-session'
+      : target?.kind === 'session'
         ? `${link.title}\nShows the session here.`
         : link.title;
 
-  return action === null ? (
+  return target === null ? (
     <span class="hist-link off" title={link.title}>
       <span class={`codicon codicon-${link.icon}`} aria-hidden="true"></span>
       {link.label}
     </span>
   ) : (
-    <button type="button" class="hist-link" {...action} title={title}>
+    <button type="button" class="hist-link" {...action} title={title} onClick={() => actions.open(target)}>
       <span class={`codicon codicon-${link.icon}`} aria-hidden="true"></span>
       {label}
     </button>
@@ -366,32 +412,40 @@ export function stateOption(state: HistoryState, several: boolean, now: number):
  * Newer, where it stands as "n of N", a picker of every state newest first, and Back to latest once paged back.
  */
 function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string; now: number }) {
+  const actions = HistoryActionsContext.use();
   const at = stateIndex(states, id);
   const state = states[at]!;
   const latest = at === states.length - 1;
   const several = new Set(states.map((one) => one.shortId)).size > 1;
+  // Left and Right step older and newer, except in the picker, whose own keys they are.
+  const key = (event: KeyboardEvent): void => {
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(event.target instanceof HTMLSelectElement) && !event.altKey && !event.ctrlKey && !event.metaKey && !event.defaultPrevented) {
+      actions.step(event.key === 'ArrowLeft' ? -1 : 1);
+      event.preventDefault();
+    }
+  };
 
   return (
-    <ModalFrame title="States" titleId="hist-state-title" dismiss="history-state-close" close wide="hist-state-dialog">
+    <ModalFrame title="States" titleId="hist-state-title" dismiss={() => actions.closeStates()} escape={() => actions.closeStates()} keys={key} focus=".hist-state-pick" close wide="hist-state-dialog">
       <div class="hist-state-nav">
-        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="-1" disabled={at === 0} title="Older state" aria-label="Older state">
+        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="-1" disabled={at === 0} title="Older state" aria-label="Older state" onClick={() => actions.step(-1)}>
           <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
         </button>
-        <select class="dialog-select hist-state-pick" aria-label="Choose a state">
+        <select class="dialog-select hist-state-pick" aria-label="Choose a state" onInput={(event) => actions.pick(event.currentTarget.value)}>
           {[...states].reverse().map((one) => (
             <option value={one.id} selected={one.id === state.id}>
               {stateOption(one, several, now)}
             </option>
           ))}
         </select>
-        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="1" disabled={latest} title="Newer state" aria-label="Newer state">
+        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="1" disabled={latest} title="Newer state" aria-label="Newer state" onClick={() => actions.step(1)}>
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </button>
       </div>
       <div class="hist-state-where">
         <span class="hist-state-count" aria-live="polite">{`${at + 1} of ${states.length}${latest ? ' · latest' : ''}`}</span>
         {latest ? null : (
-          <button type="button" class="dialog-button secondary hist-state-latest" data-action="history-state-latest">
+          <button type="button" class="dialog-button secondary hist-state-latest" data-action="history-state-latest" onClick={() => actions.step(Infinity)}>
             Back to latest
           </button>
         )}
@@ -428,6 +482,7 @@ function Markdown({ text, class: name }: { text: string; class: string }) {
 }
 
 function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pinned: boolean; local: boolean; stateSection: string | null }) {
+  const actions = HistoryActionsContext.use();
   const classes = [
     'hist-entry',
     `cat-${entry.category}`,
@@ -454,7 +509,16 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
           {stateSection === null || entry.stateId === null ? (
             <span class="hist-words">{text}</span>
           ) : (
-            <button type="button" class="hist-words hist-state-link" data-action="history-state" data-section={stateSection} data-state={entry.stateId} aria-haspopup="dialog" title="Show this state">
+            <button
+              type="button"
+              class="hist-words hist-state-link"
+              data-action="history-state"
+              data-section={stateSection}
+              data-state={entry.stateId}
+              aria-haspopup="dialog"
+              title="Show this state"
+              onClick={() => actions.showState({ section: stateSection, id: entry.stateId!, opener: `.hist-entry[data-entry=${JSON.stringify(entry.key)}] .hist-state-link` })}
+            >
               {text}
             </button>
           )}
@@ -490,6 +554,7 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
 
 /** A group's items; each state entry's headline opens the States dialog at it, paging through the group `section`'s states. */
 function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: HistoryUi; pinned: string | null; local: boolean; section: string }) {
+  const actions = HistoryActionsContext.use();
   const stateSection = (entry: HistoryEntry) => (entry.category === 'state' && entry.stateId !== null ? section : null);
 
   return (
@@ -501,7 +566,7 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
           </li>
         ) : item.kind === 'run' ? (
           <li class="hist-run" key={`run:${item.key}`}>
-            <details data-run={item.key} open={ui.runs.includes(item.key)}>
+            <details data-run={item.key} open={ui.runs.includes(item.key)} onToggle={(event) => event.currentTarget.isConnected && actions.run(item.key, event.currentTarget.open)}>
               <summary>
                 <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
                 {`${item.entries.length} session state changes, ${clock(item.entries.at(-1)!.at)} to ${clock(item.entries[0]!.at)}`}
@@ -533,6 +598,8 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
  * carries `data-unread`, so only it reports seen. With earlier states in its group `section`, Earlier states opens the States dialog at it.
  */
 function Pinned({ state, head, now, section, states }: { state: StateView | null; head: HistoryHead; now: number; section: string | null; states: HistoryState[] }) {
+  const actions = HistoryActionsContext.use();
+
   if (state === null) {
     return (
       <li class="hist-now empty" key="now">
@@ -586,7 +653,16 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
         {state.body === null ? null : <Markdown class="hist-now-body" text={state.body} />}
         {section === null || states.length < 2 ? null : (
           <div class="hist-now-foot">
-            <button type="button" class="hist-now-earlier" data-action="history-state" data-section={section} data-state={state.id} aria-haspopup="dialog" title="Page through this work item's states">
+            <button
+              type="button"
+              class="hist-now-earlier"
+              data-action="history-state"
+              data-section={section}
+              data-state={state.id}
+              aria-haspopup="dialog"
+              title="Page through this work item's states"
+              onClick={() => actions.showState({ section, id: state.id, opener: '.hist-now-earlier' })}
+            >
               <span class="codicon codicon-history" aria-hidden="true"></span>
               {earlierLabel(states, state.id)}
             </button>
@@ -598,6 +674,7 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
 }
 
 function GroupHead({ group }: { group: Group }) {
+  const actions = HistoryActionsContext.use();
   const { section } = group;
   const filtering = group.shown < group.total;
   const facts: (string | VNode)[] = [...section.facts];
@@ -616,13 +693,72 @@ function GroupHead({ group }: { group: Group }) {
   return (
     <div class="hist-group-head">
       <h2>
-        <button type="button" class="hist-group-toggle" data-action="history-section" data-section={section.key} aria-expanded={group.open}>
+        <button type="button" class="hist-group-toggle" data-action="history-section" data-section={section.key} aria-expanded={group.open} onClick={() => actions.section(section.key, !group.open)}>
           <span class={`codicon codicon-chevron-${group.open ? 'down' : 'right'}`} aria-hidden="true"></span>
           <span class="hist-group-title">{section.title}</span>
           {group.own || section.status === '' ? null : <span class={`hist-pill${section.tone === null ? '' : ` tone-${section.tone}`}`}>{section.status}</span>}
         </button>
       </h2>
       {facts.length === 0 ? null : <p class="hist-group-facts">{facts.flatMap((fact, at) => (at === 0 ? [fact] : [' · ', fact]))}</p>}
+    </div>
+  );
+}
+
+/** The timeline's toolbar: the filter, Expand all and Collapse all, then the chips under them. */
+function Toolbar({ ui, categories }: { ui: HistoryUi; categories: readonly HistoryCategory[] }) {
+  const actions = HistoryActionsContext.use();
+
+  return (
+    <div class="hist-toolbar">
+      <h2 class="hist-tl-title">
+        Timeline <span class="hist-order">Newest first</span>
+      </h2>
+      <div class={`hist-tools${ui.chips ? ' chips-open' : ''}`}>
+        {/* The filter has a line of its own, and the chips wrap on the lines under it, so neither covers the other at any width (the operator's
+            decision, 2026-11-26). A narrow pane folds the chips behind Filters, so a phone's first screen still holds the pinned state. */}
+        <span class="hist-find">
+          <label class="hist-filter-box">
+            <span class="codicon codicon-search" aria-hidden="true"></span>
+            <input
+              type="search"
+              class="hist-filter"
+              placeholder="Filter"
+              aria-label="Filter the timeline"
+              value={ui.query}
+              autocomplete="off"
+              spellcheck={false}
+              onInput={(event) => actions.filter(event.currentTarget.value)}
+            />
+          </label>
+          <button type="button" class="icon" data-action="history-all" data-all="open" title="Expand all" aria-label="Expand all" onClick={() => actions.all(true)}>
+            <span class="codicon codicon-expand-all" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="icon" data-action="history-all" data-all="close" title="Collapse all" aria-label="Collapse all" onClick={() => actions.all(false)}>
+            <span class="codicon codicon-collapse-all" aria-hidden="true"></span>
+          </button>
+        </span>
+        <button
+          type="button"
+          class={`hist-chips-toggle${ui.hidden.length > 0 ? ' filtered' : ''}`}
+          data-action="history-chips"
+          aria-expanded={ui.chips}
+          title={ui.hidden.length > 0 ? `${ui.hidden.length} hidden` : 'Show the filter chips'}
+          onClick={() => actions.chips()}
+        >
+          <span class="codicon codicon-filter" aria-hidden="true"></span>
+          <span>{ui.hidden.length > 0 ? `Filters · ${ui.hidden.length} hidden` : 'Filters'}</span>
+        </button>
+        {categories.map(({ key: category, label, icon }) => {
+          const on = !ui.hidden.includes(category);
+
+          return (
+            <button type="button" class={`hist-chip${on ? ' on' : ''}`} data-action="history-chip" data-category={category} aria-pressed={on} onClick={() => actions.chip(category)}>
+              <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -704,55 +840,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
         </>
       ) : (
         <>
-          <div class="hist-toolbar">
-            <h2 class="hist-tl-title">
-              Timeline <span class="hist-order">Newest first</span>
-            </h2>
-            <div class={`hist-tools${ui.chips ? ' chips-open' : ''}`}>
-              {/* The filter has a line of its own, and the chips wrap on the lines under it, so neither covers the other at any width (the operator's
-                  decision, 2026-11-26). A narrow pane folds the chips behind Filters, so a phone's first screen still holds the pinned state. */}
-              <span class="hist-find">
-                <label class="hist-filter-box">
-                  <span class="codicon codicon-search" aria-hidden="true"></span>
-                  <input
-                    type="search"
-                    class="hist-filter"
-                    placeholder="Filter"
-                    aria-label="Filter the timeline"
-                    value={ui.query}
-                    autocomplete="off"
-                    spellcheck={false}
-                  />
-                </label>
-                <button type="button" class="icon" data-action="history-all" data-all="open" title="Expand all" aria-label="Expand all">
-                  <span class="codicon codicon-expand-all" aria-hidden="true"></span>
-                </button>
-                <button type="button" class="icon" data-action="history-all" data-all="close" title="Collapse all" aria-label="Collapse all">
-                  <span class="codicon codicon-collapse-all" aria-hidden="true"></span>
-                </button>
-              </span>
-              <button
-                type="button"
-                class={`hist-chips-toggle${ui.hidden.length > 0 ? ' filtered' : ''}`}
-                data-action="history-chips"
-                aria-expanded={ui.chips}
-                title={ui.hidden.length > 0 ? `${ui.hidden.length} hidden` : 'Show the filter chips'}
-              >
-                <span class="codicon codicon-filter" aria-hidden="true"></span>
-                <span>{ui.hidden.length > 0 ? `Filters · ${ui.hidden.length} hidden` : 'Filters'}</span>
-              </button>
-              {open!.categories.map(({ key: category, label, icon }) => {
-                const on = !ui.hidden.includes(category);
-
-                return (
-                  <button type="button" class={`hist-chip${on ? ' on' : ''}`} data-action="history-chip" data-category={category} aria-pressed={on}>
-                    <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <Toolbar ui={ui} categories={open!.categories} />
           {own === undefined && pinned !== null ? <ol class="hist-timeline hist-pinned">{pinned}</ol> : null}
           {groups.map((group) => (
             <section class={`hist-group${group.own ? ' own' : ''}${group.open ? ' open' : ''}`} key={group.section.key} data-section={group.section.key}>

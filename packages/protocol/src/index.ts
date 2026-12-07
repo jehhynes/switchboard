@@ -345,9 +345,9 @@ export interface PageRow {
 
 /** A History filter chip's category (`CATEGORIES` in the server's `history.ts`). */
 export interface HistoryCategory {
-  key: string;
-  label: string;
-  icon: string;
+  readonly key: string;
+  readonly label: string;
+  readonly icon: string;
 }
 
 /**
@@ -356,57 +356,57 @@ export interface HistoryCategory {
  * ID, in the conversation.
  */
 export interface HistoryLink {
-  label: string;
-  icon: string;
-  title: string;
-  open: { type: string; [key: string]: unknown };
+  readonly label: string;
+  readonly icon: string;
+  readonly title: string;
+  readonly open: { readonly type: string; readonly [key: string]: unknown };
 }
 
 /** One History entry (`Entry` in the server's `history.ts`). */
 export interface HistoryEntry {
-  key: string;
-  at: number;
-  category: string;
-  icon: string;
-  text: string;
-  lines: string[];
-  detail: string | null;
-  shortId: string | null;
-  links: HistoryLink[];
-  tone: 'error' | 'warning' | 'success' | 'accent' | null;
-  refused: string | null;
-  stateChange: boolean;
+  readonly key: string;
+  readonly at: number;
+  readonly category: string;
+  readonly icon: string;
+  readonly text: string;
+  readonly lines: readonly string[];
+  readonly detail: string | null;
+  readonly shortId: string | null;
+  readonly links: readonly HistoryLink[];
+  readonly tone: 'error' | 'warning' | 'success' | 'accent' | null;
+  readonly refused: string | null;
+  readonly stateChange: boolean;
   /** For a `state` entry, the state it shows; null otherwise. */
-  stateId: string | null;
-  body: string | null;
+  readonly stateId: string | null;
+  readonly body: string | null;
   /** A stage report's state, drawn from the activity log. */
-  stage: boolean;
+  readonly stage: boolean;
 }
 
 /** One History section: a work item's, or the ticket's (`Section` in the server's `history.ts`). */
 export interface HistorySection {
-  key: string;
-  workItemId: number | null;
-  title: string;
-  status: string;
-  tone: HistoryEntry['tone'];
-  facts: string[];
-  prompt: string | null;
-  entries: HistoryEntry[];
+  readonly key: string;
+  readonly workItemId: number | null;
+  readonly title: string;
+  readonly status: string;
+  readonly tone: HistoryEntry['tone'];
+  readonly facts: readonly string[];
+  readonly prompt: string | null;
+  readonly entries: readonly HistoryEntry[];
 }
 
 /** A ticket's History as the server builds it (`HistoryView` in the server's `history.ts`). */
 export interface HistoryView {
-  key: string;
-  title: string;
-  url: string;
-  repo: string | null;
-  status: string;
-  tone: HistoryEntry['tone'];
-  playbook: string | null;
-  facts: string[];
-  links: HistoryLink[];
-  sections: HistorySection[];
+  readonly key: string;
+  readonly title: string;
+  readonly url: string;
+  readonly repo: string | null;
+  readonly status: string;
+  readonly tone: HistoryEntry['tone'];
+  readonly playbook: string | null;
+  readonly facts: readonly string[];
+  readonly links: readonly HistoryLink[];
+  readonly sections: readonly HistorySection[];
 }
 
 /** One header icon: the configured sources of one kind (`SourceGroup` in the server's `readModel.ts`). */

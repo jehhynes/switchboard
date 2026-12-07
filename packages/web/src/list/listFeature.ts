@@ -74,8 +74,8 @@ export interface ListInputs {
   openNewTab(url: string): void;
   /** Opens a report file of the open work item's. */
   openFile(path: string): void;
-  /** Opens a row's work item's History tab, from its menu. */
-  openHistory(row: string): void;
+  /** Opens the History tab of a row's work item once it shows, from the row's menu: after the work item's kept tabs are back. */
+  openHistory(): void;
   /** Opens a work item at its oldest open question card. */
   gotoQuestions(workItemId: number): void;
   /** What the header's controls do, for a pool ticket's head. */
@@ -421,7 +421,7 @@ export function listFeature(inputs: ListInputs) {
     command: (key) => forRow(key, () => void runCommand()),
     report: (key, file) =>
       forRow(key, () => openFile(file), true),
-    history: (key) => inputs.openHistory(key),
+    history: (key) => forRow(key, () => inputs.openHistory(), true),
     openLink: (key, which, external) => openLink(key, which, external),
   };
   /** What the list's rows, headings and pills do (list.tsx). */

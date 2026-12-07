@@ -1,7 +1,7 @@
 // The tabs of a strip as one ordered list (architecture.md § Web page), which the conversation's strip and the side column's switch both draw, so
 // both show the same tabs in the same order at every width.
 import type { LocalTab } from '../files/localFiles.js';
-import type { VNode } from 'preact';
+import type { ComponentChild, VNode } from 'preact';
 import type { Route, ScrollPlace } from '../shell/route.js';
 import type { Readable, Store } from '../shell/store.js';
 
@@ -52,8 +52,8 @@ export interface StripKind {
 
 /** A kind's pane, as a pane host shows it. */
 export interface TabPane {
-  /** Draws the pane into a pane host. */
-  draw(host: HTMLElement): void;
+  /** Draws the pane into a pane host itself and gives nothing, or gives the tree the page draws into it. */
+  draw(host: HTMLElement): ComponentChild | void;
   /** The classes the pane host takes while it shows, read before each draw; only a pane with such classes has one. */
   classes?(): readonly string[];
   /** Another kind's pane took the host; only a pane that keeps something about the host it drew into has one. */

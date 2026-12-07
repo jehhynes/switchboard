@@ -1,7 +1,6 @@
 // The History kind of tab (architecture.md § Web page, Tabs): open only once asked for (historyFeature.ts), with a close mark.
 import { fixedAttr, MenuRow, UnreadDot } from '../tabs/strip.js';
-import type { ScrollPlace } from '../shell/route.js';
-import type { StripKind, TabKind } from '../tabs/tabs.js';
+import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';
 
 /**
  * The History tab, with a close mark that closes it as an artifact's does; the unread dot on its icon's corner while the state it shows is
@@ -66,33 +65,25 @@ export function historyStrip(input: HistoryStripInput): StripKind {
   };
 }
 
-/** What the History kind does beyond its tab: draws its pane and keeps its place, opens it for a work item, closes it, and chooses its tab. */
-export interface HistoryTabInput extends HistoryStripInput {
-  draw(host: HTMLElement): void;
-  leave(host: HTMLElement): void;
-  keep(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>;
-  /** Opens History for the work item an address names, null for none. */
-  openFor(workItemId: number | null): void;
-  /** Keeps it closed for the work item on this device (`rememberTabs`), until History is asked for again. */
-  close(): void;
-  choose(): void;
-}
-
-export function historyKind(input: HistoryTabInput): TabKind {
+/**
+ * The History kind: its tab while History is open (`open`), its pane, an address that opens it for its work item (`openFor`), and its close
+ * mark, which keeps it closed for the work item on this device until History is asked for again (`openFor(null)`).
+ */
+export function historyKind(strip: HistoryStripInput, pane: TabPane, openFor: (workItemId: number | null) => void, choose: () => void): TabKind {
   return {
-    ...historyStrip(input),
+    ...historyStrip(strip),
     id: 'history',
-    shows: () => input.open(),
-    pane: { draw: input.draw, classes: () => ['history-pane'], leave: input.leave, keep: input.keep },
+    shows: () => strip.open(),
+    pane,
     open: (route) => {
       if (route.t !== 'history') return false;
-      input.openFor(route.w);
-      input.choose();
+      openFor(route.w);
+      choose();
       return true;
     },
     route: () => ({ t: 'history' }),
-    show: () => input.choose(),
-    close: () => input.close(),
+    show: () => choose(),
+    close: () => openFor(null),
     saved: 'clears',
   };
 }

@@ -438,40 +438,42 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // the floating layers the website frame lies under.
   const layers = pageLayers(root, { drawer: () => (view.drawer !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
-  const historyTab = historyFeature({
+  const historyTab = historyFeature(
     store,
-    post: (name, body, options) => post(name, body, false, options),
-    root,
+    (name, body, options) => post(name, body, false, options),
+    listening.signal,
     statesHost,
-    links: markdownLinks,
-    signal: listening.signal,
-    row: () => selectedRow(state),
-    icons: () => sourceIcons(state.header),
-    scope: () => state.scope,
-    state: () => state.state,
-    now: () => deps.now(),
-    local: () => localPage(),
-    opened,
-    draw: () => draw(),
-    drawPane: (pane, tree) => drawPane(pane, tree),
-    drawDiagrams: (pane) => drawDiagrams(pane),
-    scrollPlaces: () => scrollPlaces(),
-    choose: (kind) => chooseTab(kind),
-    show: (kind) => {
-      leaving(kind);
-      chooseTab(kind);
-      moments.chosen.announce();
-      draw();
-      (wide() ? detailHead : head).querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
+    {
+      row: () => selectedRow(state),
+      scope: () => state.scope,
+      state: () => state.state,
+      icons: () => sourceIcons(state.header),
+      now: () => deps.now(),
+      local: () => localPage(),
+      scrollPlaces: () => scrollPlaces(),
+      opened,
+      moments,
     },
-    forRow: (key, run, opens) => listView.forRow(key, run, opens),
-    closeTab: (id, focused) => closeDoc(id, focused),
-    openLink: (url, label) => links.openLink(url, label),
-    openFile: (path) => documents.openFile(path),
-    openFolder: () => void listView.runCommand(),
-    openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
-    moments,
-  });
+    {
+      choose: (kind) => chooseTab(kind),
+      show: (kind) => {
+        leaving(kind);
+        chooseTab(kind);
+        moments.chosen.announce();
+        draw();
+        (wide() ? detailHead : head).querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
+      },
+      closeTab: (id, focused) => closeDoc(id, focused),
+      openLink: (url, label) => links.openLink(url, label),
+      openFile: (path) => documents.openFile(path),
+      openFolder: () => void listView.runCommand(),
+      openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
+      drawDiagrams: (pane) => drawDiagrams(pane),
+      links: markdownLinks,
+    },
+  );
+
+  for (const slice of historyTab.changes) listening.signal.addEventListener('abort', slice.subscribe(() => draw()));
   const historyKind: TabKind = historyTab.kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
   const links = linksFeature({
@@ -765,7 +767,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       composer.newSession();
     },
-    history: () => historyTab.openHere(),
+    history: () => historyTab.open(),
   };
   /** A head drawn with the header's controls and the open work item's row menu. */
   const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, h(RowMenuActionsContext.Provider, { value: listView.rowMenuActions }, tree));
@@ -800,7 +802,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openRowLink: (key, row, url, otherwise) => links.openRowLink(key, row, url, otherwise),
     openNewTab: (url) => openNewTab(url),
     openFile: (path) => documents.openFile(path),
-    openHistory: (key) => historyTab.openForRow(key),
+    openHistory: () => historyTab.openWithTabs(),
     // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
     gotoQuestions: (workItemId) => cards.forRow(workItemId, select(workItemId)),
     headerActions,
@@ -1005,7 +1007,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     paneClasses(pane, kind.pane.classes?.() ?? [], kind);
-    kind.pane.draw(pane);
+
+    const tree = kind.pane.draw(pane);
+
+    if (tree !== undefined) {
+      drawPane(pane, tree);
+    }
   };
   const takePane = (pane: HTMLElement): void => {
     timelineDrawn.delete(pane);

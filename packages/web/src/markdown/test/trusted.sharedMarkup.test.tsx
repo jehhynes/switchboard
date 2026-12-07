@@ -10,9 +10,8 @@ import { renderHistory } from '../../history/history.js';
 import type { HistoryHead } from '../../history/history.js';
 import { renderHeader } from '../../conversation/header.js';
 import { renderMarkdown } from '../markdown.js';
-import { markdownHandlers, timelineOf } from '../../test/pageFixtures.js';
+import { timelineOf } from '../../test/pageFixtures.js';
 import type { MessageView, ReplyView, SessionView, StateView } from '@switchboard/protocol';
-import { MarkdownLinksContext } from '../markdownLinks.js';
 import { inertControls } from '../../test/html.js';
 
 // The shared parts (messageMeta, replyBody, voiceControls, providerIcons) draw components, and the page's Markdown is drawn through `trusted`;
@@ -59,7 +58,7 @@ describe('HTML from the shared renderers', () => {
       const drawn = renderHistory(null, one, AT + 23 * 3_600_000, HISTORY_HEAD);
 
       expect(markupText(drawn)).toEqual([]);
-      mount(host, <MarkdownLinksContext.Provider value={markdownHandlers()}>{drawn}</MarkdownLinksContext.Provider>);
+      mount(host, inertControls(drawn));
       expect(host.querySelector('.hist-now time')?.getAttribute('datetime')).toBe('2026-11-20T19:03:41.000Z');
       expect(host.querySelector('.hist-now-sub')!.textContent).toBe('State from the session · 23 h ago');
     }

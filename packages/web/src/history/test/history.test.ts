@@ -589,6 +589,11 @@ describe("the page's History tab in use", () => {
     expect(dialog()).toBeNull();
     root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
     expect(shown()).toEqual(['State 2', '3 of 4']);
+    // A read whose answer no longer holds the dialog's group takes the dialog away, and the page under it is live again.
+    answers['/page-history'] = { status: 200, body: { view: view({ sections: [] }), categories: CATEGORIES } };
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(dialog()).toBeNull();
+    expect(root.querySelector('.history-pane')?.closest('[inert]')).toBeNull();
     page.close();
   });
 
@@ -1025,14 +1030,14 @@ describe("History's States (operator decision 2026-11-27)", () => {
 
   it('draws the sheet with one state, where it stands, Older and Newer disabled at the ends, a picker newest first, and Back to latest once paged back', () => {
     const states = withStates([stateEntry('a', -9, { shortId: '7c21' }), stateEntry('b', -8, { stage: true, body: null })]);
-    const dialog = (id: string, now = T0) => drawDialog(open({ view: states, ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id } } }), pinned(), now).querySelector<HTMLElement>('.dialog')!;
+    const dialog = (id: string, now = T0) => drawDialog(open({ view: states, ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id, opener: '.hist-now-earlier' } } }), pinned(), now).querySelector<HTMLElement>('.dialog')!;
     const disabled = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('.hist-state-step')].map((one) => [one.getAttribute('aria-label'), one.disabled]);
     let root = dialog('st-1');
 
     expect(root.classList.contains('hist-state-dialog')).toBe(true);
     expect(root.querySelector('#hist-state-title')?.textContent).toBe('States');
     expect(root.querySelector('.dialog-close')?.getAttribute('aria-label')).toBe('Close');
-    expect(root.closest('.dialog-backdrop')?.getAttribute('data-action')).toBe('history-state-close');
+    expect(root.closest('.dialog-backdrop')).not.toBeNull();
     expect(root.querySelector('.hist-state-count')?.textContent).toBe('3 of 3 · latest');
     expect(root.querySelector('.hist-state-headline')?.textContent).toBe('2/5 fixing tests');
     expect(root.querySelector('.hist-state-body strong')?.textContent).toBe('left');
@@ -1056,7 +1061,7 @@ describe("History's States (operator decision 2026-11-27)", () => {
     expect(root.querySelector('.hist-state-meta .hist-tag')?.textContent).toBe('stage report');
     expect(root.querySelector('.hist-state-none')?.textContent).toBe('No detail: a stage report sets a headline alone.');
     // A reply state with no body says only that.
-    expect(drawDialog(open({ view: withStates([stateEntry('h', -9, { body: null }), stateEntry('i', -8)]), ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'h' } } }), pinned(), T0).querySelector('.hist-state-none')?.textContent).toBe('No detail.');
+    expect(drawDialog(open({ view: withStates([stateEntry('h', -9, { body: null }), stateEntry('i', -8)]), ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'h', opener: '.hist-now-earlier' } } }), pinned(), T0).querySelector('.hist-state-none')?.textContent).toBe('No detail.');
     root = dialog('a');
     expect(disabled(root)).toEqual([['Older state', true], ['Newer state', false]]);
     expect(texts(root, '.hist-state-meta > *')).toEqual([expect.stringMatching(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8:51 AM$/), 'Session 7c21']);
@@ -1071,11 +1076,11 @@ describe("History's States (operator decision 2026-11-27)", () => {
     expect(stateOption(one, false, T0)).toBe('9:01 AM · State a');
     expect(stateOption(one, true, T0 + 2 * 24 * 60 * MINUTE)).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 9:01 AM · State a · session abc12345$/);
     expect(stateOption({ ...one, shortId: null }, true, T0)).toBe('9:01 AM · State a');
-    expect(renderStatesDialog(open({ ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'a' } } }), null, T0, HEAD)).toBeNull();
-    expect(renderStatesDialog(open({ view: null, ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'a' } } }), pinned(), T0, HEAD)).toBeNull();
+    expect(renderStatesDialog(open({ ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'a', opener: '.hist-now-earlier' } } }), null, T0, HEAD)).toBeNull();
+    expect(renderStatesDialog(open({ view: null, ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'a', opener: '.hist-now-earlier' } } }), pinned(), T0, HEAD)).toBeNull();
     expect(renderStatesDialog(open(), pinned(), T0, HEAD)).toBeNull();
     expect(renderStatesDialog(null, pinned(), T0, HEAD)).toBeNull();
     // The History tab itself never draws the dialog.
-    expect(draw(open({ view: withStates([stateEntry('a', 1)]), ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'a' } } }), pinned()).querySelector('.dialog')).toBeNull();
+    expect(draw(open({ view: withStates([stateEntry('a', 1)]), ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'a', opener: '.hist-now-earlier' } } }), pinned()).querySelector('.dialog')).toBeNull();
   });
 });

@@ -26,11 +26,13 @@ export interface ModalFrameProps {
   escape?: (() => void) | undefined;
   /** Runs on Ctrl+Enter, or Cmd+Enter, in the dialog, as a form whose main text box takes several lines goes ahead. */
   submit?: (() => void) | undefined;
+  /** Runs on the dialog's other keys, as the States dialog's Left and Right. */
+  keys?: ((event: KeyboardEvent) => void) | undefined;
   children?: ComponentChildren;
 }
 
 /** A dialog's frame: the title bar with its X where asked, the body, the footer, and a backdrop a press on which dismisses it. */
-export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close = false, wide, backdrop, role = 'dialog', focus, escape, submit, children }: ModalFrameProps) {
+export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close = false, wide, backdrop, role = 'dialog', focus, escape, submit, keys, children }: ModalFrameProps) {
   const action = typeof dismiss === 'string' ? { 'data-action': dismiss } : {};
   const box = useRef<HTMLDivElement>(null);
 
@@ -44,13 +46,15 @@ export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close =
       class={`dialog-backdrop${backdrop === undefined ? '' : ` ${backdrop}`}`}
       {...action}
       onClick={typeof dismiss === 'string' ? undefined : (event) => event.target === event.currentTarget && dismiss()}
-      onKeyDown={escape === undefined && submit === undefined ? undefined : (event) => {
+      onKeyDown={escape === undefined && submit === undefined && keys === undefined ? undefined : (event) => {
         if (event.key === 'Escape' && escape !== undefined) {
           event.stopPropagation();
           escape();
         } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && submit !== undefined) {
           event.preventDefault();
           submit();
+        } else {
+          keys?.(event);
         }
       }}
     >
