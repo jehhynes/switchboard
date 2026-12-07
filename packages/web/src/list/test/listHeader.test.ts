@@ -158,6 +158,18 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
+  it("turns a source to the other of what the list holds as it is pressed, not of what the header drew", async () => {
+    const { page, source } = start();
+
+    await hello(source);
+    // Another device stopped gh, and the press comes before the header draws it.
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [{ ...github, enabled: false, sources: [{ name: 'gh', enabled: false }] }, zoho] }) });
+    root.querySelector<HTMLElement>('.source-toggle[data-kind="github"]')!.click();
+    await flush();
+    expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-source', body: { name: 'gh', enabled: true } });
+    page.close();
+  });
+
   it("turns a kind's one source on or off with a click, opens a check menu for several that stays open, and shows a refusal in the toast", async () => {
     const { page, source } = start();
 
@@ -288,6 +300,18 @@ describe('the list header (architecture.md § Web page)', () => {
     await rendered();
     expect(root.querySelector('.search-box')).toBeNull();
     expect(titles()).toHaveLength(2);
+    page.close();
+  });
+
+  it("takes a key at once of a row the list holds as it is typed, though the list has not drawn it yet", async () => {
+    const { page, source } = start();
+
+    await searchHello(source);
+    await click('.search-toggle');
+    // A row comes, and its key is typed before the list draws it.
+    source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix the inbox', search: 'Fix the inbox · gh 1' }), listRow(7, { title: 'Late row', ticket: 'zd 4077', search: 'Late row · zd 4077' })])] });
+    await input('zd 4077');
+    expect(titles()).toEqual([['progress', ['Late row']]]);
     page.close();
   });
 
@@ -1137,6 +1161,45 @@ describe('the list header (architecture.md § Web page)', () => {
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rendered();
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
+    page.close();
+  });
+
+  it("starts the form on the list's repo root as the server answers, not the one the header drew when + was pressed", async () => {
+    const { page, source } = start();
+    let answer!: () => void;
+
+    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER, wait: new Promise<void>((resolve) => (answer = resolve)) };
+    answers['/page-folders'] = { status: 200, body: { recent: [], repoRoots: [], worktrees: [], computer: [] } };
+    await hello(source, { header: header({ repoRoots: ['D:/git/before'] }) });
+    await click('[data-action="list-new-session"]');
+    // The list's repo roots change while the server answers.
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ repoRoots: ['D:/git/after'] }) });
+    answer();
+    await flush();
+    await flush();
+    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/after');
+    page.close();
+  });
+
+  it('runs nothing when Run is pressed for a schedule the list no longer has, and says why', async () => {
+    const { page, source } = start();
+
+    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers['/page-folders'] = { status: 200, body: PLACES };
+    answers['/page-adhoc'] = { status: 200, body: { done: true, workItemId: 21 } };
+    await openForm(source, { schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] });
+    await click('[data-action="list-more-options"]');
+    await change('[data-field="schedule"]', 'nightly');
+    expect(go().textContent).toBe('Run');
+    // The schedule goes from settings.json, and Run is pressed before the form draws again.
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ schedules: [] }) });
+    go().click();
+    await flush();
+    await flush();
+    // Nothing runs, neither the schedule nor a New session the schedule's form hid, and the form says why.
+    expect(sent('page-adhoc')).toHaveLength(0);
+    expect(sent('page-new-session')).toHaveLength(0);
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The schedule nightly is no longer in settings.json.');
     page.close();
   });
 

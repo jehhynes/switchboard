@@ -5,6 +5,7 @@ import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
+import type { ListSlice } from './listSlice.js';
 
 /** The search box searches once it holds this many characters (PRD R63). */
 export const SEARCH_MINIMUM = 3;
@@ -91,8 +92,11 @@ export interface Search {
 
 export const NO_SEARCH: Search = { open: false, query: '', filter: '', range: 0, older: [], more: false, pending: false, error: null };
 
-/** Adds the search slice to the store; `post` asks the server for older Done rows, and `signal` ends the search's timer with the page. */
-export function listSearch(store: Store, post: Post, now: () => number, signal: AbortSignal) {
+/**
+ * Adds the search slice to the store; `list` gives the rows whose keys the box takes at once, read as it is typed in; `post` asks the server for
+ * older Done rows, and `signal` ends the search's timer with the page.
+ */
+export function listSearch(store: Store, list: Pick<ListSlice, 'get'>, post: Post, now: () => number, signal: AbortSignal) {
   const slice = store.own<'search', Search>('search', NO_SEARCH);
   const update = (change: Partial<Search>): void => slice.set({ ...slice.get(), ...change });
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -169,10 +173,12 @@ export function listSearch(store: Store, post: Post, now: () => number, signal: 
       if (!open) clear(0);
     },
     /**
-     * The box's text: searched `SEARCH_DELAY_MS` after the last key from `SEARCH_MINIMUM` characters, at once for a key of a row in `groups` or
+     * The box's text: searched `SEARCH_DELAY_MS` after the last key from `SEARCH_MINIMUM` characters, at once for a key of a row of the list or
      * of the rows found; shorter text shows every row.
      */
-    type: (query: string, groups: readonly PageGroup[]): void => {
+    type: (query: string): void => {
+      const { groups } = list.get();
+
       update({ query });
       cancelTimer();
 

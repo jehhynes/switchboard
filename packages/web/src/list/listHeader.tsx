@@ -61,9 +61,9 @@ function sourceName(group: SourceGroup, name: string): string {
 }
 
 /** A check row of a source, which turns it on or off. */
-function SourceRow({ name, enabled, turn, children }: { name: string; enabled: boolean; turn(name: string, enabled: boolean): void; children: ComponentChildren }) {
+function SourceRow({ name, enabled, turn, children }: { name: string; enabled: boolean; turn(name: string): void; children: ComponentChildren }) {
   return (
-    <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={enabled} data-action="list-source-entry" data-source={name} onClick={() => turn(name, !enabled)}>
+    <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={enabled} data-action="list-source-entry" data-source={name} onClick={() => turn(name)}>
       <Gutter checked={enabled} />
       {children}
     </button>
@@ -74,7 +74,7 @@ function SourceRow({ name, enabled, turn, children }: { name: string; enabled: b
  * A source kind's header icon (PRD R3, R71): its logo, grey while every source of the kind is off, and the server's tooltip. With one source a
  * click turns it on or off; with several it opens a menu with a check row per source, which stays open so several can change.
  */
-function SourceButton({ group, turn }: { group: SourceGroup; turn(name: string, enabled: boolean): void }) {
+function SourceButton({ group, turn }: { group: SourceGroup; turn(name: string): void }) {
   const attrs = { 'data-key': `source-${group.kind}` };
   const logo = <SourceLogo enabled={group.enabled} icon={group.icon} />;
 
@@ -83,7 +83,7 @@ function SourceButton({ group, turn }: { group: SourceGroup; turn(name: string, 
 
     return (
       <div class="menu-anchor" {...attrs}>
-        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-pressed={group.enabled} title={group.title} aria-label={sourceName(group, one?.name ?? group.kind)} onClick={() => one !== undefined && turn(one.name, !one.enabled)}>
+        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-pressed={group.enabled} title={group.title} aria-label={sourceName(group, one?.name ?? group.kind)} onClick={() => one !== undefined && turn(one.name)}>
           {logo}
         </button>
       </div>
@@ -133,7 +133,7 @@ const Separator = ({ classes = 'menu-separator' }: { classes?: string }) => <li 
 
 /** What More actions' rows do. */
 interface MoreActions {
-  turn(name: string, enabled: boolean): void;
+  turn(name: string): void;
   held(): void;
   poll(): void;
   reload(): void;
@@ -217,7 +217,7 @@ export function ListHeader({ list, connection, now, pinned, pin, search, dialogs
   const box = useRef<HTMLInputElement>(null);
   /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
   const focusNext = useRef<{ readonly current: HTMLElement | null } | null>(null);
-  const { header, groups } = list.get();
+  const { header } = list.get();
   const local = connection.local();
   const refused = toast.refuse;
   const openSettings = (page?: string): void => settings.open(page);
@@ -233,8 +233,12 @@ export function ListHeader({ list, connection, now, pinned, pin, search, dialogs
       refused(String(answer.failed.body['error'] ?? failed));
     }
   };
-  /** Turns one source on or off; the server's next list shows the change. */
-  const turn = (name: string, enabled: boolean): void => void command(() => call(post, SOURCE_SET, { name, enabled }), 'The source was not changed.');
+  /** Turns one source to the other of what the list holds for it now; the server's next list shows the change. */
+  const turn = (name: string): void => {
+    const held = list.get().header?.sources.flatMap((group) => group.sources).find((one) => one.name === name);
+
+    if (held !== undefined) void command(() => call(post, SOURCE_SET, { name, enabled: !held.enabled }), 'The source was not changed.');
+  };
   const poll = (): void => void command(() => call(post, SOURCES_POLL, {}), 'The sources were not checked.');
   /** The bell's × or Dismiss all: the server keeps it for every device and its next list leaves the notice out. */
   const dismiss = (id: string | null): void => void command(() => call(post, NOTICE_DISMISS, id === null ? { all: true } : { id }), 'The notice was not dismissed.');
@@ -289,7 +293,7 @@ export function ListHeader({ list, connection, now, pinned, pin, search, dialogs
           <button ref={toggleButton} type="button" class="icon search-toggle" data-action="list-search" aria-pressed={searched.open} title="Search" aria-label="Search" onClick={() => setSearch(!searched.open)}>
             <span class="codicon codicon-search" aria-hidden="true"></span>
           </button>
-          <button type="button" class="icon" data-action="list-new-session" title="New session" aria-label="New session" onClick={() => void newSession.open(header?.repoRoots ?? [])}>
+          <button type="button" class="icon" data-action="list-new-session" title="New session" aria-label="New session" onClick={() => void newSession.open()}>
             <span class="codicon codicon-add" aria-hidden="true"></span>
           </button>
           <Menu
@@ -347,7 +351,7 @@ export function ListHeader({ list, connection, now, pinned, pin, search, dialogs
               value={searched.query}
               autocomplete="off"
               spellcheck={false}
-              onInput={(event) => search.type(event.currentTarget.value, groups)}
+              onInput={(event) => search.type(event.currentTarget.value)}
             />
             <button
               type="button"

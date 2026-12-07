@@ -78,7 +78,7 @@ export function NewSessionForm({ session, header, local }: { session: NewSession
           <button type="button" class="dialog-button secondary" data-action="list-dialog-cancel" data-dismiss disabled={form.busy} onClick={dismiss}>
             Cancel
           </button>
-          <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={!ready} onClick={() => void session.go(schedules)}>
+          <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={!ready} onClick={() => void session.go()}>
             {label}
           </button>
         </>

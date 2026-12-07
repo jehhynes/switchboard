@@ -133,7 +133,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     const post = async () => ({ status: 200, body: { held: [] } });
     const signal = new AbortController().signal;
     const dialogs = headerDialog(store);
-    const props = { dialogs, newSession: newSession(store, post, dialogs, { select: async () => {} }, () => 0, signal), held: heldSessions(store, post, dialogs, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, fetch: read };
+    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), held: heldSessions(store, post, dialogs, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, fetch: read };
 
     for (const kind of tools) {
       dialogs.open(kind);

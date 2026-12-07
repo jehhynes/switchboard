@@ -9,6 +9,7 @@ import { device } from '../shell/deviceStorage.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
+import type { ListSlice } from './listSlice.js';
 
 /** How long after the last key the form asks the server about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
@@ -83,10 +84,10 @@ function lastRun(): RunAs {
 }
 
 /**
- * Adds the New session form's slice to the store. `dialogs` shows the form; `selecting` opens the work item a send created; `signal` ends the
- * folder check's timer with the page.
+ * Adds the New session form's slice to the store. `dialogs` shows the form; `list` gives the server's repo roots and schedules, read as the form
+ * acts; `selecting` opens the work item a send created; `signal` ends the folder check's timer with the page.
  */
-export function newSession(store: Store, post: Post, dialogs: HeaderDialog, selecting: Pick<SelectCommands, 'select'>, now: () => number, signal: AbortSignal) {
+export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list: Pick<ListSlice, 'get'>, selecting: Pick<SelectCommands, 'select'>, now: () => number, signal: AbortSignal) {
   const slice = store.own<'newSession', NewSessionForm>('newSession', BLANK);
   let ops = 0;
   // Each folder check asked of the server while the operator types, so a newer one drops an older answer.
@@ -165,10 +166,10 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
     get: (): NewSessionForm => slice.get(),
     subscribe: slice.subscribe,
     /**
-     * The + button's form: the folder used last, else the first repo root, else the first of `repoRoots`; the default provider and Default model;
-     * Run as as this device chose last.
+     * The + button's form: the folder used last, else the first repo root the server's folders list, else the list's first as it answers; the
+     * default provider and Default model; Run as as this device chose last.
      */
-    open: async (repoRoots: readonly string[]): Promise<void> => {
+    open: async (): Promise<void> => {
       const opId = `header-${now().toString(36)}-${(++ops).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
       stopCheck();
@@ -183,19 +184,19 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
 
       const listed = 'value' in places && !('folders' in places.value) ? places.value : null;
       const form = slice.get();
-      const list = 'value' in providers ? providers.value : null;
-      const installed = list?.providers ?? [];
-      const named = list?.defaultProvider ?? '';
+      const offered = 'value' in providers ? providers.value : null;
+      const installed = offered?.providers ?? [];
+      const named = offered?.defaultProvider ?? '';
 
       update({
         places: listed,
         // A folder typed while the server answered stays.
-        folder: form.folder === '' ? (listed?.recent[0] ?? listed?.repoRoots[0] ?? repoRoots[0] ?? '') : form.folder,
+        folder: form.folder === '' ? (listed?.recent[0] ?? listed?.repoRoots[0] ?? list.get().header?.repoRoots[0] ?? '') : form.folder,
         installed,
-        error: installed.length === 0 ? String(list?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null,
+        error: installed.length === 0 ? String(offered?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null,
         provider: installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? ''),
-        models: list?.models ?? {},
-        choices: list?.modelChoices ?? {},
+        models: offered?.models ?? {},
+        choices: offered?.modelChoices ?? {},
       });
     },
     /** Closes the form, unless it is sending. */
@@ -265,17 +266,25 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, sele
       update({ more, ...(more || slice.get().schedule === '' ? {} : { schedule: '', refusal: null }) });
     },
     /**
-     * Start, Add or Run: sends the form, as a run of its schedule when it names one of `schedules`; a refusal keeps it open with the server's
-     * reason, and the work item it created opens, a task that waits or queues included.
+     * Start, Add or Run: sends the form, as a run of its schedule when it names one; a schedule the list no longer has runs nothing. A refusal
+     * keeps it open with the reason, and the work item it created opens, a task that waits or queues included.
      */
-    go: async (schedules: ReadonlyArray<{ readonly name: string }>): Promise<void> => {
+    go: async (): Promise<void> => {
       const form = slice.get();
+      const schedules = list.get().header?.schedules ?? [];
 
       if (form.busy || !live(form.opId)) return;
 
+      const scheduled = form.schedule !== '';
+
+      // A schedule gone from the list since it was chosen runs nothing: the form stays open with why.
+      if (scheduled && !schedules.some((one) => one.name === form.schedule)) {
+        update({ refusal: `The schedule ${form.schedule} is no longer in settings.json.` });
+        return;
+      }
+
       update({ busy: true, refusal: null });
 
-      const scheduled = form.schedule !== '' && schedules.some((one) => one.name === form.schedule);
       const message = form.prompt.trim();
       const run: RunAs = message === '' ? 'now' : form.run;
       const model = form.model === '' ? null : form.model === OTHER_MODEL ? form.otherModel.trim() : form.model;

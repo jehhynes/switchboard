@@ -23,6 +23,7 @@ describe("the list's search (PRD R63)", () => {
   const search = () =>
     listSearch(
       new Store(),
+      { get: () => ({ groups, header: null }) },
       async (_name, body) => {
         asked.push(body);
         return { status: 200, body: { rows: [listRow(9, { search: 'Older inbox · gh 9' })], more: false } };
@@ -35,7 +36,7 @@ describe("the list's search (PRD R63)", () => {
     const one = search();
 
     one.setOpen(true);
-    one.type('inbox', groups);
+    one.type('inbox');
     expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3]]]);
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     expect(shown(one)).toEqual([['progress', [1]], ['done', [3]]]);
@@ -52,7 +53,7 @@ describe("the list's search (PRD R63)", () => {
     const one = search();
 
     one.setOpen(true);
-    one.type('inbox', groups);
+    one.type('inbox');
     page.abort();
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     expect(one.get().filter).toBe('');

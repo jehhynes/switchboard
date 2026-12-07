@@ -457,8 +457,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
   const headerPost: Post<Answer> = (name, body, options) => post(name, body, false, options);
-  const search = listSearch(store, headerPost, () => deps.now(), listening.signal);
-  const sessionForm = newSession(store, headerPost, headerDialogs, selecting, () => deps.now(), listening.signal);
+  const search = listSearch(store, listed, headerPost, () => deps.now(), listening.signal);
+  const sessionForm = newSession(store, headerPost, headerDialogs, listed, selecting, () => deps.now(), listening.signal);
   const held = heldSessions(store, headerPost, headerDialogs, listening.signal);
   const holderRestart = restartHolder(store, headerPost, headerDialogs);
 
