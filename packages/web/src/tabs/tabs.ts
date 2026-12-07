@@ -165,7 +165,7 @@ export function fitTabs<T extends TabView>(tabs: readonly T[], fit: TabFit, menu
 }
 
 /**
- * The opened slice: the work item whose tabs were last chosen on its opening, which a work item's `hello` brings (main.ts). Its subscribers
+ * The opened slice: the work item whose tabs were last chosen on its opening, which a work item's `hello` brings (streamEvents.ts). Its subscribers
  * put a newly opened work item's tabs out. Only this module writes it.
  */
 export function opened(store: Store) {

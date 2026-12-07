@@ -7,7 +7,6 @@ import { conversationPane } from './conversation/conversationPane.js';
 import { diagrams as mermaidDiagrams, DiagramsContext, mermaidOptions } from './markdown/diagrams.js';
 import type { MarkdownLinks } from './markdown/markdownLinks.js';
 import { rowKey } from './list/listState.js';
-import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
 import { createPortal, h } from 'preact';
@@ -71,7 +70,8 @@ import { browserHistory } from './shell/browserHistory.js';
 import { workItemTabs } from './shell/workItemTabs.js';
 import { tabSets } from './tabs/tabSets.js';
 
-import { askForNotifications, notifyNeeds, playChime } from './list/alerts.js';
+import { askForNotifications } from './list/alerts.js';
+import { EVENTS, streamEvents } from './shell/streamEvents.js';
 import { watchPictures } from './files/localLinks.js';
 import type { DiffModule } from './diff/types.js';
 import { pageFileIcons } from './files/fileIcons.js';
@@ -88,8 +88,6 @@ import { webSettings } from './settings/webSettings.js';
 import { seenMarks } from './conversation/seenMarks.js';
 
 
-/** The events of the page's stream the page reads; the connection hears `tick` itself. */
-export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => name !== TICK.name);
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
 
@@ -913,155 +911,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // The server routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
   askForNotifications(document, () => seen.report(true));
   const installedApp = deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
-  /** A new stream since the work item was last shown on one, whose Changes tab reads again once it shows it. */
-  let rebound = false;
-  // Every event of the page's stream, which the connection opens and opens again (connection.ts).
-  const onEvent = (type: string, raw: string): boolean => {
-      const decoded = decodePageEvent(type, raw);
-
-      // The connection listens only to the declared events; one that does not parse is a protocol failure, reported and dropped.
-      if (decoded === null) {
-        return true;
-      }
-
-      if ('error' in decoded) {
-        console.warn(`Switchboard: the server sent an event in another form: ${decoded.error}`);
-        return false;
-      }
-
-      const data = decoded.value;
-      const keyBefore = link.key();
-      // A new stream's hello, before the page has selected its work item again on it, keeps what the page shows, so a reconnect within the grace
-      // period changes nothing the operator sees.
-      const keep = data.type === 'hello' && typeof data.key === 'string' && data.key !== keyBefore && data.scope == null && wanted() !== null && session.scope()?.workItemId === wanted();
-      const scopeBefore = session.scope();
-      const stateBefore = session.state();
-
-      if (data.type === 'hello') link.hello(data.key);
-      listed.apply(data);
-      settingsShown.apply(data);
-      if (!keep) session.apply(data);
-      if (!keep) tabs.apply(data, scopeBefore);
-      documents.apply(data, keep);
-      const scope = session.scope();
-      const pinnedState = session.state();
-      // A state whose body changed is unread again under the same ID, so it is reported seen again once it shows.
-      if (type === 'state' && pinnedState?.unread === true) seen.unreadAgain(pinnedState.id);
-      // A pending choice ends with a scope that comes while no select is outstanding, its own or one the server showed itself; a late scope of an
-      // earlier choice, a reconnect's hello with none, or any other event leaves it.
-      if (scope != null && scope !== scopeBefore) selection.scoped();
-      if (link.key() !== keyBefore) rowControl.take();
-      const waitingRow = `item:${wanted()}`;
-      if (scope?.workItemId === wanted() && rowControl.waitsFor(waitingRow)) {
-        const run = rowControl.take()!;
-        queueMicrotask(() => {
-          if (session.scope()?.workItemId === wanted() && waitingRow === `item:${wanted()}`) run();
-        });
-      }
-
-      // A tab kept through a reconnect reads anew once the new stream shows the work item, as a new stream reads anew.
-      const reconnected = type === 'hello' && rebound && wanted() !== null && scope?.workItemId === wanted() && !keep;
-
-      if (reconnected) {
-        rebound = false;
-      }
-
-      // The work item being opened has come: its conversation replaces the placeholder.
-      if (type === 'hello') {
-        selection.hello(scope?.workItemId ?? null);
-      }
-
-      if (type === 'hello') {
-        // A new stream has a new key, unbound: the page selects its work item again.
-        const fresh = link.key() !== keyBefore;
-
-        if (fresh) {
-          rebound = true;
-          selection.rebind();
-        }
-
-        const resume = (): void => {
-          if (fresh) {
-            seen.report(true);
-          }
-
-          selection.ask();
-        };
-
-        // An offline page refuses its own commands, and the connection marks itself live only once the page has read its hello, so after an
-        // outage past the grace period these go once the hello's handling ends.
-        if (link.state() === 'offline') {
-          queueMicrotask(resume);
-        } else {
-          resume();
-        }
-      }
-
-      // settings.json changed on disk: Settings reads it again, keeping unsaved edits under the changed-on-disk warning (PRD R54).
-      if (type === 'settings-reloaded') {
-        void settingsPane.reload();
-      }
-
-      // The server chose this page to raise needs-you alerts (alerts.surface, PRD R65): the last message in the toast, a
-      // notification per work item, and the chime when nothing else sounds.
-      if (data.type === 'needs') {
-        const last = data.items.at(-1);
-
-        if (last !== undefined) {
-          toastBox.show(last.message, 'info', () => void selecting.select(last.workItemId));
-        }
-
-        notifyNeeds(data.items, (workItemId) => void selecting.select(workItemId));
-
-        if (data.sound === true) {
-          playChime();
-        }
-      }
-
-      // A one-time notice, such as a holder restart that went well (architecture.md § Web page, List header): a toast, kept nowhere.
-      if (data.type === 'notice') {
-        toastBox.show(data.notice.text, 'info');
-      }
-
-      // A message this page sent that was not sent: a card's answer goes back to its card, any other text to its own work item's draft.
-      if (data.type === 'message' && data.message.delivery === 'not-sent') {
-        const message = data.message;
-        const error = message.error ?? 'Your message was not sent. Try again.';
-
-        // A card's answer: its card shows why.
-        if (!asked.notSent(message.id, error)) {
-          composer.notSent(message, error, data.giveBack === true);
-        }
-      }
-
-      const shownItem = scope?.workItemId ?? null;
-
-      // The server sends `scope` before the `hello` that carries the work item's tabs and artifacts, so a work item opens on its `hello`, which
-      // puts out its opening tabs (`openTabs`) when it differs from the one opened last.
-      if (type === 'hello') {
-        opened.open(shownItem);
-      }
-
-      // The route's tab, once its work item has come with its kept tabs (`applyRoute`); another work item that came first drops it.
-      if (type === 'hello' && routing.waiting() !== null && shownItem !== null) {
-        if (shownItem === routing.waiting()) {
-          workTabs.routeTab();
-        } else {
-          routing.take();
-        }
-      }
-
-      // A kind that showed and shows nothing once the features took a `tabs` event or a `hello`, as the artifact shown closed on another device,
-      // gives way in the choice too: History while open, else Changes, in the column, and the conversation in the conversation's pane. It keeps
-      // no choice, so a later choice in the other layout does not bring it back.
-      if (type === 'tabs' || type === 'hello') {
-        choice.giveWay(() => moments.event.announce({ type, before: stateBefore, data, reconnected }));
-      } else {
-        moments.event.announce({ type, before: stateBefore, data, reconnected });
-      }
-
-      return true;
-  };
+  // Every event of the page's stream (streamEvents.ts).
+  const onEvent = streamEvents(
+    { link, list: listed, webSettings: settingsShown, session, tabs, documents, selection, rowControl, seen, settings: settingsPane, toast: toastBox, selecting, interactions: asked, composer, opened, routing, choice, routeTab: () => workTabs.routeTab() },
+    moments.event,
+  );
 
   // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the watchdog.
   for (const type of ['online', 'focus', 'pageshow'] as const) {
