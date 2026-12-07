@@ -20,6 +20,8 @@ export interface SettingsDeps {
   post(name: string, body: Record<string, unknown>, options?: { timeout: number }): Promise<Answer>;
   /** Called once Settings closes, so the page can take the focus back. */
   closed?(): void;
+  /** Ends the window listeners with the page. */
+  signal: AbortSignal;
 }
 
 /** The draft is checked this long after the last edit. */
@@ -717,6 +719,25 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
   });
 
+  /** Reads settings.json again while Settings is open. */
+  const reload = (): Promise<void> => {
+    if (!view.open) {
+      return Promise.resolve();
+    }
+
+    // A read asked for while a save runs waits for the save's answer (saveDraft).
+    if (state?.saving === true) {
+      reloadDue = true;
+      return Promise.resolve();
+    }
+
+    return load();
+  };
+
+  // When the page comes back to the front or into view, Settings reads settings.json again.
+  window.addEventListener('focus', () => void reload(), { signal: deps.signal });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void reload(), { signal: deps.signal });
+
   return {
     open: (page) => {
       if (view.open) {
@@ -738,18 +759,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     requestClose,
     isOpen: () => view.open,
     state: () => state,
-    reload: () => {
-      if (!view.open) {
-        return Promise.resolve();
-      }
-
-      // A read asked for while a save runs waits for the save's answer (saveDraft).
-      if (state?.saving === true) {
-        reloadDue = true;
-        return Promise.resolve();
-      }
-
-      return load();
-    },
+    reload,
   };
 }

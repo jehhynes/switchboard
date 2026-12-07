@@ -59,9 +59,14 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
 
       return typeof answer === 'function' ? answer(body) : (answer ?? { status: 404, body: { error: 'not found' } });
     });
-    const pane = settings(host, { post, closed });
+    const ended = new AbortController();
 
-    return { pane, closed };
+    onTestFinished(() => ended.abort());
+
+    const pane = settings(host, {
+      signal: ended.signal, post, closed });
+
+    return { pane, closed, end: () => ended.abort() };
   };
   const settle = async (ms = 0) => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -245,6 +250,30 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     await settle(CHECK_DELAY_MS);
     expect(texts('.settings-bar .settings-warning')).toEqual([warning]);
     expect(button('Save').disabled).toBe(false);
+  });
+
+  it('reads settings.json again while open when the window gets the focus or the page shows again, not while closed, hidden or gone', async () => {
+    const { pane, end } = start();
+    const reads = async (send: () => void): Promise<number> => {
+      const before = named('page-settings-read').length;
+
+      send();
+      await settle();
+      return named('page-settings-read').length - before;
+    };
+
+    expect(await reads(() => window.dispatchEvent(new Event('focus')))).toBe(0);
+    pane.open();
+    await settle();
+    expect(await reads(() => window.dispatchEvent(new Event('focus')))).toBe(1);
+    expect(await reads(() => document.dispatchEvent(new Event('visibilitychange')))).toBe(1);
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    expect(await reads(() => document.dispatchEvent(new Event('visibilitychange')))).toBe(0);
+    visibility.mockRestore();
+    end();
+    expect(await reads(() => window.dispatchEvent(new Event('focus')))).toBe(0);
   });
 
   it("drops the earlier file's warnings when the file changes with no draft and the new file's check fails", async () => {

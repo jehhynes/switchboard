@@ -21,6 +21,8 @@ export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed'> {
   readonly local: boolean;
   /** Reloads the page, for Update ready and an installed app with no browser reload. */
   reload(): void;
+  /** Ends the window listeners with the page. */
+  readonly signal: AbortSignal;
 }
 
 const viewOf = (connection: Connection): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
@@ -35,6 +37,17 @@ export function connectionSlice(store: Store, deps: ConnectionSliceDeps) {
     },
   });
   const slice = store.own<'connection', PageConnection>('connection', { view: viewOf(connection), connected: false, key: null });
+
+  // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the watchdog:
+  // in a task of its own, so the commands the page's other listeners send for the same event go first, with the page key of the stream a wake
+  // may close.
+  const wake = (): void => void deps.setTimeout(() => connection.wake(), 0);
+
+  for (const type of ['online', 'focus', 'pageshow'] as const) {
+    window.addEventListener(type, wake, { signal: deps.signal });
+  }
+
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake(), { signal: deps.signal });
 
   return {
     // ---- Selectors ----
@@ -57,8 +70,6 @@ export function connectionSlice(store: Store, deps: ConnectionSliceDeps) {
     start: (): void => connection.start(),
     /** Tries at once, as Retry and Try now ask. */
     retryNow: (): void => connection.retryNow(),
-    /** Checks the stream at once, for a page brought back to the front, online again or out of the back-forward cache. */
-    wake: (): void => connection.wake(),
     /** Resolves true once the connection is live within `ms`, false otherwise. */
     whenLive: (ms: number): Promise<boolean> => connection.whenLive(ms),
     /** Reloads the page, for Update ready's Reload and the More menu's on an installed app. */

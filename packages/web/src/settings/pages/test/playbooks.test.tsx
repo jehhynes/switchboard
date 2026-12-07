@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../../fields.js';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import { providerSettings } from '../../test/providerSettings.js';
@@ -46,7 +46,12 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
   });
 
   const open = async () => {
+    const ended = new AbortController();
+
+    onTestFinished(() => ended.abort());
+
     const pane = settings(host, {
+      signal: ended.signal,
       post: async (name, body) => {
         posts.push({ name, body });
         const answer = answers[name];

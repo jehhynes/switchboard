@@ -96,8 +96,8 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
     }
   };
   /**
-   * Tells the server whether the page is focused and visible when that changed, or with `force` in any case, and checks what is seen; the page
-   * calls it as its window's focus and visibility change.
+   * Tells the server whether the page is focused and visible when that changed, or with `force` in any case, and checks what is seen; it runs
+   * as the window's focus and visibility change.
    */
   const report = (force = false): void => {
     const focused = focusedVisible();
@@ -112,6 +112,9 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
   const timer = setInterval(check, SEEN_CHECK_MS);
 
   ports.signal.addEventListener('abort', () => clearInterval(timer));
+  window.addEventListener('focus', () => report(), { signal: ports.signal });
+  window.addEventListener('blur', () => report(), { signal: ports.signal });
+  document.addEventListener('visibilitychange', () => report(), { signal: ports.signal });
 
   return {
     check,

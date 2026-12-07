@@ -1,5 +1,5 @@
 import type { Issue } from '@switchboard/core/settingsRoutes';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import { providerSettings } from '../../test/providerSettings.js';
 
@@ -45,7 +45,12 @@ describe('Settings schedules (architecture.md § Web page)', () => {
       'page-settings-read': { status: 200, body: config(file) },
       'page-settings-check': (body) => ({ status: 200, body: { issues: errors(body['settings']) } }),
     };
+    const ended = new AbortController();
+
+    onTestFinished(() => ended.abort());
+
     const pane = settings(host, {
+      signal: ended.signal,
       post: async (name, body) => {
         posts.push({ name, body });
         const answer = answers[name];

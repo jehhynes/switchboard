@@ -173,6 +173,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     build: deps.build ?? null,
     local: deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname),
     reload: () => (deps.reload ?? (() => location.reload()))(),
+    signal,
   });
   // The page's commands (pageCommands.ts), with the page key and an `opId`.
   const { post, callRoute, callRetrying, newOp } = pageCommands(timers, link, () => deps.now());
@@ -306,10 +307,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const settingsPane = settings(settingsHost, {
     post,
     closed: () => root.querySelector<HTMLElement>('.more-actions')?.focus(),
+    signal,
   }, layers);
-
-  window.addEventListener('focus', () => void settingsPane.reload(), { signal });
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void settingsPane.reload(), { signal });
 
   // The list's header (listHeader.tsx): its search, its dialogs and theirs, each a slice the page draws again on each change.
   const search = listSearch(store, listed, post, () => deps.now(), signal);
@@ -381,11 +380,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   window.addEventListener('resize', cards.showWaiting, { signal });
   window.addEventListener('pagehide', () => workTabs.remember(), { signal });
 
-  // Whether the page is focused and visible goes to the server as it changes (seenMarks.ts), after a draw the link tabs flush on focus.
-  window.addEventListener('focus', () => seen.report(), { signal });
-  window.addEventListener('blur', () => seen.report(), { signal });
-  document.addEventListener('visibilitychange', () => seen.report(), { signal });
-
   /** The opening to draw: one whose work item is not the one the page shows yet. */
   // Until the work item's own hello clears it: a `scope` event alone brings none of its conversation.
   const openingShown = (): Opening | null => {
@@ -417,13 +411,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   // The server routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
   askForNotifications(document, () => seen.report(true));
-
-  // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the watchdog.
-  for (const type of ['online', 'focus', 'pageshow'] as const) {
-    window.addEventListener(type, () => link.wake(), { signal });
-  }
-
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && link.wake(), { signal });
 
   return {
     layout: shownLayout,

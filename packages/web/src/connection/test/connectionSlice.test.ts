@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Store } from '../../shell/store.js';
 import { GRACE_MS } from '../connection.js';
 import type { Stream } from '../connection.js';
@@ -29,6 +29,10 @@ function harness(local = true) {
   let changes = 0;
   /** Whether commands could go as each hello's handler returned, before the connection went live on it. */
   const atHello: boolean[] = [];
+  const ended = new AbortController();
+
+  onTestFinished(() => ended.abort());
+
   const link = connectionSlice(new Store(), {
     open: () => {
       const stream = new FakeStream();
@@ -61,6 +65,7 @@ function harness(local = true) {
     build: 'b1',
     local,
     reload: () => undefined,
+    signal: ended.signal,
   });
 
   link.subscribe(() => changes++);
@@ -73,7 +78,7 @@ function harness(local = true) {
     }
   };
 
-  return { link, streams, asked, advance, atHello, changes: () => changes };
+  return { link, streams, asked, advance, atHello, changes: () => changes, end: () => ended.abort() };
 }
 
 describe('the connection slice', () => {
@@ -110,6 +115,41 @@ describe('the connection slice', () => {
     expect(asked).toHaveLength(1);
     expect(link.local()).toBe(false);
     expect(harness(true).link.local()).toBe(true);
+    link.close();
+  });
+
+  it("tries a lost stream when the window comes back online, gets the focus, shows again or leaves the back-forward cache, after the event's other listeners, and not once the page is gone", async () => {
+    const { link, streams, asked, advance, end } = harness();
+    let duringEvent = 0;
+    const tries = async (send: () => void): Promise<number> => {
+      const before = asked.length;
+
+      send();
+      await Promise.resolve();
+      // The page's other listeners for the event send their commands with the stream's page key before a wake may close that stream.
+      duringEvent += asked.length - before;
+      advance(0);
+      await Promise.resolve();
+      return asked.length - before;
+    };
+
+    link.start();
+    streams[0]!.emit('hello', { key: 'k1' });
+    streams[0]!.emit('error');
+    expect(link.state()).toBe('reconnecting');
+
+    expect(await tries(() => window.dispatchEvent(new Event('online')))).toBe(1);
+    expect(await tries(() => window.dispatchEvent(new Event('focus')))).toBe(1);
+    expect(await tries(() => window.dispatchEvent(new Event('pageshow')))).toBe(1);
+    expect(await tries(() => document.dispatchEvent(new Event('visibilitychange')))).toBe(1);
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    expect(await tries(() => document.dispatchEvent(new Event('visibilitychange')))).toBe(0);
+    visibility.mockRestore();
+    end();
+    expect(await tries(() => window.dispatchEvent(new Event('online')))).toBe(0);
+    expect(duringEvent).toBe(0);
     link.close();
   });
 });
