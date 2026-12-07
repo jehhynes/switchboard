@@ -14,22 +14,31 @@ export interface Placeholder {
   readonly error: string | null;
 }
 
+/**
+ * How the latest choice shows until the server shows it: as what the page shows; under the shown head (a conversation of its group, the
+ * shown one again or one of its sessions), until a scope comes while no select is outstanding, or a refusal; or opening under its own head
+ * and a placeholder until its `hello`, or with why it could not be opened.
+ */
+type Shows = { readonly as: 'shown' } | { readonly as: 'under-head' } | { readonly as: 'opening'; readonly error: string | null };
+
+/** The page's latest choice: what it asks the server to show, and how that shows meanwhile. */
+interface Chosen {
+  readonly target: Target;
+  readonly shows: Shows;
+}
+
 interface Selection {
   /** The latest choice's identity; each choice takes the next, and a later one wins over an earlier one still waiting. */
   readonly choice: number;
-  /** What the page asks the server to show; null before any choice. */
-  readonly target: Target | null;
+  /** The latest choice; null before any. */
+  readonly chosen: Chosen | null;
   /** What the server last took for this page key; null while unknown. */
   readonly bound: Target | null;
-  /** The select on its way, with the page key it went on; one at a time. */
+  /** The select on its way, with the page key it went on; one at a time, whatever the choice does meanwhile. */
   readonly request: { readonly target: Target; readonly key: string } | null;
-  readonly placeholder: Placeholder | null;
-  /**
-   * The latest choice that opens under the shown head (a conversation of its group, the shown one again or one of its sessions), until a
-   * scope comes while no select is outstanding, or a refusal; null with none.
-   */
-  readonly underHead: number | null;
 }
+
+const SHOWN: Shows = { as: 'shown' };
 
 /** How a select's answer ended: taken; refused, the placeholder showing why; refused under the shown head, which stays; or for an earlier choice. */
 export type Answered = 'taken' | 'failed' | 'refused' | 'late';
@@ -49,48 +58,51 @@ const same = (a: Target | null, b: Target | null): boolean => a === b || (a !== 
 
 /** Adds the selection slice to the store and gives its operations and selectors. One select at a time; the latest target wins, whatever order answers and scopes come in. */
 export function selection(store: Store, deps: SelectionDeps) {
-  const slice = store.own<'selection', Selection>('selection', { choice: 0, target: null, bound: null, request: null, placeholder: null, underHead: null });
+  const slice = store.own<'selection', Selection>('selection', { choice: 0, chosen: null, bound: null, request: null });
   const update = (change: Partial<Selection>): void => slice.set({ ...slice.get(), ...change });
+  /** The latest choice's target; null before any. */
+  const target = (): Target | null => slice.get().chosen?.target ?? null;
+  /** What the server shows the page, as the page's choice shown with nothing pending; null with none. */
+  const shownChoice = (shown: Target | null): Chosen | null => (shown === null ? null : { target: shown, shows: SHOWN });
 
   /** Asks the server for the target, unless it took it already or a select is on its way; the answer asks again for a target chosen meanwhile. */
   const ask = (): void => {
     const now = slice.get();
     const key = deps.key();
+    const asked = target();
 
-    if (now.target === null || now.request !== null || key === null || same(now.bound, now.target)) {
+    if (asked === null || now.request !== null || key === null || same(now.bound, asked)) {
       return;
     }
 
-    const target = now.target;
-
-    update({ request: { target, key } });
-    void deps.send(target).then((answer) => {
+    update({ request: { target: asked, key } });
+    void deps.send(asked).then((answer) => {
       // An answer for a stream that has gone leaves the new stream's select alone.
       if (key !== deps.key()) {
         return;
       }
 
-      const current = slice.get();
+      const current = slice.get().chosen;
       let outcome: Answered = 'late';
 
       if (answer.status === 200) {
         outcome = 'taken';
-        update({ request: null, bound: target });
-      } else if (same(current.target, target) && current.placeholder?.workItemId === target.workItemId) {
+        update({ request: null, bound: asked });
+      } else if (current !== null && same(current.target, asked) && current.shows.as === 'opening') {
         // The refusal replaces the view, for the work item asked for, until Try again or Back to the list; it is not asked again meanwhile.
         outcome = 'failed';
-        update({ request: null, bound: target, placeholder: { workItemId: target.workItemId, error: answer.error } });
-      } else if (same(current.target, target)) {
+        update({ request: null, bound: asked, chosen: { target: current.target, shows: { as: 'opening', error: answer.error } } });
+      } else if (current !== null && same(current.target, asked)) {
         // Another conversation or session of the shown work item's dropdown: the shown one stays.
         const shown = deps.shown();
 
         outcome = 'refused';
-        update({ request: null, target: shown, bound: shown, underHead: null });
+        update({ request: null, chosen: shownChoice(shown), bound: shown });
       } else {
         update({ request: null });
       }
 
-      deps.answered(target, outcome, answer.error);
+      deps.answered(asked, outcome, answer.error);
       ask();
     });
   };
@@ -102,10 +114,19 @@ export function selection(store: Store, deps: SelectionDeps) {
     /** Whether `choice` is still the latest. */
     latest: (choice: number): boolean => slice.get().choice === choice,
     /** The work item the page asks to show; null before any choice. */
-    wanted: (): number | null => slice.get().target?.workItemId ?? null,
-    placeholder: (): Placeholder | null => slice.get().placeholder,
-    /** The work item the list draws selected while its choice is pending: the one opening, else the latest choice under the shown head. */
-    pending: (): number | null => slice.get().placeholder?.workItemId ?? slice.get().underHead,
+    wanted: (): number | null => target()?.workItemId ?? null,
+    /** The work item opening under its own head, with why it could not be opened; null with none. */
+    placeholder: (): Placeholder | null => {
+      const chosen = slice.get().chosen;
+
+      return chosen?.shows.as === 'opening' ? { workItemId: chosen.target.workItemId, error: chosen.shows.error } : null;
+    },
+    /** The work item the list draws selected while its choice is pending: the one opening, or the latest choice under the shown head. */
+    pending: (): number | null => {
+      const chosen = slice.get().chosen;
+
+      return chosen === null || chosen.shows.as === 'shown' ? null : chosen.target.workItemId;
+    },
     subscribe: slice.subscribe,
 
     // ---- Operations ----
@@ -119,40 +140,39 @@ export function selection(store: Store, deps: SelectionDeps) {
       const now = slice.get();
 
       update({
-        target,
-        placeholder: placeholder ? { workItemId: target.workItemId, error: null } : null,
-        underHead: placeholder ? null : target.workItemId,
+        chosen: { target, shows: placeholder ? { as: 'opening', error: null } : { as: 'under-head' } },
         // Asked again after its open failed.
         bound: now.bound?.workItemId === target.workItemId && !same(deps.shown(), target) ? null : now.bound,
       });
     },
     /** Chooses a session of the shown work item, under the shown head. */
-    chooseSession: (target: Target): void => update({ target, underHead: target.workItemId }),
+    chooseSession: (target: Target): void => update({ chosen: { target, shows: { as: 'under-head' } } }),
     /**
      * Settles the choice: nothing is asked while the page shows what the server last took, or what it shows with nothing taken since; an answer
      * whose scope has not come yet is corrected by asking again.
      */
     settle: (): void => {
       const now = slice.get();
+      const asked = target();
 
-      if (now.target !== null && same(deps.shown(), now.target) && now.request === null && (now.bound === null || same(now.bound, now.target))) {
-        update({ bound: now.target });
+      if (asked !== null && same(deps.shown(), asked) && now.request === null && (now.bound === null || same(now.bound, asked))) {
+        update({ bound: asked });
       } else {
         ask();
       }
     },
     ask,
     /** The route's work item at the start, opening under its own head once the stream opens. */
-    start: (workItemId: number): void => update({ target: { workItemId, sessionId: null }, placeholder: { workItemId, error: null } }),
+    start: (workItemId: number): void => update({ chosen: { target: { workItemId, sessionId: null }, shows: { as: 'opening', error: null } } }),
     /** Try again: the failed open is asked once more; false with none failed. */
     retry: (): boolean => {
-      const now = slice.get();
+      const chosen = slice.get().chosen;
 
-      if (now.placeholder?.error == null) {
+      if (chosen === null || chosen.shows.as !== 'opening' || chosen.shows.error === null) {
         return false;
       }
 
-      update({ placeholder: { ...now.placeholder, error: null }, bound: null });
+      update({ chosen: { target: chosen.target, shows: { as: 'opening', error: null } }, bound: null });
       ask();
       return true;
     },
@@ -160,29 +180,29 @@ export function selection(store: Store, deps: SelectionDeps) {
     leave: (): number | null => {
       const shown = deps.shown();
 
-      update({ placeholder: null, underHead: null, target: shown, bound: shown });
+      update({ chosen: shownChoice(shown), bound: shown });
       return shown?.workItemId ?? null;
     },
     /** The server shows the work item's new current session, so the page asks for no earlier one again. */
     followCurrent: (): void => {
       const now = slice.get();
 
-      update({ target: now.target && { ...now.target, sessionId: null }, bound: now.bound && { ...now.bound, sessionId: null } });
+      update({ chosen: now.chosen && { ...now.chosen, target: { ...now.chosen.target, sessionId: null } }, bound: now.bound && { ...now.bound, sessionId: null } });
     },
     /** A new scope came: a pending choice ends with one that comes while no select is outstanding, its own or one the server showed itself. */
     scoped: (): void => {
       const now = slice.get();
 
-      if (now.underHead !== null && now.request === null && same(now.bound, now.target)) {
-        update({ underHead: null });
+      if (now.chosen?.shows.as === 'under-head' && now.request === null && same(now.bound, now.chosen.target)) {
+        update({ chosen: { target: now.chosen.target, shows: SHOWN } });
       }
     },
     /** A `hello` came: the work item being opened has come once it shows it. */
     hello: (workItemId: number | null): void => {
-      const now = slice.get();
+      const chosen = slice.get().chosen;
 
-      if (now.placeholder !== null && now.placeholder.error === null && workItemId === now.placeholder.workItemId) {
-        update({ placeholder: null });
+      if (chosen?.shows.as === 'opening' && chosen.shows.error === null && workItemId === chosen.target.workItemId) {
+        update({ chosen: { target: chosen.target, shows: SHOWN } });
       }
     },
     /** A new stream has a new key, unbound: nothing it took and no select on it yet. */
