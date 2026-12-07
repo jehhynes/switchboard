@@ -1,27 +1,24 @@
 // The Changes tab's slice (PRD R118, architecture.md § Web page, Changes tab): what the tab shows of the repository's list, its toggles
 // and the Compare picker, which files are collapsed, the file the diffs go to next, and the commands its controls run, with the diff reads
 // that outlast a mount of the viewer. Only this module writes the slice; the tab's components draw it (changesPane.tsx) and mount the diff
-// viewer over it (changesDiffs.tsx).
+// viewer over it (changesDiffs.tsx), and the Viewed ticks (viewedTicks.ts) collapse files through its commands.
 import { largeReason } from './changesWindow.js';
 import { DiffScheduler } from './diffScheduler.js';
 import { patchLines } from './changes.js';
 import type { ChangesView } from './changes.js';
-import { branchCommits, comparePoints as comparePointsOf, compareRange, tickRange } from './rangeModel.js';
+import { branchCommits, comparePoints as comparePointsOf, compareRange } from './rangeModel.js';
 import type { ComparePoint } from './rangeModel.js';
 import { setUseCommitterDate, usesCommitterDate } from './commitDate.js';
 import { device } from '../shell/deviceStorage.js';
 import { quoteText } from '../files/fileView.js';
 import { LAYOUT_KEY } from '../files/wrapPreference.js';
-import { ALL_CHANGES, UNCOMMITTED, openOf, pointName, rangeOf, sameRange } from '../files/repositoryModel.js';
+import { ALL_CHANGES, UNCOMMITTED, openOf, pointName, sameRange } from '../files/repositoryModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import { newTabView, tabCommands } from '../files/repositoryTab.js';
 import type { TabDeps, TabView } from '../files/repositoryTab.js';
 import type { Store } from '../shell/store.js';
 import type { ChangeRow, CommitInfo } from '@switchboard/protocol';
 import type { LineRange } from '../diff/types.js';
-import type { Viewed } from '@switchboard/protocol/events';
-import type { ViewedTick } from '@switchboard/protocol/changeRoutes';
-import type { Called } from '../connection/call.js';
 
 interface ChangesTabView extends TabView {
   /** Whether the tab leaves out the files ticked viewed. */
@@ -55,10 +52,6 @@ export interface ChangesDeps extends TabDeps {
   show(): void;
   /** Shows a file of the worktree as it is on disk in the Files tab, at a line. */
   openDiskFile(path: string, line: number | null): void;
-  /** The work item the page shows, which a `viewed` event must name. */
-  workItemId(): number | null;
-  /** Ticks a file viewed, or clears its tick, for the conversation the page shows, with its `scopeGen`. */
-  markViewed(tick: Omit<ViewedTick, 'scopeGen' | 'opId'>): Promise<Called<{ path: string; hash: string; viewed: boolean }>>;
   /** Whether the page is this computer's, which can open VS Code; a paired device's notes do not offer it. */
   local(): boolean;
 }
@@ -69,11 +62,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
   const update = (change: Partial<ChangesTabView>): void => slice.set({ ...slice.get(), ...change });
   const commands = tabCommands(slice.get, update, deps);
   const repository = deps.repository;
-  /**
-   * The ticks being posted, by the server's tick they set: the work item's, the file's content and, for a list to a commit, its range; every
-   * list to disk shares one tick, so the tree's tick and a diff's of the same file post one after the other.
-   */
-  const ticking = new Map<string, { viewed: boolean }>();
   const set = (current: ReadonlySet<string>, path: string, on: boolean): ReadonlySet<string> => {
     const next = new Set(current);
 
@@ -133,40 +121,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     deps.draw();
   };
 
-  /**
-   * Posts a file's tick, one post at a time per row, the last click's choice sent once the one on its way answers, so the server ends where the
-   * page shows; `range` is the range the row was shown in, kept for every post, even after another range is chosen meanwhile. A refusal shows
-   * the tick as it was, says why and reads again (`refused`).
-   */
-  const post = async (path: string, hash: string, range: ChangeRange, want: boolean, refused: (sent: boolean, error: string) => void): Promise<void> => {
-    const id = `${repository.get().for ?? ''} ${range.to === 'worktree' ? 'worktree' : `${range.from}..${range.to}`} ${hash} ${path}`;
-    const running = ticking.get(id);
-
-    if (running !== undefined) {
-      running.viewed = want;
-      return;
-    }
-
-    const tick = { viewed: want };
-
-    ticking.set(id, tick);
-
-    try {
-      for (let sent: boolean | null = null; tick.viewed !== sent; ) {
-        sent = tick.viewed;
-
-        const answer = await deps.markViewed({ path, hash, viewed: sent, from: range.from, to: range.to });
-
-        if ('failed' in answer) {
-          refused(sent, String(answer.failed.body['error'] ?? `Switchboard could not load this (status ${answer.failed.status}). Try again.`));
-          return;
-        }
-      }
-    } finally {
-      ticking.delete(id);
-    }
-  };
-
   /** This branch's commits newest first. */
   const treeCommits = (): readonly CommitInfo[] => branchCommits(repository.get().list, repository.get().reads.stack);
 
@@ -224,74 +178,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
   };
 
   /**
-   * Ticks a file viewed at the content the page shows, or clears its tick, in the server, for every device; a file that changed since is read again
-   * rather than ticked.
-   */
-  const toggleViewed = async (path: string, posted?: ChangeRange): Promise<void> => {
-    const list = repository.get().list;
-    const row = list?.rows.find((one) => one.path === path);
-
-    if (list === null || row === undefined) {
-      return;
-    }
-
-    const viewed = row.viewed !== true;
-    const gen = repository.get().rangeGen;
-
-    // Collapsed before the tick shows, so the diffs still have the file where it was when they look for it at the top.
-    tickCollapse(path, viewed);
-    // A list to disk keeps its ticks with the uncommitted list's, so the tree's tick follows.
-    repository.tick(path, row.hash, viewed, { list: true, uncommitted: list.to === 'worktree' });
-    deps.draw();
-
-    await post(path, row.hash, posted ?? rangeOf(list), viewed, (sent, error) => {
-      // A refusal after another range or work item was chosen leaves the list shown now as it is.
-      if (gen !== repository.get().rangeGen) {
-        return;
-      }
-
-      repository.tick(path, row.hash, !sent, { list: true, uncommitted: list.to === 'worktree' });
-      setCollapsed(path, !sent, true);
-      repository.fail(error);
-      deps.draw();
-      void refresh();
-    });
-  };
-
-  /** Ticks an uncommitted file viewed from the tree, or clears its tick: the tick is the one the list to disk shows, so both follow it. */
-  const tickUncommitted = async (path: string): Promise<void> => {
-    const row = repository.get().reads.uncommitted?.rows.find((one) => one.path === path);
-    const list = repository.get().list;
-
-    if (row === undefined) {
-      return;
-    }
-
-    // A file the diffs show at this content is ticked as its diff's tick is, collapsing it and taking back a refusal there too.
-    if (list !== null && list.to === 'worktree' && list.rows.some((one) => one.path === path && one.hash === row.hash)) {
-      await toggleViewed(path, UNCOMMITTED);
-      return;
-    }
-
-    const viewed = row.viewed !== true;
-    const item = repository.get().for;
-
-    repository.tick(path, row.hash, viewed, { list: false, uncommitted: true });
-    deps.draw();
-    await post(path, row.hash, UNCOMMITTED, viewed, (sent, error) => {
-      // A refusal after the page left the work item leaves the work item shown now as it is.
-      if (item !== repository.get().for) {
-        return;
-      }
-
-      repository.tick(path, row.hash, !sent, { list: false, uncommitted: true });
-      repository.fail(error);
-      void repository.readTree();
-      deps.draw();
-    });
-  };
-
-  /**
    * Shows a file at a line, from a line number clicked in its diff: the new side of a list that ends on disk is the file on disk, which the Files
    * tab shows; any other side is a revision, the file at the range's end commit or, for the old side (a deleted file's only side), its start,
    * which the Changes tab shows over the diffs, which keep their place for Back.
@@ -321,9 +207,8 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     setRange,
     refresh,
     openChanges,
-    toggleViewed,
-    tickUncommitted,
     setCollapsed,
+    tickCollapse,
 
     /** What the Compare picker offers for `point`, by the list and the stack read. */
     comparePoints: (point: string): { label: string; points: ComparePoint[] } => comparePointsOf(repository.get().list, repository.get().reads.stack, point, Date.now(), usesCommitterDate()),
@@ -343,53 +228,20 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     },
 
     /**
-     * A list was read: a file collapsed for its tick expands once the tick is gone, as when the file changed since it was ticked, a large file
-     * new to the list collapses, the diffs of files the list no longer has go, and a diff whose read failed is read again.
+     * A list was read: a large file new to the list collapses, the diffs of files the list no longer has go, and a diff whose read failed is
+     * read again.
      */
     listRead(): void {
       const list = repository.get().list;
-
-      for (const path of [...slice.get().viewedCollapsed]) {
-        if (list?.rows.find((one) => one.path === path)?.viewed !== true) {
-          const now = slice.get();
-
-          update({ viewedCollapsed: set(now.viewedCollapsed, path, false), collapsed: set(now.collapsed, path, false) });
-        }
-      }
 
       collapseLarge();
       diffs.keep(new Set(list?.rows.map((row) => row.path) ?? []));
       diffs.retry();
     },
 
-    /** Another device ticked a file or cleared its tick: the list follows it while the file's content is the one ticked. */
-    viewedEvent(data: Viewed): void {
-      const ours = data['workItemId'] === deps.workItemId() && typeof data['viewed'] === 'boolean';
-      const uncommitted = repository.get().reads.uncommitted;
-
-      if (ours && (data['range'] ?? '') === '' && uncommitted?.rows.some((one) => one.path === data['path'] && one.hash === data['hash'])) {
-        repository.tick(data['path'], data['hash'], data['viewed'], { list: false, uncommitted: true });
-        deps.draw();
-      }
-
-      const list = repository.get().list;
-      const row = ours && list !== null && (data['range'] ?? '') === tickRange(list) ? list.rows.find((one) => one.path === data['path'] && one.hash === data['hash']) : undefined;
-
-      if (row !== undefined) {
-        repository.tick(row.path, row.hash, data['viewed'], { list: true, uncommitted: false });
-
-        if (data['viewed']) {
-          // Collapsed only while off screen, so nothing is pulled from under the reader: the diffs decide (`settleRemoteTicks`).
-          update({ remoteTicks: set(slice.get().remoteTicks, row.path, true) });
-        } else if (slice.get().viewedCollapsed.has(row.path)) {
-          // A file collapsed for its tick opens when another device clears it.
-          setCollapsed(row.path, false);
-        } else {
-          update({ remoteTicks: set(slice.get().remoteTicks, row.path, false) });
-        }
-
-        deps.draw();
-      }
+    /** Another device ticked a file viewed, which collapses unless the diffs show it on screen (`settleRemoteTicks`), or cleared its tick. */
+    remoteTick(path: string, viewed: boolean): void {
+      update({ remoteTicks: set(slice.get().remoteTicks, path, viewed) });
     },
 
     /** The diffs looked at the files another device ticked: each collapses for its tick unless `shown` says the diffs show it on screen. */

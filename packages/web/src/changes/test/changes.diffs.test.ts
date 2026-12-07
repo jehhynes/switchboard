@@ -676,6 +676,20 @@ describe('the Changes list', () => {
     source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: false });
     await openRow(0);
     expect(changesMounts[2]!.collapsed).not.toContain('docs/a.md true');
+
+    // Ticked while away, then the file changed and a list read dropped the tick: it shows as it is now.
+    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    await flush();
+    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true });
+    answers.push({ status: 200, body: { ...LIST, rows: LIST.rows.map((row) => (row.path === 'docs/a.md' ? { ...row, hash: 'h-a2', viewed: false } : row)) } });
+    source.emit('session', { session: { ...session, state: 'running' } });
+    source.emit('session', { session: { ...session, state: 'idle' } });
+    for (let index = 0; index < 4; index++) {
+      await flush();
+    }
+
+    await openRow(0);
+    expect(changesMounts.at(-1)!.collapsed).not.toContain('docs/a.md true');
   });
 
   it('reads no diff of a large file a refreshed list adds in view until it is expanded', async () => {

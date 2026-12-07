@@ -5,6 +5,7 @@ import { changesTab, changesUnviewed } from './changes.js';
 import type { ChangesView } from './changes.js';
 import { ChangesPane } from './changesPane.js';
 import type { ChangesSlice } from './changesSlice.js';
+import type { ViewedTicks } from './viewedTicks.js';
 import type { PanePorts } from '../files/repositoryPane.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
 import { MenuRow } from '../tabs/strip.js';
@@ -38,7 +39,7 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
  * The Changes kind: its file in the address (`f`); `follow` runs before it opens or answers whether it shows, so both are of the work item the
  * page shows. Its pane is drawn by the page (`drawPane`), anew for each conversation.
  */
-export function changesKind(changes: ChangesSlice, follow: () => void, openAsFallback: () => void, drawPane: (pane: HTMLElement, tree: ComponentChild) => void, ports: PanePorts): TabKind {
+export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: () => void, openAsFallback: () => void, drawPane: (pane: HTMLElement, tree: ComponentChild) => void, ports: PanePorts): TabKind {
   return {
     ...changesStrip(() => changes.tabView(), () => changes.openChanges(null)),
     id: 'diff',
@@ -46,7 +47,7 @@ export function changesKind(changes: ChangesSlice, follow: () => void, openAsFal
       follow();
       return changes.get().open;
     },
-    pane: { draw: (pane) => drawPane(pane, h(ChangesPane, { key: changes.repository.get().for ?? '', pane, changes, ports })), classes: () => ['diff-pane'] },
+    pane: { draw: (pane) => drawPane(pane, h(ChangesPane, { key: changes.repository.get().for ?? '', pane, changes, ticks, ports })), classes: () => ['diff-pane'] },
     // The column's fallback, read the first time it shows.
     openAsFallback,
     open: (route) => {

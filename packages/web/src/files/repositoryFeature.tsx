@@ -3,6 +3,8 @@
 import type { ComponentChild, VNode } from 'preact';
 import type { ChangesDeps, ChangesSlice } from '../changes/changesSlice.js';
 import { changesKind } from '../changes/changesTabs.js';
+import { viewedTicks } from '../changes/viewedTicks.js';
+import type { ViewedTicksDeps } from '../changes/viewedTicks.js';
 import { filesKind } from './files.js';
 import type { FilesDeps, FilesTab } from './files.js';
 import type { RepositoryDeps, RepositorySlice } from './repository.js';
@@ -14,7 +16,7 @@ import type { TabKind } from '../tabs/tabs.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
 import type { DiffModule } from '../diff/types.js';
 
-export interface RepositoryInputs extends Pick<ChangesDeps, 'requests' | 'draw' | 'markViewed' | 'local' | 'quote'>, Pick<PanePorts, 'drawDiagrams' | 'links' | 'loadDiff'> {
+export interface RepositoryInputs extends Pick<ChangesDeps, 'requests' | 'draw' | 'local' | 'quote'>, Pick<ViewedTicksDeps, 'markViewed'>, Pick<PanePorts, 'drawDiagrams' | 'links' | 'loadDiff'> {
   /** Adds the repository's, the Changes tab's and the Files tab's slices to the page's store, which only the page holds. */
   slices: {
     repository(deps: RepositoryDeps): RepositorySlice;
@@ -59,7 +61,10 @@ export function repositoryFeature(inputs: RepositoryInputs) {
     requests: inputs.requests,
     key,
     draw: inputs.draw,
-    listRead: () => changes.listRead(),
+    listRead: () => {
+      ticks.listRead();
+      changes.listRead();
+    },
     stale: () => changes.setRange(ALL_CHANGES),
     folderOpen: (dir) => files.folderOpen(dir),
   });
@@ -75,15 +80,14 @@ export function repositoryFeature(inputs: RepositoryInputs) {
   let left = false;
   const changes = inputs.slices.changes({
     ...tab,
-    markViewed: inputs.markViewed,
     local: inputs.local,
     show: () => {
       fallback = false;
       inputs.show(changesTab);
     },
     openDiskFile: (path, line) => files.openDiskFile(path, line),
-    workItemId: () => inputs.page().scope?.workItemId ?? null,
   });
+  const ticks = viewedTicks({ repository: repo, changes, markViewed: inputs.markViewed, workItemId: () => inputs.page().scope?.workItemId ?? null, draw: inputs.draw });
   const files = inputs.slices.files({
     ...tab,
     show: () => inputs.show(filesTab),
@@ -112,6 +116,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
   };
   const changesTab: TabKind = changesKind(
     changes,
+    ticks,
     () => void followItem(),
     () => {
       followItem();
@@ -159,7 +164,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
   inputs.moments.event.subscribe(({ data }) => {
     // Another device ticked a changed file viewed, or cleared its tick.
     if (data.type === 'viewed') {
-      changes.viewedEvent(data);
+      ticks.viewedEvent(data);
     }
   });
 

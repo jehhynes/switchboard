@@ -8,6 +8,7 @@ import { ChangesDiffs } from './changesDiffs.js';
 import { ChangesTreeHandlersContext, ChangesTreeView } from './changesTree.js';
 import { usesCommitterDate } from './commitDate.js';
 import type { ChangesSlice } from './changesSlice.js';
+import type { ViewedTicks } from './viewedTicks.js';
 import { FileToggle, RepositoryFileHead } from '../files/repositoryFileView.js';
 import { RepositoryPane, pinnedIn } from '../files/repositoryPane.js';
 import type { PanePorts, Shown } from '../files/repositoryPane.js';
@@ -15,7 +16,7 @@ import { UNCOMMITTED } from '../files/repositoryModel.js';
 import { storedLayout } from '../files/wrapPreference.js';
 import { useSlice } from '../shell/store.js';
 
-export function ChangesPane({ pane, changes, ports }: { pane: HTMLElement; changes: ChangesSlice; ports: PanePorts }): VNode {
+export function ChangesPane({ pane, changes, ticks, ports }: { pane: HTMLElement; changes: ChangesSlice; ticks: ViewedTicks; ports: PanePorts }): VNode {
   const view = useSlice(changes);
   const repository = useSlice(changes.repository);
   /** The diffs' keys, which the diffs' component sets. */
@@ -26,7 +27,7 @@ export function ChangesPane({ pane, changes, ports }: { pane: HTMLElement; chang
     const handlers: ChangesBarHandlers = {
       back: changes.back,
       open: (path) => changes.openChanges(path),
-      viewed: (path) => void changes.toggleViewed(path),
+      viewed: (path) => void ticks.toggle(path),
       hideViewed: changes.hideViewed,
       collapseAll: changes.collapseAll,
       wrap: () => changes.wrap(shown),
@@ -84,7 +85,7 @@ export function ChangesPane({ pane, changes, ports }: { pane: HTMLElement; chang
             range: (range) => changes.treeRange(range, pinned),
             fileDiff: (path, range) => changes.treeFile(path, range, pinned),
             fileChange: (path) => changes.treeFile(path, UNCOMMITTED, pinned),
-            viewed: (path) => void changes.tickUncommitted(path),
+            viewed: (path) => void ticks.tickUncommitted(path),
             compare: (point) => changes.compare(point, pinned),
           }}
         >
@@ -93,7 +94,7 @@ export function ChangesPane({ pane, changes, ports }: { pane: HTMLElement; chang
       )}
       viewKey={(event) => keys.current?.(event) ?? false}
       rowToggled={changes.rowToggled}
-      host={(shown) => <ChangesDiffs changes={changes} shown={shown} ports={ports} keys={keys} />}
+      host={(shown) => <ChangesDiffs changes={changes} ticks={ticks} shown={shown} ports={ports} keys={keys} />}
     />
   );
 }

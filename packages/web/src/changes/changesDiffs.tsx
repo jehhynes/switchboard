@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Chevron, DiffTools, emptyNote, rowShape } from './changes.js';
 import type { DiffToolHandlers } from './changes.js';
 import type { ChangesSlice } from './changesSlice.js';
+import type { ViewedTicks } from './viewedTicks.js';
 import type { PanePorts, Shown } from '../files/repositoryPane.js';
 import type { ChangeRow } from '@switchboard/protocol';
 import type { ChangesMount, DiffModule } from '../diff/types.js';
@@ -71,6 +72,7 @@ function stepHunk(mount: ChangesMount, shown: readonly ChangeRow[], at: number, 
 
 export interface ChangesDiffsProps {
   changes: ChangesSlice;
+  ticks: Pick<ViewedTicks, 'toggle'>;
   /** The layout and wrapping the tab's view shows with. */
   shown: Shown;
   ports: Pick<PanePorts, 'draw' | 'loadDiff'>;
@@ -79,7 +81,7 @@ export interface ChangesDiffsProps {
 }
 
 /** The diffs under the Changes tab's bar, or what shows in their place: the list being read, why it failed, no changes, or the viewer loading. */
-export function ChangesDiffs({ changes, shown, ports, keys }: ChangesDiffsProps): VNode {
+export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiffsProps): VNode {
   useSlice(changes);
 
   const repository = useSlice(changes.repository);
@@ -95,7 +97,7 @@ export function ChangesDiffs({ changes, shown, ports, keys }: ChangesDiffsProps)
   const failed = useRef<'failed' | 'said' | null>(null);
   const latest = useRef(shown);
   const list = repository.list;
-  const tools: DiffToolHandlers = { quote: changes.quote, file: changes.showOnDisk, viewed: (path) => void changes.toggleViewed(path) };
+  const tools: DiffToolHandlers = { quote: changes.quote, file: changes.showOnDisk, viewed: (path) => void ticks.toggle(path) };
 
   latest.current = shown;
 
@@ -351,7 +353,7 @@ export function ChangesDiffs({ changes, shown, ports, keys }: ChangesDiffsProps)
         }
       }
     } else if (event.key === 'v') {
-      void changes.toggleViewed(current!);
+      void ticks.toggle(current!);
     } else if (event.key === 'x') {
       changes.setCollapsed(current!, !changes.collapsed().has(current!));
     } else {
