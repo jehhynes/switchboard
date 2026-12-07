@@ -198,6 +198,30 @@ describe('drawing the page', () => {
     page.close();
   });
 
+  it("keeps an artifact's document read through another hello for the same work item and scope, reading it only once", async () => {
+    let reads = 0;
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# Read ${++reads}` : '') }) as unknown as Response);
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const hello = () => FakeSource.last!.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [{ ...artifact('chat/plan.md', 'markdown', 'md'), updatedAt: 1_000 }] });
+
+    hello();
+    await rendered();
+    root.querySelector<HTMLElement>('[data-action="artifact"][data-path="chat/plan.md"]')!.click();
+    await rendered();
+    await flush();
+    expect(root.querySelector('.artifact-doc h1')?.textContent).toBe('Read 1');
+
+    // The server's whole state again, as after the page selects the work item it shows: every slice is written anew with the page key and the
+    // scope it had, so the document kept for that key, work item and scope generation stays kept.
+    hello();
+    await rendered();
+    await flush();
+    await rendered();
+    expect(root.querySelector('.artifact-doc h1')?.textContent).toBe('Read 1');
+    expect(reads).toBe(1);
+    page.close();
+  });
+
   it('keeps the newest artifact documents up to the cap when many open in one scope, and reads an older one again', async () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# ${url.split('/').pop()}` : '') }) as unknown as Response);
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });

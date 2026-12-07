@@ -5,6 +5,7 @@
 import type { PageRow } from '@switchboard/protocol';
 import { h } from 'preact';
 import type { ComponentType } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageMoments } from '../shell/moments.js';
@@ -62,11 +63,8 @@ export interface LinksPorts {
 export interface LinksPanes {
   /** The panes the website frame's slot lies in, whose size moves it. */
   readonly panes: readonly HTMLElement[];
-  /**
-   * The page's moments the link tabs follow: the draw's end, where the frame's place is measured from what was drawn, and each stream event once
-   * all its slices are written.
-   */
-  readonly moments: Pick<PageMoments, 'drawn' | 'event'>;
+  /** The page's moment the link tabs follow: each stream event once all its slices are written. */
+  readonly moments: Pick<PageMoments, 'event'>;
 }
 
 /** The owners whose selectors the link tabs read and whose commands they call, each as its module exports them. */
@@ -119,6 +117,8 @@ export interface Pool {
 /** The link tabs as the page composes them: their tab kind and what the page asks of them by name. */
 export interface Links {
   readonly kind: TabKind;
+  /** In the page's tree, after every other part: the frame's place, measured from what the page drew, goes to the host. */
+  readonly Place: ComponentType;
   /** `links` in a work item's kept tabs: its link tabs as left (`LinkSet`). */
   readonly tabs: TabSetPart;
   readonly pool: Pool;
@@ -449,7 +449,12 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
     Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension }),
   };
 
-  // The tabs follow the pool ticket shown, else the work item shown, none while another opens.
+  // The tabs follow the pool ticket shown, else the work item shown, none while another opens. They follow each slice as it changes, also in
+  // the middle of a stream event's handling, and still see only the work item before the event or after it: the stream handler writes the
+  // scope once (streamEvents.ts), the list's row is the scope's work item's whatever the list holds meanwhile (`row` in listSlice.ts), no event
+  // sets a placeholder (`selection.hello` only clears one) or shows a pool ticket, and a pool ticket ends in the middle only on what still holds
+  // after the event, each slice `poolRow` reads being written once. So a reconnect's hellos for the same work item keep its website frame
+  // (main.links.test.ts).
   const follow = (): void => {
     const row = poolRow();
 
@@ -465,7 +470,6 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
   for (const stop of [tabs.subscribe(follow), owners.list.subscribe(follow), owners.session.subscribe(follow), owners.selection.subscribe(follow), owners.settings.subscribe(follow)]) {
     signal.addEventListener('abort', stop);
   }
-  panes.moments.drawn.subscribe(() => reportFrames());
   panes.moments.event.subscribe(({ type }) => {
     if (type === 'hello') tabs.loaded(owners.settings.iframeBrowser());
     if (type === 'hello' || type === 'settings') {
@@ -484,6 +488,10 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
 
   return {
     kind,
+    Place: (): null => {
+      useLayoutEffect(reportFrames);
+      return null;
+    },
     tabs: {
       valid: (set) => set['links'] === undefined || isLinkSet(set['links']),
       keep: () => {

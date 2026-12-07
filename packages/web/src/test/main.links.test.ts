@@ -6,6 +6,7 @@ import { rendered } from './rendered.js';
 import { showToast } from '../shell/toast.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, extensionHost, FakeSource, PROVIDERS, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
+import { BACKOFF_MS, JITTER } from '../connection/connection.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -1048,6 +1049,57 @@ describe('the page in use', () => {
     window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'switchboard-iframe-focus', focused: false } }));
     await rendered();
     expect(focus()).toBe(false);
+    page.close();
+  });
+
+  it("keeps the work item's website frame and its selected link through a reconnect's hellos for the same work item", async () => {
+    const parentWindow = extensionHost();
+    const { postMessage } = parentWindow;
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(parentWindow);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    window.innerWidth = 1920;
+    vi.useFakeTimers();
+    history.replaceState(null, '', '#w=1');
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000,
+      toExtension: async () => ({ ok: true }),
+    });
+    const groups = [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1' }), listRow(2, { title: 'Side' })])];
+    const source = FakeSource.last!;
+    await hello(source, { settings: { iframeBrowser: true }, groups });
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+    // The host shows a link the row does not carry, so a follow of the work item afresh would select its first link instead.
+    const url = 'https://github.com/o/r/pull/99';
+    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'switchboard-iframe-select', workItemId: 1, url } }));
+    await rendered();
+    expect(root.querySelector(`[data-action="iframe-open"][data-url="${url}"]`)?.getAttribute('aria-selected')).toBe('true');
+    postMessage.mockClear();
+    /** What the page told the host of its frame since the frame was loaded: a discarded frame is told as no work item's. */
+    const framesTold = () => postMessage.mock.calls.map(([message]) => message as { type?: string; item?: unknown }).filter((message) => message.type === 'switchboard-iframe');
+
+    source.emit('error', {});
+    await rendered();
+    await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
+    await rendered();
+    const next = FakeSource.last!;
+
+    expect(next).not.toBe(source);
+    // The new stream's first hello, before the page selects its work item on it, then its hello for that work item.
+    next.emit('hello', { key: 'pk2', groups, scope: null, sessions: [], items: [], more: false, state: null, artifacts: [], settings: { iframeBrowser: true } });
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+    await hello(next, { key: 'pk2', settings: { iframeBrowser: true }, groups });
+    // Another new stream whose hello already carries the work item.
+    await hello(next, { key: 'pk3', settings: { iframeBrowser: true }, groups });
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+
+    expect(framesTold().length).toBeGreaterThan(0);
+    expect(framesTold().filter((message) => message.item !== 1)).toEqual([]);
+    expect(root.querySelector(`[data-action="iframe-open"][data-url="${url}"]`)?.getAttribute('aria-selected')).toBe('true');
     page.close();
   });
 

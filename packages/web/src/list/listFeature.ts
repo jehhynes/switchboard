@@ -4,6 +4,7 @@ import type { PageRow } from '@switchboard/protocol';
 import { ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { dotView } from '../connection/connectionView.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
@@ -14,7 +15,6 @@ import { renderDialog } from '../dialogs/dialog.js';
 import type { DialogActions } from '../dialogs/dialog.js';
 import type { Documents } from '../documents/documents.js';
 import type { Settings } from '../settings/settings.js';
-import type { PageMoments } from '../shell/moments.js';
 import { mount } from '../shell/island.js';
 import type { PageLayers } from '../shell/layers.js';
 import { isPhone } from '../shell/layout.js';
@@ -47,8 +47,6 @@ export interface ListPorts extends DrawerHosts, RowActionPorts {
   openNewTab(url: string): void;
   /** The page's layers, synced once the list's dialog is drawn. */
   layers: Pick<PageLayers, 'sync'>;
-  /** The end of each draw of the page, after which the list fits its pills: what the draw sets after the list, as the column's classes, changes which fit. */
-  moments: Pick<PageMoments, 'drawn'>;
 }
 
 /** The owners whose selectors the list reads and whose commands it calls, each passed whole. */
@@ -331,8 +329,14 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }
   };
 
-  // Pills that a draw left clipped onto line 2's hidden wrap stop being keyboard stops.
-  ports.moments.drawn.subscribe(fitListLinks);
+  /**
+   * In the page's tree, after the root's classes are set: pills that a draw left clipped onto line 2's hidden wrap stop being keyboard stops. The
+   * column's classes, which the page sets after the list draws, change which fit.
+   */
+  const Fit = (): null => {
+    useLayoutEffect(fitListLinks);
+    return null;
+  };
 
   /** A tree whose row menus run the list's row controls, and whose heads read whether a control runs and whether the drawer shows. */
   const rowControls = (tree: ComponentChild): ComponentChild =>
@@ -342,6 +346,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     drawer,
     toggleDrawer,
     rowControls,
+    Fit,
     /** Runs `listener` after each change of what the list shows of its own that the page draws: its open groups and bands, a row control's form opened or closed or its run, the drawer. */
     subscribe: (listener: () => void): (() => void) => {
       const stops = [groups.subscribe(listener), rowAction.subscribe((next, before) => entry(next, before) || listener()), drawer.subscribe(listener)];

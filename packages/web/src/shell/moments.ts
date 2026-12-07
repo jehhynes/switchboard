@@ -1,7 +1,8 @@
-// The page's moments (architecture.md § Web page, State): the two points no slice's change marks, which each feature that acts at one subscribes
-// to itself, so the page names no feature to run it: the end of the page's draw, where what was drawn is measured, and the end of a stream
-// event's handling, once every slice it changes is written and the work item's kept tabs are back. A moment holds no value; what a feature reads
-// then is the page's state.
+// The page's moment (architecture.md § Web page, State): the end of a stream event's handling, once every slice it changes is written and the
+// work item's kept tabs and the route's tab are back, which each feature that acts then subscribes to itself, so the page names no feature to
+// run it. It stays for good: no slice's change marks that point, and a feature that followed each slice instead would act on an event's
+// half-written state, as a list written before its session. A moment holds no value; what a feature reads then is the page's state. The end of
+// the page's draw is no moment: a part that measures what was drawn does so in its own layout effect in the page's tree.
 import type { StateView } from '@switchboard/protocol';
 import { listeners } from './listeners.js';
 import type { PageEvent } from '@switchboard/protocol/events';
@@ -34,8 +35,6 @@ export interface StreamEvent {
 
 /** The moments the page announces. */
 export interface PageMoments {
-  /** After every draw of the page, whatever it shows, its strips fitted. */
-  readonly drawn: Moment<void>;
   /**
    * A stream event the page applied, after all else it does for the event but draw: a `hello`'s once its work item's kept tabs and the route's
    * tab are back.
@@ -45,5 +44,5 @@ export interface PageMoments {
 
 /** The page's moments, which only the page announces. */
 export function pageMoments(): { readonly [K in keyof PageMoments]: PageMoments[K] extends Moment<infer T> ? Announced<T> : never } {
-  return { drawn: moment(), event: moment() };
+  return { event: moment() };
 }

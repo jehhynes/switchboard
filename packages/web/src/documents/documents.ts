@@ -216,6 +216,10 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
   document.addEventListener('visibilitychange', () => refresh(false), { signal });
   // The file tabs follow the work item shown, by the page key and the scope; another scope's artifact documents are never shown again. A turn's
   // end, or another session of the work item, may have changed the file shown; it is read again once the stream event that changed it is applied.
+  // Both follow each change, also in the middle of a stream event's handling, and still see only a key and a scope that hold after it or held
+  // before it: the stream handler writes a `hello`'s key first and the scope once (streamEvents.ts), and a new key has no documents kept under
+  // it yet, so a hello for the same work item closes no file tab and drops no document it keeps (main.files.test.ts, main.draw.test.ts). The
+  // read again waits a microtask, past the handler, which runs in one task.
   for (const stop of [
     link.subscribe(() => {
       followItem();

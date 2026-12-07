@@ -556,7 +556,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       standalone: () => standalone(),
       openNewTab: (url) => openNewTab(url),
       layers,
-      moments,
     },
     { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane },
   );
@@ -744,7 +743,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     fitStripTabs();
     fitMenus();
     watchFades();
-    moments.drawn.announce();
     drawConnection();
     keepRoute();
   };
@@ -780,7 +778,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
     useLayoutEffect(afterDraw);
-    return [h(BeforePanes, null), h(composer.Shows, null), ...regions()];
+    return [h(BeforePanes, null), h(composer.Shows, null), ...regions(), h(listView.Fit, null), h(links.Place, null)];
   };
 
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
