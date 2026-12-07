@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openChrome, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
-import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
+import { pinArgs, pinPage, settle, trackLoads } from './screenshot-environment.mjs';
 import { GITHUB_ICON } from './source-icons.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -232,6 +232,7 @@ try {
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
 
   await pinPage(send);
+  const loads = await trackLoads(send, socket);
   await send('Runtime.enable');
   /** Waits up to `ms` for `expression` to be true in the page; answers whether it was. */
   const until = async (expression, ms) => {
@@ -247,7 +248,7 @@ try {
   const shot = async (name) => {
     if (shots === null) return;
     mkdirSync(shots, { recursive: true });
-    await settle(evaluate);
+    await settle(evaluate, loads);
     writeFileSync(join(shots, prefix + name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   };
   const setMode = (patch) => {

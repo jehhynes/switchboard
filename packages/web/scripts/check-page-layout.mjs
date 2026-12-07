@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from '../dist/index.js';
 import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
 import { openChrome, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
-import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
+import { pinArgs, pinPage, settle, trackLoads } from './screenshot-environment.mjs';
 import { checkWait } from './check-wait.mjs';
 import { GITHUB_ICON, ZOHO_ICON } from './source-icons.mjs';
 
@@ -410,7 +410,18 @@ window.fetch = async (url, init) => {
   if (url === '/page/ping') return Response.json({ build: '', signedIn: true });
   if (String(url).endsWith('/select') || String(url).endsWith('/row-action')) window.__posts.push({ url: String(url), body: JSON.parse(init.body) });
   if (inPlace && String(url).endsWith('/select')) later(30, () => window.__source.emit('hello', { key: 'pk', groups, header, scope: { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 4, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', sessionId: 's' }, sessions: [session], items: [], more: false, state: null, artifacts: [], unread: 0 }));
-  return answer(url, init);
+  return String(url).includes('/v1/conversation/file?') || String(url).includes('/v1/conversation/local-file?') ? fileAnswer(url, init) : answer(url, init);
+};
+// A file read answered as the server answers it, with an ETag of the file's answer, and 304 when read again with that ETag (etagOf in
+// changes.ts), so the page's file poll every 2 s draws nothing new; answered as new, it drew a picture's tab again, blank until it loaded.
+const fileAnswer = async (url, init) => {
+  const body = changeRoute(String(url));
+  const text = String(url) + JSON.stringify(body);
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  const etag = '"' + (hash >>> 0).toString(16) + '"';
+  const unchanged = init?.headers?.['If-None-Match'] === etag;
+  return { status: unchanged ? 304 : 200, ok: !unchanged, headers: new Headers({ ETag: etag }), json: async () => body, text: async () => '' };
 };
 // The server's answers to select, seen, page-focus, page-tabs, a session's prompt read and the Held sessions' and devices' commands, in the form their declarations read, and {} for other commands.
 const selectionAnswer = (url, init) => { const sent = init && typeof init.body === 'string' ? JSON.parse(init.body) : {}; const name = url.split('?')[0].split('/').pop(); return name === 'select' ? { scopeGen: 4 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: sent.focused } : name === 'page-tabs' ? { tabs: { tab: typeof sent.tab === 'string' ? sent.tab : null, closed: sent.close === undefined ? [] : [sent.close] } } : name === 'prompt' ? { prompt: null } : name === 'held-stop' ? { stopped: sent.id } : name === 'page-holder-restart' ? { started: true } : name === 'page-device-revoke' ? { revoked: 1 } : {}; };
@@ -1780,6 +1791,7 @@ try {
   const evaluate = async (expression, step) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, step)).result.value;
 
   await pinPage(send);
+  const loads = await trackLoads(send, socket);
   await send('Runtime.enable');
   const results = [];
   /** The conversation's column at each scheme and size, which the opening view's placeholder is checked against. */
@@ -1861,7 +1873,7 @@ try {
         // The diff viewer loads its modules and draws each file's header after the tab opens.
         if (view === 'diffs') await evaluate('new Promise((done) => { const end = Date.now() + 10000; const wait = () => (document.querySelector(".diff-chevron") || Date.now() > end ? setTimeout(done, 300) : setTimeout(wait, 100)); wait(); })');
         // A shot's view is measured once it has settled (screenshot-environment.mjs), as a loaded machine can still be fitting a strip or loading the diff viewer.
-        let viewSettled = await settle(evaluate);
+        let viewSettled = await settle(evaluate, loads);
         // The file viewer counts a wrapped line it has not measured as one row, and a loaded machine can leave lines below the fold unmeasured,
         // which makes the content's estimated height shorter and the scroll bar's thumb longer. A shot scrolls each file view to its end and
         // back, so it draws and measures them first.
@@ -1869,9 +1881,9 @@ try {
         const fileScroll = [];
 
         if (shots !== null && (await evaluate(scrollFileViews(true)))) {
-          await settle(evaluate);
+          await settle(evaluate, loads);
           await evaluate(scrollFileViews(false));
-          viewSettled = await settle(evaluate);
+          viewSettled = await settle(evaluate, loads);
           fileScroll.push('after the pass ' + (await evaluate(FILE_VIEW_SCROLL)));
         }
         const m = await evaluate(measure);
@@ -2028,7 +2040,7 @@ try {
           // The menu as it opens, before the touch targets' sweep scrolls it to its end.
           if (shots !== null) {
             mkdirSync(shots, { recursive: true });
-            await settle(evaluate);
+            await settle(evaluate, loads);
             writeFileSync(join(shots, name.replaceAll(' ', '-') + '-open.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
           }
         }
@@ -2317,7 +2329,7 @@ try {
           await evaluate('document.querySelectorAll(".hist-body, #list, #list *, #panel").forEach((body) => { body.scrollTop = 0; })');
           await wait(150);
           mkdirSync(shots, { recursive: true });
-          await settle(evaluate);
+          await settle(evaluate, loads);
           writeFileSync(join(shots, name.replaceAll(' ', '-') + '-top.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
           if (view.startsWith('questions')) await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = panel.scrollHeight; })()');
         }
@@ -2326,7 +2338,9 @@ try {
         if (shots !== null && view === 'conversation') await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = panel.scrollHeight; })()');
         if (shots !== null) {
           mkdirSync(shots, { recursive: true });
-          const settled = await settle(evaluate);
+          const settled = await settle(evaluate, loads);
+
+          if (settled.loading.length > 0) console.log('     ' + name + ': shot before the page settled, after ' + settled.ms + ' ms; still loading ' + settled.loading.join(', '));
 
           if (fileScroll.length > 0) fileScroll.push('at the shot ' + (await evaluate(FILE_VIEW_SCROLL)) + ' (settled ' + (settled.still ? 'in ' : 'not in ') + settled.ms + ' ms)');
         }

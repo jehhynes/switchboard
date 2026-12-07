@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PAGE_ASSETS } from '../dist/index.js';
 import { openChrome, removeTemp, stopBrowser } from './browser-process.mjs';
-import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
+import { pinArgs, pinPage, settle, trackLoads } from './screenshot-environment.mjs';
 
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 
@@ -148,6 +148,7 @@ async function inBrowser(url) {
     const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
 
     await pinPage(send);
+    const loads = await trackLoads(send, socket);
     await send('Page.navigate', { url: url + (shots === null ? '' : '#shots') });
     let reply;
 
@@ -176,7 +177,7 @@ async function inBrowser(url) {
         if (result.box !== undefined) {
           // xterm.js shows its scrollbar after a scroll and fades it out after a while; the shot waits for it to go, so it never catches it halfway.
           for (const end = Date.now() + 5_000; Date.now() < end && !(await evaluate('[...document.querySelectorAll(".xterm .scrollbar")].every((bar) => getComputedStyle(bar).opacity === "0")')); ) await new Promise((done) => setTimeout(done, 100));
-          await settle(evaluate);
+          await settle(evaluate, loads);
           const shot = await send('Page.captureScreenshot', { format: 'png', clip: { ...result.box, scale: 1 } });
 
           writeFileSync(join(shots, scheme + '-' + scenario.name.replaceAll(' ', '-') + '.png'), Buffer.from(shot.data, 'base64'));

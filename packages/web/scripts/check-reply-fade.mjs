@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PAGE_ASSETS } from '../dist/index.js';
 import { openChrome, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
-import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
+import { pinArgs, pinPage, settle, trackLoads } from './screenshot-environment.mjs';
 import { GITHUB_ICON } from './source-icons.mjs';
 
 const SIZES = [
@@ -190,11 +190,12 @@ try {
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
 
   await pinPage(send);
+  const loads = await trackLoads(send, socket);
   await send('Runtime.enable');
   const shot = async (name, clip) => {
     if (shots === null) return;
     mkdirSync(shots, { recursive: true });
-    await settle(evaluate);
+    await settle(evaluate, loads);
     writeFileSync(join(shots, name + (linear ? '-linear' : '') + '.png'), Buffer.from((await send('Page.captureScreenshot', clip === undefined ? { format: 'png' } : { format: 'png', clip: { ...clip, scale: 1 } })).data, 'base64'));
   };
   const results = [];
