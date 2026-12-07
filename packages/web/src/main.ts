@@ -484,21 +484,22 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   );
   const linksKind = links.kind;
   // The session's Console (consoleFeature.ts), which ends with the page.
-  const consoleKind: TabKind = consoleFeature({
-    post: (name, body, options) => post(name, body, false, options),
-    newOp: () => newOp(),
-    EventSource: deps.EventSource,
-    load: () => deps.loadConsole?.() ?? Promise.resolve(null),
-    signal: listening.signal,
-    key: link.key,
-    scope: session.scope,
-    session: session.session,
-    takePane: (pane) => takePane(pane),
-    choose: tabs.choose,
+  const consoleKind: TabKind = consoleFeature(
+    {
+      post: (name, body, options) => post(name, body, false, options),
+      newOp: () => newOp(),
+      EventSource: deps.EventSource,
+      load: () => deps.loadConsole?.() ?? Promise.resolve(null),
+      signal: listening.signal,
+      takePane: (pane) => takePane(pane),
+    },
+    link,
+    session,
+    tabs,
     // History, while open, in place of a Console gone.
-    fallback: () => historyKind,
+    historyKind,
     moments,
-  }).kind;
+  ).kind;
   /** The work item the page asks to show; null before any choice. */
   const wanted = (): number | null => selection.wanted();
   /** The scroll places this tab kept, by `<work item> <tab>` (route.ts). */

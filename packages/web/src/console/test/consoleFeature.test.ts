@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ScopeView, SessionView } from '@switchboard/protocol';
 import { consoleFeature } from '../consoleFeature.js';
-import type { ConsoleInputs, ConsoleModule } from '../consoleFeature.js';
+import type { ConsoleModule, ConsolePorts } from '../consoleFeature.js';
+import { conversationKind } from '../../conversation/conversationTab.js';
 import type { ConsoleOptions } from '../console.js';
 import type { Answer } from '../../connection/request.js';
 import { pageMoments } from '../../shell/moments.js';
@@ -10,7 +11,7 @@ const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix 
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, context: null, limit: null, ...patch });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-// The Console feature built from its declared inputs alone: a post, the page's key, scope and session, and its panes, no page around it.
+// The Console feature built from its ports, the page's key, scope and session, and its panes, no page around it.
 describe('the Console feature (consoleFeature.ts)', () => {
   const build = (options: { answer?: Answer; module?: ConsoleModule | null } = {}) => {
     const page = new AbortController();
@@ -28,21 +29,16 @@ describe('the Console feature (consoleFeature.ts)', () => {
       },
     };
     const moments = pageMoments();
-    const inputs: ConsoleInputs = {
+    const ports: ConsolePorts = {
       post: async (name, body) => (posts.push({ name, body }), options.answer ?? { status: 200, body: { done: true }, failure: null }),
       newOp: () => `op${posts.length}`,
-      EventSource: class {} as unknown as ConsoleInputs['EventSource'],
+      EventSource: class {} as unknown as ConsolePorts['EventSource'],
       load: async () => (loads++, options.module === undefined ? module : options.module),
       signal: page.signal,
-      key: () => 'pk',
-      scope: () => now.scope,
-      session: () => now.session,
       takePane: (pane) => void taken.push(pane),
-      choose: () => {},
-      fallback: () => feature.kind,
-      moments,
     };
-    const feature = consoleFeature(inputs);
+    const fallback = conversationKind({ draw: () => undefined, keep: (places) => places, choose: () => {} });
+    const feature = consoleFeature(ports, { key: () => 'pk' }, { scope: () => now.scope, session: () => now.session }, { choose: () => {} }, fallback, moments);
     const pane = (): HTMLElement => document.body.appendChild(document.createElement('div'));
 
     return { feature, panesDrawn: () => moments.panesDrawn.announce(), page, mounts, posts, taken, now, loads: () => loads, pane, draw: (host: HTMLElement) => feature.kind.pane.draw(host) };
