@@ -1,33 +1,68 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { pageLayout } from '../pageLayout.js';
 import { Store } from '../store.js';
 
+afterEach(() => {
+  localStorage.clear();
+  document.documentElement.classList.remove('phone');
+});
+
+/** A layout slice over a root of its own, the work item `wanted` asks for and the phone's layout `phone` says. */
+const setup = (start: { wanted?: number | null; phone?: boolean } = {}) => {
+  const root = document.createElement('div');
+  const page = { wanted: start.wanted ?? null, phone: start.phone ?? true };
+  const layout = pageLayout(new Store(), root, { wanted: () => page.wanted }, () => page.phone);
+
+  return { root, page, layout };
+};
+
 describe('the layout slice', () => {
-  it("gives the root each part's class, and says the list shows in the conversation's place only in the phone's layout", () => {
-    const root = document.createElement('div');
-    let phone = true;
-    const layout = pageLayout(new Store(), root, () => phone);
+  it("shows the phone's list in the conversation's place until a work item is asked for, and again once the operator chooses the list", () => {
+    const { page, layout } = setup();
 
-    const parts = (): unknown => ({ classes: [...root.classList].sort(), listing: layout.listing(), offConversation: layout.offConversation(), maximized: layout.maximized() });
+    expect([layout.workItemOpen(), layout.listing()]).toEqual([false, true]);
+    page.wanted = 7;
+    expect([layout.workItemOpen(), layout.listing()]).toEqual([true, false]);
+    layout.chooseList(true);
+    expect([layout.workItemOpen(), layout.listing()]).toEqual([false, true]);
+    // Outside the phone's layout the list never takes the conversation's place.
+    page.phone = false;
+    expect([layout.workItemOpen(), layout.listing()]).toEqual([false, false]);
+    layout.chooseList(false);
+    expect([layout.workItemOpen(), layout.listing()]).toEqual([true, false]);
+  });
 
-    layout.showList(true);
-    expect(parts()).toEqual({ classes: ['listing'], listing: true, offConversation: false, maximized: false });
-    layout.showList(false);
-    layout.hideConversation(true);
-    expect(parts()).toEqual({ classes: ['off-conversation'], listing: false, offConversation: true, maximized: false });
-    layout.hideConversation(false);
+  it('keeps the list unpinned on this device, and pinned again once the operator pins it', () => {
+    expect(setup().layout.pinned()).toBe(true);
+    setup().layout.pin(false);
+    expect(setup().layout.pinned()).toBe(false);
+    setup().layout.pin(true);
+    expect(setup().layout.pinned()).toBe(true);
+  });
+
+  it("gives the document the phone's class and the root the drawers class for an unpinned list outside it, and says when the columns changed", () => {
+    const { root, layout } = setup();
+    const columns = (list: boolean, wide: boolean) => ({ list, wide });
+
+    expect(layout.columns()).toBeNull();
+    expect(layout.fit(columns(false, false), true)).toBe(true);
+    expect([document.documentElement.classList.contains('phone'), root.classList.contains('drawers')]).toEqual([true, false]);
+    expect(layout.fit(columns(false, false), true)).toBe(false);
+    expect(layout.fit(columns(false, true), false)).toBe(true);
+    expect([document.documentElement.classList.contains('phone'), root.classList.contains('drawers'), layout.wide()]).toEqual([false, true, true]);
+    expect(layout.fit(columns(true, true), false)).toBe(true);
+    expect([root.classList.contains('drawers'), layout.columns()?.list]).toEqual([false, true]);
+  });
+
+  it('maximizes the column only while it is a column', () => {
+    const { root, layout } = setup();
+
+    layout.fit({ list: true, wide: true }, false);
     layout.maximize(true);
-    expect(parts()).toEqual({ classes: ['maximized'], listing: false, offConversation: false, maximized: true });
-    layout.showList(true);
-    layout.hideConversation(true);
-    phone = false;
-    expect(layout.listing()).toBe(false);
-    layout.showList(false);
-    layout.hideConversation(false);
-    layout.maximize(false);
-    expect([...root.classList]).toEqual([]);
-    expect([layout.offConversation(), layout.maximized()]).toEqual([false, false]);
-    phone = true;
-    expect(layout.listing()).toBe(false);
+    expect([layout.maximized(), root.classList.contains('maximized')]).toEqual([true, true]);
+    layout.fit({ list: true, wide: true }, false);
+    expect(layout.maximized()).toBe(true);
+    layout.fit({ list: true, wide: false }, false);
+    expect([layout.maximized(), root.classList.contains('maximized')]).toEqual([false, false]);
   });
 });

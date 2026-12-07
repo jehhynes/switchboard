@@ -8,9 +8,11 @@ import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import type { Route as Declared } from '@switchboard/core/route';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
+import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { Store } from '../shell/store.js';
+import type { Pool } from './linksFeature.js';
 import { tabChoice } from './tabChoice.js';
-import type { TabChoice, TabChoiceInputs } from './tabChoice.js';
+import type { TabChoice, TabKindSet } from './tabChoice.js';
 import { stripTabs } from './tabs.js';
 import type { TabKind } from './tabs.js';
 
@@ -25,28 +27,33 @@ export interface SavedTabs {
   readonly opId?: string;
 }
 
-export interface TabCommandDeps {
+/** What the tab choice is given from outside the page's state. */
+export interface TabPorts {
+  readonly store: Store;
   /** Calls a declared route (call.ts) with the page key. */
   callRoute<I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>>;
   /** The conversation's head and the column's, which hold the strips. */
-  head: HTMLElement;
-  detailHead: HTMLElement;
-  moments: { readonly chosen: { announce(): void } };
-  /** Whether the column has its own place beside the conversation. */
-  wide(): boolean;
-  scope(): ScopeView | null;
-  /** Whether the column is maximized over the page (pageLayout.ts). */
-  maximized(): boolean;
-  /** Ends a pool ticket's view in the work item's place (listFeature.ts). */
-  endPool(): void;
-  /** The page's draw, and its keeping of the panes' places and of where the conversation was, which the draw loop holds until W13. */
+  readonly head: HTMLElement;
+  readonly detailHead: HTMLElement;
+}
+
+/** The owners the tab choice reads: the layout, whose column has its own place or is maximized; the scope shown; and, built after it, the pool ticket a chosen tab ends. */
+export interface TabOwners {
+  readonly layout: Pick<PageLayoutSlice, 'wide' | 'maximized'>;
+  readonly session: { scope(): ScopeView | null };
+  readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'end'> } };
+}
+
+/** What the page's draw gives the tab choice: the moment a tab is chosen, the draw, and its keeping of the panes' places and of where the conversation was. */
+export interface TabPanes {
+  readonly moments: { readonly chosen: { announce(): void } };
   draw(): void;
   keepScroll(): void;
   leaving(next: TabKind): void;
 }
 
 /** Adds the `savedTabs` slice to the store and gives the tab choice's commands and selectors; `register` takes the page's tab kinds. */
-export function tabCommands(store: Store, deps: TabCommandDeps) {
+export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { layout, session, parts }: TabOwners, panes: TabPanes) {
   const slice = store.own<'savedTabs', SavedTabs | null>('savedTabs', null);
   let registered: { choice: TabChoice; kinds: readonly TabKind[] } | null = null;
   const kinds = (): { choice: TabChoice; kinds: readonly TabKind[] } => {
@@ -58,14 +65,14 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
   };
   const choice = (): TabChoice => kinds().choice;
   /** The kind whose pane shows: the column's on a wide page, else the conversation pane's. */
-  const shown = (): TabKind => (deps.wide() ? choice().side() : choice().main());
+  const shown = (): TabKind => (layout.wide() ? choice().side() : choice().main());
   /** The strip host shown. */
-  const strip = (): HTMLElement => (deps.wide() ? deps.detailHead : deps.head);
+  const strip = (): HTMLElement => (layout.wide() ? detailHead : head);
   const choose = (kind: TabKind): void => {
     // Where the tab left was is kept, for when it shows again.
-    deps.keepScroll();
+    panes.keepScroll();
     // A tab chosen is the work item's, which shows again in a pool ticket's place.
-    deps.endPool();
+    parts().links.pool.end();
     choice().choose(kind);
   };
   /**
@@ -73,7 +80,7 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
    * tab, so the work item opens by the opening rules again (`openTabs`).
    */
   const saveTab = (): void => {
-    const workItemId = deps.scope()?.workItemId ?? null;
+    const workItemId = session.scope()?.workItemId ?? null;
     const kind = shown();
 
     // A tab the server does not keep, as Changes, lasts as long as the page shows the work item.
@@ -89,23 +96,23 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
       slice.set({ ...saved, tab });
     }
 
-    void deps.callRoute(PAGE_TABS, { workItemId, tab });
+    void callRoute(PAGE_TABS, { workItemId, tab });
   };
   /** Chooses the opened work item's tabs by the opening rules (`TabChoice.open`), from the tab the server keeps for it. */
   const openTabs = (): void => {
-    deps.moments.chosen.announce();
+    panes.moments.chosen.announce();
 
     const saved = slice.get();
 
-    choice().open(saved?.workItemId === deps.scope()?.workItemId ? saved?.tab : null);
+    choice().open(saved?.workItemId === session.scope()?.workItemId ? saved?.tab : null);
   };
 
   return {
     /** Builds the choice of the page's tab kinds, given in strip order, once they are built; the page reads the choice for its draw. */
-    register(inputs: Omit<TabChoiceInputs, 'wide'>): TabChoice {
-      const built = tabChoice({ ...inputs, wide: deps.wide });
+    register(set: TabKindSet): TabChoice {
+      const built = tabChoice(set, layout);
 
-      registered = { choice: built, kinds: inputs.kinds };
+      registered = { choice: built, kinds: set.kinds };
       return built;
     },
 
@@ -114,7 +121,7 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
     /** The column's tab where no other applies (`TabChoice.sideFallback`). */
     sideFallback: (): TabKind => choice().sideFallback(),
     /** Whether the conversation itself shows: its tab, with no maximized column over it. */
-    homeShown: (): boolean => choice().homeShown() && !deps.maximized(),
+    homeShown: (): boolean => choice().homeShown() && !layout.maximized(),
     /** Whether the conversation's tab is the one chosen, under a maximized column or not. */
     homeChosen: (): boolean => choice().homeShown(),
     /** The tabs the server keeps for the shown work item; null before a `hello` with a work item. */
@@ -128,14 +135,14 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
      * moment) and its tab takes the focus.
      */
     show(kind: TabKind, menu = false): void {
-      deps.leaving(kind);
+      panes.leaving(kind);
       choose(kind);
 
       if (menu) {
-        deps.moments.chosen.announce();
+        panes.moments.chosen.announce();
       }
 
-      deps.draw();
+      panes.draw();
 
       if (menu) {
         strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
@@ -146,7 +153,7 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
      * kind's own state changes, so the tab left keeps its place before then.
      */
     open(kind: TabKind): void {
-      deps.leaving(kind);
+      panes.leaving(kind);
       choose(kind);
     },
     /** Makes `to` the column's choice in place of `from`, as on a narrow page, without changing what shows; false when `from` was not its choice. */
@@ -154,8 +161,8 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
     /** Shows the conversation's tab as the operator's choice, as for a link to a card or files dropped on another tab. */
     showHome(): void {
       choose(choice().home);
-      deps.moments.chosen.announce();
-      deps.draw();
+      panes.moments.chosen.announce();
+      panes.draw();
       saveTab();
     },
     /** Where the column folds into the conversation's strip, shows the conversation's tab, or the kind that opens in its place (`TabChoice.fold`). */
@@ -168,7 +175,7 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
      * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
      */
     closeTab(id: string, focused = false): void {
-      const tabs = stripTabs({ shown: shown().id, layout: deps.wide() ? 'wide' : 'narrow' }, kinds().kinds).filter((one) => one.closable);
+      const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow' }, kinds().kinds).filter((one) => one.closable);
       const at = tabs.findIndex((one) => one.id === id);
       const tab = tabs[at];
 
@@ -178,13 +185,13 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
         const next = tabs[at - 1] ?? tabs[at + 1];
 
         if (next === undefined) {
-          choose(deps.wide() ? choice().sideFallback() : choice().home);
+          choose(layout.wide() ? choice().sideFallback() : choice().home);
         } else {
           next.kind.show?.(next);
         }
       }
 
-      deps.draw();
+      panes.draw();
 
       if (tab?.selected === true || focused) {
         strip().querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]')?.focus();

@@ -13,6 +13,7 @@ import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { clearToast, showToast } from '../shell/toast.js';
+import type { Pool } from '../tabs/linksFeature.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import { attachments } from './attachments.js';
 import type { Attached } from './attachments.js';
@@ -62,24 +63,36 @@ export interface ComposerState {
   readonly held: readonly Held[];
 }
 
+/** What the composer is given from outside the page's state. */
+export interface ComposerPorts {
+  readonly store: Store;
+  /** The composer's host. */
+  readonly host: HTMLElement;
+  /** The page's root, whose `listing` and `off-conversation` classes, as the page's draw sets them, show the composer or hide it (shell.css). */
+  readonly root: HTMLElement;
+  readonly server: ComposerServer;
+  /** Ends its listeners, dictation and its timer with the page. */
+  readonly signal: AbortSignal;
+}
+
 /**
- * Adds the composer's slices to the store and draws it into `host`, reading the owners of the page's state it follows: the session shown, with
- * its scope and the messages Up and Down recall; the connection; the page's choice of a work item or session, which New session in this work
- * item… and the `@` list consult; the layout, whose phone list leaves the conversation; the tab choice, for where a send or a drop shows; and
- * the question cards' chip, which the composer draws. `signal` ends its listeners, dictation and its timer with the page.
+ * The owners of the page's state the composer follows: the session shown, with its scope and the messages Up and Down recall; the connection;
+ * the page's choice of a work item or session, which New session in this work item… and the `@` list consult, and the work item being opened,
+ * which keeps its composer's place; the layout, whose phone list leaves the conversation; the tab choice, for where a send or a drop shows; the
+ * question cards' chip, which the composer draws; and, built after it, the pool ticket shown, which has no conversation.
  */
-export function composerFeature(
-  store: Store,
-  host: HTMLElement,
-  server: ComposerServer,
-  session: Pick<SessionSlice, 'scope' | 'session' | 'items' | 'subscribe'>,
-  connection: Pick<ConnectionSlice, 'connected' | 'key' | 'state' | 'check' | 'subscribe'>,
-  selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>,
-  layout: Pick<PageLayoutSlice, 'listing' | 'offConversation' | 'subscribe'>,
-  tabs: Pick<TabCommands, 'homeShown' | 'showHome'>,
-  cards: Pick<CardLinks, 'chip' | 'subscribe'>,
-  signal: AbortSignal,
-) {
+export interface ComposerOwners {
+  readonly session: Pick<SessionSlice, 'scope' | 'session' | 'items' | 'subscribe'>;
+  readonly connection: Pick<ConnectionSlice, 'connected' | 'key' | 'state' | 'check' | 'subscribe'>;
+  readonly selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted' | 'placeholder'>;
+  readonly layout: Pick<PageLayoutSlice, 'listing'>;
+  readonly tabs: Pick<TabCommands, 'homeShown' | 'homeChosen' | 'showHome'>;
+  readonly cards: Pick<CardLinks, 'chip' | 'subscribe'>;
+  readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
+}
+
+/** Adds the composer's slices to the store and draws it into its host. */
+export function composerFeature({ store, host, root, server, signal }: ComposerPorts, { session, connection, selection, layout, tabs, cards, parts }: ComposerOwners) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, sent: false, dictation: 'off', errors: new Map(), held: [] });
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
   const shown = (): number | null => slice.get().workItemId;
@@ -235,12 +248,18 @@ export function composerFeature(
 
     draw();
   };
+  /**
+   * Whether no conversation shows, so neither does the composer: a pool ticket, or another tab where the tabs fold into the conversation's
+   * while dictation is off; a work item being opened opens on the Chat tab there, so its composer keeps its place meanwhile.
+   */
+  const hidden = (): boolean =>
+    parts().links.pool.row() !== null || (session.scope() !== null && selection.placeholder() === null && !tabs.homeChosen() && slice.get().dictation === 'off');
   /** A message sent from another tab leaves that tab shown, with a short line that it went. */
   const confirmSent = (): void => {
     clearTimeout(sentTimer);
 
     // Where the tabs fold into the conversation's, the composer hides off the Chat tab, so the toast says it there.
-    if (layout.offConversation()) {
+    if (hidden()) {
       set({ sent: false });
       showToast(SENT, 'info');
       return;
@@ -522,20 +541,33 @@ export function composerFeature(
   session.subscribe((next, before) => (next.scope !== before.scope || next.session !== before.session) && followShown());
   for (const one of [connection, newSession]) one.subscribe(() => followShown());
   for (const one of [slice, list, meter, files, cards]) one.subscribe(() => draw());
-  layout.subscribe((next, before) => {
+  // The composer follows the root's classes as the page's draw sets them, after that draw, since stopping dictation draws the page again.
+  let listing = root.classList.contains('listing');
+  let off = root.classList.contains('off-conversation');
+  const shows = new MutationObserver((records) => {
+    const before = { listing, off };
+
+    listing = root.classList.contains('listing');
+    off = root.classList.contains('off-conversation');
+    // Draws that hid the composer and showed it again before this runs leave the classes as they were, but a draw of the box between them
+    // measured it hidden.
+    const was = (name: string): boolean[] => records.map((record) => (record.oldValue ?? '').split(/\s+/).includes(name));
+
     // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, unless
-    // its Stop already turned the mic off and the last words are still to come; after the draw that set the layout, since stopping draws the page again.
-    if (next.listing && !before.listing && layout.listing() && slice.get().dictation !== 'off') queueMicrotask(() => dictation.abort());
+    // its Stop already turned the mic off and the last words are still to come.
+    if (listing && !before.listing && layout.listing() && slice.get().dictation !== 'off') dictation.abort();
 
     // A box drawn while hidden measured no height, so it is sized again once it shows.
-    if (next.listing !== before.listing || next.offConversation !== before.offConversation) draw();
+    if (was('listing').some((one) => one !== listing) || was('off-conversation').some((one) => one !== off) || listing !== before.listing || off !== before.off) draw();
   });
+
+  shows.observe(root, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
   fileDrop(
     host,
     canAttach,
     // Files dropped on another tab, where the tabs fold and the composer hides, show the Chat tab, so their chips show.
     (picked) => {
-      if (layout.offConversation() && canAttach()) {
+      if (hidden() && canAttach()) {
         tabs.showHome();
       }
 
@@ -558,6 +590,7 @@ export function composerFeature(
     { signal },
   );
   signal.addEventListener('abort', () => {
+    shows.disconnect();
     clearTimeout(sentTimer);
     dictation.abort();
   });
@@ -572,6 +605,7 @@ export function composerFeature(
     newDraft: { subscribe: newSession.subscribe, drafting: newSession.drafting },
     /** Whether dictation is on, which shows the composer on every tab. */
     dictating: (): boolean => slice.get().dictation !== 'off',
+    hidden,
     /**
      * The note above the composer while New session in this work item…'s draft shows, with its provider switch and Cancel; null without one. The
      * page draws it, since the ended or earlier session's note shares its place.

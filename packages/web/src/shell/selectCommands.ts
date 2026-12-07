@@ -23,39 +23,44 @@ export interface SelectingParts {
   cards: Pick<CardLinks, 'drop'>;
 }
 
-export interface SelectingDeps {
-  selection: Pick<SelectionSlice, 'next' | 'latest' | 'choose' | 'chooseSession' | 'ask' | 'settle' | 'wanted'>;
-  scope(): ScopeView | null;
-  rowControl: Pick<RowControlSlice, 'take'>;
-  tabs: Pick<TabCommands, 'fold'>;
-  /** Whether the operator chose the list over the work item on a narrow screen. */
-  layout: Pick<PageLayoutSlice, 'listChosen' | 'chooseList'>;
-  toast: Pick<Toast, 'clear'>;
-  moments: { readonly chosen: { announce(): void } };
-  /** The browser's history, whose entries a phone's conversation adds. */
-  history: Pick<History, 'state' | 'replaceState' | 'pushState'>;
-  /** Whether the page has the phone's layout, and whether the column has its own place. */
-  phone(): boolean;
-  wide(): boolean;
-  /** The page's keeping of the panes' places and of the shown work item's tabs, and its draw, which the draw loop holds until W13. */
+/** What the commands are given from outside the page's state: the browser's history, whose entries a phone's conversation adds, and the toast. */
+export interface SelectingPorts {
+  readonly history: Pick<History, 'state' | 'replaceState' | 'pushState'>;
+  readonly toast: Pick<Toast, 'clear'>;
+}
+
+/**
+ * The owners the commands read and command: the selection; the scope shown; the row control waiting for its work item; the tab choice; the
+ * layout, whose phone list stays or gives way to the conversation; and the parts built after the commands.
+ */
+export interface SelectingOwners {
+  readonly selection: Pick<SelectionSlice, 'next' | 'latest' | 'choose' | 'chooseSession' | 'ask' | 'settle'>;
+  readonly session: { scope(): ScopeView | null };
+  readonly rowControl: Pick<RowControlSlice, 'take'>;
+  readonly tabs: Pick<TabCommands, 'fold'>;
+  readonly layout: Pick<PageLayoutSlice, 'listing' | 'chooseList' | 'wide'>;
+  readonly parts: () => SelectingParts;
+}
+
+/** What the page's draw gives the commands: its keeping of the panes' places and of the shown work item's tabs, its draw, and the moment a work item or session is chosen. */
+export interface SelectPanes {
   keepScroll(): void;
   rememberTabs(): void;
   draw(): void;
-  parts(): SelectingParts;
+  readonly moments: { readonly chosen: { announce(): void } };
 }
 
 /** The selection's commands. */
-export function selectCommands(deps: SelectingDeps) {
-  const { selection } = deps;
+export function selectCommands({ history, toast }: SelectingPorts, { selection, session, rowControl, tabs, layout, parts }: SelectingOwners, panes: SelectPanes) {
   /**
    * Sends each comment still waiting to its conversation before the page moves on, while the server still takes it from this page. True when no later
    * choice came meanwhile, which wins over this one.
    */
   const leaveComments = (): boolean | Promise<boolean> => {
     const mine = selection.next();
-    const flushing = deps.parts().interactions.leave();
+    const flushing = parts().interactions.leave();
 
-    deps.parts().cards.drop();
+    parts().cards.drop();
 
     // Nothing waiting: the choice goes on at once, in the same task.
     return flushing === null || flushing.then(() => selection.latest(mine));
@@ -73,20 +78,21 @@ export function selectCommands(deps: SelectingDeps) {
         return;
       }
 
-      const { list, links, composer } = deps.parts();
+      const { list, links, composer } = parts();
 
       links.selected(workItemId);
-      const listing = deps.layout.listChosen() || selection.wanted() === null;
+      // Whether the phone's list shows in the conversation's place, before this choice.
+      const listing = layout.listing();
       // The phone's list stays in the conversation's place.
-      const stay = behind && listing && deps.phone();
+      const stay = behind && listing;
 
       list.focusRow(`item:${workItemId}`);
-      if (!list.waitsForFocus()) deps.rowControl.take();
+      if (!list.waitsForFocus()) rowControl.take();
       list.closeRowMenus();
 
       // Where the work item left is kept, and its tabs, for when it is opened again.
-      deps.keepScroll();
-      deps.rememberTabs();
+      panes.keepScroll();
+      panes.rememberTabs();
       // A work item chosen shows in a pool ticket's place.
       links.pool.end();
 
@@ -96,32 +102,32 @@ export function selectCommands(deps: SelectingDeps) {
       // A session of the shown work item opens under the same head.
       // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
       // list hides.
-      selection.choose({ workItemId, sessionId }, !behind && deps.scope()?.workItemId !== workItemId);
-      deps.toast.clear('warning');
+      selection.choose({ workItemId, sessionId }, !behind && session.scope()?.workItemId !== workItemId);
+      toast.clear('warning');
 
-      deps.layout.chooseList(stay);
+      layout.chooseList(stay);
       composer.leave();
-      deps.moments.chosen.announce();
+      panes.moments.chosen.announce();
       // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
       // Behind the phone's list the address stays the list's (keepRoute).
-      if (!stay && listing && deps.phone() && !conversationEntry(deps.history.state)) {
-        deps.history.replaceState(deps.history.state, '', LIST_HASH);
-        deps.history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${workItemId}`);
+      if (!stay && listing && !conversationEntry(history.state)) {
+        history.replaceState(history.state, '', LIST_HASH);
+        history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${workItemId}`);
       } else if (!stay) {
-        deps.history.replaceState(deps.history.state, '', `#w=${workItemId}`);
+        history.replaceState(history.state, '', `#w=${workItemId}`);
       }
 
       // Where the column folds into the conversation's tabs, the work item already open shows its Chat tab again; another opens on it
       // with its hello (`openTabs`), so a refused select leaves the open work item's tab as it was.
-      if (deps.scope()?.workItemId === workItemId && !deps.wide()) {
-        deps.tabs.fold();
+      if (session.scope()?.workItemId === workItemId && !layout.wide()) {
+        tabs.fold();
       }
 
       selection.settle();
       // The row control's form closes last, since closing an open one draws the page.
       list.cancelDialog();
       // A narrow screen leaves the list at once; the conversation follows with the select's scope.
-      deps.draw();
+      panes.draw();
     },
     /**
      * Shows one session of the shown work item from its dropdown or the earlier session's note: an earlier one read-only, or with null its current
@@ -134,15 +140,15 @@ export function selectCommands(deps: SelectingDeps) {
         return;
       }
 
-      const { list, links, composer } = deps.parts();
+      const { list, links, composer } = parts();
 
       list.closeRowMenus();
       links.pool.end();
       composer.leave();
-      deps.toast.clear('warning');
+      toast.clear('warning');
       selection.chooseSession({ workItemId, sessionId });
       selection.ask();
-      deps.draw();
+      panes.draw();
     },
   };
 }

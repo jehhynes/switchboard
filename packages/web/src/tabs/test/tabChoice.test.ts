@@ -21,7 +21,7 @@ const setup = (layout = { wide: true }, opens: { browser?: boolean; history?: bo
   const browser = kind('browser', { everyLayout: true, opens: () => opens.browser === true, opensFolded: () => opens.browser === true });
   const console = kind('console', { showing: () => opens.console !== false, saved: { reopen: (t) => t === 'console' }, fallback: () => history });
   const kinds = [chat, changes, history, browser, console];
-  const choice = tabChoice({ home: chat, kinds, fallbacks: [history, changes], wide: () => layout.wide });
+  const choice = tabChoice({ home: chat, kinds, fallbacks: [history, changes] }, { wide: () => layout.wide });
 
   return { choice, chat, history, changes, browser, console, layout };
 };

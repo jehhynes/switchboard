@@ -39,16 +39,12 @@ describe('the link tabs (linksFeature.ts)', () => {
       store: new Store(),
       linkKinds: LINK_KINDS,
       layers: noLayers,
-      panes: [],
       signal: page.signal,
       toExtension: async (_id, message) => (sent.push(message), extension(message)),
       installable: () => true,
       openNewTab: (url) => void opened.push(url),
       now: () => 10_000,
       phone: () => false,
-      takePane: () => {},
-      flush: () => {},
-      moments,
       ...patch,
     };
     const feature = linksFeature(ports, {
@@ -67,12 +63,11 @@ describe('the link tabs (linksFeature.ts)', () => {
         closeTab: (id) => void calls.push(`close ${id}`),
         ready: () => void calls.push('ready'),
       },
-      layout: { listing: () => false },
       seen: { hostFocus: () => {} },
       dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
       history: { kind: { shows: () => true } },
       rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()), openOutside: (row, url) => void opened.push(`outside ${row.ticketId} ${url}`) }),
-    });
+    }, { panes: [], takePane: () => {}, flush: () => {}, listShown: () => false, moments });
 
     pages.push(page);
     return { feature, moments, page, sent, opened, calls, now };

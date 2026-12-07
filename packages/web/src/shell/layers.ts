@@ -3,6 +3,7 @@
 // closes. The toast, the connection screen and the live region stay live over it. The page's floating layers, the dialogs, menus, popovers,
 // the toast, Update ready and the list's drawer, are followed for what lies under them, as the extension host's website frame does
 // (architecture.md § Embedded link tabs).
+import type { ListDrawer } from '../list/drawer.js';
 
 /** The controls that can take the focus. */
 const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -119,15 +120,21 @@ export function modalLayers(root: HTMLElement): Layers {
   };
 }
 
-/** What the page's layers read of the page. */
-export interface PageLayersInputs {
-  /** The list's drawer while it shows over the page; null while it does not. */
-  drawer(): HTMLElement | null;
+/** The page's hosts the layers watch. */
+export interface LayerHosts {
+  readonly root: HTMLElement;
   /** The toast's host, whose toast can change its size in place. */
-  toast: HTMLElement;
+  readonly toast: HTMLElement;
   /** Hosts whose dialogs open and close without the page's draw: Settings, whose host's own attributes count too, and the list header's dialogs. */
-  settings: HTMLElement;
-  listDialog: HTMLElement;
+  readonly settings: HTMLElement;
+  readonly listDialog: HTMLElement;
+  /** The list's column, which is the drawer while that shows over the page. */
+  readonly side: HTMLElement;
+}
+
+/** The owners the layers read, built after them: the list's drawer, whether it shows over the page. */
+export interface LayerOwners {
+  readonly parts: () => { readonly list: { readonly drawer: Pick<ListDrawer, 'shown'> } };
 }
 
 /** The page's layers: its modal layers, and its floating layers and their changes. */
@@ -146,7 +153,8 @@ export interface PageLayers extends Layers {
 }
 
 /** The layers drawn under `root`: its modal layers (`modalLayers`), and its floating layers, followed until `close`. */
-export function pageLayers(root: HTMLElement, inputs: PageLayersInputs): PageLayers {
+export function pageLayers(hosts: LayerHosts, { parts }: LayerOwners): PageLayers {
+  const { root } = hosts;
   const modals = modalLayers(root);
   const listening = new AbortController();
   const listeners: Array<() => void> = [];
@@ -156,7 +164,7 @@ export function pageLayers(root: HTMLElement, inputs: PageLayersInputs): PageLay
   // A toast replaced in place changes only its text, which the observer below does not see, so its size is watched for the overlap.
   const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(changed) : null;
 
-  resized?.observe(inputs.toast);
+  resized?.observe(hosts.toast);
   // A layer can open or close without a redraw, as the composer's list does, so the page's changes are watched too, once a turn at most.
   let queued = false;
   const mutations = typeof MutationObserver === 'function' ? new MutationObserver(() => {
@@ -173,8 +181,8 @@ export function pageLayers(root: HTMLElement, inputs: PageLayersInputs): PageLay
   // Settings and the list header's dialogs open and close without the page's draw.
   const dialogs = typeof MutationObserver === 'function' ? new MutationObserver(changed) : null;
 
-  dialogs?.observe(inputs.settings, { childList: true, subtree: false, attributes: true });
-  dialogs?.observe(inputs.listDialog, { childList: true, subtree: true });
+  dialogs?.observe(hosts.settings, { childList: true, subtree: false, attributes: true });
+  dialogs?.observe(hosts.listDialog, { childList: true, subtree: true });
   // A layer that slides or fades in, as the drawer does, moves without a change the observers see, so it is followed each frame while it
   // moves, for at most LAYER_MOVE_MS, and once more when it stops. Moves are counted whether anything follows the layers yet, so a move under
   // way when one starts to is followed too.
@@ -210,7 +218,7 @@ export function pageLayers(root: HTMLElement, inputs: PageLayersInputs): PageLay
   return {
     sync: modals.sync,
     floating: () => {
-      const drawer = inputs.drawer();
+      const drawer = parts().list.drawer.shown() !== null ? hosts.side : null;
 
       return [...root.querySelectorAll(FLOATING), ...(drawer === null ? [] : [drawer])];
     },

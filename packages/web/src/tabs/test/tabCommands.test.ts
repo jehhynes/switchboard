@@ -4,7 +4,7 @@ import type { ScopeView } from '@switchboard/protocol';
 import { Store } from '../../shell/store.js';
 import { session, scope } from '../../test/pageFixtures.js';
 import { tabCommands } from '../tabCommands.js';
-import type { TabCommandDeps } from '../tabCommands.js';
+import type { TabPanes, TabPorts } from '../tabCommands.js';
 import type { TabKind, TabView } from '../tabs.js';
 
 /** A kind named `id` with the tabs `tabIds` lists, each closable, the last of `current` selected while the strip shows the kind. */
@@ -38,18 +38,22 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
   };
   const head = document.createElement('div');
   const detailHead = document.createElement('div');
-  const deps: TabCommandDeps = {
+  const ports: TabPorts = {
+    store: new Store(),
     callRoute: (route, input) => {
       posted.push({ path: route.path, input });
       return Promise.resolve({ value: { tabs: { tab: null, closed: [] } } }) as never;
     },
     head,
     detailHead,
+  };
+  const owners = {
+    layout: { wide: () => layout.wide, maximized: () => layout.maximized },
+    session: { scope: () => shownScope },
+    parts: () => ({ links: { pool: { end: () => void calls.push('endPool') } } }),
+  };
+  const panes: TabPanes = {
     moments: { chosen: { announce: () => calls.push('chosen') } },
-    wide: () => layout.wide,
-    scope: () => shownScope,
-    maximized: () => layout.maximized,
-    endPool: () => calls.push('endPool'),
     draw: () => {
       calls.push('draw');
       paint({ head, detailHead });
@@ -62,7 +66,7 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
     leaving: (next) => calls.push(`leaving ${next.id}`),
   };
 
-  tabs = tabCommands(new Store(), deps);
+  tabs = tabCommands(ports, owners, panes);
 
   return { tabs, calls, shownAt, posted, head, detailHead, layout };
 };

@@ -63,8 +63,8 @@ export interface ListOwners {
   /** The row menu's control waiting for its work item to show. */
   rowControl: RowControlSlice;
   search: ListSearch;
-  /** Whether the operator chose the list over the work item, as Back does. */
-  layout: Pick<PageLayoutSlice, 'listChosen'>;
+  /** Whether the operator chose the list over the work item, as Back does, whether a work item's conversation shows in its place, and the list's pin. */
+  layout: Pick<PageLayoutSlice, 'listChosen' | 'workItemOpen' | 'pinned' | 'pin'>;
   /** The link tabs: a pool ticket shown in the work item's place, and a row's link opened in its tab. */
   links: Pick<Links, 'pool' | 'openRowLink'>;
   selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean): Promise<void> };
@@ -87,7 +87,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const pool = links.pool;
   const groups = listGroups(store);
   const rowAction = rowActions(store, ports, listed, session, toast);
-  const drawer = listDrawer(store, ports, signal, layout, selection, rowAction);
+  const drawer = listDrawer(store, ports, signal, layout, rowAction);
   let listFocus: string | null = null;
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `closes` counts what closed every row's menu, `rowCloses` what closed one row's. */
   let closes = 0;

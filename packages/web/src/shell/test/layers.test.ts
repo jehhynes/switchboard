@@ -199,7 +199,10 @@ describe("the page's floating layers (architecture.md § Embedded link tabs)", (
     root.innerHTML = '<aside class="side" id="side"></aside><main id="main"></main><div id="list-dialog"></div><div id="dialog"></div><div id="connection"></div><div id="toast"></div><div id="settings"></div>';
     document.body.replaceChildren(root);
     drawerShown = false;
-    layers = pageLayers(root, { drawer: () => (drawerShown ? host('side') : null), toast: host('toast'), settings: host('settings'), listDialog: host('list-dialog') });
+    layers = pageLayers(
+      { root, toast: host('toast'), settings: host('settings'), listDialog: host('list-dialog'), side: host('side') },
+      { parts: () => ({ list: { drawer: { shown: () => (drawerShown ? 'open' : null) } } }) },
+    );
   });
 
   afterEach(() => {

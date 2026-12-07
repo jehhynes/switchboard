@@ -4,7 +4,6 @@
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { Store } from '../shell/store.js';
 import type { RowActions } from './rowActions.js';
-import type { SelectionSlice } from '../shell/selection.js';
 
 /** How far right a touch from the page's left edge must move, more across than down, to show the drawer. */
 export const SWIPE_OPEN = 40;
@@ -36,14 +35,14 @@ export interface DrawerHosts {
 }
 
 /**
- * Adds the drawer's slice to the store and gives the drawer, its sliver and their listeners, which end with `signal`. `layout` and `selection`
- * say whether the list was chosen over the work item and which work item the page shows, and `rowAction` whether a row's form is open, which
- * keeps the drawer.
+ * Adds the drawer's slice to the store and gives the drawer, its sliver and their listeners, which end with `signal`. `layout` says whether a
+ * work item's conversation shows in place of the list and keeps the list's pin, and `rowAction` whether a row's form is open, which keeps the
+ * drawer.
  */
-export function listDrawer(store: Store, { root, drawer, sliver, backdrop, list, head, listDialog, dialogHost }: DrawerHosts, signal: AbortSignal, layout: Pick<PageLayoutSlice, 'listChosen'>, selection: Pick<SelectionSlice, 'wanted'>, rowAction: Pick<RowActions, 'dialog'>) {
+export function listDrawer(store: Store, { root, drawer, sliver, backdrop, list, head, listDialog, dialogHost }: DrawerHosts, signal: AbortSignal, layout: Pick<PageLayoutSlice, 'workItemOpen' | 'pinned' | 'pin'>, rowAction: Pick<RowActions, 'dialog'>) {
   const slice = store.own<'drawer', DrawerShown>('drawer', null);
   /** Whether the list's pin changes it: only while a work item's conversation shows; with none open it is a column either way. */
-  const pinWorks = (): boolean => !(layout.listChosen() || selection.wanted() === null);
+  const pinWorks = layout.workItemOpen;
   /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item's conversation is open. */
   const drawerMode = (): boolean => root.classList.contains('drawers') && pinWorks();
   let revealTimer: ReturnType<typeof setTimeout> | null = null;
@@ -250,6 +249,21 @@ export function listDrawer(store: Store, { root, drawer, sliver, backdrop, list,
     shown: slice.get,
     subscribe: slice.subscribe,
     pinWorks,
+    /** Whether the operator keeps the list pinned as a column. */
+    pinned: layout.pinned,
+    /**
+     * The pin button: pins the list as a column, or unpins it into the drawer, which the page lays out and draws as the layout changes; the focus
+     * stays on the pin, or goes to the button that shows a list it hid.
+     */
+    pin: (on: boolean): void => {
+      layout.pin(on);
+
+      if (drawerMode() && slice.get() === null) {
+        head.querySelector<HTMLElement>('.list-toggle')?.focus();
+      } else {
+        root.querySelector<HTMLElement>('.side-head .list-pin')?.focus();
+      }
+    },
     /** Whether the list is a drawer now. */
     mode: drawerMode,
     open: openDrawer,

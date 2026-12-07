@@ -12,7 +12,7 @@ import type { ComponentChild } from 'preact';
 import { HeaderActionsContext, renderHeader, renderPoolHead } from './conversation/header.js';
 import type { HeaderActions } from './conversation/header.js';
 import { renderMaximize, renderPoolTabs, renderSideSwitch, renderTabs } from './tabs/strip.js';
-import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './shell/layout.js';
+import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth } from './shell/layout.js';
 import { timelineView } from './conversation/timelineView.js';
 import { cardsSending, interactions } from './conversation/interactions.js';
 import { fitFade } from './conversation/replyFade.js';
@@ -92,8 +92,6 @@ export { CHAT_MIN };
 export const CHAT_MAX = 1600;
 const SASH_STEP = 16;
 const SIDE_WIDTH = 'switchboard.sideWidth';
-/** Where this device keeps the list unpinned, in the drawer: '1'. */
-const LIST_UNPINNED = 'switchboard.listUnpinned';
 const CHAT_WIDTH = 'switchboard.chatWidth';
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
@@ -148,13 +146,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const listDialog = shell.listDialog;
   // The page's state (store.ts): the page's other state moves into slices feature by feature.
   const store = new Store();
-  // The phone's list in the conversation's place, the conversation hidden and the column maximized, as the draw sets them (pageLayout.ts).
-  const shownLayout = pageLayout(store, root, isPhone);
+  // The page's layout (pageLayout.ts): the columns, the list's pin, the list chosen over the work item and the column maximized; it reads the
+  // selection, built below, for whether a work item is asked for.
+  const shownLayout = pageLayout(store, root, { wanted: () => selection.wanted() }, isPhone);
   const toastBox = toast(shell.toast);
-  // The open work item takes the room first (layout.ts): the list is a column while the operator keeps it pinned, and a drawer otherwise;
-  // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise.
-  let layout: Layout | null = null;
-  const wide = (): boolean => layout?.wide === true;
+  /** Whether History and Artifacts are a column of their own beside the conversation. */
+  const wide = (): boolean => shownLayout.wide();
   // The installed page, as Chrome opens it from its own window; only it reports a column for embedded tabs (architecture.md § Web page).
   const standalone = (): boolean => deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
 
@@ -162,27 +159,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // open drawer's, the conversation's between it and the History and Artifacts column, which takes the rest of the width. A drag only sets a
   // width: the list's sash stops where the conversation, and the column while it shows, keep what they need, and only the list's pin button
   // makes it a drawer.
-  let listPinned = device.read(LIST_UNPINNED) !== '1';
-  /** Pins the list as a column, or unpins it into the drawer, keeping the choice on this device; the focus stays on the pin, or goes to the button that shows a list it hid. */
-  const pinList = (pin: boolean): void => {
-    listPinned = pin;
-
-    // A page without local storage keeps the choice until it reloads.
-    if (pin) {
-      device.remove(LIST_UNPINNED);
-    } else {
-      device.write(LIST_UNPINNED, '1');
-    }
-
-    relayout();
-    draw();
-
-    if (listView.drawer.mode() && listView.drawer.shown() === null) {
-      head.querySelector<HTMLElement>('.list-toggle')?.focus();
-    } else {
-      root.querySelector<HTMLElement>('.side-head .list-pin')?.focus();
-    }
-  };
   /**
    * Maximizes the History and Artifacts column over the whole page, list and conversation too, for a wide artifact or diff, or restores it; until
    * restored, the column folds into tabs or the page reloads. Kept nowhere. The focus stays on the button, which the draw moves with the strip.
@@ -197,7 +173,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     key: SIDE_WIDTH,
     min: SIDE_MIN,
     max: SIDE_MAX,
-    limit: () => (layout?.list === true ? sideLimit(window.innerWidth, wide(), chatNeed(chatSash.width())) : SIDE_MAX),
+    limit: () => (shownLayout.columns()?.list === true ? sideLimit(window.innerWidth, wide(), chatNeed(chatSash.width())) : SIDE_MAX),
     changed: () => {
       if (relayout()) {
         draw();
@@ -216,27 +192,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       }
     },
   });
-  /** Whether the last layout was the phone's (`isPhone`), which the document's `phone` class gives the stylesheets. */
-  let phone = false;
   /**
-   * Works out the columns again from the phone's layout, the page's width, the list's and the conversation's kept widths and the list's pin,
-   * and sets the classes; true when they changed.
+   * Works out the columns again from the phone's layout, the page's width, the list's and the conversation's kept widths and the list's pin
+   * (layout.ts): the open work item takes the room first, the list is a column while the operator keeps it pinned and a drawer otherwise, and
+   * History and Artifacts are a column only while they and the conversation fit, and tabs otherwise. True when the columns changed.
    */
   const relayout = (): boolean => {
-    const nextPhone = isPhone();
-    const next = fitLayout(window.innerWidth, sideWidth(sideSash.width(), window.innerWidth), layout, chatNeed(chatSash.width()), listPinned, nextPhone);
-    const changed = layout === null || next.list !== layout.list || next.wide !== layout.wide || nextPhone !== phone;
+    const phone = isPhone();
 
-    layout = next;
-    phone = nextPhone;
-    document.documentElement.classList.toggle('phone', phone);
-    // Outside the phone's layout, an unpinned list is a drawer (list.css), shown only with a work item open.
-    root.classList.toggle('drawers', !phone && !next.list);
-
-    // The History and Artifacts column is maximized only while it is a column.
-    shownLayout.maximize(shownLayout.maximized() && next.wide);
-
-    return changed;
+    return shownLayout.fit(fitLayout(window.innerWidth, sideWidth(sideSash.width(), window.innerWidth), shownLayout.columns(), chatNeed(chatSash.width()), shownLayout.pinned(), phone), phone);
   };
 
   relayout();
@@ -262,6 +226,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
   // The page's listeners on its root, the document and the window end with the page.
   const listening = new AbortController();
+  // The list pinned or unpinned fits the columns again.
+  listening.signal.addEventListener(
+    'abort',
+    shownLayout.subscribe((next, before) => {
+      if (next.pinned !== before.pinned) {
+        relayout();
+        draw();
+      }
+    }),
+  );
   // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
   const reloadFailedFonts = fontReloader(document);
   let wasLive = false;
@@ -334,36 +308,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
 
   // Which tab each pane shows, and choosing, showing, closing and keeping a tab (tabCommands.ts); the tab kinds below register into it.
-  const tabs = tabCommands(store, {
-    callRoute,
-    head,
-    detailHead,
-    moments,
-    wide,
-    scope: session.scope,
-    maximized: shownLayout.maximized,
-    endPool: () => links.pool.end(),
-    draw: () => draw(),
-    keepScroll: () => keepScroll(),
-    leaving: (next) => leaving(next),
-  });
+  const tabs = tabCommands(
+    { store, callRoute, head, detailHead },
+    { layout: shownLayout, session, parts: () => ({ links }) },
+    { moments, draw: () => draw(), keepScroll: () => keepScroll(), leaving: (next) => leaving(next) },
+  );
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
-  const selecting = selectCommands({
-    selection,
-    scope: session.scope,
-    rowControl,
-    tabs,
-    layout: shownLayout,
-    toast: toastBox,
-    moments,
-    history,
-    phone: isPhone,
-    wide,
-    keepScroll: () => keepScroll(),
-    rememberTabs: () => rememberTabs(),
-    draw: () => draw(),
-    parts: () => ({ list: listView, links, composer, interactions: asked, cards }),
-  });
+  const selecting = selectCommands(
+    { history, toast: toastBox },
+    { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards }) },
+    { keepScroll: () => keepScroll(), rememberTabs: () => rememberTabs(), draw: () => draw(), moments },
+  );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
    * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
@@ -393,7 +348,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // Changes and Files tabs, whose Quote fills it.
   const earlier = earlierItems(callRoute, link, session);
   const cards = cardLinks(store, conversationPanes, session, link, tabs, earlier);
-  const composer = composerFeature(store, composerHost, { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, session, link, selection, shownLayout, tabs, cards, listening.signal);
+  const composer = composerFeature(
+    { store, host: composerHost, root, server: { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, signal: listening.signal },
+    { session, connection: link, selection, layout: shownLayout, tabs, cards, parts: () => ({ links }) },
+  );
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
     { store, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null) },
@@ -402,7 +360,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
-  const layers = pageLayers(root, { drawer: () => (listView.drawer.shown() !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
+  const layers = pageLayers({ root, toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog, side: shell.side }, { parts: () => ({ list: listView }) });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyTab = historyFeature(
     { store, post: (name, body, options) => post(name, body, false, options), signal: listening.signal, now: () => deps.now() },
@@ -418,20 +376,24 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       store,
       linkKinds: deps.linkKinds,
       layers,
-      panes: [detailBody, panel],
       signal: listening.signal,
       ...(deps.toExtension === undefined ? {} : { toExtension: deps.toExtension }),
       ...(deps.extensionInstallable === undefined ? {} : { installable: deps.extensionInstallable }),
       openNewTab: (url) => openNewTab(url),
       now: () => deps.now(),
       phone: () => isPhone(),
+    },
+    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, history: historyTab, rows: () => listView },
+    {
+      panes: [detailBody, panel],
       takePane: (pane) => takePane(pane),
       flush: () => {
         if (frame !== null) draw();
       },
+      // The phone's list as the page's draw last showed it: the root's `listing` class, in the phone's layout.
+      listShown: () => isPhone() && root.classList.contains('listing'),
       moments,
     },
-    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, layout: shownLayout, seen, dialogs: headerDialogs, history: historyTab, rows: () => listView },
   );
   const linksKind = links.kind;
   // The session's Console (consoleFeature.ts), which ends with the page.
@@ -515,8 +477,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const settingsPane = settings(settingsHost, {
     post: (name, body, options) => post(name, body, false, options),
     closed: () => root.querySelector<HTMLElement>('.more-actions')?.focus(),
-    layered: () => layers.sync(),
-  });
+  }, layers);
 
   window.addEventListener('focus', () => void settingsPane.reload(), { signal: listening.signal });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void settingsPane.reload(), { signal: listening.signal });
@@ -542,8 +503,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         connection: link,
         now: deps.now(),
         // The pin shows only where it changes the list: with no work item open the list is a column either way.
-        pinned: listView.drawer.pinWorks() ? listPinned : undefined,
-        pin: (pin) => pinList(pin),
+        pinned: listView.drawer.pinWorks() ? listView.drawer.pinned() : undefined,
+        pin: listView.drawer.pin,
         search,
         dialogs: headerDialogs,
         newSession: sessionForm,
@@ -864,9 +825,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     covered = pool !== null;
 
     // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
-    const listing = shownLayout.listChosen() || wanted() === null;
-
-    shownLayout.showList(listing);
+    root.classList.toggle('listing', !shownLayout.workItemOpen());
 
     document.title = listed.title();
     drawListHeader();
@@ -887,14 +846,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     // Where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off (shell.css);
     // while it is on, the composer shows under every tab, and the maximized column ends above it.
     // A work item being opened opens on the Chat tab there, so its composer keeps its place meanwhile.
-    const micShown = composer.dictating();
+    root.classList.toggle('dictating', composer.dictating());
+    // A pool ticket has no conversation, so no composer either (`hidden`).
+    const offConversation = composer.hidden();
 
-    root.classList.toggle('dictating', micShown);
-    // A pool ticket has no conversation, so no composer either.
-    shownLayout.hideConversation(pool !== null || (scope !== null && pending === null && !choice.homeShown() && !micShown));
+    root.classList.toggle('off-conversation', offConversation);
 
     // The hidden box gives up the focus.
-    if (shownLayout.offConversation() && composerHost.contains(document.activeElement)) {
+    if (offConversation && composerHost.contains(document.activeElement)) {
       (document.activeElement as HTMLElement).blur();
     }
 
@@ -1150,7 +1109,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }
 
     // The phone's list is `#list` in the address, so a reload shows the list; the device keeps the work item it showed, for an installed app.
-    if (isPhone() && (shownLayout.listChosen() || wanted() === null)) {
+    if (shownLayout.listing()) {
       if (parseRoute(location.hash).w !== null) {
         history.replaceState(history.state, '', LIST_HASH);
       }
@@ -1355,7 +1314,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         return;
       }
 
-      const listing = shownLayout.listChosen() || wanted() === null;
+      const listing = !shownLayout.workItemOpen();
 
       // A row opened before Back's own step back landed gets its entry again.
       if (left) {
@@ -1438,12 +1397,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   };
 
   applyRoute(firstRoute, 'start');
-  // A swipe right over a phone's conversation goes back, while no menu, dialog or Settings lies over it.
+  // A swipe right over a phone's conversation goes back, while no menu, dialog or Settings lies over it: over the conversation the page's draw
+  // last showed, not the list it shows next.
   const stopSwipe = swipeBack({
     root,
     host: shell.main,
     under: shell.side,
-    enabled: () => isPhone() && !shownLayout.listing() && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
+    enabled: () => isPhone() && !root.classList.contains('listing') && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
     back,
     reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),

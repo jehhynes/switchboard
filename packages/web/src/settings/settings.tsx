@@ -2,6 +2,7 @@ import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import { clone, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@switchboard/core/settingsRoutes';
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
+import type { Layers } from '../shell/layers.js';
 import { isPhone } from '../shell/layout.js';
 import { type Field, getAt, readField, setAt } from './fields.js';
 import { copyAddress, NO_REMOTE } from './pages/devices.js';
@@ -19,8 +20,6 @@ export interface SettingsDeps {
   post(name: string, body: Record<string, unknown>, options?: { timeout: number }): Promise<Answer>;
   /** Called once Settings closes, so the page can take the focus back. */
   closed?(): void;
-  /** Called once Settings or its question is drawn or removed, so the page makes what lies under the top dialog inert (layers.ts). */
-  layered?(): void;
 }
 
 /** The draft is checked this long after the last edit. */
@@ -39,7 +38,8 @@ export interface Settings {
 }
 
 /** Settings drawn into `host`: the navigation, the page and the bar, and a phone's list that drills into each page. */
-export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
+/** Draws Settings into `host`; `layers` takes in Settings and its question once each is drawn or removed, so what lies under the top dialog is inert. */
+export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<Layers, 'sync'>): Settings {
   const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE() };
   let state: EditorState | null = null;
   let loads = 0;
@@ -106,7 +106,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   const draw = (): void => {
     if (!view.open) {
       mount(host, null);
-      deps.layered?.();
+      layers?.sync();
       return;
     }
 
@@ -123,7 +123,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       part.toggleAttribute('inert', view.ask !== null);
     }
 
-    deps.layered?.();
+    layers?.sync();
   };
 
   /** Draws a page anew: the fields show the values read, not what was typed into the page before. */

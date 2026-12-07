@@ -35,7 +35,7 @@ type Shown = Pick<Page, 'key' | 'connected' | 'scope' | 'session' | 'items'>;
 
 interface Options {
   /** What the composer reads of the tab choice. */
-  page?: { homeShown?(): boolean; showHome?(): void };
+  page?: { homeShown?(): boolean; homeChosen?(): boolean; showHome?(): void };
   /** Whether the page has the phone's layout. */
   phone?: boolean;
   fetch?: typeof globalThis.fetch;
@@ -90,13 +90,13 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
   };
   // The page's layout, whose root takes its classes.
   const layoutRoot = document.createElement('div');
-  const layout = pageLayout(store, layoutRoot, () => phone);
+  const layout = pageLayout(store, layoutRoot, { wanted: () => 1 }, () => phone);
   const toastBox = toast(toastHost);
   let ops = 0;
   let taken = 0;
   // The page's choices of a work item or session, which only New session in this work item… and the `@` list consult.
   let chosen = 0;
-  const selection = { choice: () => chosen, latest: (one: number) => one === chosen, followCurrent: () => {}, wanted: () => 1 };
+  const selection = { choice: () => chosen, latest: (one: number) => one === chosen, followCurrent: () => {}, wanted: () => 1, placeholder: () => null };
   const route = (declared: { path: string }, body: Record<string, unknown>) =>
     new Promise((resolve) => {
       const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
@@ -123,21 +123,27 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
   document.body.append(note, host);
 
   const composer = composerFeature(
-    store,
-    host,
     {
-      requests: { ...timers, fetch },
-      callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
-      callRetrying: ((declared: { path: string }, build: () => Record<string, unknown>) => route(declared, build())) as never,
-      newOp: () => `op-${++ops}`,
+      store,
+      host,
+      root: layoutRoot,
+      server: {
+        requests: { ...timers, fetch },
+        callRoute: ((declared: { path: string }, input: Record<string, unknown>) => route(declared, input)) as never,
+        callRetrying: ((declared: { path: string }, build: () => Record<string, unknown>) => route(declared, build())) as never,
+        newOp: () => `op-${++ops}`,
+      },
+      signal: closing.signal,
     },
-    { scope: () => shownSession.get().scope, session: () => shownSession.get().session, items: () => shownSession.get().items, subscribe: shownSession.subscribe as never },
-    { connected: () => shownConnection.get().connected, key: () => shownConnection.get().key, state: () => 'live', check: () => {}, subscribe: (listener) => shownConnection.subscribe(() => listener()) },
-    selection,
-    layout,
-    { homeShown: reads.homeShown ?? (() => true), showHome: reads.showHome ?? (() => {}) },
-    { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
-    closing.signal,
+    {
+      session: { scope: () => shownSession.get().scope, session: () => shownSession.get().session, items: () => shownSession.get().items, subscribe: shownSession.subscribe as never },
+      connection: { connected: () => shownConnection.get().connected, key: () => shownConnection.get().key, state: () => 'live', check: () => {}, subscribe: (listener) => shownConnection.subscribe(() => listener()) },
+      selection,
+      layout,
+      tabs: { homeShown: reads.homeShown ?? (() => true), homeChosen: reads.homeChosen ?? reads.homeShown ?? (() => true), showHome: reads.showHome ?? (() => {}) },
+      cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
+      parts: () => ({ links: { pool: { row: () => null } } }),
+    },
   );
   const drawNote = (): void => mount(note, composer.draftNote());
 
@@ -363,40 +369,54 @@ describe('the composer in the page\'s layout', () => {
   it("stops dictation when the phone's list takes the conversation's place, but keeps the last words of a Stop still to come", async () => {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
 
-    const { box, mic, layout, close } = start({}, { phone: true });
+    const { box, mic, layout, layoutRoot, close } = start({}, { phone: true });
+    /** Chooses the list over the work item, or the work item, and draws the root's class as the page does. */
+    const list = async (on: boolean): Promise<void> => {
+      layout.chooseList(on);
+      layoutRoot.classList.toggle('listing', !layout.workItemOpen());
+      await flush();
+    };
 
     mic()!.click();
     FakeRecognition.last!.listen();
-    layout.showList(true);
-    await flush();
+    await list(true);
     expect(FakeRecognition.last!.aborted).toBe(true);
     expect(mic()!.getAttribute('aria-pressed')).toBe('false');
 
     // Stop, then Back before the browser sends the words it was still hearing: they still join the box.
-    layout.showList(false);
+    await list(false);
     mic()!.click();
     FakeRecognition.last!.listen();
     FakeRecognition.last!.hear(['first', true]);
     mic()!.click();
-    layout.showList(true);
-    await flush();
+    await list(true);
     FakeRecognition.last!.hear(['last', true]);
     expect(FakeRecognition.last!.aborted).toBe(false);
     expect(box.value).toBe('first last');
     close();
   });
 
-  it('sizes a box drawn while another tab hid it again when the conversation shows', () => {
-    const { box, page, layout, layoutRoot, typeIn, close } = start();
+  it('sizes a box drawn while another tab hid it again when the conversation shows', async () => {
+    const { box, page, layoutRoot, typeIn, close } = start();
 
     laidOut(box, layoutRoot);
     typeIn('one\ntwo\nthree\nfour');
     expect(box.style.height).toBe('108px');
-    layout.hideConversation(true);
+    layoutRoot.classList.add('off-conversation');
+    await flush();
     // A reply's session state comes while another tab shows.
     page.show({ session: session({ state: 'running' }) });
     expect(box.style.height).toBe('0px');
-    layout.hideConversation(false);
+    layoutRoot.classList.remove('off-conversation');
+    await flush();
+    expect(box.style.height).toBe('108px');
+
+    // Hidden and shown again by two draws before the composer hears of either, with the box drawn hidden between them.
+    layoutRoot.classList.add('off-conversation');
+    page.show({ session: session({ state: 'idle' }) });
+    expect(box.style.height).toBe('0px');
+    layoutRoot.classList.remove('off-conversation');
+    await flush();
     expect(box.style.height).toBe('108px');
     close();
   });
@@ -584,9 +604,8 @@ describe("the composer's sends", () => {
   it('says Sent in the toast after a send that ends off the Chat tab, and shows the Chat tab for files dropped there', async () => {
     const showHome = vi.fn();
     const { fetch, waiting } = heldFetch();
-    const { host, type, key, sends, said, layout, close } = start({}, { fetch, hold: null, page: { showHome } });
-
-    layout.hideConversation(true);
+    // The tabs fold, and another tab shows.
+    const { host, type, key, sends, said, close } = start({}, { fetch, hold: null, page: { showHome, homeShown: () => false } });
 
     type('From the status');
     key('Enter');
@@ -605,6 +624,27 @@ describe("the composer's sends", () => {
     expect(dropped.defaultPrevented).toBe(true);
     expect(showHome).toHaveBeenCalledTimes(1);
     expect(waiting.map((one) => one.url)).toEqual(['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=report.pdf']);
+    close();
+  });
+
+  it('says Sent in its own line under a maximized column, where the composer still shows, and leaves the tab for files dropped there', async () => {
+    const showHome = vi.fn();
+    const { fetch } = heldFetch();
+    // The column covers the Chat tab, which stays the one chosen.
+    const { host, type, key, sends, said, close } = start({}, { fetch, hold: null, page: { showHome, homeShown: () => false, homeChosen: () => true } });
+
+    type('Over the diff');
+    key('Enter');
+    await flush();
+    expect(sends().map((one) => one['text'])).toEqual(['Over the diff']);
+    expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(false);
+    expect(said()).toBeNull();
+
+    const dropped = new Event('drop', { bubbles: true, cancelable: true });
+
+    Object.defineProperty(dropped, 'dataTransfer', { value: { types: ['Files'], files: [new File(['d'], 'report.pdf', { type: 'application/pdf' })] } });
+    document.body.dispatchEvent(dropped);
+    expect(showHome).not.toHaveBeenCalled();
     close();
   });
 });

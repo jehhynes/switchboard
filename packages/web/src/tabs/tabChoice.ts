@@ -1,17 +1,17 @@
 // Which tab each pane of the shown work item shows (architecture.md § Web page): the conversation's pane and the column's, by the operator's
 // choice, the opening rules and the fallbacks for a kind with nothing to show.
+import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { ChosenTabs } from './tabSets.js';
 import type { TabKind } from './tabs.js';
 
-export interface TabChoiceInputs {
+/** The page's tab kinds. */
+export interface TabKindSet {
   /** The kind the conversation's pane shows where no other applies: the conversation. */
   readonly home: TabKind;
   /** Every kind, in the strips' order. */
   readonly kinds: readonly TabKind[];
   /** The column's fallbacks, in order (`sideFallback`). */
   readonly fallbacks: readonly TabKind[];
-  /** Whether the column has its own place beside the conversation. */
-  wide(): boolean;
 }
 
 /** The choice of the shown work item's tabs. */
@@ -62,7 +62,9 @@ export interface TabChoice {
   giveWay(change: () => void): void;
 }
 
-export function tabChoice({ home, kinds, fallbacks, wide }: TabChoiceInputs): TabChoice {
+/** The choice of the tabs of `set`'s kinds; the layout says whether the column has its own place beside the conversation. */
+export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<PageLayoutSlice, 'wide'>): TabChoice {
+  const wide = (): boolean => layout.wide();
   let tab = home;
   let side = fallbacks[0]!;
   const sideFallback = (): TabKind => fallbacks.find((kind) => kind.shows()) ?? fallbacks.at(-1)!;

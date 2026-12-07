@@ -10,7 +10,6 @@ import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from './tabSets.js';
 import type { Store } from '../shell/store.js';
 import type { SelectionSlice } from '../shell/selection.js';
-import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
 import type { ListSlice } from '../list/listSlice.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
@@ -42,8 +41,6 @@ export interface LinksPorts {
   linkKinds: LinkKinds;
   /** The page's layers, which the website frame lies over. */
   layers: PageLayers;
-  /** The panes the website frame's slot lies in, whose size moves it. */
-  panes: readonly HTMLElement[];
   /** Ends the link tabs' listeners, timers and frame with the page. */
   signal: AbortSignal;
   /** Sends a message to the Chrome extension with that ID, answering null without one; `chrome.runtime.sendMessage` when left out. */
@@ -55,14 +52,25 @@ export interface LinksPorts {
   now(): number;
   /** Whether the page has the phone's layout. */
   phone(): boolean;
-  /** Takes a pane from the tree the page drew in it, so the feature draws into it itself, and runs at once a draw asked for and not yet run: the draw loop's, until W13. */
+}
+
+/** What the page's draw gives the link tabs. */
+export interface LinksPanes {
+  /** The panes the website frame's slot lies in, whose size moves it. */
+  readonly panes: readonly HTMLElement[];
+  /** Takes a pane from the tree the page drew in it, so the feature draws into it itself, and runs at once a draw asked for and not yet run. */
   takePane(pane: HTMLElement): void;
   flush(): void;
   /**
-   * The draw loop's moments the link tabs follow until W13: each draw's start, where the frame follows what the panes are about to draw; its
-   * end, where the frame's place is measured from what was drawn; and each stream event once all its slices are written.
+   * Whether the phone's list shows in the conversation's place as last drawn: the website frame lies over what the page shows, so it follows
+   * the draw rather than the layout's choice, which the next draw shows.
    */
-  moments: Pick<PageMoments, 'shown' | 'drawn' | 'event'>;
+  listShown(): boolean;
+  /**
+   * The draw's moments the link tabs follow: each draw's start, where the frame follows what the panes are about to draw; its end, where the
+   * frame's place is measured from what was drawn; and each stream event once all its slices are written.
+   */
+  readonly moments: Pick<PageMoments, 'shown' | 'drawn' | 'event'>;
 }
 
 /** The owners whose selectors the link tabs read and whose commands they call, each as its module exports them. */
@@ -78,7 +86,6 @@ export interface LinksOwners {
   /** Opens a work item, as a row's click does (selectCommands.ts); typed here, since the selection's commands take the link tabs. */
   selecting: { select(workItemId: number): unknown };
   tabs: Pick<TabCommands, 'shown' | 'choose' | 'show' | 'saveTab' | 'closeTab' | 'ready'>;
-  layout: Pick<PageLayoutSlice, 'listing'>;
   /** The extension's host says whether it has the focus, for the page's seen marks. */
   seen: Pick<SeenMarks, 'hostFocus'>;
   /** The list header's dialogs, where Get the browser extension offers the extension's download. */
@@ -145,7 +152,7 @@ const sendMessage = (extensionId: string, message: Record<string, unknown>): Pro
   return new Promise((resolve) => runtime.sendMessage!(extensionId, message, (answer) => resolve(runtime.lastError === undefined ? (answer ?? null) : null)));
 };
 
-export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
+export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: LinksPanes): Links {
   const { signal, layers } = ports;
   /** Whether another work item is opening under its placeholder. */
   const opening = (): boolean => owners.selection.placeholder() !== null;
@@ -317,7 +324,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     icons: owners.list.icons,
     iframe: () => iframe,
     draw: (pane) => {
-      ports.takePane(pane);
+      panes.takePane(pane);
       iframe.draw(pane, owners.list.row(), owners.list.review());
     },
     openLink: (url) => openLink(url, '', false),
@@ -358,10 +365,10 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   /** Tells the extension's host where the website frame shows, if it shows, and what of the page covers it. */
   const reportFrames = (): void => {
     if (signal.aborted) return;
-    ports.flush();
+    panes.flush();
     // With no Browser tab no frame shows, so the layers over one are not looked for: reportFrames runs at every draw.
     const shown = browserTab();
-    iframe.place(shown && owners.connection.connected() && !opening() && (poolRow() !== null || (showBrowser() && owners.tabs.shown() === kind)) && !owners.layout.listing() ? frameLayers() : null);
+    iframe.place(shown && owners.connection.connected() && !opening() && (poolRow() !== null || (showBrowser() && owners.tabs.shown() === kind)) && !panes.listShown() ? frameLayers() : null);
   };
 
   const iframeRenew = setInterval(() => void iframe.renew(), IFRAME_RENEW_MS);
@@ -386,7 +393,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   const iframePlace = setInterval(() => reportFrames(), PLACE_MS);
   const browserResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportFrames()) : null;
 
-  for (const pane of ports.panes) {
+  for (const pane of panes.panes) {
     browserResize?.observe(pane);
   }
 
@@ -440,13 +447,13 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     end: () => tabs.endPool(),
     strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: owners.list.icons, open: showTab, close: closeTab }),
     draw: (pane, row) => {
-      ports.takePane(pane);
+      panes.takePane(pane);
       iframe.draw(pane, row, false);
     },
   };
 
   // Each draw: the tabs follow the pool ticket shown, else the work item shown, none while another opens.
-  ports.moments.shown.subscribe(() => {
+  panes.moments.shown.subscribe(() => {
     const row = poolRow();
 
     if (row !== null) {
@@ -457,8 +464,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
       iframe.follow(owners.list.row(), owners.list.review());
     }
   });
-  ports.moments.drawn.subscribe(() => reportFrames());
-  ports.moments.event.subscribe(({ type }) => {
+  panes.moments.drawn.subscribe(() => reportFrames());
+  panes.moments.event.subscribe(({ type }) => {
     if (type === 'hello') tabs.loaded(owners.settings.iframeBrowser());
     if (type === 'hello' || type === 'settings') {
       if (tabs.atLoad() !== owners.settings.iframeBrowser()) iframe.requireReload();
