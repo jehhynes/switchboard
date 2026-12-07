@@ -4,7 +4,8 @@
 // Their state is in their slices: the artifact tabs' (artifactsSlice.ts), the file tabs' (localFiles.tsx), the artifacts' documents
 // (artifactReader.ts) and the file viewer's choices (fileView.tsx). The page reaches them through what `documents` returns.
 import { h } from 'preact';
-import type { ScopeView } from '@switchboard/protocol';
+import { useLayoutEffect } from 'preact/hooks';
+import type { ScopeView, SessionView } from '@switchboard/protocol';
 import type { Post } from '../connection/call.js';
 import { READ_MS, timedFetch } from '../connection/request.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
@@ -51,8 +52,10 @@ export interface DocumentPorts {
   newOp(): string;
   /** Where this device keeps which artifact versions it has shown. */
   storage: DeviceStorage;
-  /** Ends the documents' listeners with the page. */
+  /** Ends the documents' listeners and their poll with the page. */
   signal: AbortSignal;
+  /** How often the file tab shown is read again while in view. */
+  pollMs: number;
   /** How a document's read reaches the server, within its route's deadline. */
   requests: RequestDeps;
   now(): number;
@@ -65,17 +68,16 @@ export interface DocumentPorts {
  * the composer, which quotes a file's lines.
  */
 export interface DocumentOwners {
-  connection: { key(): string | null };
-  session: { scope(): ScopeView | null };
-  tabs: Pick<TabCommands, 'shown' | 'saved' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
+  connection: { key(): string | null; subscribe(listener: () => void): () => void };
+  session: { scope(): ScopeView | null; session(): SessionView | null; subscribe(listener: (next: { session: SessionView | null }, before: { session: SessionView | null }) => void): () => void };
+  tabs: Pick<TabCommands, 'shown' | 'showing' | 'saved' | 'subscribeSaved' | 'subscribeClear' | 'choose' | 'open' | 'saveTab' | 'closeTab' | 'sideFallback' | 'replaceColumn'>;
   repository: { openFolder(path: string): void };
   composer: { quote(lines: string): void };
 }
 
-/** What the page's draw gives the documents until their panes are components of the page's tree. */
+/** What the page gives the documents: the stream's events, once the page applied each. */
 export interface DocumentsPanes {
-  /** The page's moments the documents follow: each draw, the stream's events, a choice of another tab and a refresh due. */
-  moments: Pick<PageMoments, 'shown' | 'event' | 'chosen' | 'refresh'>;
+  moments: Pick<PageMoments, 'event'>;
 }
 
 /** The documents: their tab kinds, their part of a work item's kept tabs, their selectors and their commands. */
@@ -89,17 +91,8 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
     composer,
     session,
   );
-  /** The server's tabs as the last event the documents saw left them (`event`). */
-  let serverTabs = tabs.saved();
-  /** What the page showed at the last event the documents saw (`event`). */
-  let shownScope = session.scope();
-  /** The kind whose pane showed at the last draw (`shown`), null under the phone's list. */
-  let shownKind: string | null = null;
-  /**
-   * Whether the page shows the file tab: it is the tab chosen, read from the tab choice rather than the last draw, which a file read can answer
-   * before; and the last draw showed a tab, not the phone's list or another work item's placeholder.
-   */
-  const fileShown = (): boolean => shownKind !== null && tabs.shown() === file;
+  /** Whether the page shows the file tab now, not the phone's list, another work item's placeholder or a pool ticket over it. */
+  const fileShown = (): boolean => tabs.showing() === file;
 
   /** Follows the page's work item (`followed` in main.ts): another one closes every file tab; a new session of the same one does not. */
   const followItem = (): void => {
@@ -163,7 +156,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
     closeTab: (path) => tabs.closeTab(`artifact:${path}`),
     chosen: artifacts.chosenArtifact,
     code: (artifact) => reader.code(artifact),
-    Pane: ({ workItemId }) => h(reader.Pane, { chosen: artifacts.chosenArtifact(), workItemId }),
+    Pane: ({ workItemId }) => h(ArtifactsPane, { workItemId }),
     openTab: (path) => openArtifactTab(path, false),
     gone: () => {
       tabs.choose(tabs.sideFallback());
@@ -194,39 +187,74 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
     choose: () => tabs.choose(file),
   });
 
-  // Each draw: the artifact shown counts as shown on this device at its version, only while it shows, not under the phone's list; a new
-  // version that comes while it shows is shown too.
-  panes.moments.shown.subscribe(({ tab: shown }) => {
-    const path = artifacts.open();
+  /**
+   * The Artifacts tab's pane. The artifact chosen counts as shown on this device at its version while the page shows it, not under the phone's
+   * list; a new version that comes while it shows is shown too.
+   */
+  function ArtifactsPane({ workItemId }: { workItemId: number | null }) {
+    useLayoutEffect(() => {
+      const path = artifacts.open();
 
-    shownKind = shown;
+      if (path !== null && tabs.showing() === artifactsTab && artifacts.unread().has(path)) {
+        artifacts.shown(artifacts.list().filter((one) => one.path === path));
+      }
+    });
+
+    return h(reader.Pane, { chosen: artifacts.chosenArtifact(), workItemId });
+  }
+
+  const { signal } = ports;
+  /** Reads the file tab shown again while in view (`LocalFiles.refresh`), following the work item first; `poll` leaves a read on its way. */
+  const refresh = (poll: boolean): void => {
     followItem();
+    files.refresh(poll);
+  };
+  const poll = setInterval(() => refresh(true), ports.pollMs);
 
-    if (path !== null && shown === artifactsTab.id) {
-      artifacts.shown(artifacts.list().filter((one) => one.path === path));
+  signal.addEventListener('abort', () => clearInterval(poll));
+  // The page shows again: a failed read tries again.
+  document.addEventListener('visibilitychange', () => refresh(false), { signal });
+  // The file tabs follow the work item shown, by the page key and the scope; another scope's artifact documents are never shown again. A turn's
+  // end, or another session of the work item, may have changed the file shown; it is read again once the stream event that changed it is applied.
+  for (const stop of [
+    link.subscribe(() => {
+      followItem();
+      reader.drop();
+    }),
+    session.subscribe((next, before) => {
+      followItem();
+      reader.drop();
+
+      const turnEnded = before.session?.state === 'running' && next.session?.state !== 'running';
+      const moved = before.session != null && next.session?.id !== before.session.id;
+
+      if (turnEnded || moved) {
+        queueMicrotask(() => signal.aborted || refresh(false));
+      }
+    }),
+    // The server's tabs for the work item: in each `hello` with one, which is the server's whole state, and in `tabs`, from another device or
+    // this one's echo. Known by their closed list, since the page writes its own kept tab over the server's until the echo (`saveTab`).
+    tabs.subscribeSaved((next, before) => {
+      if (next?.closed !== before?.closed) {
+        artifacts.serverTabs(next === null || next.whole === true);
+      }
+    }),
+    // A tab chosen other than through an artifact's shows none.
+    tabs.subscribeClear(() => artifacts.choose(null)),
+  ]) {
+    signal.addEventListener('abort', stop);
+  }
+
+  panes.moments.event.subscribe(({ type, reconnected }) => {
+    // A file tab kept through a reconnect reads its file again once the new stream shows the work item.
+    if (reconnected) {
+      refresh(false);
     }
-  });
-  panes.moments.event.subscribe(({ type }) => {
-    const scope = session.scope();
-    const server = tabs.saved();
 
     // The artifacts a work item has when this device first sees it, at its `hello`, count as shown at the versions they have now; only later
     // ones and later versions are new.
     if (type === 'hello' && !artifacts.seenItem()) {
       artifacts.shown(artifacts.list());
-    }
-
-    // Another scope's artifact documents are never shown again.
-    if (scope !== shownScope) {
-      shownScope = scope;
-      reader.drop();
-    }
-
-    // The server's tabs for the work item: in each `hello` with one, which is the server's whole state, and in `tabs`, from another device or
-    // this one's echo. Known by their closed list, since the page writes its own kept tab over the server's until the echo (`saveTab`).
-    if (server?.closed !== serverTabs?.closed) {
-      serverTabs = server;
-      artifacts.serverTabs(type === 'hello');
     }
 
     // The artifact shown here closed on another device, as a `tabs` event or a new `hello` tells, or kept as shown and closed since: it is
@@ -236,11 +264,6 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
     if ((type === 'tabs' || type === 'hello') && chosen !== null && artifacts.closed().has(chosen)) {
       artifacts.choose(null);
     }
-  });
-  panes.moments.chosen.subscribe(() => artifacts.choose(null));
-  panes.moments.refresh.subscribe((why) => {
-    followItem();
-    files.refresh(why === 'poll');
   });
 
   /** The documents' part of a work item's kept tabs (tabSets.ts). */

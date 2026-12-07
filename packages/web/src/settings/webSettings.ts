@@ -18,6 +18,7 @@ export function webSettings(store: Store) {
     // ---- Selectors ----
     /** The whole slice, for the page's state the features that read it whole still take. */
     get: slice.get,
+    subscribe: slice.subscribe,
     /** Whether embedded link tabs are enabled. */
     iframeBrowser: (): boolean => slice.get().iframeBrowser,
 

@@ -4,10 +4,9 @@ import { historyFeature } from '../historyFeature.js';
 import type { Answer } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';
 import { parseRoute } from '../../shell/route.js';
-import { pageMoments } from '../../shell/moments.js';
 import { Store } from '../../shell/store.js';
 import { opened as openedSlice } from '../../tabs/tabs.js';
-import { listGroup, markdownHandlers, showKindPane } from '../../test/pageFixtures.js';
+import { listGroup, markdownHandlers, showKindPane, showPane } from '../../test/pageFixtures.js';
 import { listSlice } from '../../list/listSlice.js';
 import { sessionSlice } from '../../conversation/sessionSlice.js';
 import { h } from 'preact';
@@ -51,7 +50,7 @@ describe('the History feature (historyFeature.ts)', () => {
 
     onTestFinished(() => pane.remove());
     const noop = (): void => {};
-    const moments = pageMoments();
+    let shownTab: string | null = null;
     const session = sessionSlice(store);
     const list = listSlice(store, { local: () => true }, session);
 
@@ -59,14 +58,12 @@ describe('the History feature (historyFeature.ts)', () => {
     list.apply({ type: 'list', groups: [listGroup('working', [row])] });
     const feature = historyFeature(
       { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0 },
-      { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
-      { statesHost: document.createElement('div'), shown: moments.shown, links: markdownHandlers() },
+      { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop, showing: () => (shownTab === 'history' ? feature.kind : null) }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
+      { statesHost: document.createElement('div'), layers: { sync: noop }, links: markdownHandlers() },
     );
-    let shownTab: string | null = null;
-    /** A draw that shows the tab `tab`, or none, with the History pane drawn as the page draws it. */
+    /** A draw that shows History's tab (`history`), or none, with the History pane drawn as the page draws it. */
     const follow = (tab: string | null): void => {
       shownTab = tab;
-      moments.shown.announce({ tab, turnEnded: false });
       showKindPane(tree, pane, feature.kind.pane);
     };
 
@@ -100,6 +97,17 @@ describe('the History feature (historyFeature.ts)', () => {
     page.abort();
     await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
     expect(reads()).toHaveLength(3);
+  });
+
+  it('stops reading its ticket once another tab takes its pane', async () => {
+    vi.useFakeTimers();
+    const { follow, posts, tree, pane } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
+
+    follow('history');
+    expect(posts).toHaveLength(1);
+    showPane(tree, pane, null);
+    await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
+    expect(posts).toHaveLength(1);
   });
 
   it('reads again soon after a list change or a state event that changes the pinned state while it shows, and not for the same state or while hidden', async () => {
@@ -148,6 +156,17 @@ describe('the History feature (historyFeature.ts)', () => {
     follow('history');
     await vi.advanceTimersByTimeAsync(SOON_MS);
     expect(posts.map((one) => one.body['ticketId'])).toEqual([77, 78]);
+  });
+
+  it("shows another ticket's History loading in place of the one before, not the one before, while its read is on its way", async () => {
+    let first = true;
+    const { follow, list, pane } = build(() => (first ? ((first = false), { status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }) : (new Promise(() => {}) as never)));
+
+    follow('history');
+    await vi.waitFor(() => expect(pane.querySelector('.hist-error')?.textContent).toBe('Unknown ticket 77.'));
+    list.apply({ type: 'list', groups: [listGroup('working', [{ ...row, history: { ticketId: 78, key: 'gh 78' } }])] });
+    follow('history');
+    expect(pane.querySelector('.hist-error')).toBeNull();
   });
 
   it("shows the server's refusal of the read where the History draws", async () => {

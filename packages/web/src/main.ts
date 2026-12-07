@@ -216,12 +216,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     openArtifact: (path) => documents.openArtifact(path),
     openWebLink: (url, name) => links.openTextLink(url, name),
   };
-  /** The session state at the last draw, so a turn's end reads again what the page shows from disk. */
-  let sessionState: string | null = null;
-  // An open file tab, and the Files tab's file on disk, are read again while in view, so a file the session changes shows its new version.
   // The page's moments (moments.ts), which the features subscribe to.
   const moments = pageMoments();
-  const filePoll = setInterval(() => moments.refresh.announce('poll'), deps.filePollMs ?? FILE_POLL_MS);
+  // An open file tab, and the Files tab's file on disk, are read again this often while in view, so a file the session changes shows its new version.
+  const filePollMs = deps.filePollMs ?? FILE_POLL_MS;
   // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
   const dropFileIcons = registerFileIconLoader({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
 
@@ -315,14 +313,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // Which tab each pane shows, and choosing, showing, closing and keeping a tab (tabCommands.ts); the tab kinds below register into it.
   const tabs = tabCommands(
     { store, callRoute, head, detailHead },
-    { layout: shownLayout, session, parts: () => ({ links }) },
-    { moments, draw: () => draw() },
+    { layout: shownLayout, session, selection, parts: () => ({ links }) },
+    { draw: () => draw() },
   );
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
     { history, toast: toastBox },
     { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards }) },
-    { rememberTabs: () => rememberTabs(), draw: () => draw(), moments },
+    { rememberTabs: () => rememberTabs(), draw: () => draw() },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
@@ -343,7 +341,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   );
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
-    { store, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null) },
+    { store, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null), signal: listening.signal, pollMs: filePollMs },
     { connection: link, session, tabs, composer },
     { draw: () => draw(), moments },
   );
@@ -354,10 +352,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const historyTab = historyFeature(
     { store, post: (name, body, options) => post(name, body, false, options), signal: listening.signal, now: () => deps.now() },
     { list: listed, session, connection: link, opened, tabs, selecting, parts: () => ({ links, documents, list: listView }) },
-    { statesHost, shown: moments.shown, links: markdownLinks },
+    { statesHost, layers, links: markdownLinks },
   );
 
-  for (const slice of historyTab.changes) listening.signal.addEventListener('abort', slice.subscribe(() => draw()));
+  for (const slice of historyTab.changes) listening.signal.addEventListener('abort', slice.subscribe(() => (drawing ? (panesChanged = true) : draw())));
   const historyKind: TabKind = historyTab.kind;
   // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
   const links = linksFeature(
@@ -543,6 +541,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       newOp: () => newOp(),
       storage: device,
       signal: listening.signal,
+      pollMs: filePollMs,
       requests: timers,
       now: () => deps.now(),
       loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
@@ -693,17 +692,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       mount(detailHead, null);
     }
 
-    const turnEnded = sessionState === 'running' && session.session()?.state !== 'running';
-
-    sessionState = session.session()?.state ?? null;
-
-    // The session may have changed the file shown.
-    if (turnEnded) {
-      moments.refresh.announce('changed');
-    }
-
     if (pool !== null) {
-      moments.shown.announce({ tab: null, turnEnded });
       layers.sync();
       // Its head, with its link tabs alone, and its Browser pane.
       mount(head, [headControls(barFrame(renderPoolHead(pool, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip] })]);
@@ -713,7 +702,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }
 
     if (scope === null || pending !== null) {
-      moments.shown.announce({ tab: null, turnEnded });
       layers.sync();
       mount(head, pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)]);
       if (side && pending !== null) {
@@ -744,8 +732,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
     const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds: tabKinds };
 
-    // The tab shown, not under the phone's list: the History tab reads the server only while it shows, and shows its States dialog only then.
-    moments.shown.announce({ tab: shownLayout.listing() ? null : (side ? choice.side() : choice.main()).id, turnEnded });
     layers.sync();
     mount(head, [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)]);
 
@@ -803,6 +789,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   let frame: { cancelled: boolean } | null = null;
   /** Whether the page is drawing or applying a stream event, each of which ends drawn, so a slice's change meanwhile asks for no draw of its own. */
   let settling = false;
+  /** Whether the page is drawing. */
+  let drawing = false;
+  /** Whether a pane changed a slice the heads drew, as the artifact shown marked read, while the page drew; the draw then draws again. */
+  let panesChanged = false;
   // Fold reply details' fades, fitted to the lines their details draw, before the page paints them, and again as their width changes. Each observes
   // its details' box, which the fade's own height does not resize, so fitting one never asks for another. Details that would hide less than 1.5
   // lines open for good instead, with no fade and nothing to click.
@@ -855,15 +845,22 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }
 
     const was = settling;
+    const wasDrawing = drawing;
+    const drawOnce = (): void => {
+      panesChanged = false;
+      drawRegions();
+    };
 
     settling = true;
+    drawing = true;
 
     try {
-      drawRegions();
+      drawOnce();
 
-      // Measured again after a draw that changed the tabs, since More and the tabs drawn may have changed; twice at most.
-      for (let again = 0; again < 3 && fitStripTabs(); again++) {
-        drawRegions();
+      // Measured again after a draw that changed the tabs, since More and the tabs drawn may have changed, or whose panes changed what the
+      // heads drew; twice at most.
+      for (let again = 0; again < 3 && (fitStripTabs() || panesChanged); again++) {
+        drawOnce();
       }
 
       fitMenus();
@@ -873,6 +870,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       keepRoute();
     } finally {
       settling = was;
+      drawing = wasDrawing;
     }
   };
   /** The route for what the page shows: its work item, and the part of the address of the kind whose pane shows, the column's on a wide page, else the conversation pane's (route.ts). */
@@ -932,7 +930,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   };
 
   window.addEventListener('pagehide', () => rememberTabs(), { signal: listening.signal });
-  document.addEventListener('visibilitychange', () => moments.refresh.announce('changed'), { signal: listening.signal });
 
 
   /** Draws before the next repaint, once however many events ask for it before then. */
@@ -959,7 +956,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // else draws the page; a change during a draw or an event is drawn as it ends (`settling`), so it asks for no draw of its own.
   listening.signal.addEventListener('abort', links.subscribe(() => settling || listening.signal.aborted || drawSoon()));
   // The documents' state changed outside a draw or an event (documents.ts).
-  for (const slice of documents.changes) listening.signal.addEventListener('abort', slice.subscribe(() => settling || listening.signal.aborted || drawSoon()));
+  for (const slice of documents.changes) listening.signal.addEventListener('abort', slice.subscribe(() => (drawing ? (panesChanged = true) : settling || listening.signal.aborted || drawSoon())));
 
   // Whether the page is focused and visible goes to the server as it changes (seenMarks.ts), after a draw the link tabs flush on focus.
   window.addEventListener('focus', () => seen.report(), { signal: listening.signal });
@@ -1203,11 +1200,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }
 
     if (chosen !== null) {
-      tabs.choose(chosen);
-      // Artifacts have no fixed tab, so a fixed tab chosen shows none.
-      moments.chosen.announce();
-      draw();
-      tabs.saveTab();
+      tabs.pick(chosen);
     }
   }, { signal: listening.signal });
   // Escape restores the maximized column, after the parts under the page's root, the drawer last (drawer.ts), have had it; a console typing into
@@ -1328,12 +1321,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         });
       }
 
-      // The Changes tab kept through a reconnect reads its list again once the new stream shows the work item, as a new stream reads anew.
-      if (type === 'hello' && rebound && wanted() !== null && scope?.workItemId === wanted() && !keep) {
-        rebound = false;
+      // A tab kept through a reconnect reads anew once the new stream shows the work item, as a new stream reads anew.
+      const reconnected = type === 'hello' && rebound && wanted() !== null && scope?.workItemId === wanted() && !keep;
 
-        // So does the file tab shown, which tries again after a failed read, and the Files tab's file on disk.
-        moments.refresh.announce('reconnected');
+      if (reconnected) {
+        rebound = false;
       }
 
       // The work item being opened has come: its conversation replaces the placeholder.
@@ -1429,9 +1421,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       // gives way in the choice too: History while open, else Changes, in the column, and the conversation in the conversation's pane. It keeps
       // no choice, so a later choice in the other layout does not bring it back.
       if (type === 'tabs' || type === 'hello') {
-        choice.giveWay(() => moments.event.announce({ type, before: stateBefore, data }));
+        choice.giveWay(() => moments.event.announce({ type, before: stateBefore, data, reconnected }));
       } else {
-        moments.event.announce({ type, before: stateBefore, data });
+        moments.event.announce({ type, before: stateBefore, data, reconnected });
       }
 
       // A burst of events, such as a long history read, draws once per frame, not once per event. Live words are drawn above, outside the
@@ -1460,7 +1452,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         frame = null;
       }
 
-      clearInterval(filePoll);
       strips?.disconnect();
       layers.close();
       // The panes' components end with the page, and with them their listeners and observers.

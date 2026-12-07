@@ -37,16 +37,15 @@ export interface SelectingOwners {
   readonly selection: Pick<SelectionSlice, 'next' | 'latest' | 'choose' | 'chooseSession' | 'ask' | 'settle'>;
   readonly session: { scope(): ScopeView | null };
   readonly rowControl: Pick<RowControlSlice, 'take'>;
-  readonly tabs: Pick<TabCommands, 'fold'>;
+  readonly tabs: Pick<TabCommands, 'fold' | 'clearChoices'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'chooseList' | 'wide'>;
   readonly parts: () => SelectingParts;
 }
 
-/** What the page's draw gives the commands: its keeping of the shown work item's tabs, its draw, and the moment a work item or session is chosen. */
+/** What the page's draw gives the commands: its keeping of the shown work item's tabs, and its draw. */
 export interface SelectPanes {
   rememberTabs(): void;
   draw(): void;
-  readonly moments: { readonly chosen: { announce(): void } };
 }
 
 /** The selection's commands. */
@@ -105,7 +104,7 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
 
       layout.chooseList(stay);
       composer.leave();
-      panes.moments.chosen.announce();
+      tabs.clearChoices();
       // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
       // Behind the phone's list the address stays the list's (keepRoute).
       if (!stay && listing && !conversationEntry(history.state)) {

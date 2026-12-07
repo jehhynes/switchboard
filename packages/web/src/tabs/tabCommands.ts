@@ -9,6 +9,7 @@ import type { Route as Declared } from '@switchboard/core/route';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
+import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import type { Pool } from './linksFeature.js';
 import { tabChoice } from './tabChoice.js';
@@ -25,6 +26,8 @@ export interface SavedTabs {
   readonly tab: PageTabs['tab'];
   readonly closed: readonly Readonly<PageTabs['closed'][number]>[];
   readonly opId?: string;
+  /** Whether a `hello` brought them, which is the server's whole state, rather than a `tabs` event. */
+  readonly whole?: true;
 }
 
 /** What the tab choice is given from outside the page's state. */
@@ -37,22 +40,32 @@ export interface TabPorts {
   readonly detailHead: HTMLElement;
 }
 
-/** The owners the tab choice reads: the layout, whose column has its own place or is maximized; the scope shown; and, built after it, the pool ticket a chosen tab ends. */
+/**
+ * The owners the tab choice reads: the layout, whose column has its own place or is maximized and whose phone's list covers the panes; the scope
+ * shown; the work item opening under its placeholder; and, built after it, the pool ticket that covers the work item and that a chosen tab ends.
+ */
 export interface TabOwners {
-  readonly layout: Pick<PageLayoutSlice, 'wide' | 'maximized'>;
+  readonly layout: Pick<PageLayoutSlice, 'wide' | 'maximized' | 'listing'>;
   readonly session: { scope(): ScopeView | null };
-  readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'end'> } };
+  readonly selection: Pick<SelectionSlice, 'placeholder'>;
+  readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'end' | 'row'> } };
 }
 
-/** What the page's draw gives the tab choice: the moment a tab is chosen, and the draw. */
+/** What the page's draw gives the tab choice: the draw. */
 export interface TabPanes {
-  readonly moments: { readonly chosen: { announce(): void } };
   draw(): void;
 }
 
 /** Adds the `savedTabs` slice to the store and gives the tab choice's commands and selectors; `register` takes the page's tab kinds. */
-export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { layout, session, parts }: TabOwners, panes: TabPanes) {
+export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { layout, session, selection, parts }: TabOwners, panes: TabPanes) {
   const slice = store.own<'savedTabs', SavedTabs | null>('savedTabs', null);
+  /** What runs when a feature's own choice ends (`clearChoices`). */
+  const clearing = new Set<{ readonly run: () => void }>();
+  const clearChoices = (): void => {
+    for (const one of [...clearing]) {
+      if (clearing.has(one)) one.run();
+    }
+  };
   let registered: { choice: TabChoice; kinds: readonly TabKind[] } | null = null;
   const kinds = (): { choice: TabChoice; kinds: readonly TabKind[] } => {
     if (registered === null) {
@@ -64,6 +77,9 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
   const choice = (): TabChoice => kinds().choice;
   /** The kind whose pane shows: the column's on a wide page, else the conversation pane's. */
   const shown = (): TabKind => (layout.wide() ? choice().side() : choice().main());
+  /** The kind whose pane the page shows now: `shown`, but null with no work item, while one opens, under a pool ticket and under the phone's list. */
+  const showing = (): TabKind | null =>
+    session.scope() === null || selection.placeholder() !== null || parts().links.pool.row() !== null || layout.listing() ? null : shown();
   /** The strip host shown. */
   const strip = (): HTMLElement => (layout.wide() ? detailHead : head);
   const choose = (kind: TabKind): void => {
@@ -96,7 +112,7 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
   };
   /** Chooses the opened work item's tabs by the opening rules (`TabChoice.open`), from the tab the server keeps for it. */
   const openTabs = (): void => {
-    panes.moments.chosen.announce();
+    clearChoices();
 
     const saved = slice.get();
 
@@ -114,6 +130,7 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
 
     // ---- Selectors ----
     shown,
+    showing,
     /** The column's tab where no other applies (`TabChoice.sideFallback`). */
     sideFallback: (): TabKind => choice().sideFallback(),
     /** Whether the conversation itself shows: its tab, with no maximized column over it. */
@@ -122,18 +139,27 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     homeChosen: (): boolean => choice().homeShown(),
     /** The tabs the server keeps for the shown work item; null before a `hello` with a work item. */
     saved: (): SavedTabs | null => slice.get(),
+    /** The `savedTabs` slice's changes. */
+    subscribeSaved: slice.subscribe,
+    /** Runs `listener` each time a feature's own choice ends (`clearChoices`), until the returned function is called. */
+    subscribeClear(listener: () => void): () => void {
+      const entry = { run: listener };
+
+      clearing.add(entry);
+      return () => void clearing.delete(entry);
+    },
 
     // ---- Commands ----
     /** Chooses a tab of the column or of the conversation (`TabChoice.choose`). */
     choose,
     /**
-     * Shows a kind's tab and draws. Asked for from a menu (`menu`), it is a tab the page chose (the `chosen` moment) and its tab takes the focus.
+     * Shows a kind's tab and draws. Asked for from a menu (`menu`), it is a tab the page chose (`clearChoices`) and its tab takes the focus.
      */
     show(kind: TabKind, menu = false): void {
       choose(kind);
 
       if (menu) {
-        panes.moments.chosen.announce();
+        clearChoices();
       }
 
       panes.draw();
@@ -151,10 +177,22 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     /** Shows the conversation's tab as the operator's choice, as for a link to a card or files dropped on another tab. */
     showHome(): void {
       choose(choice().home);
-      panes.moments.chosen.announce();
+      clearChoices();
       panes.draw();
       saveTab();
     },
+    /** Shows a fixed tab of the column's strip or the conversation's as the operator's choice, and keeps it in the server. */
+    pick(kind: TabKind): void {
+      choose(kind);
+      clearChoices();
+      panes.draw();
+      saveTab();
+    },
+    /**
+     * Ends a feature's own choice, as the artifact chosen: the page chose a work item, a session or a tab other than through the feature's own
+     * tabs, or opened a work item's tabs anew.
+     */
+    clearChoices,
     /** Where the column folds into the conversation's strip, shows the conversation's tab, or the kind that opens in its place (`TabChoice.fold`). */
     fold: (): void => choice().fold(),
     saveTab,
@@ -199,7 +237,7 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     /** Takes one event of the stream; `scope` is the page's scope before it, whose work item's `tabs` events it takes. */
     apply(event: PageEvent, scope: ScopeView | null): void {
       if (event.type === 'hello') {
-        slice.set(event.scope?.workItemId == null ? null : { workItemId: event.scope.workItemId, tab: event.tabs?.tab ?? null, closed: event.tabs?.closed ?? [] });
+        slice.set(event.scope?.workItemId == null ? null : { workItemId: event.scope.workItemId, tab: event.tabs?.tab ?? null, closed: event.tabs?.closed ?? [], whole: true });
       } else if (event.type === 'tabs' && event.workItemId === scope?.workItemId) {
         slice.set({ workItemId: event.workItemId, tab: event.tabs.tab, closed: event.tabs.closed, ...(event.opId === undefined ? {} : { opId: event.opId }) });
       }

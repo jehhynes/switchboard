@@ -83,8 +83,8 @@ export function historySlice(store: Store) {
 
       return shown === null ? null : { ticketId: shown.ticketId, key: shown.key, view: now?.view ?? null, categories: now?.categories ?? [], error: now?.error ?? null, ui: ui()! };
     },
-    /** The reads and the settings, which the page draws again on each change of. */
-    changes: [read, uis].map(({ get, subscribe }): Readable<unknown> => ({ get, subscribe })),
+    /** The ticket shown, the reads and the settings, which the page draws again on each change of. */
+    changes: [ticket, read, uis].map(({ get, subscribe }): Readable<unknown> => ({ get, subscribe })),
     /** Shows the ticket's History: another ticket's starts at Loading…, and the same ticket's keeps what it showed until a read answers. */
     show: (next: HistoryTicket): void => {
       const shown = ticket.get();

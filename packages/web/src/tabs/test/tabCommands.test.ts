@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
 import type { ScopeView } from '@switchboard/protocol';
 import { Store } from '../../shell/store.js';
-import { session, scope } from '../../test/pageFixtures.js';
+import { listRow, session, scope } from '../../test/pageFixtures.js';
 import { tabCommands } from '../tabCommands.js';
 import type { TabPanes, TabPorts } from '../tabCommands.js';
 import type { TabKind, TabView } from '../tabs.js';
@@ -47,13 +47,15 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
     head,
     detailHead,
   };
+  /** What covers the work item's panes: the phone's list, another work item opening, a pool ticket. */
+  const covers = { listing: false, opening: false, pool: false };
   const owners = {
-    layout: { wide: () => layout.wide, maximized: () => layout.maximized },
+    layout: { wide: () => layout.wide, maximized: () => layout.maximized, listing: () => covers.listing },
     session: { scope: () => shownScope },
-    parts: () => ({ links: { pool: { end: () => void calls.push('endPool') } } }),
+    selection: { placeholder: () => (covers.opening ? { workItemId: 2, error: null } : null) },
+    parts: () => ({ links: { pool: { end: () => void calls.push('endPool'), row: () => (covers.pool ? listRow(9) : null) } } }),
   };
   const panes: TabPanes = {
-    moments: { chosen: { announce: () => calls.push('chosen') } },
     draw: () => {
       calls.push('draw');
       paint({ head, detailHead });
@@ -62,8 +64,10 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
   };
 
   tabs = tabCommands(ports, owners, panes);
+  // A feature's own choice that ends.
+  tabs.subscribeClear(() => void calls.push('chosen'));
 
-  return { tabs, calls, shownAt, posted, head, detailHead, layout };
+  return { tabs, calls, shownAt, posted, head, detailHead, layout, covers };
 };
 const hello = (tabs?: { tab: string | null; closed: { path: string; updatedAt: number }[] }, shown: ScopeView | null = scope) => ({ type: 'hello' as const, key: 'k', groups: [], scope: shown, sessions: [session()], items: [], more: false, state: null, artifacts: [], ...(tabs === undefined ? {} : { tabs }) });
 
@@ -73,18 +77,40 @@ describe('the tab choice commands', () => {
     const closed = [{ path: 'chat/a.md', updatedAt: 1_000 }];
 
     tabs.apply(hello({ tab: 'console', closed }), null);
-    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed });
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed, whole: true });
     tabs.apply({ type: 'tabs', workItemId: 2, tabs: { tab: null, closed: [] } }, scope);
-    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed });
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed, whole: true });
     tabs.apply({ type: 'tabs', workItemId: 1, tabs: { tab: 'artifact:chat/a.md', closed: [] }, opId: 'op1' }, scope);
     expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'artifact:chat/a.md', closed: [], opId: 'op1' });
     tabs.apply({ type: 'tabs', workItemId: 1, tabs: { tab: null, closed } }, scope);
     expect(tabs.saved()).toEqual({ workItemId: 1, tab: null, closed });
     // A hello with no tabs kept has no tab and none closed; one with no work item keeps none.
     tabs.apply(hello(), scope);
-    expect(tabs.saved()).toEqual({ workItemId: 1, tab: null, closed: [] });
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: null, closed: [], whole: true });
     tabs.apply(hello({ tab: null, closed }, null), scope);
     expect(tabs.saved()).toBeNull();
+  });
+
+  it("says which kind's pane the page shows, none while the phone's list, another work item's opening or a pool ticket covers it, or with no work item", () => {
+    const { tabs, covers } = setup({ wide: true, maximized: false });
+    const chat = kind('conversation');
+    const history = kind('history');
+
+    tabs.register({ home: chat, kinds: [chat, history], fallbacks: [history] });
+    expect(tabs.showing()).toBe(history);
+
+    for (const cover of ['listing', 'opening', 'pool'] as const) {
+      covers[cover] = true;
+      expect(tabs.showing()).toBeNull();
+      covers[cover] = false;
+    }
+
+    expect(tabs.showing()).toBe(history);
+
+    const none = setup({ wide: true, maximized: false }, null).tabs;
+
+    none.register({ home: chat, kinds: [chat, history], fallbacks: [history] });
+    expect(none.showing()).toBeNull();
   });
 
   it('refuses a command before the tab kinds are registered', () => {

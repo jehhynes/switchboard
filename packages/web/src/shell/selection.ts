@@ -106,6 +106,7 @@ export function selection(store: Store, deps: SelectionDeps) {
     placeholder: (): Placeholder | null => slice.get().placeholder,
     /** The work item the list draws selected while its choice is pending: the one opening, else the latest choice under the shown head. */
     pending: (): number | null => slice.get().placeholder?.workItemId ?? slice.get().underHead,
+    subscribe: slice.subscribe,
 
     // ---- Operations ----
     /** Takes the next choice's identity, before the page waits to send what the last work item still owes. */

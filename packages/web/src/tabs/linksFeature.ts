@@ -69,22 +69,22 @@ export interface LinksPanes {
    */
   listShown(): boolean;
   /**
-   * The draw's moments the link tabs follow: each draw's start, where the frame follows what the panes are about to draw; its end, where the
-   * frame's place is measured from what was drawn; and each stream event once all its slices are written.
+   * The page's moments the link tabs follow: the draw's end, where the frame's place is measured from what was drawn, and each stream event once
+   * all its slices are written.
    */
-  readonly moments: Pick<PageMoments, 'shown' | 'drawn' | 'event'>;
+  readonly moments: Pick<PageMoments, 'drawn' | 'event'>;
 }
 
 /** The owners whose selectors the link tabs read and whose commands they call, each as its module exports them. */
 export interface LinksOwners {
   /** Whether embedded link tabs are enabled (`web.iframeBrowser`). */
-  settings: Pick<WebSettingsSlice, 'iframeBrowser'>;
+  settings: Pick<WebSettingsSlice, 'iframeBrowser' | 'subscribe'>;
   connection: Pick<ConnectionSlice, 'connected'>;
   /** The open work item's row, whether it is in Ready for review, the source kinds' logos and any row by its key. */
-  list: Pick<ListSlice, 'row' | 'review' | 'icons' | 'rowByKey'>;
-  session: Pick<SessionSlice, 'scope' | 'session' | 'state'>;
+  list: Pick<ListSlice, 'row' | 'review' | 'icons' | 'rowByKey' | 'subscribe'>;
+  session: Pick<SessionSlice, 'scope' | 'session' | 'state' | 'subscribe'>;
   /** The work item asked for and the one opening under its placeholder. */
-  selection: Pick<SelectionSlice, 'wanted' | 'placeholder'>;
+  selection: Pick<SelectionSlice, 'wanted' | 'placeholder' | 'subscribe'>;
   /** Opens a work item, as a row's click does (selectCommands.ts); typed here, since the selection's commands take the link tabs. */
   selecting: { select(workItemId: number): unknown };
   tabs: Pick<TabCommands, 'shown' | 'choose' | 'show' | 'saveTab' | 'closeTab' | 'ready'>;
@@ -454,8 +454,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
     Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension }),
   };
 
-  // Each draw: the tabs follow the pool ticket shown, else the work item shown, none while another opens.
-  panes.moments.shown.subscribe(() => {
+  // The tabs follow the pool ticket shown, else the work item shown, none while another opens.
+  const follow = (): void => {
     const row = poolRow();
 
     if (row !== null) {
@@ -465,7 +465,11 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
     } else {
       iframe.follow(owners.list.row(), owners.list.review());
     }
-  });
+  };
+
+  for (const stop of [tabs.subscribe(follow), owners.list.subscribe(follow), owners.session.subscribe(follow), owners.selection.subscribe(follow), owners.settings.subscribe(follow)]) {
+    signal.addEventListener('abort', stop);
+  }
   panes.moments.drawn.subscribe(() => reportFrames());
   panes.moments.event.subscribe(({ type }) => {
     if (type === 'hello') tabs.loaded(owners.settings.iframeBrowser());

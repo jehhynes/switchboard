@@ -34,16 +34,20 @@ export interface RepositoryPorts {
   newOp(): string;
   /** Loads the diff viewer's modules; resolves null when they cannot load. */
   loadDiff(): Promise<DiffModule | null>;
+  /** Ends the tabs' listeners and their poll with the page. */
+  signal: AbortSignal;
+  /** How often the Files tab's file on disk is read again while in view. */
+  pollMs: number;
 }
 
 /** The owners whose selectors the tabs read and whose commands they call, each passed whole. */
 export interface RepositoryOwners {
   /** The page key, and whether this is this computer's page, which can open a file in VS Code. */
-  connection: Pick<ConnectionSlice, 'key' | 'local'>;
+  connection: Pick<ConnectionSlice, 'key' | 'local' | 'subscribe'>;
   /** The work item shown, its folder and scope generation, and its session. */
-  session: Pick<SessionSlice, 'scope' | 'session'>;
-  /** Shows a kind's tab, as the operator's choice. */
-  tabs: Pick<TabCommands, 'show'>;
+  session: Pick<SessionSlice, 'scope' | 'session' | 'subscribe'>;
+  /** Shows a kind's tab, as the operator's choice, and says which kind's pane the page shows. */
+  tabs: Pick<TabCommands, 'show' | 'showing'>;
   /** Quote puts lines at the end of the message being written. */
   composer: Pick<ComposerFeature, 'quote'>;
 }
@@ -51,8 +55,8 @@ export interface RepositoryOwners {
 /** What the page's draw gives the tabs until their panes are components of the page's tree. */
 export interface RepositoryPanes {
   draw(): void;
-  /** The page's moments the tabs follow: the tab each draw shows, a refresh due and the stream's events. */
-  moments: Pick<PageMoments, 'shown' | 'refresh' | 'event'>;
+  /** The stream's events, once the page applied each. */
+  moments: Pick<PageMoments, 'event'>;
 }
 
 const textOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
@@ -93,12 +97,6 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const panePorts: PanePorts = { key, draw, loadDiff };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */
   let fallback = false;
-  /** The tab shown at the last draw (`follow`), null under the phone's list. */
-  let shown: string | null = null;
-  /** The session the tabs last followed, so another session of the work item, as a turn's end, reads an open tab's list again. */
-  let sessionId: string | null = null;
-  /** Whether the tabs followed another work item since the last draw (`follow`), whose tabs read anew rather than again. */
-  let left = false;
   const changes = changesSlice(store, {
     ...tab,
     local: connection.local,
@@ -118,7 +116,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const files = filesSlice(store, {
     ...tab,
     show: () => owners.tabs.show(filesTab),
-    inView: () => document.visibilityState === 'visible' && shown === filesTab.id,
+    inView: () => document.visibilityState === 'visible' && owners.tabs.showing() === filesTab,
     openDiff: (path, range) => {
       changes.setRange(range);
       changes.openChanges(path);
@@ -139,7 +137,6 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
 
     changes.reset();
     files.reset();
-    left = true;
     return true;
   };
   const changesTab: TabKind = changesKind(
@@ -155,40 +152,59 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   );
   const filesTab: TabKind = filesKind(files, () => void followItem(), panePorts);
 
-  // Each draw: the tabs follow the work item shown, and an open tab reads its list again once the session may have changed the worktree.
-  panes.moments.shown.subscribe(({ tab: tabShown, turnEnded }) => {
-    const shownSession = session.session();
-    // Another session of the work item can have changed the worktree.
-    const moved = sessionId !== null && sessionId !== (shownSession?.id ?? null);
-
-    shown = tabShown;
-    sessionId = shownSession?.id ?? null;
-
-    const changed = followItem() || left;
-
-    left = false;
-
-    if (changed || !(turnEnded || moved)) {
-      return;
-    }
-
-    if (changes.get().open) {
-      void changes.refresh();
-    } else if (files.get().open) {
-      void repo.readTree();
-    }
-  });
-  panes.moments.refresh.subscribe((why) => {
-    // A tab kept through a reconnect reads its list and trees again once the new stream shows the work item, as a new stream reads anew.
-    if (why === 'reconnected' && (changes.get().open || files.get().open)) {
-      void changes.refresh();
-    }
-
-    // The file on disk the Files tab shows, read again as the session may have changed it.
+  /** Reads the Files tab's file on disk again while in view, following the work item first; `poll` leaves a read on its way. */
+  const refreshFile = (poll: boolean): void => {
     followItem();
-    files.refreshFile(why === 'poll');
-  });
-  panes.moments.event.subscribe(({ data }) => {
+    files.refreshFile(poll);
+  };
+  const poll = setInterval(() => refreshFile(true), ports.pollMs);
+
+  ports.signal.addEventListener('abort', () => clearInterval(poll));
+  // The page shows again: a failed read tries again.
+  document.addEventListener('visibilitychange', () => refreshFile(false), { signal: ports.signal });
+
+  for (const stop of [
+    // The tabs follow the work item shown, by the page key and the scope.
+    connection.subscribe(() => void followItem()),
+    // A turn's end, or another session of the work item, can have changed the worktree: an open tab reads its list again, and the Files tab its
+    // file. Another work item's tabs read anew instead.
+    session.subscribe((next, before) => {
+      const turnEnded = before.session?.state === 'running' && next.session?.state !== 'running';
+      const moved = before.session != null && next.session?.id !== before.session.id;
+
+      if (followItem() || !(turnEnded || moved)) {
+        return;
+      }
+
+      // Once the stream event that changed the session is applied, since a read draws the page.
+      queueMicrotask(() => {
+        if (ports.signal.aborted) {
+          return;
+        }
+
+        if (changes.get().open) {
+          void changes.refresh();
+        } else if (files.get().open) {
+          void repo.readTree();
+        }
+
+        files.refreshFile(false);
+      });
+    }),
+  ]) {
+    ports.signal.addEventListener('abort', stop);
+  }
+
+  panes.moments.event.subscribe(({ data, reconnected }) => {
+    // A tab kept through a reconnect reads its list and trees again once the new stream shows the work item, as a new stream reads anew.
+    if (reconnected) {
+      if (changes.get().open || files.get().open) {
+        void changes.refresh();
+      }
+
+      refreshFile(false);
+    }
+
     // Another device ticked a changed file viewed, or cleared its tick.
     if (data.type === 'viewed') {
       ticks.viewedEvent(data);

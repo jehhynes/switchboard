@@ -1,5 +1,7 @@
-// The page's moments (architecture.md § Web page, State): what the page announces as it draws and reads its stream, which each feature that acts
-// at one subscribes to itself, so the page names no feature to run it. A moment holds no value; what a feature reads then is the page's state.
+// The page's moments (architecture.md § Web page, State): the two points no slice's change marks, which each feature that acts at one subscribes
+// to itself, so the page names no feature to run it: the end of the page's draw, where what was drawn is measured, and the end of a stream
+// event's handling, once every slice it changes is written and the work item's kept tabs are back. A moment holds no value; what a feature reads
+// then is the page's state.
 import type { StateView } from '@switchboard/protocol';
 import type { PageEvent } from '@switchboard/protocol/events';
 
@@ -33,30 +35,17 @@ export function moment<T>(): Announced<T> {
   };
 }
 
-/** The tab a draw shows: the `TabKind.id` of the column's pane on a wide page, else of the conversation's; null while no work item's tab shows. */
-export interface Shown {
-  readonly tab: string | null;
-  /** Whether the session left `running` since the draw before. */
-  readonly turnEnded: boolean;
-}
-
 /** A stream event the page applied (`data`), with the pinned state before it. */
 export interface StreamEvent {
   readonly type: string;
   readonly before: StateView | null;
   readonly data: PageEvent;
+  /** Whether the event is the `hello` of a new stream, after a reconnect, that shows the work item again: what a tab kept through it lists is read anew. */
+  readonly reconnected: boolean;
 }
 
-/**
- * Why what a feature shows from disk may have changed: the poll's time passed, which leaves a read on its way to answer; a turn ended or the page
- * shows again; or a new stream after a reconnect shows the work item again, which reads anew what a tab kept through it lists.
- */
-export type Refresh = 'poll' | 'changed' | 'reconnected';
-
-/** The moments the page announces, in the order of a draw and of a stream event. */
+/** The moments the page announces. */
 export interface PageMoments {
-  /** Each draw, before it draws the panes: the tab it shows, and whether the session's turn ended. */
-  readonly shown: Moment<Shown>;
   /** After every draw of the page, whatever it shows, its strips fitted. */
   readonly drawn: Moment<void>;
   /**
@@ -64,16 +53,9 @@ export interface PageMoments {
    * tab are back.
    */
   readonly event: Moment<StreamEvent>;
-  /**
-   * The page chose a work item, a session or a tab other than through a feature's own tabs, or opened a work item's tabs anew: a feature's tab
-   * chosen before is chosen no longer.
-   */
-  readonly chosen: Moment<void>;
-  /** What a feature shows from disk may have changed, and why (`Refresh`). */
-  readonly refresh: Moment<Refresh>;
 }
 
 /** The page's moments, which only the page announces. */
 export function pageMoments(): { readonly [K in keyof PageMoments]: PageMoments[K] extends Moment<infer T> ? Announced<T> : never } {
-  return { shown: moment(), drawn: moment(), event: moment(), chosen: moment(), refresh: moment() };
+  return { drawn: moment(), event: moment() };
 }

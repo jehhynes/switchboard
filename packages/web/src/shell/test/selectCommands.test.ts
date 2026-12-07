@@ -49,7 +49,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
       selection,
       session: { scope: () => shown },
       rowControl: { take: () => (done.push('take'), null) },
-      tabs: { fold: () => void done.push('fold') },
+      tabs: { fold: () => void done.push('fold'), clearChoices: () => void done.push('chosen') },
       layout: { listing: layout.listing, chooseList: layout.chooseList, wide: () => options.wide === true },
       parts: () => ({
         list: {
@@ -68,7 +68,6 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
     {
       rememberTabs: () => void done.push(`rememberTabs ${selection.wanted()}`),
       draw: () => void done.push(`draw ${selection.wanted()}`),
-      moments: { chosen: { announce: () => void done.push('chosen') } },
     },
   );
 

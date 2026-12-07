@@ -1,6 +1,7 @@
 // The History feature (architecture.md § Web page): its tab, its state in its slices (historySlice.ts), the server reads that keep it current
 // while it shows (historyReads.ts), and the States dialog. The page reaches it only through what it returns.
 import { h } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
 import type { Post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Answer } from '../connection/request.js';
@@ -9,11 +10,11 @@ import type { Documents } from '../documents/documents.js';
 import type { List } from '../list/listFeature.js';
 import type { ListSlice } from '../list/listSlice.js';
 import { mount } from '../shell/island.js';
+import type { Layers } from '../shell/layers.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { tabUrl } from '../tabs/linkTab.js';
 import { usePanePlace, useScrollPlace } from '../shell/panes.js';
-import type { Moment, Shown } from '../shell/moments.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { Links } from '../tabs/linksFeature.js';
@@ -47,18 +48,18 @@ export interface HistoryOwners {
   connection: Pick<ConnectionSlice, 'local'>;
   /** The work item opened last (tabs.ts `opened`): each new one starts with History closed. */
   opened: Pick<ReturnType<typeof openedSlice>, 'item' | 'subscribe'>;
-  tabs: Pick<TabCommands, 'choose' | 'show' | 'closeTab'>;
+  tabs: Pick<TabCommands, 'choose' | 'show' | 'closeTab' | 'showing'>;
   selecting: Pick<SelectCommands, 'openSession'>;
   /** The features History's links open in, which the page builds after History. */
   parts(): { links: Pick<Links, 'openLink'>; documents: Pick<Documents, 'openFile'>; list: Pick<List, 'runCommand'> };
 }
 
-/** What the page's draw gives History until History's pane is a component of the page's tree. */
+/** Where History draws outside its pane. */
 export interface HistoryPanes {
   /** The host the States dialog is drawn into. */
   statesHost: HTMLElement;
-  /** The tab each draw shows, which only the draw knows. */
-  shown: Moment<Shown>;
+  /** The page's layers, which take in the States dialog once it is drawn or removed. */
+  layers: Pick<Layers, 'sync'>;
   /** What a link in its Markdown opens. */
   links: MarkdownLinks;
 }
@@ -147,6 +148,22 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
     const { box } = usePanePlace();
 
     useScrollPlace(workItemId === null ? null : `${workItemId} history`, () => box.querySelector<HTMLElement>('.hist-body'), !(offered() && history.shown()?.view == null));
+    // While the page shows the History tab, not under the phone's list, its ticket's History is read and its States dialog shows.
+    useLayoutEffect(() => {
+      const shows = tabs.showing() === kind;
+
+      reads.follow(shows ? (list.row()?.history ?? null) : null);
+      mount(panes.statesHost, shows && offered() ? h(MarkdownLinksContext.Provider, { value: panes.links }, h(HistoryStates, drawn())) : null);
+      panes.layers.sync();
+    });
+    useLayoutEffect(
+      () => () => {
+        reads.follow(null);
+        mount(panes.statesHost, null);
+        panes.layers.sync();
+      },
+      [],
+    );
     return h(HistoryPane, { ...drawn(), offered: offered(), local: owners.connection.local() });
   };
   const kind: TabKind = historyKind({ open, unread: () => session.state()?.unread === true }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);
@@ -168,14 +185,6 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
     if (asked !== null && asked === item) {
       queueMicrotask(() => session.scope()?.workItemId === asked && openTab());
     }
-  });
-
-  // Each draw follows whether the History tab shows, so its ticket's History is read only then, and its States dialog shows only then.
-  panes.shown.subscribe(({ tab }) => {
-    const shows = tab === kind.id;
-
-    reads.follow(shows ? (list.row()?.history ?? null) : null);
-    mount(panes.statesHost, shows && offered() ? h(MarkdownLinksContext.Provider, { value: panes.links }, h(HistoryStates, drawn())) : null);
   });
 
   // A change of the list or a new pinned state reads an open History again soon: the new state moves the one before it into the timeline.

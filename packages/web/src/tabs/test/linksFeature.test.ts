@@ -35,6 +35,19 @@ describe('the link tabs (linksFeature.ts)', () => {
     const calls: string[] = [];
     const now = { row: listRow(1, { url: issue }) as PageRow | null, enabled: true };
     const moments = pageMoments();
+    // The list's slice, which the link tabs follow, and the other owners' slices they follow, which `changed` says changed.
+    const owner = () => {
+      const listeners = new Set<(...args: never[]) => void>();
+
+      return {
+        subscribe: (listener: (...args: never[]) => void): (() => void) => (listeners.add(listener), () => void listeners.delete(listener)),
+        changed: (): void => listeners.forEach((listener) => listener()),
+      };
+    };
+    const listOwner = owner();
+    const subscribe = owner().subscribe;
+    /** The list changed, as with the work item's row. */
+    const changed = listOwner.changed;
     const ports: LinksPorts = {
       store: new Store(),
       linkKinds: LINK_KINDS,
@@ -48,12 +61,12 @@ describe('the link tabs (linksFeature.ts)', () => {
       ...patch,
     };
     const feature = linksFeature(ports, {
-      settings: { iframeBrowser: () => now.enabled },
+      settings: { iframeBrowser: () => now.enabled, subscribe },
       connection: { connected: () => true },
-      list: { row: () => now.row, icons: () => ({}), review: () => false, rowByKey },
+      list: { row: () => now.row, icons: () => ({}), review: () => false, rowByKey, subscribe: listOwner.subscribe },
       // A work item with a session and a state, whose History shows: its links do not open on Browser ahead of the conversation.
-      session: { scope: () => scope, session: () => session(), state: () => state },
-      selection: { wanted: () => 1, placeholder: () => null },
+      session: { scope: () => scope, session: () => session(), state: () => state, subscribe },
+      selection: { wanted: () => 1, placeholder: () => null, subscribe },
       selecting: { select: (id) => void calls.push(`select ${id}`) },
       tabs: {
         shown: () => feature.kind,
@@ -70,7 +83,7 @@ describe('the link tabs (linksFeature.ts)', () => {
     }, { panes: [], flush: () => {}, listShown: () => false, moments });
 
     pages.push(page);
-    return { feature, moments, page, sent, opened, calls, now };
+    return { feature, moments, page, sent, opened, calls, now, changed };
   };
   const tabUrls = (kind: TabKind): string[] => kind.tabs({ shown: 'browser', layout: 'wide' }).map((tab) => tab.subject);
 
@@ -118,13 +131,13 @@ describe('the link tabs (linksFeature.ts)', () => {
   });
 
   it("shows the row's link tabs once the extension answers after the hello, and opens a conversation link in its own tab", async () => {
-    const { feature, moments, sent, calls } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+    const { feature, moments, sent, calls, changed } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
 
     // Before the hello the tabs are not enabled, so the extension is not asked to embed them.
-    moments.shown.announce({ tab: 'browser', turnEnded: false });
+    changed();
     expect(sent).toEqual([{ type: 'links' }]);
 
-    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     expect(sent.at(-1)).toEqual({ type: 'iframe-check' });
     await tick();
     expect(calls).toContain('ready');
@@ -140,10 +153,10 @@ describe('the link tabs (linksFeature.ts)', () => {
   it('asks for a reload when the setting changes after the hello, and tells the extension the tabs are off when the page ends', async () => {
     const { feature, moments, sent, now, page } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
 
-    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     await tick();
     now.enabled = false;
-    moments.event.announce({ type: 'settings', before: null, data: { type: 'settings' } as PageEvent });
+    moments.event.announce({ type: 'settings', before: null, data: { type: 'settings' } as PageEvent, reconnected: false });
     expect(sent.at(-1)).toEqual({ type: 'iframe-disable' });
 
     const pane = document.createElement('div');
@@ -161,9 +174,9 @@ describe('the link tabs (linksFeature.ts)', () => {
   it("keeps a work item's link tabs as left, gives them back, and refuses a kept set in another form", async () => {
     const first = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
 
-    first.moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
+    first.moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     await tick();
-    first.moments.shown.announce({ tab: 'browser', turnEnded: false });
+    first.changed();
     first.feature.openLink(docs, 'Docs', false);
     first.feature.kind.close!({ id: `link:${issue}`, fit: 0, selected: false, unread: false, closable: true, subject: issue, tab: () => null as never, row: () => null as never });
 
@@ -179,10 +192,10 @@ describe('the link tabs (linksFeature.ts)', () => {
     const second = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
 
     second.now.row = listRow(1, { url: issue });
-    second.moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
+    second.moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     await tick();
     second.feature.tabs.restore({ links: kept }, 1);
-    second.moments.shown.announce({ tab: 'browser', turnEnded: false });
+    second.changed();
     expect(tabUrls(second.feature.kind)).toEqual([docs]);
     expect(second.feature.kind.shows()).toBe(true);
   });
@@ -193,11 +206,11 @@ describe('the link tabs (linksFeature.ts)', () => {
 
     try {
       let hold: ((answer: unknown) => void) | null = null;
-      const { feature, moments, now } = build((message) => (message['type'] !== 'iframe-enable' ? null : hold === null ? { ok: true } : new Promise((done) => (hold = done))), { installable: () => false });
+      const { feature, moments, now, changed } = build((message) => (message['type'] !== 'iframe-enable' ? null : hold === null ? { ok: true } : new Promise((done) => (hold = done))), { installable: () => false });
 
       now.row = listRow(1, { url: issue, links: [{ label: 'Docs', url: docs, kind: 'url' } as PageRow['links'][number]] });
-      moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
-      moments.shown.announce({ tab: 'browser', turnEnded: false });
+      moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
+      changed();
       await tick();
       await tick();
       expect(tabUrls(feature.kind)).toEqual([issue, docs]);
@@ -211,12 +224,25 @@ describe('the link tabs (linksFeature.ts)', () => {
     }
   });
 
+  it("follows the work item's row as the list changes it", async () => {
+    const { feature, moments, now, changed } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
+    await tick();
+    changed();
+    expect(tabUrls(feature.kind)).toEqual([issue]);
+
+    now.row = listRow(1, { url: issue, links: [{ label: 'Docs', url: docs, kind: 'url' } as PageRow['links'][number]] });
+    changed();
+    expect(tabUrls(feature.kind)).toEqual([issue, docs]);
+  });
+
   it("closes a work item's link tab by its close mark through the page's close", async () => {
-    const { feature, moments, calls } = build();
+    const { feature, moments, calls, changed } = build();
     const host = document.createElement('div');
 
-    moments.shown.announce({ tab: 'browser', turnEnded: false });
-    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent });
+    changed();
+    moments.event.announce({ type: 'hello', before: null, data: { type: 'hello' } as PageEvent, reconnected: false });
     await tick();
     mount(host, feature.kind.tabs({ shown: 'browser', layout: 'wide' }).map((tab) => tab.tab()));
     calls.length = 0;
