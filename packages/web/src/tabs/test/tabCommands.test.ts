@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import { h } from 'preact';
+import type { ScopeView } from '@switchboard/protocol';
+import { Store } from '../../shell/store.js';
+import { session, scope } from '../../test/pageFixtures.js';
+import { tabCommands } from '../tabCommands.js';
+import type { TabCommandDeps } from '../tabCommands.js';
+import type { TabKind, TabView } from '../tabs.js';
+
+/** A kind named `id` with the tabs `tabIds` lists, each closable, the last of `current` selected while the strip shows the kind. */
+const kind = (id: string, rules: Partial<TabKind> & { tabIds?: string[]; current?: string[] } = {}): TabKind => ({
+  id,
+  tabs: (context) =>
+    (rules.tabIds ?? []).map(
+      (tab): TabView => ({ id: tab, fit: 0, selected: context.shown === id && tab === `${id}:${rules.current?.at(-1) ?? ''}`, unread: false, closable: true, subject: tab, tab: () => h('i', null), row: () => h('i', null) }),
+    ),
+  shows: () => true,
+  pane: { draw: () => undefined },
+  open: () => false,
+  route: () => ({ t: id }),
+  ...rules,
+});
+
+/** The commands on a narrow page unless `wide`, with the calls they made. */
+/** `paint` stands for what the draw puts in the strips: each draw replaces their tabs, so focus given before a draw is lost. */
+const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView | null = scope, paint: (heads: { head: HTMLElement; detailHead: HTMLElement }) => void = () => undefined) => {
+  const calls: string[] = [];
+  /** The tab shown when the page kept the panes' places and when it drew. */
+  const shownAt: string[] = [];
+  const posted: unknown[] = [];
+  let tabs: ReturnType<typeof tabCommands> | null = null;
+  const shownNow = (): string => {
+    try {
+      return tabs!.shown().id;
+    } catch {
+      return 'none';
+    }
+  };
+  const head = document.createElement('div');
+  const detailHead = document.createElement('div');
+  const deps: TabCommandDeps = {
+    callRoute: (route, input) => {
+      posted.push({ path: route.path, input });
+      return Promise.resolve({ value: { tabs: { tab: null, closed: [] } } }) as never;
+    },
+    head,
+    detailHead,
+    moments: { chosen: { announce: () => calls.push('chosen') } },
+    wide: () => layout.wide,
+    scope: () => shownScope,
+    maximized: () => layout.maximized,
+    endPool: () => calls.push('endPool'),
+    draw: () => {
+      calls.push('draw');
+      paint({ head, detailHead });
+      shownAt.push(`draw ${shownNow()}`);
+    },
+    keepScroll: () => {
+      calls.push('keepScroll');
+      shownAt.push(`keep ${shownNow()}`);
+    },
+    leaving: (next) => calls.push(`leaving ${next.id}`),
+  };
+
+  tabs = tabCommands(new Store(), deps);
+
+  return { tabs, calls, shownAt, posted, head, detailHead, layout };
+};
+const hello = (tabs?: { tab: string | null; closed: { path: string; updatedAt: number }[] }, shown: ScopeView | null = scope) => ({ type: 'hello' as const, key: 'k', groups: [], scope: shown, sessions: [session()], items: [], more: false, state: null, artifacts: [], ...(tabs === undefined ? {} : { tabs }) });
+
+describe('the tab choice commands', () => {
+  it("keeps the tabs the server keeps for the selected work item, its kept tab and its closed artifacts, from its hello and a tabs event for it, with the opId it answers", () => {
+    const { tabs } = setup();
+    const closed = [{ path: 'chat/a.md', updatedAt: 1_000 }];
+
+    tabs.apply(hello({ tab: 'console', closed }), null);
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed });
+    tabs.apply({ type: 'tabs', workItemId: 2, tabs: { tab: null, closed: [] } }, scope);
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'console', closed });
+    tabs.apply({ type: 'tabs', workItemId: 1, tabs: { tab: 'artifact:chat/a.md', closed: [] }, opId: 'op1' }, scope);
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: 'artifact:chat/a.md', closed: [], opId: 'op1' });
+    tabs.apply({ type: 'tabs', workItemId: 1, tabs: { tab: null, closed } }, scope);
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: null, closed });
+    // A hello with no tabs kept has no tab and none closed; one with no work item keeps none.
+    tabs.apply(hello(), scope);
+    expect(tabs.saved()).toEqual({ workItemId: 1, tab: null, closed: [] });
+    tabs.apply(hello({ tab: null, closed }, null), scope);
+    expect(tabs.saved()).toBeNull();
+  });
+
+  it('refuses a command before the tab kinds are registered', () => {
+    expect(() => setup().tabs.choose(kind('chat'))).toThrow('The tab kinds are not registered.');
+  });
+
+  it("keeps a kept kind's tab in the server and over the server's until its echo, no tab for a kind that clears, and nothing for a kind not kept", () => {
+    const { tabs, posted } = setup();
+    const chat = kind('conversation');
+    const console = kind('console', { saved: { reopen: (t) => t === 'console' } });
+    const history = kind('history', { saved: 'clears' });
+    const changes = kind('changes');
+
+    tabs.register({ home: chat, kinds: [chat, changes, history, console], fallbacks: [history] });
+    tabs.apply(hello({ tab: null, closed: [] }), null);
+    tabs.choose(console);
+    tabs.saveTab();
+    expect(tabs.saved()?.tab).toBe('console');
+    tabs.choose(history);
+    tabs.saveTab();
+    expect(tabs.saved()?.tab).toBeNull();
+    tabs.choose(changes);
+    tabs.saveTab();
+    expect(posted).toEqual([
+      { path: '/v1/conversation/page-tabs', input: { workItemId: 1, tab: 'console' } },
+      { path: '/v1/conversation/page-tabs', input: { workItemId: 1, tab: null } },
+    ]);
+  });
+
+  it("chooses a tab after keeping the panes' places and ending a pool ticket's view, and shows one with a draw, from a menu as the page's choice with the focus", () => {
+    const { tabs, calls, shownAt, head } = setup(undefined, undefined, (heads) => (heads.head.innerHTML = '<button data-tab="history"></button>'));
+    const chat = kind('conversation');
+    const history = kind('history');
+
+    tabs.register({ home: chat, kinds: [chat, history], fallbacks: [history] });
+    document.body.append(head);
+    tabs.show(history);
+    expect(calls).toEqual(['leaving history', 'keepScroll', 'endPool', 'draw']);
+    // The places kept are the conversation's, left for History, which the draw shows.
+    expect(shownAt).toEqual(['keep conversation', 'draw history']);
+    expect(tabs.shown()).toBe(history);
+    expect(document.activeElement).not.toBe(head.firstElementChild);
+    calls.length = 0;
+    tabs.show(history, true);
+    expect(calls).toEqual(['leaving history', 'keepScroll', 'endPool', 'chosen', 'draw']);
+    expect(document.activeElement).toBe(head.firstElementChild);
+    head.remove();
+  });
+
+  it('shows the conversation as a choice kept in the server, and says it shows only while no maximized column covers it', () => {
+    const { tabs, calls, posted, layout } = setup({ wide: false, maximized: false });
+    const chat = kind('conversation', { saved: 'clears' });
+    const history = kind('history');
+
+    tabs.register({ home: chat, kinds: [chat, history], fallbacks: [history] });
+    tabs.choose(history);
+    expect(tabs.homeShown()).toBe(false);
+    calls.length = 0;
+    tabs.showHome();
+    expect(calls).toEqual(['keepScroll', 'endPool', 'chosen', 'draw']);
+    expect(tabs.homeShown()).toBe(true);
+    expect(posted).toEqual([{ path: '/v1/conversation/page-tabs', input: { workItemId: 1, tab: null } }]);
+    layout.maximized = true;
+    expect(tabs.homeShown()).toBe(false);
+  });
+
+  it("opens the work item's tabs on its saved tab only for the work item shown, and again once a kind is ready only while the operator chose none", () => {
+    const shown = { ...scope };
+    const { tabs, calls } = setup({ wide: true, maximized: false }, shown);
+    const chat = kind('conversation');
+    const history = kind('history');
+    const console = kind('console', { saved: { reopen: (t) => t === 'console' } });
+
+    tabs.register({ home: chat, kinds: [chat, history, console], fallbacks: [history] });
+    tabs.apply(hello({ tab: 'console', closed: [] }), null);
+    tabs.openTabs();
+    expect(tabs.shown()).toBe(console);
+    expect(calls).toEqual(['chosen']);
+    // Another work item shown before its hello: the kept tab is the last one's.
+    shown.workItemId = 2;
+    tabs.openTabs();
+    expect(tabs.shown()).toBe(history);
+    shown.workItemId = 1;
+    calls.length = 0;
+    tabs.ready();
+    expect(tabs.shown()).toBe(console);
+    expect(calls).toEqual(['chosen']);
+    tabs.choose(history);
+    calls.length = 0;
+    tabs.ready();
+    expect(tabs.shown()).toBe(history);
+    expect(calls).toEqual([]);
+  });
+
+  it("closes the tab shown for its neighbour before it, else the column's fallback, and moves the focus to the tab shown when it showed or had the focus", () => {
+    const { tabs, calls, detailHead } = setup({ wide: true, maximized: false }, scope, (heads) => (heads.detailHead.innerHTML = '<div class="tabs"><button role="tab" aria-selected="true"></button></div>'));
+    const open = ['docs:a', 'docs:b', 'docs:c', 'docs:d'];
+    const shown = ['b'];
+    const closedTabs: string[] = [];
+    const chat = kind('conversation');
+    const history = kind('history');
+    const docs = kind('docs', {
+      tabIds: open,
+      current: shown,
+      close: (tab) => {
+        closedTabs.push(tab.id);
+        open.splice(open.indexOf(tab.id), 1);
+      },
+      show: (tab) => shown.push(tab.id.slice(5)),
+    });
+
+    tabs.register({ home: chat, kinds: [chat, history, docs], fallbacks: [history] });
+    tabs.choose(docs);
+    document.body.append(detailHead);
+    calls.length = 0;
+    tabs.closeTab('docs:b');
+    expect(closedTabs).toEqual(['docs:b']);
+    expect(shown.at(-1)).toBe('a');
+    expect(calls).toEqual(['draw']);
+    expect(document.activeElement).toBe(detailHead.querySelector('button'));
+    (document.activeElement as HTMLElement).blur();
+    // Another tab than the one shown closes alone, and moves the focus only when it had it.
+    tabs.closeTab('docs:d');
+    expect(closedTabs.at(-1)).toBe('docs:d');
+    expect(shown.at(-1)).toBe('a');
+    expect(document.activeElement).not.toBe(detailHead.querySelector('button'));
+    tabs.closeTab('docs:c', true);
+    expect(closedTabs.at(-1)).toBe('docs:c');
+    expect(shown.at(-1)).toBe('a');
+    expect(document.activeElement).toBe(detailHead.querySelector('button'));
+    tabs.closeTab('docs:a');
+    expect(tabs.shown()).toBe(history);
+    detailHead.remove();
+  });
+});

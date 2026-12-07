@@ -2,11 +2,12 @@ import { SESSION_ICONS, SESSION_TONES, sessionIcon } from '@switchboard/core/gro
 import type { IconTone, SessionIcon } from '@switchboard/core/group';
 import { timeAt } from '@switchboard/core/time';
 import type { ArtifactView, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ScopeView, SessionView, StateView } from '@switchboard/protocol';
-import type { PageEvent, PageTabs } from '@switchboard/protocol/events';
+import type { PageEvent } from '@switchboard/protocol/events';
+import type { SavedTabs } from '../tabs/tabCommands.js';
 
 /**
- * What the page shows, kept from its conversation stream (architecture.md § Web page): composed from the connection, list, session and web
- * settings slices and the documents' part, for the features that still read it whole.
+ * What the page shows, kept from its conversation stream (architecture.md § Web page): composed from the connection, list, session, web
+ * settings and saved tabs slices and the documents' part, for the features that still read it whole.
  */
 export interface PageState {
   /** The page key the server gave in `hello`, which every command names. */
@@ -28,7 +29,7 @@ export interface PageState {
    * choice for every device, null for none, and the artifact tabs closed on every device, with the `opId` of this page's request a `tabs` event
    * answers; null before a `hello` with a work item.
    */
-  tabs: { workItemId: number; tab: PageTabs['tab']; closed: PageTabs['closed']; opId?: string } | null;
+  readonly tabs: SavedTabs | null;
   /** The work item's artifact folder from `hello`, against which an artifact's pictures outside it are read; null or absent when it has none. */
   artifactsDir?: string | null;
   unread: number;
@@ -44,25 +45,19 @@ export const EMPTY: PageState = { key: null, connected: false, groups: [], heade
 
 const newestFirst = (artifacts: ArtifactView[]): ArtifactView[] => [...artifacts].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path));
 
-/** What the page keeps for its artifact and file tabs from its stream, which no slice holds yet. */
-export type PageDocuments = Pick<PageState, 'artifacts' | 'artifactsDir' | 'tabs'>;
+/** What the page keeps for its artifact tabs from its stream, which no slice holds yet. */
+export type PageDocuments = Pick<PageState, 'artifacts' | 'artifactsDir'>;
 
-/** The documents' part after one event of the stream; `scope` is the page's scope, whose work item's `tabs` events it takes. */
-export function applyDocuments(documents: PageDocuments, event: PageEvent, scope: ScopeView | null): PageDocuments {
+/** The documents' part after one event of the stream. */
+export function applyDocuments(documents: PageDocuments, event: PageEvent): PageDocuments {
   switch (event.type) {
     case 'hello':
-      return {
-        artifacts: newestFirst(event.artifacts ?? []),
-        artifactsDir: event.artifactsDir ?? null,
-        tabs: event.scope?.workItemId == null ? null : { workItemId: event.scope.workItemId, tab: event.tabs?.tab ?? null, closed: event.tabs?.closed ?? [] },
-      };
+      return { artifacts: newestFirst(event.artifacts ?? []), artifactsDir: event.artifactsDir ?? null };
     case 'artifact': {
       const rest = documents.artifacts.filter((one) => one.path !== event.artifact.path);
 
       return { ...documents, artifacts: event.removed === true ? rest : newestFirst([...rest, event.artifact]) };
     }
-    case 'tabs':
-      return event.workItemId === scope?.workItemId ? { ...documents, tabs: { workItemId: event.workItemId, tab: event.tabs.tab, closed: event.tabs.closed, ...(event.opId === undefined ? {} : { opId: event.opId }) } } : documents;
     default:
       return documents;
   }

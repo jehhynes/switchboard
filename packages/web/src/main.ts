@@ -57,10 +57,10 @@ import { COMMAND_MS, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch }
 import type { Answer } from './connection/request.js';
 import { dotView, renderBanner, renderScreen, renderUpdate } from './connection/connectionView.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './shell/opening.js';
-import { fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
-import type { TabKind, TabView } from './tabs/tabs.js';
+import { fitting, opened as openedSlice } from './tabs/tabs.js';
+import type { TabKind } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
-import { tabChoice } from './tabs/tabChoice.js';
+import { tabCommands } from './tabs/tabCommands.js';
 import { cardLinks } from './conversation/cardLinks.js';
 import { repositoryFeature } from './files/repositoryFeature.js';
 import { historyFeature } from './history/historyFeature.js';
@@ -251,55 +251,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   relayout();
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
-  /** Chooses the opened work item's tabs by the opening rules (`TabChoice.open`), from the tab the server keeps for it. */
-  const openTabs = (): void => {
-    moments.chosen.announce();
-    choice.open(pageDocs.tabs?.workItemId === session.scope()?.workItemId ? pageDocs.tabs?.tab : null);
-  };
-  /**
-   * Keeps the operator's choice of Console or an artifact for the open work item in the server, for every device; History or Browser chosen keeps no
-   * tab, so the work item opens by the opening rules again (`openTabs`).
-   */
-  const saveTab = (): void => {
-    const workItemId = session.scope()?.workItemId ?? null;
-    const shown = wide() ? choice.side() : choice.main();
-
-    // A tab the server does not keep, as Changes, lasts as long as the page shows the work item.
-    if (workItemId === null || shown.saved === undefined) {
-      return;
-    }
-
-    const tab = shown.saved === 'clears' ? null : shown.route().t;
-
-    // Over the server's until its echo (`tabs`), so the work item's tabs opened meanwhile open on it.
-    if (pageDocs.tabs?.workItemId === workItemId) {
-      pageDocs = { ...pageDocs, tabs: { ...pageDocs.tabs, tab } };
-    }
-
-    void callRoute(PAGE_TABS, { workItemId, tab });
-  };
-  /** Chooses a tab of the column or of the conversation (`TabChoice.choose`). */
-  const chooseTab = (tab: TabKind): void => {
-    // Where the tab left was is kept, for when it shows again.
-    keepScroll();
-    // A tab chosen is the work item's, which shows again in a pool ticket's place.
-    listView.poolView.end();
-    choice.choose(tab);
-  };
-  /** Shows the conversation's tab as the operator's choice, as for a link to a card or files dropped on another tab. */
-  const showHome = (): void => {
-    chooseTab(choice.home);
-    moments.chosen.announce();
-    draw();
-    saveTab();
-  };
   /**
    * Shows what an answer links to, a card or the message that answered it (PRD R103): on the tab that holds it when no tab shown does, scrolled
    * into view and flashed for a moment.
    */
   const showLinked = (find: () => HTMLElement | null): void => {
     if (find() === null) {
-      showHome();
+      tabs.showHome();
     }
 
     const target = find();
@@ -384,15 +342,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const session = sessionSlice(store);
   const listed = listSlice(store, link, session);
   const settingsShown = webSettings(store);
-  /** What the page keeps for its artifact and file tabs, which no slice holds yet. */
-  let pageDocs: PageDocuments = { artifacts: [], tabs: null };
+  /** What the page keeps for its artifact tabs, which no slice holds yet. */
+  let pageDocs: PageDocuments = { artifacts: [] };
   /** The page's state as the features that read it whole still take it, composed again only when a part changed. */
   let composed: { parts: readonly unknown[]; state: PageState } | null = null;
   const page = (): PageState => {
-    const parts = [link.key(), link.connected(), listed.get(), session.get(), settingsShown.get(), pageDocs];
+    const parts = [link.key(), link.connected(), listed.get(), session.get(), settingsShown.get(), pageDocs, tabs.saved()];
 
     if (composed === null || parts.some((part, index) => part !== composed!.parts[index])) {
-      composed = { parts, state: { key: link.key(), connected: link.connected(), ...listed.get(), ...session.get(), ...settingsShown.get(), ...pageDocs } };
+      composed = { parts, state: { key: link.key(), connected: link.connected(), ...listed.get(), ...session.get(), ...settingsShown.get(), ...pageDocs, tabs: tabs.saved() } };
     }
 
     return composed.state;
@@ -427,6 +385,29 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     answered: (target, outcome, error) => answeredSelect(target.workItemId, outcome, error),
   });
+  /** Calls a declared route (call.ts) with the page key. */
+  const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
+  /**
+   * Calls a declared route whose `opId` makes a repeat harmless: a transient failure is tried again for `retryFor`, each try with the input
+   * `build` gives then, so it names the scope generation the page has then.
+   */
+  const callRetrying = <I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>> =>
+    call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
+
+  // Which tab each pane shows, and choosing, showing, closing and keeping a tab (tabCommands.ts); the tab kinds below register into it.
+  const tabs = tabCommands(store, {
+    callRoute,
+    head,
+    detailHead,
+    moments,
+    wide,
+    scope: session.scope,
+    maximized: shownLayout.maximized,
+    endPool: () => listView.poolView.end(),
+    draw: () => draw(),
+    keepScroll: () => keepScroll(),
+    leaving: (next) => leaving(next),
+  });
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
    * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
@@ -456,7 +437,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       return withScroll(places, conversationPlace(w), { id: first?.dataset['id'] ?? null, offset: first === undefined ? 0 : first.getBoundingClientRect().top - top, pinned, top: pane.scrollTop });
     },
-    choose: (kind) => chooseTab(kind),
+    choose: tabs.choose,
   });
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature({
@@ -464,11 +445,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     requests: timers,
     page,
     draw: () => draw(),
-    show: (kind) => {
-      leaving(kind);
-      chooseTab(kind);
-      draw();
-    },
+    show: tabs.show,
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
     drawPane: (pane, tree) => drawPane(pane, tree),
     markViewed: (tick) => callRoute(MARK_VIEWED, { scopeGen: session.scope()?.scopeGen ?? -1, opId: newOp(), ...tick }),
@@ -501,15 +478,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       moments,
     },
     {
-      choose: (kind) => chooseTab(kind),
-      show: (kind) => {
-        leaving(kind);
-        chooseTab(kind);
-        moments.chosen.announce();
-        draw();
-        (wide() ? detailHead : head).querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
-      },
-      closeTab: (id, focused) => closeDoc(id, focused),
+      choose: tabs.choose,
+      show: (kind) => tabs.show(kind, true),
+      closeTab: tabs.closeTab,
       openLink: (url, label) => links.openLink(url, label),
       openFile: (path) => documents.openFile(path),
       openFolder: () => void listView.runCommand(),
@@ -545,24 +516,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     ahead: () => session.state() === null || !historyKind.shows(),
     phone: () => isPhone(),
     listing: shownLayout.listing,
-    shown: () => (wide() ? choice.side() : choice.main()),
-    choose: (kind) => chooseTab(kind),
-    show: (kind) => {
-      leaving(kind);
-      chooseTab(kind);
-      draw();
-    },
-    saveTab: () => saveTab(),
+    shown: tabs.shown,
+    choose: tabs.choose,
+    show: tabs.show,
+    saveTab: tabs.saveTab,
     select: (workItemId) => void select(workItemId),
     forRow: (key, run, opens) => listView.forRow(key, run, opens),
-    closeTab: (id) => closeDoc(id),
+    closeTab: tabs.closeTab,
     takePane: (pane) => takePane(pane),
     flush: () => {
       if (frame !== null) draw();
     },
-    ready: () => {
-      if (!choice.chosen) openTabs();
-    },
+    ready: tabs.ready,
     dialogs: headerDialogs,
     hostFocus: seen.hostFocus,
     moments,
@@ -580,14 +545,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     views: fileViews,
     shownPath: (path) => shownPath(path),
     fallback: () => choice.sideFallback(),
-    choose: (kind) => chooseTab(kind),
+    choose: tabs.choose,
     show: (kind) => {
       leaving(kind);
-      chooseTab(kind);
+      tabs.choose(kind);
     },
     replaceColumn: (from, to) => choice.replaceColumn(from, to),
-    saveTab: () => saveTab(),
-    closeTab: (id) => closeDoc(id),
+    saveTab: tabs.saveTab,
+    closeTab: tabs.closeTab,
     openFolder: (path) => repository.openFolder(path),
     draw: () => draw(),
     drawPane: (pane, tree) => drawPane(pane, tree),
@@ -606,7 +571,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     scope: session.scope,
     session: session.session,
     takePane: (pane) => takePane(pane),
-    choose: (kind) => chooseTab(kind),
+    choose: tabs.choose,
     // History, while open, in place of a Console gone.
     fallback: () => historyKind,
     moments,
@@ -614,7 +579,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
   // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
   // (`TabKind.openAsFallback`), Changes.
-  const choice = tabChoice({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)], wide });
+  const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)] });
   // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
   const keptTabs = tabSets({ storage: device, choice, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
 
@@ -630,7 +595,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     choice.chosen = false;
-    openTabs();
+    tabs.openTabs();
     restoringTabs = true;
 
     try {
@@ -748,15 +713,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     );
     mount(listDialog, h(HeaderDialogs, { dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, header: page().header, local: link.local(), fetch: readLog }));
   };
-  /** Calls a declared route (call.ts) with the page key. */
-  const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
-  /**
-   * Calls a declared route whose `opId` makes a repeat harmless: a transient failure is tried again for `retryFor`, each try with the input
-   * `build` gives then, so it names the scope generation the page has then.
-   */
-  const callRetrying = <I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>> =>
-    call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
-
   /**
    * Shows a work item's current session: the dropdown's row or the note's button of the shown work item shows it in place, from an earlier
    * session; another work item opens.
@@ -832,7 +788,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** Shows why something was refused or failed in the toast, or hides a refusal shown there with null. */
   const showError = (text: string | null): void => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning'));
   // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
-  const cards = cardLinks(store, { page, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError });
+  const cards = cardLinks(store, { page, panel, homeShown: () => choice.homeShown(), showHome: tabs.showHome, show: showLinked, earlier: () => earlier(), showError });
   // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send.
   const composer = composerFeature(
     store,
@@ -843,8 +799,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       connection: link.state,
       cards,
       offConversation: shownLayout.offConversation,
-      homeShown: () => choice.homeShown() && !shownLayout.maximized(),
-      showHome: () => showHome(),
+      homeShown: tabs.homeShown,
+      showHome: tabs.showHome,
     },
     selection,
     listening.signal,
@@ -1787,38 +1743,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   // ---- Clicks ----
-  /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
-  const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
-    stripTabs({ shown: (wide() ? choice.side() : choice.main()).id, layout: wide() ? 'wide' : 'narrow' }, tabKinds);
-  /**
-   * Closes a tab with a close mark: History, a link, an artifact or a file (architecture.md § Web page), through its kind. Closing the tab shown
-   * shows its neighbour in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
-   * a narrow one; closing another changes nothing else. What shows next is no choice of the operator's, so it posts no `page-tabs`; only an
-   * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
-   */
-  const closeDoc = (id: string, focused = false): void => {
-    const docs = docTabs().filter((tab) => tab.closable);
-    const at = docs.findIndex((tab) => tab.id === id);
-    const tab = docs[at];
-
-    tab?.kind.close?.(tab);
-
-    if (tab?.selected === true) {
-      const next = docs[at - 1] ?? docs[at + 1];
-
-      if (next === undefined) {
-        chooseTab(wide() ? choice.sideFallback() : choice.home);
-      } else {
-        next.kind.show?.(next);
-      }
-    }
-
-    draw();
-
-    if (tab?.selected === true || focused) {
-      (wide() ? detailHead : head).querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]')?.focus();
-    }
-  };
   root.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
 
@@ -1833,11 +1757,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (chosen !== null) {
       leaving(chosen);
-      chooseTab(chosen);
+      tabs.choose(chosen);
       // Artifacts have no fixed tab, so a fixed tab chosen shows none.
       moments.chosen.announce();
       draw();
-      saveTab();
+      tabs.saveTab();
     }
   }, { signal: listening.signal });
   root.addEventListener('toggle', (event) => {
@@ -1981,8 +1905,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       listed.apply(data);
       settingsShown.apply(data);
       if (!keep) session.apply(data);
-      const docs = applyDocuments(pageDocs, data, before.scope);
-      pageDocs = keep ? { ...docs, artifacts: before.artifacts, tabs: before.tabs } : docs;
+      if (!keep) tabs.apply(data, before.scope);
+      const docs = applyDocuments(pageDocs, data);
+      pageDocs = keep ? { ...docs, artifacts: before.artifacts } : docs;
       const state = page();
       // A state whose body changed is unread again under the same ID, so it is reported seen again once it shows.
       if (type === 'state' && state.state?.unread === true) seen.unreadAgain(state.state.id);
