@@ -5,7 +5,7 @@ import { CHAT_MIN, loadMermaid, SIDE_MAX, startPage } from '../main.js';
 import { DRAWER_HIDE_MS, DRAWER_REVEAL_MS, SWIPE_OPEN } from '../list/drawer.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { act } from 'preact/test-utils';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -497,6 +497,56 @@ describe('the page in use', () => {
     pointer('pointermove', 2 + SWIPE_OPEN, 310);
     expect(isOpen()).toBe(true);
     expect(document.activeElement).toBe(root.querySelector('[data-work-item="1"]'));
+    page.close();
+  });
+
+  it("gives each Escape to the innermost open part alone: the row's dialog, then its menu, then the drawer, then the maximized column", () => {
+    localStorage.setItem('switchboard.listUnpinned', '1');
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
+    const escape = (target: Element): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+      act(() => void target.dispatchEvent(event));
+      return event;
+    };
+    const menuKey = (target: Element) => act(() => void target.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true })));
+    const row = () => root.querySelector<HTMLElement>('#list .row[data-work-item="1"]')!;
+    const drawerOpen = () => root.classList.contains('drawer-open');
+    const maximized = () => root.classList.contains('maximized');
+
+    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', actions })])] });
+    click('#detail .panel-max');
+    click('.header > .list-toggle');
+    expect([drawerOpen(), maximized()]).toEqual([true, true]);
+    expect(document.activeElement).toBe(row());
+
+    // A row's dialog: Escape closes it alone, and the focus goes back to the row its menu opened from.
+    menuKey(row());
+    click('.row-menu [data-id="snooze"]');
+    expect(root.querySelector('#dialog .dialog')).not.toBeNull();
+    escape(root.querySelector('#dialog .dialog-input, #dialog .dialog [data-field]') ?? root.querySelector('#dialog .dialog')!);
+    expect(root.querySelector('#dialog .dialog')).toBeNull();
+    expect([drawerOpen(), maximized()]).toEqual([true, true]);
+    expect(document.activeElement).toBe(row());
+
+    // The row's menu, then the drawer, then the maximized column.
+    menuKey(row());
+    escape(root.querySelector('.row-menu')!);
+    expect(root.querySelector('.row-menu')).toBeNull();
+    expect([drawerOpen(), maximized()]).toEqual([true, true]);
+    expect(document.activeElement).toBe(row());
+    expect(escape(row()).defaultPrevented).toBe(true);
+    expect([drawerOpen(), maximized()]).toEqual([false, true]);
+    expect(document.activeElement).toBe(root.querySelector('.header > .list-toggle'));
+    escape(document.activeElement!);
+    expect(maximized()).toBe(false);
+    expect(document.activeElement).toBe(root.querySelector('#detail .panel-max'));
+    // With nothing open, Escape is no part's.
+    expect(escape(document.activeElement!).defaultPrevented).toBe(false);
     page.close();
   });
 

@@ -169,6 +169,18 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
   );
 
   backdrop.addEventListener('click', () => closeDrawer());
+  // Escape hides the drawer, once the parts under the page's root have had it: an Escape one used, as a row's menu or the composer's list, does
+  // not. Used here, it does not restore the maximized column too (main.ts).
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && view.drawer !== null && event.target instanceof Node && root.contains(event.target)) {
+        event.preventDefault();
+        closeDrawer();
+      }
+    },
+    { signal },
+  );
 
   /**
    * Draws the hidden list's sliver: each row's coloured stripe at its height, cut to the list's view and left out

@@ -13,10 +13,10 @@ export interface DialogActions {
   go(): void;
 }
 
-/** Every row dialog's frame; its backdrop cancels it. */
-function Frame({ title, subtitle, children, buttons, cancel }: { title: string; subtitle?: string | undefined; children: ComponentChildren; buttons: ComponentChildren; cancel: () => void }) {
+/** Every row dialog's frame; its backdrop and Escape cancel it, and Ctrl+Enter runs `submit` where given. */
+function Frame({ title, subtitle, children, buttons, cancel, submit }: { title: string; subtitle?: string | undefined; children: ComponentChildren; buttons: ComponentChildren; cancel: () => void; submit?: (() => void) | undefined }) {
   return (
-    <ModalFrame title={title} subtitle={subtitle} titleId="dialog-title" dismiss={cancel} buttons={buttons}>
+    <ModalFrame title={title} subtitle={subtitle} titleId="dialog-title" dismiss={cancel} escape={cancel} submit={submit} buttons={buttons}>
       {children}
     </ModalFrame>
   );
@@ -45,7 +45,8 @@ export function renderDialog(dialog: FormDialog | null, acting: boolean, actions
   const { form } = dialog;
 
   return (
-    <Frame title={form.question} subtitle={form.subtitle ?? undefined} cancel={actions.cancel} buttons={go(form.action, acting || !formReady(dialog), form.danger)}>
+    // Ctrl+Enter goes ahead in a form with a main text box, which takes several lines.
+    <Frame title={form.question} subtitle={form.subtitle ?? undefined} cancel={actions.cancel} submit={hasMainText(form) ? actions.go : undefined} buttons={go(form.action, acting || !formReady(dialog), form.danger)}>
       {form.detail === null ? null : <p class="dialog-detail">{form.detail}</p>}
       {form.fields.map((field, index) => formField(dialog, field, index))}
       {hasMainText(form) ? <p class="dialog-note keys">Ctrl+Enter to {form.action.toLowerCase().replace(/…$/, '')}.</p> : null}

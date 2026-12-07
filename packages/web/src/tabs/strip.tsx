@@ -134,13 +134,27 @@ export function stripContent(layout: StripLayout, shown: string, strip: TabStrip
   return <StripTabs context={{ shown, layout }} strip={strip} />;
 }
 
+/** Left and Right, Home and End move between a strip's tabs, as in a tab list; Enter or Space then chooses one. */
+function tabKeys(event: KeyboardEvent): void {
+  const tab = event.target instanceof HTMLElement && event.target.getAttribute('role') === 'tab' ? event.target : null;
+  const tabs = tab === null ? [] : [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]')];
+
+  if (tab !== null && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) && tabs.length > 1) {
+    const at = tabs.indexOf(tab);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (at + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+
+    tabs[next]!.focus();
+    event.preventDefault();
+  }
+}
+
 /**
  * The tab strip atop the column right of the conversation on a wide screen, in `stripTabs`' order (`stripContent`), with the tab of the kind
  * `shown` names (`TabKind.id`) selected; the conversation keeps its own pane beside it. `end`, as the maximize button, closes the strip.
  */
 export function renderSideSwitch(shown: string, strip: TabStripOptions, end: ComponentChildren = null): VNode {
   return (
-    <nav class="tabs side-switch" role="tablist" aria-label="Side panel">
+    <nav class="tabs side-switch" role="tablist" aria-label="Side panel" onKeyDown={tabKeys}>
       {stripContent('wide', shown, strip)}
       {end}
     </nav>
@@ -161,7 +175,7 @@ export function renderMaximize(maximized: boolean, toggle: () => void): VNode {
 /** The strip over a pool ticket's Browser pane, its link tabs shown, fitted with More as any strip (`stripContent`). */
 export function renderPoolTabs(strip: TabStripOptions): VNode {
   return (
-    <nav class="tabs" role="tablist">
+    <nav class="tabs" role="tablist" onKeyDown={tabKeys}>
       {stripContent('wide', 'browser', strip)}
     </nav>
   );
@@ -170,7 +184,7 @@ export function renderPoolTabs(strip: TabStripOptions): VNode {
 /** The conversation's tab strip on a narrower screen: Chat, then the column's tabs in the same order (`stripContent`), with the tab of the kind `shown` names selected. */
 export function renderTabs(shown: string, strip: TabStripOptions): VNode {
   return (
-    <nav class="tabs" role="tablist">
+    <nav class="tabs" role="tablist" onKeyDown={tabKeys}>
       {stripContent('narrow', shown, strip)}
     </nav>
   );

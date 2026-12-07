@@ -509,7 +509,6 @@ export function listFeature(inputs: ListInputs) {
     rowByKey,
     forRow,
     runCommand,
-    dialogGo,
     /** The list's focus moves to a row, without drawing. */
     focusRow: (key: string | null): void => {
       listFocus = key;

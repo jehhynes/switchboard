@@ -5,7 +5,6 @@ import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuP
 import { MarkdownLinksContext } from './markdown/markdownLinks.js';
 import type { MarkdownLinks } from './markdown/markdownLinks.js';
 import { collapsedGroups, GROUPS_KEY, rowKey } from './list/listState.js';
-import { hasMainText } from './dialogs/dialogModel.js';
 import { newView } from './shell/pageUiState.js';
 import type { PageUiState } from './shell/pageUiState.js';
 import { LIGHT_SCHEME } from './console/console.js';
@@ -1878,43 +1877,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     }
   }, { capture: true, signal: listening.signal });
-  root.addEventListener('keydown', (event) => {
-    // Left and Right, Home and End move between a tab strip's tabs, as in a tab list; Enter or Space then chooses one.
-    const tab = event.target instanceof HTMLElement && event.target.getAttribute('role') === 'tab' ? event.target : null;
-    const tabs = tab === null ? [] : [...(tab.closest('.tabs')?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
-
-    if (tab !== null && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) && tabs.length > 1) {
-      const at = tabs.indexOf(tab);
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (at + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-
-      tabs[next]!.focus();
+  // Escape restores the maximized column, after the parts under the page's root, the drawer last (drawer.ts), have had it; a console typing into
+  // its session stops its keys first (console.ts), so its Escape stays the session's.
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && panelMaximized && event.target instanceof Node && root.contains(event.target)) {
       event.preventDefault();
-      return;
-    }
-
-    // Ctrl+Enter goes ahead in a form with a main text box, which takes several lines.
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && view.dialog !== null && hasMainText(view.dialog.form)) {
-      event.preventDefault();
-      void listView.dialogGo();
-      return;
-    }
-
-    // An Escape a part already used, as the composer closing its list, closes nothing more.
-    if (event.key === 'Escape' && event.defaultPrevented) {
-      return;
-    }
-
-    if (event.key === 'Escape' && view.dialog !== null) {
-      view.dialog = null;
-      draw();
-      event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && view.drawer !== null) {
-      listView.drawer.close();
-      event.stopImmediatePropagation();
-    } else if (event.key === 'Escape' && panelMaximized) {
-      // A console typing into its session stops its keys first (console.ts), so its Escape stays the session's.
       maximizePanel(false);
-      event.stopImmediatePropagation();
     }
   }, { signal: listening.signal });
   /** Opens a folded reply for good; the reply takes the focus its fade had, rather than leaving it to the page. */
