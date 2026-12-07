@@ -9,7 +9,7 @@ import type { List } from '../list/listFeature.js';
 import type { RowControlSlice } from '../list/rowControl.js';
 import type { Links } from '../tabs/linksFeature.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
-import type { PageUiState } from './pageUiState.js';
+import type { PageLayoutSlice } from './pageLayout.js';
 import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH } from './route.js';
 import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
@@ -28,8 +28,8 @@ export interface SelectingDeps {
   scope(): ScopeView | null;
   rowControl: Pick<RowControlSlice, 'take'>;
   tabs: Pick<TabCommands, 'fold'>;
-  /** Whether the list shows in the conversation's place on a narrow screen. */
-  view: Pick<PageUiState, 'list'>;
+  /** Whether the operator chose the list over the work item on a narrow screen. */
+  layout: Pick<PageLayoutSlice, 'listChosen' | 'chooseList'>;
   toast: Pick<Toast, 'clear'>;
   moments: { readonly chosen: { announce(): void } };
   /** The browser's history, whose entries a phone's conversation adds. */
@@ -76,7 +76,7 @@ export function selectCommands(deps: SelectingDeps) {
       const { list, links, composer } = deps.parts();
 
       links.selected(workItemId);
-      const listing = deps.view.list || selection.wanted() === null;
+      const listing = deps.layout.listChosen() || selection.wanted() === null;
       // The phone's list stays in the conversation's place.
       const stay = behind && listing && deps.phone();
 
@@ -99,7 +99,7 @@ export function selectCommands(deps: SelectingDeps) {
       selection.choose({ workItemId, sessionId }, !behind && deps.scope()?.workItemId !== workItemId);
       deps.toast.clear('warning');
 
-      deps.view.list = stay;
+      deps.layout.chooseList(stay);
       composer.leave();
       deps.moments.chosen.announce();
       // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.

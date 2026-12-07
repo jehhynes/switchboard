@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { ScopeView } from '@switchboard/protocol';
 import { scope } from '../../test/pageFixtures.js';
+import { pageLayout } from '../pageLayout.js';
 import { selectCommands } from '../selectCommands.js';
+import { Store } from '../store.js';
 import type { SelectingDeps } from '../selectCommands.js';
 
 /** The commands over recorded parts: `shown` is the scope the page shows, `phone` and `wide` its layout, `flushing` the comments still waiting. */
 const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: boolean; list?: boolean; wanted?: number | null; flushing?: Promise<unknown> | null; later?: boolean } = {}) => {
   const calls: string[] = [];
   const entries: Array<{ how: string; state: unknown; url: string }> = [];
-  const view = { list: options.list ?? false };
+  const layout = pageLayout(new Store(), document.createElement('div'), () => options.phone === true);
+
+  layout.chooseList(options.list ?? false);
   const history = {
     state: null as unknown,
     replaceState: (state: unknown, _unused: string, url?: string | URL | null) => {
@@ -33,7 +37,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
     scope: () => (options.shown === undefined ? scope : options.shown),
     rowControl: { take: () => (calls.push('take'), null) },
     tabs: { fold: () => void calls.push('fold') },
-    view,
+    layout,
     toast: { clear: (tone) => void calls.push(`clear ${tone}`) },
     moments: { chosen: { announce: () => void calls.push('chosen') } },
     history,
@@ -57,7 +61,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
     }),
   };
 
-  return { commands: selectCommands(deps), calls, entries, view, history };
+  return { commands: selectCommands(deps), calls, entries, layout, history };
 };
 
 describe('the selection commands', () => {
@@ -66,7 +70,7 @@ describe('the selection commands', () => {
 
     await other.commands.select(2);
     expect(other.calls).toEqual(['drop', 'selected 2', 'focusRow item:2', 'take', 'closeRowMenus', 'keepScroll', 'rememberTabs', 'endPool', 'closeDrawer', 'choose 2 null true', 'clear warning', 'leave', 'chosen', 'settle', 'cancelDialog', 'draw']);
-    expect(other.view).toEqual({ list: false });
+    expect(other.layout.listChosen()).toBe(false);
     expect(other.entries).toEqual([{ how: 'replace', state: null, url: '#w=2' }]);
 
     const same = setup({ wide: false });
@@ -84,13 +88,13 @@ describe('the selection commands', () => {
       { how: 'replace', state: null, url: '#list' },
       { how: 'push', state: { switchboardConversation: true }, url: '#w=2' },
     ]);
-    expect(phone.view.list).toBe(false);
+    expect(phone.layout.listChosen()).toBe(false);
 
     const behind = setup({ phone: true, list: true });
 
     await behind.commands.select(2, null, true);
     expect(behind.entries).toEqual([]);
-    expect(behind.view.list).toBe(true);
+    expect(behind.layout.listChosen()).toBe(true);
     // In place: the drawer stays and the placeholder does not cover the list.
     expect(behind.calls).not.toContain('closeDrawer');
     expect(behind.calls).toContain('choose 2 null false');

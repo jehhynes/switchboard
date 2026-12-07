@@ -389,7 +389,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     scope: session.scope,
     rowControl,
     tabs,
-    view,
+    layout: shownLayout,
     toast: toastBox,
     moments,
     history,
@@ -929,7 +929,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     covered = pool !== null;
 
     // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
-    const listing = view.list || wanted() === null;
+    const listing = shownLayout.listChosen() || wanted() === null;
 
     shownLayout.showList(listing);
 
@@ -1218,7 +1218,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // The phone's list is `#list` in the address, so a reload shows the list; the device keeps the work item it showed, for an installed app.
-    if (isPhone() && (view.list || wanted() === null)) {
+    if (isPhone() && (shownLayout.listChosen() || wanted() === null)) {
       if (parseRoute(location.hash).w !== null) {
         history.replaceState(history.state, '', LIST_HASH);
       }
@@ -1390,7 +1390,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       rowControl.take();
       listView.closeRowMenus(`item:${asked}`);
       // A phone's list keeps its own address.
-      history.replaceState(history.state, '', isPhone() && view.list ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
+      history.replaceState(history.state, '', isPhone() && shownLayout.listChosen() ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
       showError(error);
       draw();
     }
@@ -1398,7 +1398,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   /** Back to the list on a phone, from the Back button or a swipe right (swipeBack.ts), with the focus on the selected row. */
   const back = (): void => {
-    view.list = true;
+    shownLayout.chooseList(true);
     draw();
     list.querySelector<HTMLElement>('.row.selected')?.focus();
 
@@ -1428,7 +1428,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         return;
       }
 
-      const listing = view.list || wanted() === null;
+      const listing = shownLayout.listChosen() || wanted() === null;
 
       // A row opened before Back's own step back landed gets its entry again.
       if (left) {
@@ -1445,7 +1445,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       if (conversationEntry(event.state)) {
-        view.list = false;
+        shownLayout.chooseList(false);
         applyRoute(parseRoute(location.hash), 'popstate');
         return;
       }

@@ -17,6 +17,7 @@ import type { Settings } from '../settings/settings.js';
 import type { PageMoments } from '../shell/moments.js';
 import { mount } from '../shell/island.js';
 import type { PageLayers } from '../shell/layers.js';
+import { isPhone } from '../shell/layout.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { rowLink, tabUrl } from '../shell/pageState.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -62,8 +63,8 @@ export interface ListOwners {
   /** The row menu's control waiting for its work item to show. */
   rowControl: RowControlSlice;
   search: ListSearch;
-  /** Whether the phone's list is in the conversation's place, and whether a work item shows rather than the list. */
-  layout: Pick<PageLayoutSlice, 'listing' | 'workItemOpen'>;
+  /** Whether the operator chose the list over the work item, as Back does. */
+  layout: Pick<PageLayoutSlice, 'listChosen'>;
   /** The link tabs: a pool ticket shown in the work item's place, and a row's link opened in its tab. */
   links: Pick<Links, 'pool' | 'openRowLink'>;
   selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean): Promise<void> };
@@ -86,7 +87,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const pool = links.pool;
   const groups = listGroups(store);
   const rowAction = rowActions(store, ports, listed, session, toast);
-  const drawer = listDrawer(store, ports, signal, layout, rowAction);
+  const drawer = listDrawer(store, ports, signal, layout, selection, rowAction);
   let listFocus: string | null = null;
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `closes` counts what closed every row's menu, `rowCloses` what closed one row's. */
   let closes = 0;
@@ -144,9 +145,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const wanted = selection.wanted();
     if (row.workItemId === null || (row.workItemId === session.scope()?.workItemId && (wanted === null || wanted === row.workItemId))) {
       // The shown work item behind a phone's list comes forward for a control that shows it, which runs once select has drawn it, after any
-      // card comment it sends first, unless another choice came meanwhile. Only a work item the page chose can be behind the list; before
-      // any choice the list is the page's view, and the control runs at once.
-      if (opens && row.workItemId !== null && wanted !== null && layout.listing()) {
+      // card comment it sends first, unless another choice came meanwhile. The list chosen now, not as last drawn: a forward to another work item
+      // waiting for a comment has chosen the conversation already, and a select here would win over it.
+      if (opens && row.workItemId !== null && isPhone() && layout.listChosen()) {
         const id = row.workItemId;
         // select() takes the next token at once; a later select takes another.
         const token = selection.choice() + 1;

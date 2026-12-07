@@ -982,6 +982,47 @@ describe('the page in use', () => {
     }
   });
 
+  it("lets a phone's forward to another work item win over History chosen on the shown row's menu while Other text is on its way", async () => {
+    const popped = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    const { page, source } = start();
+    let release = () => {};
+    try {
+      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
+      const items = [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })];
+      hello(source, { items, questions });
+      click('#list [data-work-item="1"]');
+      hello(source, { items, questions });
+      await flush();
+      // Back to the list, then a conversation entry of work item 2 ahead of it, as the browser's forward finds one.
+      let pop = popped();
+      history.back();
+      await pop;
+      expect(root.classList.contains('listing')).toBe(true);
+      history.pushState({ switchboardConversation: true }, '', '#w=2');
+      pop = popped();
+      history.back();
+      await pop;
+      // Other text on its way, which the forward's select waits for.
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>((done) => (release = done)) };
+      const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
+      field.value = 'on its way';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      posts = [];
+      pop = popped();
+      history.forward();
+      await pop;
+      // While it waits, the list still shows: History from the shown work item's row menu opens behind it, choosing no work item.
+      act(() => void root.querySelector<HTMLElement>('#list .row[data-work-item="1"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+      click('.row-menu [data-action="row-history"]');
+      release();
+      await flush();
+      await flush();
+      expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2]);
+    } finally {
+      page.close();
+    }
+  });
+
   it('gives an earlier session chosen while Other text is on its way the win over a work item chosen before it, and sends the text first', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
