@@ -58,6 +58,7 @@ import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs 
 import { fitting, opened as openedSlice } from './tabs/tabs.js';
 import type { TabKind } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
+import type { ConversationPanes } from './conversation/conversationTab.js';
 import { tabCommands } from './tabs/tabCommands.js';
 import { cardLinks } from './conversation/cardLinks.js';
 import { earlierItems } from './conversation/earlierItems.js';
@@ -386,7 +387,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
    * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
    */
-  const conversationKind: TabKind = newConversationKind({
+  // What the page's draw gives the conversation: its pane, drawing the timeline into it and keeping where it is scrolled.
+  const conversationPanes: ConversationPanes = {
+    panel,
     draw: (pane) => {
       drawPane(pane, timeline.tree());
       drawDiagrams(pane);
@@ -402,8 +405,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       return withScroll(places, conversationPlace(w), { id: first?.dataset['id'] ?? null, offset: first === undefined ? 0 : first.getBoundingClientRect().top - top, pinned, top: pane.scrollTop });
     },
-    choose: tabs.choose,
-  });
+  };
+  const conversationKind: TabKind = newConversationKind(tabs, conversationPanes);
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature({
     store,
@@ -464,14 +467,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       EventSource: deps.EventSource,
       load: () => deps.loadConsole?.() ?? Promise.resolve(null),
       signal: listening.signal,
-      takePane: (pane) => takePane(pane),
     },
     link,
     session,
     tabs,
     // History, while open, in place of a Console gone.
     historyKind,
-    moments,
+    { takePane: (pane) => takePane(pane), panesDrawn: moments.panesDrawn },
   ).kind;
   /** The work item the page asks to show; null before any choice. */
   const wanted = (): number | null => selection.wanted();
@@ -619,7 +621,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
   // Show earlier messages (earlierItems.ts).
   const earlier = earlierItems(callRoute, link, session);
-  const cards = cardLinks(store, panel, session, link, tabs, earlier);
+  const cards = cardLinks(store, conversationPanes, session, link, tabs, earlier);
   // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send; it follows the session shown and the
   // connection itself and ends with the page.
   const composer = composerFeature(store, composerHost, { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, session, link, selection, shownLayout, tabs, cards, listening.signal);
@@ -1500,7 +1502,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // ---- Interactions (interactions.ts): question cards (PRD R103), a provider's requests and prompts in the terminal ----
   const asked = interactions(store, { callRoute, callRetrying, newOp: () => newOp() }, listening.signal, session, link, composer);
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
-  const timeline = timelineView(store, panel, listening.signal, session, link, settingsShown, listed, asked, composer, cards, earlier, documents);
+  const timeline = timelineView(store, conversationPanes, listening.signal, session, link, settingsShown, listed, asked, composer, cards, earlier, documents);
 
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.
   listening.signal.addEventListener(

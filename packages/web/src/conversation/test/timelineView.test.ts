@@ -16,7 +16,7 @@ describe('the timeline view (timelineView.ts)', () => {
     const asked: Asked = { cards: new Map(), requestValues: new Map(), prompt: null };
     const view = timelineView(
       new Store(),
-      panel,
+      { panel },
       page.signal,
       { get: () => NO_SESSION },
       { connected: () => true },

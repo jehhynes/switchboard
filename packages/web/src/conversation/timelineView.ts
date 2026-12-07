@@ -7,6 +7,7 @@ import type { ListSlice } from '../list/listSlice.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerFeature } from './composerFeature.js';
+import type { ConversationPanes } from './conversationTab.js';
 import type { CardLinks } from './cardLinks.js';
 import type { EarlierItems } from './earlierItems.js';
 import type { Interactions } from './interactions.js';
@@ -16,14 +17,14 @@ import { askerOf, renderTimeline } from './timeline.js';
 import type { TimelineActions, TimelineData } from './timeline.js';
 
 /**
- * Adds the `folds` slice to the store and draws the timeline in `panel`, the conversation's pane, from the session shown, the connection, the web
+ * Adds the `folds` slice to the store and draws the timeline in the conversation's pane, from the session shown, the connection, the web
  * settings, the list's header (who asks in a terminal), the interactions, the composer's New session in this work item… draft and the documents'
  * artifacts. Its controls act through the interactions, the card links, the earlier items' reader, the composer and the documents. `signal`
  * ends its listener with the page.
  */
 export function timelineView(
   store: Store,
-  panel: HTMLElement,
+  { panel }: Pick<ConversationPanes, 'panel'>,
   signal: AbortSignal,
   session: Pick<SessionSlice, 'get'>,
   connection: Pick<ConnectionSlice, 'connected'>,

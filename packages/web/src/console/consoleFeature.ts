@@ -29,8 +29,14 @@ export interface ConsolePorts {
   load(): Promise<ConsoleModule | null>;
   /** Ends the console with the page. */
   signal: AbortSignal;
+}
+
+/** What the page's draw gives the Console until its pane is a component of the page's tree. */
+export interface ConsolePanes {
   /** Takes a pane from the tree the page drew in it, so the feature draws into it itself. */
   takePane(pane: HTMLElement): void;
+  /** The end of each draw of the shown work item's panes, after which a console no pane shows ends. */
+  panesDrawn: PageMoments['panesDrawn'];
 }
 
 /** The Console feature as the page composes it: its tab kind. */
@@ -49,8 +55,7 @@ function emptyLine(text: string): HTMLElement {
 
 /**
  * Builds the Console feature from its ports, the page key (connection slice), the scope and session shown (session slice), the tab choice, the
- * kind the conversation's pane shows in place of a Console gone while that kind has something to show, and the page's draw of the shown work
- * item's panes, after which a console no pane shows ends.
+ * kind the conversation's pane shows in place of a Console gone while that kind has something to show, and what the page's draw gives it.
  */
 export function consoleFeature(
   ports: ConsolePorts,
@@ -58,7 +63,7 @@ export function consoleFeature(
   session: Pick<SessionSlice, 'scope' | 'session'>,
   tabs: Pick<TabCommands, 'choose'>,
   fallback: TabKind,
-  moments: Pick<PageMoments, 'panesDrawn'>,
+  panes: ConsolePanes,
 ): ConsoleFeature {
   /**
    * The console shown: its host, which is in a pane while one shows it, the ID of the stream it shows, and what is mounted in it once the
@@ -84,7 +89,7 @@ export function consoleFeature(
     const why = consoleNote(current);
 
     if (why !== null || current === null || key === null) {
-      ports.takePane(pane);
+      panes.takePane(pane);
       pane.replaceChildren(emptyLine(why ?? 'Connecting to the server…'));
       return;
     }
@@ -95,7 +100,7 @@ export function consoleFeature(
 
     if (shown?.id === id) {
       if (shown.host.parentElement !== pane) {
-        ports.takePane(pane);
+        panes.takePane(pane);
         pane.replaceChildren(shown.host);
       }
 
@@ -111,7 +116,7 @@ export function consoleFeature(
     host.className = 'console';
     host.dataset['console'] = id;
     host.append(emptyLine('Loading the console…'));
-    ports.takePane(pane);
+    panes.takePane(pane);
     pane.replaceChildren(host);
 
     const sessionId = current.id;
@@ -153,7 +158,7 @@ export function consoleFeature(
   const kind: TabKind = consoleKind({ shows, draw, choose: () => tabs.choose(kind), fallback: () => fallback });
 
   // After a draw of the panes: the console ends once no pane shows it.
-  moments.panesDrawn.subscribe(() => {
+  panes.panesDrawn.subscribe(() => {
     if (shown !== null && !shown.host.isConnected) {
       end();
     }

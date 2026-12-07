@@ -35,10 +35,9 @@ describe('the Console feature (consoleFeature.ts)', () => {
       EventSource: class {} as unknown as ConsolePorts['EventSource'],
       load: async () => (loads++, options.module === undefined ? module : options.module),
       signal: page.signal,
-      takePane: (pane) => void taken.push(pane),
     };
-    const fallback = conversationKind({ draw: () => undefined, keep: (places) => places, choose: () => {} });
-    const feature = consoleFeature(ports, { key: () => 'pk' }, { scope: () => now.scope, session: () => now.session }, { choose: () => {} }, fallback, moments);
+    const fallback = conversationKind({ choose: () => {} }, { draw: () => undefined, keep: (places) => places });
+    const feature = consoleFeature(ports, { key: () => 'pk' }, { scope: () => now.scope, session: () => now.session }, { choose: () => {} }, fallback, { takePane: (pane) => void taken.push(pane), panesDrawn: moments.panesDrawn });
     const pane = (): HTMLElement => document.body.appendChild(document.createElement('div'));
 
     return { feature, panesDrawn: () => moments.panesDrawn.announce(), page, mounts, posts, taken, now, loads: () => loads, pane, draw: (host: HTMLElement) => feature.kind.pane.draw(host) };

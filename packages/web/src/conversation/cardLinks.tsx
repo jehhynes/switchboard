@@ -5,6 +5,7 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
+import type { ConversationPanes } from './conversationTab.js';
 import type { EarlierItems } from './earlierItems.js';
 import type { SessionSlice } from './sessionSlice.js';
 
@@ -67,10 +68,10 @@ function flash(element: HTMLElement): void {
 }
 
 /**
- * The conversation's links to its question cards and to the messages that answered them, in `panel`, the conversation's scrolling pane: they read
+ * The conversation's links to its question cards and to the messages that answered them, in the conversation's scrolling pane: they read
  * the session shown (session slice) and whether the page is connected, show the conversation's tab through the tab choice, and read earlier items.
  */
-export function cardLinks(store: Store, panel: HTMLElement, session: Pick<SessionSlice, 'get'>, connection: Pick<ConnectionSlice, 'connected'>, tabs: Pick<TabCommands, 'homeChosen' | 'showHome'>, earlier: Pick<EarlierItems, 'read'>) {
+export function cardLinks(store: Store, { panel }: Pick<ConversationPanes, 'panel'>, session: Pick<SessionSlice, 'get'>, connection: Pick<ConnectionSlice, 'connected'>, tabs: Pick<TabCommands, 'homeChosen' | 'showHome'>, earlier: Pick<EarlierItems, 'read'>) {
   const chip = store.own<'questionsChip', Chip>('questionsChip', { count: 0, key: null, hidden: true });
   let wanted: Wanted | null = null;
 
