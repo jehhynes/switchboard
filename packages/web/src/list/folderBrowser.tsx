@@ -33,7 +33,7 @@ export function FolderBrowser({ browser, places, local, session, dismiss }: { br
       title="Choose a folder"
       dismiss={dismiss}
       escape={() => session.escape()}
-      focus="[data-action='list-browse-back']"
+      focus=".dialog-foot [data-dismiss]"
       buttons={
         <>
           <button type="button" class="dialog-button secondary" data-action="list-browse-back" data-dismiss onClick={() => session.closeBrowser()}>
