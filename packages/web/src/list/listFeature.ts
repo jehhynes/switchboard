@@ -32,6 +32,7 @@ import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
 import { bandOpen, GROUPS_KEY, rowKey } from './listState.js';
 import type { RowControlSlice } from './rowControl.js';
+import type { ListSlice } from './listSlice.js';
 
 /** What the list reads and runs of the page. */
 export interface ListInputs {
@@ -51,6 +52,8 @@ export interface ListInputs {
   pool: Pool;
   view: PageUiState;
   page(): PageState;
+  /** The list's rows by key (listSlice.ts). */
+  rows: Pick<ListSlice, 'rowByKey'>;
   selection: SelectionSlice;
   rowControl: RowControlSlice;
   /** Ends the list's listeners with the page. */
@@ -240,8 +243,7 @@ export function listFeature(inputs: ListInputs) {
       break;
     }
   }, { signal });
-  /** The list's row with this key, `item:<id>` or a pool ticket's `ticket:<id>`, or null. */
-  const rowByKey = (key: string): PageRow | null => page().groups.flatMap((group) => group.rows).find((one) => rowKey(one) === key) ?? null;
+  const rowByKey = inputs.rows.rowByKey;
   /** The server's request fields that name a row: a work item's ID, or a pool ticket's. */
   const rowTarget = (row: PageRow): { workItemId: number } | { ticketId: number } => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
   /** Opens a row's link in this computer's default browser, or shows why not. */
@@ -506,7 +508,6 @@ export function listFeature(inputs: ListInputs) {
       setListTabStop();
     },
     placeRowMenus,
-    rowByKey,
     forRow,
     runCommand,
     /** The list's focus moves to a row, without drawing. */

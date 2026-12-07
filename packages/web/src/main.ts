@@ -805,6 +805,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     pool: links.pool,
     view,
     page,
+    rows: listed,
     selection,
     rowControl,
     signal: listening.signal,

@@ -9,7 +9,7 @@ export interface ShownSession {
   /** The selected work item's group, its current session and what it shows; null before the page selected one. */
   readonly scope: ScopeView | null;
   readonly session: SessionView | null;
-  readonly items: readonly ItemView[];
+  readonly items: readonly Readonly<ItemView>[];
   readonly more: boolean;
   /** The state History shows at its top (architecture.md § States). */
   readonly state: StateView | null;
@@ -25,7 +25,7 @@ function place(item: ItemView): [number, number] {
   return [item.provisional ? 1 : 0, item.ord];
 }
 
-function upsert(items: readonly ItemView[], item: ItemView): readonly ItemView[] {
+function upsert(items: readonly Readonly<ItemView>[], item: ItemView): readonly Readonly<ItemView>[] {
   const rest = items.filter((other) => other.id !== item.id);
   const [group, ord] = place(item);
   const at = rest.findIndex((other) => {
@@ -105,14 +105,14 @@ export function sessionSlice(store: Store) {
     subscribe: slice.subscribe,
     scope: (): ScopeView | null => slice.get().scope,
     session: (): SessionView | null => slice.get().session,
-    items: (): readonly ItemView[] => slice.get().items,
+    items: (): readonly Readonly<ItemView>[] => slice.get().items,
     state: (): StateView | null => slice.get().state,
 
     // ---- Writes ----
     /** Takes one event of the stream. */
     apply: (event: PageEvent): void => slice.set(applied(slice.get(), event)),
     /** Takes the older items a `history` page brought, before those shown, and whether more remain. */
-    earlier: (items: readonly ItemView[], more: boolean): void => {
+    earlier: (items: readonly Readonly<ItemView>[], more: boolean): void => {
       const shown = slice.get();
       const known = new Set(shown.items.map((item) => item.id));
 

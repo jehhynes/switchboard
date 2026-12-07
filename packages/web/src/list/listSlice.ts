@@ -27,9 +27,9 @@ function withoutVsCode(groups: readonly PageGroup[]): readonly PageGroup[] {
  */
 export function listSlice(store: Store, connection: { local(): boolean }, session: { scope(): ScopeView | null }) {
   const slice = store.own<'list', Listed>('list', { groups: [], header: null });
-  const rows = (): readonly PageRow[] => slice.get().groups.flatMap((group) => group.rows);
+  const rows = (): readonly Readonly<PageRow>[] => slice.get().groups.flatMap((group) => group.rows);
   /** The list's row of the selected work item, which carries its actions; null before a select or while the list lacks it. */
-  const row = (): PageRow | null => {
+  const row = (): Readonly<PageRow> | null => {
     const id = session.scope()?.workItemId ?? null;
 
     return id === null ? null : (rows().find((one) => one.workItemId === id) ?? null);
@@ -43,7 +43,7 @@ export function listSlice(store: Store, connection: { local(): boolean }, sessio
     subscribe: slice.subscribe,
     row,
     /** A row of the list by its key (`rowKey`); null for one it does not have. */
-    rowByKey: (key: string): PageRow | null => rows().find((one) => rowKey(one) === key) ?? null,
+    rowByKey: (key: string): Readonly<PageRow> | null => rows().find((one) => rowKey(one) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
     /** Whether the selected work item is in Ready for review. */

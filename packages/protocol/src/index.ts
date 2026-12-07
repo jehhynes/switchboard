@@ -523,7 +523,7 @@ export interface PageGroup {
   /** The group's codicon glyph. */
   readonly glyph: string;
   readonly empty: string | null;
-  readonly rows: readonly PageRow[];
+  readonly rows: readonly Readonly<PageRow>[];
 }
 
 /** A change row's status letter, as VS Code's Source Control shows it: added, modified, deleted, renamed, untracked, or a conflict (PRD R118). */

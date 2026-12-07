@@ -18,7 +18,7 @@ export interface PageState {
   /** The selected work item's group, its current session and what it shows; null before the page selected one. */
   scope: ScopeView | null;
   session: SessionView | null;
-  readonly items: readonly ItemView[];
+  readonly items: readonly Readonly<ItemView>[];
   more: boolean;
   /** The state History shows at its top (architecture.md § States). */
   state: StateView | null;
