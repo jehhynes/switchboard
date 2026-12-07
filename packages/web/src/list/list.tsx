@@ -306,7 +306,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
  * `closeOn(rowKey)` changes.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState({ acting: false }), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => ''): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => ''): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Switchboard starts one.</p>;
   }

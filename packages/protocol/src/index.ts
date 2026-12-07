@@ -485,14 +485,14 @@ export interface ScreenPrompt {
 
 /** One of a row's work item actions on the page (the server's `pageActions.ts` builds it), run with `row-action` by its ID; its label is presentation. */
 export interface PageAction {
-  id: string;
-  label: string;
+  readonly id: string;
+  readonly label: string;
   /** Its codicon's name. */
-  icon: string;
+  readonly icon: string;
   /** Its group in the row menu, which draws a separator between groups. */
-  group: 'main' | 'work' | 'state' | 'notes' | 'asking';
+  readonly group: 'main' | 'work' | 'state' | 'notes' | 'asking';
   /** What the page asks before it runs the action; null to run it at once. */
-  form: PageForm | null;
+  readonly form: PageForm | null;
 }
 
 /**
@@ -501,19 +501,19 @@ export interface PageAction {
  * form holds at most one of each kind.
  */
 export type FormField =
-  | { kind: 'text'; key: 'text'; text: string | null }
-  | { kind: 'choice'; key: 'choice'; label: string; value: string; values: string[] }
-  | { kind: 'wake'; key: 'until'; label: string };
+  | { readonly kind: 'text'; readonly key: 'text'; readonly text: string | null }
+  | { readonly kind: 'choice'; readonly key: 'choice'; readonly label: string; readonly value: string; readonly values: readonly string[] }
+  | { readonly kind: 'wake'; readonly key: 'until'; readonly label: string };
 
 /** An action's form: its question over a subtitle or a detail, its fields, and the button that goes ahead; without fields, a confirmation. */
 export interface PageForm {
-  question: string;
-  subtitle: string | null;
-  detail: string | null;
-  action: string;
+  readonly question: string;
+  readonly subtitle: string | null;
+  readonly detail: string | null;
+  readonly action: string;
   /** Whether the action cannot be undone, so its button is drawn in the danger colour. */
-  danger: boolean;
-  fields: FormField[];
+  readonly danger: boolean;
+  readonly fields: readonly FormField[];
 }
 
 /** One group of the page's list, in its order (PRD R27). */

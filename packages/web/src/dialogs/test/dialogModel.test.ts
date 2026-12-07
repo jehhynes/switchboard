@@ -13,44 +13,40 @@ describe("a control's form (architecture.md § Web page, Dialogs)", () => {
   };
 
   it('sends the wake time picked from the days, a picked date at 6am, or none for Never', () => {
-    const dialog = open(snoozeForm('Fix it'));
+    let dialog = open(snoozeForm('Fix it'));
 
     // It starts on the first day.
     expect(dialog.values).toEqual(['0']);
     expect(formReady(dialog)).toBe(true);
     expect(formSent(dialog)).toEqual({ until: new Date(2026, 9, 6, 6).getTime() });
 
-    dialog.values = ['date'];
-    dialog.day = '2026-10-20';
+    dialog = { ...dialog, values: ['date'], day: '2026-10-20' };
     expect(formSent(dialog)).toEqual({ until: new Date(2026, 9, 20, 6).getTime() });
 
-    dialog.values = [String(dialog.days.findIndex((day) => day.label === 'Never'))];
+    dialog = { ...dialog, values: [String(dialog.days.findIndex((day) => day.label === 'Never'))] };
     expect(formSent(dialog)).toEqual({ until: null });
   });
 
   it('sends nothing for a picked date that is missing or before the first day it can wake on', () => {
-    const dialog = open(snoozeForm('Fix it'));
+    const dialog = { ...open(snoozeForm('Fix it')), values: ['date'] };
 
-    dialog.values = ['date'];
     expect(formSent(dialog)).toBeNull();
-    dialog.day = '2026-10-05';
-    expect(formSent(dialog)).toBeNull();
-    dialog.day = '2026-10-06';
-    expect(formSent(dialog)).toEqual({ until: new Date(2026, 9, 6, 6).getTime() });
+    expect(formSent({ ...dialog, day: '2026-10-05' })).toBeNull();
+    expect(formSent({ ...dialog, day: '2026-10-06' })).toEqual({ until: new Date(2026, 9, 6, 6).getTime() });
   });
 
   it('goes ahead once a text is typed or the choice changed, and sends the trimmed text with a changed choice only', () => {
     const choice = { kind: 'choice' as const, key: 'choice' as const, label: 'Shelf', value: 'top', values: ['top', 'bottom'] };
-    const dialog = open(pageForm('Hold', 'Hold', { fields: [choice, mainText()] }));
+    let dialog = open(pageForm('Hold', 'Hold', { fields: [choice, mainText()] }));
 
     expect(dialog.values).toEqual(['top', '']);
     expect(formReady(dialog)).toBe(false);
-    dialog.values = ['top', '  '];
+    dialog = { ...dialog, values: ['top', '  '] };
     expect(formReady(dialog)).toBe(false);
-    dialog.values = ['bottom', ''];
+    dialog = { ...dialog, values: ['bottom', ''] };
     expect(formReady(dialog)).toBe(true);
     expect(formSent(dialog)).toEqual({ choice: 'bottom', text: '' });
-    dialog.values = ['top', ' Waits for the vendor '];
+    dialog = { ...dialog, values: ['top', ' Waits for the vendor '] };
     expect(formReady(dialog)).toBe(true);
     expect(formSent(dialog)).toEqual({ text: 'Waits for the vendor' });
   });

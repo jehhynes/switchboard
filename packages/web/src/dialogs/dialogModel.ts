@@ -7,7 +7,7 @@ import type { SnoozeChoice } from '@switchboard/core/snooze';
  * A dialog: a control's form, with what is entered in each field (a text, the chosen value, or a wake field's choice: a day's index or `date`
  * for the picked `day`) and the days a wake field offers.
  */
-export type FormDialog = { row: string; action: PageAction; form: PageForm; values: string[]; day: string; days: SnoozeChoice[] };
+export type FormDialog = { readonly row: string; readonly action: PageAction; readonly form: PageForm; readonly values: readonly string[]; readonly day: string; readonly days: readonly Readonly<SnoozeChoice>[] };
 
 /** The dialog for `action`'s form on the row `row` at `now`: each text as the form gives it, each choice as chosen, each wake time on its first day. */
 export function formDialog(row: string, action: PageAction, form: PageForm, now: number): FormDialog {

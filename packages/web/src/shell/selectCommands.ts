@@ -16,8 +16,8 @@ import type { Toast } from './toast.js';
 
 /** The page parts the commands use that are built after them, since they take the commands. */
 export interface SelectingParts {
-  list: Pick<List, 'focusRow' | 'waitsForFocus' | 'closeRowMenus'> & { poolView: Pick<List['poolView'], 'end'>; drawer: Pick<List['drawer'], 'close'> };
-  links: Pick<Links, 'selected'>;
+  list: Pick<List, 'focusRow' | 'waitsForFocus' | 'closeRowMenus' | 'cancelDialog'> & { drawer: Pick<List['drawer'], 'close'> };
+  links: Pick<Links, 'selected'> & { pool: Pick<Links['pool'], 'end'> };
   composer: Pick<ComposerFeature, 'leave'>;
   interactions: Pick<Interactions, 'leave'>;
   cards: Pick<CardLinks, 'drop'>;
@@ -28,8 +28,8 @@ export interface SelectingDeps {
   scope(): ScopeView | null;
   rowControl: Pick<RowControlSlice, 'take'>;
   tabs: Pick<TabCommands, 'fold'>;
-  /** Whether the list shows in the conversation's place on a narrow screen, and the dialog over the page. */
-  view: Pick<PageUiState, 'list' | 'dialog'>;
+  /** Whether the list shows in the conversation's place on a narrow screen. */
+  view: Pick<PageUiState, 'list'>;
   toast: Pick<Toast, 'clear'>;
   moments: { readonly chosen: { announce(): void } };
   /** The browser's history, whose entries a phone's conversation adds. */
@@ -88,7 +88,7 @@ export function selectCommands(deps: SelectingDeps) {
       deps.keepScroll();
       deps.rememberTabs();
       // A work item chosen shows in a pool ticket's place.
-      list.poolView.end();
+      links.pool.end();
 
       // Choosing a work item hides the drawer, unless the control acts in place.
       if (!behind) list.drawer.close();
@@ -100,7 +100,6 @@ export function selectCommands(deps: SelectingDeps) {
       deps.toast.clear('warning');
 
       deps.view.list = stay;
-      deps.view.dialog = null;
       composer.leave();
       deps.moments.chosen.announce();
       // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
@@ -119,6 +118,8 @@ export function selectCommands(deps: SelectingDeps) {
       }
 
       selection.settle();
+      // The row control's form closes last, since closing an open one draws the page.
+      list.cancelDialog();
       // A narrow screen leaves the list at once; the conversation follows with the select's scope.
       deps.draw();
     },
@@ -133,10 +134,10 @@ export function selectCommands(deps: SelectingDeps) {
         return;
       }
 
-      const { list, composer } = deps.parts();
+      const { list, links, composer } = deps.parts();
 
       list.closeRowMenus();
-      list.poolView.end();
+      links.pool.end();
       composer.leave();
       deps.toast.clear('warning');
       selection.chooseSession({ workItemId, sessionId });

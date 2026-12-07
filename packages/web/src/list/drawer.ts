@@ -1,7 +1,9 @@
 // The work items' drawer (architecture.md § Web page): outside the phone's layout, an unpinned list shows over the open work item as an
 // auto-hide, by its button, a key, a touch swiping right from the page's left edge or a pointer resting on its sliver, which draws each row's
 // stripe while the drawer is hidden.
-import type { PageUiState } from '../shell/pageUiState.js';
+import type { PageLayoutSlice } from '../shell/pageLayout.js';
+import type { Store } from '../shell/store.js';
+import type { RowActions } from './rowActions.js';
 
 /** How far right a touch from the page's left edge must move, more across than down, to show the drawer. */
 export const SWIPE_OPEN = 40;
@@ -13,8 +15,11 @@ export const DRAWER_REVEAL_MS = 500;
 export const DRAWER_HIDE_MS = 400;
 const DRAWER_TICK_MS = 100;
 
-/** What the drawer reads and draws into. */
-export interface DrawerInputs {
+/** Whether the drawer shows: by its button or a key ('open'), by a pointer resting on its sliver ('hover'), or hidden (null). Never kept. */
+export type DrawerShown = 'open' | 'hover' | null;
+
+/** The elements the drawer shows and listens on. */
+export interface DrawerHosts {
   /** The page's root, whose `drawers` class says the list is unpinned outside the phone's layout, and which the drawer's classes go on. */
   root: HTMLElement;
   /** The list's column, which the drawer shows; its sliver; the backdrop under a drawer opened by its button or a key. */
@@ -27,17 +32,16 @@ export interface DrawerInputs {
   /** The list header's dialogs and the page's dialog, a press in which keeps the drawer. */
   listDialog: HTMLElement;
   dialogHost: HTMLElement;
-  view: PageUiState;
-  /** The work item the page shows or opens; null for none. */
-  wanted(): number | null;
-  draw(): void;
-  signal: AbortSignal;
 }
 
-/** The drawer, its sliver and their listeners, which end with `signal`. */
-export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDialog, dialogHost, view, wanted, draw, signal }: DrawerInputs) {
+/**
+ * Adds the drawer's slice to the store and gives the drawer, its sliver and their listeners, which end with `signal`. `layout` says whether a
+ * work item shows, and `rowAction` whether a row's form is open, which keeps the drawer.
+ */
+export function listDrawer(store: Store, { root, drawer, sliver, backdrop, list, head, listDialog, dialogHost }: DrawerHosts, signal: AbortSignal, layout: Pick<PageLayoutSlice, 'workItemOpen'>, rowAction: Pick<RowActions, 'dialog'>) {
+  const slice = store.own<'drawer', DrawerShown>('drawer', null);
   /** Whether the list's pin changes it: only while a work item's conversation shows; with none open it is a column either way. */
-  const pinWorks = (): boolean => !(view.list || wanted() === null);
+  const pinWorks = (): boolean => layout.workItemOpen();
   /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item's conversation is open. */
   const drawerMode = (): boolean => root.classList.contains('drawers') && pinWorks();
   let revealTimer: ReturnType<typeof setTimeout> | null = null;
@@ -50,9 +54,8 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
       revealTimer = null;
     }
   };
-  /** Forgets the drawer without drawing. */
-  const dropDrawer = (): void => {
-    view.drawer = null;
+  /** Forgets the drawer's timers, before it hides or shows anew. */
+  const stopTimers = (): void => {
     cancelReveal();
 
     if (drawerTick !== null) {
@@ -60,15 +63,19 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
       drawerTick = null;
     }
   };
+  /** Hides the drawer without moving the focus. */
+  const dropDrawer = (): void => {
+    stopTimers();
+    slice.set(null);
+  };
   const closeDrawer = (): void => {
-    if (view.drawer === null) {
+    if (slice.get() === null) {
       return;
     }
 
     const inside = drawer.contains(document.activeElement);
 
     dropDrawer();
-    draw();
 
     // The focus leaves the hidden list for the button that opens it.
     if (inside) {
@@ -79,15 +86,14 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
   const drawerKept = (): boolean => {
     const focused = document.activeElement;
 
-    return overDrawer || root.classList.contains('resizing') || view.dialog !== null || drawer.querySelector('.menu') !== null || listDialog.querySelector('.dialog-backdrop') !== null || ((focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && drawer.contains(focused));
+    return overDrawer || root.classList.contains('resizing') || rowAction.dialog() !== null || drawer.querySelector('.menu') !== null || listDialog.querySelector('.dialog-backdrop') !== null || ((focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && drawer.contains(focused));
   };
   const openDrawer = (how: 'open' | 'hover'): void => {
     if (!drawerMode()) {
       return;
     }
 
-    dropDrawer();
-    view.drawer = how;
+    stopTimers();
     overDrawer = how === 'hover';
     idleMs = 0;
 
@@ -101,7 +107,7 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
       }, DRAWER_TICK_MS);
     }
 
-    draw();
+    slice.set(how);
 
     // Opened by its button, the drawer takes the focus, on the open work item's row.
     if (how === 'open') {
@@ -126,7 +132,7 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
   let swipe: { id: number; x: number; y: number } | null = null;
 
   sliver.addEventListener('pointerdown', (event) => {
-    swipe = event.pointerType === 'touch' && drawerMode() && view.drawer === null ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+    swipe = event.pointerType === 'touch' && drawerMode() && slice.get() === null ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
     if (swipe !== null) {
       sliver.setPointerCapture?.(event.pointerId);
     }
@@ -161,7 +167,7 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
   document.addEventListener(
     'pointerdown',
     (event) => {
-      if (view.drawer !== null && event.target instanceof Node && event.target !== backdrop && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target) && head.querySelector('.list-toggle')?.contains(event.target) !== true) {
+      if (slice.get() !== null && event.target instanceof Node && event.target !== backdrop && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target) && head.querySelector('.list-toggle')?.contains(event.target) !== true) {
         closeDrawer();
       }
     },
@@ -174,7 +180,7 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
   document.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && view.drawer !== null && event.target instanceof Node && root.contains(event.target)) {
+      if (event.key === 'Escape' && !event.defaultPrevented && slice.get() !== null && event.target instanceof Node && root.contains(event.target)) {
         event.preventDefault();
         closeDrawer();
       }
@@ -196,7 +202,7 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (run: () => void) => setTimeout(run, 0))(() => {
       sliverQueued = false;
 
-      if (!drawerMode() || view.drawer !== null) {
+      if (!drawerMode() || slice.get() !== null) {
         sliver.replaceChildren();
         return;
       }
@@ -238,23 +244,26 @@ export function listDrawer({ root, drawer, sliver, backdrop, list, head, listDia
   window.addEventListener('resize', fitSliver, { signal });
 
   return {
+    /** Whether the drawer shows, and how. */
+    shown: slice.get,
+    subscribe: slice.subscribe,
     pinWorks,
     /** Whether the list is a drawer now. */
     mode: drawerMode,
     open: openDrawer,
     close: closeDrawer,
-    /** Forgets the drawer without drawing, as the page closes. */
+    /** Hides the drawer without moving the focus, as the page closes. */
     drop: dropDrawer,
     /** Sets the drawer's classes for a draw and fits its sliver; a drawer the layout no longer has is dropped, and the focus leaves it for Back. */
     draw: (): void => {
-      const dropped = view.drawer !== null && !drawerMode();
+      const dropped = slice.get() !== null && !drawerMode();
 
       if (dropped) {
         dropDrawer();
       }
 
-      root.classList.toggle('drawer-open', view.drawer !== null);
-      root.classList.toggle('drawer-held', view.drawer === 'open');
+      root.classList.toggle('drawer-open', slice.get() !== null);
+      root.classList.toggle('drawer-held', slice.get() === 'open');
       fitSliver();
 
       if (dropped && drawer.contains(document.activeElement) && getComputedStyle(drawer).display === 'none') {

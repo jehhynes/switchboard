@@ -1,4 +1,5 @@
 import type { PageRow } from '@switchboard/protocol';
+import { createContext } from 'preact';
 
 
 /** The longest menu label for a link; a longer one is cut with an ellipsis and shown whole in its tooltip. */
@@ -45,3 +46,12 @@ export const OPEN_BANDS: readonly string[] = ['done:Today', 'done:Yesterday'];
 export function bandOpen(key: string, bands: ReadonlyMap<string, boolean>): boolean {
   return bands.get(key) ?? OPEN_BANDS.includes(key);
 }
+
+/** What the heads read of the list: whether a row's control runs, so the row's controls wait, and whether the drawer shows. */
+export interface ListShown {
+  readonly acting: boolean;
+  readonly drawer: boolean;
+}
+
+/** The list's `ListShown`, which the list feature gives the trees its row menus are drawn in (`rowControls`). */
+export const ListShownContext = createContext<ListShown>({ acting: false, drawer: false });

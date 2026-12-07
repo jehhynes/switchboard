@@ -1,14 +1,15 @@
 // The conversation's header (architecture.md § Web page): the selected work item's session dropdown and the row's actions.
 import type { ComponentChildren, VNode } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Menu, placeInView } from '../shell/menu.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { selectedRow, stateIcon } from '../shell/pageState.js';
 import type { PageState } from '../shell/pageState.js';
 import { timeAgo as ago } from '@switchboard/core/time';
-import { LINK_LABEL_MAX, rowKey } from '../list/listState.js';
+import { LINK_LABEL_MAX, ListShownContext, rowKey } from '../list/listState.js';
 import type { PageUiState } from '../shell/pageUiState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
+import type { DotView } from '../connection/connectionView.js';
 import type { PageAction, PageRow } from '@switchboard/protocol';
 import { handlersContext } from '../shell/handlersContext.js';
 
@@ -83,11 +84,11 @@ export interface RowMenuState {
 /** The four `RowMenuState`, one object each, so a list row drawn again only for a changed prop is not drawn again for an equal one. */
 const STATES: readonly RowMenuState[] = [false, true].flatMap((acting) => [false, true].map((offline) => ({ acting, offline })));
 
-/** The page's `RowMenuState`. */
-export const rowMenuState = (view: Pick<PageUiState, 'acting' | 'connection'>): RowMenuState => {
-  const offline = view.connection != null && view.connection.tone !== 'live';
+/** The page's `RowMenuState`: whether a row's control runs, and the connection's dot. */
+export const rowMenuState = (acting: boolean, connection: DotView | null | undefined): RowMenuState => {
+  const offline = connection != null && connection.tone !== 'live';
 
-  return STATES.find((one) => one.acting === view.acting && one.offline === offline)!;
+  return STATES.find((one) => one.acting === acting && one.offline === offline)!;
 };
 
 /** Whether a row's actions wait. */
@@ -189,7 +190,7 @@ export function RowMenu({ row, menuState, close, class: classes, label, focusabl
 function Actions({ row, view, workItem, closeOn }: { row: PageRow | null; view: PageUiState; workItem: boolean; closeOn: string }) {
   const header = HeaderActionsContext.use();
   const rowActions = RowMenuActionsContext.use();
-  const menuState = rowMenuState(view);
+  const menuState = rowMenuState(useContext(ListShownContext).acting, view.connection);
 
   if (row === null ? !workItem : !hasRowMenu(row)) {
     return null;
@@ -333,6 +334,7 @@ export function renderHeader(state: PageState, view: PageUiState, now = Date.now
 /** `drafting`: whether New session in this work item…'s draft shows in the shown work item, in place of its current session until its first message starts one. */
 function Header({ state, view, now, drafting }: { state: PageState; view: PageUiState; now: number; drafting: boolean }) {
   const actions = HeaderActionsContext.use();
+  const drawerShown = useContext(ListShownContext).drawer;
   const scope = state.scope!;
   const selected = scope.workItem;
   const earlier = scope.earlier === true ? (selected?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
@@ -388,7 +390,7 @@ function Header({ state, view, now, drafting }: { state: PageState; view: PageUi
       <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>
+      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={drawerShown}>
         <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
       </button>
       <Menu
@@ -427,10 +429,11 @@ export function renderPoolHead(row: PageRow, view: PageUiState): VNode {
 
 function PoolHead({ row, view }: { row: PageRow; view: PageUiState }) {
   const actions = HeaderActionsContext.use();
+  const drawerShown = useContext(ListShownContext).drawer;
 
   return (
     <header class="header pool-head">
-      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>
+      <button type="button" class="icon list-toggle" data-action="drawer" onClick={actions.drawer} title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={drawerShown}>
         <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
       </button>
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}

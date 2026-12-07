@@ -1,8 +1,6 @@
 import type { ScreenPrompt } from '@switchboard/protocol';
 import type { CardDraft } from '../conversation/cardDraft.js';
-import type { FormDialog } from '../dialogs/dialogModel.js';
 import type { DotView } from '../connection/connectionView.js';
-import { COLLAPSED_GROUPS } from '../list/listState.js';
 
 
 /** What the page keeps beside the server's state: open folds and the cards. */
@@ -11,22 +9,12 @@ export interface PageUiState {
   cards: Map<string, CardDraft>;
   /** What the operator picked or typed for a Codex request's questions, by `<request ID>:<question ID>`. */
   requestValues: Map<string, string>;
-  /** The list's collapsed groups, by key. */
-  collapsed: Set<string>;
-  /** The Done bands the operator opened or closed, by `<group>:<band>`; the rest follow `OPEN_BANDS`. Kept until the page reloads. */
-  bands: Map<string, boolean>;
   /** Whether a narrow screen shows the list rather than the conversation: after Back, or before a work item is opened. */
   list: boolean;
-  /** The work items' drawer, outside the phone's layout until the list column fits: shown by its button or a key ('open'), by a pointer resting on its sliver ('hover'), or hidden (null). Never kept. */
-  drawer: 'open' | 'hover' | null;
-  /** The dialog over the page that asks before an action or picks a snooze. */
-  dialog: FormDialog | null;
-  /** A row action is running, so its controls wait. */
-  acting: boolean;
   /** The prompt the session waits on in its terminal, as last read, for the session it was read for; a key being sent waits. */
   prompt: { sessionId: string; prompt: ScreenPrompt | null; sending: boolean } | null;
   /** The connection's dot in the conversation's head (connectionView.tsx); none before the page first connected. */
   connection?: DotView | null;
 }
 
-export const newView = (): PageUiState => ({ open: new Set(), cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, dialog: null, acting: false, prompt: null });
+export const newView = (): PageUiState => ({ open: new Set(), cards: new Map(), requestValues: new Map(), list: false, prompt: null });

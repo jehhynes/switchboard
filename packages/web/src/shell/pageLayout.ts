@@ -27,6 +27,8 @@ export function pageLayout(store: Store, root: HTMLElement, phone: () => boolean
     // ---- Selectors ----
     /** Whether the phone's list shows in the conversation's place. */
     listing: (): boolean => phone() && slice.get().listing,
+    /** Whether a work item shows rather than the list, in any layout: in the phone's, the list is then not in the conversation's place. */
+    workItemOpen: (): boolean => !slice.get().listing,
     offConversation: (): boolean => slice.get().offConversation,
     maximized: (): boolean => slice.get().maximized,
     /** Runs `listener` after each change of the layout, with the layout before it. */

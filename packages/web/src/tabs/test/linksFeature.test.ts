@@ -71,7 +71,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       seen: { hostFocus: () => {} },
       dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
       history: { kind: { shows: () => true } },
-      rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()) }),
+      rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()), openOutside: (row, url) => void opened.push(`outside ${row.ticketId} ${url}`) }),
     });
 
     pages.push(page);
@@ -236,8 +236,8 @@ describe('the link tabs (linksFeature.ts)', () => {
     expect(feature.pool.show('pool:9')).toBe(false);
     expect(feature.pool.shown()).toBeNull();
 
-    feature.openRowLink('pool:9', pool, issue, () => opened.push(`otherwise ${issue}`));
-    expect(opened).toEqual([`otherwise ${issue}`]);
+    feature.openRowLink('pool:9', pool, issue);
+    expect(opened).toEqual([`outside 9 ${issue}`]);
     expect(sent).toEqual([{ type: 'links' }]);
   });
 });

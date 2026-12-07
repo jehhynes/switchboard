@@ -154,6 +154,15 @@ describe('the page in use', () => {
     await flush();
     await flush();
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The work item no longer links to this.');
+
+    // A link the page opens in its normal form still goes to the server as the row gives it.
+    answers['/row-open'] = { status: 200, body: { opened: true } };
+    hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', links: [{ ...links[0]!, url: 'HTTPS://Example.com' }] })])] });
+    posts = [];
+    click('button.actions');
+    click('.actions-menu [data-link="0"]');
+    await flush();
+    expect(posts.map((post) => [post.url, post.body['url']])).toEqual([['/v1/conversation/row-open', 'HTTPS://Example.com']]);
     page.close();
   });
 

@@ -8,7 +8,7 @@ import type { SelectingDeps } from '../selectCommands.js';
 const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: boolean; list?: boolean; wanted?: number | null; flushing?: Promise<unknown> | null; later?: boolean } = {}) => {
   const calls: string[] = [];
   const entries: Array<{ how: string; state: unknown; url: string }> = [];
-  const view = { list: options.list ?? false, dialog: { kind: 'snooze' } as never };
+  const view = { list: options.list ?? false };
   const history = {
     state: null as unknown,
     replaceState: (state: unknown, _unused: string, url?: string | URL | null) => {
@@ -47,10 +47,10 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
         focusRow: (key) => void calls.push(`focusRow ${key}`),
         waitsForFocus: () => false,
         closeRowMenus: () => void calls.push('closeRowMenus'),
-        poolView: { end: () => void calls.push('endPool') },
+        cancelDialog: () => void calls.push('cancelDialog'),
         drawer: { close: () => void calls.push('closeDrawer') },
       },
-      links: { selected: (workItemId) => void calls.push(`selected ${workItemId}`) },
+      links: { selected: (workItemId) => void calls.push(`selected ${workItemId}`), pool: { end: () => void calls.push('endPool') } },
       composer: { leave: () => void calls.push('leave') },
       interactions: { leave: () => options.flushing ?? null },
       cards: { drop: () => void calls.push('drop') },
@@ -65,14 +65,14 @@ describe('the selection commands', () => {
     const other = setup({ wide: true });
 
     await other.commands.select(2);
-    expect(other.calls).toEqual(['drop', 'selected 2', 'focusRow item:2', 'take', 'closeRowMenus', 'keepScroll', 'rememberTabs', 'endPool', 'closeDrawer', 'choose 2 null true', 'clear warning', 'leave', 'chosen', 'settle', 'draw']);
-    expect(other.view).toEqual({ list: false, dialog: null });
+    expect(other.calls).toEqual(['drop', 'selected 2', 'focusRow item:2', 'take', 'closeRowMenus', 'keepScroll', 'rememberTabs', 'endPool', 'closeDrawer', 'choose 2 null true', 'clear warning', 'leave', 'chosen', 'settle', 'cancelDialog', 'draw']);
+    expect(other.view).toEqual({ list: false });
     expect(other.entries).toEqual([{ how: 'replace', state: null, url: '#w=2' }]);
 
     const same = setup({ wide: false });
 
     await same.commands.select(1);
-    expect(same.calls.slice(-3)).toEqual(['fold', 'settle', 'draw']);
+    expect(same.calls.slice(-4)).toEqual(['fold', 'settle', 'cancelDialog', 'draw']);
     expect(same.calls).toContain('choose 1 null false');
   });
 

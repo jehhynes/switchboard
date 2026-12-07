@@ -1,102 +1,92 @@
-// The list (architecture.md § Web page): its header, groups and rows, the list's focus and Tab stop, each row's menu, its controls and their
-// forms, the drawer it is outside the phone's layout, and a pool ticket's view, which shows in the work item's place. The page composes it from the inputs below and reaches it through what it returns.
-import type { PageAction, PageRow } from '@switchboard/protocol';
-import type { Route as Declared } from '@switchboard/core/route';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
-import type { RowControl } from '@switchboard/core/rowRoutes';
+// The list (architecture.md § Web page): its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
+// drawer it is outside the phone's layout. The page reaches it through what `listFeature` returns.
+import type { PageRow } from '@switchboard/protocol';
+import { ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
-import type { Called } from '../connection/call.js';
-import type { Answer } from '../connection/request.js';
-import { HeaderActionsContext, renderPoolHead, RowMenuActionsContext, rowMenuState } from '../conversation/header.js';
-import type { HeaderActions, RowMenuActions } from '../conversation/header.js';
+import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { dotView } from '../connection/connectionView.js';
+import type { CardLinks } from '../conversation/cardLinks.js';
+import { RowMenuActionsContext, rowMenuState } from '../conversation/header.js';
+import type { RowMenuActions } from '../conversation/header.js';
+import type { SessionSlice } from '../conversation/sessionSlice.js';
 import { renderDialog } from '../dialogs/dialog.js';
 import type { DialogActions } from '../dialogs/dialog.js';
-import { formDialog, formReady, formSent, hasMainText } from '../dialogs/dialogModel.js';
-import { device } from '../shell/deviceStorage.js';
+import type { Documents } from '../documents/documents.js';
+import type { Settings } from '../settings/settings.js';
 import type { PageMoments } from '../shell/moments.js';
 import { mount } from '../shell/island.js';
-import { isPhone } from '../shell/layout.js';
-import { rowLink, selectedRow, tabUrl } from '../shell/pageState.js';
-import type { PageState } from '../shell/pageState.js';
-import type { PageUiState } from '../shell/pageUiState.js';
-import { barFrame } from '../shell/shell.js';
+import type { PageLayers } from '../shell/layers.js';
+import type { PageLayoutSlice } from '../shell/pageLayout.js';
+import { rowLink, tabUrl } from '../shell/pageState.js';
 import type { SelectionSlice } from '../shell/selection.js';
-import type { Pool } from '../tabs/linksFeature.js';
-import { renderPoolTabs } from '../tabs/strip.js';
-import type { TabStripOptions } from '../tabs/strip.js';
+import type { Store } from '../shell/store.js';
+import type { Toast } from '../shell/toast.js';
+import type { Links } from '../tabs/linksFeature.js';
 import { listDrawer } from './drawer.js';
-import { ListActionsContext, placeRowMenu, renderList, renderListPane, sourceIcons } from './list.js';
+import type { DrawerHosts } from './drawer.js';
+import { ListActionsContext, placeRowMenu, renderList, renderListPane } from './list.js';
 import type { ListActions } from './list.js';
+import { listGroups } from './listGroups.js';
 import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
-import { bandOpen, GROUPS_KEY, rowKey } from './listState.js';
+import { ListShownContext, rowKey } from './listState.js';
+import { rowActions } from './rowActions.js';
+import type { RowAction, RowActionPorts } from './rowActions.js';
 import type { RowControlSlice } from './rowControl.js';
 import type { ListSlice } from './listSlice.js';
 
-/** What the list reads and runs of the page. */
-export interface ListInputs {
-  /** The page's root, the list's host, the list's column and its sliver and backdrop, the conversation's head and pane, and the dialogs' hosts. */
-  root: HTMLElement;
-  list: HTMLElement;
-  side: HTMLElement;
-  sliver: HTMLElement;
-  backdrop: HTMLElement;
-  head: HTMLElement;
-  panel: HTMLElement;
-  dialogHost: HTMLElement;
-  listDialog: HTMLElement;
-  /** The list's search (search.ts), which filters the list. */
-  search: ListSearch;
-  /** The pool ticket shown in the work item's place, which the link tabs own (linksFeature.ts). */
-  pool: Pool;
-  view: PageUiState;
-  page(): PageState;
-  /** The list's rows by key (listSlice.ts). */
-  rows: Pick<ListSlice, 'rowByKey'>;
-  selection: SelectionSlice;
-  rowControl: RowControlSlice;
+/** What the list draws into and listens on, and what it reaches of the browser and the page's shell. */
+export interface ListPorts extends DrawerHosts, RowActionPorts {
+  store: Store;
   /** Ends the list's listeners with the page. */
   signal: AbortSignal;
-  now(): number;
-  /** The work item the page shows or opens; null for none. */
-  wanted(): number | null;
-  /** Whether this is this computer's page, and whether it runs as the installed app. */
-  local(): boolean;
+  /** Whether the page runs as the installed app. */
   standalone(): boolean;
-  settingsOpen(): boolean;
-  /** Calls a declared route (call.ts) with the page key. */
-  callRoute<I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>>;
-  newOp(): string;
-  /** Shows what an action reports in the toast, or clears it. */
-  showError(text: string | null): void;
-  /** Opens a work item, `behind` a phone's list or a drawer for a control that acts in place. */
-  select(workItemId: number, sessionId?: string | null, behind?: boolean): Promise<void>;
-  /** Opens a row's web link: in its link tab, else the extension's tab group, else `otherwise` (`Links.openRowLink`). */
-  openRowLink(key: string, row: PageRow, url: string, otherwise: () => void): void;
   openNewTab(url: string): void;
-  /** Opens a report file of the open work item's. */
-  openFile(path: string): void;
-  /** Opens the History tab of a row's work item once it shows, from the row's menu: after the work item's kept tabs are back. */
-  openHistory(): void;
-  /** Opens a work item at its oldest open question card. */
-  gotoQuestions(workItemId: number): void;
-  /** What the header's controls do, for a pool ticket's head. */
-  headerActions: HeaderActions;
-  /** Syncs the page's layers once the list's dialogs are drawn. */
-  layered(): void;
-  draw(): void;
-  /** The end of each draw of the page, after which the list fits its pills. */
+  /** The page's layers, synced once the list's dialog is drawn. */
+  layers: Pick<PageLayers, 'sync'>;
+  /** The end of each draw of the page, after which the list fits its pills: what the draw sets after the list, as the column's classes, changes which fit. */
   moments: Pick<PageMoments, 'drawn'>;
 }
 
+/** The owners whose selectors the list reads and whose commands it calls, each passed whole. */
+export interface ListOwners {
+  /** The list's groups, rows and header. */
+  list: ListSlice;
+  /** The shown work item's scope, whose row is the selected one and whose generation a control names. */
+  session: Pick<SessionSlice, 'scope'>;
+  /** Whether commands can go, whether this is this computer's page, and the connection the row menus wait on while offline. */
+  connection: Pick<ConnectionSlice, 'connected' | 'local' | 'view'>;
+  selection: Pick<SelectionSlice, 'choice' | 'latest' | 'pending' | 'wanted'>;
+  /** The row menu's control waiting for its work item to show. */
+  rowControl: RowControlSlice;
+  search: ListSearch;
+  /** Whether the phone's list is in the conversation's place, and whether a work item shows rather than the list. */
+  layout: Pick<PageLayoutSlice, 'listing' | 'workItemOpen'>;
+  /** The link tabs: a pool ticket shown in the work item's place, and a row's link opened in its tab. */
+  links: Pick<Links, 'pool' | 'openRowLink'>;
+  selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean): Promise<void> };
+  /** The report files a row's menu opens. */
+  documents: Pick<Documents, 'openFile'>;
+  /** History, which a row's menu opens once its work item shows. */
+  history: { openWithTabs(): void };
+  /** The question cards a row's waiting questions go to. */
+  cards: Pick<CardLinks, 'forRow'>;
+  /** Shows why a control failed. */
+  toast: Pick<Toast, 'show' | 'clear'>;
+  /** Whether Settings is open, which F8 leaves alone. */
+  settings: Pick<Settings, 'isOpen'>;
+}
+
 /** The list as the page composes it, with what the page runs of it. */
-export function listFeature(inputs: ListInputs) {
-  const { root, list, head, panel, dialogHost, search, pool, view, page, selection, rowControl, signal, now, wanted, callRoute, newOp, showError, select, openRowLink, openFile, layered, draw, settingsOpen } = inputs;
-  const drawer = listDrawer({ root, drawer: inputs.side, sliver: inputs.sliver, backdrop: inputs.backdrop, list, head, listDialog: inputs.listDialog, dialogHost, view, wanted, draw, signal });
-  const localPage = inputs.local;
-  const standalone = inputs.standalone;
-  const openNewTab = inputs.openNewTab;
+export function listFeature(ports: ListPorts, owners: ListOwners) {
+  const { store, root, list, dialogHost, signal, now } = ports;
+  const { list: listed, session, connection, selection, rowControl, search, layout, links, selecting, documents, history, cards, toast, settings } = owners;
+  const pool = links.pool;
+  const groups = listGroups(store);
+  const rowAction = rowActions(store, ports, listed, session, toast);
+  const drawer = listDrawer(store, ports, signal, layout, rowAction);
   let listFocus: string | null = null;
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `closes` counts what closed every row's menu, `rowCloses` what closed one row's. */
   let closes = 0;
@@ -109,7 +99,7 @@ export function listFeature(inputs: ListInputs) {
       const box = links.getBoundingClientRect();
       if (box.height === 0) continue;
       const stop = links.closest<HTMLElement>('.row')?.tabIndex === 0;
-      for (const pill of links.querySelectorAll<HTMLElement>('.pill[data-action="open-link"]')) {
+      for (const pill of links.querySelectorAll<HTMLElement>('.pill[data-link]')) {
         const rect = pill.getBoundingClientRect();
         const index = stop && rect.top >= box.top - 0.5 && rect.bottom <= box.bottom + 0.5 && rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 ? 0 : -1;
         if (pill.tabIndex !== index) pill.tabIndex = index;
@@ -130,7 +120,7 @@ export function listFeature(inputs: ListInputs) {
     // Set only where it changes, so a redraw that changes nothing writes nothing.
     const set = (one: HTMLElement, index: number): void => { if (one.tabIndex !== index) one.tabIndex = index; };
     for (const one of stops) set(one, one === stop ? 0 : -1);
-    for (const pill of list.querySelectorAll<HTMLElement>('.pill[data-action="open-link"], .row-head .questions')) set(pill, pill.closest('.row') === stop ? 0 : -1);
+    for (const pill of list.querySelectorAll<HTMLElement>('.pill[data-link], .row-head .questions')) set(pill, pill.closest('.row') === stop ? 0 : -1);
     fitListLinks();
   };
   window.addEventListener('resize', fitListLinks, { signal });
@@ -139,14 +129,6 @@ export function listFeature(inputs: ListInputs) {
   const listResized = typeof ResizeObserver === 'function' ? new ResizeObserver(fitListLinks) : null;
   listResized?.observe(list);
   signal.addEventListener('abort', () => listResized?.disconnect());
-  /** Keeps a group's open or closed choice for the next load; a page whose storage refuses keeps it until it reloads. */
-  const keepGroup = (group: string, open: boolean): void => {
-    const read = device.readJson(GROUPS_KEY);
-    const kept = read !== null && typeof read === 'object' && !Array.isArray(read) ? (read as Record<string, boolean>) : {};
-
-    // Storage full or refused: the choice lasts this load.
-    device.writeJson(GROUPS_KEY, { ...kept, [group]: open });
-  };
   /** Places each open row menu at its row again (`placeRowMenu`), as after a draw that moved its row. */
   const placeRowMenus = (): void => {
     for (const anchor of list.querySelectorAll<HTMLElement>('.row-menu-anchor')) placeRowMenu(anchor);
@@ -157,18 +139,20 @@ export function listFeature(inputs: ListInputs) {
    * tab); any other acts in place, selecting the row behind a phone's list or a drawer, which stay shown.
    */
   const forRow = (key: string, run: () => void, opens = false): void => {
-    const row = rowByKey(key);
+    const row = listed.rowByKey(key);
     if (row === null) return;
-    if (row.workItemId === null || (row.workItemId === page().scope?.workItemId && (wanted() === null || wanted() === row.workItemId))) {
+    const wanted = selection.wanted();
+    if (row.workItemId === null || (row.workItemId === session.scope()?.workItemId && (wanted === null || wanted === row.workItemId))) {
       // The shown work item behind a phone's list comes forward for a control that shows it, which runs once select has drawn it, after any
-      // card comment it sends first, unless another choice came meanwhile.
-      if (opens && row.workItemId !== null && isPhone() && view.list) {
+      // card comment it sends first, unless another choice came meanwhile. Only a work item the page chose can be behind the list; before
+      // any choice the list is the page's view, and the control runs at once.
+      if (opens && row.workItemId !== null && wanted !== null && layout.listing()) {
         const id = row.workItemId;
         // select() takes the next token at once; a later select takes another.
         const token = selection.choice() + 1;
 
-        void select(id).then(() => {
-          if (selection.latest(token) && wanted() === id && page().scope?.workItemId === id) run();
+        void selecting.select(id).then(() => {
+          if (selection.latest(token) && selection.wanted() === id && session.scope()?.workItemId === id) run();
         });
         return;
       }
@@ -176,7 +160,7 @@ export function listFeature(inputs: ListInputs) {
       return;
     }
     rowControl.wait(key, run);
-    void select(row.workItemId, null, !opens);
+    void selecting.select(row.workItemId, null, !opens);
   };
   list.addEventListener('focusin', (event) => {
     const target = event.target as HTMLElement;
@@ -193,7 +177,7 @@ export function listFeature(inputs: ListInputs) {
   list.addEventListener('keydown', (event) => {
     if (event.defaultPrevented) return;
     const target = event.target as HTMLElement;
-    if (target.matches('.pill[data-action="open-link"], .row-head .questions') && (event.key === 'Enter' || event.key === ' ')) {
+    if (target.matches('.pill[data-link], .row-head .questions') && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       target.click();
       return;
@@ -218,10 +202,10 @@ export function listFeature(inputs: ListInputs) {
     if (event.key === 'Escape' && rowControl.take() !== null) event.preventDefault();
   }, { capture: true, signal });
   root.addEventListener('keydown', (event) => {
-    if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !page().connected || view.dialog !== null || settingsOpen() || root.querySelector('.dialog-backdrop') !== null) return;
+    if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !connection.connected() || rowAction.dialog() !== null || settings.isOpen() || root.querySelector('.dialog-backdrop') !== null) return;
     event.preventDefault();
-    const rows = page().groups.flatMap((group) => group.rows.map((row) => ({ group, row })));
-    const workItemId = page().scope?.workItemId;
+    const rows = listed.get().groups.flatMap((group) => group.rows.map((row) => ({ group, row })));
+    const workItemId = session.scope()?.workItemId;
     const selected = listFocus ?? (workItemId == null ? null : `item:${workItemId}`);
     const at = rows.findIndex(({ row }) => rowKey(row) === selected);
     const start = at < 0 ? (event.shiftKey ? rows.length : -1) : at;
@@ -229,29 +213,27 @@ export function listFeature(inputs: ListInputs) {
       const entry = rows[((start + (event.shiftKey ? -step : step)) % rows.length + rows.length) % rows.length]!;
       // A stripe is the server's operator-turn signal.
       if (!['blocked', 'review'].includes(entry.group.key) || entry.row.stripe === null || entry.row.workItemId === null) continue;
-      listFocus = rowKey(entry.row);
-      const hidden = !search.filtered(page().groups).groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus));
+      const key = rowKey(entry.row);
+      listFocus = key;
+      const hidden = !search.filtered(listed.get().groups).groups.some((group) => group.rows.some((row) => rowKey(row) === key));
       if (hidden) search.clearAll();
-      view.collapsed.delete(entry.group.key);
-      keepGroup(entry.group.key, true);
-      if (entry.row.band !== null) view.bands.set(`${entry.group.key}:${entry.row.band}`, true);
-      void select(entry.row.workItemId);
-      draw();
-      const target = listRowElement(listFocus);
+      // Drawn at once, with its group and band open.
+      groups.show(entry.group.key, entry.row.band);
+      void selecting.select(entry.row.workItemId);
+      const target = listRowElement(key);
       target?.focus({ preventScroll: true });
       target?.scrollIntoView?.({ block: 'nearest' });
       break;
     }
   }, { signal });
-  const rowByKey = inputs.rows.rowByKey;
   /** The server's request fields that name a row: a work item's ID, or a pool ticket's. */
   const rowTarget = (row: PageRow): { workItemId: number } | { ticketId: number } => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
   /** Opens a row's link in this computer's default browser, or shows why not. */
   const openOnComputer = (row: PageRow, url: string): void =>
-    void callRoute(ROW_OPEN, { opId: newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || showError(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
+    void ports.callRoute(ROW_OPEN, { opId: ports.newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || toast.show(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`), 'warning'));
   /**
    * Shows a pool ticket in the work item's place (`pool.show`), at `url` for one of its links: the list's focus moves to its row, and the
-   * drawer closes. False where it does not show.
+   * drawer closes. False where it does not show. The link tabs' change draws the page.
    */
   const showPool = (key: string, url: string | null = null): boolean => {
     if (!pool.show(key, url)) {
@@ -260,7 +242,6 @@ export function listFeature(inputs: ListInputs) {
 
     listFocus = key;
     drawer.close();
-    draw();
     return true;
   };
   /**
@@ -268,7 +249,7 @@ export function listFeature(inputs: ListInputs) {
    * Without embedding, ordinary clicks use the extension's tab group, then the installed app's default browser or a new tab.
    */
   const openLink = (key: string, which: string, external = false): void => {
-    const row = rowByKey(key);
+    const row = listed.rowByKey(key);
     const url = row === null ? null : rowLink(row, which);
     const target = url === null ? null : tabUrl(url);
 
@@ -277,9 +258,9 @@ export function listFeature(inputs: ListInputs) {
     }
 
     if (external) {
-      if (localPage()) {
+      if (connection.local()) {
         openOnComputer(row, url);
-      } else openNewTab(target);
+      } else ports.openNewTab(target);
       return;
     }
 
@@ -288,154 +269,43 @@ export function listFeature(inputs: ListInputs) {
       return;
     }
 
-    openRowLink(key, row, target, () => {
-      if (standalone() && localPage()) {
-        openOnComputer(row, url);
-        return;
-      }
-
-      openNewTab(target);
-    });
+    links.openRowLink(key, row, target);
   };
   /**
-   * A control of a row's menu, the header's for the open work item or a pool ticket's in the list: one with a form opens it, any other runs at
-   * once.
+   * Opens a row's web link, `target` as `openRowLink` took it, where neither its link tab nor the extension's tab group takes it: in the installed
+   * app on this computer, in the default browser, which the server opens for the row's link as the row gives it; else in a new browser tab.
    */
-  const chooseAction = (key: string, id: string): void => {
-    const row = rowByKey(key);
-    const action = row?.actions.find((one) => one.id === id);
+  const openOutside = (row: PageRow, target: string): void => {
+    const url = [row.url, ...row.links.map((link) => link.url)].find((one) => one !== '' && tabUrl(one) === target);
 
-    // A work item's controls run only on the open one, as the server checks.
-    if (row === null || action === undefined || view.acting || (row.workItemId !== null && row.workItemId !== selectedRow(page())?.workItemId)) {
-      draw();
-      return;
-    }
-
-    if (action.form === null) {
-      void runAction(key, action, {});
-      draw();
-      return;
-    }
-
-    view.dialog = formDialog(key, action, action.form, now());
-    draw();
-
-    // A form starts in its main text box; a confirmation starts on Cancel, so Enter cancels it.
-    if (hasMainText(action.form)) {
-      dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
-    } else if (action.form.fields.length === 0) {
-      dialogHost.querySelector<HTMLElement>('.dialog-foot [data-action="dialog-cancel"]')?.focus();
-    }
-  };
-  /** A row's VS Code control on the selected work item: the server opens its window in VS Code, or says why not. */
-  const runCommand = async (): Promise<void> => {
-    const row = selectedRow(page());
-
-    // The selected row is always a work item's.
-    if (row === null || row.workItemId === null || view.acting) {
-      draw();
-      return;
-    }
-
-    view.acting = true;
-    draw();
-
-    const answer = await callRoute(ROW_COMMAND, { scopeGen: page().scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId });
-
-    view.acting = false;
-    showError('value' in answer ? null : String(answer.failed.body['error'] ?? `Open in VS Code did not work (status ${answer.failed.status}).`));
-    draw();
-  };
-  /**
-   * Runs a row's control, named by its ID: `row-action` on the selected work item, or `pool-action` on a pool ticket; the server checks again that
-   * its row still offers it.
-   */
-  const runAction = async (key: string, { id, label }: PageAction, extra: RowControl): Promise<void> => {
-    const row = rowByKey(key);
-
-    view.acting = true;
-    draw();
-
-    const answer =
-      row === null
-        ? { failed: { status: 409, body: { error: 'This work item is no longer in the list.' } } }
-        : row.workItemId !== null
-          ? await callRoute(ROW_ACTION, { scopeGen: page().scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId, id, ...extra })
-          : await callRoute(POOL_ACTION, { opId: newOp(), ticketId: row.ticketId ?? -1, id, ...extra });
-
-    view.acting = false;
-    view.dialog = null;
-    showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null);
-    draw();
-  };
-  const dialogGo = async (): Promise<void> => {
-    const dialog = view.dialog;
-
-    if (dialog === null || view.acting) {
-      return;
-    }
-
-    const sent = formReady(dialog) ? formSent(dialog) : null;
-
-    // A form not given yet goes back to its text; a missing or early date, to its box.
-    if (sent === null) {
-      dialogHost.querySelector<HTMLElement>(formReady(dialog) ? '.dialog-date' : '.dialog-input')?.focus();
-      return;
-    }
-
-    await runAction(dialog.row, dialog.action, sent);
-  };
-  // A form keeps what the operator entered in the view, so a redraw while it is open changes nothing of it, and enables its button without a
-  // redraw under the caret.
-  const keepDialog = (event: Event): void => {
-    const field = event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-    const dialog = view.dialog;
-    const index = Number(field.dataset['field'] ?? NaN);
-
-    if (dialog === null || !(index in dialog.values)) {
-      return;
-    }
-
-    if (field.type === 'date') {
-      dialog.day = field.value;
-      // Picking a date chooses On.
-      dialog.values[index] = field.value === '' ? dialog.values[index]! : 'date';
-      draw();
+    if (ports.standalone() && connection.local() && url !== undefined) {
+      openOnComputer(row, url);
     } else {
-      dialog.values[index] = field.value;
-    }
-
-    const go = dialogHost.querySelector<HTMLButtonElement>('[data-action="dialog-go"]');
-
-    if (go !== null) {
-      go.disabled = view.acting || !formReady(dialog);
+      ports.openNewTab(target);
     }
   };
-
-  dialogHost.addEventListener('input', keepDialog);
-  dialogHost.addEventListener('change', keepDialog);
   /** The row the list draws selected: the pool ticket shown, else the work item opening or open. */
-  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (selection.pending() ?? page().scope?.workItemId ?? null));
+  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (selection.pending() ?? session.scope()?.workItemId ?? null));
 
   /** What a row menu's items do, in the list and in the header (header.tsx `menuRows`). */
   const rowMenuActions: RowMenuActions = {
-    act: (key, id) => forRow(key, () => chooseAction(key, id)),
-    command: (key) => forRow(key, () => void runCommand()),
-    report: (key, file) =>
-      forRow(key, () => openFile(file), true),
-    history: (key) => forRow(key, () => inputs.openHistory(), true),
+    act: (key, id) => forRow(key, () => rowAction.choose(key, id)),
+    command: (key) => forRow(key, () => void rowAction.runCommand()),
+    report: (key, file) => forRow(key, () => documents.openFile(file), true),
+    // History opens once its work item shows, after the work item's kept tabs are back.
+    history: (key) => forRow(key, () => history.openWithTabs(), true),
     openLink: (key, which, external) => openLink(key, which, external),
   };
   /** What the list's rows, headings and pills do (list.tsx). */
   const listActions: ListActions = {
     open: (key, workItemId) => {
       listFocus = key;
-      void select(workItemId);
+      void selecting.select(workItemId);
     },
-    // A row's waiting questions open its work item at its oldest open card (PRD R103).
+    // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
     questions: (key, workItemId) => {
       listFocus = key;
-      inputs.gotoQuestions(workItemId);
+      cards.forRow(workItemId, selecting.select(workItemId));
     },
     // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
     poolRow: (key) => showPool(key),
@@ -443,29 +313,18 @@ export function listFeature(inputs: ListInputs) {
       listFocus = key;
     },
     openLink: (key, which, external) => openLink(key, which, external),
-    group: (group) => {
-      if (!view.collapsed.delete(group)) {
-        view.collapsed.add(group);
-      }
+    group: groups.toggleGroup,
+    band: groups.toggleBand,
+  };
+  const dialogActions: DialogActions = { cancel: rowAction.cancel, go: rowAction.go, enter: rowAction.enter, pick: rowAction.pick };
+  const drawDialog = (): void => mount(dialogHost, renderDialog(rowAction.dialog(), rowAction.acting(), dialogActions));
+  /** Whether a change of the row control's slice is an entry in the open form, which draws the form alone, not the page under the caret. */
+  const entry = (next: RowAction, before: RowAction): boolean => next.acting === before.acting && next.dialog !== null && before.dialog !== null;
 
-      keepGroup(group, !view.collapsed.has(group));
-      draw();
-    },
-    band: (band) => {
-      view.bands.set(band, !bandOpen(band, view.bands));
-      draw();
-    },
-  };
-  const dialogActions: DialogActions = {
-    cancel: () => {
-      view.dialog = null;
-      draw();
-    },
-    go: () => void dialogGo(),
-  };
+  signal.addEventListener('abort', rowAction.subscribe((next, before) => entry(next, before) && drawDialog()));
   /** The list's drawer opened or closed by the header's list button. */
   const toggleDrawer = (): void => {
-    if (view.drawer === null) {
+    if (drawer.shown() === null) {
       drawer.open('open');
     } else {
       drawer.close();
@@ -473,34 +332,43 @@ export function listFeature(inputs: ListInputs) {
   };
 
   // Pills that a draw left clipped onto line 2's hidden wrap stop being keyboard stops.
-  inputs.moments.drawn.subscribe(fitListLinks);
+  ports.moments.drawn.subscribe(fitListLinks);
 
-  /** A tree whose row menus run the list's row controls. */
-  const rowControls = (tree: ComponentChild): ComponentChild => h(RowMenuActionsContext.Provider, { value: rowMenuActions }, tree);
+  /** A tree whose row menus run the list's row controls, and whose heads read whether a control runs and whether the drawer shows. */
+  const rowControls = (tree: ComponentChild): ComponentChild =>
+    h(RowMenuActionsContext.Provider, { value: rowMenuActions }, h(ListShownContext.Provider, { value: { acting: rowAction.acting(), drawer: drawer.shown() !== null } }, tree));
 
   return {
     drawer,
     toggleDrawer,
-    rowMenuActions,
+    rowControls,
+    /** Runs `listener` after each change of what the list shows of its own that the page draws: its open groups and bands, a row control's form opened or closed or its run, the drawer. */
+    subscribe: (listener: () => void): (() => void) => {
+      const stops = [groups.subscribe(listener), rowAction.subscribe((next, before) => entry(next, before) || listener()), drawer.subscribe(listener)];
+
+      return () => stops.forEach((stop) => stop());
+    },
     /** Draws the list's rows and the row control's form, keeping the focus where it was in the list. */
     draw: (): void => {
       drawer.draw();
       // A search shows only the rows that match, in every group, open (PRD R63).
-      const listed = search.filtered(page().groups);
-      mount(dialogHost, renderDialog(view.dialog, view.acting, dialogActions));
+      const shown = search.filtered(listed.get().groups);
+      const { collapsed, bands } = groups.get();
+      drawDialog();
 
-      layered();
+      ports.layers.sync();
       const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
       const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
       const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
-      if (listFocus !== null && !page().groups.some((group) => group.rows.some((row) => rowKey(row) === listFocus))) listFocus = null;
-      mount(list, rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listed.groups, listSelected(), view.collapsed, listed.filtering, rowMenuState(view), view.bands, true, sourceIcons(page().header), menuCloseOn), h(SearchEnd, { search, empty: listed.groups.every((group) => group.rows.length === 0) })))));
+      if (listFocus !== null && listed.rowByKey(listFocus) === null) listFocus = null;
+      const menuState = rowMenuState(rowAction.acting(), dotView(connection.view(), now()));
+      mount(list, rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) })))));
       if (focusedRow !== undefined && document.activeElement !== focused) {
-        const group = page().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
+        const group = listed.get().groups.find((one) => one.rows.some((row) => rowKey(row) === focusedRow));
         const row = listRowElement(focusedRow);
         const heading = group === undefined ? null : [...list.querySelectorAll<HTMLElement>('.group-head')].find((one) => one.dataset['group'] === group.key);
         let target = row ?? heading;
-        if (group !== undefined && view.collapsed.has(group.key) && !listed.filtering) target = heading;
+        if (group !== undefined && collapsed.has(group.key) && !shown.filtering) target = heading;
         else if (focusLink !== undefined) target = row?.querySelector<HTMLElement>(`[data-link="${focusLink}"]`) ?? row;
         target?.focus({ preventScroll: true });
         target?.scrollIntoView?.({ block: 'nearest' });
@@ -509,7 +377,9 @@ export function listFeature(inputs: ListInputs) {
     },
     placeRowMenus,
     forRow,
-    runCommand,
+    /** The VS Code control on the selected work item, which History's Open folder runs. */
+    runCommand: rowAction.runCommand,
+    openOutside,
     /** The list's focus moves to a row, without drawing. */
     focusRow: (key: string | null): void => {
       listFocus = key;
@@ -521,19 +391,8 @@ export function listFeature(inputs: ListInputs) {
       if (key === undefined) closes++;
       else rowCloses.set(key, (rowCloses.get(key) ?? 0) + 1);
     },
-    /** A pool ticket shown in the work item's place (PRD R125). */
-    poolView: {
-      /** Its row key, before the checks `row` makes; null with none. */
-      shown: (): string | null => pool.shown(),
-      row: (): PageRow | null => pool.row(),
-      /** A work item, one of its sessions or a tab was chosen: the work item shows again. */
-      end: (): void => pool.end(),
-      /** Draws its head, with its link tabs alone, and its Browser pane. */
-      draw: (row: PageRow, strip: Omit<TabStripOptions, 'kinds'>): void => {
-        mount(head, [h(HeaderActionsContext.Provider, { value: inputs.headerActions }, rowControls(barFrame(renderPoolHead(row, view)))), renderPoolTabs({ ...strip, kinds: [pool.strip] })]);
-        pool.draw(panel, row);
-      },
-    },
+    /** Closes the row control's form, as another work item is chosen. */
+    cancelDialog: rowAction.cancel,
   };
 }
 

@@ -86,10 +86,10 @@ export interface LinksOwners {
   /** History's tab kind: a work item with links opens on Browser while History is closed. */
   history: { readonly kind: Pick<TabKind, 'shows'> };
   /**
-   * The list, which runs a row's control once its work item shows (listFeature.ts `forRow`); built after the link tabs and typed here, since
-   * it shows their pool ticket.
+   * The list, which runs a row's control once its work item shows (listFeature.ts `forRow`) and opens a row's link outside the page where no tab
+   * takes it (`openOutside`); built after the link tabs and typed here, since it shows their pool ticket.
    */
-  rows(): { forRow(key: string, run: () => void, opens: boolean): void };
+  rows(): { forRow(key: string, run: () => void, opens: boolean): void; openOutside(row: PageRow, url: string): void };
 }
 
 /** A pool ticket shown in the work item's place (architecture.md § Web page, Row actions): its link tabs alone, with no conversation beside them. */
@@ -119,8 +119,8 @@ export interface Links {
   readonly pool: Pool;
   /** Opens a web link's tab, named `name` when the work item has none for it, or selects the tab it has; without `chosen`, as for a route, never in a browser tab. */
   openLink(url: string, name?: string, chosen?: boolean): void;
-  /** Opens a row's web link: in its work item's link tab, else in the extension's tab group, else `otherwise`; a pool ticket's shows with `pool.show`. */
-  openRowLink(key: string, row: PageRow, url: string, otherwise: () => void): void;
+  /** Opens a row's web link: in its work item's link tab, else in the extension's tab group, else outside the page (the list's `openOutside`); a pool ticket's shows with `pool.show`. */
+  openRowLink(key: string, row: PageRow, url: string): void;
   /**
    * Opens a web link in Markdown text that would open in a new tab, as a reply's: in its own embedded tab, else in the extension's tab group when
    * it answers; false when neither can, so the browser opens it.
@@ -501,13 +501,13 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     },
     pool,
     openLink,
-    openRowLink: (key, row, url, otherwise) => {
+    openRowLink: (key, row, url) => {
       if (owners.settings.iframeBrowser() && iframe.available && row.workItemId !== null && frameUrl(url)) {
         owners.rows().forRow(key, () => openBrowserLink(url), true);
         return;
       }
 
-      openTab(url, otherwise);
+      openTab(url, () => owners.rows().openOutside(row, url));
     },
     selected: (id) => {
       if (tabs.waiting() !== null && tabs.waiting()!.workItemId !== id) tabs.drop();

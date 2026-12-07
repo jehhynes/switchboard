@@ -4,7 +4,7 @@ import type { PageDocuments, PageState } from './shell/pageState.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
 import { MarkdownLinksContext } from './markdown/markdownLinks.js';
 import type { MarkdownLinks } from './markdown/markdownLinks.js';
-import { collapsedGroups, GROUPS_KEY, rowKey } from './list/listState.js';
+import { rowKey } from './list/listState.js';
 import { newView } from './shell/pageUiState.js';
 import type { PageUiState } from './shell/pageUiState.js';
 import { LIGHT_SCHEME } from './console/console.js';
@@ -14,9 +14,9 @@ import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
-import { HeaderActionsContext, renderHeader, RowMenuActionsContext } from './conversation/header.js';
+import { HeaderActionsContext, renderHeader, renderPoolHead } from './conversation/header.js';
 import type { HeaderActions } from './conversation/header.js';
-import { renderMaximize, renderSideSwitch, renderTabs } from './tabs/strip.js';
+import { renderMaximize, renderPoolTabs, renderSideSwitch, renderTabs } from './tabs/strip.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './shell/layout.js';
 import { renderTimeline, timelineInputs } from './conversation/timeline.js';
 import type { TimelineActions } from './conversation/timeline.js';
@@ -185,7 +185,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     relayout();
     draw();
 
-    if (listView.drawer.mode() && view.drawer === null) {
+    if (listView.drawer.mode() && listView.drawer.shown() === null) {
       head.querySelector<HTMLElement>('.list-toggle')?.focus();
     } else {
       root.querySelector<HTMLElement>('.side-head .list-pin')?.focus();
@@ -303,9 +303,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
   const dropFileIcons = registerFileIconLoader({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
 
-  // The groups the operator opened or closed on an earlier load.
-  view.collapsed = collapsedGroups(device.read(GROUPS_KEY));
-
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
   // The page's listeners on its root, the document and the window end with the page.
@@ -402,7 +399,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     wide,
     scope: session.scope,
     maximized: shownLayout.maximized,
-    endPool: () => listView.poolView.end(),
+    endPool: () => links.pool.end(),
     draw: () => draw(),
     keepScroll: () => keepScroll(),
     leaving: (next) => leaving(next),
@@ -475,7 +472,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   });
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
-  const layers = pageLayers(root, { drawer: () => (view.drawer !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
+  const layers = pageLayers(root, { drawer: () => (listView.drawer.shown() !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyTab = historyFeature(
     { store, post: (name, body, options) => post(name, body, false, options), signal: listening.signal, now: () => deps.now() },
@@ -717,47 +714,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     history: historyTab.open,
   };
   /** A head drawn with the header's controls and the open work item's row menu. */
-  const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, h(RowMenuActionsContext.Provider, { value: listView.rowMenuActions }, tree));
-
-  // The list (listFeature.ts): its header's rows, row menus and controls, the drawer and a pool ticket's view in the work item's place.
-  const listView: List = listFeature({
-    root,
-    list,
-    side: shell.side,
-    sliver: shell.sliver,
-    backdrop: shell.backdrop,
-    head,
-    panel,
-    dialogHost,
-    listDialog,
-    search,
-    pool: links.pool,
-    view,
-    page,
-    rows: listed,
-    selection,
-    rowControl,
-    signal: listening.signal,
-    now: () => deps.now(),
-    wanted: () => wanted(),
-    local: link.local,
-    standalone: () => standalone(),
-    settingsOpen: () => settingsPane.isOpen(),
-    callRoute,
-    newOp: () => newOp(),
-    showError: (text) => showError(text),
-    select: selecting.select,
-    openRowLink: (key, row, url, otherwise) => links.openRowLink(key, row, url, otherwise),
-    openNewTab: (url) => openNewTab(url),
-    openFile: (path) => documents.openFile(path),
-    openHistory: historyTab.openWithTabs,
-    // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
-    gotoQuestions: (workItemId) => cards.forRow(workItemId, selecting.select(workItemId)),
-    headerActions,
-    layered: () => layers.sync(),
-    draw: () => draw(),
-    moments,
-  });
+  const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, listView.rowControls(tree));
 
   /** Shows why something was refused or failed in the toast, or hides a refusal shown there with null. */
   const showError = (text: string | null): void => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning'));
@@ -766,6 +723,29 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send; it follows the session shown and the
   // connection itself and ends with the page.
   const composer = composerFeature(store, composerHost, { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, session, link, selection, shownLayout, tabs, cards, listening.signal);
+  // The list (listFeature.ts): its rows, row menus and controls, and the drawer.
+  const listView: List = listFeature(
+    {
+      store,
+      root,
+      list,
+      drawer: shell.side,
+      sliver: shell.sliver,
+      backdrop: shell.backdrop,
+      head,
+      dialogHost,
+      listDialog,
+      signal: listening.signal,
+      callRoute,
+      newOp: () => newOp(),
+      now: () => deps.now(),
+      standalone: () => standalone(),
+      openNewTab: (url) => openNewTab(url),
+      layers,
+      moments,
+    },
+    { list: listed, session, connection: link, selection, rowControl, search, layout: shownLayout, links, selecting, documents, history: historyTab, cards, toast: toastBox, settings: settingsPane },
+  );
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
   const drafting = (): boolean => composer.newDraft.drafting(session.scope()?.workItemId ?? null);
   /** The ended session's note's Resume, and the earlier session's Show current session. */
@@ -879,7 +859,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   panel.addEventListener('scroll', cards.showWaiting);
   window.addEventListener('resize', cards.showWaiting, { signal: listening.signal });
   panel.addEventListener('scroll', () => {
-    if (!choice.homeShown() || listView.poolView.shown() !== null) {
+    if (!choice.homeShown() || links.pool.shown() !== null) {
       return;
     }
 
@@ -965,7 +945,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.connection = dotView(connectionView(), deps.now());
     // A pool ticket shown has its Browser pane alone, with no column beside it. As it comes in the work item's place, where the work item's
     // panes were, and its tabs, are kept from the draw before.
-    const pool = listView.poolView.row();
+    const pool = links.pool.row();
 
     if (pool !== null && !covered) {
       keepScroll();
@@ -1031,7 +1011,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       moments.shown.announce({ tab: null, turnEnded });
       layers.sync();
       paneClasses(panel, ['browser-pane']);
-      listView.poolView.draw(pool, { fit: tabFit.fit, row: rowKey(pool) });
+      // Its head, with its link tabs alone, and its Browser pane.
+      mount(head, [headControls(barFrame(renderPoolHead(pool, view))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip] })]);
+      links.pool.draw(panel, pool);
       // The work item's panes are drawn anew, at their kept places, when it shows again.
       shown = null;
       drawNote();
@@ -1141,7 +1123,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     placeMenus(root, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
-  const fitStripTabs = (): boolean => tabFit.measure((wide() && listView.poolView.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
+  const fitStripTabs = (): boolean => tabFit.measure((wide() && links.pool.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
   /** Retry and Try now: the connection tries at once. */
   const retryNow = (): void => link.retryNow();
   /** Update ready's Reload. */
@@ -1261,7 +1243,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const keepRoute = (): void => {
     // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket shown has no route, so
     // the address stays its work item's.
-    if (backPending || listView.poolView.shown() !== null) {
+    if (backPending || links.pool.shown() !== null) {
       return;
     }
 
@@ -1353,6 +1335,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     });
   };
+  // What the list shows of its own changed (listFeature.ts): drawn at once, as a control moves the focus into what it opens.
+  listening.signal.addEventListener('abort', listView.subscribe(() => settling || listening.signal.aborted || draw()));
   // The link tabs' state also changes outside a draw or an event, as the extension answers or its host asks (linksFeature.ts), when nothing
   // else draws the page; a change during a draw or an event is drawn as it ends (`settling`), so it asks for no draw of its own.
   listening.signal.addEventListener('abort', links.subscribe(() => settling || listening.signal.aborted || drawSoon()));

@@ -6,6 +6,8 @@ import { EMPTY } from '../shell/pageState.js';
 import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
 import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
 import { newView } from '../shell/pageUiState.js';
+import { listGroups } from '../list/listGroups.js';
+import { Store } from '../shell/store.js';
 import { markdownBody } from '../markdown/markdown.js';
 
 import { renderHistory } from '../history/history.js';
@@ -668,16 +670,18 @@ describe('drawing', () => {
     const root = document.createElement('div');
     const groups = [listGroup('progress', [listRow(1)]), listGroup('snoozed', [listRow(4)]), listGroup('done', [listRow(5), listRow(6)])];
 
-    expect(newView().collapsed).toEqual(new Set(['done', 'snoozed']));
-    root.innerHTML = html(renderList(groups, 1, newView().collapsed));
+    const collapsed = listGroups(new Store()).get().collapsed;
+
+    expect(collapsed).toEqual(new Set(['done', 'snoozed']));
+    root.innerHTML = html(renderList(groups, 1, collapsed));
     expect(root.querySelector('[data-group="snoozed"] .group-head')!.getAttribute('aria-expanded')).toBe('false');
     expect(root.querySelectorAll('[data-group="snoozed"] .row')).toHaveLength(0);
-    root.innerHTML = html(renderList(groups, 1, newView().collapsed));
+    root.innerHTML = html(renderList(groups, 1, collapsed));
     expect(root.querySelector('[data-group="done"] .group-head')!.getAttribute('aria-expanded')).toBe('false');
     expect(root.querySelector('[data-group="done"] .codicon-chevron-right')).not.toBeNull();
     expect(root.querySelector('[data-group="done"] .group-count')!.textContent).toBe('2');
     expect(root.querySelectorAll('[data-group="done"] .row')).toHaveLength(0);
-    root.innerHTML = html(renderList(groups, 6, newView().collapsed));
+    root.innerHTML = html(renderList(groups, 6, collapsed));
     expect([...root.querySelectorAll('[data-group="done"] .row')].map((row) => row.getAttribute('data-work-item'))).toEqual(['6']);
     expect(html(renderList([listGroup('progress', [])], null, new Set()))).toBe('<p class="empty">No work items yet. They appear here when Switchboard starts one.</p>');
   });
