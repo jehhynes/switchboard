@@ -9,7 +9,7 @@ import { renderHeader } from '../../conversation/header.js';
 import { FileBody } from '../../files/fileView.js';
 import { worktreeMarkdown } from '../../changes/changesMarkdown.js';
 import { localMarkdown } from '../../files/localLinks.js';
-import { cardHandlers, listRow, timelineOf } from '../../test/pageFixtures.js';
+import { cardHandlers, listRow, timelineOf, timelineUi } from '../../test/pageFixtures.js';
 import { inertControls } from '../../test/html.js';
 import { renderList } from '../../list/list.js';
 import { CardActionsContext, QuestionCard } from '../../conversation/questionCard.js';
@@ -76,7 +76,7 @@ describe('text with markup characters', () => {
   it("stays text in the operator's message and inside a reply's Markdown", () => {
     const message: MessageView = { type: 'message', id: 'm1', sessionId: 's', workItemId: 1, at: AT, ord: 1, provisional: false, withdrawn: false, origin: 'typed', text: tricky('message'), delivery: 'sent', error: null };
     const reply: ReplyView = { type: 'reply', id: 'r1', sessionId: 's', at: AT, ord: 2, provisional: false, kind: 'reply', answers: null, opening: `Said: ${TRICKY}`, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null };
-    const host = drawn(timelineOf({ ...state({ items: [message, reply] }) }, newView(), AT));
+    const host = drawn(timelineOf({ ...state({ items: [message, reply] }) }, timelineUi(), AT));
 
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('.message .bubble')!.textContent).toContain(tricky('message'));

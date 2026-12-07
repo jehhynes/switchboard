@@ -18,11 +18,9 @@ import { HeaderActionsContext, renderHeader, renderPoolHead } from './conversati
 import type { HeaderActions } from './conversation/header.js';
 import { renderMaximize, renderPoolTabs, renderSideSwitch, renderTabs } from './tabs/strip.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './shell/layout.js';
-import { renderTimeline, timelineInputs } from './conversation/timeline.js';
-import type { TimelineActions } from './conversation/timeline.js';
-import { interactions } from './conversation/interactions.js';
+import { timelineView } from './conversation/timelineView.js';
+import { cardsSending, interactions } from './conversation/interactions.js';
 import { fitFade } from './conversation/replyFade.js';
-import type { CardActions } from './conversation/questionCard.js';
 import { renderEmpty, renderNoWorkItem } from './shell/emptyState.js';
 import { toast } from './shell/toast.js';
 import { renderEndedNote } from './conversation/composer.js';
@@ -390,16 +388,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    */
   const conversationKind: TabKind = newConversationKind({
     draw: (pane) => {
-      const at = Date.now();
-      const drawn = timelineDrawn.get(pane);
-
-      // A timeline drawn from the same inputs is left as it is, so an event that changes nothing in it, such as a list change, costs nothing here.
-      if (drawn === undefined || !preactPanes.has(pane) || timelineInputs(page(), view, at, drafting()).some((one, index) => one !== drawn[index])) {
-        drawPane(pane, renderTimeline(page(), view, at, timelineActions, cardActions, drafting()));
-        // After the draw, which opens the newest reply for good in `view.open` when it has to.
-        timelineDrawn.set(pane, timelineInputs(page(), view, at, drafting()));
-      }
-
+      drawPane(pane, timeline.tree());
       drawDiagrams(pane);
     },
     // A conversation not yet drawn in this page's life keeps the place it had.
@@ -846,11 +835,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // A pane holds Preact's tree, or what the page draws into it itself: an open artifact or a console, whose frame, media and terminal must not be
   // redrawn. Each hand-over empties it first.
   const preactPanes = new Set<HTMLElement>();
-  /** The inputs of the timeline last drawn in a pane (`timelineInputs`), until another tree is drawn in it. */
-  const timelineDrawn = new WeakMap<HTMLElement, unknown[]>();
   const drawPane = (pane: HTMLElement, tree: ComponentChild): void => {
-    timelineDrawn.delete(pane);
-
     if (!preactPanes.has(pane)) {
       pane.replaceChildren();
       preactPanes.add(pane);
@@ -886,8 +871,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   };
   const takePane = (pane: HTMLElement): void => {
-    timelineDrawn.delete(pane);
-
     if (preactPanes.delete(pane)) {
       unmount(pane);
     }
@@ -1130,8 +1113,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
             // A fade with the focus gives it to its reply, as a click on it does, rather than leaving it to the page.
             const focused = short.find((fade) => fade === document.activeElement)?.dataset['reply'];
 
-            short.forEach((fade) => view.open.add(`more:${fade.dataset['reply']}`));
-            draw();
+            timeline.open(short.map((fade) => `more:${fade.dataset['reply']}`));
             if (focused !== undefined) {
               [...root.querySelectorAll<HTMLElement>('li.reply')].find((reply) => reply.dataset['id'] === focused)?.focus();
             }
@@ -1516,36 +1498,19 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   listening.signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
   // ---- Interactions (interactions.ts): question cards (PRD R103), a provider's requests and prompts in the terminal ----
-  const asked = interactions({
-    root,
-    view,
-    page,
-    callRoute,
-    callRetrying,
-    takeUnsent: (messageId) => composer.takeUnsent(messageId),
-    newOp: () => newOp(),
-    showError: (text) => showError(text),
-    draw: () => draw(),
-    toEnd: () => toEnd(),
-  });
+  const asked = interactions(store, { callRoute, callRetrying, newOp: () => newOp() }, listening.signal, session, link, composer);
+  // What the Chat tab's timeline draws, and its folds (timelineView.ts).
+  const timeline = timelineView(store, panel, listening.signal, session, link, settingsShown, listed, asked, composer, cards, earlier, documents);
 
-  /** The question cards' controls (interactions.ts), with links to another card or to the message that answered one. */
-  const cardActions: CardActions = {
-    ...asked.cards,
-    gotoCard: (key) => cards.goto(key),
-    gotoMessage: (id) => cards.gotoMessage(id),
-  };
-  const timelineActions: TimelineActions = {
-    // Back in the composer to read and send again; never sent from here, since the session may have it.
-    resend: (message) => composer.giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
-    copyReply: (reply) => void navigator.clipboard?.writeText(reply.opening),
-    openReply: (id) => openReply(id),
-    earlier: () => void earlier.read(),
-    promptKey: (key) => asked.pressPromptKey(key),
-    requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
-    answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
-    openArtifact: (path) => documents.openArtifact(path),
-  };
+  // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.
+  listening.signal.addEventListener(
+    'abort',
+    asked.subscribe((next, before) => {
+      if (!settling && !listening.signal.aborted) draw();
+      if (cardsSending(next) > cardsSending(before)) toEnd();
+    }),
+  );
+  listening.signal.addEventListener('abort', timeline.subscribe(() => settling || listening.signal.aborted || draw()));
 
   // ---- Clicks ----
   root.addEventListener('click', (event) => {
@@ -1569,18 +1534,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       tabs.saveTab();
     }
   }, { signal: listening.signal });
-  root.addEventListener('toggle', (event) => {
-    const fold = event.target as HTMLDetailsElement;
-    const id = fold.dataset?.['fold'];
-
-    if (id !== undefined) {
-      if (fold.open) {
-        view.open.add(id);
-      } else {
-        view.open.delete(id);
-      }
-    }
-  }, { capture: true, signal: listening.signal });
   // Escape restores the maximized column, after the parts under the page's root, the drawer last (drawer.ts), have had it; a console typing into
   // its session stops its keys first (console.ts), so its Escape stays the session's.
   window.addEventListener('keydown', (event) => {
@@ -1589,12 +1542,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       maximizePanel(false);
     }
   }, { signal: listening.signal });
-  /** Opens a folded reply for good; the reply takes the focus its fade had, rather than leaving it to the page. */
-  const openReply = (id: string): void => {
-    view.open.add(`more:${id}`);
-    draw();
-    [...root.querySelectorAll<HTMLElement>('li.reply')].find((reply) => reply.dataset['id'] === id)?.focus();
-  };
 
   // ---- Resume (architecture.md § Web page) ----
   let resuming = false;
@@ -1768,11 +1715,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         toastBox.show(data.notice.text, 'info');
       }
 
-      // The server's drafts hold what this page changed once they carry the draft it sent last.
-      if (data.type === 'questions' || (data.type === 'hello' && data.questions != null)) {
-        asked.takeDrafts(data.questions);
-      }
-
       // A message this page sent that was not sent: a card's answer goes back to its card, any other text to its own work item's draft.
       if (data.type === 'message' && data.message.delivery === 'not-sent') {
         const message = data.message;
@@ -1820,10 +1762,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         drawSoon();
       }
 
-      if (type === 'session' || type === 'hello') {
-        void asked.readPrompt();
-      }
-
       return true;
   };
 
@@ -1848,7 +1786,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       clearInterval(filePoll);
       strips?.disconnect();
       layers.close();
-      asked.close();
       // The panes' components end with the page, and with them their listeners and observers.
       [...preactPanes].forEach(takePane);
 

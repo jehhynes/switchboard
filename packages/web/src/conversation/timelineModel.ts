@@ -1,11 +1,10 @@
-import type { ArtifactView, ItemView, ReplyView, SessionView } from '@switchboard/protocol';
-import type { PageState } from '../shell/pageState.js';
+import type { ArtifactView, ItemView, ReplyView, ScopeView, SessionView } from '@switchboard/protocol';
 
 /**
  * When the shown session's part of the work item ends: for an earlier session, when the next session of the work item started; Infinity for the
  * current one, or when the server sends no start.
  */
-export function sessionEnd(state: PageState): number {
+export function sessionEnd(state: { readonly scope: ScopeView | null }): number {
   const scope = state.scope;
   const entry = scope?.earlier === true ? scope.workItem : null;
   const shown = entry?.sessions?.find((one) => one.sessionId === scope?.sessionId);

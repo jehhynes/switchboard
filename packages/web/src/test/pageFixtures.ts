@@ -4,13 +4,14 @@ import type { SourceIcon } from '@switchboard/core';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { h } from 'preact';
-import { renderTimeline } from '../conversation/timeline.js';
+import { askerOf, renderTimeline } from '../conversation/timeline.js';
+import type { CardDraft as CardDraftShown } from '../conversation/cardDraft.js';
+import type { ShownPrompt } from '../conversation/interactions.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { TimelineActions } from '../conversation/timeline.js';
 import type { CardActions } from '../conversation/questionCard.js';
 import type { PageState } from '../shell/pageState.js';
-import type { PageUiState } from '../shell/pageUiState.js';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
 import type { CarriedQuestion, LedgerItem } from '@switchboard/conversation/questions';
@@ -58,8 +59,17 @@ export const mainText = (text: string | null = null): FormField => ({ kind: 'tex
 /** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */
 export const snoozeForm = (title: string): PageForm => pageForm('Snooze', 'Snooze', { subtitle: title, fields: [{ kind: 'wake', key: 'until', label: 'Wake on' }] });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
+/** What the timeline draws beside the page's state: the folds open and what the interactions draw, none at first. */
+export interface TimelineUi {
+  open: Set<string>;
+  cards: Map<string, CardDraftShown>;
+  requestValues: Map<string, string>;
+  prompt: ShownPrompt | null;
+}
+export const timelineUi = (): TimelineUi => ({ open: new Set(), cards: new Map(), requestValues: new Map(), prompt: null });
 /** The Chat tab's timeline with handlers that do nothing, for a test that presses nothing in it. */
-export const timelineOf = (state: PageState, view: PageUiState, now = Date.now()) => h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline(state, view, now, timelineHandlers(), cardHandlers()));
+export const timelineOf = (state: PageState, ui: TimelineUi, now = Date.now()) =>
+  h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline({ ...state, ...ui, asker: askerOf(state.header, state.session), drafting: false, now }, timelineHandlers(), cardHandlers()));
 /** Timeline handlers that do nothing. */
 export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), earlier: vi.fn(), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), openArtifact: vi.fn() });
 /** Markdown link handlers that open nothing, leaving web links to the browser. */

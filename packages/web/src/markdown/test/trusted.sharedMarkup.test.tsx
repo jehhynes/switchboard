@@ -10,7 +10,7 @@ import { renderHistory } from '../../history/history.js';
 import type { HistoryHead } from '../../history/history.js';
 import { renderHeader } from '../../conversation/header.js';
 import { renderMarkdown } from '../markdown.js';
-import { timelineOf } from '../../test/pageFixtures.js';
+import { timelineOf, timelineUi } from '../../test/pageFixtures.js';
 import type { MessageView, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 import { inertControls } from '../../test/html.js';
 
@@ -75,7 +75,7 @@ describe('HTML from the shared renderers', () => {
     ];
 
     for (const details of [true, false]) {
-      expect(markupText(timelineOf({ ...state({ items }), messageTimes: details }, newView(), AT))).toEqual([]);
+      expect(markupText(timelineOf({ ...state({ items }), messageTimes: details }, timelineUi(), AT))).toEqual([]);
     }
   });
 

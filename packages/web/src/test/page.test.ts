@@ -19,7 +19,7 @@ import { html } from './html.js';
 import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { DETAIL_MIN } from '../shell/layout.js';
 import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
-import { message, reply, session, scope, listRow, listGroup, artifact, GITHUB_ICON, PROVIDERS, questionsOf, timelineOf, ZOHO_ICON } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, GITHUB_ICON, PROVIDERS, questionsOf, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
 const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
@@ -48,21 +48,21 @@ describe('question cards in replies', () => {
   it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
     const host = document.createElement('div');
 
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending })]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent?.trim()).toBe('Before I go on:');
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.` })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.` })]), timelineUi()));
     expect(host.querySelector('details.questions-fold summary')?.textContent).toBe('1 question — answer below');
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toContain('Then I start.');
     // Questions in a primary response that details follow fold too, rather than leaving the text.
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.`, primaryResponse: ending }), reply('r2', 2)]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.`, primaryResponse: ending }), reply('r2', 2)]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] .reply-primary details.questions-fold summary')?.textContent).toBe('1 question — answer below');
     // A question id and a withdraw line never show.
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Before I go on:\n[withdraw: old-one]\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n\nThen I start.' })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Before I go on:\n[withdraw: old-one]\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n\nThen I start.' })]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toMatch(/withdraw|\{#/);
     // A message that answers nothing leaves the card open.
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), timelineUi()));
     expect(host.querySelector('.question-card .qc-option')).not.toBeNull();
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'port B' })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'port B' })]), timelineUi()));
     expect(host.querySelector('.question-card.qc-collapsed .qc-progress')?.textContent).toBe('Question answered');
   });
 
@@ -147,16 +147,16 @@ describe('question cards in replies', () => {
     // A notice an earlier run left queued shows after the transcript's items, dated days before the reply.
     const stale = message('m0', 1, { text: '2 background agents were stopped by the user: "A".', provisional: true, delivery: null });
 
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 5, { opening: ending }), stale]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 5, { opening: ending }), stale]), timelineUi()));
     expect(host.querySelector<HTMLButtonElement>('.qc-option')?.disabled).toBe(false);
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 5, { opening: ending }), message('m1', 6, { text: '1B', provisional: true, delivery: null })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 5, { opening: ending }), message('m1', 6, { text: '1B', provisional: true, delivery: null })]), timelineUi()));
     expect(host.querySelector('.question-card.qc-collapsed .qc-progress')?.textContent).toBe('Question answered');
   });
 
   it('draws each option as a full-width button with a mark and no letter, its label and description, and a Comment field under them', () => {
     const host = document.createElement('div');
 
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Before I go on:\n\n1. Port? {#port-choice}\n   - A) 8765 (recommended) — the default.\n   - B) 8799' })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Before I go on:\n\n1. Port? {#port-choice}\n   - A) 8765 (recommended) — the default.\n   - B) 8799' })]), timelineUi()));
     const options = [...host.querySelectorAll('.qc-option')];
 
     expect(options.map((one) => one.textContent)).toEqual(['8765RecommendedThe default.', '8799']);
@@ -185,7 +185,7 @@ describe('question cards in replies', () => {
       '   - B) Change something first',
     ].join('\n');
 
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: asked })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: asked })]), timelineUi()));
     const context = host.querySelector('.qc-context')!;
 
     expect([...context.children].map((one) => one.tagName)).toEqual(['P', 'UL', 'P']);
@@ -207,27 +207,27 @@ describe('drawing', () => {
     // An older reply's [speak] passage need not open the reply; folding it would show the passage above text that also holds it.
     const opening = 'Checked the logs.\n\nThe token expires early.\n\nMore detail here.\n\nAnd more.';
 
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening, primaryResponse: 'The token expires early.' }), reply('r2', 2)]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening, primaryResponse: 'The token expires early.' }), reply('r2', 2)]), timelineUi()));
     const old = host.querySelector('li[data-id="r1"]')!;
 
     expect(old.classList.contains('folded')).toBe(false);
     expect(old.querySelector('.reply-fade')).toBeNull();
     expect(old.querySelector('.body')!.textContent!.split('The token expires early.')).toHaveLength(2);
     // A reply that starts with its primary response still folds once it is not the newest.
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Fixed.\n\nDetails.', primaryResponse: 'Fixed.' }), reply('r2', 2)]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Fixed.\n\nDetails.', primaryResponse: 'Fixed.' }), reply('r2', 2)]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(true);
   });
 
   it('puts a Today, Yesterday or dated divider before the first item and each turn on another day', () => {
     const at = (day: number, hour: number): number => new Date(2026, 10, day, hour).getTime();
-    const markup = html(timelineOf(pageState([message('m1', 1, { at: at(17, 9) }), reply('r1', 2, { at: at(18, 1) }), message('m2', 3, { at: at(19, 9) }), message('m3', 4, { at: at(20, 9) })]), newView(), at(20, 12)));
+    const markup = html(timelineOf(pageState([message('m1', 1, { at: at(17, 9) }), reply('r1', 2, { at: at(18, 1) }), message('m2', 3, { at: at(19, 9) }), message('m3', 4, { at: at(20, 9) })]), timelineUi(), at(20, 12)));
     const host = document.createElement('div');
 
     host.innerHTML = markup;
     expect([...host.querySelectorAll('.timeline > li')].map((li) => li.getAttribute('data-id') ?? li.textContent)).toEqual(['Tue, Nov 17', 'm1', 'r1', 'Yesterday', 'm2', 'Today', 'm3']);
-    expect(html(timelineOf(pageState([message('m1', 1, { at: new Date(2025, 11, 31, 9).getTime() })]), newView(), at(20, 12)))).toContain('>Wed, Dec 31, 2025</li>');
+    expect(html(timelineOf(pageState([message('m1', 1, { at: new Date(2025, 11, 31, 9).getTime() })]), timelineUi(), at(20, 12)))).toContain('>Wed, Dec 31, 2025</li>');
     // A message dated before the items above it, such as one queued days ago and placed last, starts no divider back in time.
-    host.innerHTML = html(timelineOf(pageState([message('m2', 3, { at: at(19, 9) }), message('m3', 4, { at: at(20, 9) }), message('m0', 5, { at: at(17, 21), provisional: true })]), newView(), at(20, 12)));
+    host.innerHTML = html(timelineOf(pageState([message('m2', 3, { at: at(19, 9) }), message('m3', 4, { at: at(20, 9) }), message('m0', 5, { at: at(17, 21), provisional: true })]), timelineUi(), at(20, 12)));
     expect([...host.querySelectorAll('.timeline > li')].map((li) => li.getAttribute('data-id') ?? li.textContent)).toEqual(['Yesterday', 'm2', 'Today', 'm3', 'm0']);
   });
 
@@ -242,7 +242,7 @@ describe('drawing', () => {
     const host = document.createElement('div');
     const stamps = (): string[] => [...host.querySelectorAll('.timeline > li[data-id]')].map((li) => `${li.getAttribute('data-id')}:${li.querySelector('.stamp')?.textContent ?? '-'}`);
 
-    host.innerHTML = html(timelineOf(pageState(items), newView(), at(12)));
+    host.innerHTML = html(timelineOf(pageState(items), timelineUi(), at(12)));
     expect(stamps()).toEqual(['m1:9:00 AM', 'r1:-', 'm2:-', 'm3:-']);
     // Off: no Dictated, but the copy button and the error mark stay, and the time is the line's or the bubble's tooltip.
     expect(host.querySelector('.voice-mark')).toBeNull();
@@ -252,7 +252,7 @@ describe('drawing', () => {
     expect(host.querySelector('li[data-id="m3"] .meta')).toBeNull();
     expect(host.querySelector('li[data-id="m3"] .bubble')!.getAttribute('title')).toMatch(/^2026-11-20 11:00:00 /);
 
-    host.innerHTML = html(timelineOf({ ...pageState(items), messageTimes: true }, newView(), at(12)));
+    host.innerHTML = html(timelineOf({ ...pageState(items), messageTimes: true }, timelineUi(), at(12)));
     expect(stamps()).toEqual(['m1:9:00 AM', 'r1:9:05 AM', 'm2:10:00 AM', 'm3:11:00 AM']);
     expect(host.querySelector('li[data-id="m1"] .voice-mark')!.textContent).toBe('dictated');
     expect(host.querySelector('li[data-id="m1"] .voice-mark')!.getAttribute('title')).toBe('Dictated');
@@ -262,7 +262,7 @@ describe('drawing', () => {
   it("puts a message's and a reply's metadata on one line under it, the reply's copy button first and the time at the right", () => {
     const host = document.createElement('div');
 
-    host.innerHTML = html(timelineOf({ ...pageState([message('m1', 1, { delivery: 'uncertain', error: 'Check the terminal.' }), reply('r1', 120_000)]), messageTimes: true }, newView()));
+    host.innerHTML = html(timelineOf({ ...pageState([message('m1', 1, { delivery: 'uncertain', error: 'Check the terminal.' }), reply('r1', 120_000)]), messageTimes: true }, timelineUi()));
     expect([...host.querySelector('li[data-id="m1"] > .bubble')!.children].map((child) => child.className)).toEqual(['box', 'meta']);
     expect([...host.querySelector('li[data-id="m1"] .meta')!.children].map((child) => child.className)).toEqual(['meta-marks', 'stamp']);
     expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['dot', 'body', 'meta']);
@@ -274,7 +274,7 @@ describe('drawing', () => {
     const host = document.createElement('div');
     const items = [reply('r1', 1, { opening: 'Fixed it.\n\nBefore.\n\n- one', primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: 'Same.', primaryResponse: 'Same.' }), reply('r3', 3, { opening: 'Plain.' })];
     const kinds = (id: string) => [...host.querySelector(`li[data-id="${id}"] > .body`)!.children].map((child) => (child.classList.contains('reply-primary') ? `primary:${child.textContent!.trim()}` : child.tagName.toLowerCase()));
-    const view = newView();
+    const view = timelineUi();
 
     host.innerHTML = html(timelineOf(pageState(items), view));
     expect(kinds('r1')).toEqual(['primary:Fixed it.', 'div']);
@@ -293,7 +293,7 @@ describe('drawing', () => {
   it('fades the start of a folded reply\'s details under its primary response, as a control with no visible text that a screen reader reaches by name', () => {
     const host = document.createElement('div');
 
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Fixed it, see [the PR](https://example.com/pr).\n\nThe test was flaky.\n\n- one\n- [two](https://example.com/two)', primaryResponse: 'Fixed it, see [the PR](https://example.com/pr).' }), reply('r2', 2)]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Fixed it, see [the PR](https://example.com/pr).\n\nThe test was flaky.\n\n- one\n- [two](https://example.com/two)', primaryResponse: 'Fixed it, see [the PR](https://example.com/pr).' }), reply('r2', 2)]), timelineUi()));
     const li = host.querySelector('li[data-id="r1"]')!;
     const fade = li.querySelector('.body > .reply-fade')!;
 
@@ -305,7 +305,7 @@ describe('drawing', () => {
     expect(glimpse.getAttribute('aria-hidden')).toBe('true');
     expect(glimpse.hasAttribute('inert')).toBe(false);
     expect(glimpse.querySelector('ul a')!.getAttribute('tabindex')).toBe('-1');
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Fixed it.\n\n```\nnpm test\n```\n\n<details><summary>Log</summary>x</details>', primaryResponse: 'Fixed it.' }), reply('r2', 2)]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Fixed it.\n\n```\nnpm test\n```\n\n<details><summary>Log</summary>x</details>', primaryResponse: 'Fixed it.' }), reply('r2', 2)]), timelineUi()));
     const controls = [...host.querySelectorAll('li[data-id="r1"] .reply-fade-text :is(a, button, summary, input, select, textarea)')];
 
     expect(controls.length).toBeGreaterThan(0);
@@ -321,7 +321,7 @@ describe('drawing', () => {
   it("draws details that follow the primary response in one box, folded or opened, which only the fade's classes and attributes tell apart", () => {
     const host = document.createElement('div');
     const items = [reply('r1', 1, { opening: 'Fixed it.\n\n**The three:**\n\n- one\n- two', primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: 'Before.\n\nFixed it.\n\nAfter.', primaryResponse: 'Fixed it.' })];
-    const view = newView();
+    const view = timelineUi();
     const shape = (id: string) => [...host.querySelector(`li[data-id="${id}"] > .body`)!.children].map((child) => child.className);
 
     host.innerHTML = html(timelineOf(pageState(items), view));
@@ -345,7 +345,7 @@ describe('drawing', () => {
     // A reply that does not start with its primary response, as an older reply's passage, shows as written once opened.
     expect(shape('r2')).toEqual(['', '', '']);
     expect(host.querySelector('li[data-id="r2"] > .body')!.textContent!.match(/Fixed it\./g)).toHaveLength(1);
-    host.innerHTML = html(timelineOf({ ...pageState(items), foldReplyDetails: false }, newView()));
+    host.innerHTML = html(timelineOf({ ...pageState(items), foldReplyDetails: false }, timelineUi()));
     expect(shape('r1')).toEqual(['reply-primary', 'reply-details']);
   });
 
@@ -353,7 +353,7 @@ describe('drawing', () => {
     const host = document.createElement('div');
     const first = reply('r1', 1, { opening: 'Fixed it.\n\n**The three:**\n\n- one\n- two', primaryResponse: 'Fixed it.' });
     const shape = (id: string) => [...host.querySelector(`li[data-id="${id}"] > .body`)!.children].map((child) => child.className);
-    const draw = (items: ReplyView[], view = newView()) => (host.innerHTML = html(timelineOf(pageState(items), view)));
+    const draw = (items: ReplyView[], view = timelineUi()) => (host.innerHTML = html(timelineOf(pageState(items), view)));
 
     // The newest reply: its details in the plain box an opened reply has, with no fade or control.
     draw([first]);
@@ -374,14 +374,14 @@ describe('drawing', () => {
     expect(host.querySelector('li[data-id="r1"] .reply-fade .reply-details')!.outerHTML).toBe(details);
     expect(host.querySelector('li[data-id="r1"] .reply-primary')!.textContent!.trim()).toBe('Fixed it.');
     // One the operator opened stays open.
-    const view = newView();
+    const view = timelineUi();
 
     view.open.add('more:r1');
     draw([first, reply('r2', 2, { opening: 'Next.' })], view);
     expect(shape('r1')).toEqual(['reply-primary', 'reply-more']);
     // A newest reply that does not start with its primary response, which folding would move, stays open once a newer reply comes.
     const around = reply('r4', 4, { opening: 'Before.\n\nFixed it.\n\nAfter.', primaryResponse: 'Fixed it.' });
-    const kept = newView();
+    const kept = timelineUi();
 
     draw([around], kept);
     expect(shape('r4')).toEqual(['', '', '']);
@@ -397,7 +397,7 @@ describe('drawing', () => {
     const host = document.createElement('div');
     const whole = 'Fixed it.\n\n- one\n\n1. Ship it? {#ship}\n   - A) Yes\n   - B) No';
 
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: whole, primaryResponse: whole })]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: whole, primaryResponse: whole })]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
     expect(host.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(false);
     expect(host.querySelector('li[data-id="r1"] .body ul')).not.toBeNull();
@@ -410,7 +410,7 @@ describe('drawing', () => {
     const host = document.createElement('div');
     const asked = 'Fixed it.\n\n1. Ship it?\n   - A) Yes\n   - B) No';
 
-    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: asked, primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: `${asked}\n\nMore after.`, primaryResponse: 'Fixed it.' }), reply('r3', 3)]), newView()));
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: asked, primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: `${asked}\n\nMore after.`, primaryResponse: 'Fixed it.' }), reply('r3', 3)]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
     expect(host.querySelector('li[data-id="r1"] .question-card')).not.toBeNull();
     // Questions written mid-message stay in the text, folded, so the fade still has them and the text after them to show.
@@ -432,7 +432,7 @@ describe('drawing', () => {
       const host = document.createElement('div');
       const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session(patch), items: answered });
 
-      host.innerHTML = html(timelineOf(state, newView()));
+      host.innerHTML = html(timelineOf(state, timelineUi()));
       return host;
     };
 
@@ -455,7 +455,7 @@ describe('drawing', () => {
       const host = document.createElement('div');
       const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }), items });
 
-      host.innerHTML = html(timelineOf(state, newView()));
+      host.innerHTML = html(timelineOf(state, timelineUi()));
       return host;
     };
 
@@ -469,7 +469,7 @@ describe('drawing', () => {
       const host = document.createElement('div');
       const state = ({ ...EMPTY, key: 'k', connected: true, scope, session: session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } }), items });
 
-      host.innerHTML = html(timelineOf(state, newView()));
+      host.innerHTML = html(timelineOf(state, timelineUi()));
       return host;
     };
     const lost = message('m2', 3, { delivery: 'unconfirmed', error: 'Not in the transcript.' });
@@ -508,19 +508,19 @@ describe('drawing', () => {
 
     // A reply answered the message, so no turn row is due; the background line shows until the server's next state drops it.
     const items = [message('m1', 1, { text: 'Go.' }), reply('r1', 2, { opening: 'Started.' })];
-    const shown = html(timelineOf({ ...EMPTY, connected: true, scope, session: background, items }, newView()));
+    const shown = html(timelineOf({ ...EMPTY, connected: true, scope, session: background, items }, timelineUi()));
     const host = document.createElement('div');
 
     host.innerHTML = shown;
     expect(host.querySelector('.timeline > li:last-child')?.textContent).toBe('3 agents · 1 shell running');
     expect(shown).not.toContain('Thinking');
     // A message sent while they run shows Thinking until its reply, in place of the background line.
-    const sent = html(timelineOf({ ...EMPTY, connected: true, scope, session: background, items: [...items, message('m2', 3, { text: 'And?' })] }, newView()));
+    const sent = html(timelineOf({ ...EMPTY, connected: true, scope, session: background, items: [...items, message('m2', 3, { text: 'And?' })] }, timelineUi()));
 
     expect(sent).toContain('Thinking');
     expect(sent).not.toContain('agents');
     // Once they finish, the session is idle and the line goes.
-    expect(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items }, newView()))).not.toContain('running');
+    expect(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items }, timelineUi()))).not.toContain('running');
   });
 
   it("draws the groups with their counts and rows: title, mark, ticket pill and playbook, stripe and the selection", () => {
@@ -762,16 +762,16 @@ describe('drawing', () => {
   it('draws the spinner after the newest item while the session is in a turn, so progress and replies written mid-turn show above it', () => {
     const items = [message('m1', 1), reply('a1', 2, { kind: 'aside' }), reply('a2', 3, { kind: 'aside' })];
     const order = (markup: string): string[] => [...markup.matchAll(/<li class="([^"]+)"(?: data-id="([^"]+)")?/g)].map((match) => match[2] ?? match[1]!);
-    const markup = html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'running' }), items }, newView()));
+    const markup = html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'running' }), items }, timelineUi()));
 
     expect(order(markup)).toEqual(['day', 'm1', 'a1', 'a2', 'working']);
-    expect(order(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'running', background: null }), items: [...items, reply('r1', 4)] }, newView())))).toEqual(['day', 'm1', 'a1', 'a2', 'r1', 'working']);
-    expect(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items }, newView()))).not.toContain('class="working"');
+    expect(order(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'running', background: null }), items: [...items, reply('r1', 4)] }, timelineUi())))).toEqual(['day', 'm1', 'a1', 'a2', 'r1', 'working']);
+    expect(html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items }, timelineUi()))).not.toContain('class="working"');
   });
 
   it('gives a time a tooltip of its date, 24-hour time and zone', () => {
     const at = Date.UTC(2026, 10, 20, 18, 30, 17);
-    const markup = html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items: [message('m1', at - 1_000), reply('r1', at)] }, newView()));
+    const markup = html(timelineOf({ ...EMPTY, connected: true, scope, session: session({ state: 'idle' }), items: [message('m1', at - 1_000), reply('r1', at)] }, timelineUi()));
 
     expect(markup).toMatch(/<time class="stamp" datetime="2026-11-20T18:30:17\.000Z" title="2026-11-20 \d{2}:30:17 [^"]+">/);
   });
@@ -780,7 +780,7 @@ describe('drawing', () => {
     const items = [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' }), message('m1', 2, { text: 'B' })];
     const state = { ...EMPTY, connected: true, scope, session: session(), items, questions: questionsOf(items) };
 
-    expect(html(timelineOf(state, newView()))).toMatch(/question-card qc qc-settled-card qc-collapsed[\s\S]*Question answered[\s\S]*answer-ref-answer">→ y</);
+    expect(html(timelineOf(state, timelineUi()))).toMatch(/question-card qc qc-settled-card qc-collapsed[\s\S]*Question answered[\s\S]*answer-ref-answer">→ y</);
   });
 });
 

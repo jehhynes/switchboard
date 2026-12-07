@@ -1,23 +1,26 @@
 // The Chat tab (architecture.md § Web page): the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
+import { Component } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { fullTime } from '../shell/formatTime.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
-import type { ArtifactView, CardDraft as SharedDraft, LedgerCard, LedgerQuestion, MessageView, NativeRequest, QuestionsView, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import type { ArtifactView, CardDraft as SharedDraft, ItemView, LedgerCard, LedgerQuestion, MessageView, NativeRequest, PageHeader, QuestionsView, ReplyView, ScopeView, ScreenPrompt, SessionView } from '@switchboard/protocol';
 import { CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactIcon } from '../files/artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './timelineModel.js';
-import type { PageState } from '../shell/pageState.js';
 import { renderMarkdown } from '../markdown/markdown.js';
+import { pageQuestions } from './pageQuestions.js';
+import type { PageQuestions } from './pageQuestions.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { dayLabel, withoutQuestions } from './timelineText.js';
-import type { PageUiState } from '../shell/pageUiState.js';
+import type { CardDraft } from './cardDraft.js';
+import type { ShownPrompt } from './interactions.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
 import { backgroundLabel } from '@switchboard/core/group';
@@ -84,10 +87,10 @@ interface ReplyCard {
 }
 
 /**
- * What a reply draws from the view: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
+ * What a reply draws: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
  * reply, so a fold opened or closed draws it again.
  */
-type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open: Set<string>; folds: string; stamped: boolean; foldReplyDetails: boolean; latest: boolean };
+type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean };
 
 function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
@@ -186,21 +189,24 @@ const KeptMessage = kept(Message);
 const KeptReply = kept(Reply);
 const NONE: LedgerQuestion[] = [];
 
-/** The folds of a reply that are open, by name: its rest, its rewrite and, for a reply with a card, its runs of questions (`withoutQuestions`). */
-function foldsOf(open: ReadonlySet<string>, id: string, card: boolean): string {
-  const folds = [open.has(`more:${id}`) ? 'more' : '', open.has(`earlier:${id}`) ? 'earlier' : ''];
+/** Each reply's own open folds as last drawn, so a fold of another reply changes none of its props. */
+const ownFolds = new WeakMap<ReplyView, ReadonlySet<string>>();
 
-  if (card) {
-    const prefix = `questions:reply:${id}:`;
+/**
+ * The folds of a reply that are open, by name: its rest, its rewrite and, for a reply with a card, its runs of questions (`withoutQuestions`); the
+ * same set as the last draw's while they are the same.
+ */
+function foldsOf(open: ReadonlySet<string>, item: ReplyView, card: boolean): ReadonlySet<string> {
+  const questions = `questions:reply:${item.id}:`;
+  const own = new Set([...open].filter((one) => one === `more:${item.id}` || one === `earlier:${item.id}` || (card && one.startsWith(questions))));
+  const before = ownFolds.get(item);
 
-    for (const one of open) {
-      if (one.startsWith(prefix)) {
-        folds.push(one.slice(prefix.length));
-      }
-    }
+  if (before !== undefined && before.size === own.size && [...own].every((one) => before.has(one))) {
+    return before;
   }
 
-  return folds.join(' ');
+  ownFolds.set(item, own);
+  return own;
 }
 
 /** An artifact's card in the conversation: its type's icon, its title and when it changed. */
@@ -231,29 +237,8 @@ function Mark({ multi, checked }: { multi: boolean; checked: boolean }) {
   );
 }
 
-/** The server's questions as the page looks them up (PRD R103): each card by key, and the questions each message answered, by message ID. */
-export interface PageQuestions {
-  cards: Map<string, LedgerCard>;
-  answers: Map<string, LedgerQuestion[]>;
-}
-
-let questionsOf: { view: QuestionsView | null; questions: PageQuestions } | null = null;
-
-/** The page's questions, looked up again only when the server sends new ones. */
-export function pageQuestions(state: PageState): PageQuestions {
-  if (questionsOf === null || questionsOf.view !== state.questions) {
-    const cards = new Map((state.questions?.cards ?? []).map((card) => [card.key, card]));
-    const byKey = new Map([...cards.values()].flatMap((card) => card.questions.map((one) => [one.key, one] as const)));
-    const answers = new Map(Object.entries(state.questions?.answers ?? {}).map(([messageId, keys]) => [messageId, keys.flatMap((key) => byKey.get(key) ?? [])]));
-
-    questionsOf = { view: state.questions, questions: { cards, answers } };
-  }
-
-  return questionsOf.questions;
-}
-
 /** The cards of the Still open section: each card the server carried past retention whose reply the page does not hold, in ask order. */
-export function stillOpenCards(state: PageState, questions: PageQuestions = pageQuestions(state)): string[] {
+export function stillOpenCards(state: Pick<TimelineData, 'items' | 'questions'>, questions: PageQuestions = pageQuestions(state)): string[] {
   const held = new Set(state.items.map((item) => item.id));
 
   return (state.questions?.carried ?? []).filter((key) => {
@@ -264,7 +249,7 @@ export function stillOpenCards(state: PageState, questions: PageQuestions = page
 }
 
 /** At the top of the conversation, the cards of questions still open whose replies retention deleted, which have no reply to sit under. */
-function StillOpen({ keys, questions, view, state, canAnswer }: { keys: string[]; questions: PageQuestions; view: PageUiState; state: PageState; canAnswer: boolean }) {
+function StillOpen({ keys, questions, data, canAnswer }: { keys: string[]; questions: PageQuestions; data: TimelineData; canAnswer: boolean }) {
   return (
     <section class="still-open" aria-labelledby="still-open-title" data-key="still-open">
       <h2 class="still-open-title" id="still-open-title">
@@ -273,7 +258,7 @@ function StillOpen({ keys, questions, view, state, canAnswer }: { keys: string[]
       <p class="still-open-note">Asked in a reply that is no longer shown.</p>
       {keys.map((key) => (
         <div class="still-open-card" data-key={`still-open:${key}`} key={key}>
-          {cardOf(key, questions, view, state, canAnswer)}
+          {cardOf(key, questions, data, canAnswer)}
         </div>
       ))}
     </section>
@@ -284,7 +269,7 @@ function StillOpen({ keys, questions, view, state, canAnswer }: { keys: string[]
  * Why a card takes no answer, pointing to what the page offers: Show current session for an earlier session, Resume for an ended session the
  * page resumes, else the session's reason; null while the card takes answers, as an ended Codex thread's does, since sending resumes it.
  */
-export function cardNote(state: PageState): string | null {
+export function cardNote(state: Pick<TimelineData, 'scope' | 'session'>): string | null {
   if (state.scope?.earlier === true) {
     return 'Earlier session, read-only.';
   }
@@ -299,51 +284,64 @@ export function cardNote(state: PageState): string | null {
 }
 
 /** How the card with this key is drawn, null for a reply that asks no questions (`ReplyCard`). */
-function replyCard(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): ReplyCard {
+function replyCard(key: string, questions: PageQuestions, data: TimelineData, canAnswer: boolean): ReplyCard {
   const card = questions.cards.get(key) ?? null;
-  const ui = view.cards.get(key);
+  const ui = data.cards.get(key);
 
   return {
     card,
-    draft: ui?.local ?? state.questions?.drafts[key],
+    draft: ui?.local ?? data.questions?.drafts[key],
     canAnswer,
-    note: card?.questions.some((one) => one.state === 'open') === true ? cardNote(state) : null,
+    note: card?.questions.some((one) => one.state === 'open') === true ? cardNote(data) : null,
     sending: ui?.sending === true,
     error: ui?.error ?? null,
   };
 }
 
 /** The card with this key, or null for a reply that asks no questions. */
-export function cardOf(key: string, questions: PageQuestions, view: PageUiState, state: PageState, canAnswer: boolean): VNode | null {
-  const { card, draft, ...render } = replyCard(key, questions, view, state, canAnswer);
+function cardOf(key: string, questions: PageQuestions, data: TimelineData, canAnswer: boolean): VNode | null {
+  const { card, draft, ...render } = replyCard(key, questions, data, canAnswer);
 
   return card === null ? null : <QuestionCard card={card} draft={draft} render={render} />;
 }
 
 /**
- * What `renderTimeline` draws from: a draw whose inputs are all `===` to the last one's draws the same timeline, so the page leaves it as it is.
- * The view's sets, maps and drafts change in place, so they are read as text; the day of `now`, for the day dividers' Today and Yesterday;
- * `drafting`, whether New session in this work item…'s draft shows.
+ * What the Chat tab draws: the session slice's scope, session, items, whether earlier ones remain and its questions; the artifacts; whether the page
+ * is connected; the web settings Fold reply details and Show message times and notes; who asks in the session's terminal (`askerOf`); whether New
+ * session in this work item…'s draft shows; what the interactions draw (interactions.ts); the folds open; and the time now.
  */
-export function timelineInputs(state: PageState, view: PageUiState, now: number, drafting = false): unknown[] {
-  return [
-    state.items,
-    state.artifacts,
-    state.session,
-    askerOf(state),
-    state.scope,
-    state.questions,
-    state.connected,
-    state.more,
-    state.foldReplyDetails,
-    state.messageTimes,
-    drafting,
-    JSON.stringify(view.prompt),
-    [...view.open].join('\n'),
-    JSON.stringify([...view.cards]),
-    JSON.stringify([...view.requestValues]),
-    startOfDay(now),
-  ];
+export interface TimelineData {
+  readonly scope: ScopeView | null;
+  readonly session: SessionView | null;
+  readonly items: readonly Readonly<ItemView>[];
+  readonly more: boolean;
+  readonly questions: QuestionsView | null;
+  readonly artifacts: readonly ArtifactView[];
+  readonly connected: boolean;
+  readonly foldReplyDetails: boolean;
+  readonly messageTimes: boolean;
+  readonly asker: string;
+  readonly drafting: boolean;
+  readonly prompt: ShownPrompt | null;
+  readonly cards: ReadonlyMap<string, CardDraft>;
+  readonly requestValues: ReadonlyMap<string, string>;
+  /** The folds open, by name: a reply's rest (`more:`), its rewrite (`earlier:`) and its runs of questions (`questions:`). */
+  readonly open: ReadonlySet<string>;
+  readonly now: number;
+}
+
+/**
+ * The timeline, drawn again only when a part of what it draws changed, compared by `===`, or the day of `now` did, for the day dividers' Today
+ * and Yesterday; so a draw of the page that changes nothing in it, such as a list change, costs nothing here.
+ */
+class KeptTimeline extends Component<TimelineData> {
+  override shouldComponentUpdate(next: TimelineData): boolean {
+    return (Object.keys(next) as Array<keyof TimelineData>).some((key) => (key === 'now' ? startOfDay(next.now) !== startOfDay(this.props.now) : next[key] !== this.props[key]));
+  }
+
+  override render(): VNode {
+    return <Timeline data={this.props} />;
+  }
 }
 
 /** The local midnight starting the day of a time. */
@@ -357,18 +355,19 @@ function startOfDay(at: number): number {
  * The Chat tab: why the page cannot talk to the session, earlier messages, and the timeline with its spinner; with `drafting`, New session in
  * this work item…'s draft shows in the shown work item instead.
  */
-export function renderTimeline(state: PageState, view: PageUiState, now: number, actions: TimelineActions, cards: CardActions, drafting = false): VNode {
+export function renderTimeline(data: TimelineData, actions: TimelineActions, cards: CardActions): VNode {
   return (
     <TimelineActionsContext.Provider value={actions}>
       <CardActionsContext.Provider value={cards}>
-        <Timeline state={state} view={view} now={now} drafting={drafting} />
+        <KeptTimeline {...data} />
       </CardActionsContext.Provider>
     </TimelineActionsContext.Provider>
   );
 }
 
-function Timeline({ state, view, now, drafting }: { state: PageState; view: PageUiState; now: number; drafting: boolean }): VNode {
+function Timeline({ data: state }: { data: TimelineData }): VNode {
   const actions = TimelineActionsContext.use();
+  const { now, drafting, open } = state;
 
   // New session in this work item…'s draft is empty until its first message starts its session (architecture.md § Web page).
   if (drafting) {
@@ -383,17 +382,17 @@ function Timeline({ state, view, now, drafting }: { state: PageState; view: Page
   const canAnswer = state.connected && state.session.conversation === 'full';
   const links = pageQuestions(state);
   // After the newest item, so replies written mid-turn show above it.
-  const shownPrompt = view.prompt !== null && view.prompt.sessionId === state.session.id ? view.prompt : null;
-  const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), askerOf(state), shownPrompt?.prompt != null) ?? backgroundRow(state.session);
+  const shownPrompt = state.prompt !== null && state.prompt.sessionId === state.session.id ? state.prompt : null;
+  const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), state.asker, shownPrompt?.prompt != null) ?? backgroundRow(state.session);
   let lastDay: number | null = null;
   // The newest reply, not an aside or a note, which Fold reply details leaves open until a newer one comes (PRD R96).
   const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
   const latest = newest?.type === 'reply' ? newest.item.id : null;
   const foldReplyDetails = state.foldReplyDetails;
   const replyRow = (item: ReplyView, earlier: ReplyView | null, shown: boolean, isLatest: boolean): VNode => {
-    const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, view, state, canAnswer) : NO_CARD;
+    const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} earlier={earlier} open={view.open} folds={foldsOf(view.open, item.id, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} />;
+    return <KeptReply key={item.id} item={item} earlier={earlier} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} />;
   };
   const rows = entries.flatMap((entry) => {
     if (entry.type === 'artifact') {
@@ -432,7 +431,7 @@ function Timeline({ state, view, now, drafting }: { state: PageState; view: Page
     <>
       {/* An ended session's reason shows above the composer instead. */}
       {state.session.reason === null || state.session.state === 'ended' ? null : <p class="notice">{state.session.reason}</p>}
-      {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} view={view} state={state} canAnswer={canAnswer} />}
+      {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} data={state} canAnswer={canAnswer} />}
       {state.more ? (
         <button class="earlier-items" type="button" onClick={actions.earlier}>
           Show earlier messages
@@ -447,7 +446,7 @@ function Timeline({ state, view, now, drafting }: { state: PageState; view: Page
         </ol>
       )}
       {requests.length > 0
-        ? requests.map((request) => <Request key={request.id} request={request} values={view.requestValues} />)
+        ? requests.map((request) => <Request key={request.id} request={request} values={state.requestValues} />)
         : shownPrompt?.prompt != null && terminalPrompt !== undefined
           ? <Prompt prompt={shownPrompt.prompt} title={terminalPrompt.title} waitingFor={state.session.waitingFor} sending={shownPrompt.sending} />
           : null}
@@ -456,10 +455,10 @@ function Timeline({ state, view, now, drafting }: { state: PageState; view: Page
 }
 
 /** Who asks in the session's terminal: its provider's name as the server describes it, else its ID. */
-function askerOf(state: PageState): string {
-  const provider = state.session?.provider;
+export function askerOf(header: PageHeader | null, session: SessionView | null): string {
+  const provider = session?.provider;
 
-  return state.header?.providers.find((one) => one.id === provider)?.label ?? provider ?? 'The session';
+  return header?.providers.find((one) => one.id === provider)?.label ?? provider ?? 'The session';
 }
 
 /**
@@ -467,7 +466,7 @@ function askerOf(state: PageState): string {
  * while it waits on the operator in the terminal, "Waiting for your answer", "Waiting for permission" or "Waiting in the terminal" with a still
  * icon in the warning colour, and `who` asks there. A request the page answers draws its own card instead.
  */
-export function turnRow(session: PageState['session'], awaiting: boolean, who: string, prompted = false): VNode | null {
+export function turnRow(session: SessionView | null, awaiting: boolean, who: string, prompted = false): VNode | null {
   const requested = session?.interactions.some((one) => one.shape === 'request') === true;
 
   if (session?.state === 'waiting' && session.waitingFor !== null && !requested) {
@@ -502,7 +501,7 @@ export function turnRow(session: PageState['session'], awaiting: boolean, who: s
  * The row at the end of the timeline while the session's turn has ended and its background agents or shell commands run, such as "3 agents
  * running", with the spinner, until they finish. A turn row, as for a message sent meanwhile, comes first.
  */
-export function backgroundRow(session: PageState['session']): VNode | null {
+export function backgroundRow(session: SessionView | null): VNode | null {
   const background = session?.background ?? null;
 
   if (background === null) {
