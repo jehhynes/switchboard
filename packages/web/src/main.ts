@@ -10,7 +10,7 @@ import { rowKey } from './list/listState.js';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
-import { h } from 'preact';
+import { createPortal, h } from 'preact';
 import type { ComponentChild } from 'preact';
 import { HeaderActionsContext, renderHeader, renderPoolHead } from './conversation/header.js';
 import type { HeaderActions } from './conversation/header.js';
@@ -477,10 +477,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
   /** Reads the server log, one function for every draw, so a draw does not start the log's read again. */
   const readLog: typeof fetch = (...args) => deps.fetch(...args);
-  /** Draws the list's header and its dialogs for the server's latest header and list. */
-  const drawListHeader = (): void => {
-    mount(
-      shell.sideHead,
+  /** The list's header and its dialogs for the server's latest header and list. */
+  const listHeaderTree = (): ComponentChild[] => [
+    createPortal(
       h(ListHeader, {
         list: listed,
         connection: link,
@@ -497,9 +496,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
         toast: toastBox,
         settings: settingsPane,
       }),
-    );
-    mount(listDialog, h(HeaderDialogs, { dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, header: listed.get().header, local: link.local(), fetch: readLog }));
-  };
+      shell.sideHead,
+    ),
+    createPortal(h(HeaderDialogs, { dialogs: headerDialogs, newSession: sessionForm, held, restart: holderRestart, header: listed.get().header, local: link.local(), fetch: readLog }), listDialog),
+  ];
   /**
    * Shows a work item's current session: the dropdown's row or the note's button of the shown work item shows it in place, from an earlier
    * session; another work item opens.
@@ -597,11 +597,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   /** The ended session's note's Resume, and the earlier session's Show current session. */
   const endedActions: EndedNoteActions = { resume: () => void resume(), showCurrent: (workItemId) => openWorkItem(workItemId) };
   /** The note above the composer: New session in this work item…'s draft, or the ended or earlier session's. */
-  const drawNote = (): void => {
+  const noteTree = (): ComponentChild =>
     // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
     // terminal holder, or a Codex thread in its daemon, without a terminal.
-    mount(note, composer.draftNote() ?? renderEndedNote(session.session(), resuming, endedActions, session.scope()?.earlier === true ? (session.scope()!.workItemId ?? null) : null));
-  };
+    createPortal(composer.draftNote() ?? renderEndedNote(session.session(), resuming, endedActions, session.scope()?.earlier === true ? (session.scope()!.workItemId ?? null) : null), note);
 
   // ---- Drawing ----
 
@@ -627,22 +626,22 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   composerSized?.observe(composerHost);
   listening.signal.addEventListener('abort', () => composerSized?.disconnect());
 
-  /** The panes' tree, which the page renders with what each pane host shows (shell/panes.tsx); it is in no host itself. */
-  const panesRoot = document.createElement('div');
-  /** Shows each pane host's occupant; each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`). */
-  const drawPanes = (main: PaneShown | null, side: PaneShown | null): void => {
-    mount(panesRoot, h(DiagramsContext.Provider, { value: diagrams }, h(MarkdownLinksContext.Provider, { value: markdownLinks }, h(Panes, { hosts: [[panel, main], [detailBody, side]] }))));
-    // A console a pool ticket covered ends once the work item's panes show again without it.
-    consoles.drop();
-  };
+  /** The page's tree, which draws each region into its host through a portal; it is in no host itself. */
+  const appRoot = document.createElement('div');
+  /** Each pane host's occupant; each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`). */
+  const panesTree = (main: PaneShown | null, side: PaneShown | null): ComponentChild =>
+    h(DiagramsContext.Provider, { value: diagrams }, h(MarkdownLinksContext.Provider, { value: markdownLinks }, h(Panes, { hosts: [[panel, main], [detailBody, side]] })));
   /** A kind's pane for the work item shown, as a pane host shows it. */
   const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
   window.addEventListener('resize', fitUpdateSpace, { signal: listening.signal });
   // The columns follow the width as it changes; a draw moves each pane to its place only when they change.
   window.addEventListener('resize', () => relayout() && draw(), { signal: listening.signal });
 
-  /** Draws the state; Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
-  const drawRegions = (): void => {
+  /**
+   * What the page draws for the state, and what it does once drawn; none when it changed the state instead, which draws again. Preact changes only
+   * what differs, so the focus, a selection, the scroll position and open menus stay.
+   */
+  const regions = (): { tree: ComponentChild[]; drawn(): void } | null => {
     const scope = session.scope();
     const dot = link.dot();
     // A pool ticket shown has its Browser pane alone, with no column beside it. As it comes in the work item's place, where the work item's
@@ -659,7 +658,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     root.classList.toggle('listing', !shownLayout.workItemOpen());
 
     document.title = listed.title();
-    drawListHeader();
     listView.draw();
 
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
@@ -688,34 +686,40 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       (document.activeElement as HTMLElement).blur();
     }
 
-    if (!side) {
-      mount(detailHead, null);
-    }
+    /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
+    const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
+      ...listHeaderTree(),
+      createPortal(headTree, head),
+      createPortal(side ? sideHead : null, detailHead),
+      noteTree(),
+      panesTree(main, sidePane),
+    ];
+    /** Once drawn: the layers take in the dialogs drawn, and a console a pool ticket covered ends once the work item's panes show again without it. */
+    const drawn = (): void => {
+      layers.sync();
+      consoles.drop();
+    };
 
     if (pool !== null) {
-      layers.sync();
       // Its head, with its link tabs alone, and its Browser pane.
-      mount(head, [headControls(barFrame(renderPoolHead(pool, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip] })]);
-      drawNote();
-      drawPanes({ id: `pool ${rowKey(pool)}`, classes: ['browser-pane'], content: h(links.pool.Pane, { row: pool }) }, null);
-      return;
+      return {
+        tree: tree([headControls(barFrame(renderPoolHead(pool, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip] })], null, { id: `pool ${rowKey(pool)}`, classes: ['browser-pane'], content: h(links.pool.Pane, { row: pool }) }, null),
+        drawn,
+      };
     }
 
     if (scope === null || pending !== null) {
-      layers.sync();
-      mount(head, pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)]);
-      if (side && pending !== null) {
-        mount(detailHead, renderOpeningTabs(true));
-      }
-
-      drawNote();
-      drawPanes(
-        pending === null
-          ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), openWorkItem) }
-          : { id: 'opening', classes: [], content: renderOpening(pending, openingActions) },
-        side && pending !== null ? { id: 'opening side', classes: [], content: renderOpeningSide(pending) } : null,
-      );
-      return;
+      return {
+        tree: tree(
+          pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)],
+          pending === null ? null : renderOpeningTabs(true),
+          pending === null
+            ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), openWorkItem) }
+            : { id: 'opening', classes: [], content: renderOpening(pending, openingActions) },
+          side && pending !== null ? { id: 'opening side', classes: [], content: renderOpeningSide(pending) } : null,
+        ),
+        drawn,
+      };
     }
 
     // The column's fallback with nothing to show yet, as Changes while History is closed (`sideFallback`), whose list is read the first time it
@@ -727,25 +731,35 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
       openAsFallback();
       choice.chosen = chosen;
-      return;
+      return null;
     }
 
     const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds: tabKinds };
 
-    layers.sync();
-    mount(head, [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)]);
+    return {
+      tree: tree(
+        [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
+        renderSideSwitch(choice.side().id, strip, renderMaximize(shownLayout.maximized(), () => maximizePanel(!shownLayout.maximized()))),
+        kindShown(choice.main(), scope.workItemId),
+        side ? kindShown(choice.side(), scope.workItemId) : null,
+      ),
+      drawn: () => {
+        drawn();
+        rememberTabs();
+        seen.check();
+        cards.showWaiting();
+        cards.showWanted();
+      },
+    };
+  };
+  /** Draws the regions (`regions`) into the page's tree. */
+  const drawRegions = (): void => {
+    const shown = regions();
 
-    if (side) {
-      mount(detailHead, renderSideSwitch(choice.side().id, strip, renderMaximize(shownLayout.maximized(), () => maximizePanel(!shownLayout.maximized()))));
+    if (shown !== null) {
+      mount(appRoot, shown.tree);
+      shown.drawn();
     }
-
-    // The note first, so the conversation is scrolled against its final height.
-    drawNote();
-    drawPanes(kindShown(choice.main(), scope.workItemId), side ? kindShown(choice.side(), scope.workItemId) : null);
-    rememberTabs();
-    seen.check();
-    cards.showWaiting();
-    cards.showWanted();
   };
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
   // A menu may set a wider max-width of its own, as the More menu does for its kind column.
@@ -1454,17 +1468,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
       strips?.disconnect();
       layers.close();
-      // The panes' components end with the page, and with them their listeners and observers.
-      unmount(panesRoot);
+      // The page's components end with it, and with them their listeners and observers; the tab strips' More menus listen on the document while open.
+      unmount(appRoot);
 
       listening.abort();
       listView.drawer.drop();
       dropFileIcons();
-      unmount(shell.sideHead);
-      // The tab strips' More menus listen on the document while open.
-      unmount(head);
-      unmount(detailHead);
-      unmount(listDialog);
       toastBox.close();
       link.close();
       clearInterval(connectionTick);
