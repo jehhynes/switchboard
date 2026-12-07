@@ -63,9 +63,6 @@ import { conversationKind as newConversationKind } from './conversation/conversa
 import { tabChoice } from './tabs/tabChoice.js';
 import { cardLinks } from './conversation/cardLinks.js';
 import { repositoryFeature } from './files/repositoryFeature.js';
-import { repository as repositorySlice } from './files/repository.js';
-import { changesSlice } from './changes/changesSlice.js';
-import { filesSlice } from './files/files.js';
 import { historyFeature } from './history/historyFeature.js';
 import { linksFeature } from './tabs/linksFeature.js';
 import { documents as documentsFeature } from './documents/documents.js';
@@ -400,7 +397,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   });
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature({
-    slices: { repository: (deps) => repositorySlice(store, deps), changes: (deps) => changesSlice(store, deps), files: (deps) => filesSlice(store, deps) },
+    store,
     requests: timers,
     page: () => state,
     draw: () => draw(),

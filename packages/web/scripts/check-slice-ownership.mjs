@@ -5,11 +5,12 @@ import ts from 'typescript';
 
 // The page's state rule (store.ts, architecture.md § Web page, State): each slice has one owner, the module that takes its writer from the
 // store, and only that module holds the writer; other features read the slice through the selectors the owner exports, and a slice's
-// value has no writable property, so what a selector returns cannot change it. Only main.ts, which puts the page together, and the slices'
-// owners refer to the store, so no component receives the whole store.
+// value has no writable property, so what a selector returns cannot change it. Only main.ts, which puts the page together, the Changes and
+// Files tabs' feature, which builds their three slices, and the slices' owners refer to the store, so no component receives the whole store.
 const PACKAGE = join(import.meta.dirname, '..');
 const STORE = join(PACKAGE, 'src/shell/store.ts').replaceAll('\\', '/');
 const PAGE = join(PACKAGE, 'src/main.ts').replaceAll('\\', '/');
+const COMPOSERS = new Set([PAGE, join(PACKAGE, 'src/files/repositoryFeature.tsx').replaceAll('\\', '/')]);
 
 /** Each break of the rule in `files`, as `<path> <line>: <rule>`, the path relative to the package, and where each slice is owned. */
 function sliceRule(program, checker, files) {
@@ -92,7 +93,7 @@ function sliceRule(program, checker, files) {
   for (const node of stores) {
     const file = node.getSourceFile().fileName;
 
-    if (file !== PAGE && !writers.has(file) && !outside.has(file)) {
+    if (!COMPOSERS.has(file) && !writers.has(file) && !outside.has(file)) {
       outside.add(file);
       breaks.push(`${where(node)}: refers to the store but owns no slice`);
     }

@@ -1,28 +1,26 @@
 // The Changes and Files tabs (architecture.md § Web page, Changes and Files): the repository slice both read, each tab's own slice and
-// component, kept following the page's work item and read again when the worktree may have changed.
+// component, kept following the page's work item and read again when the worktree may have changed. It builds the three slices in the page's
+// store, which it hands to their owners and keeps no further.
 import type { ComponentChild, VNode } from 'preact';
-import type { ChangesDeps, ChangesSlice } from '../changes/changesSlice.js';
+import { changesSlice } from '../changes/changesSlice.js';
+import type { ChangesDeps } from '../changes/changesSlice.js';
 import { changesKind } from '../changes/changesTabs.js';
 import { viewedTicks } from '../changes/viewedTicks.js';
 import type { ViewedTicksDeps } from '../changes/viewedTicks.js';
-import { filesKind } from './files.js';
-import type { FilesDeps, FilesTab } from './files.js';
-import type { RepositoryDeps, RepositorySlice } from './repository.js';
+import { filesKind, filesSlice } from './files.js';
+import { repository } from './repository.js';
 import { ALL_CHANGES } from './repositoryModel.js';
 import type { PanePorts } from './repositoryPane.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageState } from '../shell/pageState.js';
+import type { Store } from '../shell/store.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
 import type { DiffModule } from '../diff/types.js';
 
 export interface RepositoryInputs extends Pick<ChangesDeps, 'requests' | 'draw' | 'local' | 'quote'>, Pick<ViewedTicksDeps, 'markViewed'>, Pick<PanePorts, 'drawDiagrams' | 'links' | 'loadDiff'> {
-  /** Adds the repository's, the Changes tab's and the Files tab's slices to the page's store, which only the page holds. */
-  slices: {
-    repository(deps: RepositoryDeps): RepositorySlice;
-    changes(deps: ChangesDeps): ChangesSlice;
-    files(deps: FilesDeps): FilesTab;
-  };
+  /** The page's store, which the repository's, the Changes tab's and the Files tab's slices are added to. */
+  store: Store;
   /** The page's key, the work item it shows and its session. */
   page(): Pick<PageState, 'key' | 'scope' | 'session'>;
   /** Shows a kind's tab, as the operator's choice. */
@@ -57,7 +55,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
     });
   };
   const key = () => inputs.page().key;
-  const repo = inputs.slices.repository({
+  const repo = repository(inputs.store, {
     requests: inputs.requests,
     key,
     draw: inputs.draw,
@@ -78,7 +76,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
   let sessionId: string | null = null;
   /** Whether the tabs followed another work item since the last draw (`follow`), whose tabs read anew rather than again. */
   let left = false;
-  const changes = inputs.slices.changes({
+  const changes = changesSlice(inputs.store, {
     ...tab,
     local: inputs.local,
     show: () => {
@@ -88,7 +86,7 @@ export function repositoryFeature(inputs: RepositoryInputs) {
     openDiskFile: (path, line) => files.openDiskFile(path, line),
   });
   const ticks = viewedTicks({ repository: repo, changes, markViewed: inputs.markViewed, workItemId: () => inputs.page().scope?.workItemId ?? null, draw: inputs.draw });
-  const files = inputs.slices.files({
+  const files = filesSlice(inputs.store, {
     ...tab,
     show: () => inputs.show(filesTab),
     inView: () => document.visibilityState === 'visible' && shown === filesTab.id,
