@@ -22,6 +22,8 @@ export function limitFact(reading: LimitReading): LimitFact {
 export type SessionFact =
   | { type: 'session-started' }
   | { type: 'session-start-failed'; message: string }
+  /** `message`: why the server could not confirm the start, which the work item shows as its error (PRD R43). */
+  | { type: 'session-start-unconfirmed'; message: string }
   /** `release`: Switchboard ended the session after its turn (PRD R95); `operator`: the operator's stop (PRD R34). */
   | { type: 'stopped'; reason: 'operator' | 'release' }
   | { type: 'stop-failed'; reason: 'operator' | 'release'; message: string }
@@ -88,6 +90,8 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
       return { category: 'session', icon: 'terminal', text: `${capital(name)} started${session.mode}`, says: ['state', 'nativeSessionId', 'shortId'] };
     case 'session-start-failed':
       return { category: 'session', icon: 'error', text: 'The session failed to start', detail: fact.message, tone: 'error', says: ['state', 'outcome', 'outcomeDetail', 'released'] };
+    case 'session-start-unconfirmed':
+      return { category: 'session', icon: 'warning', text: 'Switchboard could not confirm that the session started', detail: fact.message, tone: 'warning', says: ['error'] };
     case 'stopped':
       return fact.reason === 'release'
         ? { category: 'session', icon: 'debug-disconnect', text: `Switchboard ended ${name} after its turn`, says: ['state', 'released'] }

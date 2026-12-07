@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
-import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartAction, StartResult, StopFailure, StopTarget, WorkQueries } from '@switchboard/core';
+import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartAction, StartResult, StopFailure, StopTarget } from '@switchboard/core';
 import type { SessionOperation } from '@switchboard/conversation';
 import type { SessionLanes } from './lanes.js';
 
@@ -9,13 +9,11 @@ import type { SessionLanes } from './lanes.js';
 export interface SessionStartsDeps {
   providers: Pick<Registry<ProviderKind>, 'get' | 'all'>;
   sessions: Pick<SessionQueries, 'session' | 'activeSessions'>;
-  work: Pick<WorkQueries, 'updateWorkItem'>;
   /** Each session's lane, which a start runs in. */
   lanes: Pick<SessionLanes, 'run'>;
   send(event: FlowEvent): void;
   /** Whether the server stopped, so a result that arrives after it changes nothing. */
   stopped(): boolean;
-  changed(): void;
   log(line: string, level?: LogLevel): void;
   /** Why a session cannot run in a folder (`folderRefusal`); null when it can. */
   checkFolder(path: string): string | null;
@@ -276,8 +274,7 @@ export class SessionStarts {
 
       if (result.pending !== undefined && now !== null) {
         this.#unsettled.set(action.sessionId, null);
-        this.deps.work.updateWorkItem(action.workItemId, { error: result.pending });
-        this.deps.changed();
+        this.deps.send({ type: 'session-start-unconfirmed', sessionId: action.sessionId, message: result.pending });
         return;
       }
 
@@ -325,8 +322,7 @@ export class SessionStarts {
 
     if (this.deps.sessions.session(action.sessionId)?.state === 'starting') {
       this.#unsettled.set(action.sessionId, null);
-      this.deps.work.updateWorkItem(action.workItemId, { error: why });
-      this.deps.changed();
+      this.deps.send({ type: 'session-start-unconfirmed', sessionId: action.sessionId, message: why });
     }
   }
 }

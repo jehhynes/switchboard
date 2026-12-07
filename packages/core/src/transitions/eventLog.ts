@@ -65,6 +65,8 @@ export function factOf(store: Store, event: FlowEvent): HistoryFact | null {
       return { type: 'started', playbook: event.playbook ?? null, guidance: textOf(event.guidance), prompt: editedPrompt(store.work.workItem(event.workItemId), event.prompt) };
     case 'session-start-failed':
       return { type: 'session-start-failed', message: event.message };
+    case 'session-start-unconfirmed':
+      return { type: 'session-start-unconfirmed', message: event.message };
     case 'stop-succeeded':
       return { type: 'stopped', reason: event.reason };
     case 'stop-failed':

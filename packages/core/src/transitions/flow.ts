@@ -217,6 +217,7 @@ class Flow {
         return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources }, event, now);
       case 'session-started':
       case 'session-start-pending':
+      case 'session-start-unconfirmed':
       case 'session-start-failed':
       case 'roster':
       case 'state-observed':

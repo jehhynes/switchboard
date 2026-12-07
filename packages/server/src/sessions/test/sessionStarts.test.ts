@@ -32,10 +32,11 @@ function provider(patch: Partial<ProviderKind> = {}) {
 function starts(stored: Session[], providers: Record<string, ReturnType<typeof provider>['kind']>, lanes = new SessionLanes(), checkFolder: (path: string) => string | null = (path) => folderRefusal(path)) {
   const sessions = new Map(stored.map((one) => [one.id, one]));
   const sent: FlowEvent[] = [];
+  /** The starts it could not confirm, which it sends apart from what came of them. */
+  const unconfirmed: FlowEvent[] = [];
   const logs: string[] = [];
   /** The lines logged as errors. */
   const errorLines: string[] = [];
-  const errors: Array<[number, unknown]> = [];
   const state = { stopped: false };
   const registered = registry<ProviderKind>();
 
@@ -44,11 +45,9 @@ function starts(stored: Session[], providers: Record<string, ReturnType<typeof p
   const subject = new SessionStarts({
     providers: registered,
     sessions: { session: (id) => sessions.get(id) ?? null, activeSessions: () => [...sessions.values()].filter((one) => one.state !== 'ended') },
-    work: { updateWorkItem: (id, patch) => void errors.push([id, patch]) },
     lanes,
-    send: (event) => void sent.push(event),
+    send: (event) => void (event.type === 'session-start-unconfirmed' ? unconfirmed : sent).push(event),
     stopped: () => state.stopped,
-    changed: () => {},
     log: (line, level) => {
       logs.push(line);
       if (level === 'error') errorLines.push(line);
@@ -56,7 +55,7 @@ function starts(stored: Session[], providers: Record<string, ReturnType<typeof p
     checkFolder,
   });
 
-  return { subject, sessions, sent, logs, errorLines, errors, state, lanes };
+  return { subject, sessions, sent, unconfirmed, logs, errorLines, state, lanes };
 }
 
 describe('SessionStarts.start (PRD R22, R41, R120)', () => {
@@ -204,12 +203,12 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
   it('leaves a start past its deadline unsettled with why, and applies its late result while no later operation started (PRD R43)', async () => {
     let finish: (result: StartResult) => void = () => {};
     const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
-    const { subject, sent, errors, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ deadlines: { start: 5 } }));
+    const { subject, sent, unconfirmed, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ deadlines: { start: 5 } }));
     const why = 'The start did not finish within 0.005 seconds; Switchboard checks it again at each roster read.';
 
     await subject.start(action());
     expect(subject.unsettled('s1')).toBe(true);
-    expect(errors).toEqual([[1, { error: why }]]);
+    expect(unconfirmed).toEqual([{ type: 'session-start-unconfirmed', sessionId: 's1', message: why }]);
     expect(logs).toEqual([`session s1: ${why}`]);
     finish({ shortId: 'short-1', nativeSessionId: 'native-1' });
     await vi.waitFor(() => expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'short-1' }]));
@@ -394,13 +393,13 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
       start: vi.fn(async () => ({ shortId: 'short-1', nativeSessionId: 'native-1', pending: 'The holder did not confirm the start.' })),
       reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, started: { shortId: 'short-1', nativeSessionId: 'native-1' } }))),
     });
-    const { subject, sent, errors } = starts([session('s1')], { acme: acme.kind });
+    const { subject, sent, unconfirmed } = starts([session('s1')], { acme: acme.kind });
 
     expect(subject.retry()).toBeNull();
     await subject.start(action());
 
     expect(sent).toEqual([]);
-    expect(errors).toEqual([[1, { error: 'The holder did not confirm the start.' }]]);
+    expect(unconfirmed).toEqual([{ type: 'session-start-unconfirmed', sessionId: 's1', message: 'The holder did not confirm the start.' }]);
     expect(subject.unsettled('s1')).toBe(true);
 
     await subject.retry();

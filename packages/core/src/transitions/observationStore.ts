@@ -2,7 +2,7 @@ import type { SessionQueries } from '../db/sessions.js';
 import type { LimitReading, Session, WorkItem } from '../model.js';
 import { adoptIdentity, idleRelease, LIMIT_GAVE_UP, LIMIT_SKIPPED, limitAttempted, limitFound, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from './observation.js';
 import type { FlowView, ObservationEvent, ObservedSession, SessionChanges, SessionStep, StateRecords } from './observation.js';
-import { sessionStarted, startFailed, startPending } from './sessionStart.js';
+import { sessionStarted, startFailed, startPending, startUnconfirmed } from './sessionStart.js';
 import type { StartEvent } from './sessionStart.js';
 import { limitFact } from './sessionHistory.js';
 import type { ObservedFact, SessionObservation } from './sessionHistory.js';
@@ -278,6 +278,9 @@ export function applyStart(store: ObservationStore, context: ObservationContext,
       break;
     case 'session-start-pending':
       write(store, context, startPending(session, latest(store, session), event.message));
+      break;
+    case 'session-start-unconfirmed':
+      write(store, context, startUnconfirmed(session, store.work.workItem(session.workItemId)!, event.message));
       break;
     case 'session-start-failed':
       write(store, context, startFailed(session, latest(store, session), event.message, now));

@@ -34,9 +34,14 @@ export type StartEvent =
   | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: string; launchId?: string }
   | { type: 'session-start-failed'; sessionId: string; message: string }
   /** A start a restarted server cannot settle yet, with why, which its work item shows until it settles (PRD R43). */
-  | { type: 'session-start-pending'; sessionId: string; message: string };
+  | { type: 'session-start-pending'; sessionId: string; message: string }
+  /**
+   * A start this server ran that it could not confirm, as one its provider answered unconfirmed or one past its deadline, with why, which its work
+   * item shows as its error until the roster reads settle it (PRD R43).
+   */
+  | { type: 'session-start-unconfirmed'; sessionId: string; message: string };
 
-const START_EVENTS: ReadonlySet<string> = new Set<StartEvent['type']>(['session-started', 'session-start-failed', 'session-start-pending']);
+const START_EVENTS: ReadonlySet<string> = new Set<StartEvent['type']>(['session-started', 'session-start-failed', 'session-start-pending', 'session-start-unconfirmed']);
 
 export function isStartEvent(event: { type: string }): event is StartEvent {
   return START_EVENTS.has(event.type);
@@ -70,6 +75,11 @@ export function startPending(session: Session, item: WorkItem | null, message: s
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { stateDetail: message } }];
 
   return item === null ? steps : [...steps, patch(item, { warning: message })];
+}
+
+/** A start this server could not confirm: its work item shows why while the session still starts. */
+export function startUnconfirmed(session: Session, item: WorkItem, message: string): SessionStep[] {
+  return session.state === 'starting' ? [patch(item, { error: message })] : [];
 }
 
 /**

@@ -9,7 +9,7 @@ import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket, TicketHistory } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -18,6 +18,9 @@ import { PageScopes } from '../access/pageScopes.js';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
+import { historyView } from '../read-model/history.js';
+import { HISTORY_PROVIDERS } from './viewFixtures.js';
+import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { RECHECK_MS } from '../sessions/reportService.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
@@ -424,6 +427,46 @@ describe('Services', () => {
 
     expect(reconciled).toEqual([['s1']]);
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed' });
+  });
+
+  describe('History of a start it could not confirm (PRD R43, R59)', () => {
+    /** The ticket's History entries as the page shows them: each one's text, detail and tone. */
+    const entries = (store: Store, ticketId: number) =>
+      historyView(JSON.parse(JSON.stringify(store.ticketHistory(ticketId))) as TicketHistory, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, detail, tone }) => ({ text, detail, tone })));
+
+    it('shows why a start the runner reports unconfirmed stays starting', async () => {
+      const why = 'The terminal holder did not confirm the start: The connection closed.';
+      const codeMode = fakeRunner({ start: async (action) => ({ shortId: 'short', nativeSessionId: action.nativeSessionId!, launchId: action.launchId!, pending: why }) });
+      const { store, source, services, activity } = setup(config(), () => T0, { codeMode });
+      source.result = { tickets: [issue('8')] };
+
+      await services.sources.poll('github');
+      await activity.settled();
+
+      expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: why });
+      expect(entries(store, 1)).toContainEqual({ text: 'Switchboard could not confirm that the session started', detail: why, tone: 'warning' });
+    });
+
+    it('shows why a start past its deadline stays starting', async () => {
+      const started = deferred();
+      const codeMode = fakeRunner();
+      const start = codeMode.start;
+      const { store, source, services, activity } = setup(config(), () => T0, { codeMode }, undefined, {}, { deadlines: { start: 5 } });
+      const why = 'The start did not finish within 0.005 seconds; Switchboard checks it again at each roster read.';
+
+      codeMode.start = async (action) => {
+        await started.promise;
+        return start(action);
+      };
+      source.result = { tickets: [issue('8')] };
+      await services.sources.poll('github');
+      await activity.settled();
+
+      expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: why });
+      expect(entries(store, 1)).toContainEqual({ text: 'Switchboard could not confirm that the session started', detail: why, tone: 'warning' });
+      started.resolve();
+      await activity.settled();
+    });
   });
 
   it("settles at startup the starts a stopped server left, Claude's and Codex's, each through the runner that started it (PRD R43)", async () => {

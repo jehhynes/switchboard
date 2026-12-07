@@ -97,6 +97,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
       return commandLine(fact);
     case 'session-started':
     case 'session-start-failed':
+    case 'session-start-unconfirmed':
     case 'stopped':
     case 'stop-failed':
     case 'held-resumed':
