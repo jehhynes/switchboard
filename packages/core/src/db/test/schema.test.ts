@@ -55,6 +55,7 @@ function schemaOf(sql: string): DatabaseSync {
   return db;
 }
 
+// When a migration after 112 lands, this compares the recorded version-112 schema with that migration run on it against SCHEMA.
 describe('the current schema', () => {
   it('equals the schema the migration chain reached at version 112: every table, column, type, default, constraint, key, index and trigger', () => {
     const recorded = schemaOf(RECORDED_SCHEMA);
