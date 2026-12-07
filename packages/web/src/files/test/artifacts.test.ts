@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderArtifacts, artifactFileSpec } from '../artifacts.js';
-import { FileViews } from '../fileView.js';
+import { h } from 'preact';
+import { FileViewer, FileViews } from '../fileView.js';
 import { Store } from '../../shell/store.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { markdownBody } from '../../markdown/markdown.js';
@@ -8,7 +9,7 @@ import type { Markup } from '../../markdown/markdown.js';
 import type { ArtifactView } from '@switchboard/protocol';
 import { html } from '../../test/html.js';
 import { artifact as pageArtifact } from '../../test/pageFixtures.js';
-import { markdownHandlers } from '../../test/pageFixtures.js';
+import { showPane } from '../../test/pageFixtures.js';
 
 const artifact = (path: string, type: ArtifactView['type'], patch: Partial<ArtifactView> = {}): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: 'Rollout steps', ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt: 1_000, ...patch });
 const parse = (markup: string): HTMLElement => {
@@ -22,7 +23,9 @@ const parse = (markup: string): HTMLElement => {
 const drawArtifact = (one: ArtifactView, doc?: { html: Markup | null | undefined; text?: string | null }, now = 1500): string => {
   const pane = document.createElement('div');
 
-  new FileViews(new Store(), { loadDiff: async () => null, takePane: () => {}, diagrams: null, now: () => now, links: markdownHandlers() }, { quote: () => {} }, { scope: () => null }).draw(pane, artifactFileSpec('key', one, doc, null));
+  const views = new FileViews(new Store(), { loadDiff: async () => null, now: () => now }, { quote: () => {} }, { scope: () => null });
+
+  showPane(document.createElement('div'), pane, h(FileViewer, { views, spec: artifactFileSpec('key', one, doc, null) }));
   return pane.innerHTML;
 };
 

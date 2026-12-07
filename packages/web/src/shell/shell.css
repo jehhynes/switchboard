@@ -129,6 +129,8 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
    so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
    everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. */
 .scroll :hover { --sb-touch-target: 1; }
+/* What a pane host shows, in a box of its own that moves with it between hosts (panes.tsx); the box itself takes no part in the layout. */
+.pane-box { display: contents; }
 /* A narrow screen gives the conversation its width: less padding round the panes' content. */
 @media (max-width: 600px) { .scroll { --sb-scroll-pad: 12px; padding: 12px var(--sb-scroll-pad) calc(12px + var(--sb-end) + var(--sb-update-space, 0px)); } }
 /* iOS zooms the page into a text field under 16 px when it takes the focus, so on a touch screen every field types at 16 px. */

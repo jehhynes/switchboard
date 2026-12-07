@@ -1,16 +1,18 @@
-// The artifacts' reader (architecture.md § Web page, File viewer): reads an open artifact's text by the page key, draws it through the file
-// viewer, keeps the latest versions' drawn Markdown, and keeps and restores where its reader left its document.
-import type { VNode } from 'preact';
+// The artifacts' reader (architecture.md § Web page, File viewer): reads an open artifact's text by the page key, shows it in the file viewer,
+// keeps the latest versions' drawn Markdown, and keeps where its reader left its document.
+import { h } from 'preact';
+import type { ComponentChild } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
 import type { ArtifactView, ScopeView } from '@switchboard/protocol';
 import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
 import type { LinkAnswer, Markup } from '../markdown/markdown.js';
 import type { ArtifactsSlice } from '../documents/artifactsSlice.js';
-import type { DeviceStorage } from '../shell/deviceStorage.js';
-import { parseScrolls, SCROLL_KEY, withScroll } from '../shell/route.js';
+import { usePanePlace, useScrollPlace } from '../shell/panes.js';
+import { useSlice } from '../shell/store.js';
 import type { Readable, Store } from '../shell/store.js';
-import type { ScrollPlace } from '../shell/route.js';
 import { artifactKind, artifactUrl } from './artifactFiles.js';
 import { artifactFileSpec, renderArtifacts } from './artifacts.js';
+import { FileViewer } from './fileView.js';
 import type { FileViews } from './fileView.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, shownPath } from './localLinks.js';
 
@@ -18,15 +20,16 @@ import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, shownPath } f
 export const ARTIFACT_DOCS_KEPT = 8;
 
 export interface ArtifactReader {
-  /** Draws the chosen artifact into a pane, or gives the list of artifacts before the page has a key, for the page to draw. */
-  draw(pane: HTMLElement, chosen: ArtifactView | undefined): VNode | undefined;
-  /** The scroll places with the place of the artifact a pane shows: its document's scroll top. */
-  keep(places: Record<string, ScrollPlace>, workItemId: number, pane: HTMLElement): Record<string, ScrollPlace>;
+  /**
+   * The Artifacts tab's pane for a work item: the chosen artifact in the file viewer, its document back at the place it was left in, else the
+   * list of artifacts, as before the page has a key.
+   */
+  Pane(props: { chosen: ArtifactView | undefined; workItemId: number | null }): ComponentChild;
   /** Whether an artifact shows as code: text, data and code, or Markdown showing its source. */
   code(artifact: ArtifactView): boolean;
   /** Drops the documents kept for another page key, work item or scope generation, which no draw shows again. */
   drop(): void;
-  /** The documents' changes, after which the page draws again. */
+  /** The documents' changes. */
   subscribe: Readable<unknown>['subscribe'];
 }
 
@@ -34,13 +37,12 @@ type Doc = { readonly updatedAt: number; readonly html: Markup | null | undefine
 
 /**
  * The artifacts' reader, which adds the `artifactDocs` slice: the latest version of each open artifact's document, read with `fetch` by the page
- * key (`link`) for the work item the session shows (`session`) from the artifacts' slice, drawn by the file viewer (`views`); a document shown
- * anew comes back to the place this tab's `storage` kept for it. `open` opens an artifact's tab from the Artifacts tab's list.
+ * key (`link`) for the work item the session shows (`session`) from the artifacts' slice, shown by the file viewer (`views`); a document comes
+ * back to the place this tab kept for it (`useScrollPlace`). `open` opens an artifact's tab from the Artifacts tab's list.
  */
 export function artifactReader(
   store: Store,
   fetch: typeof globalThis.fetch,
-  storage: DeviceStorage,
   now: () => number,
   views: FileViews,
   artifacts: Pick<ArtifactsSlice, 'list' | 'dir'>,
@@ -50,8 +52,6 @@ export function artifactReader(
 ): ArtifactReader {
   /** Each open artifact's Markdown markup by its path and version (null when it could not be read or is code, undefined while it loads). */
   const docs = store.own<'artifactDocs', ReadonlyMap<string, Doc>>('artifactDocs', new Map());
-  /** Where a document read anew scrolls to once drawn, by its entry, until drawn. */
-  const tops = new WeakMap<Doc, number>();
   /** An open artifact's key in `docs`: the page key, the selection's work item and `scopeGen`, and the path, so another work item's artifact of the same path and time is never shown. */
   const docKey = (path: string): string => {
     const scope = session.scope();
@@ -78,25 +78,17 @@ export function artifactReader(
   const keepDoc = (kept: string, entry: Doc): void => {
     docs.set(new Map([...current().filter(([key]) => key !== kept), [kept, entry] as [string, Doc]].slice(-ARTIFACT_DOCS_KEPT)));
   };
-  /** The kept scroll top of an artifact's document for the work item shown; null for none. */
-  const keptTop = (path: string): number | null => {
-    const w = session.scope()?.workItemId;
-
-    return w == null ? null : (parseScrolls(storage.read(SCROLL_KEY))[`${w} artifact:${path}`]?.top ?? null);
-  };
   /**
    * Reads an open artifact's text and draws a Markdown one as claude-collab's viewer does: its text fetched by the page key, without its front
    * matter, whose kind and title the head shows; its pictures from its folder, or from elsewhere through the local file route (`artifactTarget`);
    * a relative link to another artifact opening that one in place, to another file in the folder in a new tab, and to a file elsewhere in a file
-   * tab; Mermaid included. Only an artifact's latest version is kept, with `top`, the scroll position to keep when it replaces the version shown,
-   * which the next draw restores; an answer for a version replaced since is dropped.
+   * tab; Mermaid included. Only an artifact's latest version is kept; an answer for a version replaced since is dropped.
    */
-  const fill = async (key: string, artifact: ArtifactView, top: number): Promise<void> => {
+  const fill = async (key: string, artifact: ArtifactView): Promise<void> => {
     const path = artifact.path;
     const kept = docKey(path);
     const entry: Doc = { updatedAt: artifact.updatedAt, html: undefined, text: undefined };
 
-    tops.set(entry, top);
     keepDoc(kept, entry);
     const response = await fetch(artifactUrl(key, path), { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
     const text = response?.ok === true ? await response.text() : null;
@@ -132,51 +124,42 @@ export function artifactReader(
 
     const read: Doc = { ...entry, text, html: text === null ? null : artifactKind(artifact) === 'code' ? null : renderMarkdown(markdownBody(text), base, link) };
 
-    tops.set(read, top);
     docs.set(new Map([...docs.get()].map(([one, doc]) => [one, doc === entry ? read : doc])));
   };
 
+  /** Whether an artifact's text is read for the file viewer: Markdown and code; the viewer loads anything else by its address. */
+  const read = (artifact: ArtifactView): boolean => artifact.type === 'markdown' || artifactKind(artifact) === 'code';
+
+  const Pane = ({ chosen, workItemId }: { chosen: ArtifactView | undefined; workItemId: number | null }): ComponentChild => {
+    const { box } = usePanePlace();
+    const kept = useSlice(docs);
+    const key = link.key();
+    const doc = chosen === undefined ? undefined : kept.get(docKey(chosen.path));
+    const current = chosen !== undefined && doc?.updatedAt === chosen.updatedAt;
+
+    // A new version replaces the one shown; the document keeps the reader's place while it is read.
+    useLayoutEffect(() => {
+      if (chosen !== undefined && key !== null && read(chosen) && !current) void fill(key, chosen);
+    });
+    useScrollPlace(
+      chosen === undefined || key === null || workItemId === null ? null : `${workItemId} artifact:${chosen.path}`,
+      () => box.querySelector<HTMLElement>('.artifact-doc'),
+      chosen !== undefined && (!read(chosen) || (current && doc?.html !== undefined)),
+    );
+
+    if (chosen === undefined || key === null) {
+      return renderArtifacts(artifacts.list(), now(), open);
+    }
+
+    return h(FileViewer, {
+      key: `artifact:${chosen.path}`,
+      views,
+      spec: artifactFileSpec(key, chosen, current ? doc : undefined, artifacts.dir(), (path) => shownPath(path, session.scope()?.cwd)),
+    });
+  };
+
   return {
-    draw: (pane, artifact) => {
-      const key = link.key();
-
-      if (artifact === undefined || key === null) {
-        return renderArtifacts(artifacts.list(), now(), open);
-      }
-
-      const kept = docs.get().get(docKey(artifact.path));
-
-      // A new version replaces the one shown, and a Markdown artifact keeps the reader's place.
-      if ((artifact.type === 'markdown' || artifactKind(artifact) === 'code') && kept?.updatedAt !== artifact.updatedAt) {
-        const open = pane.querySelector<HTMLElement>(':scope > .artifact-view');
-
-        // A document shown anew, as after a reload, comes back to its kept place.
-        void fill(key, artifact, open?.dataset['artifact'] === artifact.path ? (open.querySelector<HTMLElement>('.artifact-doc')?.scrollTop ?? 0) : (keptTop(artifact.path) ?? 0));
-      }
-
-      const doc = docs.get().get(docKey(artifact.path));
-      const top = doc === undefined ? undefined : tops.get(doc);
-
-      views.draw(pane, artifactFileSpec(key, artifact, doc?.updatedAt === artifact.updatedAt ? doc : undefined, artifacts.dir(), (path) => shownPath(path, session.scope()?.cwd)));
-
-      if (doc?.updatedAt === artifact.updatedAt && doc.html !== undefined && top !== undefined) {
-        const shown = pane.querySelector<HTMLElement>('.artifact-doc');
-
-        if (shown !== null) {
-          shown.scrollTop = top;
-        }
-
-        tops.delete(doc);
-      }
-
-      return undefined;
-    },
-    keep: (places, w, pane) => {
-      const view = pane.querySelector<HTMLElement>(':scope > .artifact-view');
-      const doc = view?.dataset['artifact'] == null ? null : view.querySelector<HTMLElement>('.artifact-doc');
-
-      return view?.dataset['artifact'] == null || doc == null ? places : withScroll(places, `${w} artifact:${view.dataset['artifact']}`, { id: null, offset: 0, pinned: false, top: doc.scrollTop });
-    },
+    Pane,
     code: (artifact) => views.code(`artifact:${artifact.path}`, artifactKind(artifact)),
     drop,
     subscribe: docs.subscribe,

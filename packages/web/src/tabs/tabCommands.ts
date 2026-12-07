@@ -44,12 +44,10 @@ export interface TabOwners {
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'end'> } };
 }
 
-/** What the page's draw gives the tab choice: the moment a tab is chosen, the draw, and its keeping of the panes' places and of where the conversation was. */
+/** What the page's draw gives the tab choice: the moment a tab is chosen, and the draw. */
 export interface TabPanes {
   readonly moments: { readonly chosen: { announce(): void } };
   draw(): void;
-  keepScroll(): void;
-  leaving(next: TabKind): void;
 }
 
 /** Adds the `savedTabs` slice to the store and gives the tab choice's commands and selectors; `register` takes the page's tab kinds. */
@@ -69,8 +67,6 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
   /** The strip host shown. */
   const strip = (): HTMLElement => (layout.wide() ? detailHead : head);
   const choose = (kind: TabKind): void => {
-    // Where the tab left was is kept, for when it shows again.
-    panes.keepScroll();
     // A tab chosen is the work item's, which shows again in a pool ticket's place.
     parts().links.pool.end();
     choice().choose(kind);
@@ -131,11 +127,9 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
     /** Chooses a tab of the column or of the conversation (`TabChoice.choose`). */
     choose,
     /**
-     * Shows a kind's tab, keeping where the conversation was, and draws. Asked for from a menu (`menu`), it is a tab the page chose (the `chosen`
-     * moment) and its tab takes the focus.
+     * Shows a kind's tab and draws. Asked for from a menu (`menu`), it is a tab the page chose (the `chosen` moment) and its tab takes the focus.
      */
     show(kind: TabKind, menu = false): void {
-      panes.leaving(kind);
       choose(kind);
 
       if (menu) {
@@ -148,12 +142,8 @@ export function tabCommands({ store, callRoute, head, detailHead }: TabPorts, { 
         strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
       }
     },
-    /**
-     * Chooses the tab of a kind that opens one of its documents, keeping where the conversation was, as `show` does; the page draws once the
-     * kind's own state changes, so the tab left keeps its place before then.
-     */
+    /** Chooses the tab of a kind that opens one of its documents; the page draws once the kind's own state changes. */
     open(kind: TabKind): void {
-      panes.leaving(kind);
       choose(kind);
     },
     /** Makes `to` the column's choice in place of `from`, as on a narrow page, without changing what shows; false when `from` was not its choice. */

@@ -1,12 +1,13 @@
-// The Console feature (architecture.md § Web page, Console): its tab, and the one console it mounts for the shown session, which it moves between
-// panes as the layout changes and ends once no pane shows it. The page reaches it only through what it returns.
+// The Console feature (architecture.md § Web page, Console): its tab, and its pane, which mounts the console of the shown session and disposes it
+// once no pane shows it; a change of layout moves the pane, and the console with it. The page reaches it only through what it returns.
+import { h } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { CONSOLE_INPUT } from '@switchboard/core/sessionInputRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
-import type { PageMoments } from '../shell/moments.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import { consoleNote, hasConsole } from './consoleState.js';
 import type { TabKind } from '../tabs/tabs.js';
@@ -27,24 +28,18 @@ export interface ConsolePorts {
   EventSource: new (url: string) => EventSource;
   /** Loads the console's script and styles (`loadConsole`); null when they cannot load. */
   load(): Promise<ConsoleModule | null>;
-  /** Ends the console with the page. */
+  /** Ends a console kept with the page. */
   signal: AbortSignal;
 }
 
-/** What the page's draw gives the Console until its pane is a component of the page's tree. */
-export interface ConsolePanes {
-  /** Takes a pane from the tree the page drew in it, so the feature draws into it itself. */
-  takePane(pane: HTMLElement): void;
-  /** The end of each draw of the shown work item's panes, after which a console no pane shows ends. */
-  panesDrawn: PageMoments['panesDrawn'];
-}
-
-/** The Console feature as the page composes it: its tab kind. */
+/** The Console feature as the page composes it: its tab kind, and its end of a console a pool ticket covered. */
 export interface ConsoleFeature {
   readonly kind: TabKind;
+  /** The page drew the work item's panes again: a console kept while a pool ticket covered it and not shown again ends. */
+  drop(): void;
 }
 
-/** A pane's one line, as `renderEmpty` draws it. */
+/** A line of text in the console's place. */
 function emptyLine(text: string): HTMLElement {
   const line = document.createElement('p');
 
@@ -53,96 +48,76 @@ function emptyLine(text: string): HTMLElement {
   return line;
 }
 
+/** One console: its element, which a pane shows and the console's script draws in once loaded, and what is mounted there. */
+interface Screen {
+  readonly id: string;
+  readonly host: HTMLElement;
+  mounted: MountedConsole | null;
+  ended: boolean;
+}
+
 /**
  * Builds the Console feature from its ports, the page key (connection slice), the scope and session shown (session slice), the tab choice, the
- * kind the conversation's pane shows in place of a Console gone while that kind has something to show, and what the page's draw gives it.
+ * pool ticket shown (`pool`), and the kind the conversation's pane shows in place of a Console gone while that kind has something to show.
  */
 export function consoleFeature(
   ports: ConsolePorts,
   connection: Pick<ConnectionSlice, 'key'>,
   session: Pick<SessionSlice, 'scope' | 'session'>,
   tabs: Pick<TabCommands, 'choose'>,
+  pool: { shown(): string | null },
   fallback: TabKind,
-  panes: ConsolePanes,
 ): ConsoleFeature {
-  /**
-   * The console shown: its host, which is in a pane while one shows it, the ID of the stream it shows, and what is mounted in it once the
-   * console's script has loaded.
-   */
-  let shown: { id: string; host: HTMLElement; mounted: MountedConsole | null } | null = null;
   let loading: Promise<ConsoleModule | null> | null = null;
+  /** The console a pool ticket covers, kept for when its work item shows again, as the server keeps its stream. */
+  let kept: Screen | null = null;
+  /** Loads the console's script once, and again after a load that failed. */
+  const load = (): Promise<ConsoleModule | null> => {
+    const once = (loading ??= ports.load());
 
-  const end = (): void => {
-    shown?.mounted?.dispose();
-    shown = null;
+    void once.then((module) => {
+      if (module === null && loading === once) loading = null;
+    });
+    return once;
+  };
+  const end = (screen: Screen): void => {
+    screen.ended = true;
+    screen.mounted?.dispose();
+
+    if (kept === screen) kept = null;
   };
 
-  ports.signal.addEventListener('abort', end);
+  ports.signal.addEventListener('abort', () => kept !== null && end(kept));
 
   /**
-   * Draws the Console tab: the held session the page shows, current or earlier, mounted once per page key, scope generation, session and launch, and
-   * moved, not mounted again, when another pane shows it.
+   * Opens a console for the session shown, by the page key, scope generation, session and launch (`id`), which the server ends a console for,
+   * mounted once its script has loaded while it is in the page; one that left the page meanwhile ends, and shows again as another.
    */
-  const draw = (pane: HTMLElement): void => {
-    const current = session.session();
-    const key = connection.key();
-    const why = consoleNote(current);
-
-    if (why !== null || current === null || key === null) {
-      panes.takePane(pane);
-      pane.replaceChildren(emptyLine(why ?? 'Connecting to the server…'));
-      return;
-    }
-
-    // The server ends a console when the page's scope generation, session or launch changes, so the page mounts a new one then.
-    const scope = session.scope();
-    const id = `${key} ${scope?.scopeGen ?? ''} ${current.id} ${current.launch ?? ''}`;
-
-    if (shown?.id === id) {
-      if (shown.host.parentElement !== pane) {
-        panes.takePane(pane);
-        pane.replaceChildren(shown.host);
-      }
-
-      return;
-    }
-
-    end();
-
+  const open = (id: string, pageKey: string, sessionId: string, launch: string | null): Screen => {
     const host = document.createElement('div');
-    const one: NonNullable<typeof shown> = { id, host, mounted: null };
+    const screen: Screen = { id, host, mounted: null, ended: false };
 
-    shown = one;
     host.className = 'console';
     host.dataset['console'] = id;
     host.append(emptyLine('Loading the console…'));
-    panes.takePane(pane);
-    pane.replaceChildren(host);
-
-    const sessionId = current.id;
-    const launch = current.launch;
-
-    loading ??= ports.load();
-    void loading.then((module) => {
-      if (shown !== one) {
+    void load().then((module) => {
+      if (screen.ended) {
         return;
       }
 
-      // A draw that took the host off the page, as a pool ticket's, may come without `panesDrawn`; the console mounts when it shows again.
       if (!host.isConnected) {
-        shown = null;
+        end(screen);
         return;
       }
 
       if (module === null) {
         host.replaceChildren(emptyLine('The console could not be loaded. Reload the page to try again.'));
-        loading = null;
         return;
       }
 
       host.replaceChildren();
-      one.mounted = module.mount(host, {
-        url: `/v1/conversation/console?pageKey=${encodeURIComponent(key)}&sessionId=${encodeURIComponent(sessionId)}`,
+      screen.mounted = module.mount(host, {
+        url: `/v1/conversation/console?pageKey=${encodeURIComponent(pageKey)}&sessionId=${encodeURIComponent(sessionId)}`,
         EventSource: ports.EventSource,
         type: async (data, size) => {
           const answer = await call(ports.post, CONSOLE_INPUT, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), sessionId, launch, data, ...size });
@@ -152,19 +127,59 @@ export function consoleFeature(
         copy: (text) => void navigator.clipboard?.writeText(text).catch(() => undefined),
       });
     });
+    return screen;
+  };
+
+  /**
+   * One console's screen in its pane, by its id: the console a pool ticket covered when it is the same, else a new one; it ends with the screen
+   * unless a pool ticket covers it then. A change of layout moves it as it is.
+   */
+  const Shown = ({ id, pageKey, sessionId, launch }: { id: string; pageKey: string; sessionId: string; launch: string | null }) => {
+    const box = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+      const screen = kept?.id === id ? kept : open(id, pageKey, sessionId, launch);
+
+      if (kept !== null && kept !== screen) end(kept);
+      kept = null;
+      box.current!.append(screen.host);
+
+      return () => {
+        if (pool.shown() !== null && !screen.ended) {
+          kept = screen;
+        } else {
+          end(screen);
+        }
+      };
+    }, []);
+
+    return h('div', { class: 'console-box', ref: box });
+  };
+
+  /** The Console tab's pane: the held session the page shows, current or earlier, or why it has none. */
+  const Pane = () => {
+    const current = session.session();
+    const key = connection.key();
+    const why = consoleNote(current);
+
+    if (why !== null || current === null || key === null) {
+      return h('p', { class: 'empty' }, why ?? 'Connecting to the server…');
+    }
+
+    const id = `${key} ${session.scope()?.scopeGen ?? ''} ${current.id} ${current.launch ?? ''}`;
+
+    return h(Shown, { key: id, id, pageKey: key, sessionId: current.id, launch: current.launch });
   };
 
   const shows = (): boolean => hasConsole(session.session());
-  const kind: TabKind = consoleKind({ shows, draw, choose: () => tabs.choose(kind), fallback: () => fallback });
+  const kind: TabKind = consoleKind({ shows, Pane, choose: () => tabs.choose(kind), fallback: () => fallback });
 
-  // After a draw of the panes: the console ends once no pane shows it.
-  panes.panesDrawn.subscribe(() => {
-    if (shown !== null && !shown.host.isConnected) {
-      end();
-    }
-  });
-
-  return { kind };
+  return {
+    kind,
+    drop: () => {
+      if (kept !== null && pool.shown() === null) end(kept);
+    },
+  };
 }
 
 /** The console script's and xterm.js styles' hashed names in the build this page was built with (`packages/web/assets.mjs`). */

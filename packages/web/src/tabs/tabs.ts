@@ -1,7 +1,7 @@
 // The tabs of a strip as one ordered list (architecture.md § Web page), which the conversation's strip and the side column's switch both draw, so
 // both show the same tabs in the same order at every width.
-import type { ComponentChild, VNode } from 'preact';
-import type { Route, ScrollPlace } from '../shell/route.js';
+import type { ComponentType, VNode } from 'preact';
+import type { Route } from '../shell/route.js';
 import type { Readable, Store } from '../shell/store.js';
 
 /** Which strip: the side column's on a wide page, or the conversation's on a narrower one, which adds Chat. */
@@ -49,16 +49,15 @@ export interface StripKind {
   more?(context: PaneContext): readonly MoreRow[];
 }
 
-/** A kind's pane, as a pane host shows it. */
+/** A kind's pane, as the shell draws it in a pane host (panes.tsx). */
 export interface TabPane {
-  /** Draws the pane into a pane host itself and gives nothing, or gives the tree the page draws into it. */
-  draw(host: HTMLElement): ComponentChild | void;
-  /** The classes the pane host takes while it shows, read before each draw; only a pane with such classes has one. */
+  /**
+   * The pane, drawn for the work item shown and anew for another; a layout change moves it to the other host as it is. It keeps its own scroll
+   * place (`useScrollPlace`), and holds any engine it draws with.
+   */
+  readonly Pane: ComponentType<{ workItemId: number | null }>;
+  /** The classes the pane host takes while it shows, read at each draw; only a pane with such classes has one. */
   classes?(): readonly string[];
-  /** Another kind's pane took the host; only a pane that keeps something about the host it drew into has one. */
-  leave?(host: HTMLElement): void;
-  /** The scroll places with this pane's place in the host, for the work item shown (route.ts); only a pane whose place is kept has one. */
-  keep?(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>;
 }
 
 /**

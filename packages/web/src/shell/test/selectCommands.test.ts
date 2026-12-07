@@ -66,7 +66,6 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
       }),
     },
     {
-      keepScroll: () => void done.push(`keepScroll ${selection.wanted()}`),
       rememberTabs: () => void done.push(`rememberTabs ${selection.wanted()}`),
       draw: () => void done.push(`draw ${selection.wanted()}`),
       moments: { chosen: { announce: () => void done.push('chosen') } },
@@ -77,12 +76,12 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
 };
 
 describe('the selection commands', () => {
-  it("keep the work item left's places and tabs before the selection takes another, open it under its own head and draw it", async () => {
+  it("keep the work item left's tabs before the selection takes another, open it under its own head and draw it", async () => {
     const other = setup({ wide: true });
 
     await other.commands.select(2);
-    // The places and tabs kept are the work item left's.
-    expect(other.done.filter((one) => /^(keepScroll|rememberTabs)/.test(one))).toEqual(['keepScroll 1', 'rememberTabs 1']);
+    // The tabs kept are the work item left's.
+    expect(other.done.filter((one) => one.startsWith('rememberTabs'))).toEqual(['rememberTabs 1']);
     expect([other.selection.wanted(), other.selection.placeholder(), other.sent]).toEqual([2, { workItemId: 2, error: null }, [{ workItemId: 2, sessionId: null }]]);
     expect(other.done.at(-1)).toBe('draw 2');
     // The row takes the focus, the pool ticket and the drawer give way, the composer leaves its draft and a refusal shown goes.

@@ -110,7 +110,7 @@
    a gutter on both sides (below), so its scrollbar shifts nothing. 100cqw is the conversation's width. Where the composer is as wide as the
    screen, the card stops at the scroller's gutters (100% plus the scroller's padding and the indent), so the conversation never pans sideways. */
 :is(.reply, .still-open) .question-card.qc { --sb-card-width: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--sb-composer-pad), 100% + 2 * var(--sb-scroll-pad) + var(--sb-indent)); width: var(--sb-card-width); max-width: none; margin-left: calc((100% - var(--sb-card-width) - var(--sb-indent)) / 2); }
-.scroll:has(> .timeline, > .opening > .timeline, > .still-open) { scrollbar-gutter: stable both-edges; }
+.scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline, > .pane-box > .still-open) { scrollbar-gutter: stable both-edges; }
 .question-card { display: flex; flex-direction: column; gap: 16px; margin: 8px 0 4px; padding: 8px; border: 1px solid var(--sb-input-border); border-radius: 8px; background: var(--sb-input); }
 .question-block { display: flex; flex-direction: column; gap: 8px; }
 .question-text { font-weight: 500; }

@@ -3,6 +3,8 @@
 // place under the page's layers. Its state is the link tabs' slice (linksSlice.ts); it reads the page through the owners' selectors and acts
 // through their commands, and the page reaches it through what it returns and draws on the slice's changes.
 import type { PageRow } from '@switchboard/protocol';
+import { h } from 'preact';
+import type { ComponentType } from 'preact';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageMoments } from '../shell/moments.js';
@@ -24,6 +26,7 @@ import { frameLinks, frameUrl, isLinkSet } from './linkTab.js';
 import type { LinkSet } from './linkTab.js';
 import { linksSlice } from './linksSlice.js';
 import { linksKind, linksStrip } from './linkTabs.js';
+import { BrowserPane } from './browserPane.js';
 import type { StripKind, TabKind } from './tabs.js';
 
 /** How long the page waits for the browser extension to say it opened a link before opening a tab itself, within a click's activation. */
@@ -58,8 +61,7 @@ export interface LinksPorts {
 export interface LinksPanes {
   /** The panes the website frame's slot lies in, whose size moves it. */
   readonly panes: readonly HTMLElement[];
-  /** Takes a pane from the tree the page drew in it, so the feature draws into it itself, and runs at once a draw asked for and not yet run. */
-  takePane(pane: HTMLElement): void;
+  /** Runs at once a draw asked for and not yet run, so the frame's place is measured from what the page shows. */
   flush(): void;
   /**
    * Whether the phone's list shows in the conversation's place as last drawn: the website frame lies over what the page shows, so it follows
@@ -114,8 +116,8 @@ export interface Pool {
   end(): void;
   /** The pool ticket's strip: its link tabs alone. */
   readonly strip: StripKind;
-  /** Draws the pool ticket's Browser pane. */
-  draw(pane: HTMLElement, row: PageRow): void;
+  /** The pool ticket's Browser pane. */
+  readonly Pane: ComponentType<{ row: PageRow }>;
 }
 
 /** The link tabs as the page composes them: their tab kind and what the page asks of them by name. */
@@ -315,6 +317,12 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
       owners.tabs.closeTab(`link:${url}`);
     }
   };
+  /** Opens a link the website frame cannot show in a browser tab. */
+  const external = (url: string): void => {
+    if (frameUrl(url)) ports.openNewTab(url);
+  };
+  /** Offers the extension's download, as the Browser pane does without the extension. */
+  const getExtension = (): void => owners.dialogs.open('extension');
   const kind: TabKind = linksKind({
     open: showTab,
     close: closeTab,
@@ -323,10 +331,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
     browser: () => showBrowser(),
     icons: owners.list.icons,
     iframe: () => iframe,
-    draw: (pane) => {
-      panes.takePane(pane);
-      iframe.draw(pane, owners.list.row(), owners.list.review());
-    },
+    Pane: () => h(BrowserPane, { iframe, links: tabs, row: owners.list.row(), review: owners.list.review(), external, getExtension }),
     openLink: (url) => openLink(url, '', false),
     choose: () => owners.tabs.choose(kind),
     useful: () => browserUseful(),
@@ -345,7 +350,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
   const iframe = new IframeBrowser({
     tabs,
     send: (message) => toExtension(IFRAME_EXTENSION_ID, message),
-    external: (url) => { if (frameUrl(url)) ports.openNewTab(url); },
+    external: (url) => external(url),
     dialogs: owners.dialogs,
   });
 
@@ -446,10 +451,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners, panes: Link
     show: showPool,
     end: () => tabs.endPool(),
     strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: owners.list.icons, open: showTab, close: closeTab }),
-    draw: (pane, row) => {
-      panes.takePane(pane);
-      iframe.draw(pane, row, false);
-    },
+    Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension }),
   };
 
   // Each draw: the tabs follow the pool ticket shown, else the work item shown, none while another opens.

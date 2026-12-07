@@ -7,8 +7,7 @@ import { FileTab } from '../files/localFiles.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { MenuRow } from './strip.js';
 import { FIT_REST } from './tabs.js';
-import type { PaneContext, StripKind, TabKind, TabView } from './tabs.js';
-import type { ScrollPlace } from '../shell/route.js';
+import type { PaneContext, StripKind, TabKind, TabPane, TabView } from './tabs.js';
 
 /**
  * An artifact's tab: its file type icon, its title, and a close mark beside it in one cell, so each takes the keyboard on its own; with the unread
@@ -91,14 +90,13 @@ export function artifactsStrip(input: ArtifactsStripInput): StripKind {
   };
 }
 
-/** What the artifacts' kind does beyond its tabs: draws the artifact chosen and keeps its place, opens, shows and closes an artifact's tab. */
+/** What the artifacts' kind does beyond its tabs: its pane, which shows the artifact chosen, and opening, showing and closing an artifact's tab. */
 export interface ArtifactsTabInput extends ArtifactsStripInput {
   /** The artifact whose tab is chosen, while the work item has it. */
   chosen(): ArtifactView | undefined;
   /** Whether an artifact shows as code, in the diff viewer's pane, rather than framed. */
   code(artifact: ArtifactView): boolean;
-  draw(host: HTMLElement): VNode | undefined;
-  keep(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>;
+  Pane: TabPane['Pane'];
   /** Opens an artifact's tab as no choice of the operator's (`openArtifactTab` in documents.ts). */
   openTab(path: string): void;
   /** An address names an artifact gone or closed on every device: History or Changes shows in its place. */
@@ -122,13 +120,12 @@ export function artifactsKind(input: ArtifactsTabInput): TabKind {
     shows: () => input.open() !== null,
     pane: {
       // An open artifact stays as it is, so a frame or a video is not reloaded.
-      draw: input.draw,
+      Pane: input.Pane,
       classes: () => {
         const artifact = input.chosen();
 
         return artifact === undefined ? [] : [input.code(artifact) ? 'diff-pane' : 'framed'];
       },
-      keep: input.keep,
     },
     open: (route) => {
       if (route.t?.startsWith('artifact:') !== true) return false;

@@ -15,7 +15,7 @@ const kind = (id: string, rules: Partial<TabKind> & { tabIds?: string[]; current
       (tab): TabView => ({ id: tab, fit: 0, selected: context.shown === id && tab === `${id}:${rules.current?.at(-1) ?? ''}`, unread: false, closable: true, subject: tab, tab: () => h('i', null), row: () => h('i', null) }),
     ),
   shows: () => true,
-  pane: { draw: () => undefined },
+  pane: { Pane: () => null },
   open: () => false,
   route: () => ({ t: id }),
   ...rules,
@@ -59,11 +59,6 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
       paint({ head, detailHead });
       shownAt.push(`draw ${shownNow()}`);
     },
-    keepScroll: () => {
-      calls.push('keepScroll');
-      shownAt.push(`keep ${shownNow()}`);
-    },
-    leaving: (next) => calls.push(`leaving ${next.id}`),
   };
 
   tabs = tabCommands(ports, owners, panes);
@@ -119,7 +114,7 @@ describe('the tab choice commands', () => {
     ]);
   });
 
-  it("chooses a tab after keeping the panes' places and ending a pool ticket's view, and shows one with a draw, from a menu as the page's choice with the focus", () => {
+  it("chooses a tab after ending a pool ticket's view, and shows one with a draw, from a menu as the page's choice with the focus", () => {
     const { tabs, calls, shownAt, head } = setup(undefined, undefined, (heads) => (heads.head.innerHTML = '<button data-tab="history"></button>'));
     const chat = kind('conversation');
     const history = kind('history');
@@ -127,27 +122,26 @@ describe('the tab choice commands', () => {
     tabs.register({ home: chat, kinds: [chat, history], fallbacks: [history] });
     document.body.append(head);
     tabs.show(history);
-    expect(calls).toEqual(['leaving history', 'keepScroll', 'endPool', 'draw']);
-    // The places kept are the conversation's, left for History, which the draw shows.
-    expect(shownAt).toEqual(['keep conversation', 'draw history']);
+    expect(calls).toEqual(['endPool', 'draw']);
+    expect(shownAt).toEqual(['draw history']);
     expect(tabs.shown()).toBe(history);
     expect(document.activeElement).not.toBe(head.firstElementChild);
     calls.length = 0;
     tabs.show(history, true);
-    expect(calls).toEqual(['leaving history', 'keepScroll', 'endPool', 'chosen', 'draw']);
+    expect(calls).toEqual(['endPool', 'chosen', 'draw']);
     expect(document.activeElement).toBe(head.firstElementChild);
     head.remove();
   });
 
-  it("chooses a kind that opens one of its documents after keeping the conversation's place and the panes', and leaves the draw to the kind's change", () => {
+  it("chooses a kind that opens one of its documents after ending a pool ticket's view, and leaves the draw to the kind's change", () => {
     const { tabs, calls, shownAt } = setup();
     const chat = kind('conversation');
     const files = kind('file');
 
     tabs.register({ home: chat, kinds: [chat, files], fallbacks: [files] });
     tabs.open(files);
-    expect(calls).toEqual(['leaving file', 'keepScroll', 'endPool']);
-    expect(shownAt).toEqual(['keep conversation']);
+    expect(calls).toEqual(['endPool']);
+    expect(shownAt).toEqual([]);
     expect(tabs.shown()).toBe(files);
   });
 
@@ -178,7 +172,7 @@ describe('the tab choice commands', () => {
     expect(tabs.homeShown()).toBe(false);
     calls.length = 0;
     tabs.showHome();
-    expect(calls).toEqual(['keepScroll', 'endPool', 'chosen', 'draw']);
+    expect(calls).toEqual(['endPool', 'chosen', 'draw']);
     expect(tabs.homeShown()).toBe(true);
     expect(posted).toEqual([{ path: '/v1/conversation/page-tabs', input: { workItemId: 1, tab: null } }]);
     layout.maximized = true;

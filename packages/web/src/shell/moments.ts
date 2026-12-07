@@ -57,8 +57,6 @@ export type Refresh = 'poll' | 'changed' | 'reconnected';
 export interface PageMoments {
   /** Each draw, before it draws the panes: the tab it shows, and whether the session's turn ended. */
   readonly shown: Moment<Shown>;
-  /** After a draw of the shown work item's panes, so a feature can end what it drew that no pane shows now. */
-  readonly panesDrawn: Moment<void>;
   /** After every draw of the page, whatever it shows, its strips fitted. */
   readonly drawn: Moment<void>;
   /**
@@ -77,5 +75,5 @@ export interface PageMoments {
 
 /** The page's moments, which only the page announces. */
 export function pageMoments(): { readonly [K in keyof PageMoments]: PageMoments[K] extends Moment<infer T> ? Announced<T> : never } {
-  return { shown: moment(), panesDrawn: moment(), drawn: moment(), event: moment(), chosen: moment(), refresh: moment() };
+  return { shown: moment(), drawn: moment(), event: moment(), chosen: moment(), refresh: moment() };
 }

@@ -42,9 +42,8 @@ export interface SelectingOwners {
   readonly parts: () => SelectingParts;
 }
 
-/** What the page's draw gives the commands: its keeping of the panes' places and of the shown work item's tabs, its draw, and the moment a work item or session is chosen. */
+/** What the page's draw gives the commands: its keeping of the shown work item's tabs, its draw, and the moment a work item or session is chosen. */
 export interface SelectPanes {
-  keepScroll(): void;
   rememberTabs(): void;
   draw(): void;
   readonly moments: { readonly chosen: { announce(): void } };
@@ -90,8 +89,7 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       if (!list.waitsForFocus()) rowControl.take();
       list.closeRowMenus();
 
-      // Where the work item left is kept, and its tabs, for when it is opened again.
-      panes.keepScroll();
+      // The work item left keeps its tabs, for when it is opened again; each of its panes keeps its own place as it ends.
       panes.rememberTabs();
       // A work item chosen shows in a pool ticket's place.
       links.pool.end();

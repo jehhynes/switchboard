@@ -12,7 +12,7 @@ import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
 import type { LocalKind } from '@switchboard/core/fileRoutes';
 import { read } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
-import type { FileViews } from './fileView.js';
+import type { FileSpec, FileViews } from './fileView.js';
 import { rendererOf } from './fileRenderers.js';
 import type { ViewKind } from './fileRenderers.js';
 import type { ScopeView } from '@switchboard/protocol';
@@ -397,13 +397,13 @@ export class LocalFiles {
     this.tabs.closeTab(`file:${filePath(tab)}`);
   }
 
-  /** Draws the tab shown into a pane through the file viewer. */
-  draw(pane: HTMLElement): void {
+  /** The tab shown as the file viewer shows it; null with none, or before the page has a key. */
+  spec(): FileSpec | null {
     const tab = this.shown();
     const key = this.link.key();
 
     if (tab === null || key === null) {
-      return;
+      return null;
     }
 
     const data = tab.entry.state === 'ok' ? tab.entry.data : null;
@@ -411,7 +411,7 @@ export class LocalFiles {
     const kind = viewKind(data);
     const raw = data !== null && rendererOf(kind).raw === true ? rawUrl(key, data) : undefined;
 
-    this.views.draw(pane, {
+    return {
       id: `file:${filePath(tab)}`,
       version: tab.entry.state === 'ok' ? tab.entry.version : tab.entry.state,
       kind,
@@ -425,12 +425,7 @@ export class LocalFiles {
       ...(raw === undefined ? {} : { rawUrl: raw }),
       note: localNote(tab.entry),
       open: kind === 'markdown' ? 'window' : raw === undefined ? null : { href: raw },
-    });
-  }
-
-  /** Ends the file views whose host has left the page, or every one with `all`. */
-  drop(all = false): void {
-    this.views.drop(all);
+    };
   }
 }
 

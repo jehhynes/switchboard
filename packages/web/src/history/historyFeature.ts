@@ -12,8 +12,7 @@ import { mount } from '../shell/island.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { tabUrl } from '../tabs/linkTab.js';
-import { withScroll } from '../shell/route.js';
-import type { ScrollPlace } from '../shell/route.js';
+import { usePanePlace, useScrollPlace } from '../shell/panes.js';
 import type { Moment, Shown } from '../shell/moments.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
@@ -60,8 +59,6 @@ export interface HistoryPanes {
   statesHost: HTMLElement;
   /** The tab each draw shows, which only the draw knows. */
   shown: Moment<Shown>;
-  /** The scroll places this tab kept (route.ts). */
-  scrollPlaces(): Record<string, ScrollPlace>;
   /** What a link in its Markdown opens. */
   links: MarkdownLinks;
 }
@@ -71,8 +68,6 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
   const { list, session, tabs } = owners;
   const history = historySlice(store);
   const reads = historyReads(history, post, signal);
-  /** The History body each pane last brought back to its kept place, so it is placed once each time it shows. */
-  const placed = new WeakMap<HTMLElement, HTMLElement>();
 
   /** Whether the History tab shows: open for the open work item. */
   const open = (): boolean => history.openFor() !== null && history.openFor() === session.scope()?.workItemId;
@@ -97,30 +92,6 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
     };
   };
 
-  /** History's place: its body's scroll top in the pane that shows it. */
-  const keep = (places: Record<string, ScrollPlace>, w: number, pane: HTMLElement): Record<string, ScrollPlace> => {
-    const body = pane.querySelector<HTMLElement>('.hist-body');
-
-    // Only a body brought back to its place: one still loading would keep the top in place of the operator's place.
-    return body === null || placed.get(pane) !== body ? places : withScroll(places, `${w} history`, { id: null, offset: 0, pinned: false, top: body.scrollTop });
-  };
-  const place = (pane: HTMLElement): void => {
-    const body = pane.querySelector<HTMLElement>('.hist-body');
-    const w = session.scope()?.workItemId;
-
-    // Not while the ticket's History loads: a body too short for the place would lose it. The state alone draws at once.
-    if (body === null || w == null || (offered() && history.shown()?.view == null) || placed.get(pane) === body) {
-      return;
-    }
-
-    placed.set(pane, body);
-
-    const top = panes.scrollPlaces()[`${w} history`]?.top;
-
-    if (top !== undefined) {
-      body.scrollTop = top;
-    }
-  };
   /** The States dialog's picker takes the focus. */
   const focusPicker = (): void => document.querySelector<HTMLElement>('.hist-state-pick')?.focus();
 
@@ -168,23 +139,17 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
   };
   const drawn = (): HistoryDrawn => ({ open: history.shown(), head: head(), state: session.state(), now: now(), actions });
 
-  const kind: TabKind = historyKind(
-    { open, unread: () => session.state()?.unread === true },
-    {
-      draw: (pane) =>
-        h(HistoryPane, {
-          ...drawn(),
-          offered: offered(),
-          local: owners.connection.local(),
-          drawn: () => place(pane),
-        }),
-      classes: () => ['history-pane'],
-      leave: (pane) => void placed.delete(pane),
-      keep,
-    },
-    history.setFor,
-    tabs,
-  );
+  /**
+   * The History tab's pane, which keeps its body's place: not while the ticket's History loads, as a body too short for the place would lose it;
+   * the state alone draws at once.
+   */
+  const Pane = ({ workItemId }: { workItemId: number | null }) => {
+    const { box } = usePanePlace();
+
+    useScrollPlace(workItemId === null ? null : `${workItemId} history`, () => box.querySelector<HTMLElement>('.hist-body'), !(offered() && history.shown()?.view == null));
+    return h(HistoryPane, { ...drawn(), offered: offered(), local: owners.connection.local() });
+  };
+  const kind: TabKind = historyKind({ open, unread: () => session.state()?.unread === true }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);
 
   /** Opens the open work item's History tab, selects it and gives it the focus. */
   const openTab = (): void => {

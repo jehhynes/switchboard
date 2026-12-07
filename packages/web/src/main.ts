@@ -1,6 +1,9 @@
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from './shell/menuPlace.js';
 import { MarkdownLinksContext } from './markdown/markdownLinks.js';
+import { Panes } from './shell/panes.js';
+import type { PaneShown } from './shell/panes.js';
+import { conversationPane } from './conversation/conversationPane.js';
 import { diagrams as mermaidDiagrams, DiagramsContext, mermaidOptions } from './markdown/diagrams.js';
 import type { MarkdownLinks } from './markdown/markdownLinks.js';
 import { rowKey } from './list/listState.js';
@@ -63,8 +66,8 @@ import { documents as documentsFeature } from './documents/documents.js';
 import { consoleFeature } from './console/consoleFeature.js';
 import type { ConsoleModule } from './console/consoleFeature.js';
 import type { Opening, OpeningActions } from './shell/opening.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, parseScrolls, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, withScroll } from './shell/route.js';
-import type { Route, ScrollPlace } from './shell/route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, routing as routingSlice, startRoute } from './shell/route.js';
+import type { Route } from './shell/route.js';
 import { tabSets } from './tabs/tabSets.js';
 
 import { askForNotifications, notifyNeeds, playChime } from './list/alerts.js';
@@ -313,35 +316,21 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const tabs = tabCommands(
     { store, callRoute, head, detailHead },
     { layout: shownLayout, session, parts: () => ({ links }) },
-    { moments, draw: () => draw(), keepScroll: () => keepScroll(), leaving: (next) => leaving(next) },
+    { moments, draw: () => draw() },
   );
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
     { history, toast: toastBox },
     { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cards }) },
-    { keepScroll: () => keepScroll(), rememberTabs: () => rememberTabs(), draw: () => draw(), moments },
+    { rememberTabs: () => rememberTabs(), draw: () => draw(), moments },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
    * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
    */
-  // What the page's draw gives the conversation: its pane, drawing the timeline into it and keeping where it is scrolled.
-  const conversationPanes: ConversationPanes = {
-    panel,
-    draw: (pane) => drawPane(pane, timeline.tree()),
-    // A conversation not yet drawn in this page's life keeps the place it had.
-    keep: (places, w, pane) => {
-      if (!placedConversations.has(conversationPlace(w))) {
-        return places;
-      }
-
-      const top = pane.getBoundingClientRect().top;
-      const first = [...pane.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].find((item) => item.getBoundingClientRect().bottom > top);
-
-      return withScroll(places, conversationPlace(w), { id: first?.dataset['id'] ?? null, offset: first === undefined ? 0 : first.getBoundingClientRect().top - top, pinned, top: pane.scrollTop });
-    },
-  };
-  const conversationKind: TabKind = newConversationKind(tabs, conversationPanes);
+  // The conversation's pane host, which the timeline and the card links read.
+  const conversationPanes: ConversationPanes = { panel };
+  const conversationKind: TabKind = newConversationKind(tabs, (props) => h(conversation.Pane, props));
   // Show earlier messages (earlierItems.ts), the conversation's card links (cardLinks.ts) and the composer (composerFeature.tsx): the shown work
   // item's draft, its files, dictation and Send; it follows the session shown and the connection itself and ends with the page. Before the
   // Changes and Files tabs, whose Quote fills it.
@@ -356,7 +345,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const repository = repositoryFeature(
     { store, requests: timers, post: (name, body, options) => post(name, body, false, options), newOp: () => newOp(), loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null) },
     { connection: link, session, tabs, composer },
-    { draw: () => draw(), drawPane: (pane, tree) => drawPane(pane, tree), links: markdownLinks, moments },
+    { draw: () => draw(), moments },
   );
   // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
   // the floating layers the website frame lies under.
@@ -365,7 +354,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const historyTab = historyFeature(
     { store, post: (name, body, options) => post(name, body, false, options), signal: listening.signal, now: () => deps.now() },
     { list: listed, session, connection: link, opened, tabs, selecting, parts: () => ({ links, documents, list: listView }) },
-    { statesHost, shown: moments.shown, scrollPlaces: () => scrollPlaces(), links: markdownLinks },
+    { statesHost, shown: moments.shown, links: markdownLinks },
   );
 
   for (const slice of historyTab.changes) listening.signal.addEventListener('abort', slice.subscribe(() => draw()));
@@ -386,7 +375,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, history: historyTab, rows: () => listView },
     {
       panes: [detailBody, panel],
-      takePane: (pane) => takePane(pane),
       flush: () => {
         if (frame !== null) draw();
       },
@@ -397,7 +385,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   );
   const linksKind = links.kind;
   // The session's Console (consoleFeature.ts), which ends with the page.
-  const consoleKind: TabKind = consoleFeature(
+  const consoles = consoleFeature(
     {
       post: (name, body, options) => post(name, body, false, options),
       newOp: () => newOp(),
@@ -408,18 +396,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     link,
     session,
     tabs,
+    links.pool,
     // History, while open, in place of a Console gone.
     historyKind,
-    { takePane: (pane) => takePane(pane), panesDrawn: moments.panesDrawn },
-  ).kind;
+  );
+  const consoleKind: TabKind = consoles.kind;
   /** The work item the page asks to show; null before any choice. */
   const wanted = (): number | null => selection.wanted();
-  /** The scroll places this tab kept, by `<work item> <tab>` (route.ts). */
-  const scrollPlaces = (): Record<string, ScrollPlace> => parseScrolls(tabStorage.read(SCROLL_KEY));
-  /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no scroll place or tab set is kept meanwhile. */
+  /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no tab set is kept meanwhile. */
   let restoringTabs = false;
-  /** The work items whose conversation took its kept place in this page's life; later the page's own memory of it (`left`) serves. */
-  const placedConversations = new Set<string>();
 
   // WebKit scrolls the document back to a history entry's offset on Back, which iOS lets move the page while its visual viewport is shorter
   // than the page (mechanics.md M177); the page keeps its panes' places itself.
@@ -557,14 +542,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       post: (name, body, options) => post(name, body, false, options),
       newOp: () => newOp(),
       storage: device,
-      tabStorage,
       signal: listening.signal,
       requests: timers,
       now: () => deps.now(),
       loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
     },
     { connection: link, session, tabs, repository, composer },
-    { moments, takePane: (pane) => takePane(pane), diagrams, links: markdownLinks },
+    { moments },
   );
   // The list (listFeature.ts): its rows, row menus and controls, and the drawer.
   const listView: List = listFeature(
@@ -598,16 +582,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const keptTabs = tabSets({ storage: device, choice, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
 
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
-  opened.subscribe((item, left) => {
-    // The work item left takes its kept places when it is opened again.
-    if (left !== null) {
-      for (const key of placedConversations) {
-        if (key.startsWith(`${left} `)) {
-          placedConversations.delete(key);
-        }
-      }
-    }
-
+  opened.subscribe((item) => {
     choice.chosen = false;
     tabs.openTabs();
     restoringTabs = true;
@@ -630,35 +605,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   };
 
   // ---- Drawing ----
-  // Whether the conversation follows its end, set by the operator's own scrolling, and where the page itself last scrolled it.
-  let pinned = true;
-  let ownTop = 0;
-  /** What the panel last showed: its tab and conversation; another starts at its top, or at its end for a conversation. */
-  let shown: string | null = null;
-  /** Where the conversation was when another tab was shown. */
-  let left: { conversation: string; pinned: boolean; top: number } | null = null;
-  /** Keeps where the conversation is when the page moves from it to another tab, by a tab or an artifact's row. */
-  const leaving = (next: TabKind): void => {
-    if (restoringTabs) {
-      return;
-    }
-
-    if (choice.homeShown() && next !== choice.home && session.scope() !== null && !wide()) {
-      left = { conversation: `${session.scope()!.workItemId ?? ''} ${session.session()?.id ?? ''}`, pinned, top: panel.scrollTop };
-    }
-  };
-  const atEnd = (): boolean => panel.scrollHeight - panel.scrollTop - panel.clientHeight < 24;
-  const followEnd = (): void => {
-    if (choice.homeShown() && session.scope() !== null && pinned && panel.scrollTop < panel.scrollHeight - panel.clientHeight - 1) {
-      panel.scrollTop = panel.scrollHeight;
-      ownTop = panel.scrollTop;
-    }
-  };
-  /** A send brings the conversation to its end, wherever the operator had scrolled, and keeps it there for the sent message, the turn row and the reply. */
-  const toEnd = (): void => {
-    pinned = true;
-    followEnd();
-  };
 
 
   // The page shows the composer on every tab while dictation is on, and New session in this work item…'s draft in its head, Chat tab and note;
@@ -667,35 +613,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     'abort',
     composer.subscribe((next, before) => {
       if (next.dictation !== before.dictation) draw();
-      if (next.live !== before.live) followEnd();
-      if (next.sending && !before.sending) toEnd();
+      if (next.live !== before.live) conversation.followEnd();
+      if (next.sending && !before.sending) conversation.toEnd();
     }),
   );
   listening.signal.addEventListener('abort', composer.newDraft.subscribe(() => draw()));
 
   panel.addEventListener('scroll', cards.showWaiting);
   window.addEventListener('resize', cards.showWaiting, { signal: listening.signal });
-  panel.addEventListener('scroll', () => {
-    if (!choice.homeShown() || links.pool.shown() !== null) {
-      return;
-    }
-
-    if (atEnd()) {
-      pinned = true;
-    } else if (Math.abs(panel.scrollTop - ownTop) > 1) {
-      pinned = false;
-    }
-  });
-
-  // The panel shrinks when the composer or a banner grows, and its content grows when a fold opens or a picture loads.
-  const resized =
-    typeof ResizeObserver === 'function'
-      ? new ResizeObserver(() => {
-          followEnd();
-        })
-      : null;
-
-  resized?.observe(panel);
   // The maximized column ends this far above the page's bottom while the mic is on, so the composer shows below it (shell.css).
   // Update ready's room (fitUpdateSpace) follows the composer's height too, since the pane ends at the composer.
   const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { root.style.setProperty('--sb-composer-height', `${composerHost.offsetHeight}px`); fitUpdateSpace(); }) : null;
@@ -703,49 +628,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   composerSized?.observe(composerHost);
   listening.signal.addEventListener('abort', () => composerSized?.disconnect());
 
-  // A pane holds Preact's tree, or what the page draws into it itself: an open artifact or a console, whose frame, media and terminal must not be
-  // redrawn. Each hand-over empties it first.
-  const preactPanes = new Set<HTMLElement>();
-  const drawPane = (pane: HTMLElement, tree: ComponentChild): void => {
-    if (!preactPanes.has(pane)) {
-      pane.replaceChildren();
-      preactPanes.add(pane);
-    }
-
-    // Each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`).
-    mount(pane, tree === null ? null : h(DiagramsContext.Provider, { value: diagrams }, h(MarkdownLinksContext.Provider, { value: markdownLinks }, tree)));
+  /** The panes' tree, which the page renders with what each pane host shows (shell/panes.tsx); it is in no host itself. */
+  const panesRoot = document.createElement('div');
+  /** Shows each pane host's occupant; each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`). */
+  const drawPanes = (main: PaneShown | null, side: PaneShown | null): void => {
+    mount(panesRoot, h(DiagramsContext.Provider, { value: diagrams }, h(MarkdownLinksContext.Provider, { value: markdownLinks }, h(Panes, { hosts: [[panel, main], [detailBody, side]] }))));
+    // A console a pool ticket covered ends once the work item's panes show again without it.
+    consoles.drop();
   };
-  /** The classes each pane host was last given for what it shows (`paneClasses`), and the kind whose pane it last drew (`drawKind`). */
-  const paneShown = new WeakMap<HTMLElement, { classes: readonly string[]; kind: TabKind | null }>();
-  /** Gives a pane host the classes for what it shows, dropping those it was given before: a kind's (`TabPane.classes`), or none for a placeholder. */
-  const paneClasses = (pane: HTMLElement, classes: readonly string[], kind: TabKind | null = null): void => {
-    const before = paneShown.get(pane);
-
-    pane.classList.remove(...(before?.classes ?? []).filter((one) => !classes.includes(one)));
-    pane.classList.add(...classes);
-    paneShown.set(pane, { classes, kind: kind ?? before?.kind ?? null });
-  };
-  /** Draws a kind's pane into a pane host, with its classes; the kind whose pane the host showed before is told it left. */
-  const drawKind = (pane: HTMLElement, kind: TabKind): void => {
-    const before = paneShown.get(pane)?.kind ?? null;
-
-    if (before !== kind) {
-      before?.pane.leave?.(pane);
-    }
-
-    paneClasses(pane, kind.pane.classes?.() ?? [], kind);
-
-    const tree = kind.pane.draw(pane);
-
-    if (tree !== undefined) {
-      drawPane(pane, tree);
-    }
-  };
-  const takePane = (pane: HTMLElement): void => {
-    if (preactPanes.delete(pane)) {
-      unmount(pane);
-    }
-  };
+  /** A kind's pane for the work item shown, as a pane host shows it. */
+  const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
   window.addEventListener('resize', fitUpdateSpace, { signal: listening.signal });
   // The columns follow the width as it changes; a draw moves each pane to its place only when they change.
   window.addEventListener('resize', () => relayout() && draw(), { signal: listening.signal });
@@ -759,12 +651,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     const pool = links.pool.row();
 
     if (pool !== null && !covered) {
-      keepScroll();
       rememberTabs();
-
-      if (scope !== null && choice.homeShown()) {
-        left = { conversation: `${scope.workItemId ?? ''} ${session.session()?.id ?? ''}`, pinned, top: panel.scrollTop };
-      }
     }
 
     covered = pool !== null;
@@ -804,7 +691,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
 
     if (!side) {
       mount(detailHead, null);
-      drawPane(detailBody, null);
     }
 
     const turnEnded = sessionState === 'running' && session.session()?.state !== 'running';
@@ -819,13 +705,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     if (pool !== null) {
       moments.shown.announce({ tab: null, turnEnded });
       layers.sync();
-      paneClasses(panel, ['browser-pane']);
       // Its head, with its link tabs alone, and its Browser pane.
       mount(head, [headControls(barFrame(renderPoolHead(pool, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(pool), kinds: [links.pool.strip] })]);
-      links.pool.draw(panel, pool);
-      // The work item's panes are drawn anew, at their kept places, when it shows again.
-      shown = null;
       drawNote();
+      drawPanes({ id: `pool ${rowKey(pool)}`, classes: ['browser-pane'], content: h(links.pool.Pane, { row: pool }) }, null);
       return;
     }
 
@@ -833,17 +716,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       moments.shown.announce({ tab: null, turnEnded });
       layers.sync();
       mount(head, pending === null ? null : [headControls(barFrame(renderOpeningHead(pending, dot))), side ? null : renderOpeningTabs(false)]);
-      paneClasses(panel, []);
-      drawPane(panel, pending === null ? renderNoWorkItem(link.connected(), listed.firstBlocked(), openWorkItem) : renderOpening(pending, openingActions));
-
       if (side && pending !== null) {
         mount(detailHead, renderOpeningTabs(true));
-        paneClasses(detailBody, []);
-        drawPane(detailBody, renderOpeningSide(pending));
       }
 
-      shown = null;
       drawNote();
+      drawPanes(
+        pending === null
+          ? { id: 'no work item', classes: [], content: renderNoWorkItem(link.connected(), listed.firstBlocked(), openWorkItem) }
+          : { id: 'opening', classes: [], content: renderOpening(pending, openingActions) },
+        side && pending !== null ? { id: 'opening side', classes: [], content: renderOpeningSide(pending) } : null,
+      );
       return;
     }
 
@@ -866,64 +749,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     layers.sync();
     mount(head, [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, deps.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)]);
 
-    drawKind(panel, choice.main());
-
     if (side) {
-      // A side tab shown anew comes back to its kept place.
       mount(detailHead, renderSideSwitch(choice.side().id, strip, renderMaximize(shownLayout.maximized(), () => maximizePanel(!shownLayout.maximized()))));
-      drawKind(detailBody, choice.side());
     }
+
     // The note first, so the conversation is scrolled against its final height.
     drawNote();
-
-    // By work item and session, not scope generation, so a reconnect's new generation keeps the operator's place; a tab other than the
-    // conversation by work item alone, so a new session of the work item keeps its place too.
-    const conversation = `${scope.workItemId ?? ''} ${session.session()?.id ?? ''}`;
-    const showing = choice.homeShown() ? `conversation ${conversation}` : `${choice.main().id} ${scope.workItemId ?? ''}`;
-
-    if (showing !== shown) {
-      shown = showing;
-
-      // The conversation comes back where the operator left it, while it is the same conversation; another tab or conversation starts afresh.
-      const kept = choice.homeShown() && left !== null && left.conversation === conversation ? left : null;
-
-      pinned = kept?.pinned ?? true;
-      panel.scrollTop = !choice.homeShown() ? 0 : kept !== null && !kept.pinned ? kept.top : panel.scrollHeight;
-
-      // A conversation first shown in this page's life, as after a reload, comes back where it was, by the item that was first in view.
-      const w = scope.workItemId;
-      const place = w == null || placedConversations.has(conversationPlace(w)) || !choice.homeShown() ? undefined : scrollPlaces()[conversationPlace(w)];
-
-      if (w != null && choice.homeShown()) {
-        placedConversations.add(conversationPlace(w));
-      }
-
-      const anchor = place?.id == null ? null : ([...panel.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].find((item) => item.dataset['id'] === place.id) ?? null);
-
-      if (place !== undefined && kept === null && !place.pinned && anchor !== null) {
-        pinned = false;
-        panel.scrollTop += anchor.getBoundingClientRect().top - panel.getBoundingClientRect().top - place.offset;
-      }
-
-      ownTop = panel.scrollTop;
-
-      if (choice.homeShown()) {
-        left = null;
-      }
-    }
-
-    const timelineList = panel.querySelector('.timeline');
-
-    if (timelineList !== null) {
-      resized?.observe(timelineList);
-    }
-
-    followEnd();
+    drawPanes(kindShown(choice.main(), scope.workItemId), side ? kindShown(choice.side(), scope.workItemId) : null);
     rememberTabs();
     seen.check();
     cards.showWaiting();
     cards.showWanted();
-    moments.panesDrawn.announce();
   };
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
   // A menu may set a wider max-width of its own, as the More menu does for its kind column.
@@ -1080,33 +916,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     // Refused: kept in the address only.
     device.write(ROUTE_KEY, hash);
   };
-  /** A conversation's place's key: by work item and session, so an earlier session shown keeps its own place and lends it to no other. */
   /** Whether the last draw showed a pool ticket in the work item's place. */
   let covered = false;
-  const conversationPlace = (w: number): string => `${w} conversation ${session.session()?.id ?? ''}`;
-  /**
-   * Keeps where each pane shown is, by work item and tab, for this tab's life and a reload, as its kind keeps it (`TabPane.keep`): the
-   * conversation by the first item in view and how far below the pane's top it starts, History and an artifact by their scroll tops, the file
-   * tabs by each one's scroll top as left, which they keep themselves (filePlaces.ts). A kind whose viewer scrolls itself keeps none; the Changes tab's place is its file in the route.
-   */
-  const keepScroll = (): void => {
-    const w = session.scope()?.workItemId;
-
-    // A pool ticket drawn in the work item's place, whose panes' places were kept as it came (`drawRegions`).
-    if (w == null || openingShown() !== null || restoringTabs || covered) {
-      return;
-    }
-
-    const kept = scrollPlaces();
-    let places = choice.main().pane.keep?.(kept, w, panel) ?? kept;
-
-    if (wide()) {
-      places = choice.side().pane.keep?.(places, w, detailBody) ?? places;
-    }
-
-    // Not kept without session storage.
-    tabStorage.writeJson(SCROLL_KEY, places);
-  };
 
   /** Keeps the shown work item's tabs (tabSets.ts) once its own are drawn. */
   const rememberTabs = (): void => {
@@ -1120,8 +931,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     keptTabs.keep(w);
   };
 
-  window.addEventListener('pagehide', () => (keepScroll(), rememberTabs()), { signal: listening.signal });
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && keepScroll(), { signal: listening.signal });
+  window.addEventListener('pagehide', () => rememberTabs(), { signal: listening.signal });
   document.addEventListener('visibilitychange', () => moments.refresh.announce('changed'), { signal: listening.signal });
 
 
@@ -1366,13 +1176,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     { session, connection: link, settings: settingsShown, list: listed, asked, composer, cards, earlier, documents },
     conversationPanes,
   );
+  // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
+  const conversation = conversationPane(panel, tabStorage, listening.signal, { session, tabs, pool: links.pool, opened }, timeline);
 
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.
   listening.signal.addEventListener(
     'abort',
     asked.subscribe((next, before) => {
       if (!settling && !listening.signal.aborted) draw();
-      if (cardsSending(next) > cardsSending(before)) toEnd();
+      if (cardsSending(next) > cardsSending(before)) conversation.toEnd();
     }),
   );
   listening.signal.addEventListener('abort', timeline.subscribe(() => settling || listening.signal.aborted || draw()));
@@ -1391,7 +1203,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     }
 
     if (chosen !== null) {
-      leaving(chosen);
       tabs.choose(chosen);
       // Artifacts have no fixed tab, so a fixed tab chosen shows none.
       moments.chosen.announce();
@@ -1653,7 +1464,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       strips?.disconnect();
       layers.close();
       // The panes' components end with the page, and with them their listeners and observers.
-      [...preactPanes].forEach(takePane);
+      unmount(panesRoot);
 
       listening.abort();
       listView.drawer.drop();

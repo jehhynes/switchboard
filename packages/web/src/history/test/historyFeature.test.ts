@@ -7,12 +7,10 @@ import { parseRoute } from '../../shell/route.js';
 import { pageMoments } from '../../shell/moments.js';
 import { Store } from '../../shell/store.js';
 import { opened as openedSlice } from '../../tabs/tabs.js';
-import { listGroup, markdownHandlers } from '../../test/pageFixtures.js';
+import { listGroup, markdownHandlers, showKindPane } from '../../test/pageFixtures.js';
 import { listSlice } from '../../list/listSlice.js';
 import { sessionSlice } from '../../conversation/sessionSlice.js';
 import { h } from 'preact';
-import type { ComponentChild } from 'preact';
-import { MarkdownLinksContext } from '../../markdown/markdownLinks.js';
 
 const row: PageRow = { workItemId: 1, ticketId: null, title: 'Inbox badge', priority: null, time: null, ticket: 'gh 77', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: { ticketId: 77, key: 'gh 77' } };
 /** An open History reads the server again every 30 seconds (architecture.md § Web page, History). */
@@ -49,6 +47,7 @@ describe('the History feature (historyFeature.ts)', () => {
     const posts: Array<{ name: string; body: Record<string, unknown> }> = [];
     // In the page, as a pane host is.
     const pane = document.body.appendChild(document.createElement('div'));
+    const tree = document.createElement('div');
 
     onTestFinished(() => pane.remove());
     const noop = (): void => {};
@@ -61,20 +60,20 @@ describe('the History feature (historyFeature.ts)', () => {
     const feature = historyFeature(
       { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0 },
       { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
-      { statesHost: document.createElement('div'), shown: moments.shown, scrollPlaces: () => ({}), links: markdownHandlers() },
+      { statesHost: document.createElement('div'), shown: moments.shown, links: markdownHandlers() },
     );
     let shownTab: string | null = null;
     /** A draw that shows the tab `tab`, or none, with the History pane drawn as the page draws it. */
     const follow = (tab: string | null): void => {
       shownTab = tab;
       moments.shown.announce({ tab, turnEnded: false });
-      mount(pane, h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, feature.kind.pane.draw(pane) as ComponentChild));
+      showKindPane(tree, pane, feature.kind.pane);
     };
 
     // The page draws again on each change of History's reads and the operator's settings.
     for (const slice of feature.changes) slice.subscribe(() => follow(shownTab));
 
-    return { feature, follow, list, opened, page, posts, pane, session };
+    return { feature, follow, list, opened, page, posts, pane, session, tree };
   };
 
   it("reads its ticket's History by its route while it shows, never while hidden, and not after the page ends", async () => {
@@ -182,7 +181,7 @@ describe('the History feature (historyFeature.ts)', () => {
   });
 
   it('keeps a run the operator opened when drawn anew until Collapse all, and shows the chips on Filters', async () => {
-    const { follow, pane } = build(() => ({ status: 200, body: { view: runView, categories: [{ key: 'session', label: 'Sessions', icon: 'terminal' }] }, failure: null }));
+    const { follow, pane, tree } = build(() => ({ status: 200, body: { view: runView, categories: [{ key: 'session', label: 'Sessions', icon: 'terminal' }] }, failure: null }));
 
     follow('history');
     await vi.waitFor(() => expect(pane.querySelector('details[data-run]')).not.toBeNull());
@@ -191,7 +190,7 @@ describe('the History feature (historyFeature.ts)', () => {
     run.open = true;
     run.dispatchEvent(new Event('toggle'));
     // Drawn anew, as when the tab shows again, it is still open.
-    mount(pane, null);
+    mount(tree, null);
     follow('history');
     expect(pane.querySelector<HTMLDetailsElement>('details[data-run]')?.open).toBe(true);
     pane.querySelector<HTMLElement>('[aria-label="Collapse all"]')!.click();

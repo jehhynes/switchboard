@@ -3,26 +3,24 @@
 // text go through the diff viewer's file mode at a line, a new version replacing the text in place so the view keeps where it is scrolled, and
 // Markdown, pictures, PDFs, pages, recordings and videos are drawn by the page. Each caller reads the file and decides what may be read and
 // opened; this module draws, and keeps a view's Source and selected lines.
+import { createPortal } from 'preact';
 import type { ComponentChild, ComponentChildren, VNode } from 'preact';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Markup } from '../markdown/markdown.js';
 import { fullTime } from '../shell/formatTime.js';
-import { mount, unmount } from '../shell/island.js';
+import { usePanePlace } from '../shell/panes.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { showToast } from '../shell/toast.js';
 import { rendererOf } from './fileRenderers.js';
 import type { BodyInput, ViewKind } from './fileRenderers.js';
 import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
-import { DiagramsContext } from '../markdown/diagrams.js';
-import type { Diagrams } from '../markdown/diagrams.js';
-import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
-import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { openMarkdownWindow } from './markdownWindow.js';
 import { shownPath } from './localLinks.js';
 import { diffLayout, keepWrap, storedWrap } from './wrapPreference.js';
 import type { ScopeView } from '@switchboard/protocol';
+import { useSlice } from '../shell/store.js';
 import type { Readable, Store } from '../shell/store.js';
 
-/** A file of code or text as the diff viewer's file view draws it. */
 /** The text a quote of lines puts in the composer: the path and lines, the side and the revision, and the lines in a fence. */
 export function quoteText(path: string, start: number, end: number, side: 'old' | 'new' | null, revision: string | null, lines: string[]): string {
   const where = `${path}:${start}${end === start ? '' : `-${end}`}`;
@@ -52,11 +50,7 @@ export interface CodeInput {
   onSelect?(range: LineRange | null): void;
 }
 
-interface Mounted {
-  mount: FileMount | null;
-  slots: { prefix: HTMLElement; suffix: HTMLElement; meta: HTMLElement };
-}
-
+/** A slot of the viewer's file header, which the view draws what the caller gives into. */
 function slot(): HTMLElement {
   const element = document.createElement('span');
 
@@ -64,111 +58,96 @@ function slot(): HTMLElement {
   return element;
 }
 
-/** Says `text` in a host in place of the file. */
-export function sayIn(host: HTMLElement, text: ComponentChild): void {
-  const line = document.createElement('p');
+/** Loads the diff viewer's modules once through `load`, and again after a load that failed. */
+export function diffLoader(load: () => Promise<DiffModule | null>): () => Promise<DiffModule | null> {
+  let loading: Promise<DiffModule | null> | null = null;
 
-  line.className = 'empty';
-  host.replaceChildren(line);
-  mount(line, text);
+  return () => {
+    const once = (loading ??= load());
+
+    void once.then((module) => {
+      if (module === null && loading === once) loading = null;
+    });
+    return once;
+  };
 }
 
 /**
- * Draws code into a container through the diff viewer's file mode, loading the viewer on first use: `container > .<wrapper> > .diff-host`, or
- * `container > .diff-host` without a wrapper. One instance per caller; it ends the views whose host has left the page (`drop`).
+ * Code drawn through the diff viewer's file mode, `.<wrapper> > .diff-host`, or `.diff-host` without a wrapper, the viewer loaded through `load`
+ * on first use (`diffLoader`). The view mounts the viewer for its place, gives it a new version of the file in place, so it keeps where it is
+ * scrolled, and disposes it when it ends; a caller draws another place as another view, by its key.
  */
-export class CodeDraw {
-  readonly #mounted = new Map<HTMLElement, Mounted>();
-  #module: Promise<DiffModule | null> | null = null;
+export function CodeView({ input, wrapper, load }: { input: CodeInput; wrapper: string | null; load(): Promise<DiffModule | null> }): VNode {
+  const host = useRef<HTMLDivElement>(null);
+  const slots = useMemo(() => ({ prefix: slot(), suffix: slot(), meta: slot() }), []);
+  const latest = useRef(input);
+  const viewer = useRef<{ mount: FileMount; version: string } | null>(null);
+  /** The viewer's module once loaded, or whether it could not load. */
+  const [module, setModule] = useState<DiffModule | 'failed' | null>(null);
 
-  constructor(private readonly deps: { loadDiff(): Promise<DiffModule | null>; takePane?(pane: HTMLElement): void }) {}
+  latest.current = input;
 
-  draw(container: HTMLElement, input: CodeInput, wrapper: string | null): void {
-    const id = `${input.place}\u0000${input.version}`;
-    const selector = wrapper === null ? ':scope > .diff-host' : `:scope > .${wrapper.split(' ').join('.')}`;
-    let view = container.querySelector<HTMLElement>(selector);
-    const host = view === null ? null : wrapper === null ? view : view.querySelector<HTMLElement>(':scope > .diff-host');
-    const kept = host === null ? undefined : this.#mounted.get(host);
+  useLayoutEffect(() => {
+    let live = true;
 
-    if (kept !== undefined) {
-      mount(kept.slots.prefix, input.prefix ?? null);
-      mount(kept.slots.suffix, input.suffix ?? null);
-      mount(kept.slots.meta, input.meta ?? null);
-      kept.mount?.set('stacked', input.wrap);
-    }
+    void load().then((loaded) => live && setModule(loaded ?? 'failed'));
+    return () => {
+      live = false;
+      viewer.current?.mount.dispose();
+      viewer.current = null;
+    };
+  }, []);
 
-    if (view?.dataset['file'] === id) {
+  useLayoutEffect(() => {
+    const element = host.current;
+
+    if (module === null || module === 'failed' || element === null) {
       return;
     }
 
-    // A new version of the file shown replaces its text in the view, which keeps where it is scrolled to.
-    if (view !== null && view.dataset['place'] === input.place && kept?.mount != null) {
-      kept.mount.update(input.contents, input.version);
-      view.dataset['file'] = id;
+    const now = latest.current;
+
+    if (viewer.current === null) {
+      viewer.current = {
+        version: now.version,
+        mount: module.mountFile(element, { path: now.path, side: now.side ?? 'disk', contents: now.contents, binary: false, tooLarge: false }, now.version, {
+          wrap: now.wrap,
+          line: now.line,
+          ...(now.header === false ? { header: false } : {}),
+          ...(now.prefix === undefined ? {} : { prefix: slots.prefix }),
+          suffix: slots.suffix,
+          ...(now.meta === undefined ? {} : { meta: slots.meta }),
+          ...(now.onSelect === undefined ? {} : { onSelect: (range: LineRange | null) => latest.current.onSelect?.(range) }),
+        }),
+      };
       return;
     }
 
-    this.deps.takePane?.(container);
-
-    const made = document.createElement('div');
-
-    made.className = 'diff-host file-view';
-
-    if (wrapper === null) {
-      view = made;
-    } else {
-      view = document.createElement('div');
-      view.className = wrapper;
-      view.append(made);
+    // A new version of the file replaces its text in the view, which keeps where it is scrolled to.
+    if (viewer.current.version !== now.version) {
+      viewer.current.version = now.version;
+      viewer.current.mount.update(now.contents, now.version);
     }
 
-    view.dataset['file'] = id;
-    view.dataset['place'] = input.place;
-    container.replaceChildren(view);
-    this.drop();
+    viewer.current.mount.set('stacked', now.wrap);
+  });
 
-    const slots = { prefix: slot(), suffix: slot(), meta: slot() };
-    const entry: Mounted = { mount: null, slots };
+  const said = module === null ? 'Loading the file viewer…' : module === 'failed' ? 'The file viewer could not be loaded. Reload the page to try again.' : null;
+  const view = (
+    <div class="diff-host file-view" ref={host}>
+      {said === null ? null : (
+        <p class="empty">
+          {input.prefix ?? null}
+          {said}
+        </p>
+      )}
+      {createPortal(input.prefix ?? null, slots.prefix)}
+      {createPortal(input.suffix ?? null, slots.suffix)}
+      {createPortal(input.meta ?? null, slots.meta)}
+    </div>
+  );
 
-    mount(slots.prefix, input.prefix ?? null);
-    mount(slots.suffix, input.suffix ?? null);
-    mount(slots.meta, input.meta ?? null);
-    this.#mounted.set(made, entry);
-    sayIn(made, [input.prefix ?? null, 'Loading the file viewer…']);
-    this.#module ??= this.deps.loadDiff();
-    void this.#module.then((module) => {
-      if (this.#mounted.get(made) !== entry || !made.isConnected) {
-        return;
-      }
-
-      if (module === null) {
-        this.#module = null;
-        sayIn(made, [input.prefix ?? null, 'The file viewer could not be loaded. Reload the page to try again.']);
-        return;
-      }
-
-      made.replaceChildren();
-      entry.mount = module.mountFile(made, { path: input.path, side: input.side ?? 'disk', contents: input.contents, binary: false, tooLarge: false }, input.version, {
-        wrap: input.wrap,
-        line: input.line,
-        ...(input.header === false ? { header: false } : {}),
-        ...(input.prefix === undefined ? {} : { prefix: slots.prefix }),
-        suffix: slots.suffix,
-        ...(input.meta === undefined ? {} : { meta: slots.meta }),
-        ...(input.onSelect === undefined ? {} : { onSelect: input.onSelect }),
-      });
-    });
-  }
-
-  /** Ends the views whose host has left the page, or every one with `all`. */
-  drop(all = false): void {
-    for (const [host, kept] of this.#mounted) {
-      if (all || !host.isConnected) {
-        this.#mounted.delete(host);
-        kept.mount?.dispose();
-      }
-    }
-  }
+  return wrapper === null ? view : <div class={wrapper}>{view}</div>;
 }
 
 /**
@@ -296,16 +275,10 @@ export interface FileSpec {
   artifact?: string;
 }
 
-/** What the file viewer reaches outside the page's tree until its panes are components: the diff viewer, the pane hosts, Mermaid, the clock and the Markdown handlers. */
+/** What the file viewer reaches outside the page's state: the diff viewer's modules and the clock. */
 export interface FileViewPorts {
   loadDiff(): Promise<DiffModule | null>;
-  /** Empties a pane Preact drew into, before the viewer draws into it itself. */
-  takePane(pane: HTMLElement): void;
-  /** The page's Mermaid diagrams, which a Markdown file's preview draws; null without Mermaid. */
-  diagrams: Diagrams | null;
   now(): number;
-  /** What a link in a Markdown file's preview opens. */
-  links: MarkdownLinks;
 }
 
 /** The lines selected in a code view, by drawing over their numbers. */
@@ -328,28 +301,33 @@ const ownChoices = (store: Store) => store.own<'fileViews', ViewChoices>('fileVi
 const wrapped = (pane: HTMLElement | null): boolean => diffLayout('auto', storedWrap() ?? 'auto', pane?.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0)).wrap;
 
 /**
- * The file tabs' and artifact tabs' viewer: it draws a file into a pane as `.artifact-view.file-viewer`, its head, then its body. Its `fileViews`
- * slice keeps which views show their source and the lines selected in the one shown, which Quote puts in the composer's message with the path
- * as the session's scope shows it. One instance per page.
+ * The file tabs' and artifact tabs' viewer, which draws a file as `FileViewer`. Its `fileViews` slice keeps which views show their source and
+ * the lines selected in the one shown, which Quote puts in the composer's message with the path as the session's scope shows it. One instance
+ * per page.
  */
 export class FileViews {
-  readonly #code: CodeDraw;
   readonly #choices: ReturnType<typeof ownChoices>;
   /** The text each code view shows now, which a quote reads, so a new version drawn in place is quoted as it is. */
   readonly #texts = new Map<string, string>();
+  /** Loads the diff viewer's modules once for every view. */
+  readonly load: () => Promise<DiffModule | null>;
+  /** The viewer's choices: the views that show their source and the lines selected in the one shown. */
+  readonly choices: Readable<ViewChoices>;
 
   constructor(
     store: Store,
-    private readonly ports: FileViewPorts,
+    readonly ports: FileViewPorts,
     private readonly composer: { quote(lines: string): void },
     private readonly session: { scope(): ScopeView | null },
   ) {
     this.#choices = ownChoices(store);
-    this.#code = new CodeDraw({ loadDiff: () => ports.loadDiff() });
+    this.choices = { get: this.#choices.get, subscribe: this.#choices.subscribe };
+    this.load = diffLoader(() => ports.loadDiff());
   }
 
   /** The viewer's choices' changes, after which the page draws again. */
   readonly subscribe: Readable<ViewChoices>['subscribe'] = (listener) => this.#choices.subscribe(listener);
+
 
   /** Whether a view of a kind shows as code: its renderer's, or its text by Source. */
   code(id: string, kind: ViewKind): boolean {
@@ -358,131 +336,26 @@ export class FileViews {
     return renderer.code === true || (renderer.source === true && this.#choices.get().source.includes(id));
   }
 
-  #select(selection: Selected | null): void {
+  /** Lines selected in a view, or its selection let go. */
+  select(selection: Selected | null): void {
     this.#choices.set({ ...this.#choices.get(), selection });
   }
 
-  draw(pane: HTMLElement, spec: FileSpec): void {
-    let view = pane.querySelector<HTMLElement>(':scope > .file-viewer');
-
-    if (view === null || view.dataset['view'] !== spec.id) {
-      this.ports.takePane(pane);
-      view = document.createElement('div');
-      view.className = 'artifact-view file-viewer';
-      view.dataset['view'] = spec.id;
-
-      const head = document.createElement('div');
-      const body = document.createElement('div');
-
-      head.className = 'artifact-head';
-      body.className = 'file-body';
-      view.append(head, body);
-      pane.replaceChildren(view);
-      this.#code.drop();
-    }
-
-    if (spec.artifact === undefined) {
-      delete view.dataset['artifact'];
-    } else {
-      view.dataset['artifact'] = spec.artifact;
-    }
-
-    view.dataset['version'] = spec.version;
-
-    const head = view.querySelector<HTMLElement>(':scope > .artifact-head')!;
-    const body = view.querySelector<HTMLElement>(':scope > .file-body')!;
-    const renderer = rendererOf(spec.kind);
-    const { source: sources, selection } = this.#choices.get();
-    const source = renderer.source === true && spec.contents !== null && sources.includes(spec.id);
-    const mode = spec.note != null ? 'note' : renderer.code === true || source ? 'code' : spec.kind;
-    const wrap = wrapped(pane);
-    const selected = selection?.id === spec.id && mode === 'code';
-
-    if (!selected && selection?.id === spec.id) {
-      this.#select(null);
-    }
-
-    mount(
-      head,
-      <FileHead
-        kind={spec.kind}
-        title={spec.title}
-        path={spec.shown}
-        pathTitle={spec.path}
-        line={spec.line}
-        changed={spec.changed}
-        now={this.ports.now()}
-        quote={selected ? { action: 'viewer-quote', view: spec.id, onClick: () => this.#quote(spec.id) } : null}
-        source={renderer.source === true && spec.contents !== null && spec.note == null ? { on: source, action: 'viewer-source', view: spec.id, onClick: () => this.#toggleSource(spec.id) } : null}
-        wrap={
-          mode === 'code'
-            ? {
-                on: wrap,
-                action: 'viewer-wrap',
-                // The opposite of what the view shows, kept on this device for the Changes tab's diffs too; the view draws itself again.
-                onClick: () => {
-                  keepWrap(wrapped(pane) ? 'off' : 'on');
-                  this.draw(pane, spec);
-                },
-              }
-            : null
-        }
-        open={source ? null : (spec.open ?? null)}
-      />,
-    );
-
-    if (mode === 'code') {
-      if (body.dataset['mode'] !== 'code') {
-        unmount(body);
-        body.replaceChildren();
-        body.dataset['mode'] = 'code';
-      }
-
-      const contents = spec.contents ?? '';
-
-      this.#texts.clear();
-      this.#texts.set(spec.id, contents);
-
-      const onSelect = (range: LineRange | null): void => {
-        const was = this.#choices.get().selection;
-
-        this.#select(range === null ? (was?.id === spec.id ? null : was) : { id: spec.id, path: spec.path, range });
-      };
-
-      this.#code.draw(body, { place: `${spec.id}\x00${spec.line ?? ''}\x00${source ? 'source' : ''}`, version: spec.version, path: spec.path, contents, line: spec.line, wrap, header: false, onSelect }, 'diff-view local-code');
-      return;
-    }
-
-    if (body.dataset['mode'] === 'code') {
-      body.replaceChildren();
-      this.#code.drop();
-    }
-
-    body.dataset['mode'] = mode;
-    body.dataset['version'] = spec.version;
-    mount(
-      body,
-      mode === 'note' ? (
-        <p class="empty">{spec.note}</p>
-      ) : (
-        <DiagramsContext.Provider value={this.ports.diagrams}>
-          <MarkdownLinksContext.Provider value={this.ports.links}>
-            <FileBody kind={spec.kind} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />
-          </MarkdownLinksContext.Provider>
-        </DiagramsContext.Provider>
-      ),
-    );
+  /** The text a code view shows now, for its quotes. */
+  shows(id: string, contents: string): void {
+    this.#texts.clear();
+    this.#texts.set(id, contents);
   }
 
   /** Source: a view shows its text in the code view, or its preview again; the lines selected are let go. */
-  #toggleSource(id: string): void {
+  toggleSource(id: string): void {
     const { source } = this.#choices.get();
 
     this.#choices.set({ source: source.includes(id) ? source.filter((one) => one !== id) : [...source, id], selection: null });
   }
 
   /** Quote: the lines selected in a view go to the message being written, with the path as the head shows it. */
-  #quote(id: string): void {
+  quote(id: string): void {
     const selection = this.#choices.get().selection;
 
     if (selection !== null && selection.id === id) {
@@ -492,11 +365,84 @@ export class FileViews {
       this.composer.quote(quoteText(shownPath(selection.path, this.session.scope()?.cwd), start, end, null, null, lines));
     }
   }
+}
 
-  /** Ends the code views whose host has left the page, or every one with `all`. */
-  drop(all = false): void {
-    this.#code.drop(all);
+/**
+ * A file as `.artifact-view.file-viewer`, its head, then its body, in the pane it shows in, whose width decides whether code wraps; a caller
+ * draws another file as another viewer, by its key.
+ */
+export function FileViewer({ views, spec }: { views: FileViews; spec: FileSpec }): VNode {
+  const { host } = usePanePlace();
+  const choices = useSlice(views.choices);
+  /** Wrap pressed, so the viewer draws again with this device's choice. */
+  const [, wrapPressed] = useState(0);
+  const renderer = rendererOf(spec.kind);
+  const source = renderer.source === true && spec.contents !== null && choices.source.includes(spec.id);
+  const mode = spec.note != null ? 'note' : renderer.code === true || source ? 'code' : spec.kind;
+  const wrap = wrapped(host);
+  const selected = choices.selection?.id === spec.id && mode === 'code';
+  const contents = spec.contents ?? '';
+
+  // Lines selected in a view that no longer shows code are let go.
+  useLayoutEffect(() => {
+    if (!selected && views.choices.get().selection?.id === spec.id) views.select(null);
+  });
+
+  if (mode === 'code') {
+    views.shows(spec.id, contents);
   }
+
+  const onSelect = (range: LineRange | null): void => {
+    const was = views.choices.get().selection;
+
+    views.select(range === null ? (was?.id === spec.id ? null : was) : { id: spec.id, path: spec.path, range });
+  };
+
+  return (
+    <div class="artifact-view file-viewer" data-view={spec.id} data-version={spec.version} {...(spec.artifact === undefined ? {} : { 'data-artifact': spec.artifact })}>
+      <div class="artifact-head">
+        <FileHead
+          kind={spec.kind}
+          title={spec.title}
+          path={spec.shown}
+          pathTitle={spec.path}
+          line={spec.line}
+          changed={spec.changed}
+          now={views.ports.now()}
+          quote={selected ? { action: 'viewer-quote', view: spec.id, onClick: () => views.quote(spec.id) } : null}
+          source={renderer.source === true && spec.contents !== null && spec.note == null ? { on: source, action: 'viewer-source', view: spec.id, onClick: () => views.toggleSource(spec.id) } : null}
+          wrap={
+            mode === 'code'
+              ? {
+                  on: wrap,
+                  action: 'viewer-wrap',
+                  // The opposite of what the view shows, kept on this device for the Changes tab's diffs too.
+                  onClick: () => {
+                    keepWrap(wrapped(host) ? 'off' : 'on');
+                    wrapPressed((one) => one + 1);
+                  },
+                }
+              : null
+          }
+          open={source ? null : (spec.open ?? null)}
+        />
+      </div>
+      <div class="file-body" data-mode={mode} data-version={spec.version}>
+        {mode === 'note' ? (
+          <p class="empty">{spec.note}</p>
+        ) : mode === 'code' ? (
+          <CodeView
+            key={`${spec.id}\x00${spec.line ?? ''}\x00${source ? 'source' : ''}`}
+            input={{ place: `${spec.id}\x00${spec.line ?? ''}\x00${source ? 'source' : ''}`, version: spec.version, path: spec.path, contents, line: spec.line, wrap, header: false, onSelect }}
+            wrapper="diff-view local-code"
+            load={views.load}
+          />
+        ) : (
+          <FileBody kind={spec.kind} name={spec.title} html={spec.markdown} rawUrl={spec.rawUrl} />
+        )}
+      </div>
+    </div>
+  );
 }
 
 /** Wrap, pressed while long lines wrap, at the end of a file view's header. */

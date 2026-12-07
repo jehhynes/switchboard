@@ -5,7 +5,6 @@ import type { ComponentChildren, Ref, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { device } from '../shell/deviceStorage.js';
 import type { DiffModule } from '../diff/types.js';
-import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { FileOverlay } from './repositoryFileView.js';
 import { TreeHandlersContext } from './repositoryTree.js';
 import type { TreeHandlers } from './repositoryTree.js';
@@ -36,8 +35,6 @@ export interface PanePorts {
   draw(): void;
   /** The diff viewer's module, loaded once for both tabs; null when it cannot load. */
   loadDiff(): Promise<DiffModule | null>;
-  /** What a link in a Markdown file's preview opens. */
-  links: MarkdownLinks;
 }
 
 /** Whether the page has the phone's layout, where the tree is never pinned, even on a phone in landscape wider than the flyout's limit. */
@@ -51,7 +48,7 @@ export const pinnedIn = (pane: HTMLElement): boolean => treePinned(widthOf(pane)
 
 /** The layout and wrapping a tab's view shows with in `pane` now: by the view's own width, as a pinned tree takes its share of the pane. */
 export function shownIn(pane: HTMLElement): Shown {
-  const diffs = pane.querySelector<HTMLElement>(':scope > .diff-view.tree-pinned > .diff-host')?.clientWidth || 0;
+  const diffs = pane.querySelector<HTMLElement>('.diff-view.tree-pinned > .diff-host')?.clientWidth || 0;
 
   return diffLayout(storedLayout() ?? 'auto', storedWrap() ?? 'auto', diffs || widthOf(pane));
 }
@@ -331,7 +328,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
         {props.bar(shown, pinned ? null : <TreeButton flyout={view.flyout} files={mode === 'files'} onClick={flyout} buttonRef={treeButton} />)}
       </div>
       {props.host(shown)}
-      {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} pageKey={pageKey} loadDiff={ports.loadDiff} links={ports.links} select={commands.selectInFile} />}
+      {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} pageKey={pageKey} loadDiff={ports.loadDiff} select={commands.selectInFile} />}
     </div>
   );
 }

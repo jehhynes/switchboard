@@ -102,7 +102,6 @@ export interface IframeBrowserDeps {
 export class IframeBrowser {
   #enabled = false;
   #generation = 0;
-  #root: HTMLElement | null = null;
   #checking = false;
   #requestedSites = '';
   #sites(): string { return JSON.stringify([...new Set(this.tabs.map((link) => new URL(link.url).host))].sort()); }
@@ -190,9 +189,6 @@ export class IframeBrowser {
   }
   #discardFrame(): void {
     if (this.#hosted) postToHost({ type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [] });
-    this.#root?.remove();
-    this.#root = null;
-    this.#slot = null;
   }
   requireReload(): void {
     this.configure(false);
@@ -215,60 +211,13 @@ export class IframeBrowser {
     if (!this.#hosted) void this.#launch(item, url);
     return true;
   }
-  draw(host: HTMLElement, row: PageRow | null, review: boolean): void {
-    // Without the extension the tab still selects, and its pane offers its link in a browser tab and the extension's download.
-    if (!this.ready) {
-      host.replaceChildren();
-      const note = document.createElement('p');
-      note.className = 'empty';
-      note.textContent = this.deps.tabs.note();
-      const button = (label: string, action: () => void): HTMLButtonElement => {
-        const one = document.createElement('button');
-        one.type = 'button';
-        one.textContent = label;
-        one.onclick = action;
-        return one;
-      };
-      const url = this.selected;
-      const reload = this.deps.tabs.reload();
-      const actions = document.createElement('div');
-      actions.className = 'iframe-actions';
-      if (!reload && frameUrl(url)) actions.append(button('Open in a browser tab', () => this.deps.external(url)));
-      if (!reload) actions.append(button('Get the browser extension', () => this.deps.dialogs.open('extension')));
-      actions.append(button(reload ? 'Reload page' : 'Retry', () => (this.deps.tabs.reload() ? location.reload() : void this.renew())));
-      host.append(note, actions);
-      return;
-    }
-    this.follow(row, review);
-    if (this.#root === null) {
-      this.#root = document.createElement('section');
-      this.#root.className = this.#hosted ? 'iframe-browser hosted' : 'iframe-browser';
-      this.#slot = document.createElement('div');
-      this.#slot.className = 'iframe-slot';
-      this.#root.append(this.#slot);
-    }
-    this.deps.tabs.drawn();
-    if (host.firstChild !== this.#root) host.replaceChildren(this.#root);
-    if (!this.#hosted && this.#root.querySelector('.iframe-toolbar') === null) {
-      const toolbar = document.createElement('div');
-      toolbar.className = 'iframe-toolbar';
-      const outside = document.createElement('button');
-      outside.type = 'button';
-      outside.textContent = 'Open in a browser tab';
-      outside.onclick = () => this.deps.external(this.selected);
-      const note = document.createElement('p');
-      note.className = 'iframe-warning';
-      note.textContent = 'Open with sign-in support to use these tabs inside Switchboard.';
-      toolbar.append(outside, note);
-      const hosted = document.createElement('button');
-      hosted.type = 'button';
-      hosted.textContent = 'Open with sign-in support';
-      hosted.onclick = () => void this.#launch(row?.workItemId ?? null, this.selected);
-      toolbar.append(hosted);
-      this.#root.prepend(toolbar);
-    }
-    const launchError = this.deps.tabs.launchError();
-    if (launchError !== null) this.#root.querySelector<HTMLElement>('.iframe-warning')!.textContent = launchError;
+  /** The slot the Browser pane gives the website frame while it shows one (`BrowserPane`), or null once it shows none. */
+  slot(element: HTMLElement | null): void {
+    this.#slot = element;
+  }
+  /** Asks the extension to launch its host page with this work item's tab, as Open with sign-in support does. */
+  launch(item: number | null, url: string): void {
+    void this.#launch(item, url);
   }
   /** Where the website frame's slot lies on the page, while it is in the page, for the layers that would draw under the sibling frame. */
   slotRect(): DOMRect | null {

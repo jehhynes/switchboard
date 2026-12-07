@@ -77,7 +77,7 @@
    replies' dots, a shallower list indent, and our messages' bubbles that stop 24 px short of the left side. A wider one keeps the room messaging
    apps leave. */
 @container conversation (max-width: 600px) {
-  .scroll:has(> .timeline, > .opening > .timeline) { --sb-scroll-pad: 8px; padding-left: var(--sb-scroll-pad); padding-right: var(--sb-scroll-pad); }
+  .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --sb-scroll-pad: 8px; padding-left: var(--sb-scroll-pad); padding-right: var(--sb-scroll-pad); }
   .timeline { max-width: calc(var(--chat-width, 940px) - 16px); }
   .reply, .still-open { --sb-indent: 20px; }
   .timeline > li.artifact { padding-left: 20px; }

@@ -7,6 +7,8 @@
    outline, and inside the box, so the tab strip and the header beside it never cover it; isolated, so it never rises above the page's menus. */
 .console.typing::after { content: ''; position: absolute; inset: 0; z-index: 50; border: 1px solid color-mix(in srgb, var(--sb-focus) 45%, transparent); pointer-events: none; }
 .console > .empty { padding: 20px; }
+/* The console's place in its pane, which holds the console's element as a pane shows it and takes no part in the layout. */
+.console-box { display: contents; }
 @media (hover: none), (pointer: coarse) { .console-reconnect { min-height: 44px; } }
 .console-reconnect { flex: none; padding: 2px 8px; border: 1px solid var(--sb-button-border, transparent); border-radius: 2px; color: var(--sb-button-secondary-foreground); background: var(--sb-button-secondary, #313131); font: inherit; cursor: pointer; }
 /* The screen never scrolls: the font fits xterm.js's screen into it, and a screen too large even at the smallest font is cut off, so xterm.js's

@@ -7,7 +7,7 @@ const kind = (id: string, rules: Partial<TabKind> & { showing?: () => boolean } 
   id,
   tabs: () => [],
   shows: rules.showing ?? (() => true),
-  pane: { draw: () => undefined },
+  pane: { Pane: () => null },
   open: () => false,
   route: () => ({ t: null }),
   ...rules,

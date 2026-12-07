@@ -3,18 +3,16 @@
 // version, and opens, closes and reopens them. Reading and drawing a document stay with its reader (localFiles.tsx, artifactReader.ts).
 // Their state is in their slices: the artifact tabs' (artifactsSlice.ts), the file tabs' (localFiles.tsx), the artifacts' documents
 // (artifactReader.ts) and the file viewer's choices (fileView.tsx). The page reaches them through what `documents` returns.
+import { h } from 'preact';
 import type { ScopeView } from '@switchboard/protocol';
 import type { Post } from '../connection/call.js';
 import { READ_MS, timedFetch } from '../connection/request.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
 import { artifactReader } from '../files/artifactReader.js';
-import { filePlaces } from '../files/filePlaces.js';
 import { fileKind } from '../files/fileTabs.js';
 import { LocalFiles } from '../files/localFiles.js';
 import { linkTarget } from '../files/localLinks.js';
 import { FileViews } from '../files/fileView.js';
-import type { Diagrams } from '../markdown/diagrams.js';
-import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { DiffModule } from '../diff/types.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
@@ -53,8 +51,6 @@ export interface DocumentPorts {
   newOp(): string;
   /** Where this device keeps which artifact versions it has shown. */
   storage: DeviceStorage;
-  /** Where this tab keeps its scroll places (route.ts), which a document drawn anew comes back to. */
-  tabStorage: DeviceStorage;
   /** Ends the documents' listeners with the page. */
   signal: AbortSignal;
   /** How a document's read reaches the server, within its route's deadline. */
@@ -78,14 +74,8 @@ export interface DocumentOwners {
 
 /** What the page's draw gives the documents until their panes are components of the page's tree. */
 export interface DocumentsPanes {
-  /** The page's moments the documents follow: each draw, the panes drawn, the stream's events, a choice of another tab and a refresh due. */
-  moments: Pick<PageMoments, 'shown' | 'panesDrawn' | 'event' | 'chosen' | 'refresh'>;
-  /** Empties a pane Preact drew into, before a viewer draws into it itself. */
-  takePane(pane: HTMLElement): void;
-  /** The page's Mermaid diagrams, which a Markdown file's preview draws; null without Mermaid. */
-  diagrams: Diagrams | null;
-  /** What a link in a Markdown document opens. */
-  links: MarkdownLinks;
+  /** The page's moments the documents follow: each draw, the stream's events, a choice of another tab and a refresh due. */
+  moments: Pick<PageMoments, 'shown' | 'event' | 'chosen' | 'refresh'>;
 }
 
 /** The documents: their tab kinds, their part of a work item's kept tabs, their selectors and their commands. */
@@ -95,7 +85,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
   const artifacts = artifactsSlice(store, ports.post, () => ports.newOp(), ports.storage, ports.signal, session, tabs);
   const views = new FileViews(
     store,
-    { loadDiff: () => ports.loadDiff(), now: () => ports.now(), takePane: (pane) => panes.takePane(pane), diagrams: panes.diagrams, links: panes.links },
+    { loadDiff: () => ports.loadDiff(), now: () => ports.now() },
     composer,
     session,
   );
@@ -160,13 +150,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
     inView: () => document.visibilityState === 'visible' && fileShown(),
   });
   // An artifact's reader, which draws the artifact chosen, and the file tabs' places.
-  const reader = artifactReader(store, timedFetch(ports.requests, READ_MS), ports.tabStorage, () => ports.now(), views, artifacts, link, session, (path) => openArtifactTab(path));
-  const places = filePlaces(ports.signal, ports.tabStorage, () => {
-    const workItemId = session.scope()?.workItemId ?? null;
-    const shown = files.shown();
-
-    return workItemId === null || shown === null || shown.entry.state === 'loading' || files.codeShown() ? null : { workItemId, target: shown.target };
-  });
+  const reader = artifactReader(store, timedFetch(ports.requests, READ_MS), () => ports.now(), views, artifacts, link, session, (path) => openArtifactTab(path));
 
   const artifactsTab: TabKind = artifactsKind({
     artifacts: artifacts.list,
@@ -179,8 +163,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
     closeTab: (path) => tabs.closeTab(`artifact:${path}`),
     chosen: artifacts.chosenArtifact,
     code: (artifact) => reader.code(artifact),
-    draw: (host) => reader.draw(host, artifacts.chosenArtifact()),
-    keep: (kept, w, host) => reader.keep(kept, w, host),
+    Pane: ({ workItemId }) => h(reader.Pane, { chosen: artifacts.chosenArtifact(), workItemId }),
     openTab: (path) => openArtifactTab(path, false),
     gone: () => {
       tabs.choose(tabs.sideFallback());
@@ -202,8 +185,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
   });
   const file: TabKind = fileKind({
     files,
-    place: (host) => places.place(host),
-    leave: (host) => places.leave(host),
+    views,
     // A route's file: the file tabs follow the route's work item first.
     openFile: (path, line) => {
       followItem();
@@ -224,8 +206,6 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners, panes: D
       artifacts.shown(artifacts.list().filter((one) => one.path === path));
     }
   });
-  // The file views whose host has left the page end.
-  panes.moments.panesDrawn.subscribe(() => files.drop());
   panes.moments.event.subscribe(({ type }) => {
     const scope = session.scope();
     const server = tabs.saved();

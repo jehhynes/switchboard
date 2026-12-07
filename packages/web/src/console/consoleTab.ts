@@ -1,7 +1,7 @@
 // The Console's kind of tab (architecture.md § Web page, Tabs): last in the strip while the session has a console (console.ts).
 import { fixedTab } from '../tabs/strip.js';
 import { FIT_REST } from '../tabs/tabs.js';
-import type { StripKind, TabKind } from '../tabs/tabs.js';
+import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';
 
 /** Console, last, while the session has one. */
 export function consoleStrip(shows: () => boolean): StripKind {
@@ -11,7 +11,7 @@ export function consoleStrip(shows: () => boolean): StripKind {
 /** What the Console's kind does beyond its tab: whether the session has one, drawing it, choosing its tab, and the kind shown once it is gone. */
 export interface ConsoleTabInput {
   shows(): boolean;
-  draw(host: HTMLElement): void;
+  Pane: TabPane['Pane'];
   choose(): void;
   /** The kind the conversation's pane shows in place of a Console gone, while that kind has something to show. */
   fallback(): TabKind;
@@ -23,7 +23,7 @@ export function consoleKind(input: ConsoleTabInput): TabKind {
     ...consoleStrip(input.shows),
     id: 'console',
     shows: input.shows,
-    pane: { draw: input.draw, classes: () => ['console-pane'] },
+    pane: { Pane: input.Pane, classes: () => ['console-pane'] },
     open: (route) => {
       if (route.t !== 'console') return false;
 

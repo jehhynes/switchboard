@@ -78,7 +78,7 @@ describe('the page on a phone', () => {
 
     // The conversation's pane is the container, so a narrow column on a wide screen narrows too, and a phone's width alone does not.
     expect(css).toMatch(/(^|\n)\.main \{[^}]*container: conversation \/ inline-size;/);
-    expect(narrow).toContain('.scroll:has(> .timeline, > .opening > .timeline) { --sb-scroll-pad: 8px; padding-left: var(--sb-scroll-pad); padding-right: var(--sb-scroll-pad); }');
+    expect(narrow).toContain('.scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --sb-scroll-pad: 8px; padding-left: var(--sb-scroll-pad); padding-right: var(--sb-scroll-pad); }');
     // A conversation narrowed on its sash keeps its timeline as wide as the pane less that padding.
     expect(narrow).toContain('.timeline { max-width: calc(var(--chat-width, 940px) - 16px); }');
     expect(narrow).toContain('.reply, .still-open { --sb-indent: 20px; }');

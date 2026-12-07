@@ -1,8 +1,7 @@
 // The Files tab (PRD R128, architecture.md § Web page, Files): the worktree's files as an explorer, modelled on VS Code's, with its text search,
 // beside the file chosen, shown as it is on disk and read again while it shows, so a file the session changes shows its new version. It owns
 // the `files` slice; the tab's component draws it and its controls run the commands below.
-import { h } from 'preact';
-import type { ComponentChild, VNode } from 'preact';
+import type { VNode } from 'preact';
 import { RepositoryTree, ExplorerHandlersContext } from './repositoryTree.js';
 import { DiffButton, RepositoryFileHead } from './repositoryFileView.js';
 import { RepositoryPane } from './repositoryPane.js';
@@ -12,6 +11,7 @@ import type { TabDeps, TabView } from './repositoryTab.js';
 import { diskDiff } from './repository.js';
 import { ignoredSet, isIgnored, onDisk, openOf, UNCOMMITTED } from './repositoryModel.js';
 import type { ChangeRange } from './repositoryModel.js';
+import { usePanePlace } from '../shell/panes.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { FIT_REST } from '../tabs/tabs.js';
@@ -40,8 +40,6 @@ export function filesSlice(store: Store, deps: FilesDeps) {
   const slice = store.own<'files', FilesView>('files', { ...newTabView(), reveal: null });
   const update = (change: Partial<FilesView>): void => slice.set({ ...slice.get(), ...change });
   const commands = tabCommands(slice.get, update, deps);
-  /** The view the tab drew last, while it is in the page. */
-  let drawn: HTMLElement | null = null;
 
   /** Shows the Files tab: its first showing in a conversation reads the tree, which the Changes tab shares. The file it showed stays. */
   const openFiles = (): void => {
@@ -98,29 +96,22 @@ export function filesSlice(store: Store, deps: FilesDeps) {
       slice.set({ ...newTabView(), reveal: null });
     },
 
-    /** Whether the page shows the view the tab drew last. */
-    inPage: (): boolean => drawn?.isConnected === true,
+    /** The folder whose row the view brings into view once it draws, while the tree is read; null for none. */
+    revealing: (): string | null => (deps.repository.get().reads.tree === null ? null : slice.get().reveal),
 
-    /** The view was drawn, or left the page: a folder asked for is revealed once its row draws. */
-    drawn(view: HTMLElement | null): void {
-      drawn = view;
-
+    /**
+     * The view drew with the folder's row (`found`) or without it: the reveal ends, unless the row waits for an ignored folder on the way, which
+     * is read too, so the folder opens with its entries. True when it ended, so the view brings the row into view.
+     */
+    revealed(found: boolean): boolean {
       const reveal = slice.get().reveal;
 
-      if (view === null || reveal === null || deps.repository.get().reads.tree === null) {
-        return;
-      }
-
-      const row = [...view.querySelectorAll<HTMLElement>('.changes-tree .tree-row')].find((one) => one.dataset['key'] === `dir:${reveal}`) ?? null;
-
-      // The folder itself is read too, when ignored, so it opens with its entries.
-      if (readOnTheWay(reveal) && row === null) {
-        return;
+      if (reveal === null || (readOnTheWay(reveal) && !found)) {
+        return false;
       }
 
       update({ reveal: null });
-      row?.scrollIntoView?.({ block: 'center' });
-      row?.focus({ preventScroll: true });
+      return true;
     },
 
     /**
@@ -186,7 +177,8 @@ export function filesSlice(store: Store, deps: FilesDeps) {
 export type FilesTab = ReturnType<typeof filesSlice>;
 
 /** The Files tab's view in its pane: the explorer and its search, the bar with the file shown, and the file. */
-export function FilesPane({ pane, files, ports }: { pane: HTMLElement; files: FilesTab; ports: PanePorts }): VNode {
+export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts }): VNode {
+  const { host } = usePanePlace();
   const view = useSlice(files);
   const repository = useSlice(files.repository);
   const closeFlyout = (pinned: boolean): void => {
@@ -195,9 +187,25 @@ export function FilesPane({ pane, files, ports }: { pane: HTMLElement; files: Fi
     }
   };
 
+  /** A folder asked for is revealed once its row draws: scrolled to and focused. */
+  const reveal = (drawn: HTMLElement | null): void => {
+    const dir = files.revealing();
+
+    if (drawn === null || dir === null) {
+      return;
+    }
+
+    const row = [...drawn.querySelectorAll<HTMLElement>('.changes-tree .tree-row')].find((one) => one.dataset['key'] === `dir:${dir}`) ?? null;
+
+    if (files.revealed(row !== null)) {
+      row?.scrollIntoView?.({ block: 'center' });
+      row?.focus({ preventScroll: true });
+    }
+  };
+
   return (
     <RepositoryPane
-      pane={pane}
+      pane={host}
       mode="files"
       view={view}
       commands={files}
@@ -233,7 +241,7 @@ export function FilesPane({ pane, files, ports }: { pane: HTMLElement; files: Fi
         </ExplorerHandlersContext.Provider>
       )}
       rowToggled={files.rowToggled}
-      drawn={files.drawn}
+      drawn={reveal}
       host={() => (
         <div class="diff-host">
           <p class="empty">Choose a file in the tree to show it here.</p>
@@ -250,9 +258,9 @@ export const filesStrip: StripKind = {
 
 /**
  * The Files kind: the worktree file shown and its line in the address (`p`, `l`); `follow` runs before it opens or answers whether it shows, so
- * both are of the work item the page shows. Its pane is drawn by the page (`drawPane`), anew for each conversation.
+ * both are of the work item the page shows. Its pane is drawn anew for each conversation.
  */
-export function filesKind(files: FilesTab, follow: () => void, drawPane: (pane: HTMLElement, tree: ComponentChild) => void, ports: PanePorts): TabKind {
+export function filesKind(files: FilesTab, follow: () => void, ports: PanePorts): TabKind {
   return {
     ...filesStrip,
     id: 'files',
@@ -260,7 +268,7 @@ export function filesKind(files: FilesTab, follow: () => void, drawPane: (pane: 
       follow();
       return files.get().open;
     },
-    pane: { draw: (pane) => drawPane(pane, h(FilesPane, { key: files.repository.get().for ?? '', pane, files, ports })), classes: () => ['diff-pane'] },
+    pane: { Pane: () => <FilesPane key={files.repository.get().for ?? ''} files={files} ports={ports} />, classes: () => ['diff-pane'] },
     // Opened through its slice's command, which reads its tree the first time.
     select: () => files.openFiles(),
     open: (route) => {

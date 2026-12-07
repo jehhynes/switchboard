@@ -1,7 +1,6 @@
 // History's components (architecture.md § Web page, History): the History tab's pane and the States dialog over the page, each drawn as the page
 // draws, with its controls' actions.
 import type { StateView } from '@switchboard/protocol';
-import { useLayoutEffect } from 'preact/hooks';
 import { HistoryActionsContext, renderHistory, renderStatesDialog } from './history.js';
 import type { HistoryActions, HistoryHead, HistoryOpen } from './history.js';
 
@@ -14,13 +13,8 @@ export interface HistoryDrawn {
   actions: HistoryActions;
 }
 
-/**
- * The History tab's pane: the ticket's History while the open work item's row offers one (`offered`), else its head alone. `drawn` runs after
- * each drawing, with the History in the pane.
- */
-export function HistoryPane({ open, head, state, now, actions, offered, local, drawn }: HistoryDrawn & { offered: boolean; local: boolean; drawn(): void }) {
-  useLayoutEffect(() => drawn());
-
+/** The History tab's pane: the ticket's History while the open work item's row offers one (`offered`), else its head alone. */
+export function HistoryPane({ open, head, state, now, actions, offered, local }: HistoryDrawn & { offered: boolean; local: boolean }) {
   return <HistoryActionsContext.Provider value={actions}>{renderHistory(offered ? open : null, state, now, head, local)}</HistoryActionsContext.Provider>;
 }
 

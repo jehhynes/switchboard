@@ -6,6 +6,9 @@ import { Store } from '../../shell/store.js';
 import { FRAME_HOLES_MAX } from '@switchboard/core/embedding';
 import type { PageRow } from '@switchboard/protocol';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { h } from 'preact';
+import { BrowserPane } from '../browserPane.js';
+import { showPane } from '../../test/pageFixtures.js';
 
 /** Nothing of the page over the frame's slot. */
 const NO_COVER = { holes: [], dim: 0, modal: false, hide: false };
@@ -14,12 +17,17 @@ async function rig(answer: unknown = { ok: true }) {
   const send = vi.fn(async (_message: Record<string, unknown>) => answer);
   const external = vi.fn();
   const extension = vi.fn();
-  const browser = new IframeBrowser({ tabs: linksSlice(new Store(), LINK_KINDS), send, external, dialogs: { open: extension } });
+  const tabs = linksSlice(new Store(), LINK_KINDS);
+  const browser = new IframeBrowser({ tabs, send, external, dialogs: { open: extension } });
   const host = document.createElement('div');
+  const tree = document.createElement('div');
+  /** Shows the Browser pane for a row in the host, as the page does. */
+  const draw = (shown: PageRow | null, review: boolean): void =>
+    showPane(tree, host, h(BrowserPane, { iframe: browser, links: tabs, row: shown, review, external, getExtension: () => extension('extension') }));
   document.body.append(host);
   browser.configure(true);
   await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
-  return { browser, host, send, external, extension };
+  return { browser, host, send, external, extension, draw };
 }
 describe('embedded browser tabs', () => {
   it('rejects unsafe sites and deduplicates row links', () => {
@@ -44,7 +52,7 @@ describe('embedded browser tabs', () => {
   });
   it('launches the selected work item from an ordinary page without creating signed-out frames', async () => {
     const r = await rig();
-    r.browser.follow(row(), true); r.browser.draw(r.host, row(), true);
+    r.browser.follow(row(), true); r.draw(row(), true);
     expect(r.browser.selected).toBe('https://github.com/o/r/pull/3');
     expect(r.host.querySelector('iframe')).toBeNull();
     expect(r.host.querySelector('.iframe-toolbar')?.textContent).toContain('Open in a browser tab');
@@ -121,7 +129,7 @@ describe('embedded browser tabs', () => {
       expect(r.send.mock.lastCall?.[0]).toEqual({ type: 'iframe-enable', urls: [next.url, next.links[0]!.url] });
       resolve({ ok: true }); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
       expect(r.browser.ready).toBe(true);
-      r.browser.draw(r.host, next, false);
+      r.draw(next, false);
       expect(r.browser.selected).toBe('https://forum.example.com/t/forum/topic');
       r.send.mockResolvedValue(null); await r.browser.renew();
       expect(r.browser.open(next.url)).toBe(false);
@@ -132,7 +140,7 @@ describe('embedded browser tabs', () => {
     const postMessage = vi.fn();
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     try {
-      const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.browser.draw(r.host, row(), false);
+      const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.draw(row(), false);
       expect(r.host.querySelector('.iframe-toolbar')).toBeNull();
       expect(r.host.querySelector('.iframe-warning')).toBeNull();
       expect(r.host.querySelector('.iframe-browser.hosted')?.children).toHaveLength(1);
@@ -159,7 +167,7 @@ describe('embedded browser tabs', () => {
     expect(r.browser.select('https://example.com/')).toBe(true);
     expect(r.browser.select('https://not-a-tab.example.com/')).toBe(false);
     expect(r.browser.selected).toBe('https://example.com/');
-    r.browser.draw(r.host, row(), false);
+    r.draw(row(), false);
     expect(r.host.textContent).toContain('Install the Switchboard browser extension');
     const buttons = (): HTMLButtonElement[] => [...r.host.querySelectorAll('button')];
     expect(buttons().map((button) => button.textContent)).toEqual(['Open in a browser tab', 'Get the browser extension', 'Retry']);
@@ -169,7 +177,7 @@ describe('embedded browser tabs', () => {
     // A closed tab selected again comes back.
     r.browser.close('https://github.com/o/r/pull/3'); r.browser.select('https://github.com/o/r/pull/3');
     expect(r.browser.tabs.map((link) => link.url)).toContain('https://github.com/o/r/pull/3');
-    r.browser.requireReload(); r.browser.draw(r.host, row(), false);
+    r.browser.requireReload(); r.draw(row(), false);
     expect(buttons().map((button) => button.textContent)).toEqual(['Reload page']);
     r.browser.dispose(); r.host.remove();
   });
@@ -216,11 +224,11 @@ describe('frame cover', () => {
     const postMessage = vi.fn();
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     try {
-      const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.browser.draw(r.host, row(), false);
+      const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.draw(row(), false);
       // Once the extension answers, links open in their tabs and the pane holds the website's slot.
       expect(r.browser.available).toBe(true);
       expect(r.browser.open(row().url)).toBe(true);
-      r.browser.draw(r.host, row(), false);
+      r.draw(row(), false);
       expect(r.host.querySelector('.iframe-slot')).not.toBeNull();
       vi.spyOn(r.host.querySelector<HTMLElement>('.iframe-slot')!, 'getBoundingClientRect').mockReturnValue(slot);
       const holes = [{ left: 1400, top: 100, width: 480, height: 400, radius: 6 }];

@@ -1,21 +1,17 @@
 // The file view of the Changes and Files tabs (architecture.md § Web page, Changes and Files): a file at a line under the tab's bar, its head on
 // the bar, its code through the diff viewer, and Markdown, pictures and PDFs drawn by the page.
 import type { ComponentChildren, RefObject, VNode } from 'preact';
-import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import type { Markup } from '../markdown/markdown.js';
 import type { ChangesList } from '@switchboard/protocol';
 import { FILE_RAW } from '@switchboard/protocol/changeRoutes';
 import { routeUrl } from '../connection/call.js';
 import { rendererOf } from './fileRenderers.js';
-import { CodeDraw, FileBody, FileHead, sayIn } from './fileView.js';
-import { mount } from '../shell/island.js';
+import { CodeView, diffLoader, FileBody, FileHead } from './fileView.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, onlyRange } from './repositoryModel.js';
 import type { FileOpen } from './repositoryModel.js';
-import { DiagramsContext } from '../markdown/diagrams.js';
-import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
-import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 
 /** Diff | File, in a file view whose file is a side of a change row the list shows: Diff goes to that row's diff. */
 export function FileToggle({ onDiff }: { onDiff: () => void }): VNode {
@@ -96,88 +92,68 @@ export interface FileOverlayProps {
   bar: RefObject<HTMLElement | null>;
   pageKey: string;
   loadDiff(): Promise<DiffModule | null>;
-  links: MarkdownLinks;
   /** Lines selected in the file, or the selection cleared. */
   select(range: LineRange | null): void;
 }
 
 /**
  * The file view under the bar while a file shows. The file has no header of its own: the bar shows its name, the line after it and its tools
- * (`RepositoryFileHead`). Code goes through the diff viewer's file view; Markdown, pictures and PDFs are drawn by the page.
+ * (`RepositoryFileHead`). Code goes through the diff viewer's file view; Markdown, pictures and PDFs are drawn by the page, in a view of their
+ * own for each place of the file, so it keeps where it is scrolled across versions.
  */
 export function FileOverlay(props: FileOverlayProps): VNode {
+  const { file, wrap, pageKey } = props;
   const overlay = useRef<HTMLDivElement>(null);
-  const code = useRef<CodeDraw | null>(null);
   const latest = useRef(props);
-  // A Markdown file's preview draws its diagrams; it is drawn into the overlay as a tree of its own, which takes the page's diagrams.
-  const diagrams = useContext(DiagramsContext);
+  const load = useMemo(() => diffLoader(() => latest.current.loadDiff()), []);
 
   latest.current = props;
 
-  // The diff viewer's views end with the overlay.
-  useLayoutEffect(() => () => code.current?.drop(true), []);
-
+  // The file view lies under the bar, which stays in reach: the tree's button, the way back and Wrap work from it while a file shows.
   useLayoutEffect(() => {
-    const element = overlay.current!;
-    const { file, wrap, pageKey } = props;
+    overlay.current!.style.top = `${props.bar.current?.offsetHeight ?? 0}px`;
+  });
 
-    code.current ??= new CodeDraw({ loadDiff: () => latest.current.loadDiff() });
+  const place = `${file.side} ${file.path} ${file.range.from} ${file.range.to} ${file.line ?? ''}`;
+  const note = fileNote(file.entry);
+  const entry = file.entry;
+  let view: VNode;
 
-    const draw = code.current;
-
-    // The file view lies under the bar, which stays in reach: the tree's button, the way back and Wrap work from it while a file shows.
-    element.style.top = `${props.bar.current?.offsetHeight ?? 0}px`;
-
-    const place = `${file.side} ${file.path} ${file.range.from} ${file.range.to} ${file.line ?? ''}`;
-    const note = fileNote(file.entry);
-    const entry = file.entry;
-
-    if (note !== null || entry.state !== 'ok') {
-      element.dataset['place'] = '';
-      element.replaceChildren();
-      draw.drop();
-
-      const host = document.createElement('div');
-
-      host.className = 'diff-host file-view';
-      element.append(host);
-      sayIn(host, note ?? 'Reading the file…');
-      return;
-    }
-
+  if (note !== null || entry.state !== 'ok') {
+    view = (
+      <div class="diff-host file-view">
+        <p class="empty">{note ?? 'Reading the file…'}</p>
+      </div>
+    );
+  } else {
     const kind = fileKind(entry.data);
     const renderer = rendererOf(kind);
 
     if (renderer.code === true || (renderer.source === true && file.source)) {
-      draw.draw(element, { place: `${place} code`, version: entry.version, path: file.path, side: file.side, contents: entry.data.contents ?? '', line: file.line, wrap, header: false, onSelect: (range) => latest.current.select(range) }, null);
-      return;
-    }
+      view = (
+        <CodeView
+          key={`${place} code`}
+          input={{ place: `${place} code`, version: entry.version, path: file.path, side: file.side, contents: entry.data.contents ?? '', line: file.line, wrap, header: false, onSelect: (range) => latest.current.select(range) }}
+          wrapper={null}
+          load={load}
+        />
+      );
+    } else {
+      const name = file.path.slice(file.path.lastIndexOf('/') + 1);
+      const html: Markup | undefined = kind === 'markdown' ? worktreeMarkdown(file.path, entry.data.contents ?? '', (path) => rawUrl(pageKey, file, path)) : undefined;
+      const raw = renderer.raw === true ? `${rawUrl(pageKey, file, file.path)}&v=${encodeURIComponent(entry.version)}` : undefined;
 
-    // Markdown's preview, a picture or a PDF, drawn by the page into a view of its own, kept across draws so it keeps where it is scrolled.
-    let page = element.querySelector<HTMLElement>(':scope > .file-page');
-
-    if (page === null || element.dataset['place'] !== place) {
-      draw.drop(true);
-      page = document.createElement('div');
-      page.className = 'file-page';
-      element.replaceChildren(page);
-      element.dataset['place'] = place;
-    }
-
-    const name = file.path.slice(file.path.lastIndexOf('/') + 1);
-    const html: Markup | undefined = kind === 'markdown' ? worktreeMarkdown(file.path, entry.data.contents ?? '', (path) => rawUrl(pageKey, file, path)) : undefined;
-    const raw = renderer.raw === true ? `${rawUrl(pageKey, file, file.path)}&v=${encodeURIComponent(entry.version)}` : undefined;
-
-    mount(
-      page,
-      <DiagramsContext.Provider value={diagrams}>
-        <MarkdownLinksContext.Provider value={props.links}>
+      view = (
+        <div class="file-page" key={place} data-version={entry.version}>
           <FileBody kind={kind} name={name} html={html} rawUrl={raw} />
-        </MarkdownLinksContext.Provider>
-      </DiagramsContext.Provider>,
-    );
-    page.dataset['version'] = entry.version;
-  });
+        </div>
+      );
+    }
+  }
 
-  return <div class="file-overlay" ref={overlay}></div>;
+  return (
+    <div class="file-overlay" ref={overlay}>
+      {view}
+    </div>
+  );
 }

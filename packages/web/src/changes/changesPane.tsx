@@ -14,9 +14,11 @@ import { RepositoryPane, pinnedIn } from '../files/repositoryPane.js';
 import type { PanePorts, Shown } from '../files/repositoryPane.js';
 import { UNCOMMITTED } from '../files/repositoryModel.js';
 import { storedLayout } from '../files/wrapPreference.js';
+import { usePanePlace } from '../shell/panes.js';
 import { useSlice } from '../shell/store.js';
 
-export function ChangesPane({ pane, changes, ticks, ports }: { pane: HTMLElement; changes: ChangesSlice; ticks: ViewedTicks; ports: PanePorts }): VNode {
+export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; ticks: ViewedTicks; ports: PanePorts }): VNode {
+  const { host: pane } = usePanePlace();
   const view = useSlice(changes);
   const repository = useSlice(changes.repository);
   /** The diffs' keys, which the diffs' component sets. */

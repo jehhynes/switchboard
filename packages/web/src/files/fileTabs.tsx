@@ -6,6 +6,10 @@ import { MenuRow } from '../tabs/strip.js';
 import { FIT_REST } from '../tabs/tabs.js';
 import type { StripKind, TabKind, TabView } from '../tabs/tabs.js';
 import { routeWith, whole } from '../shell/route.js';
+import { usePanePlace, useScrollPlace } from '../shell/panes.js';
+import { FileViewer } from './fileView.js';
+import type { FileViews } from './fileView.js';
+import type { VNode } from 'preact';
 
 /** What a file tab does: shows its file, or closes. */
 export interface FileTabActions {
@@ -43,12 +47,10 @@ export function fileStrip(files: () => Pick<LocalFilesView, 'tabs' | 'open'>, ac
   };
 }
 
-/** What the file tabs' kind does beyond its tabs: the file tabs, bringing a file back to its place, opening a file's tab, and choosing it. */
+/** What the file tabs' kind does beyond its tabs: the file tabs and their viewer, opening a file's tab, and choosing it. */
 export interface FileTabInput {
-  files: Pick<LocalFiles, 'view' | 'shown' | 'codeShown' | 'draw' | 'select' | 'remove' | 'openTab' | 'closeTab'>;
-  /** Brings a file tab drawn anew in a pane host back to where it was left. */
-  place(host: HTMLElement): void;
-  leave(host: HTMLElement): void;
+  files: Pick<LocalFiles, 'view' | 'shown' | 'codeShown' | 'spec' | 'select' | 'remove' | 'openTab' | 'closeTab'>;
+  views: FileViews;
   /** Opens a file's tab at its line as no choice of the operator's (`openFileTab` in documents.ts). */
   openFile(path: string, line: number | null): void;
   choose(): void;
@@ -63,12 +65,8 @@ export function fileKind(input: FileTabInput): TabKind {
     id: 'file',
     shows: () => files.shown() !== null,
     pane: {
-      draw: (host) => {
-        files.draw(host);
-        input.place(host);
-      },
+      Pane: ({ workItemId }) => <FilePane input={input} workItemId={workItemId} />,
       classes: () => [files.codeShown() ? 'diff-pane' : 'framed'],
-      leave: input.leave,
     },
     open: (route) => {
       if (route.t !== 'file') return false;
@@ -97,4 +95,23 @@ export function fileKind(input: FileTabInput): TabKind {
     },
     close: (tab) => files.remove(tab.subject),
   };
+}
+
+/**
+ * The file tab shown, in the file viewer; each file once read and not shown as code comes back to where it was left (`<work item> file:<target>`),
+ * scrolled in its Markdown document or else in the pane's host. A file in the code view keeps its line instead.
+ */
+function FilePane({ input, workItemId }: { input: FileTabInput; workItemId: number | null }): VNode | null {
+  const { host, box } = usePanePlace();
+  const { files, views } = input;
+  const tab = files.shown();
+  const spec = files.spec();
+
+  useScrollPlace(
+    tab === null || workItemId === null || files.codeShown() ? null : `${workItemId} file:${tab.target}`,
+    () => box.querySelector<HTMLElement>(':scope > .file-viewer > .file-body > .artifact-doc') ?? host,
+    tab !== null && tab.entry.state !== 'loading',
+  );
+
+  return spec === null ? null : <FileViewer key={spec.id} views={views} spec={spec} />;
 }

@@ -1,7 +1,6 @@
 // The Changes and Files tabs (architecture.md § Web page, Changes and Files): the repository slice both read, each tab's own slice and
 // component, kept following the page's work item and read again when the worktree may have changed. It builds the three slices in the page's
 // store, which it hands to their owners and keeps no further.
-import type { ComponentChild, VNode } from 'preact';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { changesSlice } from '../changes/changesSlice.js';
 import { changesKind } from '../changes/changesTabs.js';
@@ -17,7 +16,6 @@ import { shownPath } from './localLinks.js';
 import { repository } from './repository.js';
 import { ALL_CHANGES } from './repositoryModel.js';
 import type { PanePorts } from './repositoryPane.js';
-import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { PageMoments } from '../shell/moments.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -53,10 +51,6 @@ export interface RepositoryOwners {
 /** What the page's draw gives the tabs until their panes are components of the page's tree. */
 export interface RepositoryPanes {
   draw(): void;
-  /** Draws a tab's component into a pane host. */
-  drawPane(pane: HTMLElement, tree: ComponentChild): void;
-  /** What a link in a Markdown file's preview opens. */
-  links: MarkdownLinks;
   /** The page's moments the tabs follow: the tab each draw shows, a refresh due and the stream's events. */
   moments: Pick<PageMoments, 'shown' | 'refresh' | 'event'>;
 }
@@ -96,7 +90,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     folderOpen: (dir) => files.folderOpen(dir),
   });
   const tab = { repository: repo, requests, key, draw, quote: (text: string) => owners.composer.quote(text) };
-  const panePorts: PanePorts = { key, draw, loadDiff, links: panes.links };
+  const panePorts: PanePorts = { key, draw, loadDiff };
   /** Whether the Changes tab is open only as the column's fallback (`openAsFallback`), so the work item's kept tabs do not open it, and read it, again. */
   let fallback = false;
   /** The tab shown at the last draw (`follow`), null under the phone's list. */
@@ -157,10 +151,9 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       changes.openChanges(null);
       fallback = true;
     },
-    panes.drawPane,
     panePorts,
   );
-  const filesTab: TabKind = filesKind(files, () => void followItem(), panes.drawPane, panePorts);
+  const filesTab: TabKind = filesKind(files, () => void followItem(), panePorts);
 
   // Each draw: the tabs follow the work item shown, and an open tab reads its list again once the session may have changed the worktree.
   panes.moments.shown.subscribe(({ tab: tabShown, turnEnded }) => {

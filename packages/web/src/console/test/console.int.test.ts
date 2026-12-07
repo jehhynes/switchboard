@@ -1097,7 +1097,7 @@ describe('the Console tab', () => {
 
       const host = mounts[0]!.host;
 
-      expect(host.parentElement).toBe(root.querySelector('#panel'));
+      expect(host.closest('.scroll')).toBe(root.querySelector('#panel'));
       // The wide page shows the Console in its column: the same console, moved, not mounted again.
       window.innerWidth = 1920;
       window.dispatchEvent(new Event('resize'));

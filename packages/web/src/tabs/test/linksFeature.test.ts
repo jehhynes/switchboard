@@ -8,7 +8,7 @@ import { parseTabSets } from '../tabSets.js';
 import { pageMoments } from '../../shell/moments.js';
 import { Store } from '../../shell/store.js';
 import type { TabKind } from '../tabs.js';
-import { listRow, session } from '../../test/pageFixtures.js';
+import { listRow, session, showKindPane } from '../../test/pageFixtures.js';
 import { mount } from '../../shell/island.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -67,7 +67,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
       history: { kind: { shows: () => true } },
       rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()), openOutside: (row, url) => void opened.push(`outside ${row.ticketId} ${url}`) }),
-    }, { panes: [], takePane: () => {}, flush: () => {}, listShown: () => false, moments });
+    }, { panes: [], flush: () => {}, listShown: () => false, moments });
 
     pages.push(page);
     return { feature, moments, page, sent, opened, calls, now };
@@ -147,8 +147,9 @@ describe('the link tabs (linksFeature.ts)', () => {
     expect(sent.at(-1)).toEqual({ type: 'iframe-disable' });
 
     const pane = document.createElement('div');
+    const tree = document.createElement('div');
 
-    feature.kind.pane.draw(pane);
+    showKindPane(tree, pane, feature.kind.pane);
     expect(pane.textContent).toContain('Reload the page to use the Browser tab setting.');
 
     sent.length = 0;

@@ -18,7 +18,7 @@ const ok: Answer = { status: 200, body: { tabs: { tab: null, closed: [] } }, fai
 type Closed = { path: string; updatedAt: number };
 
 /** A kind with nothing of its own, as the column's fallback. */
-const stub = (id: string): TabKind => ({ id, tabs: () => [], shows: () => true, pane: { draw: () => {} }, open: () => false, route: () => ({ t: id }) });
+const stub = (id: string): TabKind => ({ id, tabs: () => [], shows: () => true, pane: { Pane: () => null }, open: () => false, route: () => ({ t: id }) });
 
 // The documents built from their arguments alone: a store, a post, the work item and its artifacts, device storage and the tab choice they
 // ask of, no page around them.
@@ -48,7 +48,6 @@ describe('the documents (documents.ts)', () => {
       post: async (name, body) => (posts.push({ name, body }), options.answer ?? ok),
       newOp: () => `op${posts.length + 1}`,
       storage: deviceStorage(() => localStorage),
-      tabStorage: deviceStorage(() => sessionStorage),
       signal: page.signal,
       requests: { setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>), fetch: async (url) => {
         const path = new URL(String(url), 'http://hub').searchParams.get('path') ?? '';
@@ -62,7 +61,7 @@ describe('the documents (documents.ts)', () => {
       now: () => 5_000,
       loadDiff: async () => null,
     };
-    const panes = { moments, takePane: () => {}, diagrams: null, links: markdownHandlers() };
+    const panes = { moments };
     // The tab choice, as far as the documents use it: the server's tabs for the work item, and the tabs chosen, shown and closed.
     const tabs = {
       shown: () => now.shown,

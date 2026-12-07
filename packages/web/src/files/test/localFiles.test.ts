@@ -499,6 +499,8 @@ describe('local file tabs', () => {
 
     wrap().click();
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('on');
+    // The viewer draws again with the choice before the next paint.
+    await Promise.resolve();
     expect(wraps.at(-1)).toBe(true);
     expect(wrap().getAttribute('aria-pressed')).toBe('true');
     // The view is the one drawn at first, not a new one.
@@ -506,6 +508,7 @@ describe('local file tabs', () => {
 
     wrap().click();
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
+    await Promise.resolve();
     expect(wraps.at(-1)).toBe(false);
   });
 

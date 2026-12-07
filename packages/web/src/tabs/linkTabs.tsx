@@ -7,7 +7,7 @@ import type { SourceIcon } from '@switchboard/core';
 import { linkColor } from '../list/list.js';
 import { fixedTab, MenuRow } from './strip.js';
 import { FIT_REST } from './tabs.js';
-import type { StripKind, TabKind, TabView } from './tabs.js';
+import type { StripKind, TabKind, TabPane, TabView } from './tabs.js';
 import { routeWith } from '../shell/route.js';
 
 /** A link tab's icon: its link kind's glyph in its pill's colour, the ticket's source kind's declared logo where it has one (`icons`), else the globe. */
@@ -77,7 +77,7 @@ export function linksStrip(input: LinksStripInput): StripKind {
 export interface LinksTabInput extends LinksStripInput {
   /** The embedded tabs, which the page sets up after its kinds. */
   iframe(): Pick<IframeBrowser, 'open' | 'select' | 'close' | 'selected'>;
-  draw(host: HTMLElement): void;
+  Pane: TabPane['Pane'];
   /** Opens a link's tab as no choice of the operator's, as `openLinkTab` does. */
   openLink(url: string): void;
   choose(): void;
@@ -95,7 +95,7 @@ export function linksKind(input: LinksTabInput): TabKind {
     ...linksStrip(input),
     id: 'browser',
     shows: () => input.browser(),
-    pane: { draw: input.draw, classes: () => ['browser-pane'] },
+    pane: { Pane: input.Pane, classes: () => ['browser-pane'] },
     open: (route) => {
       if (route.t !== 'link') return false;
 

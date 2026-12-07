@@ -8,6 +8,12 @@ import { askerOf, renderTimeline } from '../conversation/timeline.js';
 import type { CardDraft as CardDraftShown } from '../conversation/cardDraft.js';
 import type { ShownPrompt } from '../conversation/interactions.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
+import { Panes } from '../shell/panes.js';
+import { DiagramsContext } from '../markdown/diagrams.js';
+import type { Diagrams } from '../markdown/diagrams.js';
+import type { TabPane } from '../tabs/tabs.js';
+import { mount } from '../shell/island.js';
+import type { ComponentChild } from 'preact';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { TimelineActions } from '../conversation/timeline.js';
 import type { CardActions } from '../conversation/questionCard.js';
@@ -223,3 +229,24 @@ export class FakeSource {
 
 /** The extension's host page as the page's parent window: it records each message the page posts. */
 export const extensionHost = (): Window & { postMessage: Mock } => ({ postMessage: vi.fn() }) as unknown as Window & { postMessage: Mock };
+
+/** What a pane's tree gives what it shows, as the page's does: its host's classes, its Markdown links and its diagrams. */
+export interface PaneTreeOptions {
+  classes?: readonly string[];
+  links?: MarkdownLinks;
+  diagrams?: Diagrams | null;
+}
+
+/**
+ * Shows `content` in a pane host as the page does (panes.tsx): in a pane box the host holds, with the page's Markdown links and diagrams. `tree`
+ * is the root the panes' tree is drawn in, which a test keeps across its draws, so the pane keeps its components.
+ */
+export const showPane = (tree: HTMLElement, host: HTMLElement, content: ComponentChild, options: PaneTreeOptions = {}): void =>
+  mount(
+    tree,
+    h(DiagramsContext.Provider, { value: options.diagrams ?? null }, h(MarkdownLinksContext.Provider, { value: options.links ?? markdownHandlers() }, h(Panes, { hosts: [[host, { id: 'pane', classes: options.classes ?? [], content }]] }))),
+  );
+
+/** Shows a kind's pane for a work item in a pane host, as `showPane` does. */
+export const showKindPane = (tree: HTMLElement, host: HTMLElement, pane: TabPane, workItemId: number | null = 1, options: PaneTreeOptions = {}): void =>
+  showPane(tree, host, h(pane.Pane, { workItemId }), { classes: pane.classes?.() ?? [], ...options });
