@@ -478,32 +478,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const layers = pageLayers(root, { drawer: () => (view.drawer !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyTab = historyFeature(
-    store,
-    (name, body, options) => post(name, body, false, options),
-    listening.signal,
-    statesHost,
-    {
-      row: listed.row,
-      scope: session.scope,
-      state: session.state,
-      icons: listed.icons,
-      now: () => deps.now(),
-      local: link.local,
-      scrollPlaces: () => scrollPlaces(),
-      opened,
-      moments,
-    },
-    {
-      choose: tabs.choose,
-      show: (kind) => tabs.show(kind, true),
-      closeTab: tabs.closeTab,
-      openLink: (url, label) => links.openLink(url, label),
-      openFile: (path) => documents.openFile(path),
-      openFolder: () => void listView.runCommand(),
-      openSession: selecting.openSession,
-      drawDiagrams: (pane) => drawDiagrams(pane),
-      links: markdownLinks,
-    },
+    { store, post: (name, body, options) => post(name, body, false, options), signal: listening.signal, now: () => deps.now() },
+    { list: listed, session, connection: link, opened, tabs, selecting, parts: () => ({ links, documents, list: listView }) },
+    { statesHost, shown: moments.shown, scrollPlaces: () => scrollPlaces(), drawDiagrams: (pane) => drawDiagrams(pane), links: markdownLinks },
   );
 
   for (const slice of historyTab.changes) listening.signal.addEventListener('abort', slice.subscribe(() => draw()));
@@ -756,7 +733,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       composer.newSession();
     },
-    history: () => historyTab.open(),
+    history: historyTab.open,
   };
   /** A head drawn with the header's controls and the open work item's row menu. */
   const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, h(RowMenuActionsContext.Provider, { value: listView.rowMenuActions }, tree));
@@ -792,7 +769,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openRowLink: (key, row, url, otherwise) => links.openRowLink(key, row, url, otherwise),
     openNewTab: (url) => openNewTab(url),
     openFile: (path) => documents.openFile(path),
-    openHistory: () => historyTab.openWithTabs(),
+    openHistory: historyTab.openWithTabs,
     // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
     gotoQuestions: (workItemId) => cards.forRow(workItemId, selecting.select(workItemId)),
     headerActions,

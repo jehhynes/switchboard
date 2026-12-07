@@ -59,9 +59,11 @@ export function historyReads(history: Pick<HistorySlice, 'ticket' | 'show' | 'an
       }
 
       if (history.ticket()?.ticketId !== ticket.ticketId) {
-        // Another ticket's: an answer on its way for the one before is dropped.
+        // Another ticket's: an answer on its way for the one before, and a read the change before it asked for, are dropped; it is read at once.
         reads++;
         live = false;
+        clearTimeout(change ?? undefined);
+        change = null;
       }
 
       history.show(ticket);

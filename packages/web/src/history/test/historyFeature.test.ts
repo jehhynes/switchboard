@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { HistoryEntry, HistoryView, PageRow, ScopeView } from '@switchboard/protocol';
+import type { HistoryEntry, HistoryView, PageRow, ScopeView, StateView } from '@switchboard/protocol';
 import { historyFeature } from '../historyFeature.js';
 import type { Answer } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';
@@ -7,7 +7,9 @@ import { parseRoute } from '../../shell/route.js';
 import { pageMoments } from '../../shell/moments.js';
 import { Store } from '../../shell/store.js';
 import { opened as openedSlice } from '../../tabs/tabs.js';
-import { markdownHandlers } from '../../test/pageFixtures.js';
+import { listGroup, markdownHandlers } from '../../test/pageFixtures.js';
+import { listSlice } from '../../list/listSlice.js';
+import { sessionSlice } from '../../conversation/sessionSlice.js';
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
 import { MarkdownLinksContext } from '../../markdown/markdownLinks.js';
@@ -15,6 +17,9 @@ import { MarkdownLinksContext } from '../../markdown/markdownLinks.js';
 const row: PageRow = { workItemId: 1, ticketId: null, title: 'Inbox badge', priority: null, time: null, ticket: 'gh 77', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: { ticketId: 77, key: 'gh 77' } };
 /** An open History reads the server again every 30 seconds (architecture.md § Web page, History). */
 const REFRESH_MS = 30_000;
+/** Soon after a list change or a new pinned state, well within the refresh. */
+const SOON_MS = 5_000;
+const pinned = (id: string): StateView => ({ id, sessionId: 's1', at: 0, headline: `State ${id}`, body: null, stale: null, unread: false });
 const entry = (key: string, at: number): HistoryEntry => ({ key, at, category: 'session', icon: 'pulse', text: `State ${key}`, lines: [], detail: null, shortId: null, links: [], tone: null, refused: null, stateChange: true, stateId: null, body: null, stage: false });
 /** A ticket's History whose work item's group holds a run of seven state changes, more than a run shows before it collapses. */
 const runView: HistoryView = {
@@ -31,7 +36,7 @@ const runView: HistoryView = {
 };
 const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Item 1', scopeGen: 1, workItem: null, workItemId: 1, cwd: 'D:/w', sessionId: 's1' };
 
-// The History feature built from its declared inputs alone: a store, a post, hosts and the page's callbacks, no page around it.
+// The History feature built from its ports, the list and session slices and stubs of the other owners' commands, no page around it.
 describe('the History feature (historyFeature.ts)', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -48,13 +53,15 @@ describe('the History feature (historyFeature.ts)', () => {
     onTestFinished(() => pane.remove());
     const noop = (): void => {};
     const moments = pageMoments();
+    const session = sessionSlice(store);
+    const list = listSlice(store, { local: () => true }, session);
+
+    session.apply({ type: 'hello', key: 'pk', scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    list.apply({ type: 'list', groups: [listGroup('working', [row])] });
     const feature = historyFeature(
-      store,
-      async (name, body) => (posts.push({ name, body }), answer(name)),
-      page.signal,
-      document.createElement('div'),
-      { row: () => row, scope: () => scope, state: () => null, icons: () => ({}), now: () => 0, local: () => true, scrollPlaces: () => ({}), opened, moments },
-      { choose: noop, show: noop, closeTab: noop, openLink: noop, openFile: noop, openFolder: noop, openSession: noop, drawDiagrams: noop, links: markdownHandlers() },
+      { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0 },
+      { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
+      { statesHost: document.createElement('div'), shown: moments.shown, scrollPlaces: () => ({}), drawDiagrams: noop, links: markdownHandlers() },
     );
     let shownTab: string | null = null;
     /** A draw that shows the tab `tab`, or none, with the History pane drawn as the page draws it. */
@@ -67,7 +74,7 @@ describe('the History feature (historyFeature.ts)', () => {
     // The page draws again on each change of History's reads and the operator's settings.
     for (const slice of feature.changes) slice.subscribe(() => follow(shownTab));
 
-    return { feature, follow, opened, page, posts, pane };
+    return { feature, follow, list, opened, page, posts, pane, session };
   };
 
   it("reads its ticket's History by its route while it shows, never while hidden, and not after the page ends", async () => {
@@ -94,6 +101,54 @@ describe('the History feature (historyFeature.ts)', () => {
     page.abort();
     await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
     expect(reads()).toHaveLength(3);
+  });
+
+  it('reads again soon after a list change or a state event that changes the pinned state while it shows, and not for the same state or while hidden', async () => {
+    vi.useFakeTimers();
+    const { follow, list, posts, session } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
+
+    follow('history');
+    expect(posts).toHaveLength(1);
+    list.apply({ type: 'list', groups: [listGroup('working', [{ ...row, title: 'Inbox badge, renamed' }])] });
+    await vi.advanceTimersByTimeAsync(SOON_MS);
+    expect(posts).toHaveLength(2);
+    session.apply({ type: 'state', state: pinned('a') });
+    await vi.advanceTimersByTimeAsync(SOON_MS);
+    expect(posts).toHaveLength(3);
+    // The same state again, as the server sends it after a turn.
+    session.apply({ type: 'state', state: { ...pinned('a'), unread: true } });
+    await vi.advanceTimersByTimeAsync(SOON_MS);
+    expect(posts).toHaveLength(3);
+
+    follow(null);
+    list.apply({ type: 'list', groups: [listGroup('working', [row])] });
+    session.apply({ type: 'state', state: pinned('b') });
+    await vi.advanceTimersByTimeAsync(SOON_MS);
+    expect(posts).toHaveLength(3);
+  });
+
+  it("reads its ticket again soon after a new stream's list while it shows, as after a reconnect", async () => {
+    vi.useFakeTimers();
+    const { follow, list, posts, session } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
+
+    follow('history');
+    session.apply({ type: 'hello', key: 'pk', scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    list.apply({ type: 'hello', key: 'pk', groups: [listGroup('working', [row])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    follow('history');
+    await vi.advanceTimersByTimeAsync(SOON_MS);
+    expect(posts).toHaveLength(2);
+  });
+
+  it("reads another ticket once when it shows in place of one a change was about to read again", async () => {
+    vi.useFakeTimers();
+    const { follow, list, posts } = build(() => ({ status: 409, body: { error: 'Unknown ticket.' }, failure: 'refused' }));
+
+    follow('history');
+    // A new list whose open work item's row offers another ticket's History, as a `hello` for another work item brings.
+    list.apply({ type: 'list', groups: [listGroup('working', [{ ...row, history: { ticketId: 78, key: 'gh 78' } }])] });
+    follow('history');
+    await vi.advanceTimersByTimeAsync(SOON_MS);
+    expect(posts.map((one) => one.body['ticketId'])).toEqual([77, 78]);
   });
 
   it("shows the server's refusal of the read where the History draws", async () => {
