@@ -42,7 +42,7 @@ import { call } from './connection/call.js';
 import type { Called, Post } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
 import { SELECT } from '@switchboard/core/selectionRoutes';
-import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { RESUME } from '@switchboard/core/sessionInputRoutes';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { pageLayers } from './shell/layers.js';
@@ -62,6 +62,7 @@ import type { TabKind } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
 import { tabCommands } from './tabs/tabCommands.js';
 import { cardLinks } from './conversation/cardLinks.js';
+import { earlierItems } from './conversation/earlierItems.js';
 import { repositoryFeature } from './files/repositoryFeature.js';
 import { historyFeature } from './history/historyFeature.js';
 import { linksFeature } from './tabs/linksFeature.js';
@@ -248,23 +249,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   relayout();
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
-  /**
-   * Shows what an answer links to, a card or the message that answered it (PRD R103): on the tab that holds it when no tab shown does, scrolled
-   * into view and flashed for a moment.
-   */
-  const showLinked = (find: () => HTMLElement | null): void => {
-    if (find() === null) {
-      tabs.showHome();
-    }
-
-    const target = find();
-
-    if (target !== null) {
-      target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-      flash(target);
-    }
-  };
-
   const view: PageUiState = newView();
   // What a link in Markdown output opens (markdownLinks.tsx), wherever the page draws Markdown.
   const markdownLinks: MarkdownLinks = {
@@ -644,7 +628,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** Shows why something was refused or failed in the toast, or hides a refusal shown there with null. */
   const showError = (text: string | null): void => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning'));
   // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
-  const cards = cardLinks(store, { page, panel, homeShown: () => choice.homeShown(), showHome: tabs.showHome, show: showLinked, earlier: () => earlier(), showError });
+  // Show earlier messages (earlierItems.ts).
+  const earlier = earlierItems(callRoute, link, session);
+  const cards = cardLinks(store, panel, session, link, tabs, earlier);
   // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send; it follows the session shown and the
   // connection itself and ends with the page.
   const composer = composerFeature(store, composerHost, { requests: timers, callRoute, callRetrying, newOp: () => newOp() }, session, link, selection, shownLayout, tabs, cards, listening.signal);
@@ -1308,6 +1294,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   // What the list shows of its own changed (listFeature.ts): drawn at once, as a control moves the focus into what it opens.
   listening.signal.addEventListener('abort', listView.subscribe(() => settling || listening.signal.aborted || draw()));
+  // The session shown changed outside a draw or an event: earlier items read (earlierItems.ts).
+  listening.signal.addEventListener('abort', session.subscribe(() => settling || listening.signal.aborted || draw()));
   // The link tabs' state also changes outside a draw or an event, as the extension answers or its host asks (linksFeature.ts), when nothing
   // else draws the page; a change during a draw or an event is drawn as it ends (`settling`), so it asks for no draw of its own.
   listening.signal.addEventListener('abort', links.subscribe(() => settling || listening.signal.aborted || drawSoon()));
@@ -1545,14 +1533,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const cardActions: CardActions = {
     ...asked.cards,
     gotoCard: (key) => cards.goto(key),
-    gotoMessage: (id) => showLinked(() => [...document.querySelectorAll<HTMLElement>('.timeline li.message')].find((one) => one.dataset['id'] === id) ?? null),
+    gotoMessage: (id) => cards.gotoMessage(id),
   };
   const timelineActions: TimelineActions = {
     // Back in the composer to read and send again; never sent from here, since the session may have it.
     resend: (message) => composer.giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
     copyReply: (reply) => void navigator.clipboard?.writeText(reply.opening),
     openReply: (id) => openReply(id),
-    earlier: () => void earlier(),
+    earlier: () => void earlier.read(),
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
@@ -1625,30 +1613,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     resuming = false;
     showError('value' in answer ? null : String(answer.failed.body['error'] ?? `The session did not resume (status ${answer.failed.status}).`));
     draw();
-  };
-
-  /** Reads the page of items before the oldest the page holds; whether it added any. */
-  const earlier = async (): Promise<boolean> => {
-    const oldest = session.items()[0];
-    const current = session.session();
-
-    if (current === null) {
-      return false;
-    }
-
-    const shown = `${link.key()} ${session.scope()?.scopeGen} ${current.id}`;
-    const answer = await callRoute(CONVERSATION_HISTORY, { scopeGen: session.scope()?.scopeGen ?? -1, sessionId: current.id, before: oldest?.id ?? null });
-
-    // A page that moved on meanwhile never takes another conversation's history.
-    if ('value' in answer && shown === `${link.key()} ${session.scope()?.scopeGen} ${session.session()?.id}`) {
-      const before = session.items().length;
-
-      session.earlier(answer.value.items, answer.value.more);
-      draw();
-      return session.items().length > before;
-    }
-
-    return false;
   };
 
   // A strip that widens or narrows fits another set of tabs.
@@ -1903,17 +1867,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 }
 
-
-/** How long a card or a message an answer links to stays highlighted. */
-const FLASH_MS = 1_600;
-
-/** Highlights a card or a message an answer links to for a moment. */
-function flash(element: HTMLElement): void {
-  element.classList.remove('linked');
-  void element.offsetWidth;
-  element.classList.add('linked');
-  setTimeout(() => element.classList.remove('linked'), FLASH_MS);
-}
 
 /** Mermaid's options: strict, drawn on demand, in its `default` theme while the operating system is light and its `dark` one otherwise. */
 export function mermaidOptions(): { startOnLoad: false; securityLevel: 'strict'; theme: 'default' | 'dark' } {

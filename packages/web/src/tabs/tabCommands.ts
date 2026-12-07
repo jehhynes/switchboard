@@ -115,6 +115,8 @@ export function tabCommands(store: Store, deps: TabCommandDeps) {
     sideFallback: (): TabKind => choice().sideFallback(),
     /** Whether the conversation itself shows: its tab, with no maximized column over it. */
     homeShown: (): boolean => choice().homeShown() && !deps.maximized(),
+    /** Whether the conversation's tab is the one chosen, under a maximized column or not. */
+    homeChosen: (): boolean => choice().homeShown(),
     /** The tabs the server keeps for the shown work item; null before a `hello` with a work item. */
     saved: (): SavedTabs | null => slice.get(),
 
