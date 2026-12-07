@@ -56,15 +56,15 @@ export interface DictationDeps {
   interim(text: string): void;
   /** Words that will not change, to add to the box. */
   final(text: string): void;
-  /** The mic's state changed. */
-  changed(): void;
+  /** The mic's state, which the composer's slice holds, and its change. */
+  state(): MicState;
+  set(state: MicState): void;
   /** Dictation stopped for this reason. */
   failed(error: string): void;
 }
 
 /** One recognition at a time, started and stopped by the mic button; events from a recognition already ended change nothing. */
 export class Dictation {
-  state: MicState = 'off';
   #recognition: Recognition | null = null;
 
   constructor(
@@ -78,7 +78,7 @@ export class Dictation {
   }
 
   start(): void {
-    if (this.Class === null || this.state !== 'off') {
+    if (this.Class === null || this.deps.state() !== 'off') {
       return;
     }
 
@@ -87,14 +87,22 @@ export class Dictation {
 
     const recognition = new this.Class();
     const current = (): boolean => this.#recognition === recognition;
+    // Whether the mic shows this recognition yet: the browser starts it before its subscribers hear of it, since one may end it.
+    let shown = false;
+    /** The browser listens: the mic says so, unless it was stopped meanwhile. */
+    const listening = (): void => {
+      if (this.deps.state() === 'starting' || !shown) {
+        shown = true;
+        this.deps.set('listening');
+      }
+    };
 
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = this.deps.lang();
     recognition.onstart = () => {
-      if (current() && this.state === 'starting') {
-        this.state = 'listening';
-        this.deps.changed();
+      if (current()) {
+        listening();
       }
     };
     recognition.onresult = (event) => {
@@ -118,10 +126,7 @@ export class Dictation {
       }
 
       // A result means the browser listens, even where it sent no start event.
-      if (this.state === 'starting') {
-        this.state = 'listening';
-        this.deps.changed();
-      }
+      listening();
 
       this.deps.interim(interim.trim());
     };
@@ -139,7 +144,6 @@ export class Dictation {
       }
     };
     this.#recognition = recognition;
-    this.state = 'starting';
 
     try {
       recognition.start();
@@ -149,7 +153,10 @@ export class Dictation {
       return;
     }
 
-    this.deps.changed();
+    if (current() && !shown) {
+      shown = true;
+      this.deps.set('starting');
+    }
   }
 
   /** The mic button's stop: the words still being heard are finished and added. */
@@ -157,8 +164,7 @@ export class Dictation {
     const recognition = this.#recognition;
 
     if (recognition !== null) {
-      this.state = 'off';
-      this.deps.changed();
+      this.deps.set('off');
       recognition.stop();
     }
   }
@@ -174,14 +180,8 @@ export class Dictation {
   }
 
   #end(): void {
-    const was = this.state;
-
     this.#recognition = null;
-    this.state = 'off';
     this.deps.interim('');
-
-    if (was !== 'off') {
-      this.deps.changed();
-    }
+    this.deps.set('off');
   }
 }

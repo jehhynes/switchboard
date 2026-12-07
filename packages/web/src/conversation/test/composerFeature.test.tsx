@@ -112,7 +112,7 @@ function start(patch: Partial<PageState> = {}, { fetch = vi.fn(), hold = /^send$
     {
       state: () => page.state,
       connection: () => 'live',
-      chip: () => ({ count: 0, hidden: true, go: () => {} }),
+      cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       offConversation: () => false,
       homeShown: () => true,
       showHome: () => {},

@@ -1,9 +1,10 @@
-// Files attached to a message from the composer (architecture.md § Web page): each work item's files, kept over a reload, each one's upload to
-// the server, and their chips above the box.
+// Files attached to a message from the composer (architecture.md § Web page): each work item's files in the attachments slice, which only this
+// module writes, kept over a reload; each one's upload to the server; and their chips above the box.
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { upload as post } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
 import { device } from '../shell/deviceStorage.js';
+import type { Store } from '../shell/store.js';
 
 /** Where the page keeps each work item's attached files, over a reload. */
 const ATTACHMENTS = 'switchboard.attachments';
@@ -12,68 +13,59 @@ export const MAX_ATTACH_BYTES = UPLOAD.maxBytes;
 /** The most files one message carries. */
 export const MAX_ATTACHMENTS = 10;
 
-/** A file attached to a work item's next message; `path` is null while the server takes the file. */
+/** A file attached to a work item's next message; `path` is null while the server takes the file, whose upload `abort` ends. */
 export interface Attached {
-  id: number;
-  name: string;
-  path: string | null;
-  image: boolean;
-  abort: AbortController | null;
+  readonly id: number;
+  readonly name: string;
+  readonly path: string | null;
+  readonly image: boolean;
+  readonly abort: AbortController | null;
 }
 
 type Kept = Record<string, Array<{ name: string; path: string; image: boolean }>>;
 
 export interface AttachmentDeps extends RequestDeps {
-  /** The work item the composer shows, or null. */
-  shown(): number | null;
   /** The server did not take a work item's file, with why. */
   refused(workItemId: number, error: string): void;
-  /** The shown work item's files changed. */
-  changed(): void;
   /** The server answered 401: the page's sign-in is gone. */
   expired(): void;
 }
 
-export interface Attachments {
-  /** A work item's files, read from local storage the first time. */
-  of(workItemId: number): Attached[];
-  /**
-   * Sends files to the server for a work item's next message, at most 10 MB each and 10 to a message, each as a chip at once; answers why any
-   * were refused.
-   */
-  add(workItemId: number, key: string, scopeGen: number, files: readonly File[]): string[];
-  /** Removes a work item's file and ends its upload; false when it has no such file. */
-  remove(workItemId: number, id: number): boolean;
-  /** Drops the files a sent message carried; files attached while it was sent stay. */
-  sent(workItemId: number, files: readonly Attached[]): void;
-}
+const kept = (): Kept => {
+  const all = device.readJson(ATTACHMENTS);
 
-export function attachments(deps: AttachmentDeps): Attachments {
-  const attached = new Map<number, Attached[]>();
+  return typeof all === 'object' && all !== null ? (all as Kept) : {};
+};
+
+/** Adds the attached files' slice to the store, each work item's files, and gives its selectors and commands. */
+export function attachments(store: Store, deps: AttachmentDeps) {
   let attachedId = 0;
-
-  const kept = (): Kept => {
-    const all = device.readJson(ATTACHMENTS);
-
-    return typeof all === 'object' && all !== null ? (all as Kept) : {};
-  };
-  const of = (workItemId: number): Attached[] => {
-    let list = attached.get(workItemId);
-
-    if (list === undefined) {
-      const stored = kept()[workItemId];
-
-      list = (Array.isArray(stored) ? stored : [])
-        .filter((one) => typeof one?.name === 'string' && typeof one.path === 'string')
-        .map((one) => ({ id: ++attachedId, name: one.name, path: one.path, image: one.image === true, abort: null }));
-      attached.set(workItemId, list);
+  const slice = store.own<'attachments', ReadonlyMap<number, readonly Attached[]>>('attachments', new Map());
+  const of = (workItemId: number): readonly Attached[] => slice.get().get(workItemId) ?? [];
+  /** Reads the files this device kept for a work item, the first time the page shows it, so another tab's files kept meanwhile come too. */
+  const load = (workItemId: number): void => {
+    if (slice.get().has(workItemId)) {
+      return;
     }
 
-    return list;
+    const stored = kept()[workItemId];
+    const next = new Map(slice.get());
+
+    next.set(
+      workItemId,
+      (Array.isArray(stored) ? stored : []).filter((one) => typeof one?.name === 'string' && typeof one.path === 'string').map((one) => ({ id: ++attachedId, name: one.name, path: one.path, image: one.image === true, abort: null })),
+    );
+    slice.set(next);
   };
-  const keep = (workItemId: number): void => {
+  /** Sets a work item's files, and keeps those the server took on this device. */
+  const put = (workItemId: number, list: readonly Attached[]): void => {
+    const next = new Map(slice.get());
+
+    next.set(workItemId, list);
+    slice.set(next);
+
     const all = kept();
-    const ready = of(workItemId).flatMap((one) => (one.path === null ? [] : [{ name: one.name, path: one.path, image: one.image }]));
+    const ready = list.flatMap((one) => (one.path === null ? [] : [{ name: one.name, path: one.path, image: one.image }]));
 
     if (ready.length === 0) {
       delete all[workItemId];
@@ -87,6 +79,7 @@ export function attachments(deps: AttachmentDeps): Attachments {
   /** Sends one file to the server for the work item it was attached to, and puts its path on its chip, or drops the chip and says why. */
   const upload = async (workItemId: number, key: string, scopeGen: number, file: File, entry: Attached): Promise<void> => {
     let error: string | null = null;
+    let taken: { path: string; image: boolean } | null = null;
 
     try {
       const send = (retry: boolean) => post(deps, UPLOAD, key, { scopeGen: String(scopeGen), name: entry.name, ...(retry ? { retry: '1' as const } : {}) }, file, entry.abort!.signal);
@@ -103,8 +96,7 @@ export function attachments(deps: AttachmentDeps): Attachments {
       }
 
       if ('value' in answer) {
-        entry.path = answer.value.path;
-        entry.image = answer.value.image;
+        taken = { path: answer.value.path, image: answer.value.image };
       } else {
         if (answer.failed.status === 401) {
           deps.expired();
@@ -121,36 +113,42 @@ export function attachments(deps: AttachmentDeps): Attachments {
       error = `${entry.name} was not attached: the server did not answer (${String(failure)}).`;
     }
 
-    entry.abort = null;
-
     const list = of(workItemId);
 
-    if (!list.includes(entry)) {
+    if (!list.some((one) => one.id === entry.id)) {
       return;
     }
 
     if (error !== null) {
-      list.splice(list.indexOf(entry), 1);
+      put(workItemId, list.filter((one) => one.id !== entry.id));
       deps.refused(workItemId, error);
-    }
-
-    keep(workItemId);
-
-    if (workItemId === deps.shown()) {
-      deps.changed();
+    } else {
+      put(workItemId, list.map((one) => (one.id === entry.id ? { ...one, ...taken!, abort: null } : one)));
     }
   };
 
   return {
+    // ---- Selectors ----
+    /** A work item's files. */
     of,
-    add(workItemId, key, scopeGen, files) {
-      const list = of(workItemId);
+    /** Runs `listener` after each change of the files. */
+    subscribe: slice.subscribe,
+
+    // ---- Commands ----
+    load,
+    /**
+     * Sends files to the server for a work item's next message, at most 10 MB each and 10 to a message, each as a chip at once; answers why any
+     * were refused.
+     */
+    add(workItemId: number, key: string, scopeGen: number, files: readonly File[]): string[] {
+      load(workItemId);
+      const added: Array<{ entry: Attached; file: File }> = [];
       const refused: string[] = [];
 
       for (const file of files) {
         const name = file.name === '' ? 'Pasted file' : file.name;
 
-        if (list.length >= MAX_ATTACHMENTS) {
+        if (of(workItemId).length + added.length >= MAX_ATTACHMENTS) {
           refused.push(`A message takes at most ${MAX_ATTACHMENTS} files.`);
           break;
         }
@@ -160,36 +158,41 @@ export function attachments(deps: AttachmentDeps): Attachments {
           continue;
         }
 
-        const entry: Attached = { id: ++attachedId, name, path: null, image: file.type.startsWith('image/'), abort: new AbortController() };
+        added.push({ entry: { id: ++attachedId, name, path: null, image: file.type.startsWith('image/'), abort: new AbortController() }, file });
+      }
 
-        list.push(entry);
+      if (added.length > 0) {
+        put(workItemId, [...of(workItemId), ...added.map((one) => one.entry)]);
+      }
+
+      for (const { entry, file } of added) {
         void upload(workItemId, key, scopeGen, file, entry);
       }
 
       return refused;
     },
-    remove(workItemId, id) {
-      const list = of(workItemId);
-      const entry = list.find((one) => one.id === id);
+    /** Removes a work item's file and ends its upload; false when it has no such file. */
+    remove(workItemId: number, id: number): boolean {
+      load(workItemId);
+      const entry = of(workItemId).find((one) => one.id === id);
 
       if (entry === undefined) {
         return false;
       }
 
       entry.abort?.abort();
-      list.splice(list.indexOf(entry), 1);
-      keep(workItemId);
+      put(workItemId, of(workItemId).filter((one) => one.id !== id));
       return true;
     },
-    sent(workItemId, files) {
-      attached.set(
-        workItemId,
-        of(workItemId).filter((one) => !files.includes(one)),
-      );
-      keep(workItemId);
+    /** Drops the files a sent message carried; files attached while it was sent stay. */
+    sent(workItemId: number, files: readonly Attached[]): void {
+      load(workItemId);
+      put(workItemId, of(workItemId).filter((one) => !files.some((sent) => sent.id === one.id)));
     },
   };
 }
+
+export type Attachments = ReturnType<typeof attachments>;
 
 /** One attached file: a spinner while the server takes it, then a file or picture icon, its name, and a button that removes it. */
 function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }) {

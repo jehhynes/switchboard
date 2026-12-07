@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Dictation, dictationError, speechRecognition } from '../dictation.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
+import type { MicState } from '../voiceControls.js';
 
-const deps = () => ({ lang: () => 'en-GB', interim: vi.fn<(text: string) => void>(), final: vi.fn<(text: string) => void>(), changed: vi.fn<() => void>(), failed: vi.fn<(error: string) => void>() });
+/** Dictation's deps, holding the mic's state as the composer's slice does. */
+const deps = () => {
+  let mic: MicState = 'off';
+
+  return { lang: () => 'en-GB', interim: vi.fn<(text: string) => void>(), final: vi.fn<(text: string) => void>(), state: () => mic, set: (next: MicState) => void (mic = next), failed: vi.fn<(error: string) => void>() };
+};
 
 describe('dictation with the browser speech recognition', () => {
   it("finds the standard or the webkit-prefixed recognition, and none in a browser without it, as Firefox", () => {
@@ -35,12 +41,12 @@ describe('dictation with the browser speech recognition', () => {
     expect(FakeRecognition.last!.lang).toBe('en-GB');
     // A result is proof the browser listens, even with no start event.
     FakeRecognition.last!.hear(['hello', true]);
-    expect(dictation.state).toBe('listening');
+    expect(one.state()).toBe('listening');
     expect(one.final).toHaveBeenCalledWith('hello');
 
     // Stopped by the button: the words still being heard are added until it ends.
     dictation.stop();
-    expect(dictation.state).toBe('off');
+    expect(one.state()).toBe('off');
     FakeRecognition.last!.hear(['world', true]);
     expect(one.final).toHaveBeenLastCalledWith('world');
 
@@ -53,7 +59,7 @@ describe('dictation with the browser speech recognition', () => {
     first.fail('network');
     expect(one.final).not.toHaveBeenCalledWith('late');
     expect(one.failed).not.toHaveBeenCalled();
-    expect(dictation.state).toBe('starting');
+    expect(one.state()).toBe('starting');
 
     // A start the browser throws on says why and leaves the mic off.
     class Throws extends FakeRecognition {
@@ -65,7 +71,48 @@ describe('dictation with the browser speech recognition', () => {
     const throwing = new Dictation(Throws, two);
 
     throwing.start();
-    expect(throwing.state).toBe('off');
+    expect(two.state()).toBe('off');
     expect(two.failed).toHaveBeenCalledWith('Dictation did not start: already started');
+  });
+
+  it('starts the browser recognition before the mic says it starts, so a listener that ends dictation then ends the recognition it started, and a browser that listens at once shows listening', () => {
+    FakeRecognition.made.length = 0;
+    const one = deps();
+    let dictation!: Dictation;
+    const seen: string[] = [];
+
+    dictation = new Dictation(FakeRecognition, {
+      ...one,
+      set: (next) => {
+        seen.push(`${next} ${FakeRecognition.last!.started}`);
+        one.set(next);
+        // As the page does when the session can no longer take a message.
+        if (next === 'starting') dictation.abort();
+      },
+    });
+    dictation.start();
+    expect(seen).toEqual(['starting true', 'off true']);
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(one.state()).toBe('off');
+
+    // A browser that says it listens within start.
+    class Listens extends FakeRecognition {
+      override start(): void {
+        super.start();
+        this.listen();
+      }
+    }
+    const two = deps();
+
+    new Dictation(Listens, two).start();
+    expect(two.state()).toBe('listening');
+    // Stopped, a late start event leaves the mic off.
+    const three = deps();
+    const stopped = new Dictation(FakeRecognition, three);
+
+    stopped.start();
+    stopped.stop();
+    FakeRecognition.last!.listen();
+    expect(three.state()).toBe('off');
   });
 });

@@ -831,6 +831,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   /** Shows why something was refused or failed in the toast, or hides a refusal shown there with null. */
   const showError = (text: string | null): void => (text === null ? toastBox.clear('warning') : toastBox.show(text, 'warning'));
+  // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
+  const cards = cardLinks(store, { page, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError });
   // The composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send.
   const composer = composerFeature(
     store,
@@ -839,7 +841,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     {
       state: page,
       connection: link.state,
-      chip: () => cards.chip(),
+      cards,
       offConversation: () => root.classList.contains('off-conversation'),
       homeShown: () => choice.homeShown() && !panelMaximized,
       showHome: () => showHome(),
@@ -945,8 +947,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     followEnd();
   };
 
-  // Going to a question card: the chip while open questions are out of view, and the card a link or a row's waiting questions go to.
-  const cards = cardLinks({ page, panel, homeShown: () => choice.homeShown(), showHome, show: showLinked, earlier: () => earlier(), showError, drawComposer: () => composer.draw() });
 
   // The page shows the composer on every tab while dictation is on, and New session in this work item…'s draft in its head, Chat tab and note;
   // the conversation stays at its end as the live words change the box's height, and comes to its end for a send.

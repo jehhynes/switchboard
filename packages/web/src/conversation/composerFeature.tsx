@@ -35,13 +35,13 @@ const SENT = 'Sent. Its reply shows on the Chat tab.';
 
 /**
  * What the composer reads of the page that no slice holds yet, and the one page command it gives: the shown session, its scope and the messages
- * Up and Down recall; the connection's state; the chip of questions waiting, which the composer draws; and where the conversation shows.
+ * Up and Down recall; the connection's state; the chip of questions waiting (cardLinks.tsx), which the composer draws; and where the conversation shows.
  */
 export interface ComposerPage {
   state(): Pick<PageState, 'connected' | 'items' | 'key' | 'scope' | 'session'>;
   /** The connection's state, for the box's placeholder while it cannot send. */
   connection(): string;
-  chip(): ComponentProps<typeof QuestionsChip>;
+  cards: { chip(): ComponentProps<typeof QuestionsChip>; subscribe(listener: () => void): () => void };
   /** Whether the tabs fold into the conversation's and another tab shows, which hides the composer. */
   offConversation(): boolean;
   /** Whether the conversation itself shows, not a tab over it. */
@@ -112,8 +112,8 @@ export function composerFeature(store: Store, host: HTMLElement, server: Compose
     }
   };
   const sends = messageSends(server);
-  const files = attachments({ ...server.requests, shown, refused: refuse, changed: () => draw(), expired: server.expired });
-  const shownFiles = (): Attached[] => (shown() === null ? [] : files.of(shown()!));
+  const files = attachments(store, { ...server.requests, refused: refuse, expired: server.expired });
+  const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
   const newSession = newSessionDraft(store, server, page.state, selection);
   /** Puts the work item's own draft back in the box once New session in this work item…'s draft left. */
   const restoreBox = (): void => {
@@ -152,7 +152,8 @@ export function composerFeature(store: Store, host: HTMLElement, server: Compose
       list.close();
       keep();
     },
-    changed: () => set({ dictation: dictation.state }),
+    state: () => slice.get().dictation,
+    set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
     failed: (error) => showError(error),
   });
 
@@ -202,7 +203,7 @@ export function composerFeature(store: Store, host: HTMLElement, server: Compose
       host,
       <Composer
         view={{
-          chip: page.chip(),
+          chip: page.cards.chip(),
           sent,
           menu: list.shown(),
           files: shownFiles(),
@@ -214,7 +215,7 @@ export function composerFeature(store: Store, host: HTMLElement, server: Compose
           attach: talks(),
           send: canSend(),
           meter: meter.meter(talks(), (error) => refuse(workItemId, error)),
-          mic: talks() && dictation.supported ? { state: dictation.state, start: startDictation, stop: () => dictation.stop() } : null,
+          mic: talks() && dictation.supported ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop() } : null,
           box,
           meterHost,
         }}
@@ -490,7 +491,7 @@ export function composerFeature(store: Store, host: HTMLElement, server: Compose
   };
 
   // The composer draws again on each change of its state, and of its list's, its meter's and New session in this work item…'s draft.
-  for (const one of [slice, list, meter, newSession]) one.subscribe(() => draw());
+  for (const one of [slice, list, meter, newSession, files, page.cards]) one.subscribe(() => draw());
   fileDrop(
     host,
     canAttach,
@@ -530,6 +531,7 @@ export function composerFeature(store: Store, host: HTMLElement, server: Compose
       const id = page.state().scope?.workItemId ?? null;
 
       if (id !== shown()) {
+        if (id !== null) files.load(id);
         // Set first: stopping dictation draws the page, which updates the composer again.
         set({ workItemId: id });
         // Dictation belongs to the work item it was started in; New session in this work item…'s draft to the work item it was chosen in.
@@ -555,7 +557,7 @@ export function composerFeature(store: Store, host: HTMLElement, server: Compose
     },
     draw,
     /** Whether dictation is on, which shows the composer on every tab. */
-    dictating: (): boolean => dictation.state !== 'off',
+    dictating: (): boolean => slice.get().dictation !== 'off',
     /** Stops dictation at once, adding nothing more, as when the page leaves the conversation. */
     stopDictation: (): void => dictation.abort(),
     /** A quote of lines joins the end of the message being written, after a blank line, and the box takes the focus. */

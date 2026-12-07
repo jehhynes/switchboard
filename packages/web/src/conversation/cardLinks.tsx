@@ -1,6 +1,8 @@
-// Going to a question card (PRD R103): the chip over the composer while open questions are out of view, and reaching the card a link or a row's
-// waiting questions go to, reading earlier pages of the conversation while the page does not hold its reply.
+// Going to a question card (PRD R103): the chip over the composer while open questions are out of view, held in the questions chip slice, which
+// only this module writes, and reaching the card a link or a row's waiting questions go to, reading earlier pages of the conversation while the
+// page does not hold its reply.
 import type { PageState } from '../shell/pageState.js';
+import type { Store } from '../shell/store.js';
 
 /** How long a press on a row's waiting questions waits for its work item's card to be drawn before it leaves the conversation where it opened. */
 const CARD_WAIT_MS = 5_000;
@@ -33,8 +35,13 @@ export interface CardLinksInputs {
   /** Reads the page of items before the oldest the page holds; false when it could not. */
   earlier(): Promise<boolean>;
   showError(text: string): void;
-  /** Draws the composer, which holds the chip. */
-  drawComposer(): void;
+}
+
+/** The chip over the composer: how many questions wait, the card it goes to, and whether it hides. */
+interface Chip {
+  readonly count: number;
+  readonly key: string | null;
+  readonly hidden: boolean;
 }
 
 /** A card wanted, until it shows or `until` passes; `pages` read to reach it, `reading` while one is read, `selected` once its work item is. */
@@ -59,9 +66,9 @@ function inView(element: HTMLElement, area: HTMLElement): boolean {
 }
 
 /** The conversation's links to its question cards. */
-export function cardLinks(inputs: CardLinksInputs) {
+export function cardLinks(store: Store, inputs: CardLinksInputs) {
   const { panel } = inputs;
-  let chip: { count: number; key: string | null; hidden: boolean } = { count: 0, key: null, hidden: true };
+  const chip = store.own<'questionsChip', Chip>('questionsChip', { count: 0, key: null, hidden: true });
   let wanted: Wanted | null = null;
 
   /** Shows a card a link or the chip found, giving it the focus. */
@@ -157,10 +164,16 @@ export function cardLinks(inputs: CardLinksInputs) {
   return {
     goto,
     /** The chip's parts, as the composer draws it. */
-    chip: () => ({ count: chip.count, hidden: chip.hidden, go: () => chip.key !== null && goto(chip.key) }),
+    chip: () => {
+      const { count, hidden, key } = chip.get();
+
+      return { count, hidden, go: () => key !== null && goto(key) };
+    },
+    /** Runs `listener` after each change of the chip. */
+    subscribe: (listener: () => void): (() => void) => chip.subscribe(() => listener()),
     /**
      * Shows the chip while the newest card that can be answered is not in view, as when the asides after it pushed it up or another tab is
-     * shown; the composer draws again only when it changes.
+     * shown; it changes only when one of its parts does.
      */
     showWaiting: (): void => {
       const state = inputs.page();
@@ -170,11 +183,11 @@ export function cardLinks(inputs: CardLinksInputs) {
       // Questions the page cannot answer, while the composer could not send, have no chip.
       const shown = key !== null && count > 0 && state.connected && state.session?.conversation === 'full';
       const card = shown ? cardNamed(key) : null;
-      const next = shown ? { count, key, hidden: card !== null && inView(card, panel) } : { ...chip, hidden: true };
+      const before = chip.get();
+      const next = shown ? { count, key, hidden: card !== null && inView(card, panel) } : { ...before, hidden: true };
 
-      if (next.count !== chip.count || next.key !== chip.key || next.hidden !== chip.hidden) {
-        chip = next;
-        inputs.drawComposer();
+      if (next.count !== before.count || next.key !== before.key || next.hidden !== before.hidden) {
+        chip.set(next);
       }
     },
     showWanted,

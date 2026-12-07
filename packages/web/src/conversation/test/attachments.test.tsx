@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mount } from '../../shell/island.js';
 import { AttachedFiles, attachments } from '../attachments.js';
 import type { Attached } from '../attachments.js';
+import { Store } from '../../shell/store.js';
 
 const file = (id: number, name: string, path: string | null, image = false): Attached => ({ id, name, path, image, abort: null });
 /** Draws the chips into host's list, which it answers. */
@@ -35,8 +36,7 @@ describe('attachment chips', () => {
     expect(chip.getAttribute('title')).toBe('Attaching notes.txt…');
     expect(chip.querySelector('.codicon')!.className).toBe('codicon codicon-loading codicon-modifier-spin');
 
-    uploading.path = 'C:/Temp/notes.txt';
-    drawChips(host, [uploading, file(8, 'shot.png', 'C:/Temp/shot.png', true)], (id) => removed.push(id));
+    drawChips(host, [{ ...uploading, path: 'C:/Temp/notes.txt' }, file(8, 'shot.png', 'C:/Temp/shot.png', true)], (id) => removed.push(id));
     expect(host.querySelector('.attachment')).toBe(chip);
     expect(chip.querySelector('.codicon')!.className).toBe('codicon codicon-file');
     expect(chip.getAttribute('title')).toBe('notes.txt');
@@ -57,23 +57,26 @@ describe('attachment uploads', () => {
       .mockRejectedValueOnce(new TypeError('Load failed'))
       .mockResolvedValueOnce(new Response(JSON.stringify({ path: 'C:/Temp/shot.png', image: true }), { status: 200 }));
     const refused = vi.fn();
-    const changed = vi.fn();
-    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed, expired: vi.fn() });
+    const files = attachments(new Store(), { ...timers, fetch, refused, expired: vi.fn() });
+    const paths: Array<string | null> = [];
 
+    files.load(1);
+    files.subscribe((next) => paths.push(next.get(1)?.[0]?.path ?? null));
     expect(files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })])).toEqual([]);
     await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('C:/Temp/shot.png'));
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls[1]![0]).toBe(`${fetch.mock.calls[0]![0]}&retry=1`);
     expect(fetch.mock.calls[0]![1].body).toBe(fetch.mock.calls[1]![1].body);
     expect(refused).not.toHaveBeenCalled();
-    expect(changed).toHaveBeenCalledTimes(1);
+    // Its subscribers hear of the chip at once and of its file once the server took it.
+    expect(paths).toEqual([null, 'C:/Temp/shot.png']);
   });
 
   it('reports the failure and removes the chip after two failed browser requests', async () => {
     localStorage.clear();
     const fetch = vi.fn().mockRejectedValue(new TypeError('Load failed'));
     const refused = vi.fn();
-    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
+    const files = attachments(new Store(), { ...timers, fetch, refused, expired: vi.fn() });
 
     files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
@@ -87,7 +90,7 @@ describe('attachment uploads', () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }));
     const refused = vi.fn();
     const expired = vi.fn();
-    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed: vi.fn(), expired });
+    const files = attachments(new Store(), { ...timers, fetch, refused, expired });
 
     files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
@@ -105,11 +108,10 @@ describe('attachment uploads', () => {
     try {
       const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: 'C:/Temp/shot.png', image: true }), { status: 200 }));
       const refused = vi.fn();
-      const changed = vi.fn();
-      const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed, expired: vi.fn() });
+      const files = attachments(new Store(), { ...timers, fetch, refused, expired: vi.fn() });
 
       files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
-      await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('C:/Temp/shot.png'));
       expect(setItem).toHaveBeenCalled();
       expect(files.of(1)).toMatchObject([{ name: 'shot.png', path: 'C:/Temp/shot.png', image: true }]);
       expect(refused).not.toHaveBeenCalled();
@@ -125,7 +127,7 @@ describe('attachment uploads', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: 7 }), { status: 200 }));
     const refused = vi.fn();
-    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
+    const files = attachments(new Store(), { ...timers, fetch, refused, expired: vi.fn() });
 
     try {
       files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
@@ -143,7 +145,7 @@ describe('attachment uploads', () => {
     const deadlines: Array<() => void> = [];
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
     const refused = vi.fn();
-    const files = attachments({ fetch, setTimeout: (run) => deadlines.push(run), clearTimeout: () => {}, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
+    const files = attachments(new Store(), { fetch, setTimeout: (run) => deadlines.push(run), clearTimeout: () => {}, refused, expired: vi.fn() });
 
     files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(deadlines).toHaveLength(1));
@@ -159,7 +161,7 @@ describe('attachment uploads', () => {
     let fail!: (error: TypeError) => void;
     const fetch = vi.fn(() => new Promise<Response>((_resolve, reject) => { fail = reject; }));
     const refused = vi.fn();
-    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
+    const files = attachments(new Store(), { ...timers, fetch, refused, expired: vi.fn() });
 
     files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     const id = files.of(1)[0]!.id;
@@ -170,5 +172,39 @@ describe('attachment uploads', () => {
     expect(files.of(1)).toEqual([]);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(refused).not.toHaveBeenCalled();
+  });
+
+  it("reads the files this device kept for a work item the first time it is shown, another tab's files kept meanwhile included", async () => {
+    localStorage.clear();
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: 'C:/Temp/notes.txt', image: false }), { status: 200 }));
+    const other = attachments(new Store(), { ...timers, fetch, refused: vi.fn(), expired: vi.fn() });
+    // This tab started before the other kept its file.
+    const files = attachments(new Store(), { ...timers, fetch, refused: vi.fn(), expired: vi.fn() });
+
+    other.add(4, 'page-1', 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    await vi.waitFor(() => expect(other.of(4)[0]?.path).toBe('C:/Temp/notes.txt'));
+    expect(files.of(4)).toEqual([]);
+    files.load(4);
+    expect(files.of(4)).toMatchObject([{ name: 'notes.txt', path: 'C:/Temp/notes.txt', image: false, abort: null }]);
+    expect(files.of(1)).toEqual([]);
+
+    // Removed here, it is no longer kept for the next tab.
+    expect(files.remove(4, files.of(4)[0]!.id)).toBe(true);
+
+    const next = attachments(new Store(), { ...timers, fetch, refused: vi.fn(), expired: vi.fn() });
+
+    next.load(4);
+    expect(next.of(4)).toEqual([]);
+  });
+
+  it('keeps a file the server is still taking out of what the device keeps', () => {
+    localStorage.clear();
+    const files = attachments(new Store(), { ...timers, fetch: vi.fn(() => new Promise<Response>(() => {})), refused: vi.fn(), expired: vi.fn() });
+    const next = attachments(new Store(), { ...timers, fetch: vi.fn(), refused: vi.fn(), expired: vi.fn() });
+
+    files.add(4, 'page-1', 3, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    expect(files.of(4)).toMatchObject([{ name: 'notes.txt', path: null }]);
+    next.load(4);
+    expect(next.of(4)).toEqual([]);
   });
 });
