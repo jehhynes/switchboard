@@ -1,6 +1,6 @@
 // The History feature (architecture.md § Web page): its tab, its state in its slices (historySlice.ts), the server reads that keep it current
 // while it shows (historyReads.ts), and the States dialog. The page reaches it only through what it returns.
-import { h } from 'preact';
+import { createPortal, h } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { Post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
@@ -9,7 +9,6 @@ import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Documents } from '../documents/documents.js';
 import type { List } from '../list/listFeature.js';
 import type { ListSlice } from '../list/listSlice.js';
-import { mount } from '../shell/island.js';
 import type { Layers } from '../shell/layers.js';
 import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
@@ -158,25 +157,26 @@ export function historyFeature({ store, post, signal, now }: HistoryPorts, owner
     const { box } = usePanePlace();
 
     useScrollPlace(workItemId === null ? null : `${workItemId} history`, () => box.querySelector<HTMLElement>('.hist-body'), !(offered() && history.shown()?.view == null));
-    // While the page shows the History tab, not under the phone's list, its ticket's History is read and its States dialog shows.
-    useLayoutEffect(() => {
-      const shows = tabs.showing() === kind;
+    // While the page shows the History tab, not under the phone's list, its ticket's History is read and its States dialog shows, in its own
+    // host; the page's layers take the dialog in after each draw of the page.
+    const shows = tabs.showing() === kind;
 
+    useLayoutEffect(() => {
       reads.follow(shows ? (list.row()?.history ?? null) : null);
-      mount(panes.statesHost, shows && offered() ? h(MarkdownLinksContext.Provider, { value: panes.links }, h(HistoryStates, drawn())) : null);
       panes.layers.sync();
       settleFocus();
     });
     useLayoutEffect(
       () => () => {
         reads.follow(null);
-        mount(panes.statesHost, null);
-        panes.layers.sync();
         focusNext = null;
       },
       [],
     );
-    return h(HistoryPane, { ...drawn(), offered: offered(), local: owners.connection.local() });
+    return [
+      h(HistoryPane, { ...drawn(), offered: offered(), local: owners.connection.local() }),
+      createPortal(shows && offered() ? h(MarkdownLinksContext.Provider, { value: panes.links }, h(HistoryStates, drawn())) : null, panes.statesHost),
+    ];
   };
   const kind: TabKind = historyKind({ open, unread: () => session.state()?.unread === true }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);
 
