@@ -16,7 +16,7 @@ export const VIEWED_EXPECTED = 'Expected {pageKey, scopeGen, opId, path, hash, v
 
 const text = stringSchema;
 const optionalText = absentOr(stringSchema);
-const page = { localOnly: false };
+const page = { localOnly: false, scope: 'work-item' } as const;
 
 /** A range's points (`parseRange` in the server), every change since the base when both are left out. */
 export type Range = { from?: string; to?: string };

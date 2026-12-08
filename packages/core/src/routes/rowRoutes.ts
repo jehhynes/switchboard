@@ -46,7 +46,7 @@ export const ROW_ACTION: Route<RowAction, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}row-action`,
   input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -62,7 +62,7 @@ export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}pool-action`,
   input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -77,7 +77,7 @@ export const ROW_COMMAND: Route<RowCommand, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}row-command`,
   input: expecting('Expected {pageKey, scopeGen, opId, workItemId}.', objectOf<RowCommand>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema })),
   response: done,
-  access: { localOnly: true },
+  access: { localOnly: true, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -106,6 +106,6 @@ export const ROW_OPEN: Route<RowOpen, { opened: true }> = {
     },
   },
   response: objectOf<{ opened: true }>({ opened: trueSchema }),
-  access: { localOnly: true },
+  access: { localOnly: true, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };

@@ -21,7 +21,7 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
         : { error: 'Expected {pageKey, name, enabled}.' },
   },
   response: done,
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -31,7 +31,7 @@ export const SOURCES_POLL: Route<Record<string, never>, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}page-poll`,
   input: { parse: () => ({ value: {} }) },
   response: done,
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -50,7 +50,7 @@ export const NOTICE_DISMISS: Route<{ id: string } | { all: true }, { done: true 
             : { error: 'Expected {pageKey, id} or {pageKey, all}.' },
   },
   response: done,
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -67,7 +67,7 @@ export const DONE_SEARCH: Route<{ text: string; since: number }, DoneFound> = {
   path: `${PAGE_COMMAND_PATH}page-search`,
   input: expecting('Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', objectOf({ text: textUpTo(MAX_MESSAGE_CHARS), since: numberSchema })),
   response: objectOf<DoneFound>({ rows: arrayOf(pageRowSchema), more: booleanSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 

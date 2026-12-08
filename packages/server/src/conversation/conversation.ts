@@ -32,8 +32,8 @@ import { closeSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
 import { realInsideSync, realPathSync, under } from '../files/realPath.js';
-import { EARLIER_SESSION, NOT_IN_SESSION, outOfScope, refusal } from '../access/pageScopes.js';
-import type { PageScope, PageScopes } from '../access/pageScopes.js';
+import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
+import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
 export type { QuestionsView } from '@switchboard/protocol';
@@ -343,20 +343,6 @@ export class ConversationService {
     deps.hub.register({ hello: (key) => this.#hello(key), opened: (key, send) => this.#opened(key, send), closed: () => this.#followArtifacts() });
   }
 
-  /** Whether the key is a connected page's, and its scope, for `refusal`. */
-  #page(pageKey: string): { known: boolean; scope: PageScope | null } {
-    const known = this.deps.pageScopes.isPage(pageKey);
-
-    return { known, scope: known ? this.deps.pageScopes.scope(pageKey) : null };
-  }
-
-  /** The 403 for a request outside the page's scope, saying which fact failed (`outOfScope`). */
-  #outside(pageKey: unknown): { status: 403; body: { error: string } } {
-    const known = typeof pageKey === 'string' && this.deps.pageScopes.isPage(pageKey);
-
-    return outOfScope(known, known ? this.deps.pageScopes.scope(pageKey as string) : null);
-  }
-
   /**
    * Typed messages a stopped server left being typed, by session, settled once a window showing the session opens its stream, so a message that
    * was not sent reaches a composer.
@@ -550,9 +536,8 @@ export class ConversationService {
   }
 
   /** `answer` (`ANSWER`): answers a native request the page's current session waits on; 409 for one no longer pending, with the reason. */
-  async answer(pageKey: string, { scopeGen, sessionId, requestId, answer }: RequestAnswer): Promise<ReplyTo<typeof ANSWER>> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
-    if (refused !== null) return refused;
+  async answer(scope: SessionScope, { requestId, answer }: RequestAnswer): Promise<ReplyTo<typeof ANSWER>> {
+    const { sessionId } = scope;
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
     if (session === null || session.state === 'ended' || adapter?.answer === undefined) return { status: 409, body: { error: 'This session has no pending request.' } };
@@ -561,7 +546,7 @@ export class ConversationService {
     if ('refused' in reservation) return { status: 409, body: { error: reservation.refused } };
     try {
       // The page may have moved to another work item while the answer waited for the lane.
-      const moved = refusal(this.#page(pageKey), scopeGen, sessionId);
+      const moved = scope.recheck();
       if (moved !== null) return moved;
       // A Stop that took the lane meanwhile ends the session, so the answer is not dispatched.
       if (!reservation.current()) return { status: 409, body: { error: SUPERSEDED } };
@@ -670,38 +655,30 @@ export class ConversationService {
 
   /**
    * An artifact's file, or a file an artifact uses, of the page's selected conversation (architecture.md § Web page), resolved by real path
-   * inside its artifact folder; null outside it or with no selection.
+   * inside its artifact folder; null outside it.
    */
-  artifactFile(key: string, name: string): ArtifactServed | null {
-    const scope = this.deps.pageScopes.scope(key);
+  artifactFile(scope: WorkItemScope, name: string): ArtifactServed | null {
     const external = EXTERNAL_NAME.exec(name);
 
     if (external !== null) {
-      return scope?.workItemId == null ? null : this.#externalFile(scope.workItemId, Number(external[1]), external[2]!);
+      return this.#externalFile(scope.workItemId, Number(external[1]), external[2]!);
     }
 
-    return scope?.cwd == null || scope.workItemId === null ? null : artifactFile(artifactsDir(scope.cwd, scope.workItemId), name);
+    return scope.cwd === null ? null : artifactFile(artifactsDir(scope.cwd, scope.workItemId), name);
   }
 
   /**
    * The name of the page's work item's artifact whose file is `real`, a real path (architecture.md § Web page): a file tagged as an artifact, or
-   * an artifact its artifact folder lists whose real path is `real`, as one that links to another file of the folder; null for any other file or
-   * a key that is no page's.
+   * an artifact its artifact folder lists whose real path is `real`, as one that links to another file of the folder; null for any other file.
    */
-  pageArtifactAt(key: string, real: string): string | null {
-    const scope = this.deps.pageScopes.isPage(key) ? this.deps.pageScopes.scope(key) : null;
-
-    if (scope?.workItemId == null) {
-      return null;
-    }
-
+  pageArtifactAt(scope: WorkItemScope, real: string): string | null {
     const tagged = this.deps.conversations.externalArtifacts(scope.workItemId).find((entry) => entry.path === real);
 
     if (tagged !== undefined) {
       return externalName(tagged);
     }
 
-    const folder = scope.cwd == null ? null : this.#artifactFolder(scope, key);
+    const folder = scope.cwd === null ? null : this.#artifactFolder(scope, scope.key);
 
     if (folder === null) {
       return null;
@@ -1074,29 +1051,17 @@ export class ConversationService {
   }
 
   /**
-   * `send` (`SEND`, architecture.md § Typing a message): a message typed in the window's composer to its current session. Refused with 403 outside the
-   * window's scope, 409 for a stale `scopeGen`, a session that cannot take it or one resumed under another launch; the declaration refuses an empty or
-   * long text. The message is stored `open` and answered at once; its typing runs in the session's queue, and its delivery arrives as `message`
+   * `send` (`SEND`, architecture.md § Typing a message): a message typed in the window's composer to its current session, which the router checked.
+   * Refused with 409 for a session that cannot take it or one resumed under another launch; the declaration refuses an empty or long text. The message is stored `open` and answered at once; its typing runs in the session's queue, and its delivery arrives as `message`
    * events. A repeated `opId` returns the message it added and types nothing again. `command` types a slash command chosen from the composer's
    * list without the escape that keeps every other message a message; it must be one line that starts with `/name`.
    */
-  send(pageKey: string, input: SendInput): ReplyTo<typeof SEND> {
-    const { scopeGen, opId, sessionId, launch, command, dictated } = input;
+  send(scope: SessionScope, input: SendInput): ReplyTo<typeof SEND> {
+    const { opId, launch, command, dictated } = input;
+    const { key: pageKey, sessionId } = scope;
     const given = 'answers' in input ? input.answers : null;
     // A card's Send posts its answers, whose text the server writes (`answerMessage`).
     const text = 'text' in input ? input.text : '';
-
-    const scope = this.deps.pageScopes.scope(pageKey);
-
-    if (scope === null) {
-      return this.#outside(pageKey);
-    }
-
-    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope }, scopeGen, sessionId);
-
-    if (refused !== null) {
-      return refused;
-    }
 
     const unsent = this.#unsent.get(`${sessionId} ${opId}`);
 
@@ -1114,12 +1079,8 @@ export class ConversationService {
       return { status: 400, body: { error: 'A slash command is one line that starts with /name.' } };
     }
 
-    const session = this.deps.sessions.session(sessionId);
-
-    if (session === null) {
-      return this.#outside(pageKey);
-    }
-
+    // The router found the session in the store.
+    const session = this.deps.sessions.session(sessionId)!;
     const refusesMessages = this.refusesMessages(session);
 
     if (refusesMessages !== null) {
@@ -1384,17 +1345,10 @@ export class ConversationService {
 
   /**
    * `seen` (architecture.md § Unread): replies and states of the window's current session that its view showed in a focused window for a
-   * second, each marked seen on its own. Refused with 403 outside the window's scope, for a forged session or for an ID that is not a reply or
-   * state of that session, marking none, and 409 for a stale `scopeGen`. The windows showing the session get each marked reply and state again
+   * second, each marked seen on its own. Refused with 403 for an ID that is not a reply or state of that session, marking none. The windows showing the session get each marked reply and state again
    * and the new unread count. Marking again changes nothing, so a repeated `opId` is safe.
    */
-  seen(pageKey: string, { scopeGen, sessionId, ids }: Seen): ReplyTo<typeof SEEN> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId, true);
-
-    if (refused !== null) {
-      return refused;
-    }
-
+  seen({ sessionId, ids }: Seen): ReplyTo<typeof SEEN> {
     const marked = this.deps.conversations.markSeen(sessionId, ids, this.deps.now());
 
     if (marked === null) {
@@ -1415,17 +1369,9 @@ export class ConversationService {
   }
 
   /**
-   * Older items of the window's current session: refused with 403 for a key no window holds or a session that is not the window's current one,
-   * and with 409 when the window's work item changed since `scopeGen`.
+   * Older items of the session the window shows.
    */
-  history(pageKey: string, { scopeGen, sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
-    const scope = this.deps.pageScopes.scope(pageKey);
-    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope }, scopeGen, sessionId, true);
-
-    if (refused !== null) {
-      return refused;
-    }
-
+  history({ sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
     const page = this.deps.conversations.conversation(sessionId, before, Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS), false);
 
     return { status: 200, body: { items: page.items.filter((item) => !item.withdrawn).map(itemView), more: page.more } };
@@ -1435,13 +1381,7 @@ export class ConversationService {
    * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read once on the page's request
    * (architecture.md § Context meter), with the limit the session is stopped at; 409 with the reason when they cannot be read.
    */
-  async contextDetails(pageKey: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof CONTEXT_DETAILS>> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId, true);
-
-    if (refused !== null) {
-      return refused;
-    }
-
+  async contextDetails({ sessionId }: SessionRead): Promise<ReplyTo<typeof CONTEXT_DETAILS>> {
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
 
@@ -1460,15 +1400,9 @@ export class ConversationService {
 
   /**
    * `commands` (`COMMANDS`, architecture.md § Slash commands): the slash commands the window's current session offers, for the composer's list:
-   * the built-ins, then the skills its transcript lists. Refused as `history` is: 403 outside the scope, 409 for a stale `scopeGen`. It only reads.
+   * the built-ins, then the skills its transcript lists. It only reads.
    */
-  async commands(pageKey: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof COMMANDS>> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId, true);
-
-    if (refused !== null) {
-      return refused;
-    }
-
+  async commands({ sessionId }: SessionRead): Promise<ReplyTo<typeof COMMANDS>> {
     const session = this.deps.sessions.session(sessionId);
     const list = session === null ? [] : ((await this.#adapter(session)?.commands(session)) ?? []);
 

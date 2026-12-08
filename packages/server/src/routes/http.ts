@@ -17,11 +17,12 @@ import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from './controlRoutes.js
 import { cookieValue, deviceLabel, PAGE_COOKIE, pageCookie, pageOrigin, PUBLIC_PAGE_FILES } from '../access/pageAccess.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
+import type { ScopeSource, WorkItemScope } from '../access/pageScopes.js';
 import { deviceRoutes } from '../access/deviceRoutes.js';
 import { refuseSignedOut, signInPage } from '../access/pageSignIn.js';
 import { failed, json, jsonCompressed, queryOf, readJson, refuseHeld } from './jsonReplies.js';
 import { PageStreams } from './pageStreams.js';
-import { handleRoute, handleStream } from './routeHandler.js';
+import { handleRoute, handleStream, handleWorkItemStream } from './routeHandler.js';
 import type { RefusalBody, Reply, ReplyTo, RouteContext, RouteHandler, StreamHandler } from './routeHandler.js';
 import { shortcutDownload } from './shortcutDownload.js';
 import { receiveUpload, uploadLog } from './upload.js';
@@ -67,11 +68,13 @@ export interface PageRoutes {
    */
   opened(installed?: boolean, remote?: boolean, signIn?: string | null): string;
   isPage(key: string): boolean;
+  /** The pages' scopes, which a `work-item` or `session` route is checked against before its handler runs. */
+  scopes: ScopeSource;
   /**
-   * Opens a page's console on a session (architecture.md § Web page), writing its SSE events with `send` and ending the stream with `end`; a refusal
-   * with no stream for a key that is not a page's or a session it does not show.
+   * Opens a page's console on a session it shows, which the router checked (architecture.md § Web page), writing its SSE events with `send` and
+   * ending the stream with `end`.
    */
-  console?(key: string, sessionId: string, send: (event: string, data: unknown) => boolean, end: () => void): { close(): void } | { status: number; error: string };
+  console?(scope: WorkItemScope & { sessionId: string }, send: (event: string, data: unknown) => boolean, end: () => void): { close(): void };
   /** What the page's own routes need of the browser extension (architecture.md § Browser extension). */
   browser?: PageBrowser;
 }
@@ -195,7 +198,9 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return { status: 200, body: { url: `http://127.0.0.1:${pagePort ?? controlPort}/page?t=${page.access.token()}`, ...(pageNotice === null ? {} : { notice: pageNotice }) } };
     }),
     handleStream(PAGE_STREAM, (caller, input) => streams.openPage(caller, input)),
-    ...(page.console === undefined ? [] : [handleStream(CONSOLE_STREAM, (caller, input) => streams.openConsole(caller, input))]),
+    ...(page.console === undefined
+      ? []
+      : [handleWorkItemStream(CONSOLE_STREAM, (caller, input, scope) => streams.openConsole(caller, input, scope), (caller, why) => streams.refuseConsole(caller, why.body.error))]),
   ];
   const lifecycleRoutes = [
     handleRoute(SERVER, async () => ({ status: 200, body: options.identity })),
@@ -285,7 +290,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         // A malformed name is not found.
       }
 
-      const reply = page.isPage(key) && streams.openedFrom(key, origin) ? artifactRoute.answer({ name }, { key, remote }) : Promise.resolve(NO_ARTIFACT);
+      const reply = page.isPage(key) && streams.openedFrom(key, origin) ? artifactRoute.answer({ name }, { key, remote, scopes: page.scopes }) : Promise.resolve(NO_ARTIFACT);
 
       reply.then((answer) => sendArtifact(response, answer.status === 200 ? (answer.artifact ?? null) : null), (error: unknown) => failed(response, error));
       return true;
@@ -362,7 +367,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     /** Why a route is refused for its page key: null for one that names none, or for this sign-in's own open page. */
     const scopeRefusal = (access: Pick<Access, 'scope'>): RefusalBody | null => (access.scope === 'none' ? null : keyRefusal(pageKey));
     // A route that names no page key gets none.
-    const contextOf = (access: Pick<Access, 'scope'>): RouteContext => ({ key: access.scope === 'none' ? '' : pageKey, remote });
+    const contextOf = (access: Pick<Access, 'scope'>): RouteContext => ({ key: access.scope === 'none' ? '' : pageKey, remote, scopes: page.scopes });
 
     // A declared stream: checked against its access and its page key's owner before its query is parsed and it opens.
     if (stream !== undefined) {
@@ -373,7 +378,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       } else if (refused !== null) {
         json(response, 403, refused);
       } else {
-        const malformed = stream.open({ request, response, origin, signIn: page.access.sessionOf(request.headers.cookie), key: contextOf(stream.route.access).key }, queryOf(url.searchParams));
+        const malformed = stream.open({ request, response, origin, signIn: page.access.sessionOf(request.headers.cookie), key: contextOf(stream.route.access).key, scopes: page.scopes }, queryOf(url.searchParams));
 
         if (malformed !== null) {
           json(response, 400, { error: malformed, code: REFUSAL.invalidInput });
@@ -393,7 +398,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     if (upload !== null) {
       const refused = callerRefusal(upload) ?? keyRefusal(pageKey);
 
-      receiveUpload({ request, response, url, route: upload, answer: declared.answer, pageKey, remote, refused, keyRefusal: () => keyRefusal(pageKey), stillAllowed, log: logUpload! });
+      receiveUpload({ request, response, url, route: upload, answer: declared.answer, context: contextOf(upload.access), refused, keyRefusal: () => keyRefusal(pageKey), stillAllowed, log: logUpload! });
       return true;
     }
 
@@ -446,7 +451,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           const now = stillAllowed() ? keyRefusal(key) : DEVICE_GONE;
 
           if (typeof key === 'string' && now === null) {
-            Promise.resolve(declared.answer(body, { key, remote })).then(
+            Promise.resolve(declared.answer(body, { key, remote, scopes: page.scopes })).then(
               (reply) => json(response, reply.status, reply.body),
               (error: unknown) => failed(response, error),
             );

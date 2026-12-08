@@ -9,8 +9,7 @@ import { openFile } from '../files/openFile.js';
 import { realInside } from '../files/realPath.js';
 import { nodeGit } from '../git/command.js';
 import type { Git, GitResult } from '../git/command.js';
-import { outOfScope, scopeChanged } from '../access/pageScopes.js';
-import type { PageScope } from '../access/pageScopes.js';
+import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/routeHandler.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@switchboard/protocol/changeRoutes';
 import type { ViewedTick } from '@switchboard/protocol/changeRoutes';
@@ -745,8 +744,6 @@ export async function readDiff(changes: WorktreeChanges, path: string, git: Git 
 export type Ticked = RouteReply<{ path: string; hash: string; viewed: boolean }>;
 
 export interface PageChangesDeps {
-  isPage(key: string): boolean;
-  scope(key: string): PageScope | null;
   git?: Git;
   /** The work items' viewed ticks (the store's `viewedFiles`), by tick range (`WorktreeChanges.tickRange`); without them no file shows as viewed. */
   viewed?: { list(workItemId: number, range: string): Map<string, string>; set(workItemId: number, range: string, path: string, hash: string | null): void };
@@ -917,16 +914,9 @@ async function readRaw(root: string, at: { path: string; ref: string | null }, g
 
 const RANGE_REFUSED: Refusal = { status: 400, body: { error: RANGE_EXPECTED } };
 
-/** Why a page key gets no changes: not a page's, or no selected conversation with a folder yet. */
-export function unscoped(deps: PageChangesDeps, key: string): Refusal | PageScope {
-  const known = deps.isPage(key);
-  const scope = known ? deps.scope(key) : null;
-
-  if (scope === null) {
-    return outOfScope(known, scope);
-  }
-
-  return scope.cwd === null ? { status: 409, body: { error: 'This conversation has no folder yet.' } } : scope;
+/** Why a work item gets no changes before it has a folder; null once it has one. */
+export function noFolder(scope: PageScope): Refusal | null {
+  return scope.cwd === null ? { status: 409, body: { error: 'This conversation has no folder yet.' } } : null;
 }
 
 /** The folder's real path when it is its repository's top, as `readChanges` requires; why not otherwise. */
@@ -941,16 +931,6 @@ async function topOf(folder: string, git: Git): Promise<{ root: string } | { err
   const [realRoot, realFolder] = await Promise.all([realpath(root).catch(() => root), realpath(folder).catch(() => folder)]);
 
   return (process.platform === 'win32' ? realRoot.toLowerCase() === realFolder.toLowerCase() : realRoot === realFolder) ? { root } : { error: `${folder} is not the top of its git repository, ${root}.` };
-}
-
-/**
- * Whether the page still shows the work item and folder it asked about, after the reads. A new scope generation alone, as a work item's first
- * session raises, changes nothing a read answers.
- */
-export function same(deps: PageChangesDeps, key: string, scope: PageScope): boolean {
-  const now = deps.scope(key);
-
-  return now !== null && now.cwd === scope.cwd && now.workItemId === scope.workItemId;
 }
 
 /** How many pages' reads of their changes are kept (`PageChanges`). */
@@ -1052,13 +1032,12 @@ export class PageChanges {
    * the paths whose stages the answer relies on. `use` answers null for a path the kept read does not answer, and the fresh read answers it.
    */
   async #fromRead<T>(
-    key: string,
     scope: PageScope,
     range: ChangeRange,
     use: (read: WorktreeChanges, kept: boolean) => Promise<T | null>,
     rows: (read: WorktreeChanges) => string[] = () => [],
   ): Promise<{ read: WorktreeChanges | { error: string; stale?: true }; value: T | null }> {
-    const kept = this.#reads.get(key);
+    const kept = this.#reads.get(scope.key);
 
     if (kept !== undefined && kept.scopeGen === scope.scopeGen && kept.cwd === scope.cwd && kept.workItemId === scope.workItemId && kept.range === `${range.from} ${range.to}`) {
       const read = await kept.read;
@@ -1072,8 +1051,8 @@ export class PageChanges {
     const fresh = readChanges(scope.cwd!, this.deps.git, false, range, false);
 
     // A list read since this request started is the page's newer one; this read only answers this request.
-    if (this.#reads.get(key) === kept) {
-      this.#keep(key, scope, range, fresh);
+    if (this.#reads.get(scope.key) === kept) {
+      this.#keep(scope.key, scope, range, fresh);
     }
 
     const read = await fresh;
@@ -1082,10 +1061,10 @@ export class PageChanges {
   }
 
   /** Reads the list for the page's scope and range, kept for its diff and file reads. */
-  #readList(key: string, scope: PageScope, range: ChangeRange): Promise<WorktreeChanges | { error: string; stale?: true }> {
+  #readList(scope: PageScope, range: ChangeRange): Promise<WorktreeChanges | { error: string; stale?: true }> {
     const reading = readChanges(scope.cwd!, this.deps.git, true, range);
 
-    this.#keep(key, scope, range, reading);
+    this.#keep(scope.key, scope, range, reading);
     return reading;
   }
 
@@ -1093,34 +1072,44 @@ export class PageChanges {
    * `GET /v1/conversation/changes?pageKey=<page key>[&from=<point>][&to=<point>]`: the selected conversation's worktree's `ChangesView` for the range
    * (`parseRange`), every change since the base by default; 400 for another `from` or `to`, 409 with `stale` for a commit no longer on the branch.
    */
-  async changes(key: string, from: unknown = null, to: unknown = null): Promise<RouteReply<ChangesView & { scopeGen: number }>> {
+  async changes(shown: WorkItemScope, from: unknown = null, to: unknown = null): Promise<RouteReply<ChangesView & { scopeGen: number }>> {
     const range = parseRange(from, to);
 
     if (range === null) {
       return RANGE_REFUSED;
     }
 
-    let scope = unscoped(this.deps, key);
+    let scope = shown;
+    const unread = noFolder(scope);
 
-    if ('status' in scope) {
-      return scope;
+    if (unread !== null) {
+      return unread;
     }
 
-    let read = await this.#readList(key, scope, range);
+    let read = await this.#readList(scope, range);
 
     // The work item's first session started in another folder, such as its worktree, while git read: the list is read again there, once.
-    if (!same(this.deps, key, scope)) {
-      const now = this.deps.scope(key);
+    const moved = scope.recheck();
 
-      if (now === null || now.cwd === null || now.workItemId !== scope.workItemId) {
-        return scopeChanged();
+    if (moved !== null) {
+      const now = scope.follow();
+
+      if (!('recheck' in now)) {
+        return now;
+      }
+
+      // A work item whose folder went while git read is refused as one that moved.
+      if (noFolder(now) !== null) {
+        return moved;
       }
 
       scope = now;
-      read = await this.#readList(key, scope, range);
+      read = await this.#readList(scope, range);
 
-      if (!same(this.deps, key, scope)) {
-        return scopeChanged();
+      const again = scope.recheck();
+
+      if (again !== null) {
+        return again;
       }
     }
 
@@ -1139,7 +1128,7 @@ export class PageChanges {
    * that is one of the selected conversation's change rows in the range now, with both sides, or with `sides` `0` the patch alone. 400 for a
    * path that is not a plain relative one or another `sides`, `from` or `to`, 404 for one that is no row.
    */
-  async diff(key: string, path: unknown, sides: unknown = null, from: unknown = null, to: unknown = null, ws: unknown = null): Promise<RouteReply<DiffView>> {
+  async diff(scope: WorkItemScope, path: unknown, sides: unknown = null, from: unknown = null, to: unknown = null, ws: unknown = null): Promise<RouteReply<DiffView>> {
     if (!relativePath(path) || (sides !== null && sides !== '0' && sides !== '1') || (ws !== null && ws !== 'ignore')) {
       return { status: 400, body: { error: DIFF_EXPECTED } };
     }
@@ -1150,15 +1139,14 @@ export class PageChanges {
       return RANGE_REFUSED;
     }
 
-    const scope = unscoped(this.deps, key);
+    const unread = noFolder(scope);
 
-    if ('status' in scope) {
-      return scope;
+    if (unread !== null) {
+      return unread;
     }
 
     // A kept read's binary row, known binary only from the list, and a row whose patch is now empty are answered by a fresh read.
     const { read, value: diff } = await this.#fromRead(
-      key,
       scope,
       range,
       async (changes, kept) => {
@@ -1177,8 +1165,10 @@ export class PageChanges {
       },
     );
 
-    if (!same(this.deps, key, scope)) {
-      return scopeChanged();
+    const moved = scope.recheck();
+
+    if (moved !== null) {
+      return moved;
     }
 
     if ('error' in read) {
@@ -1193,7 +1183,7 @@ export class PageChanges {
    * worktree read whole (`readFileView`), `base` at the range's start and `disk` at its end; 400 for a path that is not plain and relative or
    * another side, `from` or `to`, 404 for one it does not answer.
    */
-  async file(key: string, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<RouteReply<FileView>> {
+  async file(scope: WorkItemScope, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<RouteReply<FileView>> {
     if (!relativePath(path) || (side !== 'disk' && side !== 'base')) {
       return { status: 400, body: { error: FILE_EXPECTED } };
     }
@@ -1204,10 +1194,10 @@ export class PageChanges {
       return RANGE_REFUSED;
     }
 
-    const scope = unscoped(this.deps, key);
+    const unread = noFolder(scope);
 
-    if ('status' in scope) {
-      return scope;
+    if (unread !== null) {
+      return unread;
     }
 
     // A file on disk is read without the change list, so reading it again while it shows costs one listing and one read.
@@ -1215,8 +1205,10 @@ export class PageChanges {
       const root = await topOf(scope.cwd!, this.deps.git ?? nodeGit);
       const view = 'error' in root ? null : await readDiskFile(root.root, path, this.deps.git, await this.#folders(scope));
 
-      if (!same(this.deps, key, scope)) {
-        return scopeChanged();
+      const moved = scope.recheck();
+
+      if (moved !== null) {
+        return moved;
       }
 
       if ('error' in root) {
@@ -1228,7 +1220,6 @@ export class PageChanges {
 
     // The base side is a row's: its paths are checked as a diff's are.
     const { read, value: view } = await this.#fromRead(
-      key,
       scope,
       range,
       async (changes) => readFileView(changes, path, side, this.deps.git, await this.#folders(scope)),
@@ -1239,8 +1230,10 @@ export class PageChanges {
       },
     );
 
-    if (!same(this.deps, key, scope)) {
-      return scopeChanged();
+    const moved = scope.recheck();
+
+    if (moved !== null) {
+      return moved;
     }
 
     if ('error' in read) {
@@ -1254,7 +1247,7 @@ export class PageChanges {
    * `GET /v1/conversation/file-raw?pageKey=<page key>&path=<path>&side=disk|base[&from=<point>][&to=<point>]`: a picture's or a PDF's bytes,
    * for a file `file` would read (`readFileView`'s checks), whose extension and leading bytes agree (`mediaOf`), up to {@link RAW_MAX_BYTES}.
    */
-  async fileRaw(key: string, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<FileReply> {
+  async fileRaw(scope: WorkItemScope, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<FileReply> {
     if (!relativePath(path) || (side !== 'disk' && side !== 'base')) {
       return { status: 400, body: { error: FILE_EXPECTED } };
     }
@@ -1265,10 +1258,10 @@ export class PageChanges {
       return RANGE_REFUSED;
     }
 
-    const scope = unscoped(this.deps, key);
+    const unread = noFolder(scope);
 
-    if ('status' in scope) {
-      return scope;
+    if (unread !== null) {
+      return unread;
     }
 
     const git = this.deps.git ?? nodeGit;
@@ -1279,7 +1272,7 @@ export class PageChanges {
 
       raw = 'error' in root ? null : await readRaw(root.root, { path, ref: null }, git, await this.#folders(scope));
     } else {
-      const { read, value } = await this.#fromRead(key, scope, range, async (changes) => {
+      const { read, value } = await this.#fromRead(scope, range, async (changes) => {
         const at = sideOf(changes, path, side);
 
         return at === null || at === 'disk' ? null : readRaw(changes.root, at, git);
@@ -1288,8 +1281,10 @@ export class PageChanges {
       raw = 'error' in read ? null : value;
     }
 
-    if (!same(this.deps, key, scope)) {
-      return scopeChanged();
+    const moved = scope.recheck();
+
+    if (moved !== null) {
+      return moved;
     }
 
     return raw === null ? { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } } : { status: 200, body: null, file: raw };
@@ -1300,46 +1295,57 @@ export class PageChanges {
    * its tick, for the selected conversation's work item, and tells the other pages showing it; `from` and `to` name the range the page listed
    * the row in (`parseRange`), and a range to a commit keeps its ticks apart from those of a range to disk. 409 when the file's content changed
    * since, so a tick is never kept for content the operator did not see, or for a stale `scopeGen`; 404 for a path that is no row. The
-   * declaration checks the body's form; 400 here for a path that is not plain and relative, a long hash or another range.
+   * declaration checks the body's form, and {@link ticked} the path, hash and range. Kept by page key and `opId` from when it starts, so a retry
+   * while it runs gets its answer; one that throws is not kept, so a retry tries again.
    */
-  async viewedCommand(tick: ViewedTick & { pageKey: string }): Promise<Ticked> {
-    const { pageKey, scopeGen, opId, path, hash, viewed } = tick;
-    const range = parseRange(tick.from, tick.to);
+  viewedCommand(scope: WorkItemScope, { opId, path, hash, viewed, from, to }: ViewedTick): Promise<Ticked> {
+    const id = `${scope.key} ${opId}`;
+    const answer = this.#tick(scope, path, hash, viewed, parseRange(from, to)!);
 
-    if (!relativePath(path) || hash.length > 100 || range === null) {
+    this.#ticking.set(id, answer);
+    void answer.then((reply) => this.#keepTick(scope.key, opId, reply), () => undefined).finally(() => this.#ticking.delete(id));
+
+    return answer;
+  }
+
+  /**
+   * `viewed`'s answer before the scope is checked: 400 for a path, hash or range it does not take, or a retried `opId`'s first answer, so a lost
+   * answer never sets a tick again after a later one.
+   */
+  ticked(key: string, { opId, path, hash, from, to }: ViewedTick): Ticked | Promise<Ticked> | undefined {
+    if (!relativePath(path) || hash.length > 100 || parseRange(from, to) === null) {
       return { status: 400, body: { error: VIEWED_EXPECTED } };
     }
 
-    // A retried `opId` answers as the first did, so a lost answer never sets a tick again after a later one.
-    const done = this.#ticked.get(`${pageKey} ${opId}`);
+    return this.#ticking.get(`${key} ${opId}`) ?? this.#ticked.get(`${key} ${opId}`);
+  }
 
-    if (done !== undefined) {
-      return done;
-    }
+  /** Keeps the router's refusal of a `viewed`'s scope as the answer to its page key's `opId`. */
+  remember(key: string, opId: string, reply: Ticked): Ticked {
+    return this.#keepTick(key, opId, reply);
+  }
 
-    const reply = await this.#tick(pageKey, scopeGen, path, hash, viewed, range);
-
-    this.#ticked.set(`${pageKey} ${opId}`, reply);
+  #keepTick(key: string, opId: string, answer: Ticked): Ticked {
+    this.#ticked.set(`${key} ${opId}`, answer);
 
     if (this.#ticked.size > TICKED_KEPT) {
       this.#ticked.delete(this.#ticked.keys().next().value!);
     }
 
-    return reply;
+    return answer;
   }
 
   /** Each `viewed`'s answer by page key and `opId`, the last {@link TICKED_KEPT}. */
   readonly #ticked = new Map<string, Ticked>();
 
-  async #tick(pageKey: string, scopeGen: number, path: string, hash: string, viewed: boolean, range: ChangeRange): Promise<Ticked> {
-    const scope = unscoped(this.deps, pageKey);
+  /** Each `viewed` still running, by page key and `opId`. */
+  readonly #ticking = new Map<string, Promise<Ticked>>();
 
-    if ('status' in scope) {
-      return scope;
-    }
+  async #tick(scope: WorkItemScope, path: string, hash: string, viewed: boolean, range: ChangeRange): Promise<Ticked> {
+    const unread = noFolder(scope);
 
-    if (scope.scopeGen !== scopeGen || scope.workItemId === null) {
-      return scopeChanged();
+    if (unread !== null) {
+      return unread;
     }
 
     if (this.deps.viewed === undefined) {
@@ -1349,8 +1355,10 @@ export class PageChanges {
     const read = await readChanges(scope.cwd!, this.deps.git, false, range);
 
     // A command, unlike a read, is refused for a scope generation that ended while git read.
-    if (!same(this.deps, pageKey, scope) || this.deps.scope(pageKey)?.scopeGen !== scopeGen) {
-      return scopeChanged();
+    const moved = scope.recheck();
+
+    if (moved !== null) {
+      return moved;
     }
 
     if ('error' in read) {
@@ -1368,7 +1376,7 @@ export class PageChanges {
     }
 
     this.deps.viewed.set(scope.workItemId, read.tickRange, path, viewed ? hash : null);
-    this.deps.viewedChanged?.(scope.workItemId, pageKey, { path, hash, viewed, range: read.tickRange });
+    this.deps.viewedChanged?.(scope.workItemId, scope.key, { path, hash, viewed, range: read.tickRange });
     return { status: 200, body: { path, hash, viewed } };
   }
 }

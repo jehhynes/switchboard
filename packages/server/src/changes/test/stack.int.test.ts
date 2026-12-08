@@ -9,7 +9,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
-import { MAX_LINKS, PageStack } from '../stack.js';
+import { MAX_LINKS } from '../stack.js';
+import { keyedStack } from './keyed.js';
 import type { PageStackDeps, StackView } from '../stack.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
@@ -60,12 +61,12 @@ function page(cwd: string, { gh, ...patch }: Partial<PageStackDeps> & { gh?: (re
   const codeHosts = gh === undefined ? [] : [new GithubCodeHost((repo) => repo, gh)];
 
   return {
-    stack: new PageStack({ isPage: (key) => key === 'p', scope: () => current, codeHosts, ...patch }),
+    stack: keyedStack({ isPage: (key) => key === 'p', scope: () => current, codeHosts, ...patch }),
     move: (next: Partial<PageScope>) => (current = { ...current, ...next }),
   };
 }
 
-async function view(stack: PageStack, refresh = false): Promise<StackView> {
+async function view(stack: ReturnType<typeof keyedStack>, refresh = false): Promise<StackView> {
   const reply = declared(STACK, await stack.stack('p', refresh ? '1' : null));
 
   expect(reply.status).toBe(200);

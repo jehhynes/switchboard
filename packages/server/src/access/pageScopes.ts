@@ -2,10 +2,6 @@ import { randomBytes } from 'node:crypto';
 import type { Session, WorkItem } from '@switchboard/core';
 import { REFUSAL } from '@switchboard/core/route';
 import type { RefusalCode } from '@switchboard/core/route';
-import { SELECT } from '@switchboard/core/selectionRoutes';
-import type { Select } from '@switchboard/core/selectionRoutes';
-import { handleRoute } from '../routes/routeHandler.js';
-import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import { windowFolders } from './workspaces.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
@@ -31,36 +27,124 @@ export function pageClosed(): { status: 403; body: { error: string; code: Refusa
  * The 403 for a request outside a page's scope (architecture.md § Window scope), saying which of the scope rule's facts failed: the key is no
  * connected page's (`known` false), the page has no work item open (`scope` null), or the request names something the page does not show.
  */
-export function outOfScope(known: boolean, scope: PageScope | null): { status: 403; body: { error: string; code: RefusalCode } } {
+function outOfScope(known: boolean, scope: PageScope | null): ScopeRefusal {
   return !known ? pageClosed() : { status: 403, body: { error: scope === null ? NOTHING_OPEN : NOT_SHOWN, code: REFUSAL.outOfScope } };
 }
 
 const CONVERSATION_CHANGED = "You switched to another session, so that was not done. Try again.";
 
 /** The 409 for a command or read for a scope generation that is no longer the page's, as after it opened another conversation. */
-export function scopeChanged(): { status: 409; body: { error: string; code: RefusalCode } } {
+function scopeChanged(): ScopeRefusal {
   return { status: 409, body: { error: CONVERSATION_CHANGED, code: REFUSAL.scopeChanged } };
 }
 
 /** Why the page cannot talk to or change an earlier session of its work item, which it shows read-only (architecture.md § Web page). */
 export const EARLIER_SESSION = 'This is an earlier session of the work item, shown read-only.';
+/** Why a `session` route that names no session is refused while the page's work item has none yet (409). */
+const NO_SESSION = 'No session has started yet.';
+
+/** Why the router refuses a scoped route: the page's scope does not hold what the route acts on. */
+export type ScopeRefusal = { status: 403 | 409; body: { error: string; code?: RefusalCode } };
+
+/** What a `work-item` or `session` route's input names of its scope, each checked against the page's scope when present. */
+export interface ScopeIds {
+  /** The scope generation the page showed; an upload's query gives it as digits. */
+  scopeGen?: number | string;
+  workItemId?: number;
+  sessionId?: string | null;
+}
+
+/** The page's selected work item, as the router checked it for a `work-item` route. */
+export interface WorkItemScope extends PageScope {
+  workItemId: number;
+  /**
+   * Why the scope no longer holds after an await, or null. A route that names a session is checked again in full, so a page that moved is
+   * refused 403; any other gets 409 once the page's work item or folder, for a `session` route its session, or the scope generation it named, changed.
+   */
+  recheck(): ScopeRefusal | null;
+  /** The same work item's scope now, as after its first session started in another folder; 409 once the page shows another work item. */
+  follow(): ScopeRefusal | WorkItemScope;
+}
+
+/** The current session of the page's selected work item, as the router checked it for a `session` route. */
+export interface SessionScope extends WorkItemScope {
+  sessionId: string;
+}
+
+/** The pages' scopes, as the router reads them to check a route. */
+export interface ScopeSource {
+  isPage(key: string): boolean;
+  scope(key: string): PageScope | null;
+  /** The session as the store has it now: the work item's current session, an earlier one, or null for none of its sessions. */
+  storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | null;
+}
 
 /**
- * Why a command is refused: a session outside the window's scope, a scope generation that is no longer the window's, or, unless it is one an
- * earlier session takes (`earlierTakes`: the reads, and the Console's keys), a command for an earlier session the page shows.
+ * Checks a `work-item` or `session` route against the page's scope (architecture.md § Window scope): 403 for a key no page holds, a page with
+ * no work item open, or a work item or session the input names that the page does not show; 409 for a scope generation that is no longer the
+ * page's; and for `session`, 409 for an earlier session the page shows read-only or a work item with no session yet.
  */
-export function refusal(page: { known: boolean; scope: PageScope | null }, scopeGen: number, sessionId: string | null, earlierTakes = false): { status: 403 | 409; body: { error: string; code?: RefusalCode } } | null {
-  const { scope } = page;
+export function checkScope(source: ScopeSource, key: string, need: 'session', ids: ScopeIds): ScopeRefusal | SessionScope;
+export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds): ScopeRefusal | WorkItemScope;
+export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds): ScopeRefusal | WorkItemScope {
+  const known = source.isPage(key);
+  const page = known ? source.scope(key) : null;
+  const scope = page?.workItemId == null ? null : { ...page, workItemId: page.workItemId };
+  const named = ids.sessionId ?? null;
 
-  if (!page.known || scope === null || (sessionId !== null && scope.sessionId !== sessionId)) {
-    return outOfScope(page.known, scope);
+  if (scope === null || (named !== null && scope.sessionId !== named) || (ids.workItemId !== undefined && scope.workItemId !== ids.workItemId)) {
+    return outOfScope(known, scope);
   }
 
-  if (scope.scopeGen !== scopeGen) {
+  if (ids.scopeGen !== undefined && scope.scopeGen !== Number(ids.scopeGen)) {
     return scopeChanged();
   }
 
-  return sessionId !== null && !earlierTakes && scope.earlier === true ? { status: 409, body: { error: EARLIER_SESSION } } : null;
+  const sessionId = named ?? scope.sessionId;
+
+  if (need === 'session') {
+    if (sessionId === null) {
+      return { status: 409, body: { error: NO_SESSION } };
+    }
+
+    if (scope.earlier === true) {
+      return { status: 409, body: { error: EARLIER_SESSION } };
+    }
+
+    // The store may have a newer session, or none, before the page's scope follows it.
+    const stored = source.storedSession(scope.workItemId, sessionId);
+
+    if (stored !== 'current') {
+      return named !== null ? outOfScope(known, scope) : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
+    }
+  }
+
+  const recheck = (): ScopeRefusal | null => {
+    if (named !== null) {
+      const again = checkScope(source, key, need, ids);
+
+      return 'recheck' in again ? null : again;
+    }
+
+    const now = source.scope(key);
+    const same = now !== null && now.workItemId === scope.workItemId && now.cwd === scope.cwd && (need !== 'session' || now.sessionId === sessionId);
+
+    if (!same || (ids.scopeGen !== undefined && now.scopeGen !== Number(ids.scopeGen))) {
+      return scopeChanged();
+    }
+
+    // As at entry: the store may have a newer session, or none, before the page's scope follows it.
+    const stored = need === 'session' ? source.storedSession(scope.workItemId, sessionId!) : 'current';
+
+    return stored === 'current' ? null : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
+  };
+  const follow = (): ScopeRefusal | WorkItemScope => {
+    const now = checkScope(source, key, 'work-item', {});
+
+    return 'recheck' in now && now.workItemId === scope.workItemId ? now : scopeChanged();
+  };
+
+  return { ...scope, sessionId, recheck, follow };
 }
 
 /** What a web page may see: its selected work item and session (architecture.md § Window scope). */
@@ -112,7 +196,7 @@ interface Page {
  * The scope rule (architecture.md § Window scope): each web page's conversation stream gets a page key, bound to nothing until it selects a work
  * item, and then to that work item. Never kept in the store, so a reload starts unbound.
  */
-export class PageScopes {
+export class PageScopes implements ScopeSource {
   readonly #pages = new Map<string, Page>();
   /** The latest snapshot, which a page's `select` reads its work item's window from. */
   #snapshot: Snapshot | null = null;
@@ -219,6 +303,12 @@ export class PageScopes {
     return this.#pages.has(key);
   }
 
+  storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | null {
+    const sessions = this.deps.store.sessionsFor(workItemId);
+
+    return sessions.at(-1)?.id === sessionId ? 'current' : sessions.some((one) => one.id === sessionId) ? 'earlier' : null;
+  }
+
   /** Whether the page has selected this work item. */
   holds(key: string, workItemId: number): boolean {
     const page = this.#pages.get(key);
@@ -255,26 +345,4 @@ export class PageScopes {
   listing(workItemId: number, except: string | null = null): string[] {
     return [...this.#pages.keys()].filter((key) => key !== except && this.holds(key, workItemId));
   }
-}
-
-/**
- * `select` (architecture.md § Window scope): selects a work item on the page, raising its `scopeGen`, and tells `scopesChanged`, which sends the
- * page `scope` and a fresh `hello`. `sessionId` names one of the work item's sessions, an earlier one to show read-only (architecture.md § Web
- * page). 403 for an unknown key or work item, or a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its
- * whole target.
- */
-export function selectWorkItem(scopes: PageScopes, scopesChanged: (keys: string[]) => void, pageKey: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
-  if (!scopes.select(pageKey, workItemId, sessionId ?? null)) {
-    // A work item or session that is gone is this route's own refusal, not a scope one: `select` names its whole target, so it carries no code.
-    return { status: 403, body: scopes.isPage(pageKey) ? { error: GONE_ITEM } : pageClosed().body };
-  }
-
-  scopesChanged([pageKey]);
-
-  return { status: 200, body: { scopeGen: scopes.scope(pageKey)?.scopeGen ?? null } };
-}
-
-/** The `select` route, for the page that owns the key. */
-export function selectRoute(scopes: PageScopes, scopesChanged: (keys: string[]) => void): RouteHandler {
-  return handleRoute(SELECT, async (input, { key }) => selectWorkItem(scopes, scopesChanged, key, input));
 }

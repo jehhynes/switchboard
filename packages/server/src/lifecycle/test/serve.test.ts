@@ -355,7 +355,7 @@ describe('runServer', () => {
 
     it("serves the web page on the app's web.port unless the options name another port, and stops serving it when stopped", async () => {
       const store = migrated.open();
-      const page = { access: new PageAccess(store.access), asset: () => null, opened: () => 'p', isPage: () => false, list: () => [] };
+      const page = { access: new PageAccess(store.access), asset: () => null, opened: () => 'p', isPage: () => false, list: () => [], scopes: { isPage: () => false, scope: () => null, storedSession: () => null } };
       const pageServed = (port: number) => `page: served on http://127.0.0.1:${port}/page/`;
       const { port: pagePort, server } = await onFreePort(async (port, log) => served(await serve({ browserPort: null, log, app: async () => ({ ...app([]), page, pagePort: () => port }) })), pageServed);
 

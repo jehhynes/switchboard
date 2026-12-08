@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
-import { COMMIT_GONE, MAX_COMMITS, PageChanges, parseRange, readChanges, readDiff, readFileView } from '../changes.js';
+import { COMMIT_GONE, MAX_COMMITS, parseRange, readChanges, readDiff, readFileView } from '../changes.js';
+import { keyedChanges } from './keyed.js';
 import { nodeGit } from '../../git/command.js';
 import type { ChangesView, WorktreeChanges } from '../changes.js';
 import type { PageScope } from '../../access/pageScopes.js';
@@ -160,7 +161,7 @@ describe('PageChanges with a range', gitTimeout, () => {
 
     repo.write('committed.ts', lines(5));
 
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
     const all = await changes.changes('p1');
     const only = await changes.changes('p1', 'HEAD', 'worktree');
 
@@ -190,7 +191,7 @@ describe('PageChanges with a range', gitTimeout, () => {
 
   it('answers a commit range and marks a stale commit as stale', async () => {
     const { repo, first, second } = twoCommits();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
 
     expect(await changes.changes('p1', first, second)).toMatchObject({ status: 200, body: { from: first, to: second, total: 2 } });
     expect(await changes.diff('p1', 'committed.ts', '0', first, second)).toMatchObject({ status: 200, body: { path: 'committed.ts', partial: true } });
@@ -205,7 +206,7 @@ describe('PageChanges with a range', gitTimeout, () => {
     const { repo, first, second } = twoCommits();
     const ticks = new Map<string, string>();
     const told: unknown[] = [];
-    const changes = new PageChanges({
+    const changes = keyedChanges({
       isPage: () => true,
       scope: () => scope(repo.root),
       viewed: { list: (_id, at) => new Map([...ticks].filter(([key]) => key.startsWith(`${at} `)).map(([key, hash]) => [key.slice(at.length + 1), hash])), set: (_id, at, path, hash) => (hash === null ? ticks.delete(`${at} ${path}`) : ticks.set(`${at} ${path}`, hash)) },

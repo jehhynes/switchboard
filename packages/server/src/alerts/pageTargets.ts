@@ -1,6 +1,5 @@
 import type { AlertSurface } from '@switchboard/core';
 import { PAGE_FOCUS } from '@switchboard/core/selectionRoutes';
-import { pageClosed } from '../access/pageScopes.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 
@@ -72,14 +71,10 @@ export class PageTargets {
 
 /**
  * `page-focus {pageKey, focused, notify?}`: a page's focus and visibility, and whether the browser lets it show notifications, for needs-you
- * alerts (architecture.md § Web page); 403 for a key that is not a page's.
+ * alerts (architecture.md § Web page).
  */
-export function pageFocusRoute(targets: Pick<PageTargets, 'pageFocus'>, isPage: (key: string) => boolean): RouteHandler {
+export function pageFocusRoute(targets: Pick<PageTargets, 'pageFocus'>): RouteHandler {
   return handleRoute(PAGE_FOCUS, async ({ focused, notify }, { key }) => {
-    if (!isPage(key)) {
-      return pageClosed();
-    }
-
     targets.pageFocus(key, focused, notify);
     return { status: 200, body: { focused } };
   });

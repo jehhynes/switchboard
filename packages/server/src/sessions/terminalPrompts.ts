@@ -5,15 +5,12 @@ import type { ScreenPrompt } from '@switchboard/protocol';
 import { PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyPress } from '@switchboard/core/sessionInputRoutes';
 import { PROMPT } from '@switchboard/protocol/sessionRoutes';
-import type { SessionRead } from '@switchboard/protocol/sessionRoutes';
-import { refusal } from '../access/pageScopes.js';
-import type { PageScopes } from '../access/pageScopes.js';
-import { handleRoute } from '../routes/routeHandler.js';
-import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
+import type { SessionScope } from '../access/pageScopes.js';
+import { handleSessionRoute } from '../routes/routeHandler.js';
+import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import { SESSION_RELAUNCHED } from './heldSessions.js';
 
 export interface PagePromptsDeps {
-  scopes: Pick<PageScopes, 'isPage' | 'scope'>;
   session(id: string): Session | null;
   /** A session as its provider shows it, with what it waits on. */
   providerView(session: Session): ProviderSessionView;
@@ -36,24 +33,17 @@ export class PagePrompts {
 
   constructor(private readonly deps: PagePromptsDeps) {}
 
-  /** Whether the key is a connected page's, and its scope, for `refusal`. */
-  #page(pageKey: string): Parameters<typeof refusal>[0] {
-    const known = this.deps.scopes.isPage(pageKey);
-
-    return { known, scope: known ? this.deps.scopes.scope(pageKey) : null };
-  }
-
   /**
    * Reads the current session's terminal prompt and screen rows through its adapter, or returns a refusal.
    */
-  async #promptOf(pageKey: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: 403 | 409; body: { error: string } } } | ({ session: Session; prompts: TerminalPrompts } & PromptScreen)> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
+  async #promptOf(scope: SessionScope): Promise<{ refused: Refusal } | ({ session: Session; prompts: TerminalPrompts } & PromptScreen)> {
+    const refused = scope.recheck();
 
     if (refused !== null) {
       return { refused };
     }
 
-    const session = this.deps.session(sessionId);
+    const session = this.deps.session(scope.sessionId);
     const prompts = session === null ? undefined : this.deps.prompts(session);
 
     if (session === null || prompts === undefined) {
@@ -65,6 +55,12 @@ export class PagePrompts {
     }
 
     const screen = await prompts.read(session);
+    // The page may have moved while the screen was read, and the next key would go to the session it left.
+    const moved = scope.recheck();
+
+    if (moved !== null) {
+      return { refused: moved };
+    }
 
     if (screen === null) {
       return { refused: { status: 409, body: { error: 'The terminal holder did not show the screen. Answer in the terminal.' } } };
@@ -75,12 +71,17 @@ export class PagePrompts {
 
   /**
    * `prompt` (`PROMPT`): `{prompt}`, the current session's terminal prompt, or null when its screen shows none.
-   * Refuses as `history` does and returns 409 when the session cannot show a prompt on the page or is not waiting on one.
+   * Refusal with 409 when the session cannot show a prompt on the page or is not waiting on one.
    */
-  async prompt(pageKey: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof PROMPT>> {
-    const found = await this.#promptOf(pageKey, scopeGen, sessionId);
+  async prompt(scope: SessionScope): Promise<ReplyTo<typeof PROMPT>> {
+    const found = await this.#promptOf(scope);
 
     return 'refused' in found ? found.refused : { status: 200, body: { prompt: found.prompt } };
+  }
+
+  /** A repeated `prompt-key`'s first answer, by its page key and `opId`, so a retried key is never pressed twice. */
+  pressed(key: string, opId: string): Promise<ReplyTo<typeof PROMPT_KEY>> | undefined {
+    return this.#promptKeys.get(`${key} ${opId}`);
   }
 
   /**
@@ -92,16 +93,18 @@ export class PagePrompts {
    * repeated `opId` answers the first result. Keys take the session's lane in the order they come, so a second key is checked against the screen
    * the first one left.
    */
-  async promptKey(pageKey: string, { scopeGen, opId, sessionId, launch, prompt, key }: PromptKeyPress): Promise<ReplyTo<typeof PROMPT_KEY>> {
-    const done = this.#promptKeys.get(`${pageKey} ${opId}`);
+  async promptKey(scope: SessionScope, { opId, launch, prompt, key }: PromptKeyPress): Promise<ReplyTo<typeof PROMPT_KEY>> {
+    return this.#keep(scope.key, opId, this.#pressPromptKey(scope, launch, prompt, key));
+  }
 
-    if (done !== undefined) {
-      return done;
-    }
+  /** Keeps the router's refusal of a `prompt-key`'s scope as the answer to its page key's `opId`. */
+  remember(key: string, opId: string, reply: ReplyTo<typeof PROMPT_KEY>): ReplyTo<typeof PROMPT_KEY> {
+    void this.#keep(key, opId, Promise.resolve(reply));
+    return reply;
+  }
 
-    const answer = this.#pressPromptKey(pageKey, scopeGen, sessionId, launch, prompt, key);
-
-    this.#promptKeys.set(`${pageKey} ${opId}`, answer);
+  #keep(key: string, opId: string, answer: Promise<ReplyTo<typeof PROMPT_KEY>>): Promise<ReplyTo<typeof PROMPT_KEY>> {
+    this.#promptKeys.set(`${key} ${opId}`, answer);
 
     for (const old of [...this.#promptKeys.keys()].slice(0, -100)) {
       this.#promptKeys.delete(old);
@@ -110,7 +113,9 @@ export class PagePrompts {
     return answer;
   }
 
-  async #pressPromptKey(pageKey: string, scopeGen: number, sessionId: string, launch: string | null, id: string, key: PromptKey): Promise<ReplyTo<typeof PROMPT_KEY>> {
+  async #pressPromptKey(scope: SessionScope, launch: string | null, id: string, key: PromptKey): Promise<ReplyTo<typeof PROMPT_KEY>> {
+    const { sessionId } = scope;
+
     if ((this.deps.session(sessionId)?.launchId ?? null) !== launch) {
       return { status: 409, body: { error: SESSION_RELAUNCHED } };
     }
@@ -131,7 +136,7 @@ export class PagePrompts {
     };
 
     try {
-      const found = await this.#promptOf(pageKey, scopeGen, sessionId);
+      const found = await this.#promptOf(scope);
 
       if ('refused' in found) {
         return found.refused;
@@ -156,20 +161,20 @@ export class PagePrompts {
 
       // Each key goes to a screen checked for it: the first to the one just read, each later arrow to a fresh read of the same prompt.
       for (const [index, data] of input.keys.entries()) {
-        const screen = index === 0 ? { rev: found.rev } : await this.#samePromptAgain(pageKey, scopeGen, sessionId, found.prompt, movedAt);
+        const screen = index === 0 ? { rev: found.rev } : await this.#samePromptAgain(scope, found.prompt, movedAt);
 
         if ('refused' in screen) {
-          return { status: 409, body: { error: screen.refused } };
+          return screen.refused;
         }
 
         await write(data, screen.rev);
       }
 
       if (input.confirm) {
-        const on = await this.#cursorOn(pageKey, scopeGen, sessionId, found.prompt, key, movedAt);
+        const on = await this.#cursorOn(scope, found.prompt, key, movedAt);
 
         if ('refused' in on) {
-          return { status: 409, body: { error: on.refused } };
+          return on.refused;
         }
 
         await write('\r', on.rev);
@@ -185,42 +190,42 @@ export class PagePrompts {
   }
 
   /** The revision of a screen that still shows the prompt, wherever its cursor is, with no key typed in a terminal since `movedAt`; or why not. */
-  async #samePromptAgain(pageKey: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, movedAt: number): Promise<{ rev: number } | { refused: string }> {
-    const found = await this.#promptOf(pageKey, scopeGen, sessionId);
+  async #samePromptAgain(scope: SessionScope, shown: ScreenPrompt, movedAt: number): Promise<{ rev: number } | { refused: Refusal }> {
+    const found = await this.#promptOf(scope);
 
     if ('refused' in found) {
-      return { refused: found.refused.body.error };
+      return { refused: found.refused };
     }
 
     if (found.keyAt !== null && found.keyAt >= movedAt) {
-      return { refused: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' };
+      return { refused: { status: 409, body: { error: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' } } };
     }
 
-    return found.prompt === null || !found.prompts.same(found.prompt, shown) ? { refused: 'The terminal shows something else now. Answer there, or try again here.' } : { rev: found.rev };
+    return found.prompt === null || !found.prompts.same(found.prompt, shown) ? { refused: { status: 409, body: { error: 'The terminal shows something else now. Answer there, or try again here.' } } } : { rev: found.rev };
   }
 
   /**
    * Waits up to a second for the screen to show the cursor on the start prompt's option `key`, so Enter confirms only that option of that
    * prompt: the revision of the screen that shows it, or why not, when the prompt changed or a key was typed in a terminal since the arrows were sent.
    */
-  async #cursorOn(pageKey: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, key: PromptKey, movedAt: number): Promise<{ rev: number } | { refused: string }> {
+  async #cursorOn(scope: SessionScope, shown: ScreenPrompt, key: PromptKey, movedAt: number): Promise<{ rev: number } | { refused: Refusal }> {
     for (let read = 0; read < 20; read++) {
       if (read > 0) {
         await (this.deps.sleep?.(50) ?? new Promise((resolve) => setTimeout(resolve, 50)));
       }
 
-      const found = await this.#promptOf(pageKey, scopeGen, sessionId);
+      const found = await this.#promptOf(scope);
 
       if ('refused' in found) {
-        return { refused: found.refused.body.error };
+        return { refused: found.refused };
       }
 
       if (found.keyAt !== null && found.keyAt >= movedAt) {
-        return { refused: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' };
+        return { refused: { status: 409, body: { error: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' } } };
       }
 
       if (found.prompt === null || !found.prompts.same(found.prompt, shown)) {
-        return { refused: 'The terminal shows something else now. Answer there, or try again here.' };
+        return { refused: { status: 409, body: { error: 'The terminal shows something else now. Answer there, or try again here.' } } };
       }
 
       if (found.prompt.options.find((option) => option.selected)?.key === key) {
@@ -228,11 +233,17 @@ export class PagePrompts {
       }
     }
 
-    return { refused: 'The cursor did not reach the option. Answer in the terminal.' };
+    return { refused: { status: 409, body: { error: 'The cursor did not reach the option. Answer in the terminal.' } } };
   }
 }
 
-/** The `prompt` and `prompt-key` routes, for the page that owns the key. */
+/** The `prompt` and `prompt-key` routes, for the page's current session. */
 export function pagePromptRoutes(prompts: PagePrompts): RouteHandler[] {
-  return [handleRoute(PROMPT, async (input, { key }) => prompts.prompt(key, input)), handleRoute(PROMPT_KEY, async (input, { key }) => prompts.promptKey(key, input))];
+  return [
+    handleSessionRoute(PROMPT, async (_input, scope) => prompts.prompt(scope)),
+    handleSessionRoute(PROMPT_KEY, async (input, scope) => prompts.promptKey(scope, input), {
+      before: ({ opId }, { key }) => prompts.pressed(key, opId),
+      refused: (why, { key }, { opId }) => prompts.remember(key, opId, why),
+    }),
+  ];
 }

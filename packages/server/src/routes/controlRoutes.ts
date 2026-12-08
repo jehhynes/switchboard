@@ -10,7 +10,7 @@ import type { HeldView } from '@switchboard/core/heldRoutes';
 import type { ReportBody } from '../sessions/report.js';
 import type { HeldSession } from '../sessions/held.js';
 
-const token = { localOnly: true, control: 'token' } as const;
+const token = { localOnly: true, control: 'token', scope: 'none' } as const;
 /** A body the route does not read: any JSON, an empty body included. */
 const anything: Schema<Record<string, never>> = { parse: () => ({ value: {} }) };
 const nonEmpty: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected text.' }) };
@@ -28,7 +28,7 @@ const environmentOf = (body: unknown): CallerEnvironment => {
 const identitySchema = objectOf<ServerIdentity>({ server: stringSchema, protocol: numberSchema, version: stringSchema, pid: numberSchema });
 
 /** The server's identity, without the token, so a client can tell a Switchboard server on the recorded port. */
-export const SERVER: ControlRoute<Record<string, never>, ServerIdentity, 'GET'> = { method: 'GET', path: '/server', input: anything, response: identitySchema, access: { localOnly: true, control: 'none' } };
+export const SERVER: ControlRoute<Record<string, never>, ServerIdentity, 'GET'> = { method: 'GET', path: '/server', input: anything, response: identitySchema, access: { localOnly: true, control: 'none', scope: 'none' } };
 
 /** The server's identity, with the token, which a client checks before it trusts the record. */
 export const STATUS: ControlRoute<Record<string, never>, ServerIdentity, 'GET'> = { method: 'GET', path: '/status', input: anything, response: identitySchema, access: token };

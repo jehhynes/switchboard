@@ -41,7 +41,7 @@ export const CONVERSATION_HISTORY: Route<ConversationHistoryRequest, { items: It
   path: `${PAGE_COMMAND_PATH}history`,
   input: earlier,
   response: objectOf<{ items: ItemView[]; more: boolean }>({ items: arrayOf(itemSchema), more: booleanSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -78,7 +78,7 @@ export const TICKET_HISTORY: Route<{ ticketId: number }, TicketHistory> = {
     view: viewOf<HistoryView>({ key: stringSchema, title: stringSchema, facts: arrayOf(stringSchema), links: arrayOf(link), sections: arrayOf(section) }),
     categories: arrayOf(objectOf<HistoryCategory>({ key: stringSchema, label: stringSchema, icon: stringSchema })),
   }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -114,6 +114,6 @@ export const PAGE_TABS: Route<TabsChange, { tabs: PageTabs }> = {
     }),
   ),
   response: objectOf<{ tabs: PageTabs }>({ tabs: pageTabsSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };

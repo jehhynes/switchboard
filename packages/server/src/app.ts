@@ -18,7 +18,7 @@ export interface PageAppDeps {
   now(): number;
   remote: Pick<RemoteAccessReader, 'current' | 'onChange'>;
   address: Pick<PageAddress, 'attach'>;
-  scopes: Pick<PageScopes, 'openPage' | 'isPage' | 'close'>;
+  scopes: Pick<PageScopes, 'openPage' | 'isPage' | 'close' | 'scope' | 'storedSession'>;
   pageTargets: Pick<PageTargets, 'opened' | 'closed'>;
   notices: Pick<Notices, 'pageOpened'>;
   /** The page's streams, which a page's own stream opens on. */
@@ -59,7 +59,8 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
         return key;
       },
       isPage: (key) => scopes.isPage(key),
-      console: (key, sessionId, send, end) => deps.pageConsole.open(key, sessionId, send, end),
+      scopes,
+      console: (scope, send, end) => deps.pageConsole.open(scope, send, end),
       browser: { iframeEnabled: deps.iframeEnabled, download: (origin) => browserExtensionZip(join(deps.switchboardFolder, 'web'), origin) },
     },
     attachPageUrl: (url) => deps.address.attach(url),

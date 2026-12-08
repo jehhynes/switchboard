@@ -48,7 +48,7 @@ export function useServeHome(): void {
 export function pageApp(overrides: Partial<ServerApp> = {}): ServerApp {
   return {
     busy: () => false,
-    page: { access: new PageAccess(migrated.open().access), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1' },
+    page: { access: new PageAccess(migrated.open().access), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1', scopes: { isPage: (key) => key === 'key-1', scope: () => null, storedSession: () => null } },
     conversation: (_key, write) => {
       write('event: hello\ndata: {}\n\n');
       return { close: () => {} };

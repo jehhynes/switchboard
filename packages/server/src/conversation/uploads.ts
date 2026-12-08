@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Session } from '@switchboard/core';
 import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/core/sessionInputRoutes';
-import { EARLIER_SESSION, refusal } from '../access/pageScopes.js';
-import type { PageScopes } from '../access/pageScopes.js';
+
+import type { SessionScope } from '../access/pageScopes.js';
 import { handleUpload } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 
@@ -125,7 +125,6 @@ export function writeUpload(name: string, bytes: Uint8Array, now: number, dir = 
 }
 
 export interface PageUploadDeps {
-  scopes: Pick<PageScopes, 'isPage' | 'scope'>;
   session(id: string): Session | null;
   /** Why the session takes no message from the page now; null while it takes one. */
   refusesMessages(session: Session): string | null;
@@ -135,28 +134,12 @@ export interface PageUploadDeps {
 }
 
 /**
- * A file the page's composer attaches (architecture.md § Web page), written for a mention in its next message: only for a page key whose
- * selected conversation's current session can take a message, at the `scopeGen` the page showed. `{path, image}`, or why not.
+ * A file the page's composer attaches (architecture.md § Web page), written for a mention in its next message: only while the page's current
+ * session, which the router checked, can take a message. `{path, image}`, or why not.
  */
-export function pageUpload(deps: PageUploadDeps, key: string, scopeGen: number, name: string, bytes: Uint8Array): ReplyTo<typeof UPLOAD> {
-  const known = deps.scopes.isPage(key);
-  const scope = known ? deps.scopes.scope(key) : null;
-  const refused = refusal({ known, scope }, scopeGen, null);
-
-  if (refused !== null) {
-    return refused;
-  }
-
-  const session = scope!.sessionId === null ? null : deps.session(scope!.sessionId);
-
-  if (session === null) {
-    return { status: 409, body: { error: 'No session has started yet.' } };
-  }
-
-  if (scope!.earlier === true) {
-    return { status: 409, body: { error: EARLIER_SESSION } };
-  }
-
+export function pageUpload(deps: PageUploadDeps, scope: SessionScope, name: string, bytes: Uint8Array): ReplyTo<typeof UPLOAD> {
+  // The router found the session in the store.
+  const session = deps.session(scope.sessionId)!;
   const refusesMessages = deps.refusesMessages(session);
 
   if (refusesMessages !== null) {
@@ -172,7 +155,7 @@ export function pageUpload(deps: PageUploadDeps, key: string, scopeGen: number, 
   }
 }
 
-/** The `upload` route, for the page that owns the key. */
+/** The `upload` route, for the page's current session. */
 export function pageUploadRoute(deps: PageUploadDeps): RouteHandler {
-  return handleUpload(UPLOAD, async ({ scopeGen, name }, bytes, { key }) => pageUpload(deps, key, Number(scopeGen), name, bytes));
+  return handleUpload(UPLOAD, async ({ name }, bytes, scope) => pageUpload(deps, scope, name, bytes));
 }

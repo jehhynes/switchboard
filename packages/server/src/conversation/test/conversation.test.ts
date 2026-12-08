@@ -15,7 +15,7 @@ import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hubOf } from './conversationFixtures.js';
 import { select } from './conversationFixtures.js';
-import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
+import { commandsVia, contextDetailsVia, declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
@@ -153,10 +153,10 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     expect(theirs.frames.filter((frame) => frame.type === 'scope')).toEqual([]);
 
     // Commands name the shown session only; the other page's, the earlier selection's, or one sent at an older generation are refused.
-    expect(service.history(mine.key, { scopeGen: 2, sessionId: 'h2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.history(mine.key, { scopeGen: 2, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.history(mine.key, { scopeGen: 1, sessionId: 'h1', before: null })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
-    expect(service.seen(theirs.key, { scopeGen: 1, sessionId: 'h1', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await historyVia(service, { pageKey: mine.key, scopeGen: 2, sessionId: 'h2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await historyVia(service, { pageKey: mine.key, scopeGen: 2, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await historyVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 'h1', before: null })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await seenVia(service, { pageKey: theirs.key, scopeGen: 1, sessionId: 'h1', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await sendVia(service, { pageKey: theirs.key, scopeGen: 1, opId: 'o6', sessionId: 'h1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
   });
 
@@ -169,8 +169,8 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
 
     expect(scopes.scope(folder.key)).toMatchObject({ kind: 'page', workItemId: inFolder, sessionId: 'f1' });
     expect(scopes.scope(itemPage.key)?.workItemId).toBe(2);
-    expect(service.history(folder.key, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.history(itemPage.key, { scopeGen: 1, sessionId: 'f1', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await historyVia(service, { pageKey: folder.key, scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await historyVia(service, { pageKey: itemPage.key, scopeGen: 1, sessionId: 'f1', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await sendVia(service, { pageKey: itemPage.key, scopeGen: 1, opId: 'h3', sessionId: 'f1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
   });
 
@@ -308,16 +308,16 @@ describe('ConversationService', () => {
     const before = { mine: mine.frames.length, theirs: theirs.frames.length };
 
     // Another window's item, an unknown ID, another session and a stale scope mark nothing.
-    expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's2', ids: [two, store.conversations.conversation('s3', null, 10).items[0]!.id] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
-    expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's2', ids: ['forged'] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
-    expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's3', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.seen(theirs.key, { scopeGen: 1, sessionId: 's2', ids: [two] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.seen(mine.key, { scopeGen: 0, sessionId: 's2', ids: [two] })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: [two, store.conversations.conversation('s3', null, 10).items[0]!.id] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: ['forged'] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's3', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await seenVia(service, { pageKey: theirs.key, scopeGen: 1, sessionId: 's2', ids: [two] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 0, sessionId: 's2', ids: [two] })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(store.conversations.unreadCount('s2')).toBe(3);
     expect(mine.frames.length).toBe(before.mine);
 
     // The second reply and the state are seen; the first stays unread.
-    expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's2', ids: [two, statusId] })).toEqual({ status: 200, body: { unread: 1 } });
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: [two, statusId] })).toEqual({ status: 200, body: { unread: 1 } });
     const after = mine.frames.slice(before.mine);
 
     expect(after.filter((frame) => frame.type === 'reply')).toMatchObject([{ reply: { id: two, unread: false } }]);
@@ -329,7 +329,7 @@ describe('ConversationService', () => {
     // Marking again sends nothing new.
     const again = mine.frames.length;
 
-    expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's2', ids: [two] })).toEqual({ status: 200, body: { unread: 1 } });
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: [two] })).toEqual({ status: 200, body: { unread: 1 } });
     expect(mine.frames.length).toBe(again);
 
     // Any change counts again, as a message that pushes an unread reply past the retention limit.
@@ -387,12 +387,12 @@ describe('ConversationService', () => {
     const other = open(3).key;
 
     expect(hub.open('forged', () => undefined)).toBeNull();
-    expect(service.history(key, { scopeGen: 1, sessionId: 's3', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.history(other, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.history('forged', { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(service.history(key, { scopeGen: 0, sessionId: 's2', before: null })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect(await historyVia(service, { pageKey: key, scopeGen: 1, sessionId: 's3', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await historyVia(service, { pageKey: other, scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await historyVia(service, { pageKey: 'forged', scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await historyVia(service, { pageKey: key, scopeGen: 0, sessionId: 's2', before: null })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
 
-    const page = service.history(key, { scopeGen: 1, sessionId: 's2', before: null, limit: 1 });
+    const page = await historyVia(service, { pageKey: key, scopeGen: 1, sessionId: 's2', before: null, limit: 1 });
 
     expect(page).toMatchObject({ status: 200, body: { items: [{ opening: 'Two.' }], more: true } });
     expect(store.conversations.conversation('s2', null, 10).items).toHaveLength(2);

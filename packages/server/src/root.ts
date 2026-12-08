@@ -9,7 +9,8 @@ import type { Contributions } from './contributions.js';
 import { pageApp } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
 import { PageAddress } from './access/pageAddress.js';
-import { PageScopes, selectRoute } from './access/pageScopes.js';
+import { PageScopes } from './access/pageScopes.js';
+import { selectRoute } from './access/select.js';
 import { windowsDir } from './access/workspaces.js';
 import { NeedsAlerts } from './alerts/needsAlerts.js';
 import { PageTargets, pageFocusRoute } from './alerts/pageTargets.js';
@@ -432,17 +433,16 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     settings,
     now,
   };
-  const inScope = { isPage: (key: string) => scopes.isPage(key), scope: (key: string) => scopes.scope(key) };
   const pageChanges = new PageChanges({
-    ...inScope,
     folders: (scope) => explorerFolders(explorer, scope),
     viewed: { list: (workItemId, range) => store.pageState.viewedFiles(workItemId, range), set: (workItemId, range, path, hash) => store.pageState.setViewedFile(workItemId, path, hash, now(), range) },
     viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => hub.notify(key, VIEWED, { workItemId, ...payload })),
   });
-  const pageStack = new PageStack({ ...inScope, codeHosts, pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId), workItemAt: (path) => store.work.workItemAtWorktree(path) });
-  const pageTree = new PageTree({ ...inScope, folders: (scope) => explorerFolders(explorer, scope) });
+  const pageStack = new PageStack({ codeHosts, pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId), workItemAt: (path) => store.work.workItemAtWorktree(path) });
+  const pageTree = new PageTree({ folders: (scope) => explorerFolders(explorer, scope) });
   const pageConsole = new PageConsole({
-    ...inScope,
+    isPage: (key) => scopes.isPage(key),
+    scope: (key) => scopes.scope(key),
     session: (id) => store.sessions.session(id),
     providerView: (session) => sessionViewOf(registered.all(), session),
     view: (session, handlers) => held.view(session, handlers),
@@ -543,7 +543,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       actor: (key) => scopes.signInOf(key),
       now,
       ...flowWork(flow),
-      scopes,
       schedules: () => views().model.schedules.map((one) => one.name),
       show: (key, workItemId) => {
         scopes.select(key, workItemId);
@@ -553,17 +552,16 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     ...conversationRoutes(conversation),
     ...questionRoutes(questions),
-    pageUploadRoute({ scopes, session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),
-    pageResumeRoute({ scopes, session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
+    pageUploadRoute({ session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),
+    pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
     ...pagePromptRoutes(
-      new PagePrompts({ scopes, session: (id) => store.sessions.session(id), providerView: (session) => sessionViewOf(registered.all(), session), prompts: (session) => conversation.prompts(session), input, now, log }),
+      new PagePrompts({ session: (id) => store.sessions.session(id), providerView: (session) => sessionViewOf(registered.all(), session), prompts: (session) => conversation.prompts(session), input, now, log }),
     ),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
-    pageFocusRoute(pageTargets, (key) => scopes.isPage(key)),
-    pickerFilesRoute((key) => scopes.scope(key)),
+    pageFocusRoute(pageTargets),
+    pickerFilesRoute(),
     tabChoiceRoute(tabChoice),
     ticketHistoryRoute({
-      isPage: (key) => scopes.isPage(key),
       history: (ticketId) => store.ticketHistory(ticketId),
       now,
       providerView: (session) => sessionViewOf(registered.all(), session),
@@ -573,10 +571,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     consoleRoute(pageConsole),
     // A row command is checked against the state as it is now, not the last build the page was sent (architecture.md § Web page).
-    ...rowRoutes(listedRowCommands({ pageScopes: scopes, views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
+    ...rowRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current() }),
     ...changeRoutes(pageChanges, pageStack, pageTree),
-    ...localFileRoutes(pageLocalFiles({ scopes, store, settings, model: () => views().model, providerRoots: (session) => providerRoots(registered, session), switchboardFolder, artifactAt: (key, real) => conversation.pageArtifactAt(key, real) })),
+    ...localFileRoutes(pageLocalFiles({ store, settings, model: () => views().model, providerRoots: (session) => providerRoots(registered, session), switchboardFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
     serverLogRoute((lines, name) => readLog(switchboardFolder, name, lines)),
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, providers: registered }),
   ];

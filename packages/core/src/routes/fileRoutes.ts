@@ -32,7 +32,7 @@ export interface LocalFileView {
 export type LocalQuery = { path?: string };
 
 const localQuery = objectOf<LocalQuery>({ path: absentOr(stringSchema) });
-const page = { localOnly: false };
+const page = { localOnly: false, scope: 'work-item' } as const;
 
 /**
  * `GET local-file`: a local file's view, or a folder's entries, with an `ETag`. 404 for a target outside the conversation's folders, or on a
@@ -74,4 +74,5 @@ export const ARTIFACT: ArtifactRoute = {
   path: `${PAGE_COMMAND_PATH}artifact/`,
   input: objectOf<{ name: string }>({ name: stringSchema }),
   response: 'artifact',
+  access: { scope: 'work-item' },
 };

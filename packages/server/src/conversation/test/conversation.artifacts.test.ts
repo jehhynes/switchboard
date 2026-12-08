@@ -27,8 +27,8 @@ import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hubOf } from './conversationFixtures.js';
-import { select } from './conversationFixtures.js';
-import { declaredAnswers, sendVia } from './sessionRouteCalls.js';
+import { onWorkItem, select } from './conversationFixtures.js';
+import { declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
 import { declared } from '../../routes/test/declared.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
@@ -114,7 +114,7 @@ describe('ConversationService artifacts', () => {
   }
 
   it("lists the files a reply's artifact tags name on its work item's pages only, follows their changes, and serves only them and the files under their folders", async () => {
-    const { hub, service, store, openPage, tag, logged, tagged, w12 } = setup();
+    const { hub, service, store, openPage, tag, logged, tagged, w12, scopes } = setup();
     const real = realpathSync.native(dir);
     const report = join(real, 'research', 'report', 'summary.md');
     const page = join(real, 'w12', 'plans', 'page.html');
@@ -158,7 +158,7 @@ describe('ConversationService artifacts', () => {
 
     // A served file comes open, checked as the file listed; the route's stream closes it.
     const served = (name: string) => {
-      const file = service.artifactFile(mine.key, name);
+      const file = onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, name));
 
       if (file?.fd !== undefined) {
         closeSync(file.fd);
@@ -172,16 +172,16 @@ describe('ConversationService artifacts', () => {
     expect(served('@2/page/a.png')).toMatchObject({ path: join(real, 'w12', 'plans', 'page', 'a.png'), mime: 'image/png', size: 0 });
     // The operator's decision: any file under the tagged file's folder, never .git, the Switchboard folder, or a parent segment.
     expect(served('@2/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
-    expect(service.artifactFile(mine.key, '@2/page/../secret.txt')).toBeNull();
-    expect(service.artifactFile(mine.key, '@2/../.git/config')).toBeNull();
+    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@2/page/../secret.txt'))).toBeNull();
+    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@2/../.git/config'))).toBeNull();
     writeFileSync(join(real, 'top.md'), '# Top');
     tag('s2', [{ path: join(real, 'top.md') }]);
     expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page, join(real, 'top.md')]);
     expect(served('@3/w12/plans/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
-    expect(service.artifactFile(mine.key, '@3/.switchboard/server.json')).toBeNull();
-    expect(service.artifactFile(mine.key, '@3/w12/.git/config')).toBeNull();
-    expect(service.artifactFile(mine.key, '@9/summary.md')).toBeNull();
-    expect(service.artifactFile(others.key, '@1/summary.md')).toBeNull();
+    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@3/.switchboard/server.json'))).toBeNull();
+    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@3/w12/.git/config'))).toBeNull();
+    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@9/summary.md'))).toBeNull();
+    expect(onWorkItem(scopes, others.key, (scope) => service.artifactFile(scope, '@1/summary.md'))).toBeNull();
 
     // A tag naming a kept file again changes nothing, and a file that goes is removed.
     const sent = mine.frames.length;
@@ -195,7 +195,7 @@ describe('ConversationService artifacts', () => {
   });
 
   it("names the artifact a local file is by real path, through another spelling, a junction or a symlink, and a tagged file, on its work item's pages only", async () => {
-    const { service, openPage, put, tag, w12 } = setup();
+    const { service, openPage, put, tag, w12, scopes } = setup();
     const plan = put(w12, 2, 'chat/plan.md', '# Plan', 1_000_000);
     const summary = join(realpathSync.native(dir), 'research', 'summary.md');
 
@@ -207,7 +207,7 @@ describe('ConversationService artifacts', () => {
     const mine = openPage(2);
     const others = openPage(3);
     const roots = { cwd: w12, folders: [dir], sessionIds: [] };
-    const named = async (key: string, target: string) => (await openPageFile(roots, target, (real) => service.pageArtifactAt(key, real)))?.view.artifact ?? null;
+    const named = async (key: string, target: string) => (await openPageFile(roots, target, (real) => onWorkItem(scopes, key, (scope) => service.pageArtifactAt(scope, real))))?.view.artifact ?? null;
 
     tag('s2', [{ path: summary }]);
     expect(await named(mine.key, plan)).toBe('chat/plan.md');
@@ -231,11 +231,11 @@ describe('ConversationService artifacts', () => {
     expect(await named(mine.key, 'readme.md')).toBeNull();
     expect(await named(others.key, plan)).toBeNull();
     expect(await named(others.key, summary)).toBeNull();
-    expect(service.pageArtifactAt('k99', realpathSync.native(plan))).toBeNull();
+    expect(onWorkItem(scopes, 'k99', (scope) => service.pageArtifactAt(scope, realpathSync.native(plan)))).toBeNull();
   });
 
   it('names a listed artifact that links to a deeper file of its artifact folder, and a file another artifact links to by its own name', async () => {
-    const { service, openPage, put, w12 } = setup();
+    const { service, openPage, put, w12, scopes } = setup();
     const plan = put(w12, 2, 'chat/plan.md', '# Plan', 1_000_000);
     const deep = put(w12, 2, 'chat/notes/deep/real.md', '# Deep', 1_000_000);
     const folder = join(w12, '.wip', 'artifacts', 'w2');
@@ -251,7 +251,7 @@ describe('ConversationService artifacts', () => {
 
     const mine = openPage(2);
     const roots = { cwd: w12, folders: [dir], sessionIds: [] };
-    const named = async (target: string) => (await openPageFile(roots, target, (real) => service.pageArtifactAt(mine.key, real)))?.view.artifact ?? null;
+    const named = async (target: string) => (await openPageFile(roots, target, (real) => onWorkItem(scopes, mine.key, (scope) => service.pageArtifactAt(scope, real))))?.view.artifact ?? null;
 
     expect(await named(deep)).toBe('chat/linked.md');
     expect(await named(join(folder, 'chat', 'linked.md'))).toBe('chat/linked.md');
@@ -376,8 +376,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(page.frames[2]).toMatchObject({ scope: { kind: 'page', workItemId: 3 }, key: page.key });
 
     // From then on the scope rule holds: another work item's session is refused.
-    expect(service.history(page.key, { scopeGen: 1, sessionId: 's2', before: null }).status).toBe(403);
-    expect(service.history(page.key, { scopeGen: 1, sessionId: 's3', before: null }).status).toBe(200);
+    expect((await historyVia(service, { pageKey: page.key, scopeGen: 1, sessionId: 's2', before: null })).status).toBe(403);
+    expect((await historyVia(service, { pageKey: page.key, scopeGen: 1, sessionId: 's3', before: null })).status).toBe(200);
     expect(view.view.workItems).toHaveLength(3);
   });
 
@@ -463,7 +463,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect((hub.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
     expect(await sendVia(service, { pageKey: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
     // Reading it is allowed.
-    expect(service.history(page.key, { scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
+    expect((await historyVia(service, { pageKey: page.key, scopeGen: gen, sessionId: 's4', before: null })).status).toBe(200);
 
     // A newer session keeps the page on the one it chose; the dropdown lists the session that was current.
     later('s6', 'task', NOW);
@@ -501,10 +501,10 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     writeFileSync(join(folder, '.wip', 'artifacts', 'w2', 'chat', 'other.md'), '# Other');
     store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, providerRecord: heldRecord(true) }) as StoredSession);
 
-    expect(service.artifactFile(page.key, 'chat/plan.md')).toBeNull();
+    expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, 'chat/plan.md'))).toBeNull();
     select(scopes, service, page.key, { workItemId: 3 });
-    expect(service.artifactFile(page.key, 'chat/plan.md')).toMatchObject({ mime: 'text/markdown; charset=utf-8' });
-    expect(service.artifactFile(page.key, 'chat/other.md')).toBeNull();
-    expect(service.artifactFile(page.key, '../w2/chat/other.md')).toBeNull();
+    expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, 'chat/plan.md'))).toMatchObject({ mime: 'text/markdown; charset=utf-8' });
+    expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, 'chat/other.md'))).toBeNull();
+    expect(onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, '../w2/chat/other.md'))).toBeNull();
   });
 });

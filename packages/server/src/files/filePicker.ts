@@ -1,7 +1,7 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PICKER_FILES } from '@switchboard/core/sessionInputRoutes';
-import { handleRoute } from '../routes/routeHandler.js';
+import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 
 
@@ -70,11 +70,33 @@ export async function findFiles(folder: string, query: string): Promise<PageFile
   return found.sort((a, b) => rank(a) - rank(b) || a.path.length - b.path.length || a.path.localeCompare(b.path)).slice(0, PAGE_FILES);
 }
 
-/** `files` (`PICKER_FILES`): the `@` picker's files under the page's selected conversation's folder (architecture.md § Web page); 403 with none. */
-export function pickerFilesRoute(scope: (key: string) => { cwd: string | null } | null): RouteHandler {
-  return handleRoute(PICKER_FILES, async ({ q }, { key }) => {
-    const cwd = scope(key)?.cwd;
+/** `files` (`PICKER_FILES`): the `@` picker's files under the page's selected conversation's folder (architecture.md § Web page); 403 before it has a folder. */
+export function pickerFilesRoute(): RouteHandler {
+  const none = { status: 403 as const, body: { error: 'This page has no conversation folder to list files from.' } };
 
-    return cwd == null ? { status: 403, body: { error: 'This page has no conversation folder to list files from.' } } : { status: 200, body: { files: await findFiles(cwd, q) } };
-  });
+  return handleWorkItemRoute(
+    PICKER_FILES,
+    async ({ q }, scope) => {
+      if (scope.cwd === null) {
+        return none;
+      }
+
+      const files = await findFiles(scope.cwd, q);
+      // The page may have moved to another work item while the folder was walked, or its work item to another folder, which is walked once.
+      const now = scope.follow();
+
+      if (!('recheck' in now) || now.cwd === scope.cwd) {
+        return 'recheck' in now ? { status: 200, body: { files } } : now;
+      }
+
+      if (now.cwd === null) {
+        return none;
+      }
+
+      const again = await findFiles(now.cwd, q);
+
+      return now.recheck() ?? { status: 200, body: { files: again } };
+    },
+    { refused: () => none },
+  );
 }

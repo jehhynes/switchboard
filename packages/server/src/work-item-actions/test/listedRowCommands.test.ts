@@ -8,12 +8,11 @@ import { item, NOW, pool, snapshot } from '../../test/viewFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { listedRowCommands } from '../listedRowCommands.js';
 
-function rowCommands(current: () => Snapshot, ports: Partial<Pick<Parameters<typeof listedRowCommands>[0], 'pageScopes' | 'send' | 'launch'>>) {
+function rowCommands(current: () => Snapshot, ports: Partial<Pick<Parameters<typeof listedRowCommands>[0], 'send' | 'launch'>>) {
   const windows = 'C:/sb/windows';
   const unexpected = () => { throw new Error('Unexpected row command side effect'); };
 
   return declaredMethods(listedRowCommands({
-    pageScopes: { isPage: (key) => key === 'page', scope: () => null },
     views: () => {
       const snapshot = current();
 

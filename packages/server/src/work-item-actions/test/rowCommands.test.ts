@@ -3,9 +3,10 @@ import { Store } from '@switchboard/core';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import type { ControlName, RowControl } from '@switchboard/core/rowRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
-import { declaredMethods } from '../../routes/test/declared.js';
+import { declared } from '../../routes/test/declared.js';
 import { useTempDir, WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
-import { RowCommands } from '../rowCommands.js';
+import { RowCommands, rowRoutes } from '../rowCommands.js';
+import type { Route } from '@switchboard/core/route';
 import type { RowTarget } from '../../read-model/rowTarget.js';
 import { migrated } from '../../test/migrated.js';
 
@@ -23,8 +24,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     const view = world();
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
-    const rows = declaredMethods(new RowCommands({
-      pageScopes: scopes,
+    const routes = rowRoutes(new RowCommands({
       rowAction: (workItemId, name, snooze) => {
         actions.push([workItemId, name, snooze]);
         return 'id' in name && name.id === 'approve' ? { error: 'This work item can no longer do that.', code: 'not-offered' } : null;
@@ -41,7 +41,11 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         opens.push([target, url]);
         return url === 'https://gone.test/' ? 'The work item no longer links to this.' : null;
       },
-    }), { rowAction: ROW_ACTION, poolAction: POOL_ACTION, rowCommand: ROW_COMMAND, rowOpen: ROW_OPEN });
+    }));
+    /** The route's answer to the page `key`'s body, as the router gives it once the caller's checks pass. */
+    const via = <I, O>(route: Route<I, O>) => async (key: string, body: Record<string, unknown>) =>
+      declared(route, await routes.find((one) => one.route === route)!.answer({ pageKey: key, ...body }, { key, remote: false, scopes }));
+    const rows = { rowAction: via(ROW_ACTION), poolAction: via(POOL_ACTION), rowCommand: via(ROW_COMMAND), rowOpen: via(ROW_OPEN) };
     const actions: Array<[number, ControlName, RowControl]> = [];
     const opens: Array<[RowTarget, string]> = [];
     const pools: Array<[number, ControlName, unknown]> = [];
@@ -61,17 +65,17 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     const page = openPage();
     const window = 'forged';
 
-    expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' }).status).toBe(403);
+    expect((await rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).status).toBe(403);
     scopes.select(page.key, 3);
 
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' }).status).toBe(403);
-    expect(rows.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' }).status).toBe(403);
-    expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+    expect((await rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' })).status).toBe(403);
+    expect((await rows.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' })).status).toBe(403);
+    expect(await rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(actions).toEqual([]);
 
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5 })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, id: 'comment', text: 'Asked Ana', choice: null }).status).toBe(200);
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5 })).toEqual({ status: 200, body: { done: true } });
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect((await rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, id: 'comment', text: 'Asked Ana', choice: null })).status).toBe(200);
     expect(actions).toEqual([
       [3, { id: 'snooze' }, { until: 5 }],
       [3, { id: 'approve' }, {}],
@@ -96,32 +100,26 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     expect(commands).toEqual([3, 3]);
   });
 
-  it("opens a listed row's link for a page key on any work item, not only the selected one, once per opId, and says why not", () => {
-    const { scopes, rows, openPage, view, opens } = setup();
+  it("opens a listed row's link for a page key on any work item, not only the selected one, once per opId, and says why not", async () => {
+    const { rows, openPage, opens } = setup();
     const page = openPage();
-    const window = 'forged';
 
-    expect(rows.rowOpen(window, { opId: 'a', workItemId: 2, url: 'https://x.test/' }).status).toBe(403);
-    expect(opens).toEqual([]);
     // No select first: a pill opens on an unselected row.
-    expect(rows.rowOpen(page.key, { opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
-    expect(rows.rowOpen(page.key, { opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
-    expect(rows.rowOpen(page.key, { opId: 'b', workItemId: 3, url: 'https://gone.test/' })).toEqual({ status: 409, body: { error: 'The work item no longer links to this.' } });
+    expect(await rows.rowOpen(page.key, { opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
+    expect(await rows.rowOpen(page.key, { opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
+    expect(await rows.rowOpen(page.key, { opId: 'b', workItemId: 3, url: 'https://gone.test/' })).toEqual({ status: 409, body: { error: 'The work item no longer links to this.' } });
     // A pool ticket's row, by its ticket.
-    expect(rows.rowOpen(page.key, { opId: 'c', ticketId: 9, url: 'https://x.test/9' }).status).toBe(200);
+    expect((await rows.rowOpen(page.key, { opId: 'c', ticketId: 9, url: 'https://x.test/9' })).status).toBe(200);
     expect(opens).toEqual([[{ workItemId: 2 }, 'https://x.test/'], [{ workItemId: 3 }, 'https://gone.test/'], [{ ticketId: 9 }, 'https://x.test/9']]);
   });
 
-  it("runs a pool ticket's control for a page key without a selection, once per opId, and says why not", () => {
-    const { scopes, rows, openPage, view, pools } = setup();
+  it("runs a pool ticket's control for a page key without a selection, once per opId, and says why not", async () => {
+    const { rows, openPage, pools } = setup();
     const page = openPage();
-    const window = 'forged';
 
-    expect(rows.poolAction(window, { opId: 'a', ticketId: 9, id: 'start' }).status).toBe(403);
-    expect(pools).toEqual([]);
-    expect(rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
+    expect(await rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
+    expect(await rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
+    expect(await rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
     expect(pools).toEqual([
       [9, { id: 'start' }, {}],
       [9, { id: 'start-with-guidance' }, { text: 'Use staging', choice: 'dev:fix' }],

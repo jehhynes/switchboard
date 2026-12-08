@@ -23,7 +23,7 @@ export const ANSWER: Route<RequestAnswer, { answered: true }> = {
   path: `${PAGE_COMMAND_PATH}answer`,
   input: expecting('Expected {pageKey, scopeGen, sessionId, requestId, answer}.', objectOf<RequestAnswer>({ scopeGen: numberSchema, sessionId: stringSchema, requestId: stringSchema, answer: answerSchema })),
   response: objectOf<{ answered: true }>({ answered: trueSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'session' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -35,7 +35,7 @@ export const RESUME: Route<Resume, { resumed: true }> = {
   path: `${PAGE_COMMAND_PATH}resume`,
   input: expecting('Expected {pageKey, scopeGen, opId, sessionId}.', objectOf<Resume>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema })),
   response: objectOf<{ resumed: true }>({ resumed: trueSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'session' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -56,7 +56,7 @@ export const PROMPT_KEY: Route<PromptKeyPress, { done: true }> = {
     objectOf<PromptKeyPress>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), prompt: stringSchema, key: oneOf<PromptKeyName>('1', '2', '3', '4', '5', '6', '7', '8', '9', 'escape', 'next') }),
   ),
   response: objectOf<{ done: true }>({ done: trueSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'session' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -92,7 +92,7 @@ export const CONSOLE_INPUT: Route<ConsoleInput, { done: true }> = {
     },
   },
   response: objectOf<{ done: true }>({ done: trueSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -106,7 +106,7 @@ export const CONSOLE_STREAM: StreamRoute<{ sessionId: string }> = {
   path: `${PAGE_COMMAND_PATH}console`,
   input: expecting('Expected ?pageKey&sessionId.', objectOf<{ sessionId: string }>({ sessionId: stringSchema })),
   response: 'stream',
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
 };
 
 /** The largest file the composer attaches. */
@@ -134,7 +134,7 @@ export const UPLOAD: UploadRoute<UploadQuery, { path: string; image: boolean }> 
   request: 'bytes',
   maxBytes: MAX_UPLOAD_BYTES,
   response: objectOf<{ path: string; image: boolean }>({ path: stringSchema, image: booleanSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'session' },
   timeoutMs: UPLOAD_MS,
 };
 
@@ -150,6 +150,6 @@ export const PICKER_FILES: Route<{ q: string }, { files: PickerFile[] }, 'GET'> 
   path: `${PAGE_COMMAND_PATH}files`,
   input: expecting('Expected pageKey and q.', objectOf<{ q: string }>({ q: { parse: (value) => (value === undefined ? { value: '' } : stringSchema.parse(value)) } })),
   response: objectOf<{ files: PickerFile[] }>({ files: arrayOf(objectOf<PickerFile>({ path: stringSchema, dir: booleanSchema })) }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: READ_MS,
 };

@@ -3,6 +3,8 @@ import { REFUSAL } from '@switchboard/core';
 import type { Route } from '@switchboard/core';
 import type { ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@switchboard/core/route';
 import type { PageOrigin } from '../access/pageAccess.js';
+import { checkScope } from '../access/pageScopes.js';
+import type { PageScope, ScopeIds, ScopeRefusal, ScopeSource, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import type { Why } from './commandResult.js';
 import { NO_ARTIFACT } from './commandResult.js';
 import type { ArtifactFile, ServedFile } from './fileReplies.js';
@@ -31,6 +33,8 @@ export interface RouteContext {
   remote: boolean;
   /** The checked origin and sign-in for a download or a read with an optional cookie. */
   page?: { origin: string; signedIn: boolean };
+  /** The pages' scopes, which the router checks a `work-item` or `session` route against; the page port's alone. */
+  scopes?: ScopeSource;
 }
 
 /** The statuses a route handler refuses with: any but 200, so only a body of the route's declared response answers 200. */
@@ -79,6 +83,8 @@ export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O>, handl
 export function handleRoute<I, O>(route: PublicReadRoute<I, O>, handle: (input: I, context: RouteContext) => RouteReply<O>): RouteHandler<Reply>;
 export function handleRoute<I>(route: DownloadRoute<I>, handle: (input: I, context: RouteContext) => DownloadReply): RouteHandler<Reply>;
 export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O> | PublicReadRoute<I, O> | DownloadRoute<I>, handle: (input: I, context: RouteContext) => Reply | Promise<Reply>, malformed?: (body: unknown, error: string) => void): RouteHandler<Reply | Promise<Reply>> {
+  declares(route, 'none', 'page');
+
   const answer = (body: unknown, context: RouteContext): Reply | Promise<Reply> => {
     const input = route.input.parse(body);
 
@@ -93,6 +99,75 @@ export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O> | Publ
   return { route, answer: route.response === 'download' || route.access.cookie === 'optional' ? answer : async (body, context) => answer(body, context) };
 }
 
+/** Throws at startup for a handler that does not take the scope its route declares, so no scoped route is served unchecked. */
+function declares(route: { path: string; access: { scope: string } }, ...scopes: string[]): void {
+  if (!scopes.includes(route.access.scope)) {
+    throw new Error(`${route.path} declares the ${route.access.scope} scope, which this handler does not take.`);
+  }
+}
+
+/** The router's check of a scoped route's input against the page's scope: the checked scope, or why not. */
+function scopeOf(route: { path: string; access: { scope: string } }, need: 'work-item' | 'session', input: unknown, context: RouteContext): ScopeRefusal | WorkItemScope {
+  if (context.scopes === undefined) {
+    throw new Error(`${route.path} needs the page's scopes, which only the page's router has.`);
+  }
+
+  return checkScope(context.scopes, context.key, need, input as ScopeIds);
+}
+
+/**
+ * A route's answer before the scope is checked, or undefined to go on: a refusal of its input that comes first, or a repeated command's first
+ * answer, so a command retried after its scope moved answers as it first did. `shown` is the page's scope as it is now, unchecked, for a command
+ * whose repeat is kept by the work item the page shows.
+ */
+export type Before<I, O> = (input: I, context: RouteContext, shown: PageScope | null) => RouteReply<O> | Promise<RouteReply<O>> | undefined;
+
+/**
+ * A scoped route's options: its answer before the scope check ({@link Before}), and its answer when the scope does not hold, such as the same
+ * refusal kept as a command's first answer.
+ */
+export interface ScopedOptions<I, O> {
+  before?: Before<I, O>;
+  refused?: (why: ScopeRefusal, context: RouteContext, input: I) => RouteReply<O>;
+}
+
+/** Joins a `work-item` or `session` route to the handler, which runs on parsed input once the router checked its scope, and gets that scope. */
+function handleScoped<I, O, S extends WorkItemScope>(route: Route<I, O>, need: 'work-item' | 'session', handle: (input: I, scope: S, context: RouteContext) => Promise<RouteReply<O>>, { before, refused }: ScopedOptions<I, O>): RouteHandler {
+  declares(route, need);
+
+  return {
+    route,
+    answer: async (body, context) => {
+      const input = route.input.parse(body);
+
+      if ('error' in input) {
+        return { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } };
+      }
+
+      // Found in the same turn as the handler runs, so a repeat that comes while the first runs finds it.
+      const first = before?.(input.value, context, context.scopes?.isPage(context.key) === true ? context.scopes.scope(context.key) : null);
+
+      if (first !== undefined) {
+        return first;
+      }
+
+      const scope = scopeOf(route, need, input.value, context);
+
+      return 'recheck' in scope ? handle(input.value, scope as S, context) : (refused?.(scope, context, input.value) ?? scope);
+    },
+  };
+}
+
+/** Joins a `work-item` route to the handler, which gets the page's selected work item as the router checked it. */
+export function handleWorkItemRoute<I, O>(route: Route<I, O>, handle: (input: I, scope: WorkItemScope, context: RouteContext) => Promise<RouteReply<O>>, options: ScopedOptions<I, O> = {}): RouteHandler {
+  return handleScoped(route, 'work-item', handle, options);
+}
+
+/** Joins a `session` route to the handler, which gets the page's current session as the router checked it. */
+export function handleSessionRoute<I, O>(route: Route<I, O>, handle: (input: I, scope: SessionScope, context: RouteContext) => Promise<RouteReply<O>>, options: ScopedOptions<I, O> = {}): RouteHandler {
+  return handleScoped(route, 'session', handle, options);
+}
+
 /** What the router learned of a stream's caller: where it came from, its sign-in, and its page key, empty for a stream that names none. */
 export interface StreamCaller {
   request: IncomingMessage;
@@ -100,6 +175,8 @@ export interface StreamCaller {
   origin: PageOrigin;
   signIn: string | null;
   key: string;
+  /** The pages' scopes, which the router checks a `work-item` stream against. */
+  scopes?: ScopeSource;
 }
 
 /** A declared stream with the server's opener, for a caller the router let through. */
@@ -111,6 +188,8 @@ export interface StreamHandler {
 
 /** Joins a stream's declaration to the server's opener, which runs only on a query the declaration parsed. */
 export function handleStream<I>(route: StreamRoute<I>, open: (caller: StreamCaller, input: I) => void): StreamHandler {
+  declares(route, 'none', 'page');
+
   return {
     route,
     open: (caller, query) => {
@@ -126,37 +205,94 @@ export function handleStream<I>(route: StreamRoute<I>, open: (caller: StreamCall
   };
 }
 
-/** Joins an upload route's declaration to the server's handler, which runs only on a query the declaration parsed, with the file's bytes. */
-export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
+/**
+ * Joins a `work-item` stream's declaration to the server's opener, which runs on a parsed query once the router checked its scope; `refused`
+ * tells the caller why the scope does not hold, on a stream the opener's own events carry.
+ */
+export function handleWorkItemStream<I>(route: StreamRoute<I>, open: (caller: StreamCaller, input: I, scope: WorkItemScope) => void, refused: (caller: StreamCaller, why: ScopeRefusal) => void): StreamHandler {
+  declares(route, 'work-item');
+
+  return {
+    route,
+    open: (caller, query) => {
+      const input = route.input.parse(query);
+
+      if ('error' in input) {
+        return input.error;
+      }
+
+      const scope = scopeOf(route, 'work-item', input.value, { key: caller.key, remote: caller.origin.host !== null, ...(caller.scopes === undefined ? {} : { scopes: caller.scopes }) });
+
+      if ('recheck' in scope) {
+        open(caller, input.value, scope);
+      } else {
+        refused(caller, scope);
+      }
+
+      return null;
+    },
+  };
+}
+
+/**
+ * Joins a `session` upload route's declaration to the server's handler, which runs only on a query the declaration parsed, once the file's bytes
+ * are read and the router checked the scope.
+ */
+export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, scope: SessionScope, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
+  declares(route, 'session');
+
   return {
     route,
     answer: async (query, context, bytes = Buffer.alloc(0)) => {
       const input = route.input.parse(query);
 
-      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, bytes, context);
+      if ('error' in input) {
+        return { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } };
+      }
+
+      const scope = scopeOf(route, 'session', input.value, context);
+
+      return 'recheck' in scope ? handle(input.value, bytes, scope as SessionScope, context) : scope;
     },
   };
 }
 
-/** Joins a file route's declaration to the server's handler, which answers a file or a refusal. */
-export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, context: RouteContext) => Promise<FileReply>): RouteHandler {
+/**
+ * Joins a `work-item` file route's declaration to the server's handler, which answers a file or a refusal for the scope the router checked;
+ * `refused` is the route's own answer when the scope does not hold.
+ */
+export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, scope: WorkItemScope, context: RouteContext) => Promise<FileReply>, refused?: (why: ScopeRefusal, context: RouteContext) => FileReply): RouteHandler {
+  declares(route, 'work-item');
+
   return {
     route,
     answer: async (query, context) => {
       const input = route.input.parse(query);
 
-      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
+      if ('error' in input) {
+        return { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } };
+      }
+
+      const scope = scopeOf(route, 'work-item', input.value, context);
+
+      return 'recheck' in scope ? handle(input.value, scope, context) : (refused?.(scope, context) ?? scope);
     },
   };
 }
 
-/** Joins an artifact route's declaration to the server's lookup of a name for a page key, null for any name it does not serve. */
-export function handleArtifact(route: ArtifactRoute, find: (name: string, context: RouteContext) => ArtifactFile | null): RouteHandler {
+/**
+ * Joins an artifact route's declaration to the server's lookup of a name in the page's work item, which the router checked; null for any name
+ * it does not serve. A page key outside its scope is answered as a name it does not serve.
+ */
+export function handleArtifact(route: ArtifactRoute, find: (name: string, scope: WorkItemScope) => ArtifactFile | null): RouteHandler {
+  declares(route, 'work-item');
+
   return {
     route,
     answer: async (body, context) => {
       const input = route.input.parse(body);
-      const file = 'error' in input ? null : find(input.value.name, context);
+      const scope = 'error' in input ? null : scopeOf(route, 'work-item', input.value, context);
+      const file = 'error' in input || scope === null || !('recheck' in scope) ? null : find(input.value.name, scope);
 
       return file === null ? NO_ARTIFACT : { status: 200, body: null, artifact: file };
     },

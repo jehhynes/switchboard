@@ -6,13 +6,15 @@ import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
 import { HolderClient } from '@switchboard/holder';
 import { Host } from '@switchboard/holder/host';
 import { Activity } from '../../activity.js';
-import { PageScopes } from '../../access/pageScopes.js';
+import { NOT_SHOWN, NOTHING_OPEN, PageScopes } from '../../access/pageScopes.js';
 import { FakeHeld, hubOf, select as selectOn, stored, useTempDir, dir, world } from '../../conversation/test/conversationFixtures.js';
-import { promptKeyVia, promptVia } from '../../conversation/test/sessionRouteCalls.js';
+import { promptKeyVia, promptVia, scopedBy } from '../../conversation/test/sessionRouteCalls.js';
 import { claudeService } from '../../test/claudeService.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
-import { NOW } from '../../test/viewFixtures.js';
+import { NOW, session } from '../../test/viewFixtures.js';
+import type { Session as StoredSession } from '@switchboard/core';
+import { heldRecord } from '@switchboard/claude';
 import { PagePrompts } from '../terminalPrompts.js';
 
 useTempDir();
@@ -27,7 +29,7 @@ function setup() {
   const hub = hubOf(scopes);
   const providerView = (session: Parameters<typeof sessionViewOf>[1]) => sessionViewOf(BUILT_IN_PROVIDERS, session);
   const service = claudeService({ providerView, activity: new Activity(), store, pageScopes: scopes, hub, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
-  const prompts = new PagePrompts({ scopes, session: (id) => store.sessions.session(id), providerView, prompts: (session) => service.prompts(session), input: held, now: () => NOW, sleep: async () => {}, log: () => {} });
+  const prompts = scopedBy(new PagePrompts({ session: (id) => store.sessions.session(id), providerView, prompts: (session) => service.prompts(session), input: held, now: () => NOW, sleep: async () => {}, log: () => {} }), scopes);
 
   stored(store, view);
   scopes.update(view.view);
@@ -40,7 +42,7 @@ function setup() {
   };
   const select = (on: PageScopes, key: string, input: { workItemId: number; sessionId?: string | null }) => selectOn(on, service, key, input);
 
-  return { store, scopes, hub, prompts, held, openPage, select };
+  return { store, view, scopes, hub, prompts, held, openPage, select };
 }
 
 describe('PagePrompts', () => {
@@ -216,5 +218,126 @@ describe('PagePrompts', () => {
     expect((await press('3', 'k5', third.id)).body).toEqual({ error: 'The terminal shows something else now. Answer there, or try again here.' });
     expect(held.writes).toEqual(['\u001b[B']);
     expect(checked).toEqual([held.rev - 1]);
+  });
+});
+
+describe('a prompt key whose page moves while it waits for the session’s lane', () => {
+  const permission = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
+
+  /** A page on work item 3's session s3 at a permission prompt, whose press waits for the lane until `release`. */
+  async function waiting() {
+    const t = setup();
+    const page = t.openPage();
+    const reserve = t.held.reserve.bind(t.held);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+
+    t.select(t.scopes, page.key, { workItemId: 3 });
+    t.held.shown = permission;
+    t.store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+
+    const shown = ((await promptVia(t.prompts, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
+
+    t.held.reserve = async (...args) => {
+      await gate;
+      return reserve(...args);
+    };
+
+    const pressed = promptKeyVia(t.prompts, { pageKey: page.key, scopeGen: 1, opId: 'k', sessionId: 's3', launch: null, prompt: shown.id, key: '1' });
+
+    await new Promise((done) => setTimeout(done, 0));
+    return { ...t, page, release, pressed };
+  }
+
+  const moves: Array<[string, (t: Awaited<ReturnType<typeof waiting>>) => void, { error: string; code: string }]> = [
+    ['another session selected', ({ select, scopes, page }) => void select(scopes, page.key, { workItemId: 2 }), { error: NOT_SHOWN, code: 'out-of-scope' }],
+    [
+      'the session ended and a new one is current',
+      ({ store, scopes, view }) => {
+        store.sessions.updateSession('s3', { state: 'ended' });
+        store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: NOW + 1 }) as StoredSession);
+        scopes.update(view.view);
+      },
+      { error: NOT_SHOWN, code: 'out-of-scope' },
+    ],
+    [
+      'the work item deleted',
+      ({ store, scopes, view }) => {
+        store.work.deleteWorkItem(3);
+        scopes.update(view.view);
+      },
+      { error: NOTHING_OPEN, code: 'out-of-scope' },
+    ],
+  ];
+
+  it.each(moves)('presses nothing once %s, refused as the page’s scope', async (_name, move, refusal) => {
+    const t = await waiting();
+
+    move(t);
+    t.release();
+    expect(await t.pressed).toEqual({ status: 403, body: refusal });
+    expect(t.held.writes).toEqual([]);
+    expect(t.held.released).toBe(t.held.reservations.length);
+  });
+
+  it('presses nothing when the page moves while the screen is read', async () => {
+    const t = setup();
+    const page = t.openPage();
+    const screen = t.held.screen.bind(t.held);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+
+    t.select(t.scopes, page.key, { workItemId: 3 });
+    t.held.shown = permission;
+    t.store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+
+    const shown = ((await promptVia(t.prompts, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
+
+    t.held.screen = async (session) => {
+      await gate;
+      return screen(session);
+    };
+
+    const pressed = promptKeyVia(t.prompts, { pageKey: page.key, scopeGen: 1, opId: 'k', sessionId: 's3', launch: null, prompt: shown.id, key: '1' });
+
+    await new Promise((done) => setTimeout(done, 0));
+    t.select(t.scopes, page.key, { workItemId: 2 });
+    release();
+    expect(await pressed).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
+    expect(t.held.writes).toEqual([]);
+  });
+
+  it('refuses as the page’s scope a press whose screen read failed while the page moved', async () => {
+    const t = setup();
+    const page = t.openPage();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+
+    t.select(t.scopes, page.key, { workItemId: 3 });
+    t.held.shown = permission;
+    t.store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+
+    const shown = ((await promptVia(t.prompts, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
+
+    t.held.screen = async () => {
+      await gate;
+      throw new Error('The terminal holder closed the connection.');
+    };
+
+    const pressed = promptKeyVia(t.prompts, { pageKey: page.key, scopeGen: 1, opId: 'k', sessionId: 's3', launch: null, prompt: shown.id, key: '1' });
+
+    await new Promise((done) => setTimeout(done, 0));
+    t.select(t.scopes, page.key, { workItemId: 2 });
+    release();
+    expect(await pressed).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
+    expect(t.held.writes).toEqual([]);
+  });
+
+  it('presses the key when the page still shows the session', async () => {
+    const t = await waiting();
+
+    t.release();
+    expect(await t.pressed).toEqual({ status: 200, body: { done: true } });
+    expect(t.held.writes).toEqual(['1']);
   });
 });

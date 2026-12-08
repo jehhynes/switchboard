@@ -36,7 +36,7 @@ export const SELECT: Route<Select, { scopeGen: number | null }> = {
     withOpId(objectOf<Select>({ workItemId: integerSchema, sessionId: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
   ),
   response: objectOf<{ scopeGen: number | null }>({ scopeGen: nullOr(numberSchema) }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: NAVIGATION_MS,
 };
 
@@ -65,7 +65,7 @@ export const SEEN: Route<Seen, { unread: number }> = {
     ),
   ),
   response: objectOf<{ unread: number }>({ unread: numberSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -82,6 +82,6 @@ export const PAGE_FOCUS: Route<Focus, { focused: boolean }> = {
   path: `${PAGE_COMMAND_PATH}page-focus`,
   input: expecting('Expected {pageKey, focused, notify?}.', objectOf<Focus>({ focused: booleanSchema, notify: absentOr(booleanSchema) })),
   response: objectOf<{ focused: boolean }>({ focused: booleanSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };

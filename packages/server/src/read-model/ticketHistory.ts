@@ -1,14 +1,11 @@
 import type { ProviderSessionView, Registry, ReportTool, Session, TicketHistory } from '@switchboard/core';
 import { TICKET_HISTORY } from '@switchboard/protocol/viewRoutes';
-import { pageClosed } from '../access/pageScopes.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { CATEGORIES, historyView } from './history.js';
 import type { KeyLabels } from './rows.js';
 
 export interface TicketHistoryDeps {
-  /** Whether a connected page holds the key. */
-  isPage(key: string): boolean;
   /** The ticket's stored History, or null for a ticket the store does not know. */
   history(ticketId: number): TicketHistory | null;
   now(): number;
@@ -24,16 +21,12 @@ export interface TicketHistoryDeps {
 
 /**
  * `page-history {pageKey, ticketId}` (architecture.md § Web page): a ticket's History, built by the server (`historyView`), with the filter chips'
- * categories: `{view, categories}`. 403 for a key that is not a page's, 409 for a ticket the store does not know.
+ * categories: `{view, categories}`. 409 for a ticket the store does not know.
  */
 export function ticketHistoryRoute(deps: TicketHistoryDeps): RouteHandler {
   const provider = (id: string) => deps.providers().find((one) => one.id === id);
 
-  return handleRoute(TICKET_HISTORY, async ({ ticketId }, { key }) => {
-    if (!deps.isPage(key)) {
-      return pageClosed();
-    }
-
+  return handleRoute(TICKET_HISTORY, async ({ ticketId }) => {
     const history = deps.history(ticketId);
 
     if (history === null) {

@@ -54,9 +54,9 @@ describe('PageTargets', () => {
 });
 
 describe('the page-focus route', () => {
-  it("takes a page's focus and whether it may show notifications, which pick the page that alerts, only for a key a connected page holds", async () => {
+  it("takes a page's focus and whether it may show notifications, which pick the page that alerts", async () => {
     const pages = new PageTargets();
-    const route = pageFocusRoute(pages, (key) => key === 'app1' || key === 'app2');
+    const route = pageFocusRoute(pages);
     const focus = async (key: string, body: Record<string, unknown>) => declared(PAGE_FOCUS, await route.answer({ pageKey: key, ...body }, { key, remote: false }));
 
     pages.opened('app1', true);
@@ -66,10 +66,6 @@ describe('the page-focus route', () => {
     expect(pages.alerting('auto')).toBe('app1');
     // A page that says it may no longer show notifications loses its turn.
     expect(await focus('app1', { focused: false, notify: false })).toEqual({ status: 200, body: { focused: false } });
-    expect(pages.alerting('auto')).toBe('app2');
-
-    pages.opened('gone', true);
-    expect(await focus('gone', { focused: true, notify: true })).toMatchObject({ status: 403, body: { code: 'page-closed' } });
     expect(pages.alerting('auto')).toBe('app2');
   });
 });

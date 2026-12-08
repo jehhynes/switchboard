@@ -9,7 +9,7 @@ import { PageScopes } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';
 import { NOW as VIEW_NOW, session } from '../../test/viewFixtures.js';
-import { imageType, pageUpload, safeName, UPLOAD_DIR, writeUpload } from '../uploads.js';
+import { imageType, pageUploadRoute, safeName, UPLOAD_DIR, writeUpload } from '../uploads.js';
 import { stored, world } from './conversationFixtures.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
@@ -127,42 +127,43 @@ describe('files a web page attaches', () => {
 });
 
 describe('the upload command', () => {
-  it("writes a file the page attaches only for its selected conversation's current session that takes a message, at its scope generation", () => {
+  it("writes a file the page attaches only for its selected conversation's current session that takes a message, at its scope generation", async () => {
     const store = migrated.open();
     const view = world();
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
     let refuses: string | null = null;
-    const deps = { scopes, session: (id: string) => store.sessions.session(id), refusesMessages: (one: { id: string }) => (one.id === 's3' ? refuses : 'Not this session.'), now: () => NOW, dir: join(dir, 'uploads') };
-    const upload = (key: string, scopeGen: number, name: string, bytes: Buffer) => pageUpload(deps, key, scopeGen, name, bytes);
+    const deps = { session: (id: string) => store.sessions.session(id), refusesMessages: (one: { id: string }) => (one.id === 's3' ? refuses : 'Not this session.'), now: () => NOW, dir: join(dir, 'uploads') };
+    const route = pageUploadRoute(deps);
+    const upload = (key: string, scopeGen: number, name: string, bytes: Buffer) => route.answer({ scopeGen: String(scopeGen), name }, { key, remote: false, scopes }, bytes);
 
     stored(store, view);
     scopes.update(view.view);
 
     const page = scopes.openPage();
 
-    expect(upload(page, 0, 'a.png', PNG).status).toBe(403);
+    expect((await upload(page, 0, 'a.png', PNG)).status).toBe(403);
     scopes.select(page, 3);
-    expect(upload('forged', 1, 'a.png', PNG).status).toBe(403);
-    expect(upload(page, 0, 'a.png', PNG)).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    expect((await upload('forged', 1, 'a.png', PNG)).status).toBe(403);
+    expect(await upload(page, 0, 'a.png', PNG)).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
 
     // The server's answer is the one its declaration reads.
-    const written = declared(UPLOAD, upload(page, 1, 'a.png', PNG));
+    const written = declared(UPLOAD, await upload(page, 1, 'a.png', PNG));
 
     expect(written).toEqual({ status: 200, body: { path: expect.stringMatching(/[\\/]uploads[\\/]pasted-\d{8}-\d{6}-[0-9a-f]{6}\.png$/), image: true } });
     expect(readFileSync((written.body as { path: string }).path)).toEqual(PNG);
-    expect(upload(page, 1, 'notes.png', Buffer.from('hello'))).toEqual({ status: 400, body: { error: 'notes.png is not a PNG, JPEG, GIF or WebP image.' } });
+    expect(await upload(page, 1, 'notes.png', Buffer.from('hello'))).toEqual({ status: 400, body: { error: 'notes.png is not a PNG, JPEG, GIF or WebP image.' } });
 
     // A session that takes no message takes no file, with the conversation's reason.
     refuses = 'The session has ended.';
-    expect(upload(page, 1, 'b.txt', Buffer.from('b'))).toEqual({ status: 409, body: { error: 'The session has ended.' } });
+    expect(await upload(page, 1, 'b.txt', Buffer.from('b'))).toEqual({ status: 409, body: { error: 'The session has ended.' } });
 
     // An earlier session the page shows read-only takes none.
     refuses = null;
     store.sessions.insertSession(session({ id: 's4', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: VIEW_NOW + 1 }) as StoredSession);
     scopes.update(view.view);
     scopes.select(page, 3, 's3');
-    expect(upload(page, scopes.scope(page)!.scopeGen, 'c.txt', Buffer.from('c'))).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
+    expect(await upload(page, scopes.scope(page)!.scopeGen, 'c.txt', Buffer.from('c'))).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
     expect(readdirSync(join(dir, 'uploads'))).toHaveLength(1);
   });
 });

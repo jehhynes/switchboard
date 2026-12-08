@@ -90,7 +90,7 @@ export const SEND: Route<Send, { message: MessageView }> = {
     },
   },
   response: objectOf<{ message: MessageView }>({ message: messageSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'session' },
   timeoutMs: SEND_TRY_MS,
 };
 
@@ -133,7 +133,7 @@ export const CARD_DRAFT: Route<CardDraftChange, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}card-draft`,
   input: expecting('Expected {pageKey, scopeGen, opId, sessionId, card, draft}.', objectOf<CardDraftChange>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, card: cardKeySchema, draft: draftSchema })),
   response: objectOf<{ done: true }>({ done: trueSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'session' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -148,7 +148,7 @@ export const CARD_DISMISS: Route<CardDismissal, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}card-dismiss`,
   input: expecting('Expected {pageKey, scopeGen, opId, sessionId, card, slug}.', objectOf<CardDismissal>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, card: cardKeySchema, slug: slugSchema })),
   response: objectOf<{ done: true }>({ done: trueSchema }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'session' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -173,7 +173,7 @@ export const PROMPT: Route<SessionRead, { prompt: ScreenPrompt | null }> = {
   path: `${PAGE_COMMAND_PATH}prompt`,
   input: sessionRead,
   response: objectOf<{ prompt: ScreenPrompt | null }>({ prompt: nullOr(screenPrompt) }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'session' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -193,7 +193,7 @@ export const CONTEXT_DETAILS: Route<SessionRead, { details: ContextDetails }> = 
   path: `${PAGE_COMMAND_PATH}context-details`,
   input: sessionRead,
   response: objectOf<{ details: ContextDetails }>({ details }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: CONTEXT_DETAILS_MS,
 };
 
@@ -203,6 +203,6 @@ export const COMMANDS: Route<SessionRead, { commands: SlashCommand[] }> = {
   path: `${PAGE_COMMAND_PATH}commands`,
   input: sessionRead,
   response: objectOf<{ commands: SlashCommand[] }>({ commands: arrayOf(objectOf<SlashCommand>({ name: stringSchema, description: stringSchema })) }),
-  access: { localOnly: false },
+  access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };

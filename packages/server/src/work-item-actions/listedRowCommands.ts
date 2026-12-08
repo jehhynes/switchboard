@@ -9,13 +9,11 @@ import type { Snapshot } from '../read-model/snapshot.js';
 import { parseAction } from './operatorEvents.js';
 import { OPEN_IN_VSCODE, rowOpenUrl } from './pageOpens.js';
 import { RowCommands } from './rowCommands.js';
-import type { RowCommandsDeps } from './rowCommands.js';
 import { runAction } from './workActions.js';
 import type { WorkActions } from './workActions.js';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 
 interface ListedRowCommandsDeps {
-  pageScopes: RowCommandsDeps['pageScopes'];
   views(): { model: Pick<ReadModel, 'groups'>; snapshot: Pick<Snapshot, 'workItems' | 'pool' | 'repoKeys'> };
   workActions: WorkActions;
   send(event: FlowEvent): string | null;
@@ -25,7 +23,7 @@ interface ListedRowCommandsDeps {
 }
 
 /** The page's row commands, checked against the current list. */
-export function listedRowCommands({ pageScopes, views, workActions, send, launch, windows, log }: ListedRowCommandsDeps): RowCommands {
+export function listedRowCommands({ views, workActions, send, launch, windows, log }: ListedRowCommandsDeps): RowCommands {
   /** Runs the action on the current row. Uses `gone` if the row is missing and `cannot` if parsing rejects the event before dispatch. */
   const runListed = (target: RowTarget, id: string, sent: RowControl, gone: string, cannot: string) => {
     const { model, snapshot } = views();
@@ -39,7 +37,6 @@ export function listedRowCommands({ pageScopes, views, workActions, send, launch
   };
   // The list rows' commands from the page (architecture.md § Web page).
   return new RowCommands({
-    pageScopes,
     // The page's row actions run the registered work item actions, rechecked against the row as it is now (architecture.md § Web page).
     rowAction: (workItemId, name, extra) => runListed({ workItemId }, name.id, extra, 'This work item is no longer in the list.', 'This work item can no longer do that.'),
     // A pool ticket's actions, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).

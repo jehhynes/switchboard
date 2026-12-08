@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
-import { declaredMethods } from '../../routes/test/declared.js';
+import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';
 import { NOW, item } from '../../test/viewFixtures.js';
 import { PageHub } from '../pageHub.js';
-import { TabChoice } from '../tabChoice.js';
+import { TabChoice, tabChoiceRoute } from '../tabChoice.js';
 
 function setup() {
   const store = migrated.open();
@@ -17,7 +17,8 @@ function setup() {
   let keys = 0;
   const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
   const hub = new PageHub({ isPage: (key) => scopes.isPage(key), now: () => NOW });
-  const tabs = declaredMethods(new TabChoice(hub, scopes, store.pageState), { choose: PAGE_TABS });
+  const route = tabChoiceRoute(new TabChoice(hub, scopes, store.pageState));
+  const choose = async (key: string, input: Record<string, unknown>) => declared(PAGE_TABS, await route.answer({ pageKey: key, ...input }, { key, remote: false, scopes }));
   const openPage = (workItemId: number | null) => {
     const key = scopes.openPage();
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
@@ -30,12 +31,12 @@ function setup() {
     return { key, frames };
   };
 
-  return { store, ids, hub, tabs, openPage };
+  return { store, ids, hub, choose, openPage };
 }
 
-describe('TabChoice', () => {
-  it("keeps a page's tabs for its work item in the store, sends them in hello and to every page showing it, the sender's with its opId", () => {
-    const { store, ids, hub, tabs, openPage } = setup();
+describe('TabChoice', async () => {
+  it("keeps a page's tabs for its work item in the store, sends them in hello and to every page showing it, the sender's with its opId", async () => {
+    const { store, ids, hub, choose, openPage } = setup();
     const workItemId = ids[0]!;
     const page = openPage(workItemId);
     const phone = openPage(workItemId);
@@ -43,11 +44,11 @@ describe('TabChoice', () => {
     const ofTabs = (frames: Array<{ type: string }>) => frames.filter((frame) => frame.type === 'tabs');
 
     expect(page.frames[0]).toMatchObject({ type: 'hello', tabs: null });
-    expect(tabs.choose(page.key, { workItemId, tab: 'artifact:chat/plan.md' })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [] } } });
-    expect(tabs.choose(page.key, { workItemId, close: { path: 'chat/old.md', updatedAt: 5 } })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } } });
+    expect(await choose(page.key, { workItemId, tab: 'artifact:chat/plan.md' })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [] } } });
+    expect(await choose(page.key, { workItemId, close: { path: 'chat/old.md', updatedAt: 5 } })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } } });
     // One artifact at a time: a second device closing another keeps the first, and reopening drops only its own.
-    expect(tabs.choose(phone.key, { workItemId, close: { path: 'chat/b.md', updatedAt: 6 } }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }, { path: 'chat/b.md', updatedAt: 6 }] } });
-    expect(tabs.choose(phone.key, { workItemId, reopen: 'chat/b.md' }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
+    expect((await choose(phone.key, { workItemId, close: { path: 'chat/b.md', updatedAt: 6 } })).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }, { path: 'chat/b.md', updatedAt: 6 }] } });
+    expect((await choose(phone.key, { workItemId, reopen: 'chat/b.md' })).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
     expect(store.pageState.pageTabs(workItemId)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     expect(hub.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     // Every page showing the work item hears each change, the sender too, in the order the server took them; a page elsewhere does not.
@@ -56,19 +57,19 @@ describe('TabChoice', () => {
     expect(ofTabs(page.frames).at(-1)).toMatchObject({ workItemId, tabs: { closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
     expect(ofTabs(elsewhere.frames)).toEqual([]);
     // The sender's `tabs` carries its request's opId, so it knows the event that first holds its change; the other pages' carry none.
-    tabs.choose(page.key, { workItemId, reopen: 'chat/old.md', opId: 'op-1' });
+    await choose(page.key, { workItemId, reopen: 'chat/old.md', opId: 'op-1' });
     expect(ofTabs(page.frames).at(-1)).toMatchObject({ workItemId, opId: 'op-1', tabs: { closed: [] } });
     expect(ofTabs(phone.frames).at(-1)).not.toHaveProperty('opId');
   });
 
-  it("refuses another work item's tabs, a page with none selected and a key no page holds, keeping nothing", () => {
-    const { store, ids, hub, tabs, openPage } = setup();
+  it("refuses another work item's tabs, a page with none selected and a key no page holds, keeping nothing", async () => {
+    const { store, ids, hub, choose, openPage } = setup();
     const page = openPage(ids[1]!);
     const empty = openPage(null);
 
-    expect(tabs.choose(page.key, { workItemId: ids[0]!, tab: 'console' })).toMatchObject({ status: 403, body: { code: 'out-of-scope' } });
-    expect(tabs.choose(empty.key, { workItemId: ids[0]!, tab: 'console' })).toMatchObject({ status: 403, body: { code: 'out-of-scope' } });
-    expect(tabs.choose('forged', { workItemId: ids[0]!, tab: 'console' })).toMatchObject({ status: 403, body: { code: 'page-closed' } });
+    expect(await choose(page.key, { workItemId: ids[0]!, tab: 'console' })).toMatchObject({ status: 403, body: { code: 'out-of-scope' } });
+    expect(await choose(empty.key, { workItemId: ids[0]!, tab: 'console' })).toMatchObject({ status: 403, body: { code: 'out-of-scope' } });
+    expect(await choose('forged', { workItemId: ids[0]!, tab: 'console' })).toMatchObject({ status: 403, body: { code: 'page-closed' } });
     expect(store.pageState.pageTabs(ids[0]!)).toBeNull();
     // A page with no work item selected gets no tabs in its hello.
     expect(hub.hello(empty.key)).not.toHaveProperty('tabs');

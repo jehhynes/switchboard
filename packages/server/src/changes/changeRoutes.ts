@@ -1,5 +1,5 @@
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
-import { handleFileRoute, handleRoute } from '../routes/routeHandler.js';
+import { handleFileRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { PageChanges } from './changes.js';
 import type { PageStack } from './stack.js';
@@ -11,13 +11,16 @@ import type { PageTree } from './tree.js';
  */
 export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageTree): RouteHandler[] {
   return [
-    handleRoute(CHANGES, async ({ from, to }, { key }) => changes.changes(key, from ?? null, to ?? null)),
-    handleRoute(DIFF, async ({ path, sides, from, to, ws }, { key }) => changes.diff(key, path, sides ?? null, from ?? null, to ?? null, ws ?? null)),
-    handleRoute(FILE, async ({ path, side, from, to }, { key }) => changes.file(key, path, side, from ?? null, to ?? null)),
-    handleFileRoute(FILE_RAW, async ({ path, side, from, to }, { key }) => changes.fileRaw(key, path, side, from ?? null, to ?? null)),
-    handleRoute(STACK, async ({ refresh }, { key }) => stack.stack(key, refresh ?? null)),
-    handleRoute(TREE, async ({ dir }, { key }) => tree.tree(key, dir ?? null)),
-    handleRoute(SEARCH, async (input, { key }) => tree.search(key, new URLSearchParams(Object.entries(input).filter((entry): entry is [string, string] => entry[1] !== undefined)))),
-    handleRoute(MARK_VIEWED, async (input, { key }) => changes.viewedCommand({ ...input, pageKey: key })),
+    handleWorkItemRoute(CHANGES, async ({ from, to }, scope) => changes.changes(scope, from ?? null, to ?? null)),
+    handleWorkItemRoute(DIFF, async ({ path, sides, from, to, ws }, scope) => changes.diff(scope, path, sides ?? null, from ?? null, to ?? null, ws ?? null)),
+    handleWorkItemRoute(FILE, async ({ path, side, from, to }, scope) => changes.file(scope, path, side, from ?? null, to ?? null)),
+    handleFileRoute(FILE_RAW, async ({ path, side, from, to }, scope) => changes.fileRaw(scope, path, side, from ?? null, to ?? null)),
+    handleWorkItemRoute(STACK, async ({ refresh }, scope) => stack.stack(scope, refresh ?? null)),
+    handleWorkItemRoute(TREE, async ({ dir }, scope) => tree.tree(scope, dir ?? null)),
+    handleWorkItemRoute(SEARCH, async (input, scope) => tree.search(scope, new URLSearchParams(Object.entries(input).filter((entry): entry is [string, string] => entry[1] !== undefined)))),
+    handleWorkItemRoute(MARK_VIEWED, async (input, scope) => changes.viewedCommand(scope, input), {
+      before: (input, { key }) => changes.ticked(key, input),
+      refused: (why, { key }, { opId }) => changes.remember(key, opId, why),
+    }),
   ];
 }

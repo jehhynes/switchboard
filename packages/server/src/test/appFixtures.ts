@@ -16,6 +16,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { RouteContext, RouteHandler } from '../routes/routeHandler.js';
+import type { ScopeSource } from '../access/pageScopes.js';
 import { declared } from '../routes/test/declared.js';
 import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
@@ -29,13 +30,13 @@ import { migrated } from './migrated.js';
 import { heldRecord } from '@switchboard/claude';
 
 /** The server's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
-/** By default the caller is this computer's page that holds the body's `pageKey`. */
+/** By default the caller is this computer's page that holds the body's `pageKey`; a scoped route is checked against the app's pages' scopes. */
 export const routeOf =
-  (app: { routes?: readonly RouteHandler[] | undefined }, path: string) =>
+  (app: { routes?: readonly RouteHandler[] | undefined; page?: { scopes: ScopeSource } | undefined }, path: string) =>
   (body: unknown, context: RouteContext = { key: String((body as { pageKey?: unknown } | null)?.pageKey ?? ''), remote: false }) => {
     const handler = app.routes!.find((one) => one.route.path === path)!;
 
-    return handler.answer(body, context).then((reply) => declared(handler.route, reply));
+    return handler.answer(body, context.scopes === undefined && app.page !== undefined ? { ...context, scopes: app.page.scopes } : context).then((reply) => declared(handler.route, reply));
   };
 /** A page's source icon, which turns a source on or off as the list header posts it. */
 export const toggleSource = (app: ServerApp, body: Record<string, unknown>) => routeOf(app, SOURCE_SET.path)(body);

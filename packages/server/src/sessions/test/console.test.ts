@@ -8,8 +8,12 @@ import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
 import { SESSION_RELAUNCHED } from '../../sessions/heldSessions.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
-import type { PageScope } from '../../access/pageScopes.js';
-import { consoleInputVia } from '../../conversation/test/sessionRouteCalls.js';
+import { checkScope, NOT_SHOWN, NOTHING_OPEN, PageScopes } from '../../access/pageScopes.js';
+import { stored, world } from '../../conversation/test/conversationFixtures.js';
+import { migrated } from '../../test/migrated.js';
+import { NOW as VIEW_NOW, session } from '../../test/viewFixtures.js';
+import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
+import { consoleInputVia, scopedBy } from '../../conversation/test/sessionRouteCalls.js';
 import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
 
@@ -26,9 +30,15 @@ function setup(providerView: (session: Session) => ProviderSessionView = session
   let reserveRefused: string | null = null;
   let reserveGate: Promise<void> = Promise.resolve();
   let writeError: string | null = null;
-  const pageConsole = new PageConsole({
+  // Every page shows work item 1.
+  const source: ScopeSource = {
     isPage: (key) => key.startsWith('page-'),
-    scope: (key) => (scopes.get(key) as PageScope | undefined) ?? null,
+    scope: (key) => (scopes.has(key) ? ({ key, workItemId: 1, ...scopes.get(key) } as PageScope) : null),
+    storedSession: () => 'current',
+  };
+  const pageConsole = new PageConsole({
+    isPage: (key) => source.isPage(key),
+    scope: (key) => source.scope(key),
     session: (id) => sessions.get(id) ?? null,
     providerView,
     view: async (session, handlers) => {
@@ -78,8 +88,22 @@ function setup(providerView: (session: Session) => ProviderSessionView = session
     };
   };
 
+  scopedBy(pageConsole, source);
+
+  /** Opens page-1's console on `sessionId` once the router's scope check passed, as the console route does. */
+  const open = (sessionId: string, send: (event: string, data: unknown) => boolean, end: () => void) => {
+    const scope = checkScope(source, 'page-1', 'work-item', { sessionId });
+
+    if (!('recheck' in scope)) {
+      throw new Error(`The router refuses: ${scope.body.error}`);
+    }
+
+    return pageConsole.open({ ...scope, sessionId }, send, end);
+  };
+
   return {
     pageConsole,
+    open,
     scopes,
     sessions,
     calls,
@@ -112,7 +136,7 @@ describe('the page console stream', () => {
     t.sessions.set('s1', held({ provider: 'acme' }));
     const s = t.stream();
     current = t.pageConsole;
-    t.pageConsole.open('page-1', 's1', s.send, s.end);
+    t.open('s1', s.send, s.end);
     await tick();
     t.views[0]!.handlers.onData('screen');
     expect(s.events).toEqual([['terminal', descriptor], ['data', { data: 'screen' }]]);
@@ -124,7 +148,7 @@ describe('the page console stream', () => {
 
     current = t.pageConsole;
 
-    const opened = t.pageConsole.open('page-1', 's1', s.send, s.end);
+    const opened = t.open('s1', s.send, s.end);
 
     expect('close' in opened).toBe(true);
     await tick();
@@ -156,7 +180,7 @@ describe('the page console stream', () => {
 
     const moved = t.stream();
 
-    t.pageConsole.open('page-1', 's1', moved.send, moved.end);
+    t.open('s1', moved.send, moved.end);
     await tick();
     t.scopes.set('page-1', { sessionId: 's2', scopeGen: 4 });
     t.views[0]!.handlers.onData('secret');
@@ -169,7 +193,7 @@ describe('the page console stream', () => {
 
     const back = t.stream();
 
-    t.pageConsole.open('page-1', 's1', back.send, back.end);
+    t.open('s1', back.send, back.end);
     await tick();
     t.scopes.set('page-1', { sessionId: 's1', scopeGen: 7 });
     t.views[1]!.handlers.onData('after a round trip');
@@ -178,22 +202,12 @@ describe('the page console stream', () => {
 
     const resumed = t.stream();
 
-    t.pageConsole.open('page-1', 's1', resumed.send, resumed.end);
+    t.open('s1', resumed.send, resumed.end);
     await tick();
     t.sessions.set('s1', held({ launchId: 'L2' }));
     t.views[2]!.handlers.onData('new launch');
     expect(resumed.events).toEqual([['terminal', CLAUDE_TERMINAL]]);
     expect(resumed.ended()).toBe(1);
-  });
-
-  it('refuses a key that is not a page, and a session the page does not show, without a viewer', () => {
-    const t = setup();
-
-    current = t.pageConsole;
-    expect(t.pageConsole.open('window-1', 's1', () => true, () => undefined)).toEqual({ status: 403, error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page." });
-    expect(t.pageConsole.open('page-1', 's2', () => true, () => undefined)).toEqual({ status: 403, error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' });
-    expect(t.pageConsole.open('page-9', 's1', () => true, () => undefined)).toEqual({ status: 403, error: 'This page has no work item open, so that was not done. Open one and try again.' });
-    expect(t.views).toEqual([]);
   });
 
   it('says why a session has no console: not held, not a Codex thread, a Codex thread not started yet, or a holder that cannot show it', async () => {
@@ -204,7 +218,7 @@ describe('the page console stream', () => {
 
     const codex = t.stream();
 
-    t.pageConsole.open('page-1', 's1', codex.send, codex.end);
+    t.open('s1', codex.send, codex.end);
     expect(codex.events).toEqual([['unavailable', { reason: 'This Codex session has no thread yet, so it has no console.' }]]);
     expect(codex.ended()).toBe(1);
     expect(t.views).toEqual([]);
@@ -219,7 +233,7 @@ describe('the page console stream', () => {
 
     const thread = t.stream();
 
-    t.pageConsole.open('page-1', 's1', thread.send, thread.end);
+    t.open('s1', thread.send, thread.end);
     await tick();
     expect(t.views.map((view) => view.session)).toEqual(['s1']);
     t.views[0]!.handlers.onData('codex');
@@ -233,7 +247,7 @@ describe('the page console stream', () => {
 
     const older = t.stream();
 
-    t.pageConsole.open('page-1', 's1', older.send, older.end);
+    t.open('s1', older.send, older.end);
     await tick();
     expect(older.events).toEqual([['terminal', CLAUDE_TERMINAL], ['unavailable', { reason: 'The terminal holder is from an older build and cannot show its sessions here.' }]]);
     expect(older.ended()).toBe(1);
@@ -247,7 +261,7 @@ describe('the page console stream', () => {
 
     const slow = t.stream();
 
-    t.pageConsole.open('page-1', 's1', slow.send, slow.end);
+    t.open('s1', slow.send, slow.end);
     await tick();
     slow.fill();
     t.views[0]!.handlers.onData('a lot');
@@ -258,7 +272,7 @@ describe('the page console stream', () => {
 
     const lost = t.stream();
 
-    t.pageConsole.open('page-1', 's1', lost.send, lost.end);
+    t.open('s1', lost.send, lost.end);
     await tick();
     t.views[1]!.handlers.onClose('The terminal holder closed the connection.');
     expect(lost.events.at(-1)).toEqual(['closed', { error: 'The terminal holder closed the connection.' }]);
@@ -271,7 +285,7 @@ describe('the page console stream', () => {
     current = t.pageConsole;
 
     const s = t.stream();
-    const opened = t.pageConsole.open('page-1', 's1', s.send, s.end) as { close(): void };
+    const opened = t.open('s1', s.send, s.end) as { close(): void };
 
     opened.close();
     await tick();
@@ -377,5 +391,95 @@ describe('the page console keys', () => {
     t.failWrite('Session s1 has ended.');
     expect(await consoleInputVia(t.pageConsole, keys)).toEqual({ status: 409, body: { error: 'The keys were not typed: Session s1 has ended.' } });
     expect(t.calls).toEqual(['reserve s1 L1', 'release s1']);
+  });
+});
+
+describe('console keys whose page moves while they wait for the session’s lane', () => {
+  /** World's work items in a store, a page on work item 3's session s3, and a console whose reservation waits until `release`. */
+  function world3() {
+    const store = migrated.open();
+    const view = world();
+    let keys = 0;
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
+    const calls: string[] = [];
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    const pageConsole = new PageConsole({
+      isPage: (key) => scopes.isPage(key),
+      scope: (key) => scopes.scope(key),
+      session: (id) => store.sessions.session(id),
+      providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+      view: async () => ({ close: () => undefined }),
+      reserve: async (sessionId) => {
+        await gate;
+        calls.push(`reserve ${sessionId}`);
+        return { current: () => true, release: () => calls.push(`release ${sessionId}`) };
+      },
+      write: async (session, data) => calls.push(`write ${session} ${JSON.stringify(data)}`),
+      size: async () => undefined,
+      log: () => undefined,
+    });
+
+    stored(store, view);
+    scopes.update(view.view);
+    scopedBy(pageConsole, scopes);
+
+    const page = scopes.openPage();
+
+    scopes.select(page, 3);
+    current = pageConsole;
+    return { store, view, scopes, page, pageConsole, calls, release };
+  }
+
+  const moves: Array<[string, (t: ReturnType<typeof world3>) => void, { error: string; code: string }]> = [
+    ['another session selected', ({ scopes, page }) => void scopes.select(page, 2), { error: NOT_SHOWN, code: 'out-of-scope' }],
+    [
+      'the session ended and a new one is current',
+      ({ store, scopes, view }) => {
+        store.sessions.updateSession('s3', { state: 'ended' });
+        store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: 'D:/w3', providerRecord: heldRecord(true), startedAt: VIEW_NOW + 1 }) as Session);
+        scopes.update(view.view);
+      },
+      { error: NOT_SHOWN, code: 'out-of-scope' },
+    ],
+    [
+      'the work item deleted',
+      ({ store, scopes, view }) => {
+        store.work.deleteWorkItem(3);
+        scopes.update(view.view);
+      },
+      { error: NOTHING_OPEN, code: 'out-of-scope' },
+    ],
+  ];
+
+  it.each(moves)('types nothing once %s, refused as the page’s scope', async (_name, move, refusal) => {
+    const t = world3();
+    const typed = consoleInputVia(t.pageConsole, { pageKey: t.page, scopeGen: 1, opId: 'o', sessionId: 's3', launch: null, data: 'y' });
+
+    await tick();
+    move(t);
+    t.release();
+    expect(await typed).toEqual({ status: 403, body: refusal });
+    expect(t.calls).toEqual(['reserve s3', 'release s3']);
+  });
+
+  it('answers a retried opId as the router first refused it, though the page moved since', async () => {
+    const t = world3();
+    const stale = { pageKey: t.page, scopeGen: 0, opId: 'o', sessionId: 's3', launch: null, data: 'y' };
+
+    t.release();
+    expect(await consoleInputVia(t.pageConsole, stale)).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    t.scopes.select(t.page, 2);
+    expect(await consoleInputVia(t.pageConsole, stale)).toEqual({ status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } });
+    expect(t.calls).toEqual([]);
+  });
+
+  it('types the keys when the page still shows the session', async () => {
+    const t = world3();
+    const typed = consoleInputVia(t.pageConsole, { pageKey: t.page, scopeGen: 1, opId: 'o', sessionId: 's3', launch: null, data: 'y' });
+
+    t.release();
+    expect(await typed).toEqual({ status: 200, body: { done: true } });
+    expect(t.calls).toEqual(['reserve s3', 'write s3 "y"', 'release s3']);
   });
 });

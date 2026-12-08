@@ -24,11 +24,11 @@ import { useAppHome, start, writeSettings } from './appFixtures.js';
 useAppHome();
 
 /** Every route the declaration modules declare, by path: each exported route, and the report and claim routes the report tools declare. */
-function declaredRoutes(): Map<string, { path: string }> {
+function declaredRoutes(): Map<string, { path: string; access?: { scope?: unknown; control?: unknown; extension?: unknown } }> {
   const modules = [deviceRoutes, extensionRoutes, fileRoutes, heldRoutes, newSessionRoutes, pageRoutes, rowRoutes, selectionRoutes, sessionInputRoutes, settingsRoutes, changeRoutes, events, listHeaderRoutes, sessionRoutes, viewRoutes, serverLogRoute, controlRoutes];
   const exported = modules.flatMap((module) => Object.values(module) as unknown[]);
   const routes = [...exported, controlRoutes.reportRoute(reportTools()), controlRoutes.claimRoute(reportTools())].filter(
-    (value): value is { path: string } => typeof value === 'object' && value !== null && 'path' in value && typeof value.path === 'string' && value.path.startsWith('/'),
+    (value): value is { path: string; access?: { scope?: unknown; control?: unknown; extension?: unknown } } => typeof value === 'object' && value !== null && 'path' in value && typeof value.path === 'string' && value.path.startsWith('/'),
   );
 
   return new Map(routes.map((route) => [route.path, route]));
@@ -58,5 +58,15 @@ describe('createServerApp', () => {
     expect(declared.has(controlRoutes.CONTRACT.path)).toBe(true);
     expect(declared.has(extensionRoutes.SNOOZED.path)).toBe(true);
     expect(unanswered).toEqual([]);
+  });
+
+  it('has every declared route declare its scope, a control or extension route none', () => {
+    const declared = [...declaredRoutes().values()];
+    const undeclared = declared.filter((route) => !['none', 'page', 'work-item', 'session'].includes(route.access?.scope as string)).map((route) => route.path);
+    const outside = declared.filter((route) => (route.access?.control !== undefined || route.access?.extension !== undefined) && route.access.scope !== 'none').map((route) => route.path);
+
+    expect(declared.length).toBeGreaterThan(50);
+    expect(undeclared).toEqual([]);
+    expect(outside).toEqual([]);
   });
 });

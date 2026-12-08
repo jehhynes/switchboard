@@ -3,9 +3,8 @@ import { TABS } from '@switchboard/protocol/events';
 import type { Hello } from '@switchboard/protocol/events';
 import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import type { TabsChange } from '@switchboard/protocol/viewRoutes';
-import { outOfScope } from '../access/pageScopes.js';
-import type { PageScopes } from '../access/pageScopes.js';
-import { handleRoute } from '../routes/routeHandler.js';
+import type { PageScopes, WorkItemScope } from '../access/pageScopes.js';
+import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import type { PageHub } from './pageHub.js';
 
@@ -28,17 +27,9 @@ export class TabChoice {
   /**
    * `page-tabs {pageKey, workItemId, tab?, close?, reopen?}`: keeps the right column's chosen tab, `console` or `artifact:<path>`, and closes an
    * artifact's tab at its version, `{path, updatedAt}`, or opens one again by its path, for the page's work item, one artifact at a time so devices
-   * do not overwrite each other, and sends the result to every page showing it as `tabs`, the sender's with its `opId`. 403 for a key that is not
-   * a page's or another work item.
+   * do not overwrite each other, and sends the result to every page showing it as `tabs`, the sender's with its `opId`.
    */
-  choose(pageKey: string, { workItemId: id, tab, close: closing, reopen, opId }: TabsChange): ReplyTo<typeof PAGE_TABS> {
-    const known = this.scopes.isPage(pageKey);
-    const scope = known ? this.scopes.scope(pageKey) : null;
-
-    if (!known || scope?.workItemId !== id) {
-      return outOfScope(known, scope);
-    }
-
+  choose({ key: pageKey, workItemId: id }: WorkItemScope, { tab, close: closing, reopen, opId }: TabsChange): ReplyTo<typeof PAGE_TABS> {
     const kept = this.kept.pageTabs(id) ?? { tab: null, closed: [] };
     const touched = closing?.path ?? reopen;
     const closed = [...kept.closed.filter((one) => one.path !== touched), ...(closing === undefined ? [] : [{ path: closing.path, updatedAt: closing.updatedAt }])].slice(-CLOSED_KEPT);
@@ -65,7 +56,7 @@ export class TabChoice {
   }
 }
 
-/** The `page-tabs` route, for the page that owns the key. */
+/** The `page-tabs` route, for the page's work item. */
 export function tabChoiceRoute(tabs: TabChoice): RouteHandler {
-  return handleRoute(PAGE_TABS, async (input, { key }) => tabs.choose(key, input));
+  return handleWorkItemRoute(PAGE_TABS, async (input, scope) => tabs.choose(scope, input));
 }

@@ -13,7 +13,6 @@ function setup() {
   const store = migrated.open();
   const ticket = store.work.insertTicket({ ...item(1).ticket, adhocKey: null } as never);
   const route = ticketHistoryRoute({
-    isPage: (key) => key === 'p1',
     history: (ticketId) => store.ticketHistory(ticketId),
     now: () => NOW,
     providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
@@ -34,10 +33,9 @@ describe('ticketHistoryRoute', () => {
     expect(answer.body).toMatchObject({ view: { key: expect.any(String), title: store.work.ticket(ticket.id)!.title, sections: expect.any(Array) }, categories: expect.arrayContaining([{ key: 'you', label: 'You', icon: 'account' }]) });
   });
 
-  it('refuses a ticket the store does not know with 409, and a key no connected page holds with 403', async () => {
-    const { ticket, ask } = setup();
+  it('refuses a ticket the store does not know with 409', async () => {
+    const { ask } = setup();
 
     expect(await ask('p1', 999)).toEqual({ status: 409, body: { error: 'Unknown ticket 999.' } });
-    expect(await ask('forged', ticket.id)).toMatchObject({ status: 403, body: { code: 'page-closed' } });
   });
 });

@@ -19,7 +19,7 @@ export function loopbackPath(route: ExtensionRoute<unknown, unknown>): string {
 export type ExtensionRoute<I, O> = Route<I, O, 'GET'> & { access: { extension: true } };
 
 /** No page key, from this computer's extension port or with the page's sign-in from a paired device. */
-const access = { localOnly: false, extension: true } as const;
+const access = { localOnly: false, extension: true, scope: 'none' } as const;
 
 /** A read's query, whose parameters the server ignores. */
 const noInput: Schema<Record<string, never>> = objectOf<Record<string, never>>({});

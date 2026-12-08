@@ -36,8 +36,8 @@ export interface Upload {
   url: URL;
   route: UploadRoute<unknown, unknown>;
   answer(query: unknown, context: RouteContext, bytes: Buffer): Reply | Promise<Reply>;
-  pageKey: string;
-  remote: boolean;
+  /** The caller as the router learned it. */
+  context: RouteContext;
   /** Why the caller is refused before the body is read; null to read it. */
   refused: RefusalBody | null;
   /** Why the page key is refused once the body is read; null for the caller's own open page. */
@@ -51,9 +51,9 @@ export interface Upload {
  * Receives a declared upload: a file's bytes as the body, from the page's own origin, for a page key of this sign-in's own stream, at most the
  * route's limit, with or without its length.
  */
-export function receiveUpload({ request, response, url, route, answer, pageKey, remote, refused, keyRefusal, stillAllowed, log }: Upload): void {
+export function receiveUpload({ request, response, url, route, answer, context, refused, keyRefusal, stillAllowed, log }: Upload): void {
   const length = request.headers['content-length'] === undefined ? null : Number(request.headers['content-length']);
-  const place = remote ? 'remote' : 'local';
+  const place = context.remote ? 'remote' : 'local';
   const tooLarge = `${url.searchParams.get('name') || 'The file'} is larger than ${megabytes(route.maxBytes)} MB.`;
   const refuse = (status: number, body: RefusalBody, bytes = 0): void => {
     log(String(status), place, bytes);
@@ -94,7 +94,7 @@ export function receiveUpload({ request, response, url, route, answer, pageKey, 
       } else if (size > route.maxBytes) {
         refuse(413, { error: tooLarge }, size);
       } else {
-        Promise.resolve(answer(queryOf(url.searchParams), { key: pageKey, remote }, Buffer.concat(chunks))).then(
+        Promise.resolve(answer(queryOf(url.searchParams), context, Buffer.concat(chunks))).then(
           (reply) => {
             log(String(reply.status), place, size);
             json(response, reply.status, reply.body);

@@ -8,12 +8,12 @@ import { QUESTIONS } from '@switchboard/protocol/events';
 import type { Hello } from '@switchboard/protocol/events';
 import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/protocol/sessionRoutes';
 import type { CardDismissal, CardDraftChange } from '@switchboard/protocol/sessionRoutes';
-import { pageClosed, refusal } from '../access/pageScopes.js';
-import type { PageScopes } from '../access/pageScopes.js';
+import { pageClosed } from '../access/pageScopes.js';
+import type { PageScopes, SessionScope } from '../access/pageScopes.js';
 import type { HelloPart, PageHub } from '../page/pageHub.js';
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
-import { handleRoute } from '../routes/routeHandler.js';
+import { handleSessionRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import { sessionView } from './conversation.js';
 import type { AnswerText, ConversationQuestions } from './conversation.js';
@@ -331,15 +331,9 @@ export class Questions implements HelloPart, ConversationQuestions {
 
   /**
    * `card-draft` (`CARD_DRAFT`, design § 5.2): where the operator is in a card and the picks so far, kept by the server and sent to every page
-   * showing the session. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a card no longer in the conversation.
+   * showing the session. Refused with 409 for a card no longer in the conversation.
    */
-  cardDraft(pageKey: string, { scopeGen, sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
-
-    if (refused !== null) {
-      return refused;
-    }
-
+  cardDraft({ sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
     if (!this.ledger(sessionId).cards.has(card)) {
       return { status: 409, body: { error: CARD_GONE } };
     }
@@ -353,18 +347,12 @@ export class Questions implements HelloPart, ConversationQuestions {
 
   /**
    * `card-dismiss` (`CARD_DISMISS`): the operator dismissed an open question, which stops counting and is told to the session with the next
-   * answer message. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a question that is not open. A repeated `opId` of the
+   * answer message. Refused with 409 for a question that is not open. A repeated `opId` of the
    * same sign-in, from the same page, the page reconnected under a new key or after a server restart, answers the first dismissal's result while
    * the page shows the session; 409 for the same `opId` with another card or question.
    */
-  cardDismiss(pageKey: string, { scopeGen, opId, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
-
-    if (refused !== null) {
-      return refused;
-    }
-
-    const actor = this.deps.actor(pageKey);
+  cardDismiss(scope: SessionScope, { opId, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
+    const actor = this.deps.actor(scope.key);
 
     if (actor === null) {
       return pageClosed();
@@ -498,13 +486,6 @@ export class Questions implements HelloPart, ConversationQuestions {
 
     return resolveAnswers(text, open, this.currentQuestion(sessionId, ledger)).map((answer) => ({ ...answer, via }));
   }
-
-  /** Whether the key is a connected page's, and its scope, for `refusal`. */
-  #page(pageKey: string): Parameters<typeof refusal>[0] {
-    const known = this.deps.pageScopes.isPage(pageKey);
-
-    return { known, scope: known ? this.deps.pageScopes.scope(pageKey) : null };
-  }
 }
 
 /** Why a question cannot be answered or dismissed now, by its state. */
@@ -521,7 +502,7 @@ function closedReason(state: string): string {
   }
 }
 
-/** The `card-draft` and `card-dismiss` routes, for the page that owns the key. */
+/** The `card-draft` and `card-dismiss` routes, for the page's current session. */
 export function questionRoutes(questions: Questions): RouteHandler[] {
-  return [handleRoute(CARD_DRAFT, async (input, { key }) => questions.cardDraft(key, input)), handleRoute(CARD_DISMISS, async (input, { key }) => questions.cardDismiss(key, input))];
+  return [handleSessionRoute(CARD_DRAFT, async (input) => questions.cardDraft(input)), handleSessionRoute(CARD_DISMISS, async (input, scope) => questions.cardDismiss(scope, input))];
 }

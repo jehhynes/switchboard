@@ -23,7 +23,7 @@ function withPage(opens: { count: number } = { count: 0 }): Pick<HttpServerOptio
   let keys = 0;
 
   return {
-    page: { access: new PageAccess(migrated.open().access), asset: () => null, opened: () => `key-${++keys}`, isPage: (key) => key.startsWith('key-') },
+    page: { access: new PageAccess(migrated.open().access), asset: () => null, opened: () => `key-${++keys}`, isPage: (key) => key.startsWith('key-'), scopes: { isPage: (key) => key.startsWith('key-'), scope: () => null, storedSession: () => null } },
     conversation: (_key, write) => {
       opens.count++;
       write('event: hello\ndata: {}\n\n');

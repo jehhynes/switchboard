@@ -17,10 +17,19 @@ export interface Access {
    * `server.json`, or with `'none'` no credential, as for the server's identity. It takes no cookie or page key.
    */
   control?: 'token' | 'none';
-  /** A page route that names no page key, for which the page's sign-in is the whole access, such as opening the page's own stream. */
-  scope?: 'none';
+  /** What the route acts on, which the router checks before its handler runs ({@link RouteScope}). */
+  scope: RouteScope;
   cookie?: never;
 }
+
+/**
+ * What a route acts on (architecture.md § Window scope). `none`: no page key, the page's sign-in being the whole access, as for opening the
+ * page's own stream, or a control or extension route. `page`: a page key this sign-in's open page holds. `work-item`: that page's selected work
+ * item, and the session it shows, an earlier one too, when the input names one. `session`: that work item's current session, for writing, as
+ * the input names it or else the session the page shows. A `work-item` or `session` route's input may name `workItemId`, `sessionId` and
+ * `scopeGen`, each of which must match the page's scope.
+ */
+export type RouteScope = 'none' | 'page' | 'work-item' | 'session';
 
 /** How long the page waits for an answer (architecture.md § Web page, Requests in time): a read, a command, and opening a work item. */
 export const READ_MS = 15_000;
@@ -130,6 +139,7 @@ export interface ArtifactRoute {
   /** The artifact's name, the rest of the address after the page key, decoded. */
   input: Schema<{ name: string }>;
   response: 'artifact';
+  access: { scope: 'work-item' };
 }
 
 /**

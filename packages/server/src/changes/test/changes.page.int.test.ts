@@ -2,7 +2,8 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
-import { COMMIT_GONE, PageChanges } from '../changes.js';
+import { COMMIT_GONE } from '../changes.js';
+import { keyedChanges } from './keyed.js';
 import type { ChangesView } from '../changes.js';
 import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
@@ -22,24 +23,24 @@ describe('PageChanges', gitTimeout, () => {
 
   it("answers the page's selected conversation's changes with the scope generation it read them for", async () => {
     const repo = busyRepo();
-    const reply = await new PageChanges({ isPage: (key) => key === 'p1', scope: () => scope(repo.root) }).changes('p1');
+    const reply = await keyedChanges({ isPage: (key) => key === 'p1', scope: () => scope(repo.root) }).changes('p1');
 
     expect(reply.status).toBe(200);
     expect(reply.body).toMatchObject({ scopeGen: 1, shown: 8 });
 
     // The same changes answer the same ETag, which a change on disk replaces.
-    const again = await new PageChanges({ isPage: () => true, scope: () => scope(repo.root) }).changes('p1');
+    const again = await keyedChanges({ isPage: () => true, scope: () => scope(repo.root) }).changes('p1');
 
     expect(reply.etag).toMatch(/^[0-9a-f]{32}$/);
     expect(again.etag).toBe(reply.etag);
     repo.write('edited.md', 'other\n');
-    expect((await new PageChanges({ isPage: () => true, scope: () => scope(repo.root) }).changes('p1')).etag).not.toBe(reply.etag);
+    expect((await keyedChanges({ isPage: () => true, scope: () => scope(repo.root) }).changes('p1')).etag).not.toBe(reply.etag);
   });
 
   it('answers the changes, a diff, a file and a tick in the form their declarations read', async () => {
     const repo = busyRepo();
     const ticks = new Map<string, string>();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), viewed: { list: () => ticks, set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) } });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), viewed: { list: () => ticks, set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) } });
     const list = declared(CHANGES, await changes.changes('p1'));
     const edited = (list.body as ChangesView).rows.find((row) => row.path === 'edited.md')!;
     const answers = [
@@ -56,7 +57,7 @@ describe('PageChanges', gitTimeout, () => {
   });
 
   it('refuses a key that is not a page, a page with no selection, and one with no folder', async () => {
-    const changes = (isPage: boolean, shown: PageScope | null) => new PageChanges({ isPage: () => isPage, scope: () => shown }).changes('p1');
+    const changes = (isPage: boolean, shown: PageScope | null) => keyedChanges({ isPage: () => isPage, scope: () => shown }).changes('p1');
 
     expect(await changes(false, scope('x'))).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
     expect(await changes(true, null)).toEqual({ status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } });
@@ -66,11 +67,11 @@ describe('PageChanges', gitTimeout, () => {
   it('refuses the answer when the page moved to another work item while git read, and answers one a new session of the same work item and folder raised the generation of', async () => {
     const repo = busyRepo();
     let gen = 1;
-    const moving = new PageChanges({ isPage: () => true, scope: () => ({ ...scope(repo.root, gen), workItemId: 6 + gen++ }) });
+    const moving = keyedChanges({ isPage: () => true, scope: () => ({ ...scope(repo.root, gen), workItemId: 6 + gen++ }) });
 
     expect(await moving.changes('p1')).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
 
-    const startingSession = new PageChanges({ isPage: () => true, scope: () => scope(repo.root, gen++) });
+    const startingSession = keyedChanges({ isPage: () => true, scope: () => scope(repo.root, gen++) });
 
     expect(await startingSession.changes('p1')).toMatchObject({ status: 200, body: { shown: 8 } });
   });
@@ -94,7 +95,7 @@ describe('PageChanges', gitTimeout, () => {
 
       return nodeGit(args, cwd, options);
     };
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(page.folder, page.generation), git });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(page.folder, page.generation), git });
 
     worktree.write('only.md', 'two\n');
     // The page read the checkout before the first session; the session then started in its worktree.
@@ -126,7 +127,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
   it('checks refs and paths after the changes list and reads only the diff patch', { timeout: 60_000 }, async () => {
     const repo = busyRepo();
     const { git, calls, reads } = recording();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), git });
 
     expect((await changes.changes('p1')).status).toBe(200);
     calls.length = 0;
@@ -154,7 +155,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
   it('reads the changes once without hashes for three diff requests at once with no list', { timeout: 60_000 }, async () => {
     const repo = busyRepo();
     const { git, calls, reads } = recording();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), git });
     const replies = await Promise.all(['edited.md', 'committed.ts', 'notes/new.txt'].map((path) => changes.diff('p1', path, '0')));
 
     expect(replies.map((reply) => reply.status)).toEqual([200, 200, 200]);
@@ -166,7 +167,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     const repo = busyRepo();
     const { git, reads } = recording();
     let gen = 1;
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root, gen), git });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root, gen), git });
     const listed = async () => expect((await changes.changes('p1')).status).toBe(200);
 
     // An untracked file ignored since: no row any more, and its contents are never sent.
@@ -236,7 +237,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
   it('reads the diff again when a tag has shadowed a base ref since the list', { timeout: 60_000 }, async () => {
     const repo = busyRepo();
     const { git, reads } = recording();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), git });
 
     expect((await changes.changes('p1')).status).toBe(200);
     // Git resolves origin/main to this tag before any remote ref, so the merge base may differ.
@@ -254,7 +255,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
     }
 
     const { git, reads } = recording();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), git });
 
     expect((await changes.changes('p1')).body).toMatchObject({ shown: 400, total: 400 });
     expect((await changes.diff('p1', 'many/f001.txt', '0')).status).toBe(200);
@@ -264,7 +265,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
   it('answers stale without reading a commit rewritten since the changes list', { timeout: 60_000 }, async () => {
     const { repo, first, second } = twoCommits();
     const { git, calls } = recording();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), git });
 
     expect((await changes.changes('p1', first, second)).status).toBe(200);
     repo.git('commit', '-q', '--amend', '-m', 'second, reworded');
@@ -284,7 +285,7 @@ describe('viewed ticks', gitTimeout, () => {
     const ticks = new Map<string, string>();
     const told: unknown[] = [];
     let gen = 1;
-    const changes = new PageChanges({
+    const changes = keyedChanges({
       isPage: () => true,
       scope: () => scope(repo.root, gen),
       viewed: { list: () => new Map(ticks), set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) },
@@ -298,11 +299,110 @@ describe('viewed ticks', gitTimeout, () => {
     expect(told).toEqual([]);
   });
 
+  it('answers a retry sent while a tick runs as the tick answers, though the page lost its work item meanwhile', async () => {
+    const repo = busyRepo();
+    const ticks = new Map<string, string>();
+    const hash = repo.git('hash-object', '--no-filters', 'edited.md').trim();
+    const tick = { pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash, viewed: true };
+    let shown = true;
+    let retried: Promise<unknown> | null = null;
+    const changes = keyedChanges({
+      isPage: () => true,
+      scope: () => (shown ? scope(repo.root) : null),
+      viewed: { list: () => new Map(ticks), set: (_id, _scope, path, value) => (value === null ? ticks.delete(path) : ticks.set(path, value)) },
+      // The page loses its work item while git reads, and sends the tick again in a later turn.
+      git: (args, cwd, options) => {
+        shown = false;
+        retried ??= Promise.resolve().then(() => changes.viewedCommand(tick));
+        return nodeGit(args, cwd, options);
+      },
+    });
+    const changed = { status: 409, body: { error: 'You switched to another session, so that was not done. Try again.', code: 'scope-changed' } };
+
+    expect(await changes.viewedCommand(tick)).toEqual(changed);
+    expect(await retried).toEqual(changed);
+    expect(await changes.viewedCommand(tick)).toEqual(changed);
+    expect(ticks.size).toBe(0);
+  });
+
+  it('keeps a running tick for its retry however many other answers are kept meanwhile, and ticks once', async () => {
+    const repo = busyRepo();
+    const ticks = new Map<string, string>();
+    const told: unknown[] = [];
+    const hash = repo.git('hash-object', '--no-filters', 'edited.md').trim();
+    const tick = { pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash, viewed: true };
+    let shown = true;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    let waited = false;
+    const changes = keyedChanges({
+      isPage: () => true,
+      scope: () => (shown ? scope(repo.root) : null),
+      viewed: { list: () => new Map(ticks), set: (_id, _scope, path, value) => (value === null ? ticks.delete(path) : ticks.set(path, value)) },
+      viewedChanged: (id, from, payload) => told.push([id, from, payload]),
+      git: async (args, cwd, options) => {
+        if (!waited) {
+          waited = true;
+          await gate;
+        }
+
+        return nodeGit(args, cwd, options);
+      },
+    });
+    const first = changes.viewedCommand(tick);
+
+    // While the tick waits on git, the page loses its work item and its refusals of other ticks are kept as their answers.
+    shown = false;
+
+    for (let i = 0; i < 150; i += 1) {
+      await changes.viewedCommand({ ...tick, opId: `other${i}` });
+    }
+
+    shown = true;
+
+    const retried = changes.viewedCommand(tick);
+
+    release();
+
+    const ticked = { status: 200, body: { path: 'edited.md', hash, viewed: true } };
+
+    expect(await first).toEqual(ticked);
+    expect(await retried).toEqual(ticked);
+    expect(told).toHaveLength(1);
+  });
+
+  it('tries a tick again on a retry after it threw', async () => {
+    const repo = busyRepo();
+    const ticks = new Map<string, string>();
+    const hash = repo.git('hash-object', '--no-filters', 'edited.md').trim();
+    const tick = { pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash, viewed: true };
+    let fail = true;
+    const changes = keyedChanges({
+      isPage: () => true,
+      scope: () => scope(repo.root),
+      viewed: {
+        list: () => new Map(ticks),
+        set: (_id, _scope, path, value) => {
+          if (fail) {
+            fail = false;
+            throw new Error('database is locked');
+          }
+
+          return value === null ? ticks.delete(path) : ticks.set(path, value);
+        },
+      },
+    });
+
+    await expect(changes.viewedCommand(tick)).rejects.toThrow('database is locked');
+    expect(await changes.viewedCommand(tick)).toEqual({ status: 200, body: { path: 'edited.md', hash, viewed: true } });
+    expect(ticks.get('edited.md')).toBe(hash);
+  });
+
   it("gives each row its content's blob ID, or deleted, and marks a row viewed only at the hash it was ticked at", { timeout: 30_000 }, async () => {
     const repo = busyRepo();
     const ticks = new Map<string, string>();
     const told: unknown[] = [];
-    const changes = new PageChanges({
+    const changes = keyedChanges({
       isPage: () => true,
       scope: () => scope(repo.root),
       viewed: { list: () => new Map(ticks), set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) },
@@ -319,6 +419,8 @@ describe('viewed ticks', gitTimeout, () => {
     expect(told).toEqual([[7, 'p1', { path: 'edited.md', hash: edited.hash, viewed: true, range: '' }]]);
     // A retried opId answers as the first did and tells no one again.
     expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).status).toBe(200);
+    // The same opId with a path the tick does not take is refused as input, not answered from the first.
+    expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: '../x', hash: edited.hash, viewed: true })).status).toBe(400);
     expect(told).toHaveLength(1);
     expect((await rows()).find((row) => row.path === 'edited.md')!.viewed).toBe(true);
 

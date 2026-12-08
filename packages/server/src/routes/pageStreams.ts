@@ -3,6 +3,7 @@ import { TICK } from '@switchboard/protocol/events';
 import { CONSOLE_QUEUE_BYTES } from '../access/pageAccess.js';
 import type { PageOrigin, RemoteAccess } from '../access/pageAccess.js';
 import { pageClosed } from '../access/pageScopes.js';
+import type { WorkItemScope } from '../access/pageScopes.js';
 import { json } from './jsonReplies.js';
 import type { StreamCaller } from './routeHandler.js';
 
@@ -13,7 +14,7 @@ export interface PageStreamsDeps {
   /** Opens a page's conversation stream for its page key, writing each SSE frame; null for a key no page holds. */
   conversation?(key: string, write: (frame: string) => void): { close(): void } | null;
   /** Opens a page's console on a session, as `PageRoutes.console`. */
-  console?(key: string, sessionId: string, send: (event: string, data: unknown) => boolean, end: () => void): { close(): void } | { status: number; error: string };
+  console?(scope: WorkItemScope & { sessionId: string }, send: (event: string, data: unknown) => boolean, end: () => void): { close(): void };
   /** A page's stream closed, so its page key dies. */
   windowClosed?(key: string): void;
   now(): number;
@@ -135,7 +136,7 @@ export class PageStreams {
   }
 
   /** A page's console on a session (architecture.md § Web page), its events written as they come, until it ends or the page closes it. */
-  openConsole(caller: StreamCaller, { sessionId }: { sessionId: string }): void {
+  openConsole(caller: StreamCaller, { sessionId }: { sessionId: string }, scope: WorkItemScope): void {
     const { request, response } = caller;
     const send = (event: string, data: unknown): boolean => {
       if (response.writableEnded) {
@@ -153,18 +154,19 @@ export class PageStreams {
     response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     this.track(caller);
 
-    const opened = this.deps.console!(caller.key, sessionId, send, end);
-
-    if ('status' in opened) {
-      send('unavailable', { reason: opened.error });
-      end();
-      return;
-    }
+    const opened = this.deps.console!({ ...scope, sessionId }, send, end);
 
     request.on('close', () => {
       this.untrack(response);
       opened.close();
     });
+  }
+
+  /** A console the page's scope refuses: one `unavailable` event with why, and the end. */
+  refuseConsole(caller: StreamCaller, why: string): void {
+    caller.response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    caller.response.write(`event: unavailable\ndata: ${JSON.stringify({ reason: why })}\n\n`);
+    caller.response.end();
   }
 
   /** A page's conversation stream (architecture.md § Conversation API); refused for a key no connected page holds. */

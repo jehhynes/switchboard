@@ -2,13 +2,12 @@
 // run now, and New session in this work item….
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import type { NewSessionMade } from '@switchboard/core/newSessionRoutes';
-import { pageClosed, refusal } from '../access/pageScopes.js';
-import type { PageScopes } from '../access/pageScopes.js';
+import { pageClosed } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
 import { operationKey, record, repeated } from '../routes/operations.js';
-import type { Operations } from '../routes/operations.js';
-import { handleRoute } from '../routes/routeHandler.js';
+import type { OperationKey, Operations } from '../routes/operations.js';
+import { handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import type { FlowRunner } from '../flow/flowRunner.js';
 
@@ -46,7 +45,6 @@ export interface NewSessionDeps {
    * or why not. `made` runs with the session in the transaction that makes it.
    */
   newItemSession(workItemId: number, prompt: string, provider: string | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
-  scopes: Pick<PageScopes, 'isPage' | 'scope'>;
   /** Opens a work item on the page that holds `key`, as its `select` does. */
   show(key: string, workItemId: number): void;
   /** Sends each page its work item's entry again. */
@@ -147,51 +145,47 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     // session of the work item the page shows, never one the page names, with `text` as its prompt; the work item's earlier sessions stay listed,
     // read-only, and the page shows the new one. A repeated `opId` of the same sign-in, from the same page reconnected under a new key or after a
     // server restart, answers the first session and starts none while the page shows its work item and sends the same text and provider.
-    handleRoute(PAGE_SESSION, async ({ scopeGen, opId, provider, text }, { key }) => {
-      const providers = deps.providers();
+    handleWorkItemRoute(
+      PAGE_SESSION,
+      async ({ opId, provider, text }, { key, workItemId }) => {
+        const actor = deps.actor(key)!;
 
-      if (provider !== undefined && !providers.some((one) => one.id === provider)) {
-        return { status: 400, body: { error: providerChoiceError(providers.map((one) => one.label)) } };
-      }
+        if (text.trim() === '') {
+          return { status: 400, body: { error: 'Write the first message of the new conversation.' } };
+        }
 
-      const known = deps.scopes.isPage(key);
-      const scope = known ? deps.scopes.scope(key) : null;
-      const actor = deps.actor(key);
+        const operation = newConversation(actor, opId, workItemId, text, provider);
+        const made = deps.newItemSession(workItemId, text, provider, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()));
 
-      if (actor === null) {
-        return pageClosed();
-      }
+        if ('refused' in made) {
+          return { status: 409, body: { error: made.refused } };
+        }
 
-      // Kept by sign-in, since a page that reconnects retries under a new key and scope generation, and bound to the work item the page shows.
-      const operation = operationKey(actor, 'new-conversation', opId, [scope?.workItemId ?? null, text, provider ?? null]);
-      const earlier = scope?.workItemId == null ? null : repeated<{ workItemId: number; sessionId: string }>(deps.operations, operation);
+        // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen.
+        deps.show(key, workItemId);
+        deps.workItemChanged();
+        return { status: 200, body: { workItemId, sessionId: made.sessionId } };
+      },
+      {
+        // The provider and the sign-in first, then a repeat, before the scope generation is checked, since a page that reconnects retries under a
+        // new key and scope generation.
+        before: ({ opId, provider, text }, { key }, shown) => {
+          const providers = deps.providers();
 
-      if (earlier !== null) {
-        return earlier;
-      }
+          if (provider !== undefined && !providers.some((one) => one.id === provider)) {
+            return { status: 400, body: { error: providerChoiceError(providers.map((one) => one.label)) } };
+          }
 
-      const refused = refusal({ known, scope: scope?.workItemId == null ? null : scope }, scopeGen, null);
+          const actor = deps.actor(key);
 
-      if (refused !== null) {
-        return refused;
-      }
+          if (actor === null) {
+            return pageClosed();
+          }
 
-      if (text.trim() === '') {
-        return { status: 400, body: { error: 'Write the first message of the new conversation.' } };
-      }
-
-      const workItemId = scope!.workItemId!;
-      const made = deps.newItemSession(workItemId, text, provider, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()));
-
-      if ('refused' in made) {
-        return { status: 409, body: { error: made.refused } };
-      }
-
-      // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen.
-      deps.show(key, workItemId);
-      deps.workItemChanged();
-      return { status: 200, body: { workItemId, sessionId: made.sessionId } };
-    }),
+          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, provider)) ?? undefined);
+        },
+      },
+    ),
     // Only a schedule the list header offers is run; the run opens on the page.
     handleRoute(SCHEDULE_RUN, async ({ opId, schedule }, { key }) => {
       const earlier = ran.get(`${key} ${opId}`);
@@ -217,4 +211,9 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       return answer;
     }),
   ];
+}
+
+/** A New session in this work item…'s operation, kept by sign-in and bound to the work item the page shows. */
+function newConversation(actor: string, opId: string, workItemId: number, text: string, provider: string | undefined): OperationKey {
+  return operationKey(actor, 'new-conversation', opId, [workItemId, text, provider ?? null]);
 }

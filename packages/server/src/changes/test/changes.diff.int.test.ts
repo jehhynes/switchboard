@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
-import { PageChanges, readCapped, readChanges, readDiff, readFileView, SIDE_MAX_BYTES } from '../changes.js';
+import { readCapped, readChanges, readDiff, readFileView, SIDE_MAX_BYTES } from '../changes.js';
+import { keyedChanges } from './keyed.js';
 import type { WorktreeChanges } from '../changes.js';
 import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
@@ -151,7 +152,7 @@ describe('PageChanges.diff', gitTimeout, () => {
 
   it('answers a change row with an ETag, and refuses a path that is not plain or not a change', async () => {
     const repo = busyRepo();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
     const reply = await changes.diff('p1', 'edited.md');
 
     expect(reply).toMatchObject({ status: 200, body: { path: 'edited.md' }, etag: expect.stringMatching(/^[0-9a-f]{32}$/) });
@@ -159,7 +160,7 @@ describe('PageChanges.diff', gitTimeout, () => {
     expect((await changes.diff('p1', 'C:/Windows/win.ini')).status).toBe(400);
     expect((await changes.diff('p1', null)).status).toBe(400);
     expect(await changes.diff('p1', 'src/kept.ts')).toEqual({ status: 404, body: { error: 'src/kept.ts is not one of the changes now.' } });
-    expect((await new PageChanges({ isPage: () => false, scope: () => scope(repo.root) }).diff('p1', 'edited.md')).status).toBe(403);
+    expect((await keyedChanges({ isPage: () => false, scope: () => scope(repo.root) }).diff('p1', 'edited.md')).status).toBe(403);
   });
 
   it('ignores whitespace when asked, answering same for a file that differs only in whitespace', async () => {
@@ -168,7 +169,7 @@ describe('PageChanges.diff', gitTimeout, () => {
     repo.write('src/kept.ts', lines(5).replace('line 2', 'line   2'));
     repo.write('edited.md', 'line 1\nchanged  \nline 3\n');
 
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
 
     for (const sides of [null, '0']) {
       expect(await changes.diff('p1', 'src/kept.ts', sides, null, null, 'ignore')).toMatchObject({ status: 200, body: { patch: '', same: true } });
@@ -185,7 +186,7 @@ describe('PageChanges.diff', gitTimeout, () => {
 
   it('answers the patch alone with its own ETag when sides is zero', async () => {
     const repo = busyRepo();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
     const full = await changes.diff('p1', 'edited.md');
     const alone = await changes.diff('p1', 'edited.md', '0');
 
@@ -218,7 +219,7 @@ describe('the file view', gitTimeout, () => {
 
   it("answers the route with an ETag and refuses another side, a path that is not plain, and one it does not answer", async () => {
     const repo = busyRepo();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
 
     expect(await changes.file('p1', 'src/kept.ts', 'disk')).toMatchObject({ status: 200, etag: expect.stringMatching(/^[0-9a-f]{32}$/) });
     expect((await changes.file('p1', 'src/kept.ts', 'index')).status).toBe(400);
@@ -236,7 +237,7 @@ describe('the file view', gitTimeout, () => {
     repo.write('doc.pdf', '%PDF-1.7\n');
     repo.write('icon.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n');
 
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
     const body = async (path: string) => (await changes.file('p1', path, 'disk')).body;
 
     expect(await body('shot.png')).toMatchObject({ media: 'image/png', binary: true, bytes: PNG.length, contents: null });
@@ -247,7 +248,7 @@ describe('the file view', gitTimeout, () => {
 
   it("changes its ETag when a picture's bytes change at the same size", async () => {
     const repo = busyRepo();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
 
     repo.write('shot.png', PNG);
 
@@ -263,7 +264,7 @@ describe('the file view', gitTimeout, () => {
 
   it("changes its ETag when a picture past the text cap changes at the same size", async () => {
     const repo = busyRepo();
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
     const big = Buffer.concat([PNG, Buffer.alloc(SIDE_MAX_BYTES + 1024)]);
 
     repo.write('big.png', big);
@@ -284,7 +285,7 @@ describe('the file view', gitTimeout, () => {
     const repo = busyRepo();
     const calls: string[][] = [];
     const git: Git = (args, cwd, options) => (calls.push(args), nodeGit(args, cwd, options));
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), git });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root), git });
     const head = repo.git('rev-parse', 'HEAD').trim();
 
     expect(await changes.file('p1', 'src/kept.ts', 'disk', 'HEAD', 'worktree')).toMatchObject({ status: 200, body: { contents: lines(5) } });
@@ -295,7 +296,7 @@ describe('the file view', gitTimeout, () => {
 
     expect((await changes.file('p1', 'src/kept.ts', 'disk')).etag).toBe(again.etag);
     expect(await changes.file('p1', 'ignored.log', 'disk')).toMatchObject({ status: 404 });
-    expect(await new PageChanges({ isPage: () => true, scope: () => scope(join(repo.root, 'src')) }).file('p1', 'kept.ts', 'disk')).toMatchObject({ status: 409, body: { error: expect.stringContaining('is not the top') } });
+    expect(await keyedChanges({ isPage: () => true, scope: () => scope(join(repo.root, 'src')) }).file('p1', 'kept.ts', 'disk')).toMatchObject({ status: 409, body: { error: expect.stringContaining('is not the top') } });
   });
 
   it('refuses a link or a junction on the file-only path', async () => {
@@ -306,7 +307,7 @@ describe('the file view', gitTimeout, () => {
     symlinkSync(join(outside, 'secret.txt'), join(repo.root, 'link.txt'));
     symlinkSync(outside, join(repo.root, 'dir'), 'junction');
 
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
 
     expect((await changes.file('p1', 'link.txt', 'disk')).status).toBe(404);
     expect((await changes.file('p1', 'dir/secret.txt', 'disk')).status).toBe(404);
@@ -324,7 +325,7 @@ describe('the file view', gitTimeout, () => {
     repo.write('fake.png', 'text\n');
     symlinkSync(join(repo.root, 'shot.png'), join(repo.root, 'linked.png'));
 
-    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root) });
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
     const head = repo.git('rev-parse', 'HEAD').trim();
     const disk = await changes.fileRaw('p1', 'shot.png', 'disk');
 

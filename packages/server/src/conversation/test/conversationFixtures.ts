@@ -12,7 +12,9 @@ import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
-import { PageScopes, selectWorkItem } from '../../access/pageScopes.js';
+import { checkScope, PageScopes } from '../../access/pageScopes.js';
+import type { WorkItemScope } from '../../access/pageScopes.js';
+import { selectWorkItem } from '../../access/select.js';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { declared } from '../../routes/test/declared.js';
 import type { ReplyTo } from '../../routes/routeHandler.js';
@@ -229,4 +231,11 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   const body = (key: string, patch: Record<string, unknown> = {}) => ({ pageKey: key, scopeGen: 1, opId: 'op-1', sessionId: 's2', launch: 'launch-1', text: 'Fix the build', ...patch });
 
   return { store, view, service, questions, hub, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
+}
+
+/** `run` for the page's work item once the router's scope check passes, or null when it refuses. */
+export function onWorkItem<R>(scopes: PageScopes, key: string, run: (scope: WorkItemScope) => R): R | null {
+  const scope = checkScope(scopes, key, 'work-item', {});
+
+  return 'recheck' in scope ? run(scope) : null;
 }

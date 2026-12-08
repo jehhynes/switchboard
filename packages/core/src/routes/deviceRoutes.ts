@@ -33,7 +33,7 @@ export const PAIR: Route<Record<string, never>, Pairing> = {
   path: `${PAGE_COMMAND_PATH}page-pair`,
   input: nothing,
   response: objectOf<Pairing>({ url: stringSchema, code: stringSchema, host: stringSchema, expiresAt: numberSchema }),
-  access: { localOnly: true },
+  access: { localOnly: true, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -45,7 +45,7 @@ export const DEVICES: Route<Record<string, never>, { devices: DeviceView[] }> = 
   response: objectOf<{ devices: DeviceView[] }>({
     devices: arrayOf(objectOf<DeviceView>({ id: stringSchema, label: stringSchema, host: nullOr(stringSchema), login: nullOr(stringSchema), createdAt: numberSchema, usedAt: numberSchema, current: booleanSchema })),
   }),
-  access: { localOnly: true },
+  access: { localOnly: true, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -57,6 +57,6 @@ export const DEVICE_REVOKE: Route<{ id: string }, { revoked: number }> = {
   path: `${PAGE_COMMAND_PATH}page-device-revoke`,
   input: expecting('Expected {pageKey, id}, a device ID of 8 hex characters.', objectOf<{ id: string }>({ id: deviceIdSchema })),
   response: objectOf<{ revoked: number }>({ revoked: numberSchema }),
-  access: { localOnly: true },
+  access: { localOnly: true, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };

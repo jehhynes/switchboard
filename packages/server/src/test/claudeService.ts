@@ -5,6 +5,7 @@ import { ConversationService } from '../conversation/conversation.js';
 import type { ConversationServiceDeps } from '../conversation/conversation.js';
 import { Questions, questionIndex } from '../conversation/questions.js';
 import type { QuestionsDeps } from '../conversation/questions.js';
+import { scopedBy } from '../conversation/test/sessionRouteCalls.js';
 
 /**
  * A conversation service's deps with the fields Claude's adapter takes besides them: the store its queries come from, Claude's projects folder,
@@ -56,5 +57,6 @@ export function claudeService(deps: ClaudeServiceDeps): ConversationService {
   });
 
   deps.hub.register(questions);
-  return made;
+  scopedBy(questions, deps.pageScopes);
+  return scopedBy(made, deps.pageScopes);
 }

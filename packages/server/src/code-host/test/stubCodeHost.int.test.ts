@@ -5,7 +5,8 @@ import { linkKindRegistry } from '@switchboard/core/linkKinds';
 import { STACK } from '@switchboard/protocol/changeRoutes';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
-import { PageStack, pullLinkOf } from '../../changes/stack.js';
+import { pullLinkOf } from '../../changes/stack.js';
+import { keyedStack } from '../../changes/test/keyed.js';
 import type { StackView } from '../../changes/stack.js';
 import { isolateGit, makeRepo } from '../../changes/test/gitFixture.js';
 import { readModel } from '../../read-model/readModel.js';
@@ -93,7 +94,7 @@ describe('a code host and link kind Switchboard does not ship, with GitHub absen
 
     // Stack evidence: the linked merge request's base, from the host, ranks above the reflog's.
     let linked = true;
-    const stack = new PageStack({
+    const stack = keyedStack({
       isPage: (key) => key === 'p',
       scope: () => ({ kind: 'page', key: 'p', folder: repo.root, title: '', scopeGen: 1, workItemId: item.id, cwd: repo.root, sessionId: null }),
       codeHosts: [acme.codeHost],

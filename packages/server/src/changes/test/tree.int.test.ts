@@ -5,7 +5,8 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { MAX_TREE_PATHS, PageTree, SEARCH_MAX_FILES, SEARCH_MAX_LINES, SEARCH_TIMEOUT_MS } from '../tree.js';
+import { keyedTree } from './keyed.js';
+import { MAX_TREE_PATHS, SEARCH_MAX_FILES, SEARCH_MAX_LINES, SEARCH_TIMEOUT_MS } from '../tree.js';
 import type { PageTreeDeps, SearchView, TreeView } from '../tree.js';
 import { readDiskFile } from '../changes.js';
 import { nodeGit } from '../../git/command.js';
@@ -22,7 +23,7 @@ const gitTimeout = { timeout: process.platform === 'win32' ? 30_000 : 10_000 };
 function page(cwd: string, patch: Partial<PageTreeDeps> = {}) {
   let current: PageScope = { kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, workItemId: 7, cwd, sessionId: null };
 
-  return { tree: new PageTree({ isPage: (key) => key === 'p', scope: () => current, ...patch }), move: (next: Partial<PageScope>) => (current = { ...current, ...next }) };
+  return { tree: keyedTree({ isPage: (key) => key === 'p', scope: () => current, ...patch }), move: (next: Partial<PageScope>) => (current = { ...current, ...next }) };
 }
 
 function repo() {
@@ -43,7 +44,7 @@ function running(pid: number): boolean {
   }
 }
 
-const search = (tree: PageTree, q: string, more: Record<string, string> = {}, gen = 1) => tree.search('p', new URLSearchParams({ q, gen: String(gen), ...more }));
+const search = (tree: ReturnType<typeof keyedTree>, q: string, more: Record<string, string> = {}, gen = 1) => tree.search('p', new URLSearchParams({ q, gen: String(gen), ...more }));
 const found = async (reply: ReturnType<typeof search>) => {
   const answer = declared(SEARCH, await reply);
 

@@ -35,5 +35,5 @@ export function declaredMethods<S extends object>(service: S, routes: { [K in ke
 export function controlRoute(path: string): ControlRoute<unknown, unknown, 'POST'> {
   const any: Schema<unknown> = { parse: (value) => ({ value }) };
 
-  return { method: 'POST', path, input: any, response: any, access: { localOnly: true, control: 'token' } };
+  return { method: 'POST', path, input: any, response: any, access: { localOnly: true, control: 'token', scope: 'none' } };
 }

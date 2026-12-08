@@ -60,7 +60,6 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
       return name === 'refused' ? { refused: 'nightly already has an open work item.' } : { workItemId: 70 + events.length };
     },
     newItemSession: () => ({ refused: 'No work item session here.' }),
-    scopes: { isPage: () => false, scope: () => null },
     show: (key, workItemId) => shown.push([key, workItemId]),
     workItemChanged: () => void changed++,
     ...extra,
@@ -206,7 +205,6 @@ describe("the New session form's routes (PRD R122)", () => {
         recorded(`new-${made.length}`);
         return { sessionId: `new-${made.length}` };
       },
-      scopes: { isPage: (key) => scopes!.isPage(key), scope: (key) => scopes!.scope(key) },
       // Every page is one sign-in's, as a page reconnected under a new key is.
       actor: () => signIn,
       show: (key, workItemId) => void scopes!.select(key, workItemId),
@@ -218,7 +216,7 @@ describe("the New session form's routes (PRD R122)", () => {
     scopes.update(view.view);
 
     const page = scopes.openPage();
-    const ask = (body: Record<string, unknown>) => answer(PAGE_SESSION.path, body, { key: String(body['pageKey']) });
+    const ask = (body: Record<string, unknown>) => answer(PAGE_SESSION.path, body, { key: String(body['pageKey']), scopes: scopes! });
 
     expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(403);
     scopes.select(page, 3);
@@ -241,6 +239,8 @@ describe("the New session form's routes (PRD R122)", () => {
 
     // A retry of the same send starts nothing more, even after the scope moved on.
     expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    // A provider it does not know is refused before the repeat is looked up.
+    expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'gpt' })).status).toBe(400);
     expect(made).toHaveLength(1);
 
     // So does one from the page reconnected under a new key and scope generation, while it shows the same work item.

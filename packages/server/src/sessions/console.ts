@@ -3,13 +3,12 @@ import { SUPERSEDED } from '@switchboard/conversation';
 import type { Reservation } from '@switchboard/conversation';
 import { CONSOLE_INPUT } from '@switchboard/core/sessionInputRoutes';
 import type { ConsoleInput } from '@switchboard/core/sessionInputRoutes';
-import { handleRoute } from '../routes/routeHandler.js';
+import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import type { Session, ProviderSessionView } from '@switchboard/core';
 import { SESSION_RELAUNCHED } from './heldSessions.js';
 import type { HeldViewHandlers } from './heldSessions.js';
-import { outOfScope, refusal } from '../access/pageScopes.js';
-import type { PageScope } from '../access/pageScopes.js';
+import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 
 /** How often open consoles are checked against their page's scope, so one whose page moved on, or whose session was replaced, ends. */
 export const CONSOLE_CHECK_MS = 1_000;
@@ -51,16 +50,10 @@ export class PageConsole {
 
   /**
    * Opens a page's console on the session it shows, current or earlier: `size`, `data`, `replayed`, `exited` and `closed` events, or one
-   * `unavailable` event with why and the end; a refusal, with no stream, for a key that is not a page's or a session it does not show.
+   * `unavailable` event with why and the end. The router checked that the page shows the session.
    */
-  open(key: string, sessionId: string, send: ConsoleSend, end: () => void): { close(): void } | { status: number; error: string } {
-    const known = this.deps.isPage(key);
-    const scope = known ? this.deps.scope(key) : null;
-
-    if (scope === null || scope.sessionId !== sessionId) {
-      return { status: 403, error: outOfScope(known, scope).body.error };
-    }
-
+  open(scope: WorkItemScope & { sessionId: string }, send: ConsoleSend, end: () => void): { close(): void } {
+    const { key, sessionId } = scope;
     const session = this.deps.session(sessionId);
     const view = session === null ? null : this.deps.providerView(session);
     const why = view === null ? 'The session is gone.' : view.noConsole;
@@ -162,23 +155,30 @@ export class PageConsole {
     }
   }
 
+  /** A repeated `console-input`'s first answer, by its page key and `opId`, so its keys are never typed twice. */
+  answered(key: string, opId: string): Promise<ReplyTo<typeof CONSOLE_INPUT>> | undefined {
+    return this.#answers.get(`${key} ${opId}`);
+  }
+
   /**
    * `console-input` (`CONSOLE_INPUT`) types the keys of the page's console into the session it shows, current or earlier,
    * under the launch the page showed and the session's input reservation, as `prompt-key` does, and
-   * with `cols` and `rows` first resizes the session to the console that types; `data` may be empty to resize alone. Refused as `history` is,
-   * and with 409 for another launch or an ended session. A repeated `opId` answers the first result; keys are typed in the order they came, as
+   * with `cols` and `rows` first resizes the session to the console that types; `data` may be empty to resize alone. Refused with
+   * 409 for another launch or an ended session, and checked against the page's scope again once it holds the session's lane. Keys are typed once per `opId`; keys are typed in the order they came, as
    * each takes the session's lane when it comes.
    */
-  input(pageKey: string, { scopeGen, opId, sessionId, launch, data, cols, rows }: ConsoleInput): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
-    const done = this.#answers.get(`${pageKey} ${opId}`);
+  input(scope: WorkItemScope, { opId, sessionId, launch, data, cols, rows }: ConsoleInput): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
+    return this.#keep(scope.key, opId, this.#type(scope, sessionId, launch, data, cols !== undefined && rows !== undefined ? { cols, rows } : null));
+  }
 
-    if (done !== undefined) {
-      return done;
-    }
+  /** Keeps the router's refusal of a `console-input`'s scope as the answer to its page key's `opId`. */
+  remember(key: string, opId: string, reply: ReplyTo<typeof CONSOLE_INPUT>): ReplyTo<typeof CONSOLE_INPUT> {
+    void this.#keep(key, opId, Promise.resolve(reply));
+    return reply;
+  }
 
-    const answer = this.#type(pageKey, scopeGen, sessionId, launch, data, cols !== undefined && rows !== undefined ? { cols, rows } : null);
-
-    this.#answers.set(`${pageKey} ${opId}`, answer);
+  #keep(key: string, opId: string, answer: Promise<ReplyTo<typeof CONSOLE_INPUT>>): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
+    this.#answers.set(`${key} ${opId}`, answer);
 
     for (const old of [...this.#answers.keys()].slice(0, -ANSWERS_KEPT)) {
       this.#answers.delete(old);
@@ -188,16 +188,10 @@ export class PageConsole {
   }
 
   /**
-   * Why the keys cannot go to the session now: the page's scope, the session and the launch the page showed; null when they can. An earlier
-   * session the page shows takes them, so an older held session still in a turn or at a prompt is answered from the page.
+   * Why the keys cannot go to the session now: the session and the launch the page showed; null when they can. An earlier session the page
+   * shows takes them, so an older held session still in a turn or at a prompt is answered from the page.
    */
-  #refused(pageKey: string, scopeGen: number, sessionId: string, launch: string | null): Refusal | null {
-    const refused = refusal({ known: this.deps.isPage(pageKey), scope: this.deps.isPage(pageKey) ? this.deps.scope(pageKey) : null }, scopeGen, sessionId, true);
-
-    if (refused !== null) {
-      return refused;
-    }
-
+  #refused(sessionId: string, launch: string | null): Refusal | null {
     const session = this.deps.session(sessionId);
     const why = session === null ? 'The session is gone.' : this.deps.providerView(session).noConsole;
 
@@ -208,8 +202,8 @@ export class PageConsole {
     return (session!.launchId ?? null) !== launch ? { status: 409, body: { error: SESSION_RELAUNCHED } } : null;
   }
 
-  async #type(pageKey: string, scopeGen: number, sessionId: string, launch: string | null, data: string, size: { cols: number; rows: number } | null): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
-    const before = this.#refused(pageKey, scopeGen, sessionId, launch);
+  async #type(scope: WorkItemScope, sessionId: string, launch: string | null, data: string, size: { cols: number; rows: number } | null): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
+    const before = this.#refused(sessionId, launch);
 
     if (before !== null) {
       return before;
@@ -223,7 +217,7 @@ export class PageConsole {
 
     // The page may have moved to another conversation while the reservation waited, or while the session was resized; a Stop may have taken the
     // session's lane.
-    const refused = (): Refusal | null => (reservation.current() ? this.#refused(pageKey, scopeGen, sessionId, launch) : { status: 409, body: { error: SUPERSEDED } });
+    const refused = (): Refusal | null => (reservation.current() ? (scope.recheck() ?? this.#refused(sessionId, launch)) : { status: 409, body: { error: SUPERSEDED } });
 
     try {
       const reserved = refused();
@@ -256,6 +250,9 @@ export class PageConsole {
 }
 
 /** The page console's keys and size, typed into the session it shows (`console-input`). */
-export function consoleRoute(console: Pick<PageConsole, 'input'>): RouteHandler {
-  return handleRoute(CONSOLE_INPUT, async (input, { key }) => console.input(key, input));
+export function consoleRoute(console: Pick<PageConsole, 'input' | 'answered' | 'remember'>): RouteHandler {
+  return handleWorkItemRoute(CONSOLE_INPUT, async (input, scope) => console.input(scope, input), {
+    before: ({ opId }, { key }) => console.answered(key, opId),
+    refused: (why, { key }, { opId }) => console.remember(key, opId, why),
+  });
 }

@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listenHttp } from '../http.js';
 import { handleArtifact, handleFileRoute, handleRoute, handleUpload } from '../routeHandler.js';
+import type { Reply, RouteContext, RouteHandler } from '../routeHandler.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/unzip.js';
 import type { HttpServer, PageRoutes } from '../http.js';
@@ -126,6 +128,21 @@ const CHANGED: ChangesList = {
 /** The page's list's one group, as the list read whole answers it. */
 const LISTED = { key: 'progress', title: 'In progress', glyph: 'play', empty: null, rows: [] };
 
+/** The caller a handler was told of, without the pages' scopes the router checks against. */
+const callerOf = ({ key, remote }: RouteContext) => ({ key, remote });
+
+/** A route answered as `handle` answers its parsed input, with no scope check: these tests cover the router's transport and caller checks. */
+function unscoped<I>(route: Route<I, unknown>, handle: (input: I, context: RouteContext) => Promise<Reply>): RouteHandler {
+  return {
+    route,
+    answer: async (body, context) => {
+      const input = route.input.parse(body);
+
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
+    },
+  };
+}
+
 describe('the web page routes', () => {
   let http: HttpServer;
   let store: Store;
@@ -163,6 +180,7 @@ describe('the web page routes', () => {
     writeFileSync(join(folder, 'chat', 'page.html'), '<script>1</script>');
     writeFileSync(join(folder, 'chat', 'page', 'my shot #1.png'), 'png');
 
+    const shown = (key: string): PageScope => ({ kind: 'page', key, folder, title: 'T', scopeGen: 3, workItemId: 4, cwd: folder, sessionId: 's1' });
     const page: PageRoutes = {
       access: new PageAccess(store.access),
       remote: () => remoteAccess,
@@ -179,11 +197,9 @@ describe('the web page routes', () => {
         return key;
       },
       isPage: (key) => pages.has(key),
-      console: (key, sessionId, write) => {
-        if (key !== 'page-1' || sessionId !== 's1') {
-          return { status: 403, error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' };
-        }
-
+      // Each page shows work item 4's session s1, at scope generation 3, in the folder w1.
+      scopes: { isPage: (key) => pages.has(key), scope: (key) => (pages.has(key) ? shown(key) : null), storedSession: () => 'current' },
+      console: ({ key }, write) => {
         write('size', { cols: 80, rows: 24 });
         write('data', { data: 'hello\r\n' });
         return { close: () => consoles.push(`closed ${key}`) };
@@ -211,37 +227,36 @@ describe('the web page routes', () => {
         serverLogRoute(serverLog),
         handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
         ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
-          handleRoute(route, async (input, context) => {
+          unscoped(route, async (input, context) => {
             posted.push(input);
-            contexts.push(context);
+            contexts.push(callerOf(context));
             return { status: 200, body: { command: route.path.slice('/v1/conversation/'.length) } };
           }),
         ),
         // The `@` picker's files, which only the first page's work item has.
-        handleRoute(PICKER_FILES, async (input, context) => {
+        unscoped(PICKER_FILES, async (input, context) => {
           posted.push(input);
-          contexts.push(context);
+          contexts.push(callerOf(context));
           return context.key === 'page-1' ? { status: 200, body: { files: [{ path: 'a.ts', dir: false }] } } : { status: 403, body: { error: 'This page has no conversation folder to list files from.' } };
         }),
         // The worktree's reads: the list as the server sends it, under an ETag, and a picture's bytes.
-        handleRoute(CHANGES, async (input, context) => {
+        unscoped(CHANGES, async (input, context) => {
           posted.push(input);
-          contexts.push(context);
+          contexts.push(callerOf(context));
           return { status: 200, body: { ...CHANGED, from: input.from ?? 'base' }, etag: 'e1' };
         }),
         handleFileRoute(FILE_RAW, async (input) =>
           input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/png', bytes: Buffer.from('png') } } : { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } },
         ),
         // A local file a link names, read for the page's folder, and an artifact's file.
-        ...localFileRoutes(async (key, target, paired) => {
+        ...localFileRoutes(async ({ key }, target, paired) => {
           reads.push({ local: target, key, paired });
           return pages.has(key) ? openLocalFile(localRoots({ folder, cwd: folder }, [], null, paired), target) : null;
         }),
-        handleArtifact(ARTIFACT, (name, context) => {
-          const { key } = context;
+        handleArtifact(ARTIFACT, (name, { key }) => {
           const external = join(folder, 'report.md');
 
-          reads.push({ artifact: name, ...context });
+          reads.push({ artifact: name, key });
 
           // An external artifact's file comes open with its checked size, as the server's service hands it over.
           if (key === 'page-1' && (name === '@1/report.md' || name === '@1/empty.md')) {
@@ -263,15 +278,15 @@ describe('the web page routes', () => {
           return key === 'page-1' ? artifactFile(folder, name) : null;
         }),
         // A file the composer attaches, answered with the path the server wrote it to.
-        handleUpload(UPLOAD, async (input, bytes, { key, remote }) => {
+        handleUpload(UPLOAD, async (input, bytes, { key }, { remote }) => {
           uploaded.push({ key, remote, ...input, bytes: bytes.toString('utf8') });
           return { status: 200, body: { path: 'C:\\Temp\\a.txt', image: false } };
         }),
-        ...[DIFF, FILE, STACK, TREE, SEARCH].map((route: Route<unknown, unknown>) => handleRoute(route, async () => ({ status: 409, body: { error: 'This conversation has no folder yet.' } }))),
+        ...[DIFF, FILE, STACK, TREE, SEARCH].map((route: Route<unknown, unknown>) => unscoped(route, async () => ({ status: 409, body: { error: 'This conversation has no folder yet.' } }))),
         // Held sessions, answered as the server answers them.
-        handleRoute(HELD_LIST, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { held: [] } }; }),
-        handleRoute(HELD_STOP, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { stopped: input.id } }; }),
-        handleRoute(HOLDER_RESTART, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { started: true } }; }),
+        handleRoute(HELD_LIST, async (input, context) => { posted.push(input); contexts.push(callerOf(context)); return { status: 200, body: { held: [] } }; }),
+        handleRoute(HELD_STOP, async (input, context) => { posted.push(input); contexts.push(callerOf(context)); return { status: 200, body: { stopped: input.id } }; }),
+        handleRoute(HOLDER_RESTART, async (input, context) => { posted.push(input); contexts.push(callerOf(context)); return { status: 200, body: { started: true } }; }),
       ],
     });
 
@@ -1534,7 +1549,7 @@ describe('the web page routes', () => {
     expect(reads.splice(0)).toEqual([
       { local: 'notes.md', key: 'page-1', paired: false },
       { local: 'notes.md', key: 'page-1', paired: false },
-      { artifact: 'chat/page/my shot #1.png', key: 'page-1', remote: false },
+      { artifact: 'chat/page/my shot #1.png', key: 'page-1' },
       { local: 'missing.md', key: 'page-1', paired: false },
     ]);
 
@@ -1558,7 +1573,7 @@ describe('the web page routes', () => {
     expect(reads).toEqual([]);
     // A name the handler does not serve is the same 404.
     expect(await get(`${ARTIFACT.path}page-1/chat/missing.html`, {})).toEqual([404, { error: 'No such artifact here.' }]);
-    expect(reads.splice(0)).toEqual([{ artifact: 'chat/missing.html', key: 'page-1', remote: false }]);
+    expect(reads.splice(0)).toEqual([{ artifact: 'chat/missing.html', key: 'page-1' }]);
     stream.destroy();
     await until(() => (http.clients() === 0 ? true : null));
   });

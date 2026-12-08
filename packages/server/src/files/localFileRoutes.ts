@@ -2,11 +2,11 @@
 // video's bytes, read for the page key's selected conversation.
 import { createHash } from 'node:crypto';
 import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
-import { handleFileRoute, handleRoute } from '../routes/routeHandler.js';
+import { handleFileRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { ticketRoot } from '@switchboard/core';
 import type { Session, Settings, Store } from '@switchboard/core';
-import type { PageScopes } from '../access/pageScopes.js';
+import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
 import { listedRow } from '../read-model/readModel.js';
 import type { ReadModel } from '../read-model/readModel.js';
 import { pageReportOf } from '../work-item-actions/pageOpens.js';
@@ -17,10 +17,9 @@ import type { LocalOpened } from './localFiles.js';
  * Opens a local file or folder a link in the page's selected conversation names, by its real path, only inside that conversation's folders and
  * scratchpads, or for a paired device (`paired`) only a file inside its current session's working folder and checkouts; null for any other.
  */
-export type OpenLocal = (key: string, target: string, paired: boolean) => Promise<LocalOpened | null>;
+export type OpenLocal = (scope: WorkItemScope, target: string, paired: boolean) => Promise<LocalOpened | null>;
 
 export interface PageLocalFilesDeps {
-  scopes: Pick<PageScopes, 'isPage' | 'scope'>;
   store: { work: Pick<Store['work'], 'workItem' | 'ticket' | 'worktreeFor' | 'reposBySource'>; sessions: Pick<Store['sessions'], 'sessionsFor'> };
   settings(): Settings;
   /** The list as it stands, whose row names an awaiting-approval report's draft. */
@@ -29,8 +28,8 @@ export interface PageLocalFilesDeps {
   providerRoots(session: Session): Promise<readonly string[]>;
   /** The Switchboard folder, which no link reaches. */
   switchboardFolder: string;
-  /** The artifact the page key's work item has at a real path, which opens as that artifact's tab; null for none. */
-  artifactAt(key: string, real: string): string | null;
+  /** The artifact the page's work item has at a real path, which opens as that artifact's tab; null for none. */
+  artifactAt(scope: WorkItemScope, real: string): string | null;
 }
 
 /**
@@ -39,14 +38,8 @@ export interface PageLocalFilesDeps {
  * session's working folder and those checkouts (architecture.md § Remote access). Open report's draft, which may lie outside them, opens as that one
  * file, and a file that is one of the work item's artifacts as that artifact.
  */
-export function pageLocalFiles({ scopes, store, settings, model, providerRoots, switchboardFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {
-  return async (key, target, paired) => {
-    const scope = scopes.isPage(key) ? scopes.scope(key) : null;
-
-    if (scope === null || scope.workItemId === null) {
-      return null;
-    }
-
+export function pageLocalFiles({ store, settings, model, providerRoots, switchboardFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {
+  return async (scope, target, paired) => {
     const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
     const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
     const root = ticket === null ? null : ticketRoot(settings(), ticket, store.work.reposBySource());
@@ -56,30 +49,66 @@ export function pageLocalFiles({ scopes, store, settings, model, providerRoots, 
     const row = listedRow(model(), { workItemId: scope.workItemId });
     const report = row === null ? null : pageReportOf(row);
 
-    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, providerRoots), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => artifactAt(key, real));
+    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, providerRoots), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => artifactAt(scope, real));
   };
 }
 
-/** Why a target is not read: on a paired device, what it may read; on this computer, that it is outside the conversation's folders. */
+/**
+ * Why a target is not read: on a paired device, what it may read; on this computer, that it is outside the conversation's folders. A page with no
+ * work item open has no folders, so it is answered the same.
+ */
 const notFound = (remote: boolean) => ({ status: 404 as const, body: { error: remote ? LOCAL_FILES_PAIRED_ONLY : 'No such file in this conversation’s folders.' } });
+const outside = (_why: unknown, { remote }: { remote: boolean }) => notFound(remote);
+
+/**
+ * Opens the target for the scope the router checked, and again for the scope the page has once it opened, when the work item's shown session or
+ * folder changed meanwhile, since those decide where it may read; null once the page shows another work item or the scope changed again.
+ */
+async function openFollowed(open: OpenLocal, scope: WorkItemScope, target: string, paired: boolean): Promise<LocalOpened | null> {
+  const found = await open(scope, target, paired);
+  const now = scope.follow();
+
+  if (sameFolders(scope, now)) {
+    return found;
+  }
+
+  void found?.handle?.close();
+
+  if (!('recheck' in now)) {
+    return null;
+  }
+
+  const again = await open(now, target, paired);
+
+  if (!sameFolders(now, now.follow())) {
+    void again?.handle?.close();
+    return null;
+  }
+
+  return again;
+}
+
+/** Whether the page still shows the work item, session and folder a file was opened for, which decide where it may read. */
+const sameFolders = (opened: WorkItemScope, now: ScopeRefusal | WorkItemScope): boolean => 'recheck' in now && now.sessionId === opened.sessionId && now.cwd === opened.cwd;
 
 export function localFileRoutes(open: OpenLocal): RouteHandler[] {
   return [
-    handleRoute(LOCAL_FILE, async ({ path }, { key, remote }) => {
-      const found = await open(key, path ?? '', remote);
+    handleWorkItemRoute(LOCAL_FILE, async ({ path }, scope, { remote }) => {
+      const found = await openFollowed(open, scope, path ?? '', remote);
 
       if (found === null) {
         return notFound(remote);
       }
 
       void found.handle?.close();
+
       // The page reads an open file tab again while it shows, sending this ETag, so an unchanged file answers 304.
       return { status: 200, body: found.view, etag: createHash('sha256').update(JSON.stringify(found.view)).digest('hex').slice(0, 32) };
-    }),
+    }, { refused: outside }),
     // A picture shows in an img, a PDF in a frame of the page, a recording or a video in its player. The bytes come from the handle the check
     // was made on.
-    handleFileRoute(LOCAL_FILE_RAW, async ({ path }, { key, remote }) => {
-      const found = await open(key, path ?? '', remote);
+    handleFileRoute(LOCAL_FILE_RAW, async ({ path }, scope, { remote }) => {
+      const found = await openFollowed(open, scope, path ?? '', remote);
 
       if (found === null) {
         return notFound(remote);
@@ -93,6 +122,6 @@ export function localFileRoutes(open: OpenLocal): RouteHandler[] {
       }
 
       return { status: 200, body: null, file: { mime, handle: found.handle, size: found.view.size } };
-    }),
+    }, outside),
   ];
 }

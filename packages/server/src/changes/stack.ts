@@ -3,12 +3,11 @@ import { basename, dirname, join } from 'node:path';
 import type { CodeHost, Link, PullStack, StackPull, StackQuery, StackResult } from '@switchboard/core';
 import { isPullRequest, linkKey } from '@switchboard/core/linkKinds';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
-import { BASE_REFS, etagOf } from './changes.js';
+import { BASE_REFS, etagOf, noFolder } from './changes.js';
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
-import { outOfScope, scopeChanged } from '../access/pageScopes.js';
-import type { PageScope } from '../access/pageScopes.js';
+import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 
 /**
  * The Changes tab's stacked bases (PRD R128, architecture.md § Web page, Changes): the branches the current branch was stacked on, found only
@@ -79,8 +78,6 @@ export const GITHUB_STOP_MS = 60_000;
 const SHA = /^[0-9a-f]{40,64}$/;
 
 export interface PageStackDeps {
-  isPage(key: string): boolean;
-  scope(key: string): PageScope | null;
   git?: Git;
   /** The registered code hosts; a branch's pull request is read from the first that recognises its link or a remote. */
   codeHosts?: readonly CodeHost[];
@@ -491,23 +488,18 @@ export class PageStack {
    * `GET /v1/conversation/stack?pageKey=<page key>[&refresh=1]`: the selected conversation's worktree's `StackView`. Answers from git within its own
    * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `pending` is true and the page asks again.
    */
-  async stack(key: string, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number }>> {
-    const known = this.deps.isPage(key);
-    const scope = known ? this.deps.scope(key) : null;
+  async stack(scope: WorkItemScope, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number }>> {
+    const unread = noFolder(scope);
 
-    if (scope === null) {
-      return outOfScope(known, scope);
-    }
-
-    if (scope.cwd === null) {
-      return { status: 409, body: { error: 'This conversation has no folder yet.' } };
+    if (unread !== null) {
+      return unread;
     }
 
     const answer = await this.#read(scope, refresh === '1');
-    const now = this.deps.scope(key);
+    const moved = scope.recheck();
 
-    if (now === null || now.cwd !== scope.cwd || now.workItemId !== scope.workItemId) {
-      return scopeChanged();
+    if (moved !== null) {
+      return moved;
     }
 
     if ('error' in answer) {

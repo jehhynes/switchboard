@@ -19,7 +19,6 @@ describe('pageResume', () => {
     let refusal: string | null = null;
     let changed = 0;
     const route = pageResumeRoute({
-      scopes,
       session: (id) => store.sessions.session(id),
       resume: async (sessionId) => {
         resumed.push(sessionId);
@@ -28,7 +27,7 @@ describe('pageResume', () => {
       sessionsChanged: () => void changed++,
     });
     // As the router answers the route: the declaration parses the body, and the page key is the caller's.
-    const resume = async (body: Record<string, unknown>) => declared(RESUME, await route.answer({ opId: 'r', ...body }, { key: String(body['pageKey']), remote: false }));
+    const resume = async (body: Record<string, unknown>) => declared(RESUME, await route.answer({ opId: 'r', ...body }, { key: String(body['pageKey']), remote: false, scopes }));
 
     stored(store, view);
     scopes.update(view.view);

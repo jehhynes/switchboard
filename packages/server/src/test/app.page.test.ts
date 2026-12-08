@@ -11,6 +11,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import type { CodeWindow } from '../access/workspaces.js';
+import { checkScope } from '../access/pageScopes.js';
+import type { WorkItemScope } from '../access/pageScopes.js';
 import type { Launcher, WorkspaceNotWritten } from '../launch.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -373,9 +375,10 @@ describe('createServerApp', () => {
     const page = app.page!.opened(false, false, 'sign-in-a');
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1, sessionId: 'old' })).body as { scopeGen: number };
     const events: Array<[string, unknown]> = [];
-    const opened = app.page!.console!(page, 'old', (event, data) => (events.push([event, data]), true), () => undefined);
+    const scope = checkScope(app.page!.scopes, page, 'work-item', { sessionId: 'old' });
 
-    expect('close' in opened).toBe(true);
+    expect(scope).toMatchObject({ sessionId: 'old' });
+    const opened = app.page!.console!({ ...(scope as WorkItemScope), sessionId: 'old' }, (event, data) => (events.push([event, data]), true), () => undefined);
     // The earlier session's own screen, not the current one's.
     await vi.waitFor(() => expect(events.map(([event]) => event)).toEqual(['terminal', 'size', 'data', 'replayed']));
     expect(events[2]).toEqual(['data', { data: 'screen of old' }]);
@@ -384,7 +387,7 @@ describe('createServerApp', () => {
     // The page shows the earlier session, so the current one is outside its scope.
     expect((await routeOf(app, CONSOLE_INPUT.path)({ pageKey: page, opId: 'n', scopeGen, sessionId: 'new', launch: 'launch-2', data: '1' })).status).toBe(403);
     expect(typed).toHaveLength(1);
-    ('close' in opened ? opened : { close: () => undefined }).close();
+    opened.close();
   });
 
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now (architecture.md § Web page)", async () => {
