@@ -82,11 +82,11 @@ describe('workspaceGraph', () => {
 });
 
 describe('checkPlan in this repository', () => {
-  it.each(['claude', 'codex'])('runs core tests when %s settings change', (provider) => {
+  it.each(['claude', 'codex'])('runs domain tests, which declare %s as a test dependency, when its settings change', (provider) => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, [`packages/${provider}/src/settings.ts`]).touched);
 
-    expect(plan.affected.has('@switchboard/core')).toBe(true);
+    expect(plan.affected.has('@switchboard/domain')).toBe(true);
   });
 
   it('checks every workspace that depends on core when a core file is staged, and not shared or the sources, which do not', () => {
@@ -100,7 +100,7 @@ describe('checkPlan in this repository', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/holder/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/codex', '@switchboard/core', '@switchboard/domain', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app']);
+    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/codex', '@switchboard/domain', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app']);
   });
 
   it('refuses an unknown workspace', () => {
