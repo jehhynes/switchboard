@@ -1,8 +1,8 @@
-// The conversation service's and the questions' routes as the router answers a page that owns its page key, through `handleRoute` (../../routes/http.ts),
+// The conversation service's, the questions' and the terminal prompts' routes as the router answers a page that owns its page key, through `handleRoute` (../../routes/http.ts),
 // and each 200 answer of the real service held to its route's declared response (`declared`).
 import type { Route } from '@switchboard/core/route';
 import { SEEN } from '@switchboard/core/selectionRoutes';
-import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
+import { ANSWER, CONSOLE_INPUT, PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { handleRoute } from '../../routes/routeHandler.js';
@@ -11,6 +11,7 @@ import type { Reply, RouteReply } from '../../routes/routeHandler.js';
 import type { ConversationService } from '../conversation.js';
 import type { Questions } from '../questions.js';
 import type { PageConsole } from '../../sessions/console.js';
+import type { PagePrompts } from '../../sessions/terminalPrompts.js';
 
 /** The service's route methods, each by the route it answers. */
 const ROUTES = {
@@ -18,9 +19,6 @@ const ROUTES = {
   history: CONVERSATION_HISTORY,
   send: SEND,
   answer: ANSWER,
-  resume: RESUME,
-  prompt: PROMPT,
-  promptKey: PROMPT_KEY,
   contextDetails: CONTEXT_DETAILS,
   commands: COMMANDS,
 } satisfies { [K in keyof ConversationService]?: Route<unknown, unknown> };
@@ -42,15 +40,14 @@ async function routed<I, O>(route: Route<I, O>, handle: (key: string, input: I) 
   return declared(route as Route<unknown, unknown>, reply);
 }
 
-type Service = Pick<ConversationService, 'send' | 'answer' | 'resume' | 'prompt' | 'promptKey' | 'contextDetails' | 'commands'>;
+type Service = Pick<ConversationService, 'send' | 'answer' | 'contextDetails' | 'commands'>;
 
 export const sendVia = (service: Service, body: Record<string, unknown>) => routed(SEND, (key, input) => service.send(key, input), body);
 export const cardDraftVia = (questions: Pick<Questions, 'cardDraft'>, body: Record<string, unknown>) => routed(CARD_DRAFT, (key, input) => questions.cardDraft(key, input), body);
 export const cardDismissVia = (questions: Pick<Questions, 'cardDismiss'>, body: Record<string, unknown>) => routed(CARD_DISMISS, (key, input) => questions.cardDismiss(key, input), body);
 export const answerVia = (service: Service, body: Record<string, unknown>) => routed(ANSWER, (key, input) => service.answer(key, input), body);
-export const resumeVia = (service: Service, body: Record<string, unknown>) => routed(RESUME, (key, input) => service.resume(key, input), body);
-export const promptVia = (service: Service, body: Record<string, unknown>) => routed(PROMPT, (key, input) => service.prompt(key, input), body);
-export const promptKeyVia = (service: Service, body: Record<string, unknown>) => routed(PROMPT_KEY, (key, input) => service.promptKey(key, input), body);
+export const promptVia = (prompts: Pick<PagePrompts, 'prompt'>, body: Record<string, unknown>) => routed(PROMPT, (key, input) => prompts.prompt(key, input), body);
+export const promptKeyVia = (prompts: Pick<PagePrompts, 'promptKey'>, body: Record<string, unknown>) => routed(PROMPT_KEY, (key, input) => prompts.promptKey(key, input), body);
 export const contextDetailsVia = (service: Service, body: Record<string, unknown>) => routed(CONTEXT_DETAILS, (key, input) => service.contextDetails(key, input), body);
 export const commandsVia = (service: Service, body: Record<string, unknown>) => routed(COMMANDS, (key, input) => service.commands(key, input), body);
 export const consoleInputVia = (console: Pick<PageConsole, 'input'>, body: Record<string, unknown>) => routed(CONSOLE_INPUT, (key, input) => console.input(key, input), body);

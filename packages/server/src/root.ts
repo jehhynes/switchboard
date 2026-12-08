@@ -26,6 +26,8 @@ import { conversationRoutes } from './conversation/conversationRoutes.js';
 import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
 import { pageUploadRoute } from './conversation/uploads.js';
+import { pageResumeRoute } from './sessions/pageResume.js';
+import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
 import { FlowRunner } from './flow/flowRunner.js';
 import type { Git } from './git/command.js';
@@ -506,7 +508,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     providers: () => registered.all().map(([id, { label, limitContinues }]) => ({ id, label, limitContinues })),
     providerView: (session) => sessionViewOf(registered.all(), session),
     listChanged: () => listStream.changed(),
-    resumeSession: services.resumes.page,
     stateAdded: () => builder.schedule(),
     messageAdded: titles.messageAdded,
     log,
@@ -551,6 +552,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...conversationRoutes(conversation),
     ...questionRoutes(questions),
     pageUploadRoute({ scopes, session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),
+    pageResumeRoute({ scopes, session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
+    ...pagePromptRoutes(
+      new PagePrompts({ scopes, session: (id) => store.sessions.session(id), providerView: (session) => sessionViewOf(registered.all(), session), prompts: (session) => conversation.prompts(session), input, now, log }),
+    ),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     pageFocusRoute(pageTargets, (key) => scopes.isPage(key)),
     pickerFilesRoute((key) => scopes.scope(key)),

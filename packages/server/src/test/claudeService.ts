@@ -12,7 +12,7 @@ import type { QuestionsDeps } from '../conversation/questions.js';
  */
 export type ClaudeServiceDeps = Omit<ConversationServiceDeps, 'titles' | 'questions'> &
   Partial<Pick<ConversationServiceDeps, 'titles'>> &
-  Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'claudeUsage' | 'providerTitle'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions };
+  Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'claudeUsage' | 'providerTitle' | 'sleep'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions };
 
 /** The sessions' questions over a conversation service's deps, as the server makes them; without `actor`, no page has a sign-in. */
 export function questionsOf(deps: Pick<ConversationServiceDeps, 'store' | 'pageScopes' | 'hub' | 'providerView' | 'tracked' | 'now' | 'listChanged' | 'actor'> & Partial<Pick<QuestionsDeps, 'questionsSettled'>>): Questions {
@@ -40,7 +40,7 @@ export function questionsOf(deps: Pick<ConversationServiceDeps, 'store' | 'pageS
  * questions' `hello` part is registered after the service's, as the server registers it.
  */
 export function claudeService(deps: ClaudeServiceDeps): ConversationService {
-  const { projectsDir, claudeConfig: _config, screen: _screen, transcriptReadBytes, claudeUsage: _usage, providerTitle: _title, questions: given, ...service } = deps;
+  const { projectsDir, claudeConfig: _config, screen: _screen, transcriptReadBytes, claudeUsage: _usage, providerTitle: _title, sleep: _sleep, questions: given, ...service } = deps;
   // One reader per transcript file for the titles and the conversation, as Claude's provider builds them.
   const transcripts = new ClaudeTranscripts(projectsDir, transcriptReadBytes);
   const questions = given ?? questionsOf(deps);
