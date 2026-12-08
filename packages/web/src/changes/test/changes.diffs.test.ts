@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import type { ChangesList } from '../changes.js';
+import type { ChangesList } from '@switchboard/core/changeRoutes';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';

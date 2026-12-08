@@ -2,8 +2,6 @@
 
 import type { DiffData, FileData } from '@switchboard/core/changeRoutes';
 
-export type { DiffData, FileData } from '@switchboard/core/changeRoutes';
-
 /** Lines selected in a view: from `start` to `end`, on the new side (`additions`) or the old one (`deletions`) of a diff. */
 export interface LineRange {
   readonly start: number;

@@ -5,7 +5,7 @@ import { emptyNote, listBase, listNote, rowTitle } from '../changes.js';
 import { compareValid, rangeKind, rangeLabel, tickRange } from '../rangeModel.js';
 import { diffNote, listRef } from '../diffScheduler.js';
 import { diffLayout } from '../../files/wrapPreference.js';
-import type { ChangesList } from '../changes.js';
+import type { ChangesList } from '@switchboard/core/changeRoutes';
 import { fileNote } from '../../files/repositoryModel.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';

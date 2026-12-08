@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { patchLines } from '../changes.js';
 import { quoteText } from '../../files/fileView.js';
 import { treePinned } from '../../files/repositoryModel.js';
-import type { ChangesList } from '../changes.js';
+import type { ChangesList } from '@switchboard/core/changeRoutes';
 import { folderEntries, ignoredSet, isIgnored, newTree } from '../../files/repositoryModel.js';
 import { linkInfo } from '../changesTree.js';
 import type { DiffModule } from '../../diff/types.js';

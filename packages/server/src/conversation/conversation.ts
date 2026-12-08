@@ -38,7 +38,6 @@ import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
 import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
-export type { QuestionsView } from '@switchboard/core/questionRoutes';
 
 /** An artifact's file as the route serves it; an external artifact's comes open, as `fd` with its `size`, which the stream closes. */
 export interface ArtifactServed {

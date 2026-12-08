@@ -13,7 +13,6 @@ import type { ComparePoint, RangeKind } from './rangeModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData } from '@switchboard/core/changeRoutes';
 
-export type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo } from '@switchboard/core/changeRoutes';
 
 /** What the Changes tab's strip and bar draw: the list as last read, a read on its way or why one failed, and the tab. */
 export interface ChangesView {
