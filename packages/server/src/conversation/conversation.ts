@@ -15,12 +15,12 @@ import { ARTIFACT, HELLO, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STAT
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { PageHub, Send } from '../page/pageHub.js';
 import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protocol/viewRoutes';
-import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
+import type { Focus, Seen } from '@switchboard/core/selectionRoutes';
 import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
 import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRoutes';
 import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import type { PAGE_FOCUS, SEEN } from '@switchboard/core/selectionRoutes';
 import type { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { operationKey, record, repeated } from '../routes/operations.js';
@@ -39,7 +39,7 @@ import { openFileSync } from '../files/openFile.js';
 import { realInsideSync, realPathSync, under } from '../files/realPath.js';
 import { writeUpload } from './uploads.js';
 import { providerChoiceError } from '../new-session/newSession.js';
-import { EARLIER_SESSION, GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
+import { EARLIER_SESSION, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
@@ -2064,22 +2064,6 @@ export class ConversationService {
     this.#unreadChanged(sessionId);
 
     return { status: 200, body: { unread: this.deps.store.conversations.unreadCount(sessionId) } };
-  }
-
-  /**
-   * `select` (architecture.md § Window scope): selects a work item on the page, raising its `scopeGen`; the page gets `scope` and a fresh
-   * `hello`. `sessionId` names one of the work item's sessions, an earlier one to show read-only (architecture.md § Web page). 403 for an
-   * unknown key or work item, or a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its whole target.
-   */
-  select(pageKey: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
-    if (!this.deps.pageScopes.select(pageKey, workItemId, sessionId ?? null)) {
-      // A work item or session that is gone is this route's own refusal, not a scope one: `select` names its whole target, so it carries no code.
-      return { status: 403, body: this.deps.pageScopes.isPage(pageKey) ? { error: GONE_ITEM } : pageClosed().body };
-    }
-
-    this.scopesChanged([pageKey]);
-
-    return { status: 200, body: { scopeGen: this.deps.pageScopes.scope(pageKey)?.scopeGen ?? null } };
   }
 
   /**

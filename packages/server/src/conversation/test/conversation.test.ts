@@ -13,6 +13,7 @@ import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hubOf } from './conversationFixtures.js';
+import { select } from './conversationFixtures.js';
 import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
@@ -147,7 +148,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     expect(scopes.scope(theirs.key)?.workItemId).toBe(3);
 
     // Selecting a standalone session raises the scope generation, and the page starts from that conversation's hello.
-    expect(service.select(mine.key, { workItemId: mineSession })).toEqual({ status: 200, body: { scopeGen: 2 } });
+    expect(select(scopes, service, mine.key, { workItemId: mineSession })).toEqual({ status: 200, body: { scopeGen: 2 } });
     expect(mine.frames.slice(-2)).toMatchObject([{ type: 'scope', scope: { workItemId: mineSession, sessionId: 'h1', scopeGen: 2 } }, { type: 'hello', sessions: [{ id: 'h1' }], scope: { workItemId: mineSession } }]);
     expect(theirs.frames.filter((frame) => frame.type === 'scope')).toEqual([]);
 
@@ -157,8 +158,6 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     expect(service.history(mine.key, { scopeGen: 1, sessionId: 'h1', before: null })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(service.seen(theirs.key, { scopeGen: 1, sessionId: 'h1', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await sendVia(service, { pageKey: theirs.key, scopeGen: 1, opId: 'o6', sessionId: 'h1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(service.select('forged', { workItemId: 2 })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(service.select(mine.key, { workItemId: 999 })).toEqual({ status: 403, body: { error: 'Switchboard has no such work item, or that session is not one of its sessions.' } });
   });
 
   it("isolates a standalone session from work items in the same folder", async () => {

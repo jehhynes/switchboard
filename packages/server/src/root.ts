@@ -9,7 +9,7 @@ import type { Contributions } from './contributions.js';
 import { pageApp } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
 import { PageAddress } from './access/pageAddress.js';
-import { PageScopes } from './access/pageScopes.js';
+import { PageScopes, selectRoute } from './access/pageScopes.js';
 import { windowsDir } from './access/workspaces.js';
 import { NeedsAlerts } from './alerts/needsAlerts.js';
 import { PageTargets } from './alerts/pageTargets.js';
@@ -529,6 +529,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       workItemChanged: () => conversation.workItemChanged(),
     }),
     ...conversationRoutes(conversation),
+    selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     ticketHistoryRoute({
       isPage: (key) => scopes.isPage(key),
       history: (ticketId) => store.ticketHistory(ticketId),

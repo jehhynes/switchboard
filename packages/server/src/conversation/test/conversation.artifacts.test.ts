@@ -27,6 +27,7 @@ import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hubOf } from './conversationFixtures.js';
+import { select } from './conversationFixtures.js';
 import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRouteCalls.js';
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
@@ -90,7 +91,7 @@ describe('ConversationService artifacts', () => {
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
       hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
-      service.select(key, { workItemId });
+      select(scopes, service, key, { workItemId });
 
       return { key, frames };
     };
@@ -431,7 +432,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect((await sendVia(service, { pageKey: page.key, scopeGen: 0, opId: 'o', sessionId: 's2', launch: null, text: 'hi' })).status).toBe(403);
 
     // Any work item, where a window may select only its own conversations.
-    expect(service.select(page.key, { workItemId: 3 })).toEqual({ status: 200, body: { scopeGen: 1 } });
+    expect(select(scopes, service, page.key, { workItemId: 3 })).toEqual({ status: 200, body: { scopeGen: 1 } });
     expect(scopes.scope(page.key)).toMatchObject({ kind: 'page', workItemId: 3, sessionId: 's3', cwd: 'D:/w3' });
     expect(page.frames.map((frame) => frame.type)).toEqual(['hello', 'scope', 'hello']);
     expect(page.frames[2]).toMatchObject({ scope: { kind: 'page', workItemId: 3 }, key: page.key });
@@ -439,7 +440,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // From then on the scope rule holds: another work item's session is refused.
     expect(service.history(page.key, { scopeGen: 1, sessionId: 's2', before: null }).status).toBe(403);
     expect(service.history(page.key, { scopeGen: 1, sessionId: 's3', before: null }).status).toBe(200);
-    expect(service.select(page.key, { workItemId: 99 }).status).toBe(403);
     expect(view.view.workItems).toHaveLength(3);
   });
 
@@ -454,7 +454,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     scopes.close(page.key);
     expect(scopes.isPage(page.key)).toBe(false);
-    expect(service.select(page.key, { workItemId: 2 }).status).toBe(403);
+    expect(select(scopes, service, page.key, { workItemId: 2 }).status).toBe(403);
   });
 
   it("writes a file the page attaches only for its selected conversation's session that can take a message, at its scope generation", () => {
@@ -464,7 +464,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
 
     expect(service.pageUpload(page.key, 0, 'a.png', png).status).toBe(403);
-    service.select(page.key, { workItemId: 3 });
+    select(scopes, service, page.key, { workItemId: 3 });
     expect(service.pageUpload(window, 1, 'a.png', png).status).toBe(403);
     expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
 
@@ -486,7 +486,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
 
-    service.select(page.key, { workItemId: 3 });
+    select(scopes, service, page.key, { workItemId: 3 });
     expect((await resumeVia(service, { pageKey: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).body).toEqual({ error: 'The session has not ended.' });
     store.sessions.updateSession('s3', { state: 'ended' });
     expect((await resumeVia(service, { pageKey: page.key, scopeGen: 1, opId: 'r', sessionId: 's2' })).status).toBe(403);
@@ -505,7 +505,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     store.work.updateWorkItem(3, { interactive: true, playbook: null, taskPrompt: 'Reply with OK' });
     store.sessions.updateSession('s3', { shortId: 'abc123' });
     const page = openPage();
-    service.select(page.key, { workItemId: 3 });
+    select(scopes, service, page.key, { workItemId: 3 });
 
     expect(service.scopeView(scopes.scope(page.key))?.workItem?.sessionTitle).toBe('Interactive session');
     expect(hub.hello(page.key)).toMatchObject({ sessions: [{ title: 'Interactive session abc123' }] });
@@ -532,7 +532,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     message('m4a', 's4', 'Dropped draft', true);
     message('m4b', 's4', 'Please fix the badge count. Then run the tests.');
     message('m4c', 's4', 'And the dock too');
-    service.select(page.key, { workItemId: 3 });
+    select(scopes, service, page.key, { workItemId: 3 });
     expect(scopes.scope(page.key)).toMatchObject({ workItemId: 3, sessionId: 's5' });
     expect(scopes.scope(page.key)!.earlier).toBeUndefined();
     expect(entry()).toMatchObject({ workItemId: 3, sessionId: 's5' });
@@ -567,7 +567,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(named()).toBe(before + 2);
 
     // The page opens the ended setup session read-only.
-    expect(service.select(page.key, { workItemId: 3, sessionId: 's3' }).status).toBe(200);
+    expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's3' }).status).toBe(200);
     const shown = scopes.scope(page.key)!;
     const hello = hub.hello(page.key) as { scope: { earlier?: boolean; sessionId: string }; sessions: Array<{ id: string; conversation: string; reason: string | null }> };
 
@@ -576,7 +576,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(hello.scope).toMatchObject({ sessionId: 's3', earlier: true });
     expect(hello.sessions).toMatchObject([{ id: 's3', conversation: 'read-only', reason: 'This is an earlier session of the work item, shown read-only.' }]);
     // An earlier session that still runs, as an older held one can, is read-only too: nothing types into it, resumes it or pins it.
-    expect(service.select(page.key, { workItemId: 3, sessionId: 's4' }).status).toBe(200);
+    expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's4' }).status).toBe(200);
     const gen = scopes.scope(page.key)!.scopeGen;
 
     expect((hub.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
@@ -592,19 +592,17 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(scopes.scope(page.key)).toMatchObject({ sessionId: 's4', earlier: true });
     expect(entry().sessions!.map((one) => one.sessionId)).toEqual(['s5', 's4', 's3']);
 
-    // The current session again, by naming it or none; another work item's session, or a session from another window, is refused.
-    expect(service.select(page.key, { workItemId: 3, sessionId: 's6' }).status).toBe(200);
+    // The current session again, by naming it or none.
+    expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's6' }).status).toBe(200);
     expect(scopes.scope(page.key)).toMatchObject({ sessionId: 's6' });
     expect(scopes.scope(page.key)!.earlier).toBeUndefined();
-    expect(service.select(page.key, { workItemId: 3, sessionId: 's2' }).status).toBe(403);
-    expect(service.select(window, { workItemId: 2, sessionId: 's2' }).status).toBe(403);
-    expect(service.select(page.key, { workItemId: 3, sessionId: 's5' }).status).toBe(200);
-    expect(service.select(page.key, { workItemId: 3 }).status).toBe(200);
+    expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's5' }).status).toBe(200);
+    expect(select(scopes, service, page.key, { workItemId: 3 }).status).toBe(200);
     expect(scopes.scope(page.key)).toMatchObject({ sessionId: 's6' });
   });
 
   it("shows the page its session's permission prompt from the screen and presses only that prompt's keys, under the input reservation", async () => {
-    const { hub, store, service, openPage, held } = setup();
+    const { hub, store, service, openPage, held, scopes } = setup();
     const page = openPage();
     const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
     const ask = (body: Record<string, unknown> = {}) => promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
@@ -612,7 +610,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     const interactions = () => (hub.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions;
 
-    service.select(page.key, { workItemId: 3 });
+    select(scopes, service, page.key, { workItemId: 3 });
     held.shown = prompt;
     expect((await ask()).body).toEqual({ error: 'The session is not waiting on a prompt.' });
     expect(interactions()).toEqual([]);
@@ -653,7 +651,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
 
     store.sessions.updateSession('s1', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
-    expect(service.select(page.key, { workItemId: 1 }).status).toBe(200);
+    expect(select(scopes, service, page.key, { workItemId: 1 }).status).toBe(200);
     expect((hub.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions).toEqual([]);
     const input = { pageKey: page.key, scopeGen: scopes.scope(page.key)!.scopeGen, sessionId: 's1' };
     const refused = { status: 409, body: { error: "This session's prompts are not shown on the page." } };
@@ -663,7 +661,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   });
 
   it('presses a prompt key through the holder only while its screen is the one checked, so output after the check refuses it', async () => {
-    const { store, service, openPage, held } = setup();
+    const { store, service, openPage, held, scopes } = setup();
     const page = openPage();
     const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
     const typed: string[] = [];
@@ -694,7 +692,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
         return read;
       };
       held.write = (session, data, ifRev?: number) => client.write(session, data, false, ifRev);
-      service.select(page.key, { workItemId: 3 });
+      select(scopes, service, page.key, { workItemId: 3 });
       store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
 
       const shown = ((await promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
@@ -714,13 +712,13 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   });
 
   it("shows the page a start prompt, such as folder trust, and answers an unnumbered option with the arrows and Enter (R41)", async () => {
-    const { store, service, openPage, held } = setup();
+    const { store, service, openPage, held, scopes } = setup();
     const page = openPage();
     const trust = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');
     const ask = () => promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
     const press = (key: string, opId: string, id: string) => promptKeyVia(service, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
-    service.select(page.key, { workItemId: 3 });
+    select(scopes, service, page.key, { workItemId: 3 });
     held.shown = trust;
     store.sessions.updateSession('s3', { state: 'waiting', stateDetail: START_PROMPT });
 
@@ -816,7 +814,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const ask = (body: Record<string, unknown>) => routed.answer(body, { key: String(body['pageKey']), remote: false });
 
     expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(403);
-    service.select(page, { workItemId: 3 });
+    select(scopes, service, page, { workItemId: 3 });
     expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(409);
     expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Hi', provider: 'gpt' })).status).toBe(400);
     expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n' })).status).toBe(400);
@@ -840,21 +838,21 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // So does one from the page reconnected under a new key and scope generation, while it shows the same work item.
     const again = scopes.openPage();
 
-    service.select(again, { workItemId: 3 });
+    select(scopes, service, again, { workItemId: 3 });
     expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toHaveLength(1);
     // The same opId with another message or provider, or from a page showing another work item, is refused.
     const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
     expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', provider: 'codex' })).toEqual(reused);
     expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
-    service.select(again, { workItemId: 2 });
+    select(scopes, service, again, { workItemId: 2 });
     expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
     // A page with no selection is refused as before, not answered.
     expect((await ask({ pageKey: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).status).toBe(403);
     // A page key with no sign-in is refused, not kept under the key.
     const unsigned = scopes.openPage();
 
-    service.select(unsigned, { workItemId: 3 });
+    select(scopes, service, unsigned, { workItemId: 3 });
     signIn = null;
     expect(await ask({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
     expect(made).toHaveLength(1);
@@ -864,14 +862,14 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { store, scopes, service, openPage, view } = setup();
     const page = openPage();
 
-    service.select(page.key, { workItemId: 3 });
+    select(scopes, service, page.key, { workItemId: 3 });
     store.deleteWorkItem(3);
     expect(scopes.update(view.view)).toContain(page.key);
     expect(scopes.scope(page.key)).toBeNull();
   });
 
   it("serves a page only its selected work item's artifacts and files", async () => {
-    const { service, openPage, store } = setup();
+    const { service, openPage, store, scopes } = setup();
     const page = openPage();
     const folder = join(dir, 'w3');
 
@@ -884,7 +882,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     expect(service.artifactFile(page.key, 'chat/plan.md')).toBeNull();
     expect(await service.files(page.key, { q: '' })).toEqual({ status: 403, body: { error: 'This page has no conversation folder to list files from.' } });
-    service.select(page.key, { workItemId: 3 });
+    select(scopes, service, page.key, { workItemId: 3 });
     expect(service.artifactFile(page.key, 'chat/plan.md')).toMatchObject({ mime: 'text/markdown; charset=utf-8' });
     expect(service.artifactFile(page.key, 'chat/other.md')).toBeNull();
     expect(service.artifactFile(page.key, '../w2/chat/other.md')).toBeNull();

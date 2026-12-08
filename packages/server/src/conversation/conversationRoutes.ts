@@ -1,6 +1,6 @@
 import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
-import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { PAGE_FOCUS, SEEN } from '@switchboard/core/selectionRoutes';
 import { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
@@ -9,15 +9,13 @@ import type { RouteHandler } from '../routes/routeHandler.js';
 import type { ConversationService } from './conversation.js';
 
 /**
- * The conversation service's page routes, each for the page that owns the key (architecture.md § Web page): opening a work item, the replies and
- * states its page saw, the page's focus, the conversation's earlier items and the tabs kept for every device; a message or a
+ * The conversation service's page routes, each for the page that owns the key (architecture.md § Web page): the replies and states its page saw, the page's focus, the conversation's earlier items and the tabs kept for every device; a message or a
  * card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its terminal shows and a key
  * on it, a file the composer attaches, the context meter's details, the slash commands, the @ picker's files, New session in this work item… and
  * an artifact's file.
  */
 export function conversationRoutes(conversation: ConversationService): RouteHandler[] {
   return [
-    handleRoute(SELECT, async (input, { key }) => conversation.select(key, input)),
     handleRoute(SEEN, async (input, { key }) => conversation.seen(key, input)),
     handleRoute(PAGE_FOCUS, async (input, { key }) => conversation.pageFocus(key, input)),
     handleRoute(CONVERSATION_HISTORY, async (input, { key }) => conversation.history(key, input)),

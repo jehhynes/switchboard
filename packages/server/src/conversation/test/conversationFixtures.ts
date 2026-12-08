@@ -12,7 +12,11 @@ import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
-import { PageScopes } from '../../access/pageScopes.js';
+import { PageScopes, selectWorkItem } from '../../access/pageScopes.js';
+import { SELECT } from '@switchboard/core/selectionRoutes';
+import { declared } from '../../routes/test/declared.js';
+import type { ReplyTo } from '../../routes/routeHandler.js';
+import type { ConversationService } from '../conversation.js';
 import { PageHub } from '../../page/pageHub.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
@@ -75,6 +79,11 @@ export function stored(store: Store, view: ReturnType<typeof world>): void {
 /** The page's streams over these pages, as the server makes them. */
 export function hubOf(scopes: PageScopes, now: () => number = () => NOW): PageHub {
   return new PageHub({ isPage: (key) => scopes.isPage(key), now });
+}
+
+/** `select` as the server answers it (`selectWorkItem`), telling the service the page's scope changed, with a 200 answer held to its declaration. */
+export function select(scopes: PageScopes, service: Pick<ConversationService, 'scopesChanged'>, key: string, input: { workItemId: number; sessionId?: string | null }): ReplyTo<typeof SELECT> {
+  return declared(SELECT, selectWorkItem(scopes, (keys) => service.scopesChanged(keys), key, input));
 }
 
 /** A page key showing the work item, as a page has once it selected it (architecture.md § Web page). */
