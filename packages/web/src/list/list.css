@@ -1,10 +1,5 @@
 /* The work item list (list.tsx, listHeader.tsx, drawer.ts; architecture.md § Web page): its column, header, search, notices, groups, rows,
    row menus and the drawer it becomes when unpinned. */
-/* The list's own colours, which the theme has none for. In light the selected row takes #E4E6F1, Light Modern's selected activity bar item:
-   2026 Light's translucent selection is dark enough to bury the amber status stripe. The list's muted texts take the theme's description colour
-   in both schemes, moved 30% towards the foreground on the selected row, where 2026 Dark's description colour is 3.8:1. The priority dot and a
-   source's off mark are darker in light, to keep a mark's 3:1 on the selected row. */
-:root { --sb-source-off: light-dark(#6f6f6f, #8C8C8C); --sb-priority: light-dark(#b35c00, #e8820c); --sb-row-selected: light-dark(#E4E6F1, var(--sb-selection)); --sb-row-muted: var(--sb-muted); }
 .row:focus-visible, .pill:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
 .row { box-sizing: border-box; }
 .side { flex: none; width: 100%; display: flex; flex-direction: column; background: var(--sb-content); border-right: 1px solid var(--sb-border); }
@@ -52,18 +47,18 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* The bell (architecture.md § Web page, List header): only while an action notice is there, with their count as an amber badge on the icon's
    top-right corner, inside the button's own box, so the button alone takes presses. */
 .notice-bell { position: relative; }
-.notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--sb-space-3); border-radius: var(--sb-radius-7); font-size: var(--sb-text-10); font-weight: 600; line-height: 14px; text-align: center; color: light-dark(#fff, #1f1f1f); background: light-dark(#8a5a00, var(--sb-status-warning)); }
+.notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--sb-space-3); border-radius: var(--sb-radius-7); font-size: var(--sb-text-10); font-weight: 600; line-height: 14px; text-align: center; color: var(--sb-notice-count-foreground); background: var(--sb-notice-count); }
 @media (hover: none), (pointer: coarse) { .notice-count { top: 6px; right: 6px; min-width: 16px; height: 16px; border-radius: var(--sb-radius-8); font-size: var(--sb-text-11); line-height: 16px; } }
 /* Its dropdown, placed as a menu is (menuPlace.ts): a head with Dismiss all, then each notice with its icon, text, time and action, and ×. */
 .menu.notice-panel { width: 360px; padding: 0; white-space: normal; font-size: var(--sb-text-13); }
 /* On a phone it hangs from the header, not the bell, so it takes the screen's width, up to 480 px, clear of the notch. */
 :where(html.phone) .notice-anchor { position: static; }
 :where(html.phone) .menu.notice-panel { left: max(8px, env(safe-area-inset-left)); width: min(480px, calc(100vw - 16px)); max-width: min(480px, calc(100vw - 16px)); }
-.notice-head { display: flex; align-items: center; gap: var(--sb-space-8); padding: var(--sb-space-8) var(--sb-space-8) var(--sb-space-8) var(--sb-space-12); border-bottom: 1px solid var(--sb-menu-separator, rgba(127, 127, 127, 0.35)); }
+.notice-head { display: flex; align-items: center; gap: var(--sb-space-8); padding: var(--sb-space-8) var(--sb-space-8) var(--sb-space-8) var(--sb-space-12); border-bottom: 1px solid var(--sb-menu-separator); }
 .notice-title { flex: 1; margin: 0; font-size: var(--sb-text-13); font-weight: 600; }
 .notice-list { margin: 0; padding: 0; list-style: none; }
 .notice { display: flex; align-items: flex-start; gap: var(--sb-space-8); padding: var(--sb-space-8) var(--sb-space-4) var(--sb-space-8) var(--sb-space-12); }
-.notice + .notice { border-top: 1px solid var(--sb-menu-separator, rgba(127, 127, 127, 0.35)); }
+.notice + .notice { border-top: 1px solid var(--sb-menu-separator); }
 .notice-icon { flex: none; margin-top: var(--sb-space-2); }
 .notice.action .notice-icon { color: var(--sb-warning); }
 .notice.transient .notice-icon { color: var(--sb-muted); }
@@ -218,10 +213,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 @media (hover: none), (pointer: coarse) { .sliver > i { display: none; } }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side { box-sizing: border-box; position: fixed; top: 0; bottom: 0; left: 0; z-index: var(--sb-z-drawer); padding-top: var(--sb-top); padding-left: env(safe-area-inset-left); visibility: hidden; transform: translateX(-100%); }
 :where(html:not(.phone)) #root.drawers:not(.listing) > .side-sash { display: none; }
-:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side { visibility: visible; transform: none; transition: transform 0.15s ease-out; box-shadow: 0 0 8px var(--sb-shadow, rgba(0, 0, 0, 0.36)); }
+:where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side { visibility: visible; transform: none; transition: transform 0.15s ease-out; box-shadow: 0 0 8px var(--sb-shadow); }
 :where(html:not(.phone)) #root.drawers:not(.listing):not(.drawer-open) > .sliver { display: block; }
 :where(html:not(.phone)) #root.drawers:not(.listing) .header > .list-toggle { display: inline-flex; }
-.drawer-backdrop { display: none; position: fixed; inset: 0; z-index: var(--sb-z-drawer-backdrop); background: rgba(0, 0, 0, 0.25); }
+.drawer-backdrop { display: none; position: fixed; inset: 0; z-index: var(--sb-z-drawer-backdrop); background: var(--sb-drawer-backdrop); }
 :where(html:not(.phone)) #root.drawers.drawer-held:not(.listing) > .drawer-backdrop { display: block; }
 /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side > .drawer-sash { display: block; }

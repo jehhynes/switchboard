@@ -9,10 +9,10 @@
 /* The dialogs over the page (modalFrame.tsx, architecture.md § Web page, Dialogs), drawn as Settings is: a card on the editor's background, the
    side bar's title bar and footer, and a body that alone scrolls, so the title and the buttons stay in view. A group of choices is one of
    Settings' cards, rows between hairlines. */
-.dialog-backdrop { position: fixed; inset: 0; z-index: var(--sb-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(var(--sb-space-16), var(--sb-top)) max(var(--sb-space-16), env(safe-area-inset-right)) max(var(--sb-space-16), env(safe-area-inset-bottom)) max(var(--sb-space-16), env(safe-area-inset-left)); background: rgba(0, 0, 0, 0.45); }
+.dialog-backdrop { position: fixed; inset: 0; z-index: var(--sb-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(var(--sb-space-16), var(--sb-top)) max(var(--sb-space-16), env(safe-area-inset-right)) max(var(--sb-space-16), env(safe-area-inset-bottom)) max(var(--sb-space-16), env(safe-area-inset-left)); background: var(--sb-backdrop); }
 /* Two dialog widths: 480 px for a question or a form, and --sb-dialog-wide for a list, a log or Settings. */
 :root { --sb-dialog-wide: 960px; }
-.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-8); box-shadow: 0 8px 32px var(--sb-shadow, rgba(0, 0, 0, 0.5)); background: var(--sb-content); color: var(--sb-foreground); }
+.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-8); box-shadow: 0 8px 32px var(--sb-shadow); background: var(--sb-content); color: var(--sb-foreground); }
 .dialog-head { flex: none; display: flex; align-items: center; gap: var(--sb-space-8); box-sizing: border-box; min-height: 44px; padding: 0 var(--sb-space-8) 0 var(--sb-space-20); border-bottom: 1px solid var(--sb-border); background: var(--sb-chrome); }
 /* A long title, such as Snooze's work item, takes two lines at most, so the body and the footer keep their room on a short screen. */
 /* The clamped box has no padding, where a third line would show, and is two lines high at most; its margin spaces it in the bar. */

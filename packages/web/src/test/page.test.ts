@@ -805,7 +805,7 @@ describe("the list's CSS", () => {
     expect(selected).toHaveLength(1);
     expect(selected[0]).toContain('background: var(--sb-row-selected)');
     // The selection colours: the theme's in Dark Modern and #E4E6F1 in Light Modern.
-    expect(css).toMatch(/:root \{[^}]*--sb-row-selected: light-dark\(#E4E6F1, var\(--sb-selection\)\);/);
+    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*--sb-row-selected: light-dark\(#E4E6F1, var\(--sb-selection\)\);/);
     expect(selected[0]).not.toMatch(/box-shadow|outline|border/);
     expect(declarationsOf((selector) => selector === 'button:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--sb-focus)')]);
     // A keyboard-focused row, selected or not, shows the theme's focus ring and never the selection colour, which marks only the open work item.
@@ -847,7 +847,7 @@ describe("the list's CSS", () => {
     expect(one('.row-details .mark')).toContain('font-size: 14px');
     expect(one('.row-details .mark')).not.toMatch(/(^|[ ;])color:/);
     expect(one('.row-details .mark.failed')).toContain('color: var(--sb-failed)');
-    expect(css).toMatch(/^:root \{[^}]*--sb-row-muted: var\(--sb-muted\);/m);
+    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/^:root \{[^}]*--sb-row-muted: var\(--sb-muted\);/m);
     expect(one('.row-time')).toContain('color: var(--sb-row-muted)');
   });
 

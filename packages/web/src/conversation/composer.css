@@ -4,10 +4,10 @@
    conversation's grey, as 2026 Light's chat input is. */
 :root {
   --sb-composer-background: light-dark(var(--sb-input), color-mix(in srgb, var(--sb-foreground) 7%, var(--sb-chrome)));
-  --sb-composer-border: var(--sb-input-border, rgba(127, 127, 127, 0.4));
+  --sb-composer-border: var(--sb-input-border);
 }
 
-.composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--sb-composer-border); border-radius: var(--sb-radius-8); background: var(--sb-composer-background); color: var(--sb-foreground); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
+.composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--sb-composer-border); border-radius: var(--sb-radius-8); background: var(--sb-composer-background); color: var(--sb-foreground); box-shadow: 0 1px 2px var(--sb-composer-shadow); }
 .composer:focus-within { border-color: var(--sb-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-focus) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--sb-focus), transparent 80%); }
 .composer textarea { padding: var(--sb-space-10) var(--sb-space-14); }
 .composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6); min-width: 0; padding: var(--sb-space-5); border-top: 0.5px solid var(--sb-composer-border); color: var(--sb-muted); }

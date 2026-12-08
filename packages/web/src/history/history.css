@@ -89,7 +89,7 @@ ol.hist-timeline > :last-child::before { bottom: auto; height: 14px; }
 .hist-entry.cat-session .hist-dot { color: var(--sb-chart-purple); }
 .hist-entry.cat-report .hist-dot { color: var(--sb-chart-green); }
 .hist-entry.cat-triage .hist-dot { color: var(--sb-chart-orange); }
-.hist-entry.cat-state .hist-dot { background: var(--sb-focus); box-shadow: none; color: #fff; }
+.hist-entry.cat-state .hist-dot { background: var(--sb-focus); box-shadow: none; color: var(--sb-dot-foreground); }
 .hist-entry.tone-error .hist-dot { color: var(--sb-error); }
 .hist-entry.tone-warning .hist-dot { color: var(--sb-warning); }
 .hist-entry.tone-success .hist-dot { color: var(--sb-success); }
@@ -105,7 +105,7 @@ ol.hist-timeline > :last-child::before { bottom: auto; height: 14px; }
 .hist-now-card { position: relative; z-index: 1; padding: var(--sb-space-10) var(--sb-space-16) var(--sb-space-14) 0; border: 1px solid color-mix(in srgb, var(--sb-focus) 55%, var(--sb-raised-border, transparent)); border-radius: var(--sb-radius-10); background: color-mix(in srgb, var(--sb-focus) 7%, var(--sb-raised)); }
 .hist-now-top { display: grid; grid-template-columns: var(--hist-time) 24px minmax(0, 1fr); column-gap: var(--hist-gap); align-items: center; }
 .hist-now-top time { text-align: right; white-space: nowrap; font-size: var(--sb-text-12); font-weight: 600; color: var(--sb-link); font-variant-numeric: tabular-nums; }
-.hist-now .hist-dot { width: 24px; height: 24px; background: var(--sb-focus); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--sb-focus) 30%, transparent); }
+.hist-now .hist-dot { width: 24px; height: 24px; background: var(--sb-focus); color: var(--sb-dot-foreground); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sb-focus) 30%, transparent); }
 .hist-now-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-2) var(--sb-space-8); min-width: 0; font-size: var(--sb-text-12); color: var(--sb-muted); }
 .hist-now-label { font-size: var(--sb-text-11); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sb-link); }
 .hist-now-head .unread-dot { margin-left: auto; }

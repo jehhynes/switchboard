@@ -4,7 +4,7 @@
    holes follow its box. */
 #toast { position: fixed; bottom: calc(max(var(--sb-composer-height, 0px), env(safe-area-inset-bottom)) + 12px + var(--sb-update-space, 0px)); left: 50%; z-index: var(--sb-z-toast); width: max-content; max-width: min(560px, calc(100vw - 24px)); transform: translateX(-50%); }
 #toast:empty { display: none; }
-.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: var(--sb-space-10); min-width: min(300px, calc(100vw - 24px)); padding: var(--sb-space-8) var(--sb-space-6) var(--sb-space-8) var(--sb-space-12); border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: var(--sb-radius-8); background: var(--sb-raised); color: var(--sb-foreground); font-size: var(--sb-text-14); line-height: 1.45; box-shadow: 0 6px 20px var(--sb-shadow, rgba(0, 0, 0, 0.45)); animation: sb-toast-in 0.15s ease-out; }
+.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: var(--sb-space-10); min-width: min(300px, calc(100vw - 24px)); padding: var(--sb-space-8) var(--sb-space-6) var(--sb-space-8) var(--sb-space-12); border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: var(--sb-radius-8); background: var(--sb-raised); color: var(--sb-foreground); font-size: var(--sb-text-14); line-height: 1.45; box-shadow: 0 6px 20px var(--sb-shadow); animation: sb-toast-in 0.15s ease-out; }
 .toast.warning { border-color: var(--sb-warning); background: color-mix(in srgb, var(--sb-warning) 14%, var(--sb-raised)); }
 .toast .codicon.toast-icon { flex: none; align-self: center; font-size: var(--sb-text-20); color: var(--sb-focus); }
 .toast.warning .codicon.toast-icon { color: var(--sb-warning); }

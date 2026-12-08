@@ -26,7 +26,7 @@
 @media (hover: none), (pointer: coarse) {
   .artifact-head { min-height: 52px; }
 }
-.artifact-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.artifact-frame { flex: 1; width: 100%; border: 0; background: var(--sb-artifact-background); }
 .artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-8) var(--sb-space-20) calc(var(--sb-space-60) + var(--sb-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
 /* The head shows the type's icon before the title and when it changed after it. A file's tab shows what it is as a badge. A Markdown document, a state's and an artifact's or a file's alike (`md-doc`), is
    typeset in the theme's colours. */

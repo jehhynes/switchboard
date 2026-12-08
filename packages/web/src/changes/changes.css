@@ -1,7 +1,5 @@
 /* The Changes tab (architecture.md § Web page): its tab first in the strip after Chat, its bar above the diffs, and its Go to menu under the bar, as
-   wide as a path needs up to the pane's width. Status letters and counts take 2026 Dark's and 2026 Light's git decoration colours; renamed, which
-   they leave unset, takes untracked's. */
-:root { --sb-git-added: light-dark(#587c0c, #73c991); --sb-git-modified: light-dark(#667309, #e5ba7d); --sb-git-deleted: light-dark(#ad0707, #f48771); --sb-git-untracked: light-dark(#587c0c, #73c991); --sb-git-renamed: light-dark(#587c0c, #73c991); --sb-git-conflict: light-dark(#ad0707, #f48771); --sb-git-ignored: light-dark(#8e8e90, #8c8c8c); }
+   wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
 /* On a touch screen every icon button in Changes' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
   .changes-bar :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
@@ -85,8 +83,8 @@
   --diffs-font-size: 14px; --diffs-line-height: 19px;
   /* The changed lines' tints are set in the viewer (BACKGROUND_CSS); a changed word's is VS Code's diffEditor.insertedTextBackground or
      removedTextBackground, drawn over its line's. */
-  --diffs-bg-addition-emphasis-override: light-dark(#587c0c26, #57ab5a4d);
-  --diffs-bg-deletion-emphasis-override: light-dark(#ad070726, #f470674d);
+  --diffs-bg-addition-emphasis-override: var(--sb-diff-added-word);
+  --diffs-bg-deletion-emphasis-override: var(--sb-diff-deleted-word);
   --diffs-bg-separator-override: var(--sb-chrome);
 }
 .diff-host > .empty { padding: var(--sb-space-12); color: var(--sb-muted); }
@@ -118,7 +116,7 @@
 .diff-view.tree-pinned > .changes-bar { grid-column: 3; grid-row: 1; }
 .diff-view.tree-pinned > .diff-host { grid-column: 3; grid-row: 2; }
 .diff-view.tree-pinned > .file-overlay { left: calc(var(--tree-width, 300px) + 4px); }
-.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: var(--sb-z-changes-tree); top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--sb-border); box-shadow: 0 4px 16px rgb(0 0 0 / 35%); }
+.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: var(--sb-z-changes-tree); top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--sb-border); box-shadow: 0 4px 16px var(--sb-flyout-shadow); }
 .changes-tree-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .changes-tree-inner > .tree-head, .changes-tree-inner > .tree-search { flex: none; }
 .tree-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--sb-end, var(--sb-space-8)); }

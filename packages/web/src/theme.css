@@ -105,6 +105,48 @@
 }
 
 /*
+ * The page's own colours, which VS Code's themes have none for.
+ * - shade: black, what a tab strip is darkened towards and the shade under a page swiped back.
+ * - backdrop, drawer-backdrop: the dimmed page under a dialog or Settings, and under the drawer opened by its button.
+ * - composer-shadow, flyout-shadow, swipe-shadow: the composer's shadow, Changes' tree flyout's and the swiped page's.
+ * - artifact-background: an artifact's frame while it loads, white as a browser's page.
+ * - dot-foreground: the glyph on History's dots in the focus colour.
+ * - message-blue: our messages' bubble tint, Dark Modern's button blue, #0078D4, and Light Modern's, #005FB8, kept from before the page took
+ *   2026's colours (operator decision 2026-11-26): 2026 Dark's button blue, #297AA0, tints the bubble a muted grey-teal.
+ * - notice-count, notice-count-foreground: the bell's amber count badge.
+ */
+:root {
+  --sb-shade: #000;
+  --sb-backdrop: rgba(0, 0, 0, 0.45);
+  --sb-drawer-backdrop: rgba(0, 0, 0, 0.25);
+  --sb-composer-shadow: rgba(0, 0, 0, 0.1);
+  --sb-flyout-shadow: rgb(0 0 0 / 35%);
+  --sb-swipe-shadow: rgba(0, 0, 0, 0.35);
+  --sb-artifact-background: #fff;
+  --sb-dot-foreground: #fff;
+  --sb-message-blue: light-dark(#005fb8, #0078d4);
+  --sb-notice-count: light-dark(#8a5a00, var(--sb-status-warning));
+  --sb-notice-count-foreground: light-dark(#fff, #1f1f1f);
+}
+
+/* Changes' status letters and counts: 2026 Dark's and 2026 Light's git decoration colours; renamed, which they leave unset, takes untracked's. A
+   changed word's tint in a diff: VS Code's diffEditor.insertedTextBackground or removedTextBackground. */
+:root { --sb-git-added: light-dark(#587c0c, #73c991); --sb-git-modified: light-dark(#667309, #e5ba7d); --sb-git-deleted: light-dark(#ad0707, #f48771); --sb-git-untracked: light-dark(#587c0c, #73c991); --sb-git-renamed: light-dark(#587c0c, #73c991); --sb-git-conflict: light-dark(#ad0707, #f48771); --sb-git-ignored: light-dark(#8e8e90, #8c8c8c);--sb-diff-added-word: light-dark(#587c0c26, #57ab5a4d); --sb-diff-deleted-word: light-dark(#ad070726, #f470674d); }
+
+/* The list's own colours, which the theme has none for. In light the selected row takes #E4E6F1, Light Modern's selected activity bar item:
+   2026 Light's translucent selection is dark enough to bury the amber status stripe. The list's muted texts take the theme's description colour
+   in both schemes, moved 30% towards the foreground on the selected row, where 2026 Dark's description colour is 3.8:1. The priority dot and a
+   source's off mark are darker in light, to keep a mark's 3:1 on the selected row. */
+:root { --sb-source-off: light-dark(#6f6f6f, #8C8C8C); --sb-priority: light-dark(#b35c00, #e8820c); --sb-row-selected: light-dark(#E4E6F1, var(--sb-selection)); --sb-row-muted: var(--sb-muted); }
+
+/* Markdown's alerts: GitHub's colours. */
+:root { --sb-alert-note: light-dark(#0969da, #4493f8); --sb-alert-tip: light-dark(#1a7f37, #3fb950); --sb-alert-important: light-dark(#8250df, #ab7df8); --sb-alert-warning: light-dark(#9a6700, #d29922); --sb-alert-caution: light-dark(#d1242f, #f85149); }
+
+/* The line between two tabs is the panel border in dark; in light, where 2026 Light's panel border (#F0F1F2) is 1.01:1 on the tab strip, it
+   is #CBCCD1, 1.42:1 on the conversation's strip, more than dark's 1.31:1. */
+:root { --sb-tab-divider: light-dark(#CBCCD1, var(--sb-border)); }
+
+/*
  * The least size of a control a finger presses (WCAG 2.5.5's 44 px), and of a link, a chip or a control in a dense row or table, which keeps
  * 32 px with at least 4 px between two of them (the operator's decisions 2026-11-26 and 2026-11-27). They are set only on a touch screen; with a
  * mouse each control keeps its own size, the fallback where it uses them: var(--sb-target, 26px).

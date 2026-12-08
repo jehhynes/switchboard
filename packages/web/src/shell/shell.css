@@ -123,9 +123,9 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--sb-focus); outl
 /* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved
    left until the conversation leaves, as iOS's navigation shows the view below. swipeBack.ts sets the transforms and the shade's opacity. */
 :where(html.phone) #root.swiping:not(.listing) > .side { box-sizing: border-box; display: flex; position: fixed; inset: 0; z-index: 1; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); will-change: transform; }
-:where(html.phone) #root.swiping > .main { position: relative; z-index: 3; will-change: transform; box-shadow: 0 0 12px rgba(0, 0, 0, 0.35); }
+:where(html.phone) #root.swiping > .main { position: relative; z-index: 3; will-change: transform; box-shadow: 0 0 12px var(--sb-swipe-shadow); }
 :where(html.phone) #root.swiping { user-select: none; -webkit-user-select: none; }
-.swipe-shade { position: fixed; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; }
+.swipe-shade { position: fixed; inset: 0; z-index: 2; background: var(--sb-shade); opacity: 0; pointer-events: none; }
 /* A sash resizes the pane before it (resizer in sashes.ts, which keeps the width in --side-width or --chat-width), drawn as VS Code's:
    invisible until hovered, dragged or focused, then a 4 px line in the sash colour over the edge, taking no width of its own, the page's
    whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
@@ -142,7 +142,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 /* Floating layers that overlap content (menus, the @ and / lists, the New messages pill) share one glass, as VS Code's own context menu: the
    menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
 /* The questions-waiting chip shares the glass without its class, since an open .glass layer hides embedded website frames. */
-.glass, .question-waiting { --glass-fill: var(--sb-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--sb-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--sb-menu-border, rgba(127, 127, 127, 0.35)); box-shadow: 0 2px 8px var(--sb-shadow, rgba(0, 0, 0, 0.36)); }
+.glass, .question-waiting { --glass-fill: var(--sb-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--sb-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--sb-menu-border); box-shadow: 0 2px 8px var(--sb-shadow); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting { background: var(--glass-fill); } }
 /* --sb-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
 /* --sb-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */

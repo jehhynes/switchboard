@@ -24,7 +24,7 @@
 .conn-screen-start a { color: var(--sb-link); }
 /* Update ready: a card above the composer with an icon, a line saying what Reload does and Reload as the primary button, in the accent
    colour so it is noticed on a wide desktop page; within the viewport on a phone. */
-.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--sb-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: var(--sb-space-12); width: max-content; max-width: calc(100vw - 24px); padding: var(--sb-space-10) var(--sb-space-10) var(--sb-space-10) var(--sb-space-14); border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: var(--sb-radius-8); background: var(--sb-raised); color: var(--sb-foreground); font-size: var(--sb-text-14); line-height: 1.4; box-shadow: 0 6px 20px var(--sb-shadow, rgba(0, 0, 0, 0.45)); }
+.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--sb-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: var(--sb-space-12); width: max-content; max-width: calc(100vw - 24px); padding: var(--sb-space-10) var(--sb-space-10) var(--sb-space-10) var(--sb-space-14); border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: var(--sb-radius-8); background: var(--sb-raised); color: var(--sb-foreground); font-size: var(--sb-text-14); line-height: 1.4; box-shadow: 0 6px 20px var(--sb-shadow); }
 .conn-update .codicon.conn-update-icon { flex: none; font-size: var(--sb-text-20); color: var(--sb-focus); }
 .conn-update-text { display: flex; flex-direction: column; min-width: 0; }
 .conn-update-text strong { font-weight: 600; }

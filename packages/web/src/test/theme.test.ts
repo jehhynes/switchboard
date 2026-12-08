@@ -120,7 +120,7 @@ describe('the theme copy', () => {
   it('gives row stripes status colours that show on every row background and stay apart in hue, lightness and with protanopia or deuteranopia', () => {
     const page = stylesheet(PAGE_ASSETS['page.css']!.body);
     const status = (colours: Map<string, string>) => new Map([...colours].filter(([name]) => name.startsWith('--sb-status-')).map(([name, value]) => [name.slice('--sb-status-'.length), value]));
-    const pageColours = schemeVariables(page);
+    const pageColours = schemeVariables(PAGE_ASSETS['theme.css']!.body + page);
     const { dark, light } = blocks();
     const schemes = {
       // The list lies on the editor's colour; its hover and selection are translucent over it.
@@ -188,7 +188,7 @@ describe('the theme copy', () => {
 
   it("draws the page's own colours, its surfaces and the composer's light fill from variables that follow the scheme", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
-    const { dark, light } = schemeVariables(css);
+    const { dark, light } = schemeVariables(PAGE_ASSETS['theme.css']!.body + css);
 
     for (const name of ['--sb-source-off', '--sb-composer-background']) {
       expect(light.get(name), name).not.toBe(dark.get(name));
@@ -209,7 +209,8 @@ describe('the theme copy', () => {
     expect(css).toMatch(/\.header \{[^}]*background: var\(--sb-bar-background\)/);
     // The tab strip is a shade of the surface under it, in both schemes, and the chosen tab is that surface.
     expect(css).toMatch(/\.tabs \{[^}]*background: var\(--sb-tab-strip\)/);
-    expect([dark.get('--sb-tab-strip'), light.get('--sb-tab-strip')]).toEqual(['color-mix(in srgb, var(--sb-tab-surface), #000 25%)', 'color-mix(in srgb, var(--sb-tab-surface), #000 3.5%)']);
+    expect([dark.get('--sb-tab-strip'), light.get('--sb-tab-strip')]).toEqual(['color-mix(in srgb, var(--sb-tab-surface), var(--sb-shade) 25%)', 'color-mix(in srgb, var(--sb-tab-surface), var(--sb-shade) 3.5%)']);
+    expect(dark.get('--sb-shade')).toBe('#000');
     expect(css).toMatch(/\.tab\.selected \{[^}]*background: var\(--sb-tab-surface\)/);
     // The line between tabs has its own colour in light, where the panel border is lost on the strip.
     expect([dark.get('--sb-tab-divider'), light.get('--sb-tab-divider')]).toEqual(['var(--sb-border)', '#CBCCD1']);
@@ -240,7 +241,8 @@ describe('the theme copy', () => {
     const { dark, light } = blocks();
 
     // light-dark() follows theme.css's color-scheme, which follows the operating system's setting.
-    expect(css).toContain('--sb-message-bubble: color-mix(in srgb, light-dark(#005fb8, #0078d4) 15%, transparent);');
+    expect(css).toContain('--sb-message-bubble: color-mix(in srgb, var(--sb-message-blue) 15%, transparent);');
+    expect(PAGE_ASSETS['theme.css']!.body).toContain('--sb-message-blue: light-dark(#005fb8, #0078d4);');
     expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*color-scheme: light dark;/);
     // 15% of the blue over the conversation's side bar colour, under the foreground.
     expect(contrast(dark.get('--sb-foreground')!, '#0078d426', dark.get('--sb-chrome')!)).toBeGreaterThanOrEqual(4.5);
@@ -264,7 +266,7 @@ describe('the theme copy', () => {
 
   it("gives light its 2026 Light surfaces: content white, the conversation and its bars grey, and a selected row of its own that shows and stays readable", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
-    const { light } = schemeVariables(css);
+    const { light } = schemeVariables(PAGE_ASSETS['theme.css']!.body + css);
     const { light: colours } = blocks();
     const white = colours.get('--sb-content')!;
     const selected = light.get('--sb-row-selected')!;

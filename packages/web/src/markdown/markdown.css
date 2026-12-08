@@ -60,7 +60,6 @@
 .body code.language-diff .diff-add { color: var(--sb-alert-tip); }
 .body code.language-diff .diff-del { color: var(--sb-alert-caution); }
 .body code.language-diff .diff-hunk { color: var(--sb-link); }
-:root { --sb-alert-note: light-dark(#0969da, #4493f8); --sb-alert-tip: light-dark(#1a7f37, #3fb950); --sb-alert-important: light-dark(#8250df, #ab7df8); --sb-alert-warning: light-dark(#9a6700, #d29922); --sb-alert-caution: light-dark(#d1242f, #f85149); }
 .body blockquote.markdown-alert { margin: 0 0 1em; padding: var(--sb-space-8) var(--sb-space-16); border-left: 0.25em solid var(--sb-alert); background: none; color: inherit; }
 .body blockquote.markdown-alert > :first-child { margin-top: 0; }
 .body blockquote.markdown-alert > :last-child { margin-bottom: 0; }
