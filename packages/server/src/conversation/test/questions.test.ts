@@ -16,6 +16,7 @@ import { PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { questionIndex } from '../questions.js';
+import type { Questions } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
@@ -27,7 +28,7 @@ import type { CardDraft, QuestionsView } from '@switchboard/protocol';
 
 useTempDir();
 
-describe('ConversationService send', { timeout: 20_000 }, () => {
+describe('Questions', { timeout: 20_000 }, () => {
   describe('question cards (PRD R103)', () => {
     const ASK = 'Two decisions:\n\n1. **Port.** Which port? {#port-choice}\n   - A) 8765 (recommended) — the default.\n   - B) 8799 — free on this machine.\n2. Keep the old route? {#keep-route}\n   - A) Keep it\n   - B) Remove it';
     const ask = (store: Store, id = 'q1', opening = ASK) =>
@@ -42,12 +43,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const messageOf = (answer: { body: unknown }) => (answer.body as { message: { id: string; text: string } }).message;
 
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes (PRD R103)", async () => {
-      let counter: ConversationService | null = null;
+      let counter: Questions | null = null;
       const item2 = (status = 'running') => ({ status, sessions: [{ id: 's2' }] });
-      const context = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waitingQuestions(item2()) } as never] }]);
-      const { service, store, open, body } = context;
+      const context = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waiting(item2()) } as never] }]);
+      const { service, questions, store, open, body } = context;
 
-      counter = service;
+      counter = questions;
       ask(store);
 
       // A page that connects while a card waits is listed with its count; the dismissal of a question then lists the new count.
@@ -55,61 +56,61 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const listed = () => mine.frames.flatMap((frame) => (Array.isArray(frame['groups']) ? [(frame['groups'] as Array<{ rows: Array<{ questions: number }> }>)[0]!.rows[0]!.questions] : []));
 
       expect(listed()).toEqual([2]);
-      expect(service.questionsView('s2').open).toBe(2);
+      expect(questions.view('s2').open).toBe(2);
 
       // A later card adds its questions, which reach this page though another page's hello listed them first.
       ask(store, 'q2', '1. Another? {#another-one}\n   - A) x\n   - B) y');
       const theirs = open(2);
 
-      service.questionsChangedNow('s2');
+      questions.changedNow('s2');
       expect(listed()).toEqual([2, 3]);
       expect(theirs.frames.filter((frame) => Array.isArray(frame['groups']))).toHaveLength(1);
 
       // A card draft changes no count and sends no list.
-      expect((await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft: { step: 'keep-route', picks: {} } })).status).toBe(200);
+      expect((await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft: { step: 'keep-route', picks: {} } })).status).toBe(200);
       expect(listed()).toEqual([2, 3]);
 
       // A partial answer leaves the card's other question waiting.
       expect((await sendVia(service, body(mine.key, { text: undefined, answers: [card()] }))).status).toBe(200);
-      service.questionsChangedNow('s2');
+      questions.changedNow('s2');
       expect(listed()).toEqual([2, 3, 2]);
 
       // A dismissal, then a withdrawal, clear the rest.
-      expect((await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
+      expect((await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
       expect(listed()).toEqual([2, 3, 2, 1]);
       ask(store, 'q3', 'Not needed after all.\n\n[withdraw: another-one]');
-      service.questionsChangedNow('s2');
+      questions.changedNow('s2');
       expect(listed()).toEqual([2, 3, 2, 1, 0]);
-      expect(service.questionsView('s2').open).toBe(0);
+      expect(questions.view('s2').open).toBe(0);
 
       // A page whose hello listed a question that is withdrawn before the change settles gets the list again, though the count is back where it was.
       ask(store, 'q4', '1. Last one? {#last-one}\n   - A) x\n   - B) y');
       const late = open(2);
 
       ask(store, 'q5', 'Never mind.\n\n[withdraw: last-one]');
-      service.questionsChangedNow('s2');
+      questions.changedNow('s2');
       expect(late.frames.flatMap((frame) => (Array.isArray(frame['groups']) ? [(frame['groups'] as Array<{ rows: Array<{ questions: number }> }>)[0]!.rows[0]!.questions] : []))).toEqual([1, 0]);
       expect(listed()).toEqual([2, 3, 2, 1, 0]);
     });
 
     it('counts no waiting questions on a done work item or for a session the page cannot answer, but does for an ended thread a message resumes (PRD R103)', () => {
-      const { service, store } = setupCards();
+      const { service, questions, store } = setupCards();
       const running = { status: 'running', sessions: [{ id: 's2' }] };
 
-      expect(service.waitingQuestions(running)).toBe(2);
-      expect(service.waitingQuestions({ status: 'done', sessions: [{ id: 's2' }] })).toBe(0);
-      expect(service.waitingQuestions({ status: 'running', sessions: [] })).toBe(0);
+      expect(questions.waiting(running)).toBe(2);
+      expect(questions.waiting({ status: 'done', sessions: [{ id: 's2' }] })).toBe(0);
+      expect(questions.waiting({ status: 'running', sessions: [] })).toBe(0);
 
       // An ended Code Mode session is read-only until Resume; an ended app-server thread takes a message, which resumes it.
       store.sessions.updateSession('s2', { state: 'ended' });
-      expect(service.waitingQuestions(running)).toBe(0);
+      expect(questions.waiting(running)).toBe(0);
       store.sessions.updateSession('s2', { providerRecord: threadRecord(null), provider: 'codex' });
-      expect(service.waitingQuestions(running)).toBe(2);
+      expect(questions.waiting(running)).toBe(2);
     });
 
     it("sends a page that selects an ended session with a question it has not read no list before its hello, only the hello's", async () => {
       let title = 'In progress';
-      const { service, store, held, scopes, open } = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title, glyph: '', empty: null, rows: [] }]);
+      const { service, questions, store, held, scopes, open } = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title, glyph: '', empty: null, rows: [] }]);
       const { key, frames } = open(3);
 
       // The session ended with a question its transcript holds that the server has not read, and the list changed since the page was sent it.
@@ -121,14 +122,17 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
       expect(frames.map((frame) => frame.type)).toEqual(['hello', 'scope', 'reply', 'unread', 'questions', 'hello']);
       expect(frames.at(-1)).toMatchObject({ groups: [{ title: 'Working' }] });
+      // The hello's questions are read after its transcript, so they hold the question it just read, as the event before it did.
+      expect(frames.at(-1)!['questions']).toMatchObject({ open: 1, cards: [{ questions: [{ question: { slug: 'another-one' } }] }] });
+      questions.stop();
       await service.stop();
     });
 
     it("keeps a session's count while its conversation is unchanged, so a list build reads no ledger again (PRD R103)", () => {
-      const { service, store } = setupCards();
+      const { service, questions, store } = setupCards();
       const running = { status: 'running', sessions: [{ id: 's2' }] };
 
-      expect(service.waitingQuestions(running)).toBe(2);
+      expect(questions.waiting(running)).toBe(2);
 
       const reads = vi.spyOn(store.conversations, 'conversation');
 
@@ -138,34 +142,34 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       }
 
       reads.mockClear();
-      expect(service.waitingQuestions(running)).toBe(2);
+      expect(questions.waiting(running)).toBe(2);
       expect(reads.mock.calls.filter(([id]) => id === 's2')).toHaveLength(0);
       store.conversations.addDismissal('s2', 'q1', 'keep-route', NOW);
-      expect(service.waitingQuestions(running)).toBe(1);
+      expect(questions.waiting(running)).toBe(1);
     });
 
     it('counts the questions of an answer that becomes unconfirmed as waiting again, until a line confirms it (PRD R103)', async () => {
-      const { service, store, open, body } = setupCards();
+      const { service, questions, store, open, body } = setupCards();
       const running = { status: 'running', sessions: [{ id: 's2' }] };
       const mine = open(2);
 
-      expect(service.waitingQuestions(running)).toBe(2);
+      expect(questions.waiting(running)).toBe(2);
       const answer = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       store.conversations.updateMessage(answer.id, { delivery: 'sent' });
-      expect(service.waitingQuestions(running)).toBe(1);
+      expect(questions.waiting(running)).toBe(1);
       store.conversations.updateMessage(answer.id, { delivery: 'unconfirmed', error: 'Not in the transcript.' });
-      expect(service.waitingQuestions(running)).toBe(2);
+      expect(questions.waiting(running)).toBe(2);
       store.conversations.updateMessage(answer.id, { delivery: 'sent', error: null });
-      expect(service.waitingQuestions(running)).toBe(1);
+      expect(questions.waiting(running)).toBe(1);
     });
 
     it("sends every page showing the session each card's questions as they stand, the answers and the place in each card, so two pages show the same card (PRD R103)", async () => {
-      const { service, open, body } = setupCards();
+      const { service, questions, open, body } = setupCards();
       const pages = [open(2), open(2)] as const;
       const latest = (page: (typeof pages)[number]) => (page.frames.filter((frame) => frame.type === 'questions' || frame.type === 'hello').at(-1) as unknown as { questions: QuestionsView }).questions;
       const states = (view: QuestionsView) => view.cards.map((one) => [one.key, one.questions.map((question) => [question.question.slug, question.state])]);
-      const place = (page: (typeof pages)[number], draft: CardDraft) => cardDraftVia(service, { pageKey: page.key, scopeGen: 1, opId: `d-${draft.step}`, sessionId: 's2', card: 'reply:q1', draft });
+      const place = (page: (typeof pages)[number], draft: CardDraft) => cardDraftVia(questions, { pageKey: page.key, scopeGen: 1, opId: `d-${draft.step}`, sessionId: 's2', card: 'reply:q1', draft });
 
       for (const page of pages) {
         expect(states(latest(page))).toEqual([['reply:q1', [['port-choice', 'open'], ['keep-route', 'open']]]]);
@@ -192,50 +196,50 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('builds one ledger per conversation change, shared with the services, and reads it again only once the conversation changes', async () => {
-      const { service, store, open, view } = setupCards();
+      const { service, questions, store, open, view } = setupCards();
       const mine = open(2);
       const reads = vi.spyOn(store.conversations, 'conversation');
       const draft = { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } };
 
       // A draft's check and its broadcast to the windows share one read, made after the conversation last changed.
       ask(store, 'q0', 'Working on it.');
-      expect((await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).status).toBe(200);
+      expect((await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).status).toBe(200);
       expect(reads.mock.calls.filter(([id]) => id === 's2')).toHaveLength(1);
-      expect(service.ledger('s2')).toBe(questionIndex(store).ledger('s2'));
+      expect(questions.ledger('s2')).toBe(questionIndex(store).ledger('s2'));
       expect(questionCardOpen(store, 's2')).toBe(true);
       expect(reads.mock.calls.filter(([id]) => id === 's2')).toHaveLength(1);
 
       // A change to the conversation, or a dismissal, reads it again.
-      const before = service.ledger('s2');
+      const before = questions.ledger('s2');
 
       ask(store, 'q2', '1. Another? {#another-one}\n   - A) x\n   - B) y');
-      expect(service.ledger('s2')).not.toBe(before);
-      expect(service.ledger('s2').open).toContain('reply:q2#another-one');
-      const asked = service.ledger('s2');
+      expect(questions.ledger('s2')).not.toBe(before);
+      expect(questions.ledger('s2').open).toContain('reply:q2#another-one');
+      const asked = questions.ledger('s2');
 
       store.conversations.addDismissal('s2', 'q2', 'another-one', NOW);
-      expect(service.ledger('s2')).not.toBe(asked);
-      expect(service.ledger('s2').questions.get('reply:q2#another-one')?.state).toBe('dismissed');
+      expect(questions.ledger('s2')).not.toBe(asked);
+      expect(questions.ledger('s2').questions.get('reply:q2#another-one')?.state).toBe('dismissed');
     });
 
     it('sends the cards carried past retention as the ledger has them, while a question is open or an answer is being sent (PRD R103)', async () => {
-      const { service, store, open, body, view } = setupCards();
+      const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
       // The carried cards' questions, as the view's cards have them.
       const carried = () => {
-        const view = service.questionsView('s2');
+        const view = questions.view('s2');
 
         return view.carried.flatMap((key) => view.cards.find((one) => one.key === key)!.questions.map((one) => [one.key, one.state]));
       };
 
-      expect(service.questionsView('s2').carried).toEqual([]);
+      expect(questions.view('s2').carried).toEqual([]);
 
       for (let index = 0; index < CONVERSATION_RETENTION + 5; index++) {
         store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
       }
 
       expect(store.conversations.reply('q1')).toBeNull();
-      const view2 = service.questionsView('s2');
+      const view2 = questions.view('s2');
 
       expect(view2.carried).toEqual(['reply:q1']);
       expect(view2.cards.find((one) => one.key === 'reply:q1')!.questions.map((one) => [one.card, one.replyId, one.question.slug, one.question.options.map((option) => option.label), one.state])).toEqual([
@@ -254,7 +258,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
         ['reply:q1#keep-route', 'open'],
       ]);
       // With none open, it stays only while an answer is still being sent.
-      expect((await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
+      expect((await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
       expect(store.conversations.message(sent.id)?.delivery).toBe('open');
       expect(carried()).toEqual([
         ['reply:q1#port-choice', 'answered'],
@@ -265,17 +269,17 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('tells the session of a dismissal whose question retention deleted, with the next answer', async () => {
-      const { service, store, open, body, view } = setupCards();
+      const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
 
-      expect((await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
+      expect((await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
 
       for (let index = 0; index < CONVERSATION_RETENTION + 5; index++) {
         store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
       }
 
       expect(store.conversations.reply('q1')).toBeNull();
-      expect(service.questionsView('s2')).toMatchObject({ open: 1, oldest: 'reply:q1' });
+      expect(questions.view('s2')).toMatchObject({ open: 1, oldest: 'reply:q1' });
 
       const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
@@ -287,10 +291,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('tells a dismissal again with the next answer when the answer message that told it is unconfirmed', async () => {
-      const { service, store, open, body } = setupCards();
+      const { service, questions, store, open, body } = setupCards();
       const mine = open(2);
 
-      await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' });
+      await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' });
       const first = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       expect(store.conversations.dismissals('s2')[0]?.reportedIn).toBe(first.id);
@@ -303,10 +307,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('tells a dismissal again after retention when the answer message that told it comes back not sent', async () => {
-      const { service, store, open, body, view } = setupCards();
+      const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
 
-      await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' });
+      await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' });
       const first = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       expect(store.conversations.dismissals('s2')[0]?.reportedIn).toBe(first.id);
@@ -319,7 +323,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(store.conversations.reply('q1')).toBeNull();
       store.conversations.updateMessage(first.id, { delivery: 'not-sent' });
       store.conversations.unreportDismissals('s2', first.id);
-      expect(service.questionsView('s2').open).toBe(1);
+      expect(questions.view('s2').open).toBe(1);
 
       const again = messageOf(await sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] })));
 
@@ -330,7 +334,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('writes the [answers] message a Send posts, stores its links, and types it', async () => {
-      const { service, store, open, body, held, view } = setupCards();
+      const { service, questions, store, open, body, held, view } = setupCards();
       const mine = open(2);
       const answer = await sendVia(service, body(mine.key, { text: undefined, answers: [card({ other: 'unless it is taken' }), card({ slug: 'keep-route', letters: [], other: ' keep it,\n for now ' })] }));
 
@@ -341,11 +345,11 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
         { replyId: 'q1', slug: 'keep-route', letters: [], other: 'keep it, for now', via: 'card' },
       ]);
       await settled(() => expect(held.writes.join('')).toContain('[answers]'));
-      expect(service.ledger('s2').open).toEqual([]);
+      expect(questions.ledger('s2').open).toEqual([]);
     });
 
     it('refuses answers to a question no longer open, a malformed answer, a command with answers, and a Send with nothing picked', async () => {
-      const { service, store, open, body, view } = setupCards();
+      const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
 
       expect((await sendVia(service, body(mine.key, { text: undefined, answers: [card({ letters: ['Z'] })] }))).status).toBe(400);
@@ -367,7 +371,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('resolves a typed message once, when it is stored, and never again after a later reply', async () => {
-      const { service, store, open, body, view } = setupCards();
+      const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
       const typed = messageOf(await sendVia(service, body(mine.key, { text: 'port-choice A, keep-route: B' })));
 
@@ -377,32 +381,32 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       ]);
       // The same slug asked again opens a new question; the stored answer stays with the first.
       ask(store, 'q2', '1. Which port, really? {#port-choice}\n   - A) 1\n   - B) 2');
-      expect(service.ledger('s2').questions.get('reply:q1#port-choice')?.answer?.messageId).toBe(typed.id);
-      expect(service.ledger('s2').open).toEqual(['reply:q2#port-choice']);
+      expect(questions.ledger('s2').questions.get('reply:q1#port-choice')?.answer?.messageId).toBe(typed.id);
+      expect(questions.ledger('s2').open).toEqual(['reply:q2#port-choice']);
 
       // A message that answers nothing is stored with no links and leaves the question open.
       const other = messageOf(await sendVia(service, body(mine.key, { opId: 'op-2', text: 'Hold off on the route for now.' })));
 
       expect(store.conversations.message(other.id)?.answers).toEqual([]);
-      expect(service.ledger('s2').open).toEqual(['reply:q2#port-choice']);
+      expect(questions.ledger('s2').open).toEqual(['reply:q2#port-choice']);
       // A lone letter answers the current question of the card the operator works in.
-      expect((await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q2', draft: { step: 'port-choice', picks: {} } })).status).toBe(200);
+      expect((await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q2', draft: { step: 'port-choice', picks: {} } })).status).toBe(200);
       const lone = messageOf(await sendVia(service, body(mine.key, { opId: 'op-3', text: 'b' })));
 
       expect(store.conversations.message(lone.id)?.answers).toEqual([{ replyId: 'q2', slug: 'port-choice', letters: ['B'], other: '', via: 'typed' }]);
     });
 
     it('keeps each card\'s draft for every window, sends it in hello and as questions events, and refuses a malformed one', async () => {
-      const { service, hub, open, view } = setupCards();
+      const { service, questions, hub, open, view } = setupCards();
       const mine = open(2);
       const draft = { step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: null }, 'keep-route': { letters: [], other: 'later' } } };
 
       expect((mine.frames[0] as { questions?: { open: number; oldest: string } }).questions).toMatchObject({ sessionId: 's2', open: 2, oldest: 'reply:q1', drafts: {}, carried: [], answers: {} });
-      expect(await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).toEqual({ status: 200, body: { done: true } });
+      expect(await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).toEqual({ status: 200, body: { done: true } });
       expect(mine.frames.filter((frame) => frame.type === 'questions').at(-1)).toMatchObject({ questions: { drafts: { 'reply:q1': draft } } });
       expect(hub.hello(mine.key)['questions']).toMatchObject({ drafts: { 'reply:q1': draft } });
 
-      const refused = async (patch: Record<string, unknown>) => (await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd2', sessionId: 's2', card: 'reply:q1', draft, ...patch })).status;
+      const refused = async (patch: Record<string, unknown>) => (await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd2', sessionId: 's2', card: 'reply:q1', draft, ...patch })).status;
 
       expect(await refused({ draft: { step: 'Bad Slug', picks: {} } })).toBe(400);
       expect(await refused({ draft: { step: null, picks: { 'port-choice': { letters: ['a'], other: null } } } })).toBe(400);
@@ -414,22 +418,41 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(await refused({ pageKey: 'forged' })).toBe(403);
       // Another session than the page shows.
       expect(await refused({ sessionId: 's1' })).toBe(403);
-      expect(service.questionsView('s2').drafts).toEqual({ 'reply:q1': draft });
+      expect(questions.view('s2').drafts).toEqual({ 'reply:q1': draft });
+    });
+
+    it("puts a page's current session's questions in its hello, null for a work item with no session, none for a page with no selection, and sends a page no questions its hello carried", () => {
+      const { questions, hub, store, scopes, open } = setupCards();
+      const mine = open(2);
+      const unselected = scopes.openPage();
+
+      hub.open(unselected, () => {});
+      expect(hub.hello(unselected)).not.toHaveProperty('questions');
+      expect(mine.frames[0]!['questions']).toMatchObject({ sessionId: 's2', open: 2 });
+      // The hello remembered what it carried, so the same questions are not sent again.
+      questions.changedNow('s2', false);
+      expect(mine.frames.filter((frame) => frame.type === 'questions')).toEqual([]);
+
+      const ticket = store.work.insertTicket({ ...item(4).ticket, adhocKey: null } as never);
+      const bare = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'queued', createdAt: NOW } as never);
+
+      scopes.select(unselected, bare.id);
+      expect(hub.hello(unselected)['questions']).toBeNull();
     });
 
     it('dismisses an open question, tells the session with the next answer message, and ends the wait', async () => {
       const settledFor: string[] = [];
       const context = setupSend(new FakeHeld(), { questionsSettled: (id) => settledFor.push(id) });
-      const { service, store, open, body, view, make } = context;
+      const { service, questions, store, open, body, view, make } = context;
 
       ask(store);
       const mine = open(2);
-      const dismiss = (slug: string) => cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: `x-${slug}`, sessionId: 's2', card: 'reply:q1', slug });
+      const dismiss = (slug: string) => cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: `x-${slug}`, sessionId: 's2', card: 'reply:q1', slug });
 
-      expect((await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: '', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(400);
+      expect((await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: '', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(400);
       // A stale generation, or another session than the page shows, dismisses nothing.
-      expect(await cardDismissVia(service, { pageKey: mine.key, scopeGen: 9, opId: 'x-stale', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
-      expect((await cardDismissVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'x-other', sessionId: 's1', card: 'reply:q1', slug: 'keep-route' })).status).toBe(403);
+      expect(await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 9, opId: 'x-stale', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+      expect((await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x-other', sessionId: 's1', card: 'reply:q1', slug: 'keep-route' })).status).toBe(403);
       expect(store.conversations.dismissals('s2')).toEqual([]);
       expect(await dismiss('keep-route')).toEqual({ status: 200, body: { done: true } });
       // A dismiss repeated with its opId after a lost answer, from the page reconnected under a new key or after a server restart, answers the
@@ -437,17 +460,17 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const again = open(2);
       const repeat = { scopeGen: 1, opId: 'x-keep-route', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' };
 
-      expect(await cardDismissVia(service, { ...repeat, pageKey: again.key })).toEqual({ status: 200, body: { done: true } });
-      expect(await cardDismissVia(make().service, { ...repeat, pageKey: mine.key })).toEqual({ status: 200, body: { done: true } });
+      expect(await cardDismissVia(questions, { ...repeat, pageKey: again.key })).toEqual({ status: 200, body: { done: true } });
+      expect(await cardDismissVia(make().questions, { ...repeat, pageKey: mine.key })).toEqual({ status: 200, body: { done: true } });
       // The repeat still needs the page's scope, and the same opId for another question is refused.
-      expect((await cardDismissVia(service, { ...repeat, pageKey: mine.key, scopeGen: 9 })).status).toBe(409);
-      expect((await cardDismissVia(service, { ...repeat, pageKey: mine.key, sessionId: 's1' })).status).toBe(403);
-      expect(await cardDismissVia(service, { ...repeat, pageKey: mine.key, slug: 'port-choice' })).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
+      expect((await cardDismissVia(questions, { ...repeat, pageKey: mine.key, scopeGen: 9 })).status).toBe(409);
+      expect((await cardDismissVia(questions, { ...repeat, pageKey: mine.key, sessionId: 's1' })).status).toBe(403);
+      expect(await cardDismissVia(questions, { ...repeat, pageKey: mine.key, slug: 'port-choice' })).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
       // Another dismiss of the same question is refused.
-      expect(await cardDismissVia(service, { ...repeat, pageKey: mine.key, opId: 'x-again' })).toEqual({ status: 409, body: { error: 'That question was dismissed.' } });
+      expect(await cardDismissVia(questions, { ...repeat, pageKey: mine.key, opId: 'x-again' })).toEqual({ status: 409, body: { error: 'That question was dismissed.' } });
       expect(await dismiss('no-such-one')).toEqual({ status: 409, body: { error: 'That question is not on this card.' } });
       expect(settledFor).toEqual(['s2']);
-      expect(service.ledger('s2').open).toEqual(['reply:q1#port-choice']);
+      expect(questions.ledger('s2').open).toEqual(['reply:q1#port-choice']);
 
       const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
@@ -459,39 +482,39 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('falls back to the oldest open card for a lone letter, moves a pick to a question asked again, and refuses answers over the length limit', async () => {
-      const { service, store, open, body, view } = setupCards();
+      const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
-      const draft = (card: string, value: unknown) => cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: `d-${card}`, sessionId: 's2', card, draft: value });
+      const draft = (card: string, value: unknown) => cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: `d-${card}`, sessionId: 's2', card, draft: value });
 
       // The operator worked in q1, whose questions are then all answered; a lone letter goes to the open card q2.
       expect((await draft('reply:q1', { step: 'port-choice', picks: { 'port-choice': { letters: ['A'], other: null } } })).status).toBe(200);
       ask(store, 'q2', '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue');
       await sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: ['A'] })] }));
-      expect(service.currentQuestion('s2')).toMatchObject({ card: 'reply:q2', slug: 'colour-choice' });
+      expect(questions.currentQuestion('s2')).toMatchObject({ card: 'reply:q2', slug: 'colour-choice' });
 
       // A pick moves to the same question asked again when its options match.
       expect((await draft('reply:q2', { step: 'colour-choice', picks: { 'colour-choice': { letters: ['B'], other: null } } })).status).toBe(200);
       ask(store, 'q3', '1. Which colour, really? {#colour-choice}\n   - A) Red\n   - B) Blue');
-      expect(service.questionsView('s2').drafts['reply:q3']).toEqual({ step: null, picks: { 'colour-choice': { letters: ['B'], other: null } } });
+      expect(questions.view('s2').drafts['reply:q3']).toEqual({ step: null, picks: { 'colour-choice': { letters: ['B'], other: null } } });
       ask(store, 'q4', '1. Which colour now? {#colour-choice}\n   - A) Green\n   - B) Grey');
-      expect(service.questionsView('s2').drafts['reply:q4']).toBeUndefined();
+      expect(questions.view('s2').drafts['reply:q4']).toBeUndefined();
 
       expect(await sendVia(service, body(mine.key, { opId: 'op-9', text: undefined, answers: [card({ card: 'reply:q4', slug: 'colour-choice', letters: [], other: 'x'.repeat(9_990) })] }))).toEqual({ status: 409, body: { error: 'The answers are longer than 10,000 characters.' } });
     });
 
     it('keeps a card\'s draft while its answer is being sent, so an answer that comes back not sent keeps its picks', async () => {
-      const { service, store, open, body, view } = setupCards();
+      const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
       const draft = { step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null }, 'keep-route': { letters: ['A'], other: null } } };
 
-      await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft });
+      await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft });
       const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: ['A'] })] })));
 
       expect(store.conversations.message(sent.id)?.delivery).toBe('open');
-      expect(service.questionsView('s2').drafts['reply:q1']).toEqual(draft);
+      expect(questions.view('s2').drafts['reply:q1']).toEqual(draft);
       // Once it is sent, the draft of a card with nothing open goes.
       store.conversations.updateMessage(sent.id, { delivery: 'sent' });
-      expect(service.questionsView('s2').drafts['reply:q1']).toBeUndefined();
+      expect(questions.view('s2').drafts['reply:q1']).toBeUndefined();
     });
   });
 

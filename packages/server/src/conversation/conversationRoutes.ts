@@ -2,7 +2,7 @@ import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SEEN } from '@switchboard/core/selectionRoutes';
 import { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
-import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { handleArtifact, handleRoute, handleUpload } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
@@ -10,7 +10,7 @@ import type { ConversationService } from './conversation.js';
 
 /**
  * The conversation service's page routes, each for the page that owns the key (architecture.md § Web page): the replies and states its page saw
- * and the conversation's earlier items; a message or a card's answers sent, a card's draft kept and a question dismissed, a native request
+ * and the conversation's earlier items; a message or a card's answers sent, a native request
  * answered, a resume, the prompt its terminal shows and a key on it, a file the composer attaches, the context meter's details, the slash
  * commands, New session in this work item… and an artifact's file.
  */
@@ -19,8 +19,6 @@ export function conversationRoutes(conversation: ConversationService): RouteHand
     handleRoute(SEEN, async (input, { key }) => conversation.seen(key, input)),
     handleRoute(CONVERSATION_HISTORY, async (input, { key }) => conversation.history(key, input)),
     handleRoute(SEND, async (input, { key }) => conversation.send(key, input)),
-    handleRoute(CARD_DRAFT, async (input, { key }) => conversation.cardDraft(key, input)),
-    handleRoute(CARD_DISMISS, async (input, { key }) => conversation.cardDismiss(key, input)),
     handleRoute(ANSWER, async (input, { key }) => conversation.answer(key, input)),
     handleRoute(RESUME, async (input, { key }) => conversation.resume(key, input)),
     handleRoute(PROMPT, async (input, { key }) => conversation.prompt(key, input)),

@@ -5,24 +5,22 @@ import type { ConversationMessage, ConversationReply, ConversationState, Provide
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
-import { ConversationLog, NotWritten, SUPERSEDED, answerMessage, cardSteps, currentStep, messageTags, questionKey, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/conversation';
-import type { CardDraft, ContextDetails, ContextView, QuestionsView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
-import type { CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
+import { ConversationLog, NotWritten, SUPERSEDED, messageTags } from '@switchboard/conversation';
+import type { ContextDetails, ContextView, ScreenPrompt } from '@switchboard/protocol';
 import type { MessageAnswer } from '@switchboard/core';
-import { questionIndex } from './questions.js';
 import { TYPING_PAUSE_MS } from '@switchboard/conversation';
-import { ARTIFACT, HELLO, MESSAGE, QUESTIONS, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
+import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { PageHub, Send } from '../page/pageHub.js';
 import type { ConversationHistoryRequest } from '@switchboard/protocol/viewRoutes';
 import type { Seen } from '@switchboard/core/selectionRoutes';
 import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
 import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRoutes';
-import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
+import type { Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import type { SEEN } from '@switchboard/core/selectionRoutes';
 import type { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
-import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import type { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { Artifact } from './artifacts.js';
@@ -257,8 +255,22 @@ export type ScopeView = PageScope & { workItem: WorkItemEntry | null };
 export const NEWER_SESSION = 'A newer session of this work item started; the message was not sent.';
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
 const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
-/** Why a card command was refused: its card is no longer in the conversation. */
-const CARD_GONE = 'That card is no longer in the conversation.';
+
+/** A card's answer message, with the answers it gives and the dismissals it tells. */
+export interface AnswerText {
+  text: string;
+  answers: MessageAnswer[];
+  dismissals: Array<{ replyId: string; slug: string }>;
+}
+
+/** The sessions' questions as the service uses them (`Questions`): told of each message and reply, and asked what a message answers. */
+export interface ConversationQuestions {
+  itemChanged(sessionId: string, change: { type: 'message'; message: ConversationMessage } | { type: 'reply'; reply: ConversationReply }): void;
+  /** The answer message for a card's Send, or why not. */
+  answerText(sessionId: string, given: ReadonlyArray<{ card: string; slug: string; letters: string[]; other: string }>): AnswerText | { refused: string };
+  /** What a typed or dictated message answers. */
+  resolveTyped(sessionId: string, text: string, via: MessageAnswer['via']): MessageAnswer[];
+}
 
 export interface ConversationServiceDeps {
   /** The registered providers' adapters by provider ID, given where they write each session's conversation; each serves its provider's sessions. */
@@ -269,6 +281,7 @@ export interface ConversationServiceDeps {
   pageScopes: PageScopes;
   /** The page's streams, which the service registers its `hello` part with and sends its events through. */
   hub: PageHub;
+  questions: ConversationQuestions;
   /** Each provider's reader of the names its CLI gives sessions, by the provider's ID (architecture.md § Web page, Earlier sessions). */
   titles: ReadonlyMap<string, TitleReader>;
   input: HeldInput;
@@ -291,7 +304,7 @@ export interface ConversationServiceDeps {
   messageAdded?(workItemId: number, text: string): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent (PRD R107); why not, or null. */
   resume?(sessionId: string): Promise<string | null>;
-  /** Something the page's list shows changed: a work item's entry, or its questions, which its row counts. */
+  /** Something the page's list shows changed: a work item's entry, which its row shows. */
   listChanged?(): void;
   /** The registered providers, in display order, which a new session may name (PRD R22). */
   providers(): ReadonlyArray<{ id: string; label: string; limitContinues: string | null }>;
@@ -304,17 +317,12 @@ export interface ConversationServiceDeps {
   resumeSession?(sessionId: string): Promise<string | null>;
   /** The folder the files a page attaches are written to; `UPLOAD_DIR` by default. */
   uploads?: string;
-  /** A session's questions were settled outside a turn, as by a dismissal, which can end its wait on them (PRD R103). */
-  questionsSettled?(sessionId: string): void;
   /** The Switchboard folder, whose files an artifact tag never makes artifacts, since it holds the server's keys and sign-ins. */
   switchboardFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
   artifactTagged?(cwd: string, real: string): void;
   log(line: string, level?: LogLevel): void;
 }
-
-/** How long the server gathers a session's changes before it sends its windows the questions again. */
-export const QUESTIONS_SETTLE_MS = 40;
 
 /**
  * The conversation layer in the server (architecture.md § Conversation): it follows every live session's conversation through its provider's
@@ -337,8 +345,6 @@ export class ConversationService {
   #closed = false;
 
   constructor(private readonly deps: ConversationServiceDeps) {
-    // Shared with the runtime; made now, so retention carries unresolved questions from the first item it deletes.
-    questionIndex(deps.store);
     this.#titles = new SessionTitles({ readers: deps.titles });
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
     const sink = (session: Session): ConversationSink =>
@@ -621,327 +627,8 @@ export class ConversationService {
     // A new message can push an unread reply past the retention limit, so every change counts again.
     this.#unreadChanged(sessionId);
 
-    // A reply that asks or withdraws questions, and a message that answers them, send the questions at once, so a card shows with its reply
-    // and settles with its answer. Any other item waits for the conversation to settle: an aside or a note asks nothing, but its insert can
-    // carry a question past retention.
-    if (change.type === 'message' ? (change.message.answers?.length ?? 0) > 0 : change.reply.kind === 'reply' && (questionLines(change.reply.opening) !== null || withdrawals(change.reply.opening).length > 0)) {
-      this.questionsChangedNow(sessionId);
-    } else {
-      this.#questionsChanged(sessionId);
-    }
+    this.deps.questions.itemChanged(sessionId, change);
   }
-
-  // ---- Questions (PRD R103) ----
-
-  /** Each session's card drafts by card key, kept for every window and page (design § 5.2). */
-  readonly #drafts = new Map<string, Map<string, CardDraft>>();
-  /** The card a session's operator last worked in, whose current question a lone typed or spoken letter answers. */
-  readonly #lastCard = new Map<string, string>();
-  readonly #questionTimers = new Map<string, NodeJS.Timeout>();
-  /** Each session's open question count, with the conversation revision it was counted at. */
-  readonly #openCounts = new Map<string, { revision: string; count: number }>();
-
-  /** A session's question ledger, from the store, shared with the runtime until the conversation changes. */
-  ledger(sessionId: string): QuestionLedger {
-    return questionIndex(this.deps.store).ledger(sessionId);
-  }
-
-  /**
-   * How many of a work item's questions wait on the operator, for its list row (PRD R103): the open questions of its latest session's cards, the
-   * number the conversation's chip shows, while the page can answer them; none on a done work item.
-   */
-  waitingQuestions(item: { status: string; sessions: ReadonlyArray<{ id: string }> }): number {
-    const latest = item.sessions.at(-1);
-    const session = item.status === 'done' || latest === undefined ? null : this.deps.store.sessions.session(latest.id);
-
-    if (session === null || sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session)).conversation !== 'full') {
-      return 0;
-    }
-
-    return this.#openCount(session.id);
-  }
-
-  /**
-   * A session's open question count, kept per conversation revision, so a list build reads no ledger again for a conversation that
-   * has not changed, even one the question index no longer keeps.
-   */
-  #openCount(sessionId: string): number {
-    const revision = this.deps.store.conversations.conversationRevision(sessionId);
-    const kept = this.#openCounts.get(sessionId);
-
-    if (kept !== undefined && kept.revision === revision) {
-      return kept.count;
-    }
-
-    const count = this.ledger(sessionId).open.length;
-
-    this.#openCounts.set(sessionId, { revision, count });
-    return count;
-  }
-
-  /** A session's card drafts, by card key. */
-  drafts(sessionId: string): Map<string, CardDraft> {
-    let drafts = this.#drafts.get(sessionId);
-
-    if (drafts === undefined) {
-      drafts = new Map();
-      this.#drafts.set(sessionId, drafts);
-    }
-
-    return drafts;
-  }
-
-  /** A session's questions for a window's `hello`, remembered as shown to it. */
-  #questionsHello(key: string, sessionId: string): QuestionsView {
-    const view = this.questionsView(sessionId);
-
-    this.deps.hub.remember(key, 'questions', view);
-    return view;
-  }
-
-  /** A session's questions as its windows get them (`questionsProjection`), with each card's draft. */
-  questionsView(sessionId: string, ledger: QuestionLedger = this.ledger(sessionId)): QuestionsView {
-    const drafts = this.drafts(sessionId);
-
-    // A pick for a question asked again, by a rewrite or the same slug, moves to the new question when its options' labels match (design § 8).
-    for (const [key, draft] of [...drafts]) {
-      for (const [slug, pick] of Object.entries(draft.picks)) {
-        const was = ledger.questions.get(`${key}#${slug}`);
-        const now = was?.state === 'replaced' && was.replacedBy !== null ? ledger.questions.get(was.replacedBy) : undefined;
-        const same = (one: typeof was) => JSON.stringify(one!.question.options.map((option) => option.label));
-
-        if (now !== undefined && now.state === 'open' && same(was) === same(now) && drafts.get(now.card)?.picks[now.question.slug] === undefined) {
-          const target = drafts.get(now.card) ?? { step: null, picks: {} };
-
-          drafts.set(now.card, { ...target, picks: { ...target.picks, [now.question.slug]: pick } });
-        }
-      }
-    }
-
-    // A draft of a card with nothing open left is dropped, once no answer to it is still being sent, which could come back not sent.
-    for (const key of [...drafts.keys()]) {
-      const card = ledger.cards.get(key);
-
-      if (card === undefined || (cardSteps(card).length === 0 && !card.questions.some((one) => one.answer?.sending === true))) {
-        drafts.delete(key);
-      }
-    }
-
-    return { sessionId, ...questionsProjection(ledger, this.deps.store.conversations.questionCarry(sessionId) as CarriedQuestion[]), drafts: Object.fromEntries(drafts) };
-  }
-
-  /** The open card's current question, which a lone letter answers: the card the operator last worked in, else the oldest open one. */
-  currentQuestion(sessionId: string, ledger: QuestionLedger = this.ledger(sessionId)): { replyId: string; slug: string; card: string } | null {
-    const last = this.#lastCard.get(sessionId);
-    const worked = last === undefined ? undefined : ledger.cards.get(last);
-    // A card whose questions are all settled no longer has a current question; the oldest open card does.
-    const card = (worked !== undefined && cardSteps(worked).length > 0 ? worked : undefined) ?? (ledger.open.length === 0 ? undefined : ledger.cards.get(ledger.questions.get(ledger.open[0]!)!.card));
-    const step = card === undefined || cardSteps(card).length === 0 ? null : currentStep(card, this.drafts(sessionId).get(card.key));
-
-    return step === null ? null : { replyId: step.replyId, slug: step.question.slug, card: step.card };
-  }
-
-  /** Sends the windows showing a session its questions again, once its changes settle. */
-  #questionsChanged(sessionId: string): void {
-    if (this.#questionTimers.has(sessionId) || this.#closed) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      this.#questionTimers.delete(sessionId);
-      this.questionsChangedNow(sessionId);
-    }, QUESTIONS_SETTLE_MS);
-
-    timer.unref?.();
-    this.#questionTimers.set(sessionId, timer);
-  }
-
-  /**
-   * Sends the windows showing a session its questions now, each only when they changed for it, and, unless `counts` is false for a change that
-   * leaves every count as it was, each page its list when that changed for it.
-   */
-  questionsChangedNow(sessionId: string, counts = true): void {
-    if (this.#closed) {
-      return;
-    }
-
-    // The list's rows count each work item's open questions, so a change sends each page its list again when it differs from the one it has.
-    if (counts) {
-      this.deps.listChanged?.();
-    }
-
-    const keys = this.deps.pageScopes.showing(sessionId).filter((key) => this.deps.hub.isOpen(key));
-
-    if (keys.length === 0) {
-      return;
-    }
-
-    const view = this.questionsView(sessionId);
-
-    for (const key of this.deps.hub.changedKeys(keys, 'questions', view)) {
-      this.deps.hub.notify(key, QUESTIONS, { questions: view });
-    }
-  }
-
-  /**
-   * `card-draft` (`CARD_DRAFT`, design § 5.2): where the operator is in a card and the picks so far, kept by the server and sent to every page
-   * showing the session. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a card no longer in the conversation.
-   */
-  cardDraft(pageKey: string, { scopeGen, sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
-
-    if (refused !== null) {
-      return refused;
-    }
-
-    if (!this.ledger(sessionId).cards.has(card)) {
-      return { status: 409, body: { error: CARD_GONE } };
-    }
-
-    this.drafts(sessionId).set(card, draft);
-    this.#lastCard.set(sessionId, card);
-    // A draft changes no count, so the list stays.
-    this.questionsChangedNow(sessionId, false);
-    return { status: 200, body: { done: true } };
-  }
-
-  /**
-   * `card-dismiss` (`CARD_DISMISS`): the operator dismissed an open question, which stops counting and is told to the session with the next
-   * answer message. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a question that is not open. A repeated `opId` of the
-   * same sign-in, from the same page, the page reconnected under a new key or after a server restart, answers the first dismissal's result while
-   * the page shows the session; 409 for the same `opId` with another card or question.
-   */
-  cardDismiss(pageKey: string, { scopeGen, opId, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
-    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
-
-    if (refused !== null) {
-      return refused;
-    }
-
-    const actor = this.deps.actor?.(pageKey) ?? null;
-
-    if (actor === null) {
-      return pageClosed();
-    }
-
-    const operation = operationKey(actor, 'card-dismiss', opId, [sessionId, card, slug]);
-    const earlier = repeated<{ done: true }>(this.deps.store.operations, operation);
-
-    if (earlier !== null) {
-      return earlier;
-    }
-
-    const ledger = this.ledger(sessionId);
-    const asked = ledger.cards.get(card);
-
-    if (asked === undefined) {
-      return { status: 409, body: { error: CARD_GONE } };
-    }
-
-    const one = ledger.questions.get(questionKey(asked.replyId, slug));
-
-    if (one === undefined || one.card !== card) {
-      return { status: 409, body: { error: 'That question is not on this card.' } };
-    }
-
-    if (one.state !== 'open') {
-      return { status: 409, body: { error: closedReason(one.state) } };
-    }
-
-    const afterId = this.deps.store.conversations.conversation(sessionId, null, 1, false).items.at(-1)?.id ?? null;
-
-    this.deps.store.transaction(() => {
-      this.deps.store.conversations.addDismissal(sessionId, one.replyId, one.question.slug, this.deps.now(), afterId);
-      record(this.deps.store.operations, operation, { done: true }, this.deps.now());
-    });
-
-    const drafts = this.drafts(sessionId).get(card);
-
-    if (drafts !== undefined) {
-      const { [one.question.slug]: _gone, ...picks } = drafts.picks;
-
-      this.drafts(sessionId).set(card, { step: drafts.step === one.question.slug ? null : drafts.step, picks });
-    }
-
-    this.questionsChangedNow(sessionId);
-    this.deps.questionsSettled?.(sessionId);
-    return { status: 200, body: { done: true } };
-  }
-
-  /**
-   * The answer message for a card's Send (design § 4): each given answer checked against the questions open now, with the session's dismissals
-   * no answer message has told it yet; why not when a question is no longer open or nothing is answered.
-   */
-  #answerText(sessionId: string, given: ReadonlyArray<{ card: string; slug: string; letters: string[]; other: string }>, via: MessageAnswer['via'] = 'card'): { text: string; answers: MessageAnswer[]; dismissals: Array<{ replyId: string; slug: string }> } | { refused: string } {
-    const ledger = this.ledger(sessionId);
-    const entries: Parameters<typeof answerMessage>[0][number][] = [];
-    const answers: MessageAnswer[] = [];
-
-    for (const one of given) {
-      const asked = ledger.questions.get(`${one.card}#${one.slug}`);
-
-      if (asked === undefined) {
-        return { refused: 'That question is no longer in the conversation.' };
-      }
-
-      if (asked.state !== 'open') {
-        return { refused: closedReason(asked.state) };
-      }
-
-      const letters = asked.question.options.map((option) => option.letter).filter((letter) => one.letters.includes(letter));
-      const kept = asked.question.multi ? letters : letters.slice(0, 1);
-      const other = one.other.replace(/\s+/g, ' ').trim();
-
-      if (kept.length === 0 && other === '') {
-        continue;
-      }
-
-      entries.push({ question: asked.question, letters: kept, other });
-      answers.push({ replyId: asked.replyId, slug: asked.question.slug, letters: kept, other, via });
-    }
-
-    if (entries.length === 0) {
-      return { refused: 'Pick an answer first.' };
-    }
-
-    // A dismissal told in an answer the transcript does not show is told again.
-    const dismissals = this.deps.store.conversations
-      .dismissals(sessionId)
-      .filter((one) => one.reportedIn === null || this.deps.store.conversations.message(one.reportedIn)?.delivery === 'unconfirmed')
-      .flatMap((one) => {
-        const asked = ledger.questions.get(questionKey(one.replyId, one.slug));
-
-        return asked === undefined ? [] : [{ asked, one }];
-      });
-
-    for (const { asked } of dismissals) {
-      entries.push({ question: asked.question, letters: [], other: '', dismissed: true });
-      answers.push({ replyId: asked.replyId, slug: asked.question.slug, letters: [], other: '', via, dismissed: true });
-    }
-
-    const text = answerMessage(entries);
-
-    if (text.length > MAX_MESSAGE_CHARS) {
-      return { refused: `The answers are longer than ${MAX_MESSAGE_CHARS.toLocaleString('en-US')} characters.` };
-    }
-
-    return { text, answers, dismissals: dismissals.map(({ one }) => ({ replyId: one.replyId, slug: one.slug })) };
-  }
-
-  /** What a typed or dictated message answers, against the questions open now; empty when it answers none. */
-  #resolveTyped(sessionId: string, text: string, via: MessageAnswer['via']): MessageAnswer[] {
-    const ledger = this.ledger(sessionId);
-
-    if (ledger.open.length === 0) {
-      return [];
-    }
-
-    const open = ledger.open.map((key) => ledger.questions.get(key)!).map((one) => ({ replyId: one.replyId, question: one.question }));
-
-    return resolveAnswers(text, open, this.currentQuestion(sessionId, ledger)).map((answer) => ({ ...answer, via }));
-  }
-
-
 
   /**
    * Sends each window that lists the session's work item, while it is that work item's current session, its unread count when it changed.
@@ -1461,7 +1148,6 @@ export class ConversationService {
       artifactsDir: folder?.dir ?? null,
       // The artifact folder's files, then the work item's external artifacts.
       artifacts: [...(folder?.list() ?? []), ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? (this.#external.get(scope.workItemId)?.list() ?? []) : [])].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path)),
-      questions: scope.sessionId === null ? null : this.#questionsHello(key, scope.sessionId),
     };
   }
 
@@ -1723,7 +1409,7 @@ export class ConversationService {
     }
 
     if (given !== null) {
-      const written = this.#answerText(session.id, given);
+      const written = this.deps.questions.answerText(session.id, given);
 
       if ('refused' in written) {
         return { status: 409, body: { error: written.refused } };
@@ -1786,7 +1472,7 @@ export class ConversationService {
     const sessionId = session.id;
     const dictated = options.dictated === true;
     // What it answers, resolved once now against the questions open (design § 4); a command or the server's own message none.
-    const answers = options.answers ?? (options.command || pageKey === null ? [] : this.#resolveTyped(sessionId, text, dictated ? 'voice' : 'typed'));
+    const answers = options.answers ?? (options.command || pageKey === null ? [] : this.deps.questions.resolveTyped(sessionId, text, dictated ? 'voice' : 'typed'));
     const added: Omit<ConversationMessage, 'ord'> = {
       id: `m-${this.deps.newId()}`,
       sessionId,
@@ -2148,20 +1834,6 @@ function sessionEntry(session: Session, title: string, shown: ProviderSessionVie
   const view = sessionView(session, shown, false, true);
 
   return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, provider: session.provider };
-}
-
-/** Why a question cannot be answered or dismissed now, by its state. */
-function closedReason(state: string): string {
-  switch (state) {
-    case 'withdrawn':
-      return 'That question was withdrawn.';
-    case 'replaced':
-      return 'That question was replaced; answer the new one.';
-    case 'dismissed':
-      return 'That question was dismissed.';
-    default:
-      return 'Already answered.';
-  }
 }
 
 /** The real path of the file an artifact tag names (architecture.md § Artifacts), or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */

@@ -99,12 +99,14 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const held = new FakeHeld();
     // The typing never gets the input box, so the send runs until the stop.
     held.reserve = () => new Promise(() => {});
-    const { service, open, body, activity } = setupSend(held);
+    const { service, questions, open, body, activity } = setupSend(held);
     const mine = open(2);
 
     await sendVia(service, body(mine.key));
     await new Promise((done) => setTimeout(done, 20));
     expect(busyWith(activity)).toEqual(['a message is being sent']);
+    // As the server stops them.
+    questions.stop();
     await service.stop();
     await activity.settled();
     expect(busyWith(activity)).toEqual([]);

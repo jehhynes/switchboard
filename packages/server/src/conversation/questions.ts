@@ -1,8 +1,22 @@
-/** A session's question ledger, shared by the runtime and conversation service. */
-import { CONVERSATION_RETENTION } from '@switchboard/core';
-import type { ConversationQueries } from '@switchboard/core';
-import { carriedQuestions, questionKey, questionLedger } from '@switchboard/conversation';
+// Each session's questions (PRD R103): its ledger, shared by the runtime and the page, and the questions as the page sees and answers them.
+import { CONVERSATION_RETENTION, MAX_MESSAGE_CHARS } from '@switchboard/core';
+import type { ConversationMessage, ConversationQueries, ConversationReply, MessageAnswer, ProviderSessionView, Session, Store } from '@switchboard/core';
+import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/conversation';
 import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@switchboard/conversation';
+import type { CardDraft, QuestionsView } from '@switchboard/protocol';
+import { QUESTIONS } from '@switchboard/protocol/events';
+import type { Hello } from '@switchboard/protocol/events';
+import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/protocol/sessionRoutes';
+import type { CardDismissal, CardDraftChange } from '@switchboard/protocol/sessionRoutes';
+import { pageClosed, refusal } from '../access/pageScopes.js';
+import type { PageScopes } from '../access/pageScopes.js';
+import type { HelloPart, PageHub } from '../page/pageHub.js';
+import { operationKey, record, repeated } from '../routes/operations.js';
+import type { Operations } from '../routes/operations.js';
+import { handleRoute } from '../routes/routeHandler.js';
+import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
+import { sessionView } from './conversation.js';
+import type { AnswerText, ConversationQuestions } from './conversation.js';
 
 /** The most sessions whose ledgers `questionIndex` keeps; the one used longest ago goes first. */
 export const QUESTION_INDEX_SESSIONS = 32;
@@ -93,4 +107,409 @@ export function questionIndex(store: IndexStore): QuestionIndex {
   }
 
   return index;
+}
+
+/** How long the server gathers a session's changes before it sends its pages the questions again. */
+export const QUESTIONS_SETTLE_MS = 40;
+
+/** Why a card command was refused: its card is no longer in the conversation. */
+const CARD_GONE = 'That card is no longer in the conversation.';
+
+export interface QuestionsDeps {
+  index: Pick<QuestionIndex, 'ledger'>;
+  conversations: Pick<ConversationQueries, 'conversationRevision' | 'questionCarry' | 'conversation' | 'dismissals' | 'addDismissal' | 'message'>;
+  sessions: Pick<Store['sessions'], 'session'>;
+  /** The stored operations of `card-dismiss`, so a repeated one answers the first result. */
+  operations: Operations;
+  transaction(run: () => void): void;
+  pageScopes: Pick<PageScopes, 'isPage' | 'scope' | 'showing'>;
+  hub: Pick<PageHub, 'isOpen' | 'changedKeys' | 'notify' | 'remember'>;
+  /** A session as its provider shows it. */
+  providerView(session: Session): ProviderSessionView;
+  /** Whether the server follows the session's turns now (`ProviderKind.followsTurns`). */
+  tracked(session: Session): boolean;
+  /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds, or null for a key no open page holds. */
+  actor(key: string): string | null;
+  now(): number;
+  /** The list's rows count each work item's open questions. */
+  listChanged?(): void;
+  /** A session's questions were settled outside a turn, as by a dismissal, which can end its wait on them (PRD R103). */
+  questionsSettled?(sessionId: string): void;
+}
+
+/**
+ * Each session's questions as the page sees and answers them (PRD R103): the cards and open count from its ledger, the card drafts kept for every
+ * page, dismissals, the questions in a page's `hello` and as `questions` to the pages showing the session, and what a card's Send or a typed
+ * message answers.
+ */
+export class Questions implements HelloPart, ConversationQuestions {
+  /** Each session's card drafts by card key, kept for every page (design § 5.2). */
+  readonly #drafts = new Map<string, Map<string, CardDraft>>();
+  /** The card a session's operator last worked in, whose current question a lone typed or spoken letter answers. */
+  readonly #lastCard = new Map<string, string>();
+  readonly #timers = new Map<string, NodeJS.Timeout>();
+  /** Each session's open question count, with the conversation revision it was counted at. */
+  readonly #openCounts = new Map<string, { revision: string; count: number }>();
+  #closed = false;
+
+  constructor(private readonly deps: QuestionsDeps) {}
+
+  /** Sends nothing more, once the server stops. */
+  stop(): void {
+    this.#closed = true;
+
+    for (const timer of this.#timers.values()) {
+      clearTimeout(timer);
+    }
+
+    this.#timers.clear();
+  }
+
+  /** A session's question ledger, shared with the runtime until the conversation changes. */
+  ledger(sessionId: string): QuestionLedger {
+    return this.deps.index.ledger(sessionId);
+  }
+
+  /**
+   * How many of a work item's questions wait on the operator, for its list row (PRD R103): the open questions of its latest session's cards, the
+   * number the conversation's chip shows, while the page can answer them; none on a done work item.
+   */
+  waiting(item: { status: string; sessions: ReadonlyArray<{ id: string }> }): number {
+    const latest = item.sessions.at(-1);
+    const session = item.status === 'done' || latest === undefined ? null : this.deps.sessions.session(latest.id);
+
+    if (session === null || sessionView(session, this.deps.providerView(session), true, this.deps.tracked(session)).conversation !== 'full') {
+      return 0;
+    }
+
+    return this.#openCount(session.id);
+  }
+
+  /**
+   * A session's open question count, kept per conversation revision, so a list build reads no ledger again for a conversation that
+   * has not changed, even one the question index no longer keeps.
+   */
+  #openCount(sessionId: string): number {
+    const revision = this.deps.conversations.conversationRevision(sessionId);
+    const kept = this.#openCounts.get(sessionId);
+
+    if (kept !== undefined && kept.revision === revision) {
+      return kept.count;
+    }
+
+    const count = this.ledger(sessionId).open.length;
+
+    this.#openCounts.set(sessionId, { revision, count });
+    return count;
+  }
+
+  /** A session's card drafts, by card key. */
+  #draftsOf(sessionId: string): Map<string, CardDraft> {
+    let drafts = this.#drafts.get(sessionId);
+
+    if (drafts === undefined) {
+      drafts = new Map();
+      this.#drafts.set(sessionId, drafts);
+    }
+
+    return drafts;
+  }
+
+  /** A page's questions in its `hello`, remembered as shown to it: its current session's, null with no session, none with no selection. */
+  hello(key: string): Partial<Hello> {
+    const scope = this.deps.pageScopes.scope(key);
+
+    if (scope === null) {
+      return {};
+    }
+
+    if (scope.sessionId === null) {
+      return { questions: null };
+    }
+
+    const view = this.view(scope.sessionId);
+
+    this.deps.hub.remember(key, 'questions', view);
+    return { questions: view };
+  }
+
+  /** A session's questions as its pages get them (`questionsProjection`), with each card's draft. */
+  view(sessionId: string, ledger: QuestionLedger = this.ledger(sessionId)): QuestionsView {
+    const drafts = this.#draftsOf(sessionId);
+
+    // A pick for a question asked again, by a rewrite or the same slug, moves to the new question when its options' labels match (design § 8).
+    for (const [key, draft] of [...drafts]) {
+      for (const [slug, pick] of Object.entries(draft.picks)) {
+        const was = ledger.questions.get(`${key}#${slug}`);
+        const now = was?.state === 'replaced' && was.replacedBy !== null ? ledger.questions.get(was.replacedBy) : undefined;
+        const same = (one: typeof was) => JSON.stringify(one!.question.options.map((option) => option.label));
+
+        if (now !== undefined && now.state === 'open' && same(was) === same(now) && drafts.get(now.card)?.picks[now.question.slug] === undefined) {
+          const target = drafts.get(now.card) ?? { step: null, picks: {} };
+
+          drafts.set(now.card, { ...target, picks: { ...target.picks, [now.question.slug]: pick } });
+        }
+      }
+    }
+
+    // A draft of a card with nothing open left is dropped, once no answer to it is still being sent, which could come back not sent.
+    for (const key of [...drafts.keys()]) {
+      const card = ledger.cards.get(key);
+
+      if (card === undefined || (cardSteps(card).length === 0 && !card.questions.some((one) => one.answer?.sending === true))) {
+        drafts.delete(key);
+      }
+    }
+
+    return { sessionId, ...questionsProjection(ledger, this.deps.conversations.questionCarry(sessionId) as CarriedQuestion[]), drafts: Object.fromEntries(drafts) };
+  }
+
+  /** The open card's current question, which a lone letter answers: the card the operator last worked in, else the oldest open one. */
+  currentQuestion(sessionId: string, ledger: QuestionLedger = this.ledger(sessionId)): { replyId: string; slug: string; card: string } | null {
+    const last = this.#lastCard.get(sessionId);
+    const worked = last === undefined ? undefined : ledger.cards.get(last);
+    // A card whose questions are all settled no longer has a current question; the oldest open card does.
+    const card = (worked !== undefined && cardSteps(worked).length > 0 ? worked : undefined) ?? (ledger.open.length === 0 ? undefined : ledger.cards.get(ledger.questions.get(ledger.open[0]!)!.card));
+    const step = card === undefined || cardSteps(card).length === 0 ? null : currentStep(card, this.#draftsOf(sessionId).get(card.key));
+
+    return step === null ? null : { replyId: step.replyId, slug: step.question.slug, card: step.card };
+  }
+
+  /**
+   * A message or reply of the session changed: one that asks or withdraws questions, and a message that answers them, send the questions at once,
+   * so a card shows with its reply and settles with its answer. Any other item waits for the conversation to settle: an aside or a note asks
+   * nothing, but its insert can carry a question past retention.
+   */
+  itemChanged(sessionId: string, change: { type: 'message'; message: ConversationMessage } | { type: 'reply'; reply: ConversationReply }): void {
+    if (change.type === 'message' ? (change.message.answers?.length ?? 0) > 0 : change.reply.kind === 'reply' && (questionLines(change.reply.opening) !== null || withdrawals(change.reply.opening).length > 0)) {
+      this.changedNow(sessionId);
+    } else {
+      this.#changed(sessionId);
+    }
+  }
+
+  /** Sends the pages showing a session its questions again, once its changes settle. */
+  #changed(sessionId: string): void {
+    if (this.#timers.has(sessionId) || this.#closed) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      this.#timers.delete(sessionId);
+      this.changedNow(sessionId);
+    }, QUESTIONS_SETTLE_MS);
+
+    timer.unref?.();
+    this.#timers.set(sessionId, timer);
+  }
+
+  /**
+   * Sends the pages showing a session its questions now, each only when they changed for it, and, unless `counts` is false for a change that
+   * leaves every count as it was, tells the list, whose rows count them.
+   */
+  changedNow(sessionId: string, counts = true): void {
+    if (this.#closed) {
+      return;
+    }
+
+    if (counts) {
+      this.deps.listChanged?.();
+    }
+
+    const keys = this.deps.pageScopes.showing(sessionId).filter((key) => this.deps.hub.isOpen(key));
+
+    if (keys.length === 0) {
+      return;
+    }
+
+    const view = this.view(sessionId);
+
+    for (const key of this.deps.hub.changedKeys(keys, 'questions', view)) {
+      this.deps.hub.notify(key, QUESTIONS, { questions: view });
+    }
+  }
+
+  /**
+   * `card-draft` (`CARD_DRAFT`, design § 5.2): where the operator is in a card and the picks so far, kept by the server and sent to every page
+   * showing the session. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a card no longer in the conversation.
+   */
+  cardDraft(pageKey: string, { scopeGen, sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
+
+    if (refused !== null) {
+      return refused;
+    }
+
+    if (!this.ledger(sessionId).cards.has(card)) {
+      return { status: 409, body: { error: CARD_GONE } };
+    }
+
+    this.#draftsOf(sessionId).set(card, draft);
+    this.#lastCard.set(sessionId, card);
+    // A draft changes no count, so the list stays.
+    this.changedNow(sessionId, false);
+    return { status: 200, body: { done: true } };
+  }
+
+  /**
+   * `card-dismiss` (`CARD_DISMISS`): the operator dismissed an open question, which stops counting and is told to the session with the next
+   * answer message. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a question that is not open. A repeated `opId` of the
+   * same sign-in, from the same page, the page reconnected under a new key or after a server restart, answers the first dismissal's result while
+   * the page shows the session; 409 for the same `opId` with another card or question.
+   */
+  cardDismiss(pageKey: string, { scopeGen, opId, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
+
+    if (refused !== null) {
+      return refused;
+    }
+
+    const actor = this.deps.actor(pageKey);
+
+    if (actor === null) {
+      return pageClosed();
+    }
+
+    const operation = operationKey(actor, 'card-dismiss', opId, [sessionId, card, slug]);
+    const earlier = repeated<{ done: true }>(this.deps.operations, operation);
+
+    if (earlier !== null) {
+      return earlier;
+    }
+
+    const ledger = this.ledger(sessionId);
+    const asked = ledger.cards.get(card);
+
+    if (asked === undefined) {
+      return { status: 409, body: { error: CARD_GONE } };
+    }
+
+    const one = ledger.questions.get(questionKey(asked.replyId, slug));
+
+    if (one === undefined || one.card !== card) {
+      return { status: 409, body: { error: 'That question is not on this card.' } };
+    }
+
+    if (one.state !== 'open') {
+      return { status: 409, body: { error: closedReason(one.state) } };
+    }
+
+    const afterId = this.deps.conversations.conversation(sessionId, null, 1, false).items.at(-1)?.id ?? null;
+
+    this.deps.transaction(() => {
+      this.deps.conversations.addDismissal(sessionId, one.replyId, one.question.slug, this.deps.now(), afterId);
+      record(this.deps.operations, operation, { done: true }, this.deps.now());
+    });
+
+    const drafts = this.#draftsOf(sessionId).get(card);
+
+    if (drafts !== undefined) {
+      const { [one.question.slug]: _gone, ...picks } = drafts.picks;
+
+      this.#draftsOf(sessionId).set(card, { step: drafts.step === one.question.slug ? null : drafts.step, picks });
+    }
+
+    this.changedNow(sessionId);
+    this.deps.questionsSettled?.(sessionId);
+    return { status: 200, body: { done: true } };
+  }
+
+  /**
+   * The answer message for a card's Send (design § 4): each given answer checked against the questions open now, with the session's dismissals
+   * no answer message has told it yet; why not when a question is no longer open or nothing is answered.
+   */
+  answerText(sessionId: string, given: ReadonlyArray<{ card: string; slug: string; letters: string[]; other: string }>, via: MessageAnswer['via'] = 'card'): AnswerText | { refused: string } {
+    const ledger = this.ledger(sessionId);
+    const entries: Parameters<typeof answerMessage>[0][number][] = [];
+    const answers: MessageAnswer[] = [];
+
+    for (const one of given) {
+      const asked = ledger.questions.get(`${one.card}#${one.slug}`);
+
+      if (asked === undefined) {
+        return { refused: 'That question is no longer in the conversation.' };
+      }
+
+      if (asked.state !== 'open') {
+        return { refused: closedReason(asked.state) };
+      }
+
+      const letters = asked.question.options.map((option) => option.letter).filter((letter) => one.letters.includes(letter));
+      const kept = asked.question.multi ? letters : letters.slice(0, 1);
+      const other = one.other.replace(/\s+/g, ' ').trim();
+
+      if (kept.length === 0 && other === '') {
+        continue;
+      }
+
+      entries.push({ question: asked.question, letters: kept, other });
+      answers.push({ replyId: asked.replyId, slug: asked.question.slug, letters: kept, other, via });
+    }
+
+    if (entries.length === 0) {
+      return { refused: 'Pick an answer first.' };
+    }
+
+    // A dismissal told in an answer the transcript does not show is told again.
+    const dismissals = this.deps.conversations
+      .dismissals(sessionId)
+      .filter((one) => one.reportedIn === null || this.deps.conversations.message(one.reportedIn)?.delivery === 'unconfirmed')
+      .flatMap((one) => {
+        const asked = ledger.questions.get(questionKey(one.replyId, one.slug));
+
+        return asked === undefined ? [] : [{ asked, one }];
+      });
+
+    for (const { asked } of dismissals) {
+      entries.push({ question: asked.question, letters: [], other: '', dismissed: true });
+      answers.push({ replyId: asked.replyId, slug: asked.question.slug, letters: [], other: '', via, dismissed: true });
+    }
+
+    const text = answerMessage(entries);
+
+    if (text.length > MAX_MESSAGE_CHARS) {
+      return { refused: `The answers are longer than ${MAX_MESSAGE_CHARS.toLocaleString('en-US')} characters.` };
+    }
+
+    return { text, answers, dismissals: dismissals.map(({ one }) => ({ replyId: one.replyId, slug: one.slug })) };
+  }
+
+  /** What a typed or dictated message answers, against the questions open now; empty when it answers none. */
+  resolveTyped(sessionId: string, text: string, via: MessageAnswer['via']): MessageAnswer[] {
+    const ledger = this.ledger(sessionId);
+
+    if (ledger.open.length === 0) {
+      return [];
+    }
+
+    const open = ledger.open.map((key) => ledger.questions.get(key)!).map((one) => ({ replyId: one.replyId, question: one.question }));
+
+    return resolveAnswers(text, open, this.currentQuestion(sessionId, ledger)).map((answer) => ({ ...answer, via }));
+  }
+
+  /** Whether the key is a connected page's, and its scope, for `refusal`. */
+  #page(pageKey: string): Parameters<typeof refusal>[0] {
+    const known = this.deps.pageScopes.isPage(pageKey);
+
+    return { known, scope: known ? this.deps.pageScopes.scope(pageKey) : null };
+  }
+}
+
+/** Why a question cannot be answered or dismissed now, by its state. */
+function closedReason(state: string): string {
+  switch (state) {
+    case 'withdrawn':
+      return 'That question was withdrawn.';
+    case 'replaced':
+      return 'That question was replaced; answer the new one.';
+    case 'dismissed':
+      return 'That question was dismissed.';
+    default:
+      return 'Already answered.';
+  }
+}
+
+/** The `card-draft` and `card-dismiss` routes, for the page that owns the key. */
+export function questionRoutes(questions: Questions): RouteHandler[] {
+  return [handleRoute(CARD_DRAFT, async (input, { key }) => questions.cardDraft(key, input)), handleRoute(CARD_DISMISS, async (input, { key }) => questions.cardDismiss(key, input))];
 }

@@ -24,7 +24,7 @@ import { PageTree } from './changes/tree.js';
 import { ConversationService } from './conversation/conversation.js';
 import { conversationRoutes } from './conversation/conversationRoutes.js';
 import { conversationTitles } from './conversation/conversationTitles.js';
-import { questionIndex } from './conversation/questions.js';
+import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
 import { FlowRunner } from './flow/flowRunner.js';
 import type { Git } from './git/command.js';
@@ -453,8 +453,24 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const views = () => builder.views();
   // The list's hello part comes before the conversation's, so a page's hello remembers the list it carries before reading a selected session's
   // transcript can change the list.
+  const questions = new Questions({
+    index: questionIndex(store),
+    conversations: store.conversations,
+    sessions: store.sessions,
+    operations: store.operations,
+    transaction: (run) => store.transaction(run),
+    pageScopes: scopes,
+    hub,
+    providerView: (session) => sessionViewOf(registered.all(), session),
+    tracked: (session) => followsTurns(registered, session),
+    actor: (key) => scopes.signInOf(key),
+    now,
+    listChanged: () => listStream.changed(),
+    // A dismissal can leave a session waiting on questions with none open (PRD R103).
+    questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
+  });
   const listStream = new PageListStream(hub, {
-    list: () => pageList(views().model, views().snapshot, (item) => conversation.waitingQuestions(item)),
+    list: () => pageList(views().model, views().snapshot, (item) => questions.waiting(item)),
     header: () => pageHeader(views().model, notices.header(views().model.notices)),
     isPage: (key) => scopes.isPage(key),
   });
@@ -470,6 +486,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     pageScopes: scopes,
     hub,
+    questions,
     switchboardFolder,
     artifactTagged: (cwd, real) => {
       void learnExplorerFolder(explorer, cwd, real).then(
@@ -489,12 +506,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     providerView: (session) => sessionViewOf(registered.all(), session),
     listChanged: () => listStream.changed(),
     resumeSession: services.resumes.page,
-    // A dismissal can leave a session waiting on questions with none open (PRD R103).
-    questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
     stateAdded: () => builder.schedule(),
     messageAdded: titles.messageAdded,
     log,
   });
+  // After the conversation's part, so a page's questions are read once its ended session's transcript was read.
+  hub.register(questions);
   const tabChoice = new TabChoice(hub, scopes, store.pageState);
   const pageSettings = new PageSettings(hub, () => settings().web);
 
@@ -531,6 +548,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       workItemChanged: () => conversation.workItemChanged(),
     }),
     ...conversationRoutes(conversation),
+    ...questionRoutes(questions),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     pageFocusRoute(pageTargets, (key) => scopes.isPage(key)),
     pickerFilesRoute((key) => scopes.scope(key)),
@@ -573,7 +591,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       services.stop();
 
       await closeWhenQuiet({
-        quiet: activity.settled().then(() => conversation.stop()),
+        quiet: activity.settled().then(() => {
+          questions.stop();
+          return conversation.stop();
+        }),
         release: async () => {
           pageConsole.close();
           services.close();
