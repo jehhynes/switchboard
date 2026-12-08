@@ -5,7 +5,7 @@ import type { Claim, Immediacy, Link, Severity, Ticket, Triage, WorkItem } from 
 import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
 import type { Anchor, SourceLink } from '../contract/source.js';
 import { triagePrompt } from '../settings/template.js';
-import type { PlaybookChoice } from '../settings/template.js';
+import type { PlaybookChoice } from '../contract/provider.js';
 
 /**
  * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted (PRD R18, R34, R47,

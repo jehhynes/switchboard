@@ -1,8 +1,7 @@
 import { failedAtTriage, ownPrompt, retries } from '../list/group.js';
-import type { Approval, Session, Ticket, Triage, WorkItem, WorkItemStatus } from '../model.js';
+import type { Approval, Session, Ticket, Triage, WorkItem, WorkItemStatus, Provider } from '../model.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
-import type { Provider } from '../settings/settings.js';
 import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
 import { TURN_ENDED } from './observation.js';
 

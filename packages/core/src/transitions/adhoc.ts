@@ -1,7 +1,6 @@
 import type { CommandFact } from './commandHistory.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
-import type { Ticket, WorkItem } from '../model.js';
-import type { Provider } from '../settings/settings.js';
+import type { Ticket, WorkItem, Provider } from '../model.js';
 import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 
 /**

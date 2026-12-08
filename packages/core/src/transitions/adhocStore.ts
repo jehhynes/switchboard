@@ -4,8 +4,7 @@ import { sessionName } from './sessionStart.js';
 import type { CommandFact } from './commandHistory.js';
 import type { Applied, SourceCommands } from './domain.js';
 import type { WorkQueries } from '../db/work.js';
-import type { Ticket, WorkItem } from '../model.js';
-import type { Provider } from '../settings/settings.js';
+import type { Ticket, WorkItem, Provider } from '../model.js';
 
 /** What the ad-hoc source's transitions read and write. */
 export interface AdhocStore {

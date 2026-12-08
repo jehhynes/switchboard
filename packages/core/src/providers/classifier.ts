@@ -1,9 +1,7 @@
 import { IMMEDIACIES, SEVERITIES } from '../model.js';
-import type { Immediacy, Severity } from '../model.js';
-import type { ClassifyInput, ClassifyResult } from '../contract/provider.js';
+import type { Immediacy, Severity, Provider } from '../model.js';
+import type { ClassifyInput, ClassifyResult, ProviderDeclarations } from '../contract/provider.js';
 import type { TriageChoice } from '../transitions/triage.js';
-import type { ProviderDeclarations } from './provider.js';
-import type { Provider } from '../settings/settings.js';
 
 /** The model triage in `provider` runs with: none when another registered provider owns it, so `provider` takes its own default (PRD R18). */
 export function triageModel(provider: Provider, model: string | null, providers: ProviderDeclarations): string | null {

@@ -1,6 +1,6 @@
-import type { Session, SessionKind, Ticket, WorkItem } from '../model.js';
+import type { Session, SessionKind, Ticket, WorkItem, PermissionMode, Provider } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
-import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
+import type { Settings } from '../settings/settings.js';
 import type { ProviderInstructions, SessionLaunch } from '../contract/provider.js';
 import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
 import type { Registry } from '@switchboard/shared/registry';

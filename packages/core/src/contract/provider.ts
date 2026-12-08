@@ -1,12 +1,11 @@
-import type { Immediacy, LimitReading, ProviderRecord, Session, SessionState, Severity } from '../model.js';
+import type { Immediacy, LimitReading, ProviderRecord, Session, SessionState, Severity, PermissionMode, Provider } from '../model.js';
 import type { Field } from '@switchboard/shared/settings/field';
-import type { PermissionMode, Provider } from '../settings/settings.js';
-import type { PlaybookChoice } from '../settings/template.js';
 import type { ConversationProvider } from './conversation.js';
 import type { LogLevel, RepeatedWarnings } from './log.js';
 import type { ModelChoice, ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
 import type { TerminalColorMap } from '@switchboard/shared/routes/sessionInputRoutes';
 import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
+import type { FocusPage } from './source.js';
 
 /**
  * What a provider chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the
@@ -77,7 +76,10 @@ export interface ProviderSessionView {
   waitsOn: WaitKind | null;
   /** What it waits on the operator to answer now. */
   pending: readonly PendingInteraction[];
-  /** Switchboard holds it: it types into it, stops it in every active state and continues it after a usage limit (PRD R95, R107, R111). */
+  /**
+   * Switchboard holds it: it types into it, stops it in every active state and continues it after a usage limit (PRD R95, R107, R111), so
+   * every send to it goes through `HeldSessions.reserve`. It has nothing to do with the terminal holder: a Codex app-server session is held too.
+   */
   held: boolean;
   /** Why the page never sends it a message, such as one Switchboard never held; null when it takes messages. */
   noMessages: string | null;
@@ -529,4 +531,17 @@ export interface ProviderRuntime extends Omit<ProviderKind, keyof ProviderDeclar
 /** A provider as the composition root registers it: its declaration, and what builds it from the server's ports. */
 export interface ProviderContribution<Holder> extends ProviderDeclaration {
   create(ports: ProviderPorts<Holder>): ProviderRuntime;
+}
+
+/** The registered providers' declarations, by ID, in registration order; the first is the default `sessions.provider`. */
+export type ProviderDeclarations = readonly (readonly [string, ProviderDeclaration])[];
+
+/** The providers the composition root registers, by ID, in registration order. */
+export type ProviderContributions<Holder> = readonly (readonly [string, ProviderContribution<Holder>])[];
+
+export interface PlaybookChoice {
+  name: string;
+  description: string;
+  /** The page the playbook's work is done on, named beside it so triage chooses a comment there (PRD R79). */
+  focus: FocusPage | null;
 }

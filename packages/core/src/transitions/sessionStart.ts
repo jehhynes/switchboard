@@ -1,6 +1,6 @@
-import type { Session, SessionKind, Ticket, WorkItem } from '../model.js';
+import type { Session, SessionKind, Ticket, WorkItem, PermissionMode } from '../model.js';
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
-import type { PermissionMode, Settings } from '../settings/settings.js';
+import type { Settings } from '../settings/settings.js';
 import type { TemplateVariable } from '../settings/template.js';
 import type { Registry } from '@switchboard/shared/registry';
 import type { ReportTool } from '../reports/reports.js';

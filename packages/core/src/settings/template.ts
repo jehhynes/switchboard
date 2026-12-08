@@ -1,7 +1,8 @@
 import { contractLines } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
 import type { Registry } from '@switchboard/shared/registry';
-import type { FocusPage } from './playbook.js';
+import type { FocusPage } from '../contract/source.js';
+import type { PlaybookChoice } from '../contract/provider.js';
 
 export type TemplateResult = { text: string } | { error: string };
 
@@ -54,13 +55,6 @@ export function render(template: string, values: Readonly<Record<string, string>
 /** Renders a playbook template, leaving `{{session.id}}` for {@link sessionPrompt}, which knows the new session's ID. */
 export function renderTaskPrompt(template: string, values: Readonly<Record<string, string>>): TemplateResult {
   return render(template, { ...values, 'session.id': '{{session.id}}' });
-}
-
-export interface PlaybookChoice {
-  name: string;
-  description: string;
-  /** The page the playbook's work is done on, named beside it so triage chooses a comment there (PRD R79). */
-  focus: FocusPage | null;
 }
 
 const PAGE_NAMES: Record<FocusPage, string> = { ticket: 'ticket', pr: 'pull request' };

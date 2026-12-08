@@ -1,4 +1,4 @@
-import type { ProviderContribution, ProviderDeclaration, ProviderSessionView, ProviderValues } from '../contract/provider.js';
+import type { ProviderContribution, ProviderDeclaration, ProviderSessionView, ProviderValues, ProviderDeclarations } from '../contract/provider.js';
 import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
 import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
 import type { Session } from '../model.js';
@@ -19,12 +19,6 @@ export function providerValues(sessions: SessionSettings, provider: ProviderSett
     }),
   );
 }
-
-/** The registered providers' declarations, by ID, in registration order; the first is the default `sessions.provider`. */
-export type ProviderDeclarations = readonly (readonly [string, ProviderDeclaration])[];
-
-/** The providers the composition root registers, by ID, in registration order. */
-export type ProviderContributions<Holder> = readonly (readonly [string, ProviderContribution<Holder>])[];
 
 /** `session` as its provider shows it; a session of a provider that is not registered is shown with nothing the server can do with it. */
 export function sessionViewOf(providers: ProviderDeclarations, session: Session): ProviderSessionView {

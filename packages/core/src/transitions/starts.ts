@@ -1,8 +1,8 @@
 import { holdsSlot } from '../list/group.js';
 import { providerLimitUntil } from './limit.js';
-import type { QueueWait, Session, SessionState, Ticket, WorkItem } from '../model.js';
+import type { QueueWait, Session, SessionState, Ticket, WorkItem, Provider } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
-import type { Provider, Settings } from '../settings/settings.js';
+import type { Settings } from '../settings/settings.js';
 
 /**
  * Starts and the queue: what holds a queued work item back, and which one starts next (PRD R17, R38, R49, R90, R111). The rows' wait reasons

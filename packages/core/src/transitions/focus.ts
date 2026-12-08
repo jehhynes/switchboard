@@ -1,6 +1,5 @@
 import type { Triage } from '../model.js';
-import type { FocusPage } from '../settings/playbook.js';
-import type { Anchor } from '../contract/source.js';
+import type { FocusPage, Anchor } from '../contract/source.js';
 
 /**
  * The URL of the focus triage chose (PRD R79): the chosen anchor when it is on the playbook's page or the playbook names none, else the

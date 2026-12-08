@@ -1,4 +1,3 @@
-import type { Provider } from './settings/settings.js';
 import type { DoneReason } from '@switchboard/shared/list/marks';
 
 /** Work item statuses (PRD R34). */
@@ -290,3 +289,9 @@ export interface Claim {
   workItemId: number;
   playbook: string;
 }
+
+/** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
+export type PermissionMode = string;
+
+/** A provider's ID, which the server's provider registry resolves (PRD R22). */
+export type Provider = string;

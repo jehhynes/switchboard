@@ -1,5 +1,4 @@
-import type { LimitReading, Session, SessionLimit } from '../model.js';
-import type { Provider } from '../settings/settings.js';
+import type { LimitReading, Session, SessionLimit, Provider } from '../model.js';
 
 // Imports only types, so the read model and the browser can bundle it.
 

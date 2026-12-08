@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSettings as parseIssues } from '../settings.js';
-import type { ProviderDeclarations } from '../../providers/provider.js';
+import type { ProviderDeclarations } from '../../contract/provider.js';
 import { PROVIDERS, STUB_PROVIDERS } from '../../providers/test/providers.js';
 
 /** The parse with each issue as its message, as most of these tests read it; the paths and scopes have tests of their own. */

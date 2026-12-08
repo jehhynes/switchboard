@@ -1,7 +1,5 @@
 import type { Ticket, TicketBlocker } from '../model.js';
-import type { FocusPage } from '../settings/playbook.js';
 import type { Field } from '@switchboard/shared/settings/field';
-import type { SourceIdentity } from '../settings/settings.js';
 import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 
 /** One ticket from a complete poll. A ticket of the source missing from the poll is not in the assigned state. */
@@ -127,3 +125,27 @@ export interface SourcePlugin<T = unknown> {
   /** The source `name`, from the value `settings.parse` gave. */
   create(name: string, value: T, ports: SourcePluginContext): Source;
 }
+
+/** A setting of a source's `options` that names a repository, such as its default repository or a label for one. */
+export interface SourceRepository {
+  /** `owner/name` in lowercase. */
+  repository: string;
+  /** The option key that names it, with `.` for a nested key, such as `repo` or `labels.acme/app`. */
+  setting: string;
+}
+
+/** What shared code knows of a source from its own keys. */
+export interface SourceIdentity {
+  /** The repository bare keys mean (PRD R44); null when the source has none. */
+  defaultRepository: SourceRepository | null;
+  /** Each repository's short name on rows (PRD R27). */
+  labels: (SourceRepository & { label: string })[];
+  /** What no other source may read, such as a project board, even while either is off (PRD R3). */
+  claims: { name: string; setting: string }[];
+}
+
+/** The pages a task playbook's focus can name. */
+export const FOCUS_PAGES = ['ticket', 'pr'] as const;
+
+/** The page a task playbook's work is done on, which its focus must be on (PRD R79). */
+export type FocusPage = (typeof FOCUS_PAGES)[number];

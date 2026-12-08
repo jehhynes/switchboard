@@ -1,15 +1,12 @@
 import { playbookOptions, reportTools } from '../reports/reports.js';
-import type { ProviderDeclarations } from '../providers/provider.js';
-import type { PermissionMode, Provider } from './settings.js';
+import type { ProviderDeclarations } from '../contract/provider.js';
+import type { PermissionMode, Provider } from '../model.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import type { Issue } from '@switchboard/shared/settings/issue';
+import { FOCUS_PAGES, type FocusPage } from '../contract/source.js';
 
 /** The reports a task playbook can offer its session; stage and link are always offered (PRD R23). */
 export const PLAYBOOK_REPORTS: readonly string[] = playbookOptions(reportTools()).map((option) => option.kind);
-
-/** The page a task playbook's work is done on, which its focus must be on (PRD R79). */
-export const FOCUS_PAGES = ['ticket', 'pr'] as const;
-export type FocusPage = (typeof FOCUS_PAGES)[number];
 
 /** The fields both kinds have. */
 interface PlaybookBase {

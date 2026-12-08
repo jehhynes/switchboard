@@ -1,6 +1,5 @@
 import type { WorkQueries } from '../db/work.js';
-import type { Ticket, WorkItem } from '../model.js';
-import type { Provider } from '../settings/settings.js';
+import type { Ticket, WorkItem, Provider } from '../model.js';
 import type { Applied } from './domain.js';
 import { itemProvider } from './starts.js';
 import { startSession } from './startsStore.js';

@@ -1,15 +1,11 @@
 import type { Field } from '@switchboard/shared/settings/field';
 import type { Issue } from '@switchboard/shared/settings/issue';
-import type { ProviderDeclarations } from '../providers/provider.js';
+import type { ProviderDeclarations } from '../contract/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
-
-/** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
-export type PermissionMode = string;
-
-/** A provider's ID, which the server's provider registry resolves (PRD R22). */
-export type Provider = string;
+import type { Provider } from '../model.js';
+import type { SourceIdentity } from '../contract/source.js';
 
 export interface SessionSettings extends Readonly<Record<string, unknown>> {
   /** The agent playbook sessions run in unless the playbook names its own. */
@@ -41,24 +37,6 @@ export interface SourceSettings {
   options: Record<string, unknown>;
   /** What the source's kind says of these keys (`SourcePlugin.describe`), which the server sets when it loads the file; none means it says nothing. */
   identity?: SourceIdentity;
-}
-
-/** A setting of a source's `options` that names a repository, such as its default repository or a label for one. */
-export interface SourceRepository {
-  /** `owner/name` in lowercase. */
-  repository: string;
-  /** The option key that names it, with `.` for a nested key, such as `repo` or `labels.acme/app`. */
-  setting: string;
-}
-
-/** What shared code knows of a source from its own keys. */
-export interface SourceIdentity {
-  /** The repository bare keys mean (PRD R44); null when the source has none. */
-  defaultRepository: SourceRepository | null;
-  /** Each repository's short name on rows (PRD R27). */
-  labels: (SourceRepository & { label: string })[];
-  /** What no other source may read, such as a project board, even while either is off (PRD R3). */
-  claims: { name: string; setting: string }[];
 }
 
 /** A playbook that runs on a calendar or by hand, with no ticket from a source (PRD R82). */
