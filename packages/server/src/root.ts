@@ -81,6 +81,7 @@ import { rowRoutes } from './work-item-actions/rowCommands.js';
 import { NOTICE, VIEWED } from '@switchboard/protocol/events';
 import { PageHub } from './page/pageHub.js';
 import { PageSettings } from './settings/pageSettings.js';
+import { PageListStream } from './read-model/pageListStream.js';
 
 /** How long a session the server keeps stays idle before it is released, unless `--idle-release-ms` sets another limit (PRD R95, R107). */
 const IDLE_MS = 60 * 60_000;
@@ -447,6 +448,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const titles = conversationTitles(store.work, (event) => flow.send(event));
   const input = { reserve: (sessionId: string, start: string | null, kind: 'send' | 'answer') => held.reserve(sessionId, start, kind), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
   const views = () => builder.views();
+  // The list's hello part comes before the conversation's, so a page's hello remembers the list it carries before reading a selected session's
+  // transcript can change the list.
+  const listStream = new PageListStream(hub, {
+    list: () => pageList(views().model, views().snapshot, (item) => conversation.waitingQuestions(item)),
+    header: () => pageHeader(views().model, notices.header(views().model.notices)),
+    isPage: (key) => scopes.isPage(key),
+  });
   const conversation: ConversationService = new ConversationService({
     activity,
     reports: tools,
@@ -478,8 +486,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     actor: (key) => scopes.signInOf(key),
     providers: () => registered.all().map(([id, { label, limitContinues }]) => ({ id, label, limitContinues })),
     providerView: (session) => sessionViewOf(registered.all(), session),
-    pageList: () => pageList(views().model, views().snapshot, (item) => conversation.waitingQuestions(item)),
-    pageHeader: () => pageHeader(views().model, notices.header(views().model.notices)),
+    listChanged: () => listStream.changed(),
     resumeSession: services.resumes.page,
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
@@ -505,7 +512,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
     ...settingsRoutes({ configDir, providers, plugins, config: () => config.current(), enabled: () => sources.enabled(), recorded, snapshot: () => services.snapshot() }),
-    ...listHeaderRoutes({ sources, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => conversation.pageList(), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => conversation.pageListChanged() }),
+    ...listHeaderRoutes({ sources, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => listStream.list(), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     providerListRoute(registered, () => config.current()),
     ...newSessionRoutes({
       providers: () => registered.all().map(([id, { label }]) => ({ id, label })),

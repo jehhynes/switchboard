@@ -15,7 +15,6 @@ import { canonicalFolder } from '../../new-session/folders.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
-import { pageList } from '../../read-model/readModel.js';
 import { questionIndex } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
 import type { PageHeader } from '../../read-model/readModel.js';
@@ -45,9 +44,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes (PRD R103)", async () => {
       let counter: ConversationService | null = null;
       const item2 = (status = 'running') => ({ status, sessions: [{ id: 's2' }] });
-      const context = setupSend(new FakeHeld(), {
-        pageList: () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waitingQuestions(item2()) } as never] }],
-      });
+      const context = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waitingQuestions(item2()) } as never] }]);
       const { service, store, open, body } = context;
 
       counter = service;
@@ -108,6 +105,23 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(service.waitingQuestions(running)).toBe(0);
       store.sessions.updateSession('s2', { providerRecord: threadRecord(null), provider: 'codex' });
       expect(service.waitingQuestions(running)).toBe(2);
+    });
+
+    it("sends a page that selects an ended session with a question it has not read no list before its hello, only the hello's", async () => {
+      let title = 'In progress';
+      const { service, store, held, scopes, open } = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title, glyph: '', empty: null, rows: [] }]);
+      const { key, frames } = open(3);
+
+      // The session ended with a question its transcript holds that the server has not read, and the list changed since the page was sent it.
+      store.sessions.updateSession('s2', { state: 'ended' });
+      writeFileSync(held.transcript('s2')!, `${JSON.stringify({ type: 'assistant', uuid: 'late', timestamp: '2026-11-26T20:00:00.000Z', message: { role: 'assistant', content: [{ type: 'text', text: '1. Another? {#another-one}\n   - A) x\n   - B) y' }] } })}\n`);
+      title = 'Working';
+      scopes.select(key, 2);
+      service.scopesChanged([key]);
+
+      expect(frames.map((frame) => frame.type)).toEqual(['hello', 'scope', 'reply', 'unread', 'questions', 'hello']);
+      expect(frames.at(-1)).toMatchObject({ groups: [{ title: 'Working' }] });
+      await service.stop();
     });
 
     it("keeps a session's count while its conversation is unchanged, so a list build reads no ledger again (PRD R103)", () => {

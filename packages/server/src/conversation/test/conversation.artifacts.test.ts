@@ -19,6 +19,7 @@ import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../read-model/readModel.js';
+import { PageListStream } from '../../read-model/pageListStream.js';
 import { questionIndex } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -319,6 +320,9 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const focus: Array<[string, boolean]> = [];
     let id = 0;
     const hub = hubOf(scopes);
+    const header: PageHeader = { notices: [], sources: [], repoRoots: [], schedules: [], providers: [] };
+    // The page's list, wired to the service as the server wires it.
+    const list = new PageListStream(hub, { list: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view), header: () => header, isPage: (key) => scopes.isPage(key) });
     const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
@@ -335,9 +339,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       tracked: () => true,
       now: () => NOW,
       newId: () => String(++id),
-      pageList: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view),
       pageFocused: (key, focused) => focus.push([key, focused]),
-      pageHeader: () => header,
+      listChanged: () => list.changed(),
       uploads: join(dir, 'uploads'),
       resumeSession: async (sessionId) => {
         resumed.push(sessionId);
@@ -345,8 +348,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       },
       log: () => {},
     }));
-    let header: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] }], repoRoots: ['D:/w1'], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }], providers: [] };
-    const setHeader = (next: typeof header) => void (header = next);
     const resumed: string[] = [];
     let resumeRefusal: string | null = null;
     const refuseResume = (why: string | null) => void (resumeRefusal = why);
@@ -363,33 +364,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, hub, openPage, focus, resumed, refuseResume, held, setHeader };
+    return { store, view, scopes, service, hub, openPage, focus, resumed, refuseResume, held };
   }
-
-  it("sends the list's header with the list, and again when only the header changes", () => {
-    const { service, openPage, setHeader, scopes, view } = setup();
-    const page = openPage();
-
-    expect(page.frames[0]).toMatchObject({ type: 'hello', header: { sources: [{ kind: 'github', label: 'GitHub', enabled: true, sources: [{ name: 'gh', enabled: true }] }] } });
-    service.workItemChanged();
-    expect(page.frames.filter((frame) => frame.type === 'list')).toEqual([]);
-
-    // A source turned off changes only the header, which still reaches the page.
-    setHeader({ notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: false, title: 'gh: not polled', sources: [{ name: 'gh', enabled: false }] }], repoRoots: [], schedules: [], providers: [] });
-    service.workItemChanged();
-    expect(page.frames.at(-1)).toMatchObject({ type: 'list', header: { sources: [{ enabled: false }] } });
-    expect(page.frames.at(-1)!['groups']).toBeInstanceOf(Array);
-
-    // A dismissal changes the bell's notices outside a build; `pageListChanged` sends it, and nothing when nothing changed.
-    const notice = { id: 'holder', class: 'action' as const, text: 'The terminal holder stopped.', at: 1, dismissible: false };
-    setHeader({ notices: [notice], sources: [], repoRoots: [], schedules: [], providers: [] });
-    service.pageListChanged();
-    expect(page.frames.at(-1)).toMatchObject({ type: 'list', header: { notices: [notice] } });
-    const sent = page.frames.length;
-
-    service.pageListChanged();
-    expect(page.frames).toHaveLength(sent);
-  });
 
   it("keeps a page's tabs for its work item in the store, sends them in hello and to the other pages showing it, and refuses another work item", () => {
     const { hub, service, openPage, scopes, view, store } = setup();

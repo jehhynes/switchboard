@@ -20,7 +20,8 @@ import { pageList } from '../../read-model/readModel.js';
 import { questionIndex } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
-import type { PageHeader } from '../../read-model/readModel.js';
+import type { PageHeader, PageListGroup } from '../../read-model/readModel.js';
+import { PageListStream } from '../../read-model/pageListStream.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { SERVICE_PROVIDERS } from '../../test/helpers.js';
@@ -155,7 +156,11 @@ export class FakeHeld {
 /** Waits for typing to settle: each screen read replays it in xterm, which waits on a real timer, so the wait has no budget of its own below the test's. */
 export const settled = (check: () => void) => vi.waitFor(check, { timeout: 15_000 });
 
-export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDeps> = {}) {
+/**
+ * A service over world's work items, typing through `held`; with `list`, the page's list stream on its hub too, registered first and told of
+ * changes, as the server wires them.
+ */
+export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDeps> = {}, list?: () => PageListGroup[]) {
   const store = migrated.open();
   const view = world();
   let keys = 0;
@@ -166,7 +171,10 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDep
   let hooks = true;
   const activity = new Activity();
   /** A service with its own hub, as a new server makes them. */
-  const make = (hub = hubOf(scopes, () => held.clock)) => ({ hub, service: declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+  const make = (hub = hubOf(scopes, () => held.clock)) => {
+    const stream = list === undefined ? null : new PageListStream(hub, { list, header: () => ({ notices: [], sources: [], repoRoots: [], schedules: [], providers: [] }), isPage: (key) => scopes.isPage(key) });
+
+    return { hub, service: declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
       pageScopes: scopes,
@@ -185,8 +193,10 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDep
       log: (line) => logs.push(line),
       // Every connected page is one sign-in's.
       actor: (key) => (scopes.isPage(key) ? 'alex' : null),
+      ...(stream === null ? {} : { listChanged: () => stream.changed() }),
       ...extra,
-    })) });
+    })) };
+  };
   const { hub, service } = make();
 
   stored(store, view);

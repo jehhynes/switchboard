@@ -11,7 +11,7 @@ import type { CarriedQuestion, QuestionLedger } from '@switchboard/conversation'
 import type { MessageAnswer } from '@switchboard/core';
 import { questionIndex } from './questions.js';
 import { TYPING_PAUSE_MS } from '@switchboard/conversation';
-import { ARTIFACT, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
+import { ARTIFACT, HELLO, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { PageHub, Send } from '../page/pageHub.js';
 import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protocol/viewRoutes';
@@ -41,7 +41,6 @@ import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
 import type { KeyLabels } from '../read-model/rows.js';
 import { providerChoiceError } from '../new-session/newSession.js';
-import type { PageHeader, PageListGroup } from '../read-model/readModel.js';
 import { EARLIER_SESSION, GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
@@ -299,10 +298,8 @@ export interface ConversationServiceDeps {
   messageAdded?(workItemId: number, text: string): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent (PRD R107); why not, or null. */
   resume?(sessionId: string): Promise<string | null>;
-  /** The web page's list, in the read model's groups (architecture.md § Web page); without it a page lists nothing. */
-  pageList?(): PageListGroup[];
-  /** The web page's list header: the configured sources (architecture.md § Web page). */
-  pageHeader?(): PageHeader;
+  /** Something the page's list shows changed: a work item's entry, or its questions, which its row counts. */
+  listChanged?(): void;
   /** The registered providers, in display order, which a new session may name (PRD R22). */
   providers(): ReadonlyArray<{ id: string; label: string; limitContinues: string | null }>;
   /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
@@ -779,7 +776,7 @@ export class ConversationService {
 
     // The list's rows count each work item's open questions, so a change sends each page its list again when it differs from the one it has.
     if (counts) {
-      this.#listChanged();
+      this.deps.listChanged?.();
     }
 
     const keys = this.deps.pageScopes.showing(sessionId).filter((key) => this.deps.hub.isOpen(key));
@@ -1003,37 +1000,6 @@ export class ConversationService {
     return scope === null ? null : { ...scope, workItem: this.entry(scope.workItemId) };
   }
 
-  /** The web page's list (architecture.md § Web page): the read model's groups and rows, as `pageList` in `readModel.ts` gives them. */
-  pageList(): PageListGroup[] {
-    return this.deps.pageList?.() ?? [];
-  }
-
-  /** The page's list and its header, as `list` and `hello` carry them; no header without `pageHeader`. */
-  #pageListEvent(): { groups: PageListGroup[]; header?: PageHeader } {
-    const header = this.deps.pageHeader?.();
-
-    return { groups: this.pageList(), ...(header === undefined ? {} : { header }) };
-  }
-
-  /** Sends each page its list when it or its header changed. */
-  pageListChanged(): void {
-    this.#listChanged();
-  }
-
-  /** Sends each page its list when it or its header changed. */
-  #listChanged(): void {
-    const pages = this.deps.hub.pages();
-
-    if (pages.length === 0) {
-      return;
-    }
-
-    const event = this.#pageListEvent();
-
-    for (const key of this.deps.hub.changedKeys(pages, 'list', event)) {
-      this.deps.hub.notify(key, LIST, event);
-    }
-  }
 
 
   /**
@@ -1479,7 +1445,7 @@ export class ConversationService {
       }
     }
 
-    this.#listChanged();
+    this.deps.listChanged?.();
   }
 
   /**
@@ -1525,13 +1491,10 @@ export class ConversationService {
   /** The service's part of a window's `hello`: its scope, its work item's sessions, and its current session's newest items. */
   #hello(key: string): Partial<Hello> {
     const scope = this.deps.pageScopes.scope(key);
-    // A page learns its list from its own stream (architecture.md § Web page).
-    const pageHello = this.deps.pageScopes.isPage(key) ? this.#pageHello(key) : {};
-
     if (scope === null) {
       this.deps.hub.forget(key, 'state');
       this.deps.hub.forget(key, 'workItem');
-      return { scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [], ...pageHello };
+      return { scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [] };
     }
 
     const current = scope.sessionId === null ? null : this.deps.store.sessions.session(scope.sessionId);
@@ -1568,7 +1531,6 @@ export class ConversationService {
       // The artifact folder's files, then the work item's external artifacts.
       artifacts: [...(folder?.list() ?? []), ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? (this.#external.get(scope.workItemId)?.list() ?? []) : [])].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path)),
       questions: scope.sessionId === null ? null : this.#questionsHello(key, scope.sessionId),
-      ...pageHello,
       // A page's tabs for its work item, kept for every device (architecture.md § Web page).
       ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageState.pageTabs(scope.workItemId) } : {}),
     };
@@ -1590,13 +1552,6 @@ export class ConversationService {
     return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id, limitContinues: (id) => this.deps.providers().find((one) => one.id === id)?.limitContinues ?? null }, this.deps.keyLabels(), this.deps.reports), categories: [...CATEGORIES] } };
   }
 
-
-  #pageHello(key: string): Partial<Hello> {
-    const event = this.#pageListEvent();
-
-    this.deps.hub.remember(key, 'list', event);
-    return event;
-  }
 
   /**
    * The artifact folder of a window's work item (architecture.md § Artifacts), in the folder of its current session, or of its worktree before
