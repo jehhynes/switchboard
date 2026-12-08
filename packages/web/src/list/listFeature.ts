@@ -336,9 +336,11 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /**
    * The list's rows, drawn into the list's column by the page's tree. The focus in the list, read before the draw, goes back to its row, its
    * group's heading or its pill where the draw moved or replaced it, so the focus fell to the page; focus another part of the page moved it to
-   * in the same draw, as the drawer's Back, stays there.
+   * in the same draw, as the drawer's Back, stays there. Then the open row menus take their rows' places, the drawer its classes, and the page
+   * its title. It is drawn after the root's classes are set, which lay out the list.
    */
   const Rows = (): ComponentChild => {
+    const title = listed.title();
     const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
     const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
     const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
@@ -360,7 +362,13 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         target?.scrollIntoView?.({ block: 'nearest' });
       }
       setListTabStop();
+      placeRowMenus();
+      // After the rows gave the focus back to a row they moved, so a drawer that goes hands it on to Back.
+      drawer.draw();
     });
+    useLayoutEffect(() => {
+      document.title = title;
+    }, [title]);
     return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(shown.groups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.icons(), menuCloseOn), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /** A row control's form, drawn into the page's dialog host by the page's tree. */

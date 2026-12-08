@@ -237,38 +237,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       side ? kindShown(choice.side(), scope.workItemId) : null,
     );
   };
-  /** What the page does before the list's rows take their places: it sets the root's `listing` class, which the stylesheets lay the page out by, and the title. */
-  const beforeList = (): void => {
-    // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
-    root.classList.toggle('listing', !layout.workItemOpen());
-    document.title = listed.title();
-  };
-  /** What the page does before its panes take their places: the drawer and the root's other classes. */
-  const beforePanes = (): void => {
-    const { pending, side } = shownNow();
-
-    // After the rows gave the focus back to a row they moved, so a drawer that goes hands it on to Back.
-    list.drawer.draw();
-
-    root.classList.toggle('wide', side);
-    root.classList.toggle('item-opening', pending !== null);
-    // Where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off (shell.css);
-    // while it is on, the composer shows under every tab, and the maximized column ends above it.
-    // A work item being opened opens on the Chat tab there, so its composer keeps its place meanwhile.
-    root.classList.toggle('dictating', composer.dictating());
-    // A pool ticket has no conversation, so no composer either (`hidden`).
-    const offConversation = composer.hidden();
-
-    root.classList.toggle('off-conversation', offConversation);
-
-    // The hidden box gives up the focus.
-    if (offConversation && hosts.composer.contains(document.activeElement)) {
-      (document.activeElement as HTMLElement).blur();
-    }
-
-    // Before the panes' own effects, so a pane that focuses what it drew, as a folder revealed in the Files tab, has the last word.
-    focus.take();
-  };
   /** What the page does once drawn. */
   const afterDraw = (): void => {
     const { scope, pool: poolRow, pending, side } = shownNow();
@@ -303,21 +271,27 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     ],
     ports.frame ?? nextFrame,
   );
-  /** Runs `beforeList` ahead of the list's rows' layout effects, as the tree's first child. */
-  const BeforeList = (): null => {
-    useLayoutEffect(beforeList);
-    return null;
-  };
-  /** Runs `beforePanes` after the list's rows' layout effects and ahead of the panes'. */
-  const BeforePanes = (): null => {
-    useLayoutEffect(beforePanes);
+  /**
+   * The root's classes, which the stylesheets lay the page out by, as the tree's first child, so the list's rows and the panes take their places
+   * in that layout: on a narrow screen the list and the conversation are each a full-width view (shell.css), the list showing until a work item
+   * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off, and
+   * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
+   * either (`hidden`).
+   */
+  const RootClasses = (): null => {
+    const { pending, side } = shownNow();
+    const classes: ReadonlyArray<[string, boolean]> = [['listing', !layout.workItemOpen()], ['wide', side], ['item-opening', pending !== null], ['dictating', composer.dictating()], ['off-conversation', composer.hidden()]];
+
+    useLayoutEffect(() => {
+      for (const [name, on] of classes) root.classList.toggle(name, on);
+    }, classes.flat());
     return null;
   };
   /** The page's tree: each region drawn into its host, drawn again after each change of the state it draws. */
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
     useLayoutEffect(afterDraw);
-    return [h(BeforeList, null), createPortal(h(list.Rows, null), hosts.list), h(BeforePanes, null), createPortal(h(list.Form, null), hosts.dialog), h(composer.Shows, null), ...regions(), h(list.Fit, null), h(owners.links.Place, null)];
+    return [h(RootClasses, null), createPortal(h(list.Rows, null), hosts.list), h(composer.Shows, null), h(focus.Take, null), createPortal(h(list.Form, null), hosts.dialog), ...regions(), h(list.Fit, null), h(owners.links.Place, null)];
   };
   /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
   // A menu may set a wider max-width of its own, as the More menu does for its kind column.

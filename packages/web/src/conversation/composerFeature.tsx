@@ -554,19 +554,20 @@ export function composerFeature(
   };
 
   for (const one of [layout, selection]) one.subscribe(followListing);
-  /** Whether the composer showed at the page's last draw. */
-  let showed = false;
   /**
    * In the page's tree, after the root's classes that show the composer or hide it (shell.css) are set: a box drawn while hidden measured no
-   * height, so it is drawn again once it shows.
+   * height, so it is drawn again once it shows, and a box hidden gives up the focus.
    */
   const Shows = (): null => {
-    useLayoutEffect(() => {
-      const shows = !layout.listing() && !hidden();
+    const off = hidden();
+    const shows = !layout.listing() && !off;
 
-      if (shows && !showed) draw();
-      showed = shows;
-    });
+    useLayoutEffect(() => {
+      if (shows) draw();
+    }, [shows]);
+    useLayoutEffect(() => {
+      if (off && host.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    }, [off]);
     return null;
   };
   fileDrop(
