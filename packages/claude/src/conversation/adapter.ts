@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { builtInSource, seconds, sessionName } from '@switchboard/core';
 import type { ConversationMessage, LogLevel, Session, Store, Ticket, WorkItem } from '@switchboard/core';
 import type { ContextDetails, ContextView, SlashCommand, UsageWindow } from '@switchboard/core/sessionRoutes';
-import type { ConversationAdapter, ConversationChanged, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, TerminalPrompts } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationChanged, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@switchboard/conversation';
 import { joinMessages, pasteText, SessionInput, stepsText } from '../terminal/input.js';
 import type { InputSteps } from '../terminal/input.js';
 import { promptInput, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
@@ -61,6 +61,8 @@ interface Reader {
 /** What Claude's adapter reaches of the server. */
 export interface ClaudeConversationDeps {
   store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'>; conversations: ConversationStore };
+  /** The server's log of a session's conversation, which publishes the replies the session's reader finds. */
+  sessionLog(session: Session): SessionLog;
   /** Claude's transcripts, shared with the parts of the provider that also read them. */
   transcripts: Pick<ClaudeTranscripts, 'file'>;
   /** Claude's global config, whose theme says whether inline code is palette blue. */
@@ -249,6 +251,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       reader = {
         conversation: new SessionConversation(session.id, session.workItemId, {
           store: this.deps.store.conversations,
+          sessionLog: this.deps.sessionLog(session),
           now: this.deps.now,
           newId: this.deps.newId,
           onChange: (change) => this.changed(session.id, change),

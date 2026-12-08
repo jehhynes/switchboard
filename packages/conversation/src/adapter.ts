@@ -1,5 +1,5 @@
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
-import type { ConversationChange, ConversationStore } from './log.js';
+import type { ConversationChange, ConversationStore, Via } from './log.js';
 import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '@switchboard/core/sessionRoutes';
 
 /**
@@ -60,6 +60,25 @@ export interface ConversationSink {
   /** A message in the session, matched by `nativeId`, and to a message the server sent by `clientId`. */
   message(nativeId: string, text: string, at: number, clientId: string | null): void;
   reply(nativeId: string, text: string, at: number): void;
+  /** A note of Switchboard's own, such as a change it found in the session's settings. */
+  note(text: string): void;
+}
+
+/**
+ * The server's log of one session's conversation, for a provider that reads a reply from more than one copy, such as Claude's screen and
+ * transcript: it publishes and withdraws replies and keeps which message the next reply answers.
+ */
+export interface SessionLog {
+  /** The session's latest message, which the reply published next answers unless `answers` names one. */
+  lastMessage: string | null;
+  /** The message the transcript says the reply published next answers; null to answer `lastMessage`. */
+  answers: string | null;
+  /** The transcript line of the reply published next; null when it has none. */
+  transcriptUuid: string | null;
+  /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`), which a transcript copy moves to the end unless `move` is false. Returns the reply's ID. */
+  publish(text: string, at: number, aside: boolean, via: Via, replaces: string | undefined, move?: boolean): string;
+  /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
+  withdraw(id: string): void;
   /** A note of Switchboard's own, such as a change it found in the session's settings. */
   note(text: string): void;
 }
@@ -142,6 +161,8 @@ export interface ConversationPorts {
   changed: ConversationChanged;
   /** Where the session's conversation items go; asked once per session. */
   sink(session: Session): ConversationSink;
+  /** The session's conversation log, for a provider that publishes and withdraws replies itself; asked once per session it reads. */
+  sessionLog(session: Session): SessionLog;
   screen: ReadHeldScreen;
   input: HeldInput;
   now(): number;

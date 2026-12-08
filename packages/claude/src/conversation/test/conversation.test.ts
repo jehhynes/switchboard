@@ -2,9 +2,11 @@ import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeF
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ConversationLog } from '@switchboard/conversation';
 import type { ConversationChange, ConversationDeps } from '@switchboard/conversation';
 import { storeOwners } from '../../test/owners.js';
 import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, UNCONFIRMED, typedTogether } from '../conversation.js';
+import type { SessionConversationDeps } from '../conversation.js';
 import { TranscriptFile } from '../../transcript/file.js';
 import type { ScreenRead } from '../../terminal/screen.js';
 import { migrated } from '../../test/migrated.js';
@@ -22,6 +24,9 @@ beforeEach(() => {
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
+
+/** The deps with the server's log of the session, which publishes the replies the conversation reads. */
+const logged = (sessionId: string, workItemId: number, deps: ConversationDeps & Pick<SessionConversationDeps, 'hold'>): SessionConversationDeps => ({ ...deps, sessionLog: new ConversationLog(sessionId, workItemId, deps) });
 
 const T0 = Date.UTC(2026, 10, 19, 12);
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -54,7 +59,7 @@ function setup() {
   const changes: ConversationChange[] = [];
   const logs: string[] = [];
   let id = 0;
-  const conversation = new SessionConversation('s1', 7, {
+  const conversation = new SessionConversation('s1', 7, logged('s1', 7, {
     store: store.conversations,
     now: () => clock.t,
     newId: () => String(++id),
@@ -71,7 +76,7 @@ function setup() {
         (timer as { cleared: boolean }).cleared = true;
       },
     },
-  });
+  }));
   const advance = (ms: number): void => {
     clock.t += ms;
 
@@ -854,7 +859,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     append(lines[0]!, lines[1]!);
     conversation.readTranscript(fileOf(path));
 
-    const restarted = new SessionConversation('s1', 7, { store: store.conversations, now: () => T0, newId: (() => { let n = 0; return () => `x${++n}`; })(), onChange: () => {}, log: () => {} });
+    const restarted = new SessionConversation('s1', 7, logged('s1', 7, { store: store.conversations, now: () => T0, newId: (() => { let n = 0; return () => `x${++n}`; })(), onChange: () => {}, log: () => {} }));
 
     append(lines[2]!);
     restarted.readTranscript(fileOf(path));
@@ -872,14 +877,14 @@ it('confirms messages typed as one by their shared line, each in order with its 
     // A reader after another restart does not take the screen's drawing of either line for a new reply.
     let clock = T0;
     const timers: Array<() => void> = [];
-    const again = new SessionConversation('s1', 7, {
+    const again = new SessionConversation('s1', 7, logged('s1', 7, {
       store: store.conversations,
       now: () => clock,
       newId: (() => { let n = 0; return () => `y${++n}`; })(),
       onChange: () => {},
       log: () => {},
       hold: { now: () => clock, setTimer: (run) => timers.push(run), clearTimer: () => {} },
-    });
+    }));
 
     again.readScreen(screen('● First part.', '', '● Second part.'));
     clock += 5000;
@@ -923,7 +928,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     conversation.readTranscript(fileOf(path));
 
     const deps = (prefix: string): ConversationDeps => ({ store: store.conversations, now: () => T0, newId: (() => { let n = 0; return () => `${prefix}${++n}`; })(), onChange: () => {}, log: () => {} });
-    const other = new SessionConversation('s2', 8, deps('o'));
+    const other = new SessionConversation('s2', 8, logged('s2', 8, deps('o')));
     const otherPath = join(dir, 'native-2.jsonl');
 
     writeFileSync(otherPath, `${enqueue(T0 + 1, 'Second?')}\n`);
@@ -931,7 +936,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(store.conversations.provisionalMessages('s2')).toHaveLength(1);
 
     // A new reader after a restart: m1 was read before it, and its reply's chain reaches it.
-    const restarted = new SessionConversation('s1', 7, deps('x'));
+    const restarted = new SessionConversation('s1', 7, logged('s1', 7, deps('x')));
 
     append(chained(queued('m2', T0 + 2, 'Second?'), 'm1'), chained(assistant('t1', T0 + 3, 'Tool step.'), 'm2'), chained(assistant('r1', T0 + 4, 'About both.'), 't1'));
     restarted.readTranscript(fileOf(path));
@@ -942,7 +947,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(r1).toMatchObject({ opening: 'About both.', answers: m2!.id });
 
     // A reply whose chain reaches only a message read before the restart answers that message, not the latest.
-    const again = new SessionConversation('s1', 7, deps('y'));
+    const again = new SessionConversation('s1', 7, logged('s1', 7, deps('y')));
 
     append(chained(assistant('r2', T0 + 5, 'Back to the first.'), 'm1'));
     again.readTranscript(fileOf(path));
@@ -1043,7 +1048,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     first.conversation.readTranscript(fileOf(first.path));
 
     let id = 100;
-    const again = new SessionConversation('s1', 7, { store: first.store.conversations, now: () => T0, newId: () => String(++id), onChange: () => undefined, log: () => undefined });
+    const again = new SessionConversation('s1', 7, logged('s1', 7, { store: first.store.conversations, now: () => T0, newId: () => String(++id), onChange: () => undefined, log: () => undefined }));
 
     first.append(assistant('a2', T0 + 1, 'Two.'));
     again.readTranscript(fileOf(first.path));
@@ -1083,7 +1088,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     first.conversation.readTranscript(fileOf(first.path));
 
     let id = 100;
-    const again = new SessionConversation('s1', 7, { store: first.store.conversations, now: () => T0, newId: () => String(++id), onChange: () => undefined, log: () => undefined });
+    const again = new SessionConversation('s1', 7, logged('s1', 7, { store: first.store.conversations, now: () => T0, newId: () => String(++id), onChange: () => undefined, log: () => undefined }));
 
     writeFileSync(first.path, `${assistant('a1', T0 + 1, 'One.')}\n${assistant('a2', T0 + 2, 'Two.')}\n`);
     again.readTranscript(fileOf(first.path));
@@ -1100,7 +1105,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     const [never, later] = items().map((item) => (item as { id: string }).id);
     // The server restarts: a new process reads the same store.
-    const restarted = new SessionConversation('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: (line) => logs.push(line) });
+    const restarted = new SessionConversation('s1', 7, logged('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: (line) => logs.push(line) }));
 
     append(assistant('a1', clock.t + 100, 'Confirmed later, in full.'));
     restarted.readTranscript(fileOf(path));
@@ -1122,7 +1127,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     advance(300);
 
     const [done, drawing] = items().map((item) => (item as { id: string }).id);
-    const restarted = new SessionConversation('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: () => {} });
+    const restarted = new SessionConversation('s1', 7, logged('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: () => {} }));
 
     restarted.readScreen(screen('● Done.', '  [status]', '  All good', '', '● Still drawing, and done'));
     expect(items()).toMatchObject([{ id: done }, { id: drawing, source: 'screen', opening: 'Still drawing, and done' }]);
@@ -1288,7 +1293,7 @@ describe('a typed message no transcript line confirms', () => {
     expect(store.conversations.message('m-queued')).toMatchObject({ delivery: 'sent', provisional: true });
 
     // A new server indexes the lines read before it and finds the queue line.
-    const again = new SessionConversation('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'x', onChange: (change) => changes.push(change), log: () => {} });
+    const again = new SessionConversation('s1', 7, logged('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'x', onChange: (change) => changes.push(change), log: () => {} }));
 
     again.readTranscript(fileOf(path));
     again.tick(true);

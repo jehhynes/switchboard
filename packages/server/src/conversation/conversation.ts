@@ -23,7 +23,7 @@ import type { SEND } from '@switchboard/core/conversationRoutes';
 import type { COMMANDS, CONTEXT_DETAILS } from '@switchboard/core/sessionRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { Artifact } from './artifacts.js';
-import type { ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, TerminalPrompts, TitleReader } from '@switchboard/conversation';
+import type { ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, SessionLog, TerminalPrompts, TitleReader } from '@switchboard/conversation';
 import type { ConversationStore } from '@switchboard/conversation';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { ignorePaused } from '../activity.js';
@@ -275,7 +275,7 @@ export interface ConversationQuestions {
 
 export interface ConversationServiceDeps {
   /** The registered providers' adapters by provider ID, given where they write each session's conversation; each serves its provider's sessions. */
-  adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink): ReadonlyMap<string, ConversationAdapter>;
+  adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink, sessionLog: (session: Session) => SessionLog): ReadonlyMap<string, ConversationAdapter>;
   conversations: ConversationStore &
     Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'externalArtifacts' | 'addExternalArtifact'>;
   sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
@@ -333,9 +333,9 @@ export class ConversationService {
   constructor(private readonly deps: ConversationServiceDeps) {
     this.#titles = new SessionTitles({ readers: deps.titles });
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
-    const sink = (session: Session): ConversationSink =>
+    const log = (session: Session): ConversationLog =>
       new ConversationLog(session.id, session.workItemId, { store: this.deps.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) });
-    this.#adapters = deps.adapters?.(changed, sink) ?? new Map();
+    this.#adapters = deps.adapters?.(changed, log, log) ?? new Map();
 
     for (const message of deps.conversations.openMessages()) {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);

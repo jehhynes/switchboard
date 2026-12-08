@@ -479,11 +479,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   });
   const conversation: ConversationService = new ConversationService({
     activity,
-    adapters: (changed, sink) =>
+    adapters: (changed, sink, sessionLog) =>
       new Map(
         registered.all().map(([id, kind]) => [
           id,
-          kind.conversation({ store, changed, sink, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, requestsChanged: () => conversation.sessionsChanged(), log }),
+          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, providerTitle: titles.providerTitle, requestsChanged: () => conversation.sessionsChanged(), log }),
         ]),
       ),
     conversations: store.conversations,

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Session, Store } from '@switchboard/core';
+import { ConversationLog } from '@switchboard/conversation';
 import { ClaudeConversationAdapter } from '../adapter.js';
 import type { ClaudeConversationDeps } from '../adapter.js';
 import { ClaudeTranscripts } from '../../transcript/file.js';
@@ -52,6 +53,7 @@ function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = 
       newId: () => String(++id),
       providerTitle: (_workItemId, title) => titles.push(title),
       log: (line) => logs.push(line),
+      sessionLog: (session) => new ConversationLog(session.id, session.workItemId, { store: store.conversations, now: () => Date.now(), newId: () => String(++id), log: (line) => logs.push(line), onChange: () => {} }),
     },
     () => {},
   );

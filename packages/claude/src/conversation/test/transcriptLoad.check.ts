@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { afterEach, expect, it } from 'vitest';
 import type { Session } from '@switchboard/core';
+import { ConversationLog } from '@switchboard/conversation';
 import { ClaudeConversationAdapter } from '../adapter.js';
 import { ClaudeTranscripts } from '../../transcript/file.js';
 import { projectSlug } from '../../sessions/transcript.js';
@@ -52,6 +53,7 @@ it(`reads a ${BACKLOG_MB} MB backlog to its last reply without holding up other 
       now: () => Date.now(),
       newId: () => String(++id),
       log: () => {},
+      sessionLog: (session) => new ConversationLog(session.id, session.workItemId, { store: store.conversations, now: () => Date.now(), newId: () => String(++id), log: () => {}, onChange: () => {} }),
     },
     () => {},
   );
@@ -122,6 +124,7 @@ it(`stores thousands of short replies without holding up other work longer than 
       now: () => Date.now(),
       newId: () => String(++id),
       log: () => {},
+      sessionLog: (session) => new ConversationLog(session.id, session.workItemId, { store: store.conversations, now: () => Date.now(), newId: () => String(++id), log: () => {}, onChange: () => {} }),
     },
     () => {},
   );

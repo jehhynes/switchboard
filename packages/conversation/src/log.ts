@@ -1,5 +1,6 @@
 import type { LogLevel } from '@switchboard/core';
 import type { ConversationMessage, ConversationQueries, ConversationReply, ConversationState } from '@switchboard/core';
+import type { ConversationSink, SessionLog } from './adapter.js';
 import { parseReply } from './replies/tags.js';
 import type { ArtifactTag, ReplyState } from './replies/tags.js';
 
@@ -50,10 +51,10 @@ export type Via = 'screen' | 'transcript';
 
 
 /** Shared conversation storage, reply tags, states and rewrites. Native IDs make history replay idempotent. */
-export class ConversationLog {
-  protected lastMessage: string | null;
-  protected answers: string | null = null;
-  protected transcriptUuid: string | null = null;
+export class ConversationLog implements ConversationSink, SessionLog {
+  lastMessage: string | null;
+  answers: string | null = null;
+  transcriptUuid: string | null = null;
 
   constructor(readonly sessionId: string, readonly workItemId: number | null, protected readonly deps: ConversationDeps) {
     this.lastMessage = deps.store.latestMessageId(sessionId);
@@ -85,7 +86,7 @@ export class ConversationLog {
   }
 
   /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`). */
-  protected publish(text: string, at: number, _aside: boolean, via: Via, replaces: string | undefined, move = true): string {
+  publish(text: string, at: number, _aside: boolean, via: Via, replaces: string | undefined, move = true): string {
     const parsed = parseReply(text);
 
     // A reply that is only a state rewrites nothing: the view shows it on the History tab, not in the timeline.
@@ -213,7 +214,7 @@ export class ConversationLog {
   }
 
   /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
-  protected withdraw(id: string): void {
+  withdraw(id: string): void {
     const reply = this.deps.store.reply(id);
 
     if (reply === null) {

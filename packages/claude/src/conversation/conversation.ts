@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { ConversationMessage, TranscriptCheckpoint } from '@switchboard/core';
-import { ConversationLog, parseReply, stripAside, stripMessageTags } from '@switchboard/conversation';
-import type { ConversationDeps, Via } from '@switchboard/conversation';
+import type { LogLevel } from '@switchboard/core';
+import { parseReply, stripAside, stripMessageTags } from '@switchboard/conversation';
+import type { ConversationChange, ConversationStore, SessionLog, Via } from '@switchboard/conversation';
 import { ScreenHold } from './screenHold.js';
 import type { HoldOptions } from './screenHold.js';
 import { drawnKeysOf, keyOf } from './replyMatching.js';
@@ -12,8 +13,14 @@ import { imageLines, imagePasted, parseLine } from '../transcript/transcript.js'
 import type { TranscriptEntry } from '../transcript/transcript.js';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
-/** What a Code Mode session's conversation reaches: the log's deps and how long a screen copy is held. */
-export interface SessionConversationDeps extends ConversationDeps {
+/** What a Code Mode session's conversation reaches: the store, the server's log of the session, which publishes its replies, and how long a screen copy is held. */
+export interface SessionConversationDeps {
+  store: ConversationStore;
+  sessionLog: SessionLog;
+  now(): number;
+  newId(): string;
+  onChange(change: ConversationChange): void;
+  log(line: string, level?: LogLevel): void;
   hold?: HoldOptions;
 }
 
@@ -90,7 +97,8 @@ export interface TranscriptState {
  * One Code Mode session's conversation (architecture.md § Conversation): its messages and replies from its transcript, the authority, with the
  * screen as an early copy held `TRANSCRIPT_WAIT_MS` for the transcript's, and withdrawn when no transcript copy comes.
  */
-export class SessionConversation extends ConversationLog {
+export class SessionConversation {
+  readonly #log: SessionLog;
   readonly #reader: ScreenReader;
   readonly #hold: ScreenHold;
   #lastAssistantAt = 0;
@@ -103,16 +111,16 @@ export class SessionConversation extends ConversationLog {
   #checkpoint: TranscriptCheckpoint | null = null;
 
   constructor(
-    sessionId: string,
-    workItemId: number | null,
-    deps: SessionConversationDeps,
+    readonly sessionId: string,
+    readonly workItemId: number | null,
+    private readonly deps: SessionConversationDeps,
   ) {
-    super(sessionId, workItemId, deps);
-    this.#hold = new ScreenHold((text, at, aside, via, replaces) => this.publish(text, at, aside, via, replaces), deps.hold);
+    this.#log = deps.sessionLog;
+    this.#hold = new ScreenHold((text, at, aside, via, replaces) => this.#log.publish(text, at, aside, via, replaces), deps.hold);
     this.#reader = new ScreenReader((text, aside, replaces) => this.#hold.screen(text, aside, replaces), deps.now);
 
     // A reply read after a server restart answers the last message stored before it.
-    this.lastMessage = deps.store.latestMessageId(sessionId);
+    this.#log.lastMessage = deps.store.latestMessageId(sessionId);
 
     let newest = true;
 
@@ -213,11 +221,11 @@ export class SessionConversation extends ConversationLog {
 
       // An entry is read once, also across a restart and a transcript replaced by a shorter copy.
       if (entry !== null && (entry.uuid === null || (!this.#seen.has(entry.uuid) && !this.deps.store.hasTranscriptEntry(this.sessionId, entry.uuid)))) {
-        this.answers = entry.kind === 'reply' ? this.#answered(parent) : null;
+        this.#log.answers = entry.kind === 'reply' ? this.#answered(parent) : null;
         try {
           this.#entry(entry);
         } finally {
-          this.answers = null;
+          this.#log.answers = null;
         }
 
         // Seen once stored, so an entry a failed store write left out is read again.
@@ -269,7 +277,7 @@ export class SessionConversation extends ConversationLog {
 
       if (copied) {
         offset = file.end();
-        this.note('Continued from an earlier session.');
+        this.#log.note('Continued from an earlier session.');
       }
 
       this.deps.log(`session ${this.sessionId} transcript moved to ${path}${copied ? ', after copied history' : ''}`);
@@ -328,7 +336,7 @@ export class SessionConversation extends ConversationLog {
       const id = this.#hold.withdraw(handle);
 
       if (id !== null) {
-        this.withdraw(id);
+        this.#log.withdraw(id);
       }
     }
 
@@ -349,7 +357,7 @@ export class SessionConversation extends ConversationLog {
       const id = this.#hold.withdraw(handle);
 
       if (id !== null) {
-        this.withdraw(id);
+        this.#log.withdraw(id);
       }
     }
 
@@ -554,7 +562,7 @@ export class SessionConversation extends ConversationLog {
 
         const last = typed.at(-1)!;
 
-        this.lastMessage = last.id;
+        this.#log.lastMessage = last.id;
 
         if (entry.uuid !== null) {
           this.#messageLines.set(entry.uuid, last.id);
@@ -587,7 +595,7 @@ export class SessionConversation extends ConversationLog {
         this.deps.store.placeLast(id);
       }
 
-      this.lastMessage = id;
+      this.#log.lastMessage = id;
 
       if (entry.uuid !== null) {
         this.#messageLines.set(entry.uuid, id);
@@ -597,7 +605,7 @@ export class SessionConversation extends ConversationLog {
       return;
     }
 
-    this.transcriptUuid = entry.uuid;
+    this.#log.transcriptUuid = entry.uuid;
 
     const { text, aside } = stripAside(entry.text);
     const key = keyOf(text);
@@ -620,7 +628,7 @@ export class SessionConversation extends ConversationLog {
       const copy = handle === undefined ? null : this.#hold.withdraw(handle);
 
       if (copy !== null) {
-        this.withdraw(copy);
+        this.#log.withdraw(copy);
       }
 
       // The reply's text is always its blocks joined, so a block that was recorded before a crash kept its text is written again.
@@ -628,10 +636,10 @@ export class SessionConversation extends ConversationLog {
       const blocks = read ? joined.blocks : [...joined.blocks, { uuid: entry.uuid, text: entry.text }];
       const first = this.deps.store.reply(joined.replyId);
 
-      this.answers = first?.answers ?? this.answers;
-      this.transcriptUuid = null;
+      this.#log.answers = first?.answers ?? this.#log.answers;
+      this.#log.transcriptUuid = null;
       this.deps.store.setApiMessage(joined.replyId, entry.messageId, blocks);
-      this.publish(blocks.map((block) => block.text).join('\n\n'), first?.at ?? entry.at, stripAside(blocks[0]!.text).aside, 'transcript', joined.replyId, false);
+      this.#log.publish(blocks.map((block) => block.text).join('\n\n'), first?.at ?? entry.at, stripAside(blocks[0]!.text).aside, 'transcript', joined.replyId, false);
     } else {
       const id = this.#hold.transcript(handle, entry.text, entry.at, aside);
 
@@ -640,7 +648,7 @@ export class SessionConversation extends ConversationLog {
       }
     }
 
-    this.transcriptUuid = null;
+    this.#log.transcriptUuid = null;
   }
 
 
