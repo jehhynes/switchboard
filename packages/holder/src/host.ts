@@ -151,7 +151,7 @@ function flat(text: string): string {
 
 /**
  * The scrollbacks an exited session keeps a snapshot of besides all of it: the sizes the server reads, the screen alone and the conversation's
- * 400 lines (`SNAPSHOT_SCROLLBACK` in packages/conversation). A snapshot of another size gets the next larger one kept.
+ * 400 lines (`SNAPSHOT_SCROLLBACK` in packages/claude/src/terminal/screen.ts). A snapshot of another size gets the next larger one kept.
  */
 const KEPT_SCROLLBACKS = [0, 400];
 

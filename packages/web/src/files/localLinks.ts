@@ -108,7 +108,7 @@ export function fileTabLink(target: string): LinkAnswer {
   return { attributes: { class: 'path-link', title: target, tabindex: '0', role: 'link', 'data-action': 'local-file', 'data-target': target } };
 }
 
-/** A segment of a name the artifact route serves, as `ARTIFACT_SEGMENT` in packages/conversation/src/artifacts.ts reads it. */
+/** A segment of a name the artifact route serves, as `ARTIFACT_SEGMENT` in packages/server/src/conversation/artifacts.ts reads it. */
 const SERVED = /^(?!(?:con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(?:\.|$))[^./\\:\x00-\x1f](?:[^/\\:\x00-\x1f]*[^/\\:\x00-\x1f. ])?$/i;
 
 /**
