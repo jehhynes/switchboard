@@ -12,7 +12,7 @@ button.picker.opening-title { background: transparent; cursor: default; font-wei
   &.short { width: 55%; }
 }
 .opening-failed { margin: auto; max-width: 28rem; padding: var(--sb-space-32) var(--sb-space-20); text-align: center;
-  & h3 { margin: 0 0 var(--sb-space-8); font-size: var(--sb-text-15); font-weight: 600; }
+  & h3 { margin: 0 0 var(--sb-space-8); font-size: var(--sb-text-16); font-weight: 600; }
 }
 .opening-why { margin: 0 0 var(--sb-space-14); padding: var(--sb-space-8); border-radius: var(--sb-radius-4); color: var(--sb-error); background: color-mix(in srgb, var(--sb-error) 12%, transparent); }
 .opening-actions { display: flex; justify-content: center; gap: var(--sb-space-8); }

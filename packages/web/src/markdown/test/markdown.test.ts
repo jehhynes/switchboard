@@ -52,7 +52,7 @@ describe('GitHub-flavoured Markdown', () => {
   });
 
   it('typesets the Status tab, an artifact and a file as one Markdown document, with no Status rules of its own but the stage dimmed', () => {
-    expect(rule('.body.md-doc')).toBe('.body.md-doc { font-size: 15px; line-height: 1.55; }');
+    expect(rule('.body.md-doc')).toBe('.body.md-doc { font-size: 16px; line-height: 1.55; }');
     expect(css).not.toMatch(/\.body\.artifact-doc (?!pre\.artifact-text)/);
     // The pinned state's body adds only its place in the box and no outer margins, and is dimmed once old.
     expect(css.match(/^[^\n{]*\.hist-now-body[^\n{]*\{[^}]*\}/gm)).toEqual([

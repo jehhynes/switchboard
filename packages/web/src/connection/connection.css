@@ -17,7 +17,7 @@
 :where(html:not(.phone)) .side > .conn-banner-host { display: none; }
 #root.stale #list, #root.stale #panel, #root.stale .detail-body { opacity: 0.6; }
 .conn-screen { position: fixed; inset: 0; z-index: var(--sb-z-settings); display: grid; place-items: center; padding: var(--sb-top) var(--sb-space-24) env(safe-area-inset-bottom); background: var(--sb-content); color: var(--sb-foreground); text-align: center;
-  & h2 { margin: var(--sb-space-14) 0 var(--sb-space-6); font-size: var(--sb-text-17); font-weight: 600; }
+  & h2 { margin: var(--sb-space-14) 0 var(--sb-space-6); font-size: var(--sb-text-16); font-weight: 600; }
   & p { margin: 0 0 var(--sb-space-14); color: var(--sb-muted); }
 }
 .conn-screen-body { max-width: 28rem; }

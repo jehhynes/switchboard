@@ -62,12 +62,11 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
 :root {
   --sb-space-2: 2px; --sb-space-4: 4px; --sb-space-6: 6px; --sb-space-8: 8px; --sb-space-10: 10px; --sb-space-12: 12px; --sb-space-14: 14px; --sb-space-16: 16px; --sb-space-20: 20px; --sb-space-24: 24px; --sb-space-32: 32px; --sb-space-48: 48px;
   --sb-radius-2: 2px; --sb-radius-3: 3px; --sb-radius-4: 4px; --sb-radius-6: 6px; --sb-radius-8: 8px; --sb-radius-10: 10px; --sb-radius-12: 12px; --sb-radius-14: 14px; --sb-radius-22: 22px;
-  --sb-text-10: 10px; --sb-text-11: 11px; --sb-text-12: 12px; --sb-text-13: 13px; --sb-text-14: 14px; --sb-text-16: 16px; --sb-text-20: 20px;
+  --sb-text-10: 10px; --sb-text-11: 11px; --sb-text-12: 12px; --sb-text-13: 13px; --sb-text-14: 14px; --sb-text-16: 16px; --sb-text-20: 20px; --sb-text-24: 24px;
 }
 /* Sizes off the scales, each named for its value until it is folded into a neighbour on the scale, which moves pixels: the one list of them. */
 :root {
   --sb-space-0_75: 0.75px; --sb-space-1: 1px;
-  --sb-text-8: 8px; --sb-text-15: 15px; --sb-text-17: 17px; --sb-text-24: 24px;
 }
 /*
  * The least size of a control a finger presses (WCAG 2.5.5's 44 px), and of a link, a chip or a control in a dense row or table, which keeps
