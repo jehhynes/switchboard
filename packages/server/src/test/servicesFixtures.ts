@@ -211,7 +211,7 @@ const GITHUB = (() => {
   const parsed = parseGithubConfig({ repo: 'acme/widgets', logins: ['alice'], project: { owner: 'acme', number: 1 } });
 
   if (parsed.value === null) {
-    throw new Error(parsed.issues[0]!.message);
+    throw new Error(`${parsed.issues[0]!.path} ${parsed.issues[0]!.text}`);
   }
 
   return parsed.value;

@@ -76,10 +76,10 @@ export function describeGithub(options: Record<string, unknown>): SourceIdentity
 /** Reads a GitHub source's own keys. The source refuses to poll until repo, logins and project are set. */
 export function parseGithubConfig(options: Record<string, unknown>): SourceOptionsParse<GithubConfig> {
   const unknown = Object.keys(options).filter((key) => !KEYS.has(key));
-  const issue = (path: string, message: string): SourceOptionsParse<GithubConfig> => ({ value: null, issues: [{ path, message }] });
+  const issue = (path: string, text: string): SourceOptionsParse<GithubConfig> => ({ value: null, issues: [{ path, text }] });
 
   if (unknown.length > 0) {
-    return issue(unknown[0]!, `${unknown[0]} is not a setting.`);
+    return issue(unknown[0]!, 'is not a setting.');
   }
 
   const {
@@ -98,65 +98,65 @@ export function parseGithubConfig(options: Record<string, unknown>): SourceOptio
   } = options;
 
   if (typeof repo !== 'string' || !REPO.test(repo)) {
-    return issue('repo', 'repo must be set to owner/name.');
+    return issue('repo', 'must be set to owner/name.');
   }
 
   if (typeof labels !== 'object' || labels === null || Array.isArray(labels)) {
-    return issue('labels', 'labels must map owner/name to a label.');
+    return issue('labels', 'must map owner/name to a label.');
   }
 
   for (const [key, label] of Object.entries(labels)) {
     if (!REPO.test(key)) {
-      return issue(`labels.${key}`, `labels.${key}: the key must be owner/name.`);
+      return issue(`labels.${key}`, 'must name a repository as owner/name.');
     }
 
     if (typeof label !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(label)) {
-      return issue(`labels.${key}`, `labels.${key} must be lowercase letters, digits and hyphens.`);
+      return issue(`labels.${key}`, 'must be lowercase letters, digits and hyphens.');
     }
   }
 
   const loginList = strings(logins);
 
   if (loginList === null || loginList.length === 0) {
-    return issue('logins', 'logins must list at least one login.');
+    return issue('logins', 'must list at least one login.');
   }
 
   if (typeof requireAssignee !== 'boolean') {
-    return issue('requireAssignee', 'requireAssignee must be true or false.');
+    return issue('requireAssignee', 'must be true or false.');
   }
 
   if (typeof waitForBlockers !== 'boolean') {
-    return issue('waitForBlockers', 'waitForBlockers must be true or false.');
+    return issue('waitForBlockers', 'must be true or false.');
   }
 
   if (typeof includeClosed !== 'boolean') {
-    return issue('includeClosed', 'includeClosed must be true or false.');
+    return issue('includeClosed', 'must be true or false.');
   }
 
   const p = project as { owner?: unknown; number?: unknown; statusField?: unknown } | undefined;
 
   if (typeof p?.owner !== 'string' || p.owner === '' || typeof p.number !== 'number' || !Number.isInteger(p.number)) {
-    return issue('project', 'project must give owner and number.');
+    return issue('project', 'must give owner and number.');
   }
 
   const statuses = strings(assignedStatuses);
 
   if (statuses === null) {
-    return issue('assignedStatuses', 'assignedStatuses must list statuses.');
+    return issue('assignedStatuses', 'must list statuses.');
   }
 
   if (typeof ghPath !== 'string' || ghPath === '') {
-    return issue('ghPath', 'ghPath must be a path.');
+    return issue('ghPath', 'must be a path.');
   }
 
   if (typeof maxPages !== 'number' || !Number.isInteger(maxPages) || maxPages < 1) {
-    return issue('maxPages', 'maxPages must be a whole number of at least 1.');
+    return issue('maxPages', 'must be a whole number of at least 1.');
   }
 
   const rolesPath = typeof rolesFile === 'string' ? rolesFile.trim() : null;
 
   if (rolesPath === null || (rolesPath !== '' && !isAbsolute(rolesPath) && !/^~([\\/]|$)/.test(rolesPath))) {
-    return issue('rolesFile', 'rolesFile must be an absolute path or start with ~.');
+    return issue('rolesFile', 'must be an absolute path or start with ~.');
   }
 
   let pattern: RegExp;
@@ -164,7 +164,7 @@ export function parseGithubConfig(options: Record<string, unknown>): SourceOptio
   try {
     pattern = new RegExp(String(branchPattern));
   } catch {
-    return issue('branchPattern', 'branchPattern is not a valid regular expression.');
+    return issue('branchPattern', 'is not a valid regular expression.');
   }
 
   return {

@@ -54,7 +54,7 @@ describe('PluginRegistry', () => {
 
   it("gives why a source cannot be built: its keys' issues, a parse answer with no value, or a create that throws", async () => {
     const answers: Record<string, unknown> = {
-      issues: { value: null, issues: [{ path: 'board', message: 'board must be set.' }, { path: 'limit', message: 'limit must be a number.' }] },
+      issues: { value: null, issues: [{ path: 'board', text: 'must be set.' }, { path: 'limit', text: 'must be a number.' }] },
       novalue: { issues: [] },
       throws: { value: {}, issues: [] },
     };
@@ -67,7 +67,7 @@ describe('PluginRegistry', () => {
     const make = (kind: string) => registry.makeSource('help', { kind, pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS);
 
     expect(make('issues')).toEqual({ error: 'sources.help.board must be set. sources.help.limit must be a number.' });
-    expect(make('novalue')).toEqual({ error: "sources.help: the novalue plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a message starting with it." });
+    expect(make('novalue')).toEqual({ error: "sources.help: the novalue plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a text." });
     expect(make('throws')).toEqual({ error: "sources.help: the throws plugin's create failed: no connection" });
   });
 

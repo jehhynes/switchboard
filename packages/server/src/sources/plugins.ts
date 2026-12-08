@@ -222,9 +222,9 @@ export class PluginRegistry {
 }
 
 /**
- * A source's own keys as its kind's parse reads them: the value, or each issue at its settings path, with the message after `sources.<name>.`.
- * A plugin module is outside code, so a parse that throws, or an answer that is not a value with no issues or null with issues that each give a
- * path and a message starting with it, is an issue on the source.
+ * A source's own keys as its kind's parse reads them: the value, or each issue at its settings path, with the message
+ * `sources.<name>.<path> <text>`. A plugin module is outside code, so a parse that throws, or an answer that is not a value with no issues or
+ * null with issues that each give a path and a text, is an issue on the source.
  */
 export function parseOptions(plugin: SourcePlugin, name: string, options: Record<string, unknown>): { value: unknown } | { issues: Issue[] } {
   const path = `sources.${name}`;
@@ -238,15 +238,13 @@ export function parseOptions(plugin: SourcePlugin, name: string, options: Record
   }
 
   const issues = typeof parsed === 'object' && parsed !== null && 'value' in parsed && Array.isArray(parsed.issues) ? Array.from(parsed.issues) : null;
-  // An issue's message starts with its path, then ends or goes on after a space or a colon, so the field Settings marks is the one it names.
-  const named = (issue: SourceOptionsIssue | undefined): boolean =>
-    typeof issue?.path === 'string' && typeof issue.message === 'string' && issue.message.startsWith(issue.path) && /^($|[\s:])/.test(issue.message.slice(issue.path.length));
+  const valid = (issue: SourceOptionsIssue | undefined): boolean => typeof issue?.path === 'string' && typeof issue.text === 'string' && issue.text.trim() !== '';
 
-  if (issues === null || (issues.length > 0 && parsed!.value !== null) || !issues.every(named)) {
-    return refused('must give a value and no issues, or null and issues that each give a path and a message starting with it.');
+  if (issues === null || (issues.length > 0 && parsed!.value !== null) || !issues.every(valid)) {
+    return refused('must give a value and no issues, or null and issues that each give a path and a text.');
   }
 
-  return issues.length === 0 ? { value: parsed!.value } : { issues: issues.map((issue) => ({ path: `${path}.${issue.path}`, message: `${path}.${issue.message}`, scope: 'source' })) };
+  return issues.length === 0 ? { value: parsed!.value } : { issues: issues.map((issue) => ({ path: `${path}.${issue.path}`, message: `${path}.${issue.path} ${issue.text}`, scope: 'source' })) };
 }
 
 /** Why a source has no plugin, with why each plugin the settings name failed to load. */

@@ -35,9 +35,9 @@ const FORUM: SourcePlugin = {
     ],
     parse: (options) =>
       typeof options['board'] !== 'string'
-        ? { value: null, issues: [{ path: 'board', message: 'board must be set.' }] }
+        ? { value: null, issues: [{ path: 'board', text: 'must be set.' }] }
         : options['limit'] !== undefined && typeof options['limit'] !== 'number'
-          ? { value: null, issues: [{ path: 'limit', message: 'limit must be a number.' }] }
+          ? { value: null, issues: [{ path: 'limit', text: 'must be a number.' }] }
           : { value: options, issues: [] },
   },
   create: () => {

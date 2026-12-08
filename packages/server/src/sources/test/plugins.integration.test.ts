@@ -30,7 +30,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
       settings: {
         fields: ${JSON.stringify(fields)},
         parse: (options) => ['inbox', 'backlog'].includes(options.queue)
-          ? { value: options, issues: [] } : { value: null, issues: [{ path: 'queue', message: 'queue must be inbox or backlog.' }] },
+          ? { value: options, issues: [] } : { value: null, issues: [{ path: 'queue', text: 'must be inbox or backlog.' }] },
       },
       create: (name, options) => ({
         name,

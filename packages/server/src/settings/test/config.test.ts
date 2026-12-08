@@ -32,7 +32,7 @@ const FORUM: SourcePlugin = {
   label: 'Forum',
   settings: {
     fields: [{ key: 'userId', label: 'User ID', type: 'text' }],
-    parse: (options) => (typeof options['userId'] === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', message: 'userId must be set.' }] }),
+    parse: (options) => (typeof options['userId'] === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', text: 'must be set.' }] }),
   },
   create: () => {
     throw new Error('not built in this test');
@@ -162,17 +162,20 @@ describe('checkSettings', () => {
 });
 
 describe('sourceIssues', () => {
-  it('gives each issue of the source’s own parse at its key’s path, with the source’s path before its message, as issues that disable the source', () => {
+  it('builds each issue of the source’s own parse from its full settings path and the plugin’s text, as issues that disable the source', () => {
     expect(sourceIssues('github', 'github', GITHUB, TEST_PLUGINS)).toEqual([]);
     expect(sourceIssues('zoho', 'zoho', { orgId: '1' }, TEST_PLUGINS)).toEqual([{ message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', path: 'sources.zoho.agentId', scope: 'source' }]);
     expect(sourceIssues('tools', 'github', { ...GITHUB, project: {} }, TEST_PLUGINS)).toEqual([{ message: 'sources.tools.project must give owner and number.', path: 'sources.tools.project', scope: 'source' }]);
+    expect(sourceIssues('tools', 'github', { ...GITHUB, labels: { dashboard: 'dash' } }, TEST_PLUGINS)).toEqual([
+      { message: 'sources.tools.labels.dashboard must name a repository as owner/name.', path: 'sources.tools.labels.dashboard', scope: 'source' },
+    ]);
     expect(sourceIssues('forum', 'forum', { userId: '7' }, FORUM_PLUGINS)).toEqual([]);
     expect(sourceIssues('forum', 'forum', {}, FORUM_PLUGINS)).toEqual([{ message: 'sources.forum.userId must be set.', path: 'sources.forum.userId', scope: 'source' }]);
     expect(sourceIssues('forum', 'forum', { userId: '7' }, TEST_PLUGINS)).toEqual([{ message: 'sources.forum: Switchboard has no source kind forum.', path: 'sources.forum', scope: 'source' }]);
   });
 
   it('gives every issue a parse gives', () => {
-    const two = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => ({ value: null, issues: [{ path: 'board', message: 'board must be set.' }, { path: 'limit.max', message: 'limit.max must be a number.' }] }) } } }]], BUILT_IN_PLUGINS);
+    const two = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => ({ value: null, issues: [{ path: 'board', text: 'must be set.' }, { path: 'limit.max', text: 'must be a number.' }] }) } } }]], BUILT_IN_PLUGINS);
 
     expect(sourceIssues('help', 'forum', {}, two)).toEqual([
       { message: 'sources.help.board must be set.', path: 'sources.help.board', scope: 'source' },
@@ -187,18 +190,19 @@ describe('sourceIssues', () => {
   it.each([
     ['no issues', {}],
     ['no value', { issues: [] }],
-    ['a value with issues', { value: {}, issues: [{ path: 'board', message: 'board must be set.' }] }],
-    ['an issue without a path', { value: null, issues: [{ message: 'board must be set.' }] }],
-    ['an issue without a message', { value: null, issues: [{ path: 'board' }] }],
-    ['a message that does not start with its path', { value: null, issues: [{ path: 'limit', message: 'board must be set.' }] }],
-    ['a message that starts with a longer path', { value: null, issues: [{ path: 'limit', message: 'limits must be set.' }] }],
+    ['a value with issues', { value: {}, issues: [{ path: 'board', text: 'must be set.' }] }],
+    ['an issue without a path', { value: null, issues: [{ text: 'must be set.' }] }],
+    ['an issue whose path is not text', { value: null, issues: [{ path: 1, text: 'must be set.' }] }],
+    ['an issue without a text', { value: null, issues: [{ path: 'board' }] }],
+    ['an issue whose text is blank', { value: null, issues: [{ path: 'board', text: ' ' }] }],
+    ['an issue with a whole message and no text', { value: null, issues: [{ path: 'board', message: 'board must be set.' }] }],
     ['a missing issue', { value: null, issues: new Array(1) }],
     ['no answer', undefined],
   ])("refuses a plugin's parse that gives %s", (_name, answer) => {
     const odd = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => answer as never } } }]], BUILT_IN_PLUGINS);
 
     expect(sourceIssues('forum', 'forum', {}, odd)).toEqual([
-      { message: "sources.forum: the forum plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a message starting with it.", path: 'sources.forum', scope: 'source' },
+      { message: "sources.forum: the forum plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a text.", path: 'sources.forum', scope: 'source' },
     ]);
   });
 

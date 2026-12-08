@@ -57,9 +57,9 @@ const FORUM: SourcePlugin<{ userId: string; limit: number }> = {
     ],
     parse: ({ userId, limit = 10 }) =>
       typeof userId !== 'string'
-        ? { value: null, issues: [{ path: 'userId', message: 'userId must be set.' }] }
+        ? { value: null, issues: [{ path: 'userId', text: 'must be set.' }] }
         : !Number.isInteger(limit)
-          ? { value: null, issues: [{ path: 'limit', message: 'limit must be a whole number.' }] }
+          ? { value: null, issues: [{ path: 'limit', text: 'must be a whole number.' }] }
           : { value: { userId, limit: limit as number }, issues: [] },
   },
   create: (name, config) => ({ name, config, poll: async () => ({ tickets: [] }), context: async () => ({ context: '' }) }) as never,

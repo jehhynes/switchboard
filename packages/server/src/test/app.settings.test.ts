@@ -68,7 +68,7 @@ describe('createServerApp', () => {
       writeFileSync(
         join(dir, `${name}.mjs`),
         `${stages} = 'importing';\nawait globalThis.pluginGates?.[${JSON.stringify(name)}];\n${stages} = 'imported';\n` +
-          `export default { kind: '${kind}', label: '${kind}', settings: { fields: [], parse: (options) => (typeof options.userId === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', message: 'userId must be set.' }] }) }, ` +
+          `export default { kind: '${kind}', label: '${kind}', settings: { fields: [], parse: (options) => (typeof options.userId === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', text: 'must be set.' }] }) }, ` +
           `create: (name) => ({ name, keyOfBranch: () => null, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) }) };`,
       );
 

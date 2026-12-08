@@ -48,11 +48,11 @@ const strings = (value: unknown, pattern = /./): value is string[] => Array.isAr
 
 /** Reads a Zoho source's own keys. IDs are strings, because 19-digit numbers do not fit a JavaScript number. */
 export function parseZohoConfig(options: Record<string, unknown>): SourceOptionsParse<ZohoConfig> {
-  const issue = (path: string, message: string): SourceOptionsParse<ZohoConfig> => ({ value: null, issues: [{ path, message }] });
+  const issue = (path: string, text: string): SourceOptionsParse<ZohoConfig> => ({ value: null, issues: [{ path, text }] });
   const unknown = Object.keys(options).filter((key) => !KEYS.has(key));
 
   if (unknown.length > 0) {
-    return issue(unknown[0]!, `${unknown[0]} is not a setting.`);
+    return issue(unknown[0]!, 'is not a setting.');
   }
 
   const {
@@ -71,35 +71,35 @@ export function parseZohoConfig(options: Record<string, unknown>): SourceOptions
   } = options;
 
   if (typeof orgId !== 'string' || !ID.test(orgId)) {
-    return issue('orgId', 'orgId must be set to the Desk organization ID, as a string.');
+    return issue('orgId', 'must be set to the Desk organization ID, as a string.');
   }
 
   if (typeof agentId !== 'string' || !ID.test(agentId)) {
-    return issue('agentId', 'agentId must be set to your Zoho agent ID, as a string.');
+    return issue('agentId', 'must be set to your Zoho agent ID, as a string.');
   }
 
   for (const [key, value] of Object.entries({ tokenCommand, apiBase, scopeField, scopeValue })) {
     if (typeof value !== 'string' || value === '') {
-      return issue(key, `${key} must be a non-empty string.`);
+      return issue(key, 'must be a non-empty string.');
     }
   }
 
   if (typeof scopeHistoryField !== 'string') {
-    return issue('scopeHistoryField', 'scopeHistoryField must be a string.');
+    return issue('scopeHistoryField', 'must be a string.');
   }
 
   if (!strings(automationAgentIds, ID)) {
-    return issue('automationAgentIds', 'automationAgentIds must list agent IDs as strings.');
+    return issue('automationAgentIds', 'must list agent IDs as strings.');
   }
 
   for (const [key, value] of Object.entries({ poolTeams, contextFields: contextFields ?? [], historyFields })) {
     if (!strings(value)) {
-      return issue(key, `${key} must list names as non-empty strings.`);
+      return issue(key, 'must list names as non-empty strings.');
     }
   }
 
   if (typeof maxPages !== 'number' || !Number.isInteger(maxPages) || maxPages < 1) {
-    return issue('maxPages', 'maxPages must be a whole number of at least 1.');
+    return issue('maxPages', 'must be a whole number of at least 1.');
   }
 
   const history = historyFields as string[];

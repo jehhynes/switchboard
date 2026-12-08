@@ -24,12 +24,12 @@ export interface SourceIcon {
 }
 
 /**
- * A source's own key at fault: its path under the source, such as `project` or `labels.acme/app`, and a sentence that starts with that path,
- * such as `repo must be set to owner/name.`, which the server shows after `sources.<name>.`.
+ * A source's own key at fault: its path under the source, such as `repo` or `labels.acme/app`, and the text after it, such as
+ * `must be set to owner/name.`; the server shows `sources.<name>.<path> <text>`, as `sources.github.repo must be set to owner/name.`.
  */
 export interface SourceOptionsIssue {
   path: string;
-  message: string;
+  text: string;
 }
 
 /** A source's own keys read: the value `create` takes, or each key at fault, at least one. */

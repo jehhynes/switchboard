@@ -653,7 +653,7 @@ describe('createServerApp', () => {
     mkdirSync(plugins, { recursive: true });
     const module = (kind: string) =>
       `export default { kind: '${kind}', label: 'Forum ${kind}', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, ` +
-      `settings: { fields: [{ key: 'userId', label: 'User ID', type: 'text' }], parse: (options) => (typeof options.userId === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', message: 'userId must be set.' }] }) }, ` +
+      `settings: { fields: [{ key: 'userId', label: 'User ID', type: 'text' }], parse: (options) => (typeof options.userId === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', text: 'must be set.' }] }) }, ` +
       `create: (name) => ({ name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
       `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: 'Topic 7', url: 'https://forum.example/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) }) };`;
     writeFileSync(join(plugins, 'forum.mjs'), module('forum'));

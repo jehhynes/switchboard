@@ -6,7 +6,7 @@ import type { Gh } from '../../gh.js';
 import { GithubSource } from '../source.js';
 
 const parsed = parseGithubConfig({ repo: 'acme/widgets', logins: ['work-login', 'work-ai-login'], project: { owner: 'acme', number: 3, statusField: 'Status' }, assignedStatuses: ['Dev'] });
-if (parsed.value === null) throw new Error(parsed.issues[0]!.message);
+if (parsed.value === null) throw new Error(`${parsed.issues[0]!.path} ${parsed.issues[0]!.text}`);
 const config = parsed.value;
 const event = (id: string, login = 'work-login', type = 'AssignedEvent') => ({ id, __typename: type, assignee: { login } });
 const malformed = (...nodes: unknown[]) => nodes as ReturnType<typeof event>[];
