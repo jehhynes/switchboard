@@ -52,7 +52,7 @@ This document describes the eventual architecture of Switchboard. The rebuild ke
 - The intermediate list projection layer and its row keys. Workspace-file writing belongs beside Open in VS Code.
 - The migration history of removed features in the live schema ([store.ts:8](https://github.com/jehhynes/switchboard/blob/f1f277239f9142d0cb572ca55dca9b4ff7315f4d/packages/core/src/db/store.ts#L8)).
 - Unused members: `ServerApp.snapshot()`, the app `handover` hooks, `PostContext.pageUrl`, `needsCount`, `RequestOptions.keepalive`, the single-kind `InstallKind`.
-- Stale instructions and comments: Show more and "cannot show AskUserQuestion" in the conversation rules ([conversationRules.ts:14](../packages/conversation/src/conversationRules.ts#L14)), mic comments in composer.css, package descriptions of background runners.
+- Stale instructions and comments: Show more and "cannot show AskUserQuestion" in the conversation rules ([conversationRules.ts:14](../packages/core/src/conversation/conversationRules.ts#L14)), mic comments in composer.css, package descriptions of background runners.
 
 ## 3. Shape
 
