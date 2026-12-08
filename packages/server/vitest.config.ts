@@ -14,8 +14,10 @@ export default defineConfig({
     include: ['src/**/test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/test/**', 'src/index.ts'],
+      // Claude's conversation reader and adapter are tested here, composed with the server's conversation log, which claude cannot depend on.
+      allowExternal: true,
+      include: ['**/server/src/**/*.ts', '**/claude/src/conversation/conversation.ts', '**/claude/src/conversation/adapter.ts'],
+      exclude: ['**/server/src/**/test/**', '**/server/src/index.ts'],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },
   },
