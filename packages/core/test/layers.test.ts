@@ -13,6 +13,7 @@ function write(path: string, text: string): void {
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'layers-'));
+  write('package.json', JSON.stringify({ workspaces: [] }));
 });
 
 afterEach(() => {
@@ -86,6 +87,20 @@ describe('the layer rule', () => {
       'packages/domain/src/c.ts imports @switchboard/shared/routes/controlRoutes: domain declares no route or event, so it imports only types from a route file',
       'packages/domain/src/c.ts imports @switchboard/shared/routes/sessionRoutes: domain declares no route or event, so it imports only types from a route file',
       'packages/domain/src/c.ts imports @switchboard/shared/routes/sessionRoutes: domain declares no route or event, so it imports only types from a route file',
+    ]);
+  });
+
+  it("refuses an import of core's root entry from each workspace's production code, and allows core's subpaths, tests' imports and a folder that is no workspace", () => {
+    write('package.json', JSON.stringify({ workspaces: ['packages/web', 'apps/server'] }));
+    write('packages/web/src/a.ts', "import { Store } from '@switchboard/core/db/store';\nimport type { SourcePlugin } from '@switchboard/core';\nimport { x } from '../../shared/src/x.js';\n");
+    write('packages/web/src/test/a.test.ts', "import type { SourcePlugin } from '@switchboard/core';\n");
+    write('apps/server/src/b.ts', "export type { Source } from '@switchboard/core';\n");
+    write('apps/notes/package.json', '{}');
+    write('apps/notes/src/c.ts', "import type { Source } from '@switchboard/core';\n");
+
+    expect(checkLayers(root)).toEqual([
+      "packages/web/src/a.ts imports @switchboard/core: core's root entry is the source-plugin contract for other repositories; import core's subpath",
+      "apps/server/src/b.ts imports @switchboard/core: core's root entry is the source-plugin contract for other repositories; import core's subpath",
     ]);
   });
 });

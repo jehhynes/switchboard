@@ -1,6 +1,7 @@
 // The layer rule of docs/target-architecture.md § 3.1, which `npm run verify` and the pre-commit hook check: `shared` imports no other
 // workspace and no Node module; `domain` imports only `shared`, not the route, event or schema declaration modules, and only types from
-// the route files, so it declares no route or event. A test may import what its subject's tests need; production code may not.
+// the route files, so it declares no route or event; no workspace imports core's root entry, which holds only the source-plugin contract
+// for plugins in other repositories, and so no Node code. A test may import what its subject's tests need; production code may not.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, posix } from 'node:path';
@@ -26,7 +27,17 @@ export const LAYERS = [
       return specifier.startsWith('@switchboard/shared/') || specifier.startsWith('@switchboard/domain/') || specifier.startsWith('.') ? null : 'domain imports only shared';
     },
   },
+  {
+    // Every workspace.
+    dir: null,
+    refuses: (specifier) => (specifier === '@switchboard/core' ? "core's root entry is the source-plugin contract for other repositories; import core's subpath" : null),
+  },
 ];
+
+/** The workspace folders the root manifest's `workspaces` lists, such as `packages/core`. */
+function workspaces(root) {
+  return JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).workspaces;
+}
 
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'test', 'coverage']);
@@ -78,12 +89,14 @@ export function checkLayers(root, layers = LAYERS) {
   const failures = [];
 
   for (const { dir, refuses } of layers) {
-    for (const file of sourceFiles(root, `${dir}/src`)) {
-      for (const { specifier, typeOnly } of imports(file, readFileSync(join(root, file), 'utf8'))) {
-        const outside = specifier.startsWith('.') && !posix.join(dirname(file).replace(/\\/g, '/'), specifier).startsWith(`${dir}/`);
-        const reason = outside ? `${dir} imports nothing outside its folder by a relative path` : refuses(specifier, typeOnly);
+    for (const folder of dir === null ? workspaces(root) : [dir]) {
+      for (const file of sourceFiles(root, `${folder}/src`)) {
+        for (const { specifier, typeOnly } of imports(file, readFileSync(join(root, file), 'utf8'))) {
+          const outside = dir !== null && specifier.startsWith('.') && !posix.join(dirname(file).replace(/\\/g, '/'), specifier).startsWith(`${dir}/`);
+          const reason = outside ? `${dir} imports nothing outside its folder by a relative path` : refuses(specifier, typeOnly);
 
-        if (reason !== null) failures.push(`${file} imports ${specifier}: ${reason}`);
+          if (reason !== null) failures.push(`${file} imports ${specifier}: ${reason}`);
+        }
       }
     }
   }
