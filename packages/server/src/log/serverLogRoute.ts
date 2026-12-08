@@ -3,7 +3,7 @@ import { READ_MS } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
 import { booleanSchema, isObject, numberSchema, objectOf, stringSchema } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
-import { LOG_FILES, SERVER_LOG_LINES, SERVER_LOG_MAX_LINES } from './serverLog.js';
+import { LOG_NAMES, SERVER_LOG_LINES, SERVER_LOG_MAX_LINES } from './serverLog.js';
 import type { LogName, LogTail } from './serverLog.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
@@ -20,7 +20,7 @@ const tailQuery: Schema<{ lines: number; name: LogName }> = {
       return { error: `Choose 1 to ${SERVER_LOG_MAX_LINES} lines.` };
     }
 
-    return typeof name === 'string' && Object.hasOwn(LOG_FILES, name) ? { value: { lines, name: name as LogName } } : { error: 'Choose the server or holder log.' };
+    return LOG_NAMES.some((one) => one === name) ? { value: { lines, name: name as LogName } } : { error: 'Choose the server or holder log.' };
   },
 };
 

@@ -13,9 +13,12 @@ export const SERVER_LOG_MAX_BYTES = 4 * 1024 * 1024;
  */
 export type LogTail = { text: string; more: boolean; limited: boolean; missing: boolean; file: string; size: number };
 
-/** The logs the page can read, each a fixed file in the Switchboard folder: the server's and the terminal holder's. */
-export const LOG_FILES = { server: 'server.log', holder: 'holder.log' } as const;
-export type LogName = keyof typeof LOG_FILES;
+/** The logs the page can read: the server's and the terminal holder's. */
+export const LOG_NAMES = ['server', 'holder'] as const;
+export type LogName = (typeof LOG_NAMES)[number];
+
+/** Each log's fixed file in the Switchboard folder. */
+const LOG_FILES: Record<LogName, string> = { server: 'server.log', holder: 'holder.log' };
 
 /**
  * A file's identity, its inode and birth time, which a rotated or replaced file does not share. The inode is read as a BigInt and written with
