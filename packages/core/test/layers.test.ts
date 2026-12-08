@@ -48,4 +48,44 @@ describe('the layer rule', () => {
       'packages/shared/src/b.ts imports fs/promises: shared imports no other workspace and no Node module',
     ]);
   });
+
+  it("refuses domain's production imports of anything but shared, of shared's route, event and schema declaration modules, and of a value from a route file", () => {
+    write(
+      'packages/domain/src/a.ts',
+      [
+        "import type { Field } from '@switchboard/shared/settings/field';",
+        "import { DONE_WORDS } from '@switchboard/shared/list/marks';",
+        "import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';",
+        "import { type ModelChoice } from '@switchboard/shared/routes/newSessionRoutes';",
+        "export type { PullState } from '@switchboard/shared/routes/changeRoutes';",
+        "export type Counts = import('@switchboard/shared/routes/sessionRoutes').BackgroundCounts;",
+        "import { b } from './b.js';",
+        "import type { Model } from '@switchboard/domain/model';",
+      ].join('\n'),
+    );
+    write(
+      'packages/domain/src/c.ts',
+      [
+        "import { reportRoute } from '@switchboard/shared/routes/controlRoutes';",
+        "import { type ReportView, claimRoute } from '@switchboard/shared/routes/controlRoutes';",
+        "export { COMMANDS } from '@switchboard/shared/routes/sessionRoutes';",
+        "const routes = import('@switchboard/shared/routes/sessionRoutes');",
+      ].join('\n'),
+    );
+    write('packages/domain/src/b.ts', "import type { Route } from '@switchboard/shared/routes/route';\nimport { eventOf } from '@switchboard/shared/routes/event';\nimport { objectOf } from '@switchboard/shared/routes/schema';\nimport type { Store } from '@switchboard/core/store';\nimport { join } from 'node:path';\nimport { h } from 'preact';\n");
+    write('packages/domain/src/test/a.test.ts', "import { Store } from '@switchboard/core/store';\n");
+
+    expect(checkLayers(root)).toEqual([
+      'packages/domain/src/b.ts imports @switchboard/shared/routes/route: domain declares no route or event, so it imports no route, event or schema declaration module',
+      'packages/domain/src/b.ts imports @switchboard/shared/routes/event: domain declares no route or event, so it imports no route, event or schema declaration module',
+      'packages/domain/src/b.ts imports @switchboard/shared/routes/schema: domain declares no route or event, so it imports no route, event or schema declaration module',
+      'packages/domain/src/b.ts imports @switchboard/core/store: domain imports only shared',
+      'packages/domain/src/b.ts imports node:path: domain imports only shared',
+      'packages/domain/src/b.ts imports preact: domain imports only shared',
+      'packages/domain/src/c.ts imports @switchboard/shared/routes/controlRoutes: domain declares no route or event, so it imports only types from a route file',
+      'packages/domain/src/c.ts imports @switchboard/shared/routes/controlRoutes: domain declares no route or event, so it imports only types from a route file',
+      'packages/domain/src/c.ts imports @switchboard/shared/routes/sessionRoutes: domain declares no route or event, so it imports only types from a route file',
+      'packages/domain/src/c.ts imports @switchboard/shared/routes/sessionRoutes: domain declares no route or event, so it imports only types from a route file',
+    ]);
+  });
 });

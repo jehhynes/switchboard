@@ -1,15 +1,30 @@
 // The layer rule of docs/target-architecture.md § 3.1, which `npm run verify` and the pre-commit hook check: `shared` imports no other
-// workspace and no Node module. A test may import what its subject's tests need; production code may not.
+// workspace and no Node module; `domain` imports only `shared`, not the route, event or schema declaration modules, and only types from
+// the route files, so it declares no route or event. A test may import what its subject's tests need; production code may not.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, posix } from 'node:path';
 import ts from 'typescript';
 
-/** Each layer's workspace and why an import from its production code is refused, or null when it is allowed. */
+/** The modules that declare routes, events and their schemas, which a route or event declaration imports. */
+const DECLARATIONS = new Set(['@switchboard/shared/routes/route', '@switchboard/shared/routes/event', '@switchboard/shared/routes/schema']);
+
+/**
+ * Each layer's workspace and why an import from its production code is refused, or null when it is allowed; `typeOnly` is true when the
+ * import brings in types alone.
+ */
 export const LAYERS = [
   {
     dir: 'packages/shared',
     refuses: (specifier) => ((specifier.startsWith('@switchboard/') && !specifier.startsWith('@switchboard/shared/')) || isBuiltin(specifier) ? 'shared imports no other workspace and no Node module' : null),
+  },
+  {
+    dir: 'packages/domain',
+    refuses: (specifier, typeOnly) => {
+      if (DECLARATIONS.has(specifier)) return 'domain declares no route or event, so it imports no route, event or schema declaration module';
+      if (specifier.startsWith('@switchboard/shared/routes/') && !typeOnly) return 'domain declares no route or event, so it imports only types from a route file';
+      return specifier.startsWith('@switchboard/shared/') || specifier.startsWith('@switchboard/domain/') || specifier.startsWith('.') ? null : 'domain imports only shared';
+    },
   },
 ];
 
@@ -26,22 +41,36 @@ function sourceFiles(root, dir) {
   });
 }
 
-/** Every module `text` names: imports, exports from, `import x = require`, import types, dynamic imports and requires. */
-export function specifiers(path, text) {
+/** Whether an import or export declaration brings in types alone: `import type`, `export type`, or named imports each marked `type`. */
+function typeOnly(node) {
+  if (ts.isExportDeclaration(node)) return node.isTypeOnly || (node.exportClause !== undefined && ts.isNamedExports(node.exportClause) && node.exportClause.elements.length > 0 && node.exportClause.elements.every((element) => element.isTypeOnly));
+  const clause = node.importClause;
+  if (clause === undefined) return false;
+  if (clause.isTypeOnly) return true;
+  return clause.name === undefined && clause.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings) && clause.namedBindings.elements.length > 0 && clause.namedBindings.elements.every((element) => element.isTypeOnly);
+}
+
+/** Every module `text` names, with whether it brings in types alone: imports, exports from, `import x = require`, import types, dynamic imports and requires. */
+export function imports(path, text) {
   const found = [];
-  const named = (node) => {
-    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) found.push(node.text);
+  const named = (node, types) => {
+    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) found.push({ specifier: node.text, typeOnly: types });
   };
   const visit = (node) => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) named(node.moduleSpecifier);
-    else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) named(node.moduleReference.expression);
-    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) named(node.argument.literal);
-    else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) named(node.arguments[0]);
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) named(node.moduleSpecifier, typeOnly(node));
+    else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) named(node.moduleReference.expression, node.isTypeOnly);
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) named(node.argument.literal, true);
+    else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) named(node.arguments[0], false);
     ts.forEachChild(node, visit);
   };
 
   visit(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS));
   return found;
+}
+
+/** Every module `text` names. */
+export function specifiers(path, text) {
+  return imports(path, text).map(({ specifier }) => specifier);
 }
 
 /** Each import that breaks a layer's rule, as `<file> imports <specifier>: <reason>`; a relative import that leaves its workspace counts too. */
@@ -50,9 +79,9 @@ export function checkLayers(root, layers = LAYERS) {
 
   for (const { dir, refuses } of layers) {
     for (const file of sourceFiles(root, `${dir}/src`)) {
-      for (const specifier of specifiers(file, readFileSync(join(root, file), 'utf8'))) {
+      for (const { specifier, typeOnly } of imports(file, readFileSync(join(root, file), 'utf8'))) {
         const outside = specifier.startsWith('.') && !posix.join(dirname(file).replace(/\\/g, '/'), specifier).startsWith(`${dir}/`);
-        const reason = outside ? `${dir} imports nothing outside its folder by a relative path` : refuses(specifier);
+        const reason = outside ? `${dir} imports nothing outside its folder by a relative path` : refuses(specifier, typeOnly);
 
         if (reason !== null) failures.push(`${file} imports ${specifier}: ${reason}`);
       }
