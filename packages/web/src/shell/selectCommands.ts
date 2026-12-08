@@ -41,7 +41,7 @@ export interface SelectingOwners {
   readonly session: { scope(): ScopeView | null };
   readonly rowControl: Pick<RowControlSlice, 'take'>;
   readonly tabs: Pick<TabCommands, 'fold' | 'clearChoices'>;
-  readonly layout: Pick<PageLayoutSlice, 'listing' | 'chooseList' | 'wide'>;
+  readonly layout: Pick<PageLayoutSlice, 'listing' | 'chooseList' | 'wide' | 'maximize'>;
   readonly parts: () => SelectingParts;
 }
 
@@ -96,7 +96,11 @@ export function selectCommands({ history, toast }: SelectingPorts, { selection, 
       // A session of the shown work item opens under the same head.
       // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
       // list hides.
-      selection.choose({ workItemId, sessionId }, !behind && session.scope()?.workItemId !== workItemId);
+      const placeholder = !behind && session.scope()?.workItemId !== workItemId;
+
+      selection.choose({ workItemId, sessionId }, placeholder);
+      // The maximized column restores for the placeholder, so the opening, or why it failed, shows.
+      if (placeholder) layout.maximize(false);
       toast.clear('warning');
 
       layout.chooseList(stay);

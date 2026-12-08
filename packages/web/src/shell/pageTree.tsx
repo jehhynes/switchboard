@@ -247,20 +247,12 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     root.classList.toggle('listing', !layout.workItemOpen());
     document.title = listed.title();
   };
-  /**
-   * What the page does before its panes take their places: the drawer, the root's other classes, and it restores a maximized column for an
-   * opening or a pool ticket.
-   */
+  /** What the page does before its panes take their places: the drawer and the root's other classes. */
   const beforePanes = (): void => {
-    const { pool: poolRow, pending, side } = shownNow();
+    const { pending, side } = shownNow();
 
     // After the rows gave the focus back to a row they moved, so a drawer that goes hands it on to Back.
     list.drawer.draw();
-
-    // The maximized column restores for another work item's open, so its placeholder or why it failed shows, and for a pool ticket's pane.
-    if ((pending !== null || poolRow !== null) && layout.maximized()) {
-      layout.maximize(false);
-    }
 
     root.classList.toggle('wide', side);
     root.classList.toggle('item-opening', pending !== null);

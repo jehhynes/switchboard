@@ -80,7 +80,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       },
       seen: { hostFocus: () => {} },
       dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
-      layout: { listing: () => false },
+      layout: { listing: () => false, maximize: () => undefined },
       history: { kind: { shows: () => true } },
       rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()), openOutside: (row, url) => void opened.push(`outside ${row.ticketId} ${url}`) }),
     });

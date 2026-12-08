@@ -80,8 +80,8 @@ export interface LinksOwners {
   seen: Pick<SeenMarks, 'hostFocus'>;
   /** The list header's dialogs, where Get the browser extension offers the extension's download. */
   dialogs: Pick<HeaderDialog, 'open'>;
-  /** Whether the phone's list shows in the conversation's place, where no website frame shows. */
-  layout: Pick<PageLayoutSlice, 'listing'>;
+  /** Whether the phone's list shows in the conversation's place, where no website frame shows; a pool ticket shown restores the maximized column. */
+  layout: Pick<PageLayoutSlice, 'listing' | 'maximize'>;
   /** History's tab kind: a work item with links opens on Browser while History is closed. */
   history: { readonly kind: Pick<TabKind, 'shows'> };
   /**
@@ -241,6 +241,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
       return false;
     }
 
+    // The maximized column restores, as the pool ticket's pane has no column beside it.
+    owners.layout.maximize(false);
     tabs.showPool(key, workItemId());
     iframe.follow(row);
     iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(ports.linkKinds, row)[0]!.url));

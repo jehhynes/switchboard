@@ -895,10 +895,14 @@ describe('the page in use', () => {
 
     await hello(source, { settings: { iframeBrowser: true }, groups }); await flush();
     expect(root.classList.contains('wide')).toBe(true);
+    await click('#detail .panel-max'); await flush();
+    expect(root.classList.contains('maximized')).toBe(true);
     posts = [];
 
-    // The click shows the ticket in the conversation's place, with the pool ticket's tabs alone and no column, and asks the server for nothing.
+    // The click shows the ticket in the conversation's place, with the pool ticket's tabs alone and no column, and asks the server for nothing;
+    // the maximized column restores.
     await click('#list .row[data-row="ticket:9"]'); await flush();
+    expect(root.classList.contains('maximized')).toBe(false);
     expect(root.querySelector('#list .row-menu')).toBeNull();
     expect(root.querySelector('#list .row.selected')?.getAttribute('data-row')).toBe('ticket:9');
     expect(root.querySelector('#list .row[data-row="ticket:9"]')?.getAttribute('aria-current')).toBe('true');

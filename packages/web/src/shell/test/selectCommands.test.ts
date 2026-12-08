@@ -50,7 +50,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
       session: { scope: () => shown },
       rowControl: { take: () => (done.push('take'), null) },
       tabs: { fold: () => void done.push('fold'), clearChoices: () => void done.push('chosen') },
-      layout: { listing: layout.listing, chooseList: layout.chooseList, wide: () => options.wide === true },
+      layout: { listing: layout.listing, chooseList: layout.chooseList, wide: () => options.wide === true, maximize: layout.maximize },
       parts: () => ({
         list: {
           focusRow: (key) => void done.push(`focusRow ${key}`),
