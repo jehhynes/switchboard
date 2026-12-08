@@ -1,21 +1,10 @@
 import { open } from 'node:fs/promises';
 import type { BigIntStats } from 'node:fs';
 import { join } from 'node:path';
+import type { LogName, LogTail } from '@switchboard/core/logRoutes';
 
-export const SERVER_LOG_LINES = 500;
-export const SERVER_LOG_MAX_LINES = 20_000;
 /** Bound both the work and the response, even for a file with no newlines. */
 export const SERVER_LOG_MAX_BYTES = 4 * 1024 * 1024;
-
-/**
- * A log tail: `file` names the file read (its inode and birth time), so a reader can tell a rotated or replaced file, and `size` its length
- * then, so it can tell a truncated one.
- */
-export type LogTail = { text: string; more: boolean; limited: boolean; missing: boolean; file: string; size: number };
-
-/** The logs the page can read: the server's and the terminal holder's. */
-export const LOG_NAMES = ['server', 'holder'] as const;
-export type LogName = (typeof LOG_NAMES)[number];
 
 /** Each log's fixed file in the Switchboard folder. */
 const LOG_FILES: Record<LogName, string> = { server: 'server.log', holder: 'holder.log' };

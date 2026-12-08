@@ -1,6 +1,6 @@
 import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import type { ReadModel } from '../read-model/readModel.js';
-import { HOLDER_LIST, HOLDER_RESTART_CONTROL, HOLDER_STOP } from '../routes/controlRoutes.js';
+import { HOLDER_LIST, HOLDER_RESTART_CONTROL, HOLDER_STOP } from '@switchboard/core/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import type { HeldSessions } from './heldSessions.js';

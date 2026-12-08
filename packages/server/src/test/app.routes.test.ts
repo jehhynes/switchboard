@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as extensionRoutes from '@switchboard/core/extensionRoutes';
 import * as sessionInputRoutes from '@switchboard/core/sessionInputRoutes';
 import { describe, expect, it } from 'vitest';
-import * as serverLogRoute from '../log/serverLogRoute.js';
-import * as controlRoutes from '../routes/controlRoutes.js';
+import * as controlRoutes from '@switchboard/core/controlRoutes';
 import { listenHttp } from '../routes/http.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { useAppHome, start, writeSettings } from './appFixtures.js';
@@ -34,7 +33,7 @@ async function routeModules(): Promise<Record<string, unknown>[]> {
 
 /** Every route the declaration modules declare, by path: each exported route, and the report and claim routes the report tools declare. */
 async function declaredRoutes(): Promise<Map<string, { path: string; access?: { scope?: unknown; control?: unknown; extension?: unknown } }>> {
-  const modules = [...(await routeModules()), serverLogRoute, controlRoutes];
+  const modules = await routeModules();
   const exported = modules.flatMap((module) => Object.values(module) as unknown[]);
   const routes = [...exported, controlRoutes.reportRoute(reportTools()), controlRoutes.claimRoute(reportTools())].filter(
     (value): value is { path: string; access?: { scope?: unknown; control?: unknown; extension?: unknown } } => typeof value === 'object' && value !== null && 'path' in value && typeof value.path === 'string' && value.path.startsWith('/'),

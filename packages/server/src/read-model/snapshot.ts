@@ -5,7 +5,8 @@ import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, Sou
  */
 import type { Approval, Comment, ConversationState, Link, Playbook, Provider, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
 import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
-import type { HeldSession, HolderState } from '../sessions/held.js';
+import type { HeldSession } from '@switchboard/core/controlRoutes';
+import type { HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
 import type { KeyLabels, RepoKeys } from './rows.js';
 

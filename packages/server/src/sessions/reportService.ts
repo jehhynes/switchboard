@@ -4,7 +4,7 @@ import { reportedWorktree } from '../git/worktrees.js';
 import type { Git } from '../git/command.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import type { SourcesService } from '../sources/service.js';
-import type { ReportBody } from './report.js';
+import type { ReportBody } from '@switchboard/core/controlRoutes';
 import type { SessionStarts } from './sessionStarts.js';
 import { sessionOpsOf } from './sessionOps.js';
 

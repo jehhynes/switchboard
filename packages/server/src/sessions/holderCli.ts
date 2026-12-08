@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { HolderClient, PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { findHeld, heldFromHolder, heldTexts, isClientTerminal } from './held.js';
-import type { HeldSession } from './held.js';
+import type { HeldSession } from '@switchboard/core/controlRoutes';
 
 const USAGE = 'Usage:\n  holder list\n  holder stop <Switchboard session ID, agent session ID or its first 8 characters>\n  holder stop --all [--yes]\n';
 

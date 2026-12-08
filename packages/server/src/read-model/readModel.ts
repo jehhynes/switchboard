@@ -11,7 +11,7 @@ import { pageActions } from '../work-item-actions/pageActions.js';
 import type { PageAction } from '@switchboard/core/rowRoutes';
 import { pageOpens } from '../work-item-actions/pageOpens.js';
 import type { PageOpen } from '../work-item-actions/pageOpens.js';
-import type { HeldSession } from '../sessions/held.js';
+import type { HeldSession } from '@switchboard/core/controlRoutes';
 import { boardTicketsOf } from './boardTickets.js';
 import { noticesOf } from './notices.js';
 import type { InfoNotice, Notice, PageNotice } from './notices.js';

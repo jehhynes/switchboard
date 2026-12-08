@@ -1,6 +1,6 @@
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
-import { PAGE_DEVICES, PAGE_PAIR, PAGE_REVOKE } from '../routes/controlRoutes.js';
+import { PAGE_DEVICES, PAGE_PAIR, PAGE_REVOKE } from '@switchboard/core/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import { deviceId } from './pageAccess.js';

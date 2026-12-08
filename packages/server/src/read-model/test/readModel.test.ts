@@ -7,7 +7,7 @@ import { turnOf } from '@switchboard/core/group';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
 import type { PageRow } from '../readModel.js';
 import { CONTROL_GLYPHS } from '../rows.js';
-import type { HeldSession } from '../../sessions/held.js';
+import type { HeldSession } from '@switchboard/core/controlRoutes';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';

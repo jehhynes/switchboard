@@ -3,9 +3,6 @@ import { resolve } from 'node:path';
 import { argValue, reportTools } from '@switchboard/core';
 import type { ArgType, Registry, ReportTool } from '@switchboard/core';
 
-/** A report the server takes at `/report`: its session, its kind and the arguments its tool declares. */
-export type ReportBody = { sessionId: string; kind: string } & Record<string, unknown>;
-
 /** The Windows root that Git Bash puts in front of an argument starting with `/` (mechanics M20), or null outside Git Bash. */
 export function gitBashRoot(env: NodeJS.ProcessEnv, run: (file: string, args: string[]) => string = runSync): string | null {
   if (env['MSYSTEM'] === undefined) {

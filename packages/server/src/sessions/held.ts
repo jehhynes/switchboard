@@ -1,35 +1,5 @@
+import type { HeldSession } from '@switchboard/core/controlRoutes';
 import type { SessionEntry } from '@switchboard/holder';
-
-/**
- * A terminal the terminal holder lists, joined with the store by its owner data's session when the server reads it (architecture.md § Visibility of
- * held sessions).
- */
-export interface HeldSession {
-  /** The ID the holder holds the terminal under. */
-  terminal: string;
-  /** The Switchboard session the terminal belongs to, from its owner data; the terminal's own ID for one spawned without owner data. */
-  session: string;
-  /** The terminal's part in its session, from its owner data: `agent` for the session's own process, `console` for a client of it; null without owner data. */
-  role: string | null;
-  label: string;
-  /** The session's work item, from the store, else from the holder's owner data. */
-  workItemId: number | null;
-  /** The work item's key, `<source> <source key>`, from the store, else from the holder's owner data. */
-  key: string | null;
-  /** The agent's own session ID, such as Claude's session ID or a Codex thread ID: the store's current one, else the holder's owner data's. */
-  nativeSessionId: string | null;
-  cwd: string;
-  /** The session's state for an active session of the store, else the holder's own: `live` or `exited`. */
-  state: string;
-  /** The last input or output, or the start when there was none. */
-  idleSince: number;
-  memoryBytes: number | null;
-  clients: number;
-  exitedAt: number | null;
-  exitCode: number | null;
-  /** A live process no active session of the store holds. */
-  orphan: boolean;
-}
 
 /** A restart of the terminal holder to the installed build, as the web page shows it (architecture.md § Restarting the holder). */
 export type HolderRestartState =

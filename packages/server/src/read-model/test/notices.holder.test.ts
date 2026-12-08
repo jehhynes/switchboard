@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readModel } from '../readModel.js';
 import type { Notice } from '../notices.js';
-import type { HeldSession } from '../../sessions/held.js';
+import type { HeldSession } from '@switchboard/core/controlRoutes';
 import { item, NOW, session, snapshot } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';

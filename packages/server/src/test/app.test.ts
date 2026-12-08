@@ -11,7 +11,7 @@ import { Paused } from '../activity.js';
 import { createServerApp } from '../root.js';
 import { noneInstalled } from '../new-session/providerList.js';
 import { parseAction as parseOperatorAction } from '../work-item-actions/operatorEvents.js';
-import { parseReport } from '../routes/controlRoutes.js';
+import { parseReport } from '@switchboard/core/controlRoutes';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -27,7 +27,7 @@ import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { SOURCES_POLL } from '@switchboard/core/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
-import { SERVER_LOG } from '../log/serverLogRoute.js';
+import { SERVER_LOG } from '@switchboard/core/logRoutes';
 import { heldRecord } from '@switchboard/claude';
 
 useAppHome();

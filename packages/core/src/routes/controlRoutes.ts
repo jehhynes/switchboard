@@ -1,14 +1,49 @@
 // The control port's routes (architecture.md § Server lifecycle), which sessions' report commands, the contract hook, the terminal holder and the
 // CLI call with the bearer token from server.json, each declared once with its input and answer. Only `/server` answers without the token.
-import { reportInput, reportTools } from '@switchboard/core';
-import type { ControlRoute, Registry, ReportTool, ServerIdentity } from '@switchboard/core';
-import { arrayOf, absentOr, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema, viewOf } from '@switchboard/core/schema';
-import type { Schema } from '@switchboard/core/schema';
-import { DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
-import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
-import type { HeldView } from '@switchboard/core/heldRoutes';
-import type { ReportBody } from '../sessions/report.js';
-import type { HeldSession } from '../sessions/held.js';
+import type { ServerIdentity } from '../folders/serverRecord.js';
+import type { Registry } from '../registry.js';
+import { reportInput, reportTools } from '../reports/reports.js';
+import type { ReportTool } from '../reports/reports.js';
+import type { ControlRoute } from './route.js';
+import { arrayOf, absentOr, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema, viewOf } from './schema.js';
+import type { Schema } from './schema.js';
+import { DEVICES, PAIR } from './deviceRoutes.js';
+import type { DeviceView, Pairing } from './deviceRoutes.js';
+import type { HeldView } from './heldRoutes.js';
+
+/** A report the server takes at `/report`: its session, its kind and the arguments its tool declares. */
+export type ReportBody = { sessionId: string; kind: string } & Record<string, unknown>;
+
+/**
+ * A terminal the terminal holder lists, joined with the store by its owner data's session when the server reads it (architecture.md § Visibility of
+ * held sessions).
+ */
+export interface HeldSession {
+  /** The ID the holder holds the terminal under. */
+  terminal: string;
+  /** The Switchboard session the terminal belongs to, from its owner data; the terminal's own ID for one spawned without owner data. */
+  session: string;
+  /** The terminal's part in its session, from its owner data: `agent` for the session's own process, `console` for a client of it; null without owner data. */
+  role: string | null;
+  label: string;
+  /** The session's work item, from the store, else from the holder's owner data. */
+  workItemId: number | null;
+  /** The work item's key, `<source> <source key>`, from the store, else from the holder's owner data. */
+  key: string | null;
+  /** The agent's own session ID, such as Claude's session ID or a Codex thread ID: the store's current one, else the holder's owner data's. */
+  nativeSessionId: string | null;
+  cwd: string;
+  /** The session's state for an active session of the store, else the holder's own: `live` or `exited`. */
+  state: string;
+  /** The last input or output, or the start when there was none. */
+  idleSince: number;
+  memoryBytes: number | null;
+  clients: number;
+  exitedAt: number | null;
+  exitCode: number | null;
+  /** A live process no active session of the store holds. */
+  orphan: boolean;
+}
 
 const token = { localOnly: true, control: 'token', scope: 'none' } as const;
 /** A body the route does not read: any JSON, an empty body included. */

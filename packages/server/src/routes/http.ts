@@ -13,7 +13,7 @@ import type { ExtensionRouteHandler } from './extension.js';
 import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
 import { NO_ARTIFACT } from './commandResult.js';
 import type { PageAsset } from './fileReplies.js';
-import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from './controlRoutes.js';
+import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@switchboard/core/controlRoutes';
 import { cookieValue, deviceLabel, PAGE_COOKIE, pageCookie, pageOrigin, PUBLIC_PAGE_FILES } from '../access/pageAccess.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';

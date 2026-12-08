@@ -197,6 +197,16 @@
       "source": "./src/routes/tabRoutes.ts",
       "types": "./dist/routes/tabRoutes.d.ts",
       "default": "./dist/routes/tabRoutes.js"
+    },
+    "./logRoutes": {
+      "source": "./src/routes/logRoutes.ts",
+      "types": "./dist/routes/logRoutes.d.ts",
+      "default": "./dist/routes/logRoutes.js"
+    },
+    "./controlRoutes": {
+      "source": "./src/routes/controlRoutes.ts",
+      "types": "./dist/routes/controlRoutes.d.ts",
+      "default": "./dist/routes/controlRoutes.js"
     }
   },
   "scripts": {

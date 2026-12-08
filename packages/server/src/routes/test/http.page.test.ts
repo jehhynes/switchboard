@@ -20,7 +20,7 @@ import { REFUSAL, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@s
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
 import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@switchboard/core/listHeaderRoutes';
 import { serverLogRoute } from '../../log/serverLogRoute.js';
-import type { LogName, LogTail } from '../../log/serverLog.js';
+import type { LogName, LogTail } from '@switchboard/core/logRoutes';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY } from '@switchboard/core/conversationRoutes';
