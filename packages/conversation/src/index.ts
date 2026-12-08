@@ -2,7 +2,6 @@ export * from './adapter.js';
 export * from './fileTail.js';
 export * from './replies/tags.js';
 
-export * from './log.js';
 export * from './questions/questions.js';
 export * from './conversationRules.js';
 export * from './replies/messageTags.js';

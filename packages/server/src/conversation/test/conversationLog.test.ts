@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { storeOwners } from './owners.js';
-import { ConversationLog } from '../log.js';
-import type { ConversationChange } from '../log.js';
-import { migrated } from './migrated.js';
+import { storeOwners } from '../../test/owners.js';
+import { ConversationLog } from '../conversationLog.js';
+import type { ConversationChange } from '@switchboard/conversation';
+import { migrated } from '../../test/migrated.js';
 
 class Screen extends ConversationLog {
   screen(text: string): string { return this.publish(text, 5, false, 'screen', undefined); }

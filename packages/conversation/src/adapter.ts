@@ -1,6 +1,43 @@
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
-import type { ConversationChange, ConversationStore, Via } from './log.js';
+import type { ConversationQueries, ConversationReply, ConversationState } from '@switchboard/core';
+import type { ArtifactTag } from './replies/tags.js';
 import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '@switchboard/core/sessionRoutes';
+
+/** The conversation queries the conversation layer makes; the server passes the store's. */
+export type ConversationStore = Pick<
+  ConversationQueries,
+  | 'addMessage'
+  | 'updateMessage'
+  | 'message'
+  | 'replyOfApiMessage'
+  | 'setApiMessage'
+  | 'replyBlocks'
+  | 'messageByTranscriptUuid'
+  | 'provisionalMessages'
+  | 'typedAwaitingTranscript'
+  | 'placeLast'
+  | 'addReply'
+  | 'updateReply'
+  | 'reply'
+  | 'latestReplies'
+  | 'latestMessageId'
+  | 'hasTranscriptEntry'
+  | 'checkpoint'
+  | 'setCheckpoint'
+  | 'setState'
+  | 'state'
+>;
+
+/** What changed in a session's conversation, for the windows that show it. */
+export type ConversationChange =
+  | { type: 'message'; message: ConversationMessage }
+  | { type: 'reply'; reply: ConversationReply }
+  | { type: 'state'; state: ConversationState }
+  /** A reply's transcript copy names files outside the artifact folder as artifacts (architecture.md § Artifacts); each tag sent once per reply. */
+  | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] };
+
+/** Where a published copy came from. */
+export type Via = 'screen' | 'transcript';
 
 /**
  * The server's hold on a session's input: its place in the session's lane, after the operations admitted before it, such as an end or a

@@ -1,41 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
-import type { ConversationMessage, ConversationQueries, ConversationReply, ConversationState } from '@switchboard/core';
-import type { ConversationSink, SessionLog } from './adapter.js';
-import { parseReply } from './replies/tags.js';
-import type { ArtifactTag, ReplyState } from './replies/tags.js';
-
-/** The conversation queries the conversation layer makes; the server passes the store's. */
-export type ConversationStore = Pick<
-  ConversationQueries,
-  | 'addMessage'
-  | 'updateMessage'
-  | 'message'
-  | 'replyOfApiMessage'
-  | 'setApiMessage'
-  | 'replyBlocks'
-  | 'messageByTranscriptUuid'
-  | 'provisionalMessages'
-  | 'typedAwaitingTranscript'
-  | 'placeLast'
-  | 'addReply'
-  | 'updateReply'
-  | 'reply'
-  | 'latestReplies'
-  | 'latestMessageId'
-  | 'hasTranscriptEntry'
-  | 'checkpoint'
-  | 'setCheckpoint'
-  | 'setState'
-  | 'state'
->;
-
-/** What changed in a session's conversation, for the windows that show it. */
-export type ConversationChange =
-  | { type: 'message'; message: ConversationMessage }
-  | { type: 'reply'; reply: ConversationReply }
-  | { type: 'state'; state: ConversationState }
-  /** A reply's transcript copy names files outside the artifact folder as artifacts (architecture.md § Artifacts); each tag sent once per reply. */
-  | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] };
+import type { ConversationReply } from '@switchboard/core';
+import { parseReply } from '@switchboard/conversation';
+import type { ArtifactTag, ConversationChange, ConversationSink, ConversationStore, ReplyState, SessionLog, Via } from '@switchboard/conversation';
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
 export interface ConversationDeps {
@@ -45,10 +11,6 @@ export interface ConversationDeps {
   onChange(change: ConversationChange): void;
   log(line: string, level?: LogLevel): void;
 }
-
-/** Where a published copy came from. */
-export type Via = 'screen' | 'transcript';
-
 
 /** Shared conversation storage, reply tags, states and rewrites. Native IDs make history replay idempotent. */
 export class ConversationLog implements ConversationSink, SessionLog {

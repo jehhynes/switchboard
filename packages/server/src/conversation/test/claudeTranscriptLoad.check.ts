@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { afterEach, expect, it } from 'vitest';
 import type { Session } from '@switchboard/core';
-import { ConversationLog } from '@switchboard/conversation';
+import { ConversationLog } from '../conversationLog.js';
 import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug } from '@switchboard/claude';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';

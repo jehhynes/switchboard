@@ -5,7 +5,8 @@ import type { ConversationMessage, ConversationReply, ConversationState, Provide
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
-import { ConversationLog, SUPERSEDED, messageTags } from '@switchboard/conversation';
+import { SUPERSEDED, messageTags } from '@switchboard/conversation';
+import { ConversationLog } from './conversationLog.js';
 import type { ContextDetails, ContextView } from '@switchboard/core/sessionRoutes';
 import type { MessageAnswer } from '@switchboard/core';
 import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@switchboard/core/pageEvents';
