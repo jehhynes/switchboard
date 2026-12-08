@@ -103,4 +103,18 @@ describe('the layer rule', () => {
       "apps/server/src/b.ts imports @switchboard/core: core's root entry is the source-plugin contract for other repositories; import core's subpath",
     ]);
   });
+
+  it("refuses a module's production import of the server, by name or relative path, and allows its tests' and another workspace's", () => {
+    write('packages/claude/src/a.ts', "import { Store } from '@switchboard/server';\nimport type { Row } from '@switchboard/server/rows';\nimport { x } from '../../shared/src/x.js';\n");
+    write('packages/zoho/src/b.ts', "export type { Contributions } from '@switchboard/server';\nimport type { Store } from '../../server/src/db/store.js';\n");
+    write('packages/codex/src/test/a.test.ts', "import { Store } from '@switchboard/server';\n");
+    write('packages/web/src/c.ts', "import type { Row } from '@switchboard/server/rows';\n");
+
+    expect(checkLayers(root)).toEqual([
+      'packages/claude/src/a.ts imports @switchboard/server: a module imports no server code',
+      'packages/claude/src/a.ts imports @switchboard/server/rows: a module imports no server code',
+      'packages/zoho/src/b.ts imports @switchboard/server: a module imports no server code',
+      'packages/zoho/src/b.ts imports ../../server/src/db/store.js: a module imports no server code',
+    ]);
+  });
 });

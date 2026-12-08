@@ -1,7 +1,8 @@
 // The layer rule of docs/target-architecture.md § 3.1, which `npm run verify` and the pre-commit hook check: `shared` imports no other
 // workspace and no Node module; `domain` imports only `shared`, not the route, event or schema declaration modules, and only types from
 // the route files, so it declares no route or event; no workspace imports core's root entry, which holds only the source-plugin contract
-// for plugins in other repositories, and so no Node code. A test may import what its subject's tests need; production code may not.
+// for plugins in other repositories, and so no Node code; no module (an implementation package) imports the server. A test may import what
+// its subject's tests need; production code may not.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, posix } from 'node:path';
@@ -12,7 +13,7 @@ const DECLARATIONS = new Set(['@switchboard/shared/routes/route', '@switchboard/
 
 /**
  * Each layer's workspace and why an import from its production code is refused, or null when it is allowed; `typeOnly` is true when the
- * import brings in types alone.
+ * import brings in types alone, and `target` is a relative specifier resolved from the repository root, such as `packages/server/src/x.js`.
  */
 export const LAYERS = [
   {
@@ -31,6 +32,12 @@ export const LAYERS = [
     // Every workspace.
     dir: null,
     refuses: (specifier) => (specifier === '@switchboard/core' ? "core's root entry is the source-plugin contract for other repositories; import core's subpath" : null),
+  },
+  {
+    // The modules, without the folder boundary the layers above have.
+    dirs: ['packages/claude', 'packages/codex', 'packages/github', 'packages/zoho'],
+    refuses: (specifier, typeOnly, target) =>
+      specifier === '@switchboard/server' || specifier.startsWith('@switchboard/server/') || target.startsWith('packages/server/') ? 'a module imports no server code' : null,
   },
 ];
 
@@ -88,12 +95,13 @@ export function specifiers(path, text) {
 export function checkLayers(root, layers = LAYERS) {
   const failures = [];
 
-  for (const { dir, refuses } of layers) {
-    for (const folder of dir === null ? workspaces(root) : [dir]) {
+  for (const { dir, dirs, refuses } of layers) {
+    for (const folder of dirs ?? (dir === null ? workspaces(root) : [dir])) {
       for (const file of sourceFiles(root, `${folder}/src`)) {
         for (const { specifier, typeOnly } of imports(file, readFileSync(join(root, file), 'utf8'))) {
-          const outside = dir !== null && specifier.startsWith('.') && !posix.join(dirname(file).replace(/\\/g, '/'), specifier).startsWith(`${dir}/`);
-          const reason = outside ? `${dir} imports nothing outside its folder by a relative path` : refuses(specifier, typeOnly);
+          const target = specifier.startsWith('.') ? posix.join(dirname(file).replace(/\\/g, '/'), specifier) : specifier;
+          const outside = typeof dir === 'string' && specifier.startsWith('.') && !target.startsWith(`${dir}/`);
+          const reason = outside ? `${dir} imports nothing outside its folder by a relative path` : refuses(specifier, typeOnly, target);
 
           if (reason !== null) failures.push(`${file} imports ${specifier}: ${reason}`);
         }
