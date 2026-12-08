@@ -379,14 +379,14 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     });
 
     it('keeps each card\'s draft for every window, sends it in hello and as questions events, and refuses a malformed one', async () => {
-      const { service, open, view } = setupCards();
+      const { service, hub, open, view } = setupCards();
       const mine = open(2);
       const draft = { step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: null }, 'keep-route': { letters: [], other: 'later' } } };
 
       expect((mine.frames[0] as { questions?: { open: number; oldest: string } }).questions).toMatchObject({ sessionId: 's2', open: 2, oldest: 'reply:q1', drafts: {}, carried: [], answers: {} });
       expect(await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft })).toEqual({ status: 200, body: { done: true } });
       expect(mine.frames.filter((frame) => frame.type === 'questions').at(-1)).toMatchObject({ questions: { drafts: { 'reply:q1': draft } } });
-      expect(service.hello(mine.key)['questions']).toMatchObject({ drafts: { 'reply:q1': draft } });
+      expect(hub.hello(mine.key)['questions']).toMatchObject({ drafts: { 'reply:q1': draft } });
 
       const refused = async (patch: Record<string, unknown>) => (await cardDraftVia(service, { pageKey: mine.key, scopeGen: 1, opId: 'd2', sessionId: 's2', card: 'reply:q1', draft, ...patch })).status;
 
@@ -424,7 +424,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const repeat = { scopeGen: 1, opId: 'x-keep-route', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' };
 
       expect(await cardDismissVia(service, { ...repeat, pageKey: again.key })).toEqual({ status: 200, body: { done: true } });
-      expect(await cardDismissVia(make(), { ...repeat, pageKey: mine.key })).toEqual({ status: 200, body: { done: true } });
+      expect(await cardDismissVia(make().service, { ...repeat, pageKey: mine.key })).toEqual({ status: 200, body: { done: true } });
       // The repeat still needs the page's scope, and the same opId for another question is refused.
       expect((await cardDismissVia(service, { ...repeat, pageKey: mine.key, scopeGen: 9 })).status).toBe(409);
       expect((await cardDismissVia(service, { ...repeat, pageKey: mine.key, sessionId: 's1' })).status).toBe(403);

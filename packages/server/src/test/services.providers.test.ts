@@ -14,6 +14,7 @@ import type { ContextResult, Playbook, PolledTicket, PollResult, Session, Sessio
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import { PageScopes } from '../access/pageScopes.js';
+import { PageHub } from '../page/pageHub.js';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
 import { questionCardOpen } from '../flow/flowRunner.js';
 import { repoKeysOf } from '../read-model/snapshot.js';
@@ -376,10 +377,12 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     services = h.services;
+    const pageScopes = new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId) }, newKey: () => 'k' });
     const service = claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: h.activity,
       store: h.store,
-      pageScopes: new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId) }, newKey: () => 'k' }),
+      pageScopes,
+      hub: new PageHub({ isPage: (key) => pageScopes.isPage(key), now: () => T0 }),
       projectsDir: join(home, 'projects'),
       claudeConfig: join(home, '.claude.json'),
       screen: async () => null,

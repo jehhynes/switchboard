@@ -13,6 +13,7 @@ import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
 import { PageScopes } from '../../access/pageScopes.js';
+import { PageHub } from '../../page/pageHub.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../read-model/readModel.js';
@@ -69,6 +70,11 @@ export function stored(store: Store, view: ReturnType<typeof world>): void {
   }
 }
 
+
+/** The page's streams over these pages, as the server makes them. */
+export function hubOf(scopes: PageScopes, now: () => number = () => NOW): PageHub {
+  return new PageHub({ isPage: (key) => scopes.isPage(key), now });
+}
 
 /** A page key showing the work item, as a page has once it selected it (architecture.md § Web page). */
 export function pageOn(scopes: PageScopes, view: Snapshot, workItemId: number): string {
@@ -159,11 +165,12 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDep
   let id = 0;
   let hooks = true;
   const activity = new Activity();
-  const make = () =>
-    declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+  /** A service with its own hub, as a new server makes them. */
+  const make = (hub = hubOf(scopes, () => held.clock)) => ({ hub, service: declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
       pageScopes: scopes,
+      hub,
       projectsDir: projects,
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
@@ -179,8 +186,8 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDep
       // Every connected page is one sign-in's.
       actor: (key) => (scopes.isPage(key) ? 'alex' : null),
       ...extra,
-    }));
-  const service = make();
+    })) });
+  const { hub, service } = make();
 
   stored(store, view);
   store.sessions.updateSession('s2', { launchId: 'launch-1' });
@@ -193,11 +200,11 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ClaudeServiceDep
     const key = pageOn(scopes, view.view, workItemId);
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-    service.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
     return { key, frames };
   };
   const body = (key: string, patch: Record<string, unknown> = {}) => ({ pageKey: key, scopeGen: 1, opId: 'op-1', sessionId: 's2', launch: 'launch-1', text: 'Fix the build', ...patch });
 
-  return { store, view, service, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
+  return { store, view, service, hub, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
 }

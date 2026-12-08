@@ -12,7 +12,7 @@ import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
-import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
+import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hubOf } from './conversationFixtures.js';
 import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
@@ -33,10 +33,12 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     const held = new FakeHeld();
     let id = 0;
     const titles: Array<{ workItemId: number; title: string; origin: string }> = [];
+    const hub = hubOf(scopes);
     const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
+      hub,
       projectsDir: projects,
       ...(transcriptReadBytes === undefined ? {} : { transcriptReadBytes }),
       claudeConfig: join(dir, '.claude.json'),
@@ -68,7 +70,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
       const key = pageOn(scopes, snapshot([...view.view.workItems, ...standaloneItems]), workItemId);
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-      service.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+      hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
       return { key, frames };
     };
@@ -77,7 +79,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
       writeFileSync(join(projects, projectSlug('D:/w12'), `${native}.jsonl`), lines.map((line) => `${line}\n`).join(''));
     };
 
-    return { store, view, scopes, service, standalone, open, transcript, titles, logs };
+    return { store, view, scopes, service, hub, standalone, open, transcript, titles, logs };
   }
 
   it('reads Claude automatic and manual titles from the transcript', async () => {
@@ -200,10 +202,12 @@ describe('ConversationService', () => {
     const projects = join(dir, 'projects');
     const logs: string[] = [];
     let id = 0;
+    const hub = hubOf(scopes, () => held.clock);
     const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
+      hub,
       projectsDir: projects,
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
@@ -231,12 +235,12 @@ describe('ConversationService', () => {
     const open = (workItemId: number) => {
       const key = pageOn(scopes, view.view, workItemId);
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
-      const stream = service.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }))!;
+      const stream = hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }))!;
 
       return { key, frames, stream };
     };
 
-    return { store, view, scopes, service, transcript, reply, open, logs, held };
+    return { store, view, scopes, service, hub, transcript, reply, open, logs, held };
   }
 
   it('sends the questions a reply asks or withdraws with the reply, not once the conversation settles (PRD R103)', async () => {
@@ -375,7 +379,7 @@ describe('ConversationService', () => {
   });
 
   it('refuses a stream for a key no window holds, and history for a forged session, another window or a stale scope generation', async () => {
-    const { view, service, transcript, reply, open, store } = setup();
+    const { view, service, hub, transcript, reply, open, store } = setup();
 
     transcript('D:/w12', 'n2', [reply('a1', 'One.'), reply('a2', 'Two.')]);
     await service.poll();
@@ -383,7 +387,7 @@ describe('ConversationService', () => {
     const { key } = open(2);
     const other = open(3).key;
 
-    expect(service.open('forged', () => undefined)).toBeNull();
+    expect(hub.open('forged', () => undefined)).toBeNull();
     expect(service.history(key, { scopeGen: 1, sessionId: 's3', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history(other, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history('forged', { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
@@ -724,7 +728,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
       });
     };
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'k1' });
-    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
+    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, hub: hubOf(scopes), projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), tracked: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
     const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 

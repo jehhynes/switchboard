@@ -78,7 +78,9 @@ import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { rowRoutes } from './work-item-actions/rowCommands.js';
-import { SETTINGS, SETTINGS_RELOADED, NOTICE, VIEWED } from '@switchboard/protocol/events';
+import { NOTICE, VIEWED } from '@switchboard/protocol/events';
+import { PageHub } from './page/pageHub.js';
+import { PageSettings } from './settings/pageSettings.js';
 
 /** How long a session the server keeps stays idle before it is released, unless `--idle-release-ms` sets another limit (PRD R95, R107). */
 const IDLE_MS = 60 * 60_000;
@@ -394,7 +396,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
   const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) } });
   // The bell's notices' first times and dismissals, and the one-time notices (architecture.md § Web page, List header).
-  const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => conversation.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => conversation.notify(key, NOTICE, { notice }) });
+  // The page's streams, which every feature publishes through (architecture.md § Web page).
+  const hub = new PageHub({ isPage: (key) => scopes.isPage(key), now });
+  const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => hub.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => hub.notify(key, NOTICE, { notice }) });
   const builder = new SnapshotBuilder({
     inputs: () => services.snapshotInputs(),
     inThread: (inputs) => {
@@ -426,7 +430,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...inScope,
     folders: (scope) => explorerFolders(explorer, scope),
     viewed: { list: (workItemId, range) => store.pageState.viewedFiles(workItemId, range), set: (workItemId, range, path, hash) => store.pageState.setViewedFile(workItemId, path, hash, now(), range) },
-    viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => conversation.notify(key, VIEWED, { workItemId, ...payload })),
+    viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => hub.notify(key, VIEWED, { workItemId, ...payload })),
   });
   const pageStack = new PageStack({ ...inScope, codeHosts, pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId), workItemAt: (path) => store.work.workItemAtWorktree(path) });
   const pageTree = new PageTree({ ...inScope, folders: (scope) => explorerFolders(explorer, scope) });
@@ -443,7 +447,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const titles = conversationTitles(store.work, (event) => flow.send(event));
   const input = { reserve: (sessionId: string, start: string | null, kind: 'send' | 'answer') => held.reserve(sessionId, start, kind), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
   const views = () => builder.views();
-  const viewSettings = () => ({ foldReplyDetails: settings().web.foldReplyDetails, messageTimes: settings().web.messageTimes, iframeBrowser: settings().web.iframeBrowser });
   const conversation: ConversationService = new ConversationService({
     activity,
     reports: tools,
@@ -457,6 +460,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       ),
     store,
     pageScopes: scopes,
+    hub,
     switchboardFolder,
     artifactTagged: (cwd, real) => {
       void learnExplorerFolder(explorer, cwd, real).then(
@@ -464,7 +468,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         (error: unknown) => log(`explorer: could not learn the folder of ${real}: ${String(error)}`, 'debug'),
       );
     },
-    viewSettings,
     titles: new Map(registered.all().map(([id, kind]) => [id, kind.titles])),
     input,
     tracked: (session) => followsTurns(registered, session),
@@ -485,18 +488,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     messageAdded: titles.messageAdded,
     log,
   });
-  /** settings.json or a source's state changed: every page's Settings reads the file again (PRD R54). */
-  const settingsChanged = (): void => {
-    for (const key of conversation.pages()) conversation.notify(key, SETTINGS_RELOADED, {});
-  };
+  const pageSettings = new PageSettings(hub, () => settings().web);
 
   config.onReload((next) => {
     remote.read(next.settings.web);
-
-    // Every window's view reads the settings again.
-    for (const key of scopes.keys()) conversation.notify(key, SETTINGS, { settings: viewSettings() });
-
-    settingsChanged();
+    pageSettings.reloaded();
   });
   remote.read(settings().web);
   flow.setConversationReader({ read: (sessionIds) => conversation.readNow(sessionIds), catchUp: (sessionId) => conversation.catchUp(sessionId), continueAfterLimit: (sessionId, text, guard) => conversation.continueAfterLimit(sessionId, text, guard) });
@@ -509,7 +505,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
     ...settingsRoutes({ configDir, providers, plugins, config: () => config.current(), enabled: () => sources.enabled(), recorded, snapshot: () => services.snapshot() }),
-    ...listHeaderRoutes({ sources, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => conversation.pageList(), sourcesChanged: settingsChanged, noticesChanged: () => conversation.pageListChanged() }),
+    ...listHeaderRoutes({ sources, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => conversation.pageList(), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => conversation.pageListChanged() }),
     providerListRoute(registered, () => config.current()),
     ...newSessionRoutes({
       providers: () => registered.all().map(([id, { label }]) => ({ id, label })),
@@ -542,7 +538,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     routes,
     activity,
-    ...pageApp({ access: store.access, now, remote, address, scopes, pageTargets, notices, conversation, pageConsole, asset: (name) => pageAsset(name, switchboardFolder), switchboardFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+    ...pageApp({ access: store.access, now, remote, address, scopes, pageTargets, notices, hub, conversation, pageConsole, asset: (name) => pageAsset(name, switchboardFolder), switchboardFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), now }),
     busy: () => store.sessions.activeSessions().length > 0,

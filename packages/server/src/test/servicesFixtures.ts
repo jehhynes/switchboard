@@ -21,6 +21,7 @@ import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PageScopes } from '../access/pageScopes.js';
+import { PageHub } from '../page/pageHub.js';
 import { composeServices } from '../root.js';
 import type { ServiceParts, Services } from '../root.js';
 import { WAKE_MS } from '../lifecycle/minuteTimer.js';
@@ -524,10 +525,12 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const { services, activity, store } = context;
   const sleeps: number[] = [];
   let ids = 0;
+  const pageScopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'k' });
   const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
-    pageScopes: new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'k' }),
+    pageScopes,
+    hub: new PageHub({ isPage: (key) => pageScopes.isPage(key), now: () => T0 }),
     projectsDir: join(home, 'projects'),
     claudeConfig: join(home, '.claude.json'),
     screen: async () => null,

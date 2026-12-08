@@ -240,6 +240,18 @@ describe('createServerApp', () => {
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"foldReplyDetails":true')) ? true : null));
   });
 
+  it("sends a page's views the web settings in its hello, and again as settings to an open stream when they change", async () => {
+    writeSettings({ sessions: { installHooks: false }, web: { foldReplyDetails: true } });
+    const app = await start();
+    const frames: Array<{ type: string; [field: string]: unknown }> = [];
+
+    app.conversation!(app.page!.opened(false), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    expect(frames[0]).toMatchObject({ type: 'hello', settings: { foldReplyDetails: true } });
+    writeSettings({ sessions: { installHooks: false }, web: { foldReplyDetails: false } });
+    await until(() => (frames.some((frame) => frame.type === 'settings') ? true : null));
+    expect(frames.find((frame) => frame.type === 'settings')).toMatchObject({ settings: { foldReplyDetails: false } });
+  });
+
   it('reads, checks and saves settings.json with its playbooks for the Settings window, refusing a stale version', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();

@@ -25,7 +25,7 @@ import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import type { PageHeader } from '../../read-model/readModel.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
-import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
+import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hubOf } from './conversationFixtures.js';
 import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRouteCalls.js';
 import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
@@ -59,6 +59,7 @@ describe('ConversationService artifacts', () => {
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
+    const hub = hubOf(scopes);
     const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       adapters: (one) => {
@@ -67,6 +68,7 @@ describe('ConversationService artifacts', () => {
       },
       store,
       pageScopes: scopes,
+      hub,
       projectsDir: join(dir, 'projects'),
       claudeConfig: join(dir, '.claude.json'),
       screen: async (one) => held.screen(one),
@@ -86,7 +88,7 @@ describe('ConversationService artifacts', () => {
       const key = scopes.openPage();
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-      service.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+      hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
       service.select(key, { workItemId });
 
       return { key, frames };
@@ -96,7 +98,7 @@ describe('ConversationService artifacts', () => {
     const open = (workItemId: number | null) => {
       const key = workItemId === null ? scopes.openPage() : pageOn(scopes, view.view, workItemId);
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
-      const stream = service.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }))!;
+      const stream = hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }))!;
 
       return { key, frames, stream };
     };
@@ -110,11 +112,11 @@ describe('ConversationService artifacts', () => {
       return path;
     };
 
-    return { w12, w3, view, service, open, put, scopes, store, openPage, tag, logged, tagged };
+    return { w12, w3, view, service, hub, open, put, scopes, store, openPage, tag, logged, tagged };
   }
 
   it("lists the files a reply's artifact tags name on its work item's pages only, follows their changes, and serves only them and the files under their folders", async () => {
-    const { service, store, openPage, tag, logged, tagged, w12 } = setup();
+    const { hub, service, store, openPage, tag, logged, tagged, w12 } = setup();
     const real = realpathSync.native(dir);
     const report = join(real, 'research', 'report', 'summary.md');
     const page = join(real, 'w12', 'plans', 'page.html');
@@ -150,7 +152,7 @@ describe('ConversationService artifacts', () => {
     expect(others.frames.filter((frame) => frame.type === 'artifact')).toEqual([]);
 
     // A page's hello lists them among the folder's artifacts, newest first.
-    expect(service.hello(mine.key)['artifacts']).toEqual([
+    expect(hub.hello(mine.key)['artifacts']).toEqual([
       { path: '@2/page.html', owner: 'external', kind: 'demo', title: 'The page', ext: 'html', type: 'html', updatedAt: 3_000_000, file: page.replaceAll('\\', '/') },
       { path: '@1/summary.md', owner: 'external', kind: 'research', title: 'Speech engines', ext: 'md', type: 'markdown', updatedAt: 2_000_000, file: report.replaceAll('\\', '/') },
       expect.objectContaining({ path: 'chat/copy.md' }),
@@ -296,7 +298,7 @@ describe('ConversationService artifacts', () => {
   });
 
   it("stops watching a work item's folder when its window's key closes, even while its conversation stream stays open", () => {
-    const { view, service, open, scopes } = setup();
+    const { hub, view, service, open, scopes } = setup();
     const mine = open(2);
 
     expect(service.watching()).toEqual([2]);
@@ -316,10 +318,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
+    const hub = hubOf(scopes);
     const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
+      hub,
       projectsDir: join(dir, 'projects'),
       titles: new Map<string, TitleReader>([
         ['claude', new ClaudeTitles({ transcripts: new ClaudeTranscripts(join(dir, 'projects')), now: () => NOW })],
@@ -354,12 +358,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       const key = scopes.openPage();
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-      service.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+      hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, openPage, focus, resumed, refuseResume, held, setHeader };
+    return { store, view, scopes, service, hub, openPage, focus, resumed, refuseResume, held, setHeader };
   }
 
   it("sends the list's header with the list, and again when only the header changes", () => {
@@ -388,7 +392,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   });
 
   it("keeps a page's tabs for its work item in the store, sends them in hello and to the other pages showing it, and refuses another work item", () => {
-    const { service, openPage, scopes, view, store } = setup();
+    const { hub, service, openPage, scopes, view, store } = setup();
     const workItemId = store.work.workItems(0)[0]!.id;
     const page = openPage();
     const phone = openPage();
@@ -396,7 +400,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     expect(scopes.select(page.key, workItemId)).toBe(true);
     expect(scopes.select(phone.key, workItemId)).toBe(true);
-    expect(service.hello(page.key)['tabs']).toBeNull();
+    expect(hub.hello(page.key)['tabs']).toBeNull();
 
     expect(service.pageTabs(page.key, { workItemId, tab: 'artifact:chat/plan.md' })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [] } } });
     expect(service.pageTabs(page.key, { workItemId, close: { path: 'chat/old.md', updatedAt: 5 } })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } } });
@@ -404,7 +408,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageTabs(phone.key, { workItemId, close: { path: 'chat/b.md', updatedAt: 6 } }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }, { path: 'chat/b.md', updatedAt: 6 }] } });
     expect(service.pageTabs(phone.key, { workItemId, reopen: 'chat/b.md' }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
     expect(store.pageState.pageTabs(workItemId)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
-    expect(service.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
+    expect(hub.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     // Every page showing the work item hears each change, the sender too, in the order the server took them; a page elsewhere does not.
     expect(phone.frames.filter((frame) => frame.type === 'tabs')).toHaveLength(4);
     expect(page.frames.filter((frame) => frame.type === 'tabs')).toHaveLength(4);
@@ -433,13 +437,13 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   });
 
   it("sends the page that raises alerts, and no other page or window, the work items that started needing the operator with their needs-you message (PRD R65)", () => {
-    const { service, openPage, scopes, view } = setup();
+    const { hub, service, openPage, scopes, view } = setup();
     const page = openPage();
     const other = openPage();
     const window = 'forged';
     const frames: Array<{ type: string }> = [];
 
-    service.open(window, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    hub.open(window, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
     service.pageNeeds(page.key, [{ workItemId: 2, message: 'gh 2 is waiting for your answer.' }], true);
     expect(page.frames.at(-1)).toMatchObject({ type: 'needs', items: [{ workItemId: 2, message: 'gh 2 is waiting for your answer.' }], sound: true });
     expect(other.frames.some((frame) => frame.type === 'needs')).toBe(false);
@@ -534,18 +538,18 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   });
 
   it('names an untitled interactive conversation in the page header', () => {
-    const { store, scopes, service, openPage } = setup();
+    const { hub, store, scopes, service, openPage } = setup();
     store.work.updateWorkItem(3, { interactive: true, playbook: null, taskPrompt: 'Reply with OK' });
     store.sessions.updateSession('s3', { shortId: 'abc123' });
     const page = openPage();
     service.select(page.key, { workItemId: 3 });
 
     expect(service.scopeView(scopes.scope(page.key))?.workItem?.sessionTitle).toBe('Interactive session');
-    expect(service.hello(page.key)).toMatchObject({ sessions: [{ title: 'Interactive session abc123' }] });
+    expect(hub.hello(page.key)).toMatchObject({ sessions: [{ title: 'Interactive session abc123' }] });
   });
 
   it("lists a work item's earlier sessions on the page's dropdown, newest first, and shows one read-only on request (architecture.md § Web page)", async () => {
-    const { store, scopes, service, openPage, view } = setup();
+    const { hub, store, scopes, service, openPage, view } = setup();
     const page = openPage();
     const window = 'forged';
     const later = (id: string, kind: 'setup' | 'task', at: number) => store.sessions.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', providerRecord: heldRecord(true), nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
@@ -602,7 +606,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // The page opens the ended setup session read-only.
     expect(service.select(page.key, { workItemId: 3, sessionId: 's3' }).status).toBe(200);
     const shown = scopes.scope(page.key)!;
-    const hello = service.hello(page.key) as { scope: { earlier?: boolean; sessionId: string }; sessions: Array<{ id: string; conversation: string; reason: string | null }> };
+    const hello = hub.hello(page.key) as { scope: { earlier?: boolean; sessionId: string }; sessions: Array<{ id: string; conversation: string; reason: string | null }> };
 
     // The work item's folder stays the current session's, so its artifacts and changes stay its own.
     expect(shown).toMatchObject({ workItemId: 3, sessionId: 's3', earlier: true, cwd: 'D:/w3' });
@@ -612,7 +616,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.select(page.key, { workItemId: 3, sessionId: 's4' }).status).toBe(200);
     const gen = scopes.scope(page.key)!.scopeGen;
 
-    expect((service.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
+    expect((hub.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
     expect(await sendVia(service, { pageKey: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
     expect((await resumeVia(service, { pageKey: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     expect(service.pageUpload(page.key, gen, 'a.txt', Buffer.from('a')).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
@@ -637,13 +641,13 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   });
 
   it("shows the page its session's permission prompt from the screen and presses only that prompt's keys, under the input reservation", async () => {
-    const { store, service, openPage, held } = setup();
+    const { hub, store, service, openPage, held } = setup();
     const page = openPage();
     const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
     const ask = (body: Record<string, unknown> = {}) => promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
     const press = (key: string, opId: string, id: string) => promptKeyVia(service, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
-    const interactions = () => (service.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions;
+    const interactions = () => (hub.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions;
 
     service.select(page.key, { workItemId: 3 });
     held.shown = prompt;
@@ -682,12 +686,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   });
 
   it('refuses to show or press a prompt when the session has no terminal prompt adapter, and sends the page none to read', async () => {
-    const { store, service, openPage, scopes } = setup();
+    const { hub, store, service, openPage, scopes } = setup();
     const page = openPage();
 
     store.sessions.updateSession('s1', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
     expect(service.select(page.key, { workItemId: 1 }).status).toBe(200);
-    expect((service.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions).toEqual([]);
+    expect((hub.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[] }> }).sessions[0]!.interactions).toEqual([]);
     const input = { pageKey: page.key, scopeGen: scopes.scope(page.key)!.scopeGen, sessionId: 's1' };
     const refused = { status: 409, body: { error: "This session's prompts are not shown on the page." } };
 
@@ -821,6 +825,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       activity: new Activity(),
       store,
       pageScopes: scopes,
+      hub: hubOf(scopes),
       projectsDir: join(dir, 'projects'),
       claudeConfig: join(dir, '.claude.json'),
       screen: async () => null,

@@ -8,6 +8,7 @@ import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/
 import { HolderError } from '@switchboard/holder';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
 import type { ConversationServiceDeps } from '../conversation.js';
+import type { PageHub } from '../../page/pageHub.js';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
 import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
@@ -190,10 +191,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
   it('types a message and a slash command without tags', async () => {
     const settings = { foldReplyDetails: true, messageTimes: false };
-    const { service, held, open, body, store } = setupSend(new FakeHeld(), { viewSettings: () => settings });
+    const { service, held, open, body, store } = setupSend();
     const mine = open(2);
 
-    expect(mine.frames[0]).toMatchObject({ type: 'hello', settings: { foldReplyDetails: true } });
     expect(mine.frames[0]).not.toHaveProperty('voice');
     expect(await sendVia(service, body(mine.key, { text: '/x why' }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/x why', origin: 'typed' } } });
     await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
@@ -239,7 +239,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('sends the primary response to windows when a reply is added', async () => {
-    const { service, open } = setupSend();
+    const { service, hub, open } = setupSend();
     const mine = open(2);
     const theirs = open(3);
 
@@ -247,22 +247,22 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await service.poll();
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { primaryResponse: 'Done.' } });
     // An event goes to the one window named.
-    service.notify(mine.key, SETTINGS, { settings: { foldReplyDetails: true } });
+    hub.notify(mine.key, SETTINGS, { settings: { foldReplyDetails: true } });
     expect(mine.frames.at(-1)).toMatchObject({ type: 'settings' });
     expect(theirs.frames.some((frame) => frame.type === 'settings') || theirs.frames.some((frame) => JSON.stringify(frame).includes('Done.'))).toBe(false);
   });
 
   it("emits each event in the form the page stream's declarations decode", async () => {
-    const { service, store, body, scopes, view } = setupSend();
+    const { service, hub, store, body, scopes, view } = setupSend();
     const key = pageOn(scopes, view.view, 2);
     const frames: Array<{ name: string; data: string }> = [];
 
-    service.open(key, (frame) => frames.push({ name: /^event: (.*)$/m.exec(frame)![1]!, data: /^data: (.*)$/m.exec(frame)![1]! }));
+    hub.open(key, (frame) => frames.push({ name: /^event: (.*)$/m.exec(frame)![1]!, data: /^data: (.*)$/m.exec(frame)![1]! }));
     await sendVia(service, body(key));
     await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } })}\n`);
     await service.poll();
-    service.notify(key, SETTINGS, { settings: { foldReplyDetails: true } });
+    hub.notify(key, SETTINGS, { settings: { foldReplyDetails: true } });
 
     const decoded = frames.map((frame) => decodePageEvent(frame.name, frame.data));
 
@@ -444,9 +444,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     store.conversations.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'voice', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1' });
     held.box = '[voice] half typed';
 
-    const service = make();
+    const { service, hub } = make();
 
-    service.open(pageOn(scopes, view.view, 2), () => undefined);
+    hub.open(pageOn(scopes, view.view, 2), () => undefined);
     await settled(() => expect(store.conversations.message('m-spoken')).toBeNull());
     service.stop();
     // The box held exactly what was typed, so it was cleared.
@@ -457,10 +457,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   it('settles messages a stopped server left open once a window shows their session: never typed again, cleared only in their launch, and given back to its composer', async () => {
     const { store, make, held, logs, scopes, view, activity } = setupSend();
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null };
-    const stream = (service: ConversationService) => {
+    const stream = ({ hub }: { hub: PageHub }) => {
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-      service.open(pageOn(scopes, view.view, 2), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+      hub.open(pageOn(scopes, view.view, 2), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
       return frames;
     };
@@ -471,7 +471,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     store.conversations.addMessage({ ...typed, id: 'm-held', text: 'half typed', opId: 'op-b', pastedAt: NOW, launch: 'launch-1' });
     held.box = 'half typed';
 
-    const service = make();
+    const made = make();
+    const { service } = made;
 
     // Nothing is settled before a window that can take the text back connects.
     service.start();
@@ -481,7 +482,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     // Messages a stopped server left wait for a window, not for this server, so they do not hold off a server restart.
     expect(busyWith(activity)).toEqual([]);
 
-    const frames = stream(service);
+    const frames = stream(made);
 
     // Settling them can clear the input box, so a restart waits for it.
     expect(busyWith(activity)).toEqual(['a message is being sent']);
@@ -507,7 +508,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const later = stream(next);
 
     await settled(() => expect([store.conversations.message('m-resumed'), store.conversations.message('m-old')]).toEqual([null, null]));
-    next.stop();
+    next.service.stop();
     expect(held.box).toBe('other launch');
     expect(held.writes).toEqual(['\u0015']);
     expect(given(later).map((one) => [one.id, one.error]).sort()).toEqual([
@@ -521,14 +522,14 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     const fourth = make();
     const shortFrames: Array<{ type: string; [field: string]: unknown }> = [];
-    const short = fourth.open(pageOn(scopes, view.view, 2), (frame) => shortFrames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    const short = fourth.hub.open(pageOn(scopes, view.view, 2), (frame) => shortFrames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
     short!.close();
     await settled(() => expect(store.conversations.message('m-closed')).toBeNull());
     expect(held.box).toBe('');
     expect(given(shortFrames)).toEqual([]);
     expect(given(stream(fourth)).map((one) => [one.id, one.delivery, one.giveBack])).toEqual([['m-closed', 'not-sent', true]]);
-    fourth.stop();
+    fourth.service.stop();
 
     // One the box no longer holds was sent.
     held.box = '';
@@ -538,7 +539,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     stream(third);
     await settled(() => expect(store.conversations.message('m-gone')?.delivery).toBe('sent'));
-    third.stop();
+    third.service.stop();
   });
 
   it('settles messages a stopped server left pasted together as the one text they were typed as', async () => {
@@ -550,9 +551,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     // The box wraps the joined text, so it holds exactly what was typed.
     held.box = 'first half second half';
 
-    const service = make();
+    const { service, hub } = make();
 
-    service.open(pageOn(scopes, view.view, 2), () => undefined);
+    hub.open(pageOn(scopes, view.view, 2), () => undefined);
     await settled(() => expect([store.conversations.message('m-first'), store.conversations.message('m-second')]).toEqual([null, null]));
     service.stop();
     expect(held.writes).toEqual(['\u0015']);
@@ -582,9 +583,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     store.conversations.addMessage({ ...typed, id: 'm-first', text: 'first', opId: 'op-a' });
     store.conversations.addMessage({ ...typed, id: 'm-second', text: 'second', opId: 'op-b' });
 
-    const service = make();
+    const { service, hub } = make();
 
-    service.open(pageOn(scopes, view.view, 2), () => undefined);
+    hub.open(pageOn(scopes, view.view, 2), () => undefined);
     await settled(() => expect(store.conversations.message('m-second')).toBeNull());
     service.stop();
     expect(resolved).toEqual([['m-first', 'first'], ['m-second', 'second']]);

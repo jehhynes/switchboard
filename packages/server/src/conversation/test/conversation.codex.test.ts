@@ -15,6 +15,7 @@ import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } f
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import { threadRecord } from '@switchboard/codex';
+import { hubOf } from './conversationFixtures.js';
 
 const recorded = JSON.parse(readFileSync(new URL('../../../../codex/src/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
 const closes: Array<() => void> = [];
@@ -40,12 +41,13 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   let windows:Json[]=[];
   const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
-  const service=declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
-  service.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
-  service.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
+  const hub=hubOf(scopes,()=>now);
+  const service=declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,hub,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
+  hub.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
+  hub.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{service.stop();store.close();});
   const body={pageKey:key,scopeGen:scopes.scope(key)!.scopeGen,sessionId:'s1',launch:'launch-1',opId:'op-1',text:'hello'};
-  return {store,service,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:(ms=6_000)=>{now+=ms;},start:(value:Json|null)=>{start=value;}};
+  return {store,service,hub,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:(ms=6_000)=>{now+=ms;},start:(value:Json|null)=>{start=value;}};
 }
 
 describe('Codex conversation adapter and shared service',()=>{
@@ -53,7 +55,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const p=setup();
     p.store.sessions.updateSession('s2',{providerRecord:null,state:'ended',endedAt:1_000});
     const hello:Json[]=[];
-    p.service.open(p.other,frame=>hello.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
+    p.hub.open(p.other,frame=>hello.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
     expect(hello[0]).toMatchObject({type:'hello',sessions:[{id:'s2',conversation:'none'}],items:[]});
     expect(p.runner.history).not.toHaveBeenCalled();
     expect(p.appServer.request).not.toHaveBeenCalled();
@@ -245,7 +247,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const requests=p.adapter().requests(p.store.sessions.session('s1')!);
     expect(requests).toEqual([{shape:'request',id:'1:0',kind:'question',title:'Codex has a question',questions:[{id:'color',question:'Which color do you choose?',options:['Red','Blue']}],decisions:[{id:'accept',label:'Allow once'},{id:'decline',label:'Deny'},{id:'cancel',label:'Cancel'}]}]);
     // The page gets the request as the session's interaction, with no prompt in a terminal to read.
-    expect((p.service.hello(p.key) as {sessions:Array<{interactions:readonly unknown[]}>}).sessions[0]!.interactions).toEqual(requests);
+    expect((p.hub.hello(p.key) as {sessions:Array<{interactions:readonly unknown[]}>}).sessions[0]!.interactions).toEqual(requests);
     const answer={...p.body,requestId:'1:0',answer:{color:'Red'}};
     expect((await answerVia(p.service, {...answer,pageKey:p.other})).status).toBe(403);
     expect((await answerVia(p.service, {...answer,scopeGen:99})).status).toBe(409);
