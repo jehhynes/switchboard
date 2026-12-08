@@ -54,7 +54,7 @@ export interface StateView {
   readonly endedAt?: number | null;
 }
 
-const message = viewOf<MessageView>({
+export const messageSchema = viewOf<MessageView>({
   type: oneOf('message'),
   id: stringSchema,
   sessionId: stringSchema,
@@ -67,14 +67,14 @@ const message = viewOf<MessageView>({
   error: nullOr(stringSchema),
 });
 
-const reply = viewOf<ReplyView>({ type: oneOf('reply'), id: stringSchema, sessionId: stringSchema, at: numberSchema, ord: numberSchema, provisional: booleanSchema, opening: stringSchema });
+export const replySchema = viewOf<ReplyView>({ type: oneOf('reply'), id: stringSchema, sessionId: stringSchema, at: numberSchema, ord: numberSchema, provisional: booleanSchema, opening: stringSchema });
 
 /** A message or a reply, by its `type`. */
-const item: Schema<ItemView> = {
-  parse: (value) => ((value as { type?: unknown } | null)?.type === 'reply' ? reply.parse(value) : message.parse(value)),
+export const itemSchema: Schema<ItemView> = {
+  parse: (value) => ((value as { type?: unknown } | null)?.type === 'reply' ? replySchema.parse(value) : messageSchema.parse(value)),
 };
 
-const state = viewOf<StateView>({ id: stringSchema, at: numberSchema, headline: stringSchema, unread: booleanSchema });
+export const stateSchema = viewOf<StateView>({ id: stringSchema, at: numberSchema, headline: stringSchema, unread: booleanSchema });
 
 /**
  * A message typed in the composer, or a card's answers, whose text the server writes; `command` for a slash command from the composer's list,
@@ -127,7 +127,7 @@ export const SEND: Route<Send, { message: MessageView }> = {
       return { value: { ...fields.value, ...flags, text: text as string } };
     },
   },
-  response: objectOf<{ message: MessageView }>({ message }),
+  response: objectOf<{ message: MessageView }>({ message: messageSchema }),
   access: { localOnly: false, scope: 'session' },
   timeoutMs: SEND_TRY_MS,
 };
@@ -161,10 +161,7 @@ export const CONVERSATION_HISTORY: Route<ConversationHistoryRequest, { items: It
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}history`,
   input: earlier,
-  response: objectOf<{ items: ItemView[]; more: boolean }>({ items: arrayOf(item), more: booleanSchema }),
+  response: objectOf<{ items: ItemView[]; more: boolean }>({ items: arrayOf(itemSchema), more: booleanSchema }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
-
-// The page stream's events carry them too (pageEvents.ts).
-export { item as itemSchema, message as messageSchema, reply as replySchema, state as stateSchema };

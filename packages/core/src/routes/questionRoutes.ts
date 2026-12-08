@@ -110,7 +110,7 @@ const question = viewOf<LedgerQuestion>({ key: stringSchema, card: stringSchema,
 
 const card = viewOf<LedgerCard>({ key: stringSchema, replyId: stringSchema, questions: arrayOf(question) });
 
-const questions = viewOf<QuestionsView>({ sessionId: stringSchema, open: numberSchema, oldest: nullOr(stringSchema), cards: arrayOf(card), carried: arrayOf(stringSchema), answers: recordOf(arrayOf(stringSchema)) });
+export const questionsSchema = viewOf<QuestionsView>({ sessionId: stringSchema, open: numberSchema, oldest: nullOr(stringSchema), cards: arrayOf(card), carried: arrayOf(stringSchema), answers: recordOf(arrayOf(stringSchema)) });
 
 /** One question's answer from a card: the letters picked and the comment. */
 export type CardAnswer = { card: string; slug: string; letters: string[]; other: string };
@@ -124,7 +124,7 @@ const isSlug = (value: unknown): value is string => typeof value === 'string' &&
 const isLetters = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 8 && value.every((letter) => typeof letter === 'string' && /^[A-H]$/.test(letter));
 
 /** The answers a card's Send posts: up to 8 rows, at most one per question, each comment at most {@link MAX_MESSAGE_CHARS} characters. */
-function cardAnswers(value: unknown): CardAnswer[] | null {
+export function cardAnswers(value: unknown): CardAnswer[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > 8) {
     return null;
   }
@@ -201,6 +201,3 @@ export const CARD_DISMISS: Route<CardDismissal, { done: true }> = {
   access: { localOnly: false, scope: 'session' },
   timeoutMs: COMMAND_MS,
 };
-
-// A message's Send carries a card's answers (conversationRoutes.ts), and the page stream's `hello` and `questions` events the questions (pageEvents.ts).
-export { cardAnswers, questions as questionsSchema };

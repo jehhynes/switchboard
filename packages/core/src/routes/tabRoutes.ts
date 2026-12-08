@@ -10,7 +10,7 @@ export interface PageTabs {
   closed: Array<{ path: string; updatedAt: number }>;
 }
 
-const tabs = objectOf<PageTabs>({ tab: nullOr(stringSchema), closed: arrayOf(objectOf<PageTabs['closed'][number]>({ path: stringSchema, updatedAt: numberSchema })) });
+export const pageTabsSchema = objectOf<PageTabs>({ tab: nullOr(stringSchema), closed: arrayOf(objectOf<PageTabs['closed'][number]>({ path: stringSchema, updatedAt: numberSchema })) });
 
 /** Text of 1 to 500 characters. */
 const pathSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value.length > 0 && value.length <= 500 ? { value } : { error: 'Expected a path.' }) };
@@ -46,10 +46,7 @@ export const PAGE_TABS: Route<TabsChange, { tabs: PageTabs }> = {
       opId: { parse: (value) => ({ value: typeof value === 'string' ? value : undefined }) },
     }),
   ),
-  response: objectOf<{ tabs: PageTabs }>({ tabs }),
+  response: objectOf<{ tabs: PageTabs }>({ tabs: pageTabsSchema }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
-
-// The page stream's `hello` and `tabs` events carry them too (pageEvents.ts).
-export { tabs as pageTabsSchema };

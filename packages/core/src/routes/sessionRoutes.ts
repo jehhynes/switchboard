@@ -142,7 +142,7 @@ const interaction: Schema<Interaction> = {
   parse: (value) => ((value as { shape?: unknown } | null)?.shape === 'terminal-prompt' ? terminalPrompt.parse(value) : request.parse(value)),
 };
 
-const session = viewOf<SessionView>({ id: stringSchema, state: oneOf(...SESSION_STATES), current: booleanSchema, interactions: arrayOf(interaction) });
+export const sessionSchema = viewOf<SessionView>({ id: stringSchema, state: oneOf(...SESSION_STATES), current: booleanSchema, interactions: arrayOf(interaction) });
 
 /** A read of the page's current session. */
 export type SessionRead = { scopeGen: number; sessionId: string };
@@ -198,6 +198,3 @@ export const COMMANDS: Route<SessionRead, { commands: SlashCommand[] }> = {
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
-
-// The page stream's `hello` and `session` events carry sessions too (pageEvents.ts).
-export { session as sessionSchema };

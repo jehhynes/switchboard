@@ -129,7 +129,7 @@ export interface ScopeView {
   readonly earlier?: true;
 }
 
-const workItemEntry = viewOf<WorkItemEntry>({
+export const workItemEntrySchema = viewOf<WorkItemEntry>({
   workItemId: numberSchema,
   title: stringSchema,
   sessionId: nullOr(stringSchema),
@@ -137,13 +137,10 @@ const workItemEntry = viewOf<WorkItemEntry>({
   sessions: absentOr(arrayOf(viewOf<SessionEntry>({ sessionId: stringSchema, startedAt: numberSchema }))),
 });
 
-const scope = viewOf<ScopeView>({
+export const scopeSchema = viewOf<ScopeView>({
   key: stringSchema,
   scopeGen: numberSchema,
-  workItem: nullOr(workItemEntry),
+  workItem: nullOr(workItemEntrySchema),
   workItemId: nullOr(numberSchema),
   sessionId: nullOr(stringSchema),
 });
-
-// The page stream's `hello`, `scope` and `work-item` events carry them (pageEvents.ts).
-export { scope as scopeSchema, workItemEntry as workItemEntrySchema };

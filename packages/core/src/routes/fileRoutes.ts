@@ -89,7 +89,4 @@ export interface ArtifactView {
   file?: string;
 }
 
-const artifact = viewOf<ArtifactView>({ path: stringSchema, title: stringSchema, updatedAt: numberSchema, type: oneOf('markdown', 'html', 'image', 'audio', 'video', 'file') });
-
-// The page stream's `hello` and `artifact` events carry artifacts (pageEvents.ts).
-export { artifact as artifactSchema };
+export const artifactSchema = viewOf<ArtifactView>({ path: stringSchema, title: stringSchema, updatedAt: numberSchema, type: oneOf('markdown', 'html', 'image', 'audio', 'video', 'file') });

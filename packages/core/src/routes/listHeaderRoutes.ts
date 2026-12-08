@@ -132,7 +132,7 @@ export const pageRowSchema = viewOf<PageRow>({
 /** A group of the page's list, with its rows. */
 export const pageGroupSchema = viewOf<PageGroup>({ key: stringSchema, title: stringSchema, rows: arrayOf(pageRowSchema) });
 
-const header = viewOf<PageHeader>({
+export const pageHeaderSchema = viewOf<PageHeader>({
   notices: arrayOf(viewOf<PageNotice>({ id: stringSchema, text: stringSchema })),
   sources: arrayOf(viewOf<SourceGroup>({ kind: stringSchema, enabled: booleanSchema })),
   repoRoots: arrayOf(stringSchema),
@@ -212,6 +212,3 @@ export const PAGE_LIST: Route<Record<string, never>, { groups: PageGroup[] }> = 
   access: { localOnly: false, scope: 'none' },
   timeoutMs: READ_MS,
 };
-
-// The page stream's `hello` and `list` events carry the header too (pageEvents.ts).
-export { header as pageHeaderSchema };
