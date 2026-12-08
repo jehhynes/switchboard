@@ -65,6 +65,9 @@ describe('the select route', () => {
     expect(await select(key, { workItemId: 9 })).toEqual({ status: 403, body: { error: 'Switchboard has no such work item, or that session is not one of its sessions.' } });
     expect(await select(key, { workItemId: 1, sessionId: 's2' })).toEqual({ status: 403, body: { error: 'Switchboard has no such work item, or that session is not one of its sessions.' } });
     expect(scopes.scope(key)).toBeNull();
+    // A page's key ends with its stream.
+    scopes.close(key);
+    expect(await select(key, { workItemId: 1 })).toMatchObject({ status: 403, body: { code: 'page-closed' } });
     expect(changed).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
 import type { AlertSurface, LogLevel } from '@switchboard/core';
+import { NEEDS } from '@switchboard/protocol/events';
+import type { PageHub } from '../page/pageHub.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { listsWorkItem } from '../read-model/rowTarget.js';
 import { needsMessage, needsReason, newlyNeeding } from './needs.js';
@@ -8,8 +10,10 @@ import type { SystemNotifier } from './systemAlerts.js';
 export interface NeedsAlertsDeps {
   /** The page that raises needs-you alerts for the surface, if one does. */
   pages: Pick<PageTargets, 'alerting'>;
-  /** Sends needs-you messages to a page, which shows them and plays the sound when `sound` is set. */
-  pageNeeds(key: string, items: Array<{ workItemId: number; message: string }>, sound: boolean): void;
+  /** The page's streams, which carry a page its needs-you messages as `needs`. */
+  hub: Pick<PageHub, 'notify'>;
+  /** Whether a connected page holds the key; another key is sent no message. */
+  isPage(key: string): boolean;
   notifier: SystemNotifier;
   /** `alerts.surface` and `alerts.needsYouSound` as they stand. */
   settings(): { surface: AlertSurface; needsYouSound: boolean };
@@ -44,7 +48,10 @@ export class NeedsAlerts {
     const page = this.deps.pages.alerting(surface);
 
     if (page !== null) {
-      this.deps.pageNeeds(page, needing.map(({ workItemId, message }) => ({ workItemId, message })), sound);
+      // `needs {items, sound}`: the page shows each message and plays the needs-you sound when `sound` is set.
+      if (this.deps.isPage(page)) {
+        this.deps.hub.notify(page, NEEDS, { items: needing.map(({ workItemId, message }) => ({ workItemId, message })), sound });
+      }
     } else {
       void this.deps.pageUrl().then(
         (base) => this.deps.notifier.notify(needing.map(({ workItemId, title, reason }) => ({ workItemId, title, reason, url: `${base}#w=${workItemId}` })), sound),

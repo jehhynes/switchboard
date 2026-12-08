@@ -318,7 +318,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
-    const focus: Array<[string, boolean]> = [];
     let id = 0;
     const hub = hubOf(scopes);
     const header: PageHeader = { notices: [], sources: [], repoRoots: [], schedules: [], providers: [] };
@@ -340,7 +339,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       tracked: () => true,
       now: () => NOW,
       newId: () => String(++id),
-      pageFocused: (key, focused) => focus.push([key, focused]),
       listChanged: () => list.changed(),
       uploads: join(dir, 'uploads'),
       resumeSession: async (sessionId) => {
@@ -365,7 +363,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, hub, openPage, focus, resumed, refuseResume, held };
+    return { store, view, scopes, service, hub, openPage, resumed, refuseResume, held };
   }
 
   it("keeps a page's tabs for its work item in the store, sends them in hello and to the other pages showing it, and refuses another work item", () => {
@@ -400,22 +398,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageTabs('forged', { workItemId, tab: 'console' }).status).toBe(403);
   });
 
-  it("sends the page that raises alerts, and no other page or window, the work items that started needing the operator with their needs-you message (PRD R65)", () => {
-    const { hub, service, openPage, scopes, view } = setup();
-    const page = openPage();
-    const other = openPage();
-    const window = 'forged';
-    const frames: Array<{ type: string }> = [];
-
-    hub.open(window, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
-    service.pageNeeds(page.key, [{ workItemId: 2, message: 'gh 2 is waiting for your answer.' }], true);
-    expect(page.frames.at(-1)).toMatchObject({ type: 'needs', items: [{ workItemId: 2, message: 'gh 2 is waiting for your answer.' }], sound: true });
-    expect(other.frames.some((frame) => frame.type === 'needs')).toBe(false);
-    // A window key is never sent one.
-    service.pageNeeds(window, [{ workItemId: 2, message: 'gh 2 is waiting for your answer.' }], false);
-    expect(frames.some((frame) => frame.type === 'needs')).toBe(false);
-  });
-
   it('starts a page unbound with its key and list, binds it to any work item it selects, and holds it to that work item', async () => {
     const { scopes, service, openPage, view } = setup();
     const page = openPage();
@@ -441,20 +423,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.history(page.key, { scopeGen: 1, sessionId: 's2', before: null }).status).toBe(403);
     expect(service.history(page.key, { scopeGen: 1, sessionId: 's3', before: null }).status).toBe(200);
     expect(view.view.workItems).toHaveLength(3);
-  });
-
-  it("reports a page's focus only for a page key, and ends the page's key with its stream", () => {
-    const { scopes, service, openPage, view, focus } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect(service.pageFocus(page.key, { focused: true })).toEqual({ status: 200, body: { focused: true } });
-    expect(service.pageFocus(window, { focused: true }).status).toBe(403);
-    expect(focus).toEqual([[page.key, true]]);
-
-    scopes.close(page.key);
-    expect(scopes.isPage(page.key)).toBe(false);
-    expect(select(scopes, service, page.key, { workItemId: 2 }).status).toBe(403);
   });
 
   it("writes a file the page attaches only for its selected conversation's session that can take a message, at its scope generation", () => {

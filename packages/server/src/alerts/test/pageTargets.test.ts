@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PageTargets } from '../pageTargets.js';
+import { PAGE_FOCUS } from '@switchboard/core/selectionRoutes';
+import { declared } from '../../routes/test/declared.js';
+import { PageTargets, pageFocusRoute } from '../pageTargets.js';
 
 describe('PageTargets', () => {
   it('alerts on the installed page used last, and none while only browser tabs are open', () => {
@@ -48,5 +50,26 @@ describe('PageTargets', () => {
     expect(pages.alerting('auto')).toBe('app');
     expect(pages.alerting('web')).toBe('app');
     expect(pages.alerting('system')).toBeNull();
+  });
+});
+
+describe('the page-focus route', () => {
+  it("takes a page's focus and whether it may show notifications, which pick the page that alerts, only for a key a connected page holds", async () => {
+    const pages = new PageTargets();
+    const route = pageFocusRoute(pages, (key) => key === 'app1' || key === 'app2');
+    const focus = async (key: string, body: Record<string, unknown>) => declared(PAGE_FOCUS, await route.answer({ pageKey: key, ...body }, { key, remote: false }));
+
+    pages.opened('app1', true);
+    pages.opened('app2', true);
+    pages.notifies('app2', true);
+    expect(await focus('app1', { focused: true, notify: true })).toEqual({ status: 200, body: { focused: true } });
+    expect(pages.alerting('auto')).toBe('app1');
+    // A page that says it may no longer show notifications loses its turn.
+    expect(await focus('app1', { focused: false, notify: false })).toEqual({ status: 200, body: { focused: false } });
+    expect(pages.alerting('auto')).toBe('app2');
+
+    pages.opened('gone', true);
+    expect(await focus('gone', { focused: true, notify: true })).toMatchObject({ status: 403, body: { code: 'page-closed' } });
+    expect(pages.alerting('auto')).toBe('app2');
   });
 });

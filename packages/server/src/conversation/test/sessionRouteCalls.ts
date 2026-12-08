@@ -1,7 +1,7 @@
 // The conversation service's routes as the router answers a page that owns its page key, through `handleRoute` (../../routes/http.ts),
 // and each 200 answer of the real service held to its route's declared response (`declared`).
 import type { Route } from '@switchboard/core/route';
-import { PAGE_FOCUS, SEEN } from '@switchboard/core/selectionRoutes';
+import { SEEN } from '@switchboard/core/selectionRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
@@ -14,7 +14,6 @@ import type { PageConsole } from '../../sessions/console.js';
 /** The service's route methods, each by the route it answers. */
 const ROUTES = {
   seen: SEEN,
-  pageFocus: PAGE_FOCUS,
   history: CONVERSATION_HISTORY,
   pageTabs: PAGE_TABS,
   send: SEND,

@@ -11,16 +11,16 @@ import type { CarriedQuestion, QuestionLedger } from '@switchboard/conversation'
 import type { MessageAnswer } from '@switchboard/core';
 import { questionIndex } from './questions.js';
 import { TYPING_PAUSE_MS } from '@switchboard/conversation';
-import { ARTIFACT, HELLO, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
+import { ARTIFACT, HELLO, MESSAGE, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { PageHub, Send } from '../page/pageHub.js';
 import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protocol/viewRoutes';
-import type { Focus, Seen } from '@switchboard/core/selectionRoutes';
+import type { Seen } from '@switchboard/core/selectionRoutes';
 import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
 import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRoutes';
 import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import type { PAGE_FOCUS, SEEN } from '@switchboard/core/selectionRoutes';
+import type { SEEN } from '@switchboard/core/selectionRoutes';
 import type { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { operationKey, record, repeated } from '../routes/operations.js';
@@ -298,8 +298,6 @@ export interface ConversationServiceDeps {
   providers(): ReadonlyArray<{ id: string; label: string; limitContinues: string | null }>;
   /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
   providerView(session: Session): ProviderSessionView;
-  /** A page's focus changed, which picks the page that raises needs-you alerts; `notify`, when sent, whether it may show notifications. */
-  pageFocused?(key: string, focused: boolean, notify?: boolean): void;
   /**
    * Resumes an ended session, a Code Mode session in the terminal holder and a Codex app-server session as a message does (architecture.md
    * § Web page): why not, or null.
@@ -1249,19 +1247,6 @@ export class ConversationService {
   }
 
   /**
-   * `page-focus {pageKey, focused, notify?}`: a page's focus and visibility, and whether the browser lets it show notifications, for
-   * needs-you alerts (architecture.md § Web page); 403 for a key that is not a page's.
-   */
-  pageFocus(pageKey: string, { focused, notify }: Focus): ReplyTo<typeof PAGE_FOCUS> {
-    if (!this.deps.pageScopes.isPage(pageKey)) {
-      return this.#outside(pageKey);
-    }
-
-    this.deps.pageFocused?.(pageKey, focused, notify);
-    return { status: 200, body: { focused } };
-  }
-
-  /**
    * An artifact's file, or a file an artifact uses, of the page's selected conversation (architecture.md § Web page), resolved by real path
    * inside its artifact folder; null outside it or with no selection.
    */
@@ -1440,16 +1425,6 @@ export class ConversationService {
     }
 
     this.deps.listChanged?.();
-  }
-
-  /**
-   * `needs {items, sound}` to the page that raises needs-you alerts (`alerts.surface`, PRD R65): the work items that started needing the
-   * operator, each with its needs-you message, and whether the page plays the needs-you sound. A key that is not a page's gets nothing.
-   */
-  pageNeeds(key: string, items: Array<{ workItemId: number; message: string }>, sound: boolean): void {
-    if (this.deps.pageScopes.isPage(key)) {
-      this.deps.hub.notify(key, NEEDS, { items, sound });
-    }
   }
 
   /**

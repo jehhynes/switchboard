@@ -12,7 +12,7 @@ import { PageAddress } from './access/pageAddress.js';
 import { PageScopes, selectRoute } from './access/pageScopes.js';
 import { windowsDir } from './access/workspaces.js';
 import { NeedsAlerts } from './alerts/needsAlerts.js';
-import { PageTargets } from './alerts/pageTargets.js';
+import { PageTargets, pageFocusRoute } from './alerts/pageTargets.js';
 import { systemNotifier } from './alerts/systemAlerts.js';
 import type { SystemNotifier } from './alerts/systemAlerts.js';
 import { changeRoutes } from './changes/changeRoutes.js';
@@ -420,7 +420,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     log,
   });
-  const alerts = new NeedsAlerts({ pages: pageTargets, pageNeeds: (key, items, sound) => conversation.pageNeeds(key, items, sound), notifier: options.notifier ?? systemNotifier(log), settings: () => settings().alerts, pageUrl: () => address.url(), log });
+  const alerts = new NeedsAlerts({ pages: pageTargets, hub, isPage: (key) => scopes.isPage(key), notifier: options.notifier ?? systemNotifier(log), settings: () => settings().alerts, pageUrl: () => address.url(), log });
   // The ignored folders the Changes tree's Explore shows, and the file view reads (architecture.md § Web page, Changes).
   const explorer: ExplorerDeps = {
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), explorerFolders: (root) => store.pageState.explorerFolders(root), addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at) },
@@ -489,7 +489,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     resumeSession: services.resumes.page,
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
-    pageFocused: (key, focused, notify) => pageTargets.pageFocus(key, focused, notify),
     stateAdded: () => builder.schedule(),
     messageAdded: titles.messageAdded,
     log,
@@ -530,6 +529,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     ...conversationRoutes(conversation),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
+    pageFocusRoute(pageTargets, (key) => scopes.isPage(key)),
     ticketHistoryRoute({
       isPage: (key) => scopes.isPage(key),
       history: (ticketId) => store.ticketHistory(ticketId),
