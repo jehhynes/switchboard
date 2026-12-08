@@ -22,6 +22,7 @@ import type { COMMANDS, CONTEXT_DETAILS, SEND } from '@switchboard/protocol/sess
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { Artifact } from './artifacts.js';
 import type { ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, TerminalPrompts, TitleReader } from '@switchboard/conversation';
+import type { ConversationStore } from '@switchboard/conversation';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
@@ -270,7 +271,10 @@ export interface ConversationQuestions {
 export interface ConversationServiceDeps {
   /** The registered providers' adapters by provider ID, given where they write each session's conversation; each serves its provider's sessions. */
   adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink): ReadonlyMap<string, ConversationAdapter>;
-  store: Store;
+  conversations: ConversationStore &
+    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'reportDismissals' | 'unreportDismissals' | 'externalArtifacts' | 'addExternalArtifact'>;
+  sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
+  work: Pick<Store['work'], 'workItem' | 'ticket'>;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
   activity: Activity;
   pageScopes: PageScopes;
@@ -325,10 +329,10 @@ export class ConversationService {
     this.#titles = new SessionTitles({ readers: deps.titles });
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
     const sink = (session: Session): ConversationSink =>
-      new ConversationLog(session.id, session.workItemId, { store: this.deps.store.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) });
+      new ConversationLog(session.id, session.workItemId, { store: this.deps.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) });
     this.#adapters = deps.adapters?.(changed, sink) ?? new Map();
 
-    for (const message of deps.store.conversations.openMessages()) {
+    for (const message of deps.conversations.openMessages()) {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
     }
 
@@ -370,7 +374,7 @@ export class ConversationService {
    */
   #settleLeftOpen(messages: ConversationMessage[]): void {
     const message = messages[0]!;
-    const session = this.deps.store.sessions.session(message.sessionId);
+    const session = this.deps.sessions.session(message.sessionId);
     const giveBack = (outcome: DeliveryOutcome): void => {
       for (const one of messages) {
         this.#delivered(one.id, outcome, true);
@@ -447,7 +451,7 @@ export class ConversationService {
       // Each provider's reads fail and recover on their own.
       const key = `conversation-read-${provider}`;
       try {
-        await adapter.poll(this.deps.store.sessions.activeSessions().filter((session) => session.provider === provider));
+        await adapter.poll(this.deps.sessions.activeSessions().filter((session) => session.provider === provider));
         this.#repeated.recovered(key, 'sessions: conversations readable again');
       } catch (error) { this.#repeated.warn(key, `sessions: could not read conversations: ${plainError(error)}`); }
       finally { this.#polling.delete(adapter); }
@@ -464,7 +468,7 @@ export class ConversationService {
     if (this.#closed) return;
     for (const key of this.deps.hub.pages()) {
       const id = this.deps.pageScopes.scope(key)?.workItemId;
-      if (id != null) for (const session of this.deps.store.sessions.sessionsFor(id)) this.#titles.title(session);
+      if (id != null) for (const session of this.deps.sessions.sessionsFor(id)) this.#titles.title(session);
     }
 
     if (this.#titles.version !== this.#titlesSent) {
@@ -478,7 +482,7 @@ export class ConversationService {
    * cut to its first sentence as a new conversation's title is, else its session type; never its ID, which for a Codex thread is a long UUID.
    */
   #sessionName(session: Session, interactive: boolean): string {
-    return this.#titles.title(session) ?? (summarizeMessage(this.deps.store.conversations.firstMessageText(session.id) ?? '') || sessionType(session.kind, interactive));
+    return this.#titles.title(session) ?? (summarizeMessage(this.deps.conversations.firstMessageText(session.id) ?? '') || sessionType(session.kind, interactive));
   }
 
   /**
@@ -491,7 +495,7 @@ export class ConversationService {
     const read = new Map<string, unknown>();
     for (const key of this.deps.hub.keys()) {
       const id = this.deps.pageScopes.scope(key)?.sessionId;
-      const session = id == null ? null : this.deps.store.sessions.session(id);
+      const session = id == null ? null : this.deps.sessions.session(id);
       if (session === null) continue;
       if (!read.has(session.id)) read.set(session.id, this.#adapter(session)?.context?.(session) ?? null);
       if (!this.deps.hub.shows(key, 'context', read.get(session.id))) changed = true;
@@ -503,7 +507,7 @@ export class ConversationService {
   readNow(sessionIds: readonly string[]): void {
     if (this.#closed) return;
     for (const id of sessionIds) {
-      const session = this.deps.store.sessions.session(id);
+      const session = this.deps.sessions.session(id);
       if (session !== null) this.#adapter(session)?.readNow?.(session);
     }
   }
@@ -514,7 +518,7 @@ export class ConversationService {
    * waits for, as a poll does; while the server is paused for a restart or stopping it reads nothing, so no read outlives the store.
    */
   catchUp(sessionId: string): Promise<void> | null {
-    const session = this.#closed ? null : this.deps.store.sessions.session(sessionId);
+    const session = this.#closed ? null : this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
     const read = adapter?.catchUp?.bind(adapter);
     return session === null || adapter?.pending?.(session) !== true || read === undefined ? null : this.deps.activity.run(CONVERSATION_READ, () => read(session)).catch(ignorePaused);
@@ -523,7 +527,7 @@ export class ConversationService {
   /** The adapter of the session's provider; none for a session its provider takes no messages for, as one it does not hold or one of a provider not registered. */
   #adapter(session: Session): ConversationAdapter | undefined { return this.deps.providerView(session).noMessages === null ? this.#adapters.get(session.provider) : undefined; }
 
-  #view(session: Session, interactive = this.deps.store.work.workItem(session.workItemId)?.interactive === true): SessionView {
+  #view(session: Session, interactive = this.deps.work.workItem(session.workItemId)?.interactive === true): SessionView {
     const adapter = this.#adapter(session);
     const shown = this.deps.providerView(session);
     // A prompt in the terminal goes to the page only when its adapter reads the prompts its sessions show.
@@ -545,7 +549,7 @@ export class ConversationService {
   async answer(pageKey: string, { scopeGen, sessionId, requestId, answer }: RequestAnswer): Promise<ReplyTo<typeof ANSWER>> {
     const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
     if (refused !== null) return refused;
-    const session = this.deps.store.sessions.session(sessionId);
+    const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
     if (session === null || session.state === 'ended' || adapter?.answer === undefined) return { status: 409, body: { error: 'This session has no pending request.' } };
     // The answer takes the session's lane, after a Stop or resume admitted before it, and under the launch the page answered.
@@ -609,10 +613,10 @@ export class ConversationService {
    * Sends each window that lists the session's work item, while it is that work item's current session, its unread count when it changed.
    */
   #unreadChanged(sessionId: string): void {
-    const count = this.deps.store.conversations.unreadCount(sessionId);
-    const session = this.deps.store.sessions.session(sessionId);
+    const count = this.deps.conversations.unreadCount(sessionId);
+    const session = this.deps.sessions.session(sessionId);
 
-    if (session !== null && this.deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
+    if (session !== null && this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
       for (const key of this.deps.pageScopes.listing(session.workItemId)) {
         if (this.deps.hub.changed(key, `unread ${session.workItemId}`, count)) {
           this.deps.hub.notify(key, UNREAD, { workItemId: session.workItemId, count });
@@ -623,14 +627,14 @@ export class ConversationService {
 
   /** The selected work item's entry: its current session's metadata and its earlier sessions; null with none or one that is gone. */
   entry(workItemId: number | null): WorkItemEntry | null {
-    const item = workItemId === null ? null : this.deps.store.work.workItem(workItemId);
-    const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
+    const item = workItemId === null ? null : this.deps.work.workItem(workItemId);
+    const ticket = item === null ? null : this.deps.work.ticket(item.ticketId);
 
     if (item === null || ticket === null) {
       return null;
     }
 
-    const all = this.deps.store.sessions.sessionsFor(item.id);
+    const all = this.deps.sessions.sessionsFor(item.id);
     const session = all.at(-1) ?? null;
     const view = session === null ? null : this.#view(session, item.interactive === true);
     const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.providerView(one)));
@@ -641,7 +645,7 @@ export class ConversationService {
       sessionId: session?.id ?? null,
       state: view?.state ?? null,
       conversation: view?.conversation ?? null,
-      unread: session === null ? 0 : this.deps.store.conversations.unreadCount(session.id),
+      unread: session === null ? 0 : this.deps.conversations.unreadCount(session.id),
       ...(view?.provider === undefined ? {} : { provider: view.provider }),
       ...(session === null ? {} : { sessionTitle: this.#sessionName(session, item.interactive === true), sessionStartedAt: session.startedAt }),
       ...(earlier.length === 0 ? {} : { sessions: earlier }),
@@ -687,7 +691,7 @@ export class ConversationService {
       return null;
     }
 
-    const tagged = this.deps.store.conversations.externalArtifacts(scope.workItemId).find((entry) => entry.path === real);
+    const tagged = this.deps.conversations.externalArtifacts(scope.workItemId).find((entry) => entry.path === real);
 
     if (tagged !== undefined) {
       return externalName(tagged);
@@ -743,7 +747,7 @@ export class ConversationService {
    * anything else is logged and dropped.
    */
   #tagged(sessionId: string, tags: ArtifactTag[]): void {
-    const session = this.deps.store.sessions.session(sessionId);
+    const session = this.deps.sessions.session(sessionId);
 
     if (session?.workItemId == null) {
       return;
@@ -767,14 +771,14 @@ export class ConversationService {
         this.deps.artifactTagged?.(session.cwd, real);
       }
 
-      if (this.deps.store.conversations.addExternalArtifact(workItemId, real, tag.title, tag.kind, this.deps.now())) {
+      if (this.deps.conversations.addExternalArtifact(workItemId, real, tag.title, tag.kind, this.deps.now())) {
         this.deps.log(`work item ${workItemId}: external artifact ${real}`);
         changed = true;
       }
     }
 
     if (changed) {
-      this.#external.get(workItemId)?.set(this.deps.store.conversations.externalArtifacts(workItemId));
+      this.#external.get(workItemId)?.set(this.deps.conversations.externalArtifacts(workItemId));
     }
   }
 
@@ -818,7 +822,7 @@ export class ConversationService {
       this.#leftOpen.delete(showing);
 
       // Only a provider that types messages as one joins them; another sends each alone, whatever its paste time.
-      const session = this.deps.store.sessions.session(showing);
+      const session = this.deps.sessions.session(showing);
       const joins = session !== null && this.#adapter(session)?.joinMessages !== undefined;
 
       for (const messages of joins ? pastedTogether(left) : left.map((message) => [message])) {
@@ -836,16 +840,16 @@ export class ConversationService {
       return { scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [] };
     }
 
-    const current = scope.sessionId === null ? null : this.deps.store.sessions.session(scope.sessionId);
+    const current = scope.sessionId === null ? null : this.deps.sessions.session(scope.sessionId);
 
     if (current !== null) this.#adapter(current)?.readEnded(current);
 
-    const page = scope.sessionId === null ? { items: [], more: false } : this.deps.store.conversations.conversation(scope.sessionId, null, PAGE_ITEMS, false);
+    const page = scope.sessionId === null ? { items: [], more: false } : this.deps.conversations.conversation(scope.sessionId, null, PAGE_ITEMS, false);
     const state = this.state(scope);
 
     this.deps.hub.remember(key, 'state', state);
 
-    const unread = scope.sessionId === null ? 0 : this.deps.store.conversations.unreadCount(scope.sessionId);
+    const unread = scope.sessionId === null ? 0 : this.deps.conversations.unreadCount(scope.sessionId);
     const view = this.scopeView(scope)!;
 
     this.deps.hub.remember(key, 'workItem', view.workItem);
@@ -909,7 +913,7 @@ export class ConversationService {
 
     for (const workItemId of paged) {
       if (!this.#external.has(workItemId)) {
-        const external: ExternalArtifacts = new ExternalArtifacts(this.deps.store.conversations.externalArtifacts(workItemId), {
+        const external: ExternalArtifacts = new ExternalArtifacts(this.deps.conversations.externalArtifacts(workItemId), {
           onChange: (change) => {
             if (this.#external.get(workItemId) === external) {
               this.#externalChanged(workItemId, change);
@@ -973,10 +977,10 @@ export class ConversationService {
    * the migration, never unread; else null.
    */
   state(scope: PageScope): StateView | null {
-    const own = scope.sessionId === null ? null : this.deps.store.conversations.latestState(scope.sessionId);
-    const latest = own ?? (scope.workItemId === null ? null : this.deps.store.conversations.workItemState(scope.workItemId));
+    const own = scope.sessionId === null ? null : this.deps.conversations.latestState(scope.sessionId);
+    const latest = own ?? (scope.workItemId === null ? null : this.deps.conversations.workItemState(scope.workItemId));
 
-    const session = latest === null || latest.sessionId === null ? null : this.deps.store.sessions.session(latest.sessionId);
+    const session = latest === null || latest.sessionId === null ? null : this.deps.sessions.session(latest.sessionId);
 
     return latest === null ? null : stateView(latest, session, session === null ? null : this.deps.providerView(session), own !== null);
   }
@@ -1049,7 +1053,7 @@ export class ConversationService {
   #sendSessions(): void {
     for (const key of this.deps.hub.keys()) {
       const scope = this.deps.pageScopes.scope(key);
-      const session = scope?.sessionId == null ? null : this.deps.store.sessions.session(scope.sessionId);
+      const session = scope?.sessionId == null ? null : this.deps.sessions.session(scope.sessionId);
 
       if (session === null) {
         continue;
@@ -1096,7 +1100,7 @@ export class ConversationService {
       return { status: 409, body: { error: unsent } };
     }
 
-    const earlier = this.deps.store.conversations.messageByOpId(sessionId, opId);
+    const earlier = this.deps.conversations.messageByOpId(sessionId, opId);
 
     if (earlier !== null) {
       return { status: 200, body: { message: itemView({ type: 'message', ...earlier }) } };
@@ -1106,7 +1110,7 @@ export class ConversationService {
       return { status: 400, body: { error: 'A slash command is one line that starts with /name.' } };
     }
 
-    const session = this.deps.store.sessions.session(sessionId);
+    const session = this.deps.sessions.session(sessionId);
 
     if (session === null) {
       return this.#outside(pageKey);
@@ -1139,7 +1143,7 @@ export class ConversationService {
       const message = this.#type(session, pageKey, launch, written.text, { opId, command: false, answers: written.answers });
 
       if (written.dismissals.length > 0) {
-        this.deps.store.conversations.reportDismissals(session.id, written.dismissals, message.id);
+        this.deps.conversations.reportDismissals(session.id, written.dismissals, message.id);
       }
 
       return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
@@ -1156,7 +1160,7 @@ export class ConversationService {
    * through the same guarded input, so it waits for an empty input box and is never typed twice. Why not, for a session that cannot take it.
    */
   continueAfterLimit(sessionId: string, text: string, guard: () => string | null = () => null): string | null {
-    const session = this.deps.store.sessions.session(sessionId);
+    const session = this.deps.sessions.session(sessionId);
 
     if (session === null) {
       return SESSION_ENDED;
@@ -1214,18 +1218,18 @@ export class ConversationService {
     };
     const typed = dictated ? `${messageTags(true)}${this.#adapter(session)?.pasteText(text) ?? text}` : text;
 
-    this.deps.store.conversations.addMessage(added);
+    this.deps.conversations.addMessage(added);
     if (pageKey !== null) {
       this.#senders.set(added.id, pageKey);
     }
 
-    const message = this.deps.store.conversations.message(added.id)!;
+    const message = this.deps.conversations.message(added.id)!;
 
     this.#changed(sessionId, { type: 'message', message });
     const deliver = (to: Session, toLaunch: string | null): void => this.#adapter(to)?.send(to, message, typed, (outcome) => this.#delivered(message.id, outcome), {
       check: () => this.#check(sessionId, toLaunch) ?? options.guard?.() ?? null,
       reserve: () => this.deps.input.reserve(sessionId, toLaunch, 'send'),
-      pasting: (at) => this.deps.store.conversations.updateMessage(message.id, { pastedAt: at }),
+      pasting: (at) => this.deps.conversations.updateMessage(message.id, { pastedAt: at }),
       command: options.command,
       steps: (steps) => this.#steps.set(message.id, steps),
       // Messages for the same launch may be typed as one; the usage limit's continue text has a guard of its own, so it goes alone.
@@ -1244,7 +1248,7 @@ export class ConversationService {
           } else {
             // An ended app-server session resumes under a new launch, which the message is then sent to (PRD R107).
             void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
-              const resumed = this.deps.store.sessions.session(sessionId);
+              const resumed = this.deps.sessions.session(sessionId);
 
               if (refused !== null || resumed === null || resumed.state === 'ended') {
                 this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? SESSION_ENDED });
@@ -1266,7 +1270,7 @@ export class ConversationService {
    * Why a message for this session and launch can no longer be typed; null while it can.
    */
   #check(sessionId: string, launch: string | null): string | null {
-    const session = this.deps.store.sessions.session(sessionId);
+    const session = this.deps.sessions.session(sessionId);
 
     if (session === null || session.state === 'ended') {
       return SESSION_ENDED;
@@ -1276,7 +1280,7 @@ export class ConversationService {
       return SESSION_RELAUNCHED;
     }
 
-    return this.deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId ? null : NEWER_SESSION;
+    return this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId ? null : NEWER_SESSION;
   }
 
   /**
@@ -1288,7 +1292,7 @@ export class ConversationService {
     this.#sending.delete(id);
 
     if (this.#closed) return;
-    const message = this.deps.store.conversations.message(id);
+    const message = this.deps.conversations.message(id);
 
     const sender = this.#senders.get(id);
 
@@ -1311,9 +1315,9 @@ export class ConversationService {
     // Nothing was typed, or Claude Code did not take it, so the message leaves the conversation; its last event tells the windows to drop it,
     // and the one that sent it puts its text back in the composer with why.
     if (outcome.delivery === 'not-sent') {
-      this.deps.store.conversations.deleteMessage(id);
+      this.deps.conversations.deleteMessage(id);
       // Its answers reopen with the message gone, the card's picks still in its draft; the dismissals it told are told by the next one.
-      this.deps.store.conversations.unreportDismissals(message.sessionId, id);
+      this.deps.conversations.unreportDismissals(message.sessionId, id);
       this.#unsent.set(`${message.sessionId} ${message.opId}`, outcome.error);
 
       for (const key of [...this.#unsent.keys()].slice(0, -UNSENT_KEPT)) {
@@ -1335,14 +1339,14 @@ export class ConversationService {
     }
 
     if (outcome.delivery === 'uncertain') {
-      this.deps.store.conversations.updateMessage(id, { delivery: 'uncertain', error: outcome.error });
-      this.#changed(message.sessionId, { type: 'message', message: this.deps.store.conversations.message(id)! });
+      this.deps.conversations.updateMessage(id, { delivery: 'uncertain', error: outcome.error });
+      this.#changed(message.sessionId, { type: 'message', message: this.deps.conversations.message(id)! });
       return;
     }
 
     // A sent message waits for its provider confirmation.
-    this.deps.store.conversations.updateMessage(id, { delivery: 'sent', error: null });
-    this.#changed(message.sessionId, { type: 'message', message: this.deps.store.conversations.message(id)! });
+    this.deps.conversations.updateMessage(id, { delivery: 'sent', error: null });
+    this.#changed(message.sessionId, { type: 'message', message: this.deps.conversations.message(id)! });
   }
 
   /** Ends the send of each typed message this server is sending, by message ID, once its outcome is in. */
@@ -1389,14 +1393,14 @@ export class ConversationService {
       return refused;
     }
 
-    const marked = this.deps.store.conversations.markSeen(sessionId, ids, this.deps.now());
+    const marked = this.deps.conversations.markSeen(sessionId, ids, this.deps.now());
 
     if (marked === null) {
       return { status: 403, body: { error: NOT_IN_SESSION, code: REFUSAL.outOfScope } };
     }
 
     for (const id of marked.replies) {
-      this.#changed(sessionId, { type: 'reply', reply: this.deps.store.conversations.reply(id)! });
+      this.#changed(sessionId, { type: 'reply', reply: this.deps.conversations.reply(id)! });
     }
 
     if (marked.states.length > 0) {
@@ -1405,7 +1409,7 @@ export class ConversationService {
 
     this.#unreadChanged(sessionId);
 
-    return { status: 200, body: { unread: this.deps.store.conversations.unreadCount(sessionId) } };
+    return { status: 200, body: { unread: this.deps.conversations.unreadCount(sessionId) } };
   }
 
   /**
@@ -1420,7 +1424,7 @@ export class ConversationService {
       return refused;
     }
 
-    const page = this.deps.store.conversations.conversation(sessionId, before, Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS), false);
+    const page = this.deps.conversations.conversation(sessionId, before, Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS), false);
 
     return { status: 200, body: { items: page.items.filter((item) => !item.withdrawn).map(itemView), more: page.more } };
   }
@@ -1436,7 +1440,7 @@ export class ConversationService {
       return refused;
     }
 
-    const session = this.deps.store.sessions.session(sessionId);
+    const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
 
     if (session === null || adapter?.details === undefined) {
@@ -1463,7 +1467,7 @@ export class ConversationService {
       return refused;
     }
 
-    const session = this.deps.store.sessions.session(sessionId);
+    const session = this.deps.sessions.session(sessionId);
     const list = session === null ? [] : ((await this.#adapter(session)?.commands(session)) ?? []);
 
     return { status: 200, body: { commands: list } };
