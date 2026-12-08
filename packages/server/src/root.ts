@@ -81,7 +81,7 @@ import { PluginRegistry } from './sources/plugins.js';
 import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
-import { rowRoutes } from './work-item-actions/rowCommands.js';
+import { workItemActionRoutes } from './work-item-actions/rowCommands.js';
 import { NOTICE, VIEWED } from '@switchboard/core/pageEvents';
 import { PageHub } from './page/pageHub.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
@@ -568,7 +568,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     consoleRoute(pageConsole),
     // A row command is checked against the state as it is now, not the last build the page was sent (architecture.md § Web page).
-    ...rowRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
+    ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current() }),
     ...changeRoutes(pageChanges, pageStack, pageTree),
     ...localFileRoutes(pageLocalFiles({ store, settings, model: () => views().model, providerRoots: (session) => providerRoots(registered, session), switchboardFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),

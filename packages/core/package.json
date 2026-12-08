@@ -123,10 +123,10 @@
       "types": "./dist/routes/selectionRoutes.d.ts",
       "default": "./dist/routes/selectionRoutes.js"
     },
-    "./rowRoutes": {
-      "source": "./src/routes/rowRoutes.ts",
-      "types": "./dist/routes/rowRoutes.d.ts",
-      "default": "./dist/routes/rowRoutes.js"
+    "./workItemActionRoutes": {
+      "source": "./src/routes/workItemActionRoutes.ts",
+      "types": "./dist/routes/workItemActionRoutes.d.ts",
+      "default": "./dist/routes/workItemActionRoutes.js"
     },
     "./sessionInputRoutes": {
       "source": "./src/routes/sessionInputRoutes.ts",

@@ -11,7 +11,7 @@ import { OPEN_IN_VSCODE, rowOpenUrl } from './pageOpens.js';
 import { RowCommands } from './rowCommands.js';
 import { runAction } from './workActions.js';
 import type { WorkActions } from './workActions.js';
-import type { RowControl } from '@switchboard/core/rowRoutes';
+import type { RowControl } from '@switchboard/core/workItemActionRoutes';
 
 interface ListedRowCommandsDeps {
   views(): { model: Pick<ReadModel, 'groups'>; snapshot: Pick<Snapshot, 'workItems' | 'pool' | 'repoKeys'> };

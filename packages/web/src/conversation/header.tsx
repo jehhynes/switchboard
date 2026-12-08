@@ -10,7 +10,7 @@ import { LINK_LABEL_MAX, ListShownContext, rowKey } from '../list/listState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import type { PageHeader, PageRow } from '@switchboard/core/listHeaderRoutes';
-import type { PageAction } from '@switchboard/core/rowRoutes';
+import type { PageAction } from '@switchboard/core/workItemActionRoutes';
 import type { ScopeView } from '@switchboard/core/selectionRoutes';
 import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';

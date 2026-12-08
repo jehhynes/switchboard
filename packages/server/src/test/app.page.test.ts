@@ -33,7 +33,7 @@ import { CONSOLE_INPUT, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { NOT_HELD } from '@switchboard/claude';
 import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
 import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/workItemActionRoutes';
 import { DONE_SEARCH } from '@switchboard/core/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Store } from '@switchboard/core';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
-import type { ControlName, RowControl } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/workItemActionRoutes';
+import type { ControlName, RowControl } from '@switchboard/core/workItemActionRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';
 import { useTempDir, WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
-import { RowCommands, rowRoutes } from '../rowCommands.js';
+import { RowCommands, workItemActionRoutes } from '../rowCommands.js';
 import type { Route } from '@switchboard/core/route';
 import type { RowTarget } from '../../read-model/rowTarget.js';
 import { migrated } from '../../test/migrated.js';
@@ -24,7 +24,7 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     const view = world();
     let keys = 0;
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `k${++keys}` });
-    const routes = rowRoutes(new RowCommands({
+    const routes = workItemActionRoutes(new RowCommands({
       rowAction: (workItemId, name, snooze) => {
         actions.push([workItemId, name, snooze]);
         return 'id' in name && name.id === 'approve' ? { error: 'This work item can no longer do that.', code: 'not-offered' } : null;

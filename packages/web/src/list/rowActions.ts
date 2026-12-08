@@ -1,9 +1,9 @@
 // A row's controls (architecture.md § Web page, State): the form of the control the operator chose, what is entered in it, and whether a control
 // runs on the server, which makes the others wait. Only this module writes the slice.
-import type { PageAction } from '@switchboard/core/rowRoutes';
+import type { PageAction } from '@switchboard/core/workItemActionRoutes';
 import type { Route as Declared } from '@switchboard/core/route';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND } from '@switchboard/core/rowRoutes';
-import type { RowControl } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND } from '@switchboard/core/workItemActionRoutes';
+import type { RowControl } from '@switchboard/core/workItemActionRoutes';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';

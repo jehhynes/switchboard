@@ -5,7 +5,7 @@ import type { Json } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { SessionRunner, SessionTarget, StartAction } from '@switchboard/core';
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
-import { ROW_ACTION } from '@switchboard/core/rowRoutes';
+import { ROW_ACTION } from '@switchboard/core/workItemActionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { PAGE_LIST } from '@switchboard/core/listHeaderRoutes';
 import { describe, expect, it, vi } from 'vitest';

@@ -6,7 +6,7 @@ import { actionRowOf, listedRow } from '../../read-model/readModel.js';
 import type { RowOperatorEvent } from '../../read-model/rows.js';
 import { BUILT_IN_ACTIONS } from '../builtInActions.js';
 import { runAction, workAction, workActionRegistry } from '../workActions.js';
-import type { RowControl } from '@switchboard/core/rowRoutes';
+import type { RowControl } from '@switchboard/core/workItemActionRoutes';
 import type { WorkActions } from '../workActions.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';

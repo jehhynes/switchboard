@@ -4,7 +4,7 @@ import { heldRecord } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
 import { SUPERSEDED } from '@switchboard/conversation';
 import type { SessionRunner } from '@switchboard/core';
-import { ROW_ACTION } from '@switchboard/core/rowRoutes';
+import { ROW_ACTION } from '@switchboard/core/workItemActionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { SEND } from '@switchboard/core/conversationRoutes';
 import { recordPath } from '@switchboard/holder';

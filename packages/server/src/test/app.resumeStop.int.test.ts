@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { heldRecord } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
-import { ROW_ACTION } from '@switchboard/core/rowRoutes';
+import { ROW_ACTION } from '@switchboard/core/workItemActionRoutes';
 import { PAGE_LIST } from '@switchboard/core/listHeaderRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { RESUME } from '@switchboard/core/sessionInputRoutes';

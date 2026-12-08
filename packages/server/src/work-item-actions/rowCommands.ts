@@ -1,7 +1,7 @@
 // The list rows' commands from the web page (architecture.md § Web page): a row's controls, a pool ticket's controls, Open in VS Code and a
 // link opened in the default browser.
-import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowOpen } from '@switchboard/core/rowRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowOpen } from '@switchboard/core/workItemActionRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/workItemActionRoutes';
 import type { RowTarget } from '../read-model/rowTarget.js';
 import type { Why } from '../routes/commandResult.js';
 import { doneOr, handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
@@ -131,7 +131,7 @@ function keepLast<T>(answers: Map<string, T>, key: string, answer: T): void {
 }
 
 /** The list rows' routes: a row's controls, a pool ticket's, Open in VS Code and a link opened in the default browser. */
-export function rowRoutes(commands: RowCommands): RouteHandler[] {
+export function workItemActionRoutes(commands: RowCommands): RouteHandler[] {
   return [
     handleWorkItemRoute(ROW_ACTION, async (input, { key }) => commands.rowAction(key, input)),
     handleRoute(POOL_ACTION, async (input, { key }) => commands.poolAction(key, input)),

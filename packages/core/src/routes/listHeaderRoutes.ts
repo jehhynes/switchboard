@@ -5,8 +5,8 @@ import type { ProviderDescriptor } from '../providers/provider.js';
 import type { SourceIcon } from '../sources/plugin.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
-import { actionIdSchema } from './rowRoutes.js';
-import type { PageAction } from './rowRoutes.js';
+import { actionIdSchema } from './workItemActionRoutes.js';
+import type { PageAction } from './workItemActionRoutes.js';
 import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, stringSchema, textUpTo, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
 

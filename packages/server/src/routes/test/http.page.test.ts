@@ -26,7 +26,7 @@ import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY } from '@switchboard/core/conversationRoutes';
 import { TICKET_HISTORY } from '@switchboard/core/historyRoutes';
 import { PAGE_TABS } from '@switchboard/core/tabRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/workItemActionRoutes';
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { SEND } from '@switchboard/core/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/core/questionRoutes';

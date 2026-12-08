@@ -1,5 +1,5 @@
-import type { PageAction, PageForm } from '@switchboard/core/rowRoutes';
-import type { RowControl } from '@switchboard/core/rowRoutes';
+import type { PageAction, PageForm } from '@switchboard/core/workItemActionRoutes';
+import type { RowControl } from '@switchboard/core/workItemActionRoutes';
 import { snoozeChoices } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
 

@@ -55,7 +55,7 @@ export * from './routes/event.js';
 export * from './routes/settingsRoutes.js';
 export * from './routes/newSessionRoutes.js';
 export * from './routes/selectionRoutes.js';
-export * from './routes/rowRoutes.js';
+export * from './routes/workItemActionRoutes.js';
 export * from './routes/sessionInputRoutes.js';
 export * from './routes/extensionRoutes.js';
 export * from './routes/deviceRoutes.js';

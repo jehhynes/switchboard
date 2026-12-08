@@ -24,7 +24,7 @@ import type { ItemView, MessageView, ReplyView, StateView } from '@switchboard/c
 import type { ArtifactView } from '@switchboard/core/fileRoutes';
 import type { PageGroup, PageHeader, PageRow } from '@switchboard/core/listHeaderRoutes';
 import type { CardDraft, QuestionsView, StoredAnswer } from '@switchboard/core/questionRoutes';
-import type { FormField, PageForm } from '@switchboard/core/rowRoutes';
+import type { FormField, PageForm } from '@switchboard/core/workItemActionRoutes';
 import type { ScopeView } from '@switchboard/core/selectionRoutes';
 import type { SessionView } from '@switchboard/core/sessionRoutes';
 

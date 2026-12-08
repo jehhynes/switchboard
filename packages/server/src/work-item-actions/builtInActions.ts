@@ -3,7 +3,7 @@ import { activeSession, groupOf, ownPrompt, retries } from '@switchboard/core/gr
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';
-import type { RowControl } from '@switchboard/core/rowRoutes';
+import type { RowControl } from '@switchboard/core/workItemActionRoutes';
 import type { ActionForm, ActionOffer, ActionRow, FormField, WorkActionEntry } from './workActions.js';
 
 /** The fields an action's input sets on its event. */
