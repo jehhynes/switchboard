@@ -10,7 +10,6 @@ import { sessionView } from '../conversation.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import { item, session, snapshot } from '../../test/viewFixtures.js';
-import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
@@ -43,7 +42,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
   const hub=hubOf(scopes,()=>now);
   const questions=questionsOf({store,pageScopes:scopes,hub,providerView:(session)=>sessionViewOf(BUILT_IN_PROVIDERS,session),tracked:()=>true,now:()=>now});
-  const service=declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,hub,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
+  const service=declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,hub,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},tracked:()=>true,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)})]])}));
   hub.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   hub.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{questions.stop();service.stop();store.close();});

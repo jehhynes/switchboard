@@ -14,13 +14,11 @@ import type { PageHub, Send } from '../page/pageHub.js';
 import type { ConversationHistoryRequest } from '@switchboard/protocol/viewRoutes';
 import type { Seen } from '@switchboard/core/selectionRoutes';
 import type { RequestAnswer } from '@switchboard/core/sessionInputRoutes';
-import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRoutes';
 import type { Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import type { SEEN } from '@switchboard/core/selectionRoutes';
 import type { ANSWER } from '@switchboard/core/sessionInputRoutes';
 import type { COMMANDS, CONTEXT_DETAILS, SEND } from '@switchboard/protocol/sessionRoutes';
-import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { Artifact } from './artifacts.js';
 import type { ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, TerminalPrompts, TitleReader } from '@switchboard/conversation';
@@ -33,8 +31,7 @@ import { closeSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
 import { realInsideSync, realPathSync, under } from '../files/realPath.js';
-import { providerChoiceError } from '../new-session/newSession.js';
-import { EARLIER_SESSION, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
+import { EARLIER_SESSION, NOT_IN_SESSION, outOfScope, refusal } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
@@ -287,13 +284,6 @@ export interface ConversationServiceDeps {
   tracked(session: Session): boolean;
   now(): number;
   newId(): string;
-  /**
-   * Starts a new session of the work item with `prompt`, the operator's first message, as New session in this work item… on the page does (architecture.md
-   * § Web page): the session, or why it was refused. `made` runs with the session in the transaction that makes it.
-   */
-  newItemSession?(workItemId: number, prompt: string, provider: Provider | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
-  /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds, or null for a key no open page holds. */
-  actor?(key: string): string | null;
   /** A state was stored from a reply, which the list row shows. */
   stateAdded?(): void;
   /** A message was added to a work item's conversation, whose first titles a standalone session. */
@@ -302,8 +292,6 @@ export interface ConversationServiceDeps {
   resume?(sessionId: string): Promise<string | null>;
   /** Something the page's list shows changed: a work item's entry, which its row shows. */
   listChanged?(): void;
-  /** The registered providers, in display order, which a new session may name (PRD R22). */
-  providers(): ReadonlyArray<{ id: string; label: string; limitContinues: string | null }>;
   /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
   providerView(session: Session): ProviderSessionView;
   /** The Switchboard folder, whose files an artifact tag never makes artifacts, since it holds the server's keys and sign-ins. */
@@ -530,15 +518,6 @@ export class ConversationService {
     const adapter = session === null ? undefined : this.#adapter(session);
     const read = adapter?.catchUp?.bind(adapter);
     return session === null || adapter?.pending?.(session) !== true || read === undefined ? null : this.deps.activity.run(CONVERSATION_READ, () => read(session)).catch(ignorePaused);
-  }
-
-  #registered(provider: string): boolean {
-    return this.deps.providers().some((one) => one.id === provider);
-  }
-
-  /** The refusal of a provider that is not registered, which names the registered ones. */
-  #providerChoiceError(): string {
-    return providerChoiceError(this.deps.providers().map((one) => one.label));
   }
 
   /** The adapter of the session's provider; none for a session its provider takes no messages for, as one it does not hold or one of a provider not registered. */
@@ -1427,59 +1406,6 @@ export class ConversationService {
     this.#unreadChanged(sessionId);
 
     return { status: 200, body: { unread: this.deps.store.conversations.unreadCount(sessionId) } };
-  }
-
-  /**
-   * `page-session` (`PAGE_SESSION`, architecture.md § Web page): the dropdown's New session in this work item… on the page, sent with the draft's
-   * first message. Starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, in `provider` or else
-   * its latest session's; its earlier sessions stay listed, read-only. Shows the new session and answers `{workItemId, sessionId}`. 403 for a key
-   * that is not a page's or a page with no selection, 409 for a stale `scopeGen` and with the flow's refusal. A repeated `opId` of the same sign-in,
-   * from the same page, the page reconnected under a new key or after a server restart, answers the first session and starts none while the page
-   * shows its work item and sends the same text and provider; 409 when it does not.
-   */
-  pageConversation(pageKey: string, { scopeGen, opId, provider, text }: ItemSession): ReplyTo<typeof PAGE_SESSION> {
-    if (provider !== undefined && !this.#registered(provider)) return { status: 400, body: { error: this.#providerChoiceError() } };
-
-    const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
-    const actor = this.deps.actor?.(pageKey) ?? null;
-
-    if (actor === null) {
-      return pageClosed();
-    }
-
-    // Kept by sign-in, since a page that reconnects retries under a new key and scope generation, and bound to the work item the page shows.
-    const operation = operationKey(actor, 'new-conversation', opId, [scope?.workItemId ?? null, text, provider ?? null]);
-    const earlier = scope?.workItemId == null ? null : repeated<{ workItemId: number; sessionId: string }>(this.deps.store.operations, operation);
-
-    if (earlier !== null) {
-      return earlier;
-    }
-
-    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope: scope?.workItemId == null ? null : scope }, scopeGen, null);
-
-    if (refused !== null) {
-      return refused;
-    }
-
-    if (text.trim() === '') {
-      return { status: 400, body: { error: 'Write the first message of the new conversation.' } };
-    }
-
-    const workItemId = scope!.workItemId!;
-    const made = this.deps.newItemSession?.(workItemId, text, provider, (sessionId) => record(this.deps.store.operations, operation, { workItemId, sessionId }, this.deps.now())) ?? { refused: 'The session was not started.' };
-
-    if ('refused' in made) {
-      return { status: 409, body: { error: made.refused } };
-    }
-
-    const answer = { workItemId, sessionId: made.sessionId };
-
-    // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen.
-    this.deps.pageScopes.select(pageKey, workItemId);
-    this.scopesChanged([pageKey]);
-    this.workItemChanged();
-
-    return { status: 200, body: answer };
   }
 
   /**

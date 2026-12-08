@@ -10,7 +10,6 @@ import { PageScopes } from '../../access/pageScopes.js';
 import { FakeHeld, hubOf, select as selectOn, stored, useTempDir, dir, world } from '../../conversation/test/conversationFixtures.js';
 import { promptKeyVia, promptVia } from '../../conversation/test/sessionRouteCalls.js';
 import { claudeService } from '../../test/claudeService.js';
-import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { NOW } from '../../test/viewFixtures.js';
@@ -27,7 +26,7 @@ function setup() {
   const held = new FakeHeld();
   const hub = hubOf(scopes);
   const providerView = (session: Parameters<typeof sessionViewOf>[1]) => sessionViewOf(BUILT_IN_PROVIDERS, session);
-  const service = claudeService({ providers: () => SERVICE_PROVIDERS, providerView, activity: new Activity(), store, pageScopes: scopes, hub, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
+  const service = claudeService({ providerView, activity: new Activity(), store, pageScopes: scopes, hub, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
   const prompts = new PagePrompts({ scopes, session: (id) => store.sessions.session(id), providerView, prompts: (session) => service.prompts(session), input: held, now: () => NOW, sleep: async () => {}, log: () => {} });
 
   stored(store, view);

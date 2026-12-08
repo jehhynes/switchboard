@@ -15,7 +15,7 @@ import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
-import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
+import { PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../read-model/readModel.js';
@@ -28,11 +28,8 @@ import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hubOf } from './conversationFixtures.js';
 import { select } from './conversationFixtures.js';
-import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { declared } from '../../routes/test/declared.js';
-import { handleRoute } from '../../routes/routeHandler.js';
-import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { migrated } from '../../test/migrated.js';
@@ -61,7 +58,7 @@ describe('ConversationService artifacts', () => {
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
     const hub = hubOf(scopes);
-    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       adapters: (one) => {
         changed = one;
@@ -322,7 +319,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const header: PageHeader = { notices: [], sources: [], repoRoots: [], schedules: [], providers: [] };
     // The page's list, wired to the service as the server wires it.
     const list = new PageListStream(hub, { list: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view), header: () => header, isPage: (key) => scopes.isPage(key) });
-    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       pageScopes: scopes,
@@ -481,89 +478,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's5' }).status).toBe(200);
     expect(select(scopes, service, page.key, { workItemId: 3 }).status).toBe(200);
     expect(scopes.scope(page.key)).toMatchObject({ sessionId: 's6' });
-  });
-
-  it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", async () => {
-    const made: Array<[number, string, string | undefined]> = [];
-    let refuse: string | null = null;
-    let signIn: string | null = 'sign-in';
-    const store = migrated.open();
-    const view = world();
-    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => 'pk' });
-    const service = declaredAnswers(claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
-      activity: new Activity(),
-      store,
-      pageScopes: scopes,
-      hub: hubOf(scopes),
-      projectsDir: join(dir, 'projects'),
-      claudeConfig: join(dir, '.claude.json'),
-      screen: async () => null,
-      input: new FakeHeld(),
-      tracked: () => true,
-      now: () => NOW,
-      newId: () => 'id',
-      newItemSession: (workItemId, prompt, provider, recorded) => {
-        if (refuse !== null) return { refused: refuse };
-        made.push([workItemId, prompt, provider]);
-        recorded(`new-${made.length}`);
-        return { sessionId: `new-${made.length}` };
-      },
-      // Every page is one sign-in's, as a page reconnected under a new key is.
-      actor: () => signIn,
-      log: () => {},
-    }));
-
-    stored(store, view);
-    scopes.update(view.view);
-
-    const page = scopes.openPage();
-    // As the router answers the route: the declaration parses the body, and the page key is the caller's.
-    const routed = handleRoute(PAGE_SESSION, async (input, { key }) => service.pageConversation(key, input));
-    const ask = (body: Record<string, unknown>) => routed.answer(body, { key: String(body['pageKey']), remote: false });
-
-    expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(403);
-    select(scopes, service, page, { workItemId: 3 });
-    expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(409);
-    expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Hi', provider: 'gpt' })).status).toBe(400);
-    expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n' })).status).toBe(400);
-    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: '  ' })).toEqual({ status: 400, body: { error: 'Write the first message of the new conversation.' } });
-    expect(made).toEqual([]);
-
-    // The work item is the page's, never one it names; the flow's refusal comes back as it is.
-    refuse = 'A session of this work item is in a turn.';
-    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'r', text: 'Hi', workItemId: 2 })).toEqual({ status: 409, body: { error: refuse } });
-    refuse = null;
-    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex', workItemId: 2 })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
-    expect(made).toEqual([[3, 'Why did it fail?', 'codex']]);
-    // The page shows the new session, its work item's current one, with a new scope generation.
-    expect(scopes.scope(page)).toMatchObject({ workItemId: 3, scopeGen: 2 });
-    expect(scopes.scope(page)!.earlier).not.toBe(true);
-
-    // A retry of the same send starts nothing more, even after the scope moved on.
-    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
-    expect(made).toHaveLength(1);
-
-    // So does one from the page reconnected under a new key and scope generation, while it shows the same work item.
-    const again = scopes.openPage();
-
-    select(scopes, service, again, { workItemId: 3 });
-    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
-    expect(made).toHaveLength(1);
-    // The same opId with another message or provider, or from a page showing another work item, is refused.
-    const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
-    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', provider: 'codex' })).toEqual(reused);
-    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
-    select(scopes, service, again, { workItemId: 2 });
-    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
-    // A page with no selection is refused as before, not answered.
-    expect((await ask({ pageKey: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).status).toBe(403);
-    // A page key with no sign-in is refused, not kept under the key.
-    const unsigned = scopes.openPage();
-
-    select(scopes, service, unsigned, { workItemId: 3 });
-    signIn = null;
-    expect(await ask({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
-    expect(made).toHaveLength(1);
   });
 
   it("unbinds a page whose work item was deleted, raising its scope generation", () => {

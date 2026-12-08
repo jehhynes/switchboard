@@ -8,14 +8,14 @@ import type { QuestionsDeps } from '../conversation/questions.js';
 /**
  * A conversation service's deps with the fields Claude's adapter takes besides them: Claude's projects folder, and the most one transcript read
  * holds, smaller than the default to test bounded reads. Without `titles`, Claude's names alone are read; without `questions`, the sessions'
- * questions are made from the same deps.
+ * questions are made from the same deps, with `actor` for its sign-ins.
  */
 export type ClaudeServiceDeps = Omit<ConversationServiceDeps, 'titles' | 'questions'> &
   Partial<Pick<ConversationServiceDeps, 'titles'>> &
-  Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'claudeUsage' | 'providerTitle' | 'sleep'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions };
+  Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'claudeUsage' | 'providerTitle' | 'sleep'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions } & Partial<Pick<QuestionsDeps, 'actor'>>;
 
 /** The sessions' questions over a conversation service's deps, as the server makes them; without `actor`, no page has a sign-in. */
-export function questionsOf(deps: Pick<ConversationServiceDeps, 'store' | 'pageScopes' | 'hub' | 'providerView' | 'tracked' | 'now' | 'listChanged' | 'actor'> & Partial<Pick<QuestionsDeps, 'questionsSettled'>>): Questions {
+export function questionsOf(deps: Pick<ConversationServiceDeps, 'store' | 'pageScopes' | 'hub' | 'providerView' | 'tracked' | 'now' | 'listChanged'> & Partial<Pick<QuestionsDeps, 'actor' | 'questionsSettled'>>): Questions {
   const { store, pageScopes, listChanged, questionsSettled } = deps;
 
   return new Questions({
@@ -40,7 +40,7 @@ export function questionsOf(deps: Pick<ConversationServiceDeps, 'store' | 'pageS
  * questions' `hello` part is registered after the service's, as the server registers it.
  */
 export function claudeService(deps: ClaudeServiceDeps): ConversationService {
-  const { projectsDir, claudeConfig: _config, screen: _screen, transcriptReadBytes, claudeUsage: _usage, providerTitle: _title, sleep: _sleep, questions: given, ...service } = deps;
+  const { projectsDir, claudeConfig: _config, screen: _screen, transcriptReadBytes, claudeUsage: _usage, providerTitle: _title, sleep: _sleep, questions: given, actor: _actor, ...service } = deps;
   // One reader per transcript file for the titles and the conversation, as Claude's provider builds them.
   const transcripts = new ClaudeTranscripts(projectsDir, transcriptReadBytes);
   const questions = given ?? questionsOf(deps);

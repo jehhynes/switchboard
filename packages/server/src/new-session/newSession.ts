@@ -1,7 +1,9 @@
-// The New session form's routes that make work or read folders (PRD R122, R82): its folders, a new session or task, and a schedule run now.
-import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
+// The routes that make new sessions or read folders for them (PRD R122, R82): the New session form's folders, its new session or task, a schedule
+// run now, and New session in this work item….
+import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import type { NewSessionMade } from '@switchboard/core/newSessionRoutes';
-import { pageClosed } from '../access/pageScopes.js';
+import { pageClosed, refusal } from '../access/pageScopes.js';
+import type { PageScopes } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
 import { operationKey, record, repeated } from '../routes/operations.js';
@@ -39,15 +41,22 @@ export interface NewSessionDeps {
   schedules(): string[];
   /** Runs a schedule now (PRD R82): the run's work item, or why not. */
   runSchedule(name: string): { workItemId: number } | { refused: string };
+  /**
+   * Starts a new session of the work item with `prompt`, the operator's first message, in `provider` or else its latest session's: the session,
+   * or why not. `made` runs with the session in the transaction that makes it.
+   */
+  newItemSession(workItemId: number, prompt: string, provider: string | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
+  scopes: Pick<PageScopes, 'isPage' | 'scope'>;
   /** Opens a work item on the page that holds `key`, as its `select` does. */
   show(key: string, workItemId: number): void;
   /** Sends each page its work item's entry again. */
   workItemChanged(): void;
 }
 
-/** The work New session and Run now make through the flow: a standalone session, a task and a schedule's run. */
-export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule'>): Pick<NewSessionDeps, 'newStandalone' | 'newTask' | 'runSchedule'> {
+/** The work New session, New session in this work item… and Run now make through the flow: a standalone session, a task, a work item's session and a schedule's run. */
+export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'newTask' | 'runSchedule' | 'newItemSession'> {
   return {
+    newItemSession: (workItemId, prompt, provider, made) => flow.startItemSession(workItemId, prompt, provider, made),
     newStandalone: (folder, provider, model, prompt, made) => flow.makeWorkItem({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.', made),
     newTask: (folder, provider, model, prompt, start, made) => flow.makeWorkItem({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.', made),
     runSchedule: (name) => flow.runSchedule(name),
@@ -133,6 +142,55 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       deps.show(key, result.workItemId);
       deps.workItemChanged();
       return { status: 200, body: answer(result.workItemId) };
+    }),
+    // `page-session` (architecture.md § Web page): the dropdown's New session in this work item…, sent with the draft's first message. It starts a
+    // session of the work item the page shows, never one the page names, with `text` as its prompt; the work item's earlier sessions stay listed,
+    // read-only, and the page shows the new one. A repeated `opId` of the same sign-in, from the same page reconnected under a new key or after a
+    // server restart, answers the first session and starts none while the page shows its work item and sends the same text and provider.
+    handleRoute(PAGE_SESSION, async ({ scopeGen, opId, provider, text }, { key }) => {
+      const providers = deps.providers();
+
+      if (provider !== undefined && !providers.some((one) => one.id === provider)) {
+        return { status: 400, body: { error: providerChoiceError(providers.map((one) => one.label)) } };
+      }
+
+      const known = deps.scopes.isPage(key);
+      const scope = known ? deps.scopes.scope(key) : null;
+      const actor = deps.actor(key);
+
+      if (actor === null) {
+        return pageClosed();
+      }
+
+      // Kept by sign-in, since a page that reconnects retries under a new key and scope generation, and bound to the work item the page shows.
+      const operation = operationKey(actor, 'new-conversation', opId, [scope?.workItemId ?? null, text, provider ?? null]);
+      const earlier = scope?.workItemId == null ? null : repeated<{ workItemId: number; sessionId: string }>(deps.operations, operation);
+
+      if (earlier !== null) {
+        return earlier;
+      }
+
+      const refused = refusal({ known, scope: scope?.workItemId == null ? null : scope }, scopeGen, null);
+
+      if (refused !== null) {
+        return refused;
+      }
+
+      if (text.trim() === '') {
+        return { status: 400, body: { error: 'Write the first message of the new conversation.' } };
+      }
+
+      const workItemId = scope!.workItemId!;
+      const made = deps.newItemSession(workItemId, text, provider, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()));
+
+      if ('refused' in made) {
+        return { status: 409, body: { error: made.refused } };
+      }
+
+      // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen.
+      deps.show(key, workItemId);
+      deps.workItemChanged();
+      return { status: 200, body: { workItemId, sessionId: made.sessionId } };
     }),
     // Only a schedule the list header offers is run; the run opens on the page.
     handleRoute(SCHEDULE_RUN, async ({ opId, schedule }, { key }) => {

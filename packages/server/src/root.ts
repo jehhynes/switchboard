@@ -503,9 +503,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     newId: randomUUID,
     resume: services.resumes.message,
-    newItemSession: (workItemId, prompt, provider, made) => flow.startItemSession(workItemId, prompt, provider, made),
-    actor: (key) => scopes.signInOf(key),
-    providers: () => registered.all().map(([id, { label, limitContinues }]) => ({ id, label, limitContinues })),
     providerView: (session) => sessionViewOf(registered.all(), session),
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
@@ -542,6 +539,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       actor: (key) => scopes.signInOf(key),
       now,
       ...flowWork(flow),
+      scopes,
       schedules: () => views().model.schedules.map((one) => one.name),
       show: (key, workItemId) => {
         scopes.select(key, workItemId);

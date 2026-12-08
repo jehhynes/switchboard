@@ -29,7 +29,6 @@ import type { PageHeader, PageListGroup } from '../../read-model/readModel.js';
 import { PageListStream } from '../../read-model/pageListStream.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
-import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, declaredQuestions } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
@@ -184,7 +183,7 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   const make = (hub = hubOf(scopes, () => held.clock)) => {
     const stream = list === undefined ? null : new PageListStream(hub, { list, header: () => ({ notices: [], sources: [], repoRoots: [], schedules: [], providers: [] }), isPage: (key) => scopes.isPage(key) });
 
-    const deps: ClaudeServiceDeps = { providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const deps: ClaudeServiceDeps = { providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
       pageScopes: scopes,

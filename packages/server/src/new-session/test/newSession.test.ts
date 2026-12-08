@@ -2,9 +2,11 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
-import { PAGE_GONE } from '../../access/pageScopes.js';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
+import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
+import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
+import type { NewSessionDeps } from '../newSession.js';
 import type { RouteContext } from '../../routes/routeHandler.js';
 import { declared } from '../../routes/test/declared.js';
 import { PROVIDERS } from '../../test/helpers.js';
@@ -20,8 +22,8 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** The New session form's routes, built from their declared inputs alone, with what each was asked to do. */
-function setup() {
+/** The New session form's routes, built from their declared inputs alone, with what each was asked to do; `extra` replaces deps. */
+function setup(extra: Partial<NewSessionDeps> = {}) {
   const events: Array<Record<string, unknown>> = [];
   const created: Array<Record<string, unknown>> = [];
   const remembered: string[] = [];
@@ -57,8 +59,11 @@ function setup() {
       events.push({ type: 'run-schedule', name });
       return name === 'refused' ? { refused: 'nightly already has an open work item.' } : { workItemId: 70 + events.length };
     },
+    newItemSession: () => ({ refused: 'No work item session here.' }),
+    scopes: { isPage: () => false, scope: () => null },
     show: (key, workItemId) => shown.push([key, workItemId]),
     workItemChanged: () => void changed++,
+    ...extra,
   });
   const page = 'k1';
   /** Answers `path` as the router does once the caller passed its checks: the page `key`, from this computer unless `remote`. */
@@ -68,7 +73,7 @@ function setup() {
     return handler.answer({ pageKey: page, ...body }, { key: page, remote: false, ...context }).then((reply) => declared(handler.route, reply));
   };
 
-  return { answer, page, events, created, remembered, shown, roots, changed: () => changed };
+  return { answer, page, events, created, remembered, shown, roots, store, changed: () => changed };
 }
 
 describe("the New session form's routes (PRD R122)", () => {
@@ -186,5 +191,78 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(await answer(FOLDERS.path, { path: outside }, remote)).toMatchObject({ status: 400 });
     expect(await answer(FOLDERS.path, { path: join(root, 'README.md') })).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not a folder') } });
     expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, path?}.', code: 'invalid-input' } });
+  });
+
+  it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", async () => {
+    const made: Array<[number, string, string | undefined]> = [];
+    let refuse: string | null = null;
+    let signIn: string | null = 'sign-in';
+    let keys = 0;
+    let scopes: PageScopes | null = null;
+    const { answer, store, changed } = setup({
+      newItemSession: (workItemId, prompt, provider, recorded) => {
+        if (refuse !== null) return { refused: refuse };
+        made.push([workItemId, prompt, provider]);
+        recorded(`new-${made.length}`);
+        return { sessionId: `new-${made.length}` };
+      },
+      scopes: { isPage: (key) => scopes!.isPage(key), scope: (key) => scopes!.scope(key) },
+      // Every page is one sign-in's, as a page reconnected under a new key is.
+      actor: () => signIn,
+      show: (key, workItemId) => void scopes!.select(key, workItemId),
+    });
+    const view = world();
+
+    scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, newKey: () => `pk${++keys}` });
+    stored(store, view);
+    scopes.update(view.view);
+
+    const page = scopes.openPage();
+    const ask = (body: Record<string, unknown>) => answer(PAGE_SESSION.path, body, { key: String(body['pageKey']) });
+
+    expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(403);
+    scopes.select(page, 3);
+    expect((await ask({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' })).status).toBe(409);
+    expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Hi', provider: 'gpt' })).status).toBe(400);
+    expect((await ask({ pageKey: page, scopeGen: 1, opId: 'n' })).status).toBe(400);
+    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: '  ' })).toEqual({ status: 400, body: { error: 'Write the first message of the new conversation.' } });
+    expect(made).toEqual([]);
+
+    // The work item is the page's, never one it names; the flow's refusal comes back as it is.
+    refuse = 'A session of this work item is in a turn.';
+    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'r', text: 'Hi', workItemId: 2 })).toEqual({ status: 409, body: { error: refuse } });
+    refuse = null;
+    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex', workItemId: 2 })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(made).toEqual([[3, 'Why did it fail?', 'codex']]);
+    // The page shows the new session, its work item's current one, with a new scope generation, and each page gets its entry again.
+    expect(scopes.scope(page)).toMatchObject({ workItemId: 3, scopeGen: 2 });
+    expect(scopes.scope(page)!.earlier).not.toBe(true);
+    expect(changed()).toBe(1);
+
+    // A retry of the same send starts nothing more, even after the scope moved on.
+    expect(await ask({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(made).toHaveLength(1);
+
+    // So does one from the page reconnected under a new key and scope generation, while it shows the same work item.
+    const again = scopes.openPage();
+
+    scopes.select(again, 3);
+    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(made).toHaveLength(1);
+    // The same opId with another message or provider, or from a page showing another work item, is refused.
+    const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
+    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', provider: 'codex' })).toEqual(reused);
+    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
+    scopes.select(again, 2);
+    expect(await ask({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
+    // A page with no selection is refused as before, not answered.
+    expect((await ask({ pageKey: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).status).toBe(403);
+    // A page key with no sign-in is refused, not kept under the key.
+    const unsigned = scopes.openPage();
+
+    scopes.select(unsigned, 3);
+    signIn = null;
+    expect(await ask({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
+    expect(made).toHaveLength(1);
   });
 });

@@ -28,7 +28,6 @@ import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
 import type { Services } from '../root.js';
 import { useServicesHome, T0, home, playbook, writeMarker, PLAYBOOKS, config, ok, fail, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './servicesFixtures.js';
-import { SERVICE_PROVIDERS } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -378,7 +377,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     store = h.store;
     services = h.services;
     const pageScopes = new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId) }, newKey: () => 'k' });
-    const service = claudeService({ providers: () => SERVICE_PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = claudeService({ providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: h.activity,
       store: h.store,
       pageScopes,
