@@ -3,10 +3,9 @@
    halfway between the side bar and the input colour of Dark Modern and level with neither, and takes the input colour in light ones, white on the
    conversation's grey, as 2026 Light's chat input is. */
 :root {
-  --sb-composer-background: color-mix(in srgb, var(--sb-foreground) 7%, var(--sb-chrome));
+  --sb-composer-background: light-dark(var(--sb-input), color-mix(in srgb, var(--sb-foreground) 7%, var(--sb-chrome)));
   --sb-composer-border: var(--sb-input-border, rgba(127, 127, 127, 0.4));
 }
-@media (prefers-color-scheme: light) { :root { --sb-composer-background: var(--sb-input); } }
 
 .composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--sb-composer-border); border-radius: 8px; background: var(--sb-composer-background); color: var(--sb-foreground); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
 .composer:focus-within { border-color: var(--sb-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-focus) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--sb-focus), transparent 80%); }

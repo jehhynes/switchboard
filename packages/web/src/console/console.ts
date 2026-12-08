@@ -209,7 +209,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   const contrast = (): number => (scheme?.matches === true ? MINIMUM_CONTRAST : 1);
   /** The page's terminal colours for the scheme now, with the light scheme's dim colours. */
   const colourTheme = (): Record<string, string> => {
-    const theme = terminalTheme(getComputedStyle(host));
+    const theme = terminalTheme(getComputedStyle(host), scheme?.matches === true);
 
     dimStyle.textContent = scheme?.matches === true ? dimCss(theme) : '';
     return theme;

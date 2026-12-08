@@ -1,10 +1,7 @@
 /* The tab strips (strip.tsx, tabs.ts): the conversation's and the column's, their More menu, the maximize button and link tabs' icons. */
 /* The line between two tabs is the panel border in dark; in light, where 2026 Light's panel border (#F0F1F2) is 1.01:1 on the tab strip, it
    is #CBCCD1, 1.42:1 on the conversation's strip, more than dark's 1.31:1. */
-:root { --sb-tab-shade: 25%; --sb-tab-divider: var(--sb-border); }
-@media (prefers-color-scheme: light) {
-  :root { --sb-tab-shade: 3.5%; --sb-tab-divider: #CBCCD1; }
-}
+:root { --sb-tab-divider: light-dark(#CBCCD1, var(--sb-border)); }
 .tab:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
 /* The tabs drawn as VS Code's editor tabs (style A): a cell each on a strip one shade darker than the surface under it, the chosen one filled with
    that surface, its top edge in the accent colour and no bottom border, so it joins the content below. Every other tab draws the strip's bottom
@@ -24,7 +21,7 @@
 .tab.selected { color: var(--sb-foreground); background: var(--sb-tab-surface); border-top-color: var(--sb-tab-accent); border-bottom-color: var(--sb-tab-surface); }
 .main { --sb-tab-surface: var(--sb-chat-background); }
 .detail { --sb-tab-surface: var(--sb-content); }
-.main, .detail { --sb-tab-strip: color-mix(in srgb, var(--sb-tab-surface), #000 var(--sb-tab-shade)); }
+.main, .detail { --sb-tab-strip: light-dark(color-mix(in srgb, var(--sb-tab-surface), #000 3.5%), color-mix(in srgb, var(--sb-tab-surface), #000 25%)); }
 /* An artifact's tab has its kind's icon, its title cut with an ellipsis, and a close mark. */
 .tab:has(> .tab-close) { min-width: calc(var(--sb-tab-pad) + 23px + var(--sb-tab-label-least) + var(--sb-tab-close-room)); }
 .tab-open { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; height: 100%; margin-left: calc(-1 * var(--sb-tab-pad)); padding: 0 0 0 var(--sb-tab-pad); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; }

@@ -41,12 +41,20 @@ export const TERMINAL_VARIABLES: Readonly<Record<string, string>> = {
  */
 export const MINIMUM_CONTRAST = 4.5;
 
-/** xterm.js's theme from the page's terminal variables as `style` computes them; a variable the page leaves unset keeps xterm.js's default. */
-export function terminalTheme(style: Pick<CSSStyleDeclaration, 'getPropertyValue'>): Record<string, string> {
+/** A theme.css variable's `light-dark(<light>, <dark>)`, which a custom property's computed value keeps unresolved. */
+const LIGHT_DARK = /^light-dark\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)$/;
+
+/**
+ * xterm.js's theme from the page's terminal variables as `style` computes them, each `light-dark()` taken for the scheme (`light`); a variable
+ * the page leaves unset keeps xterm.js's default.
+ */
+export function terminalTheme(style: Pick<CSSStyleDeclaration, 'getPropertyValue'>, light: boolean): Record<string, string> {
   const theme: Record<string, string> = {};
 
   for (const [option, variable] of Object.entries(TERMINAL_VARIABLES)) {
-    const value = style.getPropertyValue(variable).trim();
+    const computed = style.getPropertyValue(variable).trim();
+    const pair = LIGHT_DARK.exec(computed);
+    const value = pair === null ? computed : pair[light ? 1 : 2]!;
 
     if (value !== '') {
       theme[option] = value;

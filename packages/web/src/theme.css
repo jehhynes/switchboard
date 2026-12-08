@@ -3,8 +3,8 @@
  * 2026 Light theme colours, its default themes since 1.148, each beside the VS Code colours it takes (one variable where several colours of one
  * concept have one value), read from VS Code's theme-defaults 2026-dark.json and 2026-light.json and, for the colours those leave out, the
  * themes they include: dark_modern.json and dark_vs.json, and light_modern.json, light_plus.json and light_vs.json; the colours all of those
- * leave to VS Code's built-in defaults are VS Code's dark or light defaults. The page follows the operating system's light or dark setting
- * (prefers-color-scheme), live; 2026 Dark is the default. 2026's input placeholders (#555555 dark, #999999 light) are under 4.5:1 on its inputs, so the dark copy
+ * leave to VS Code's built-in defaults are VS Code's dark or light defaults. A colour is light-dark(<light>, <dark>), or one value where the two
+ * are the same; color-scheme: light dark makes the page follow the operating system's light or dark setting, live. 2026's input placeholders (#555555 dark, #999999 light) are under 4.5:1 on its inputs, so the dark copy
  * takes 2026 Dark's description colour and the light copy Light Modern's #767676. Where Light Modern's own colour for text or a mark is under 4.5:1 on the
  * side bar (--sb-error, --sb-warning, --sb-success), the light copy takes VS Code's Light High Contrast value. The terminal
  * colours are VS Code's terminal defaults on the editor's background, with Light Modern's terminal foreground and cursor, for the console. 2026
@@ -16,177 +16,90 @@
  * colour keeps --sb-warning and --sb-failed, which are chosen for a text's 4.5:1.
  */
 :root {
-  --sb-foreground: #BFBFBF; /* foreground, panelTitle.activeForeground, input.foreground, menu.foreground, menu.selectionForeground, inputOption.activeForeground */
-  --sb-muted: #8C8C8C; /* descriptionForeground, panelTitle.inactiveForeground, icon.foreground, checkbox.foreground */
-  --sb-error: #F48771; /* errorForeground */
-  --sb-focus: #3994BCB3; /* focusBorder */
-  --sb-raised-border: #2A2B2C; /* widget.border */
-  --sb-content: #121314; /* editor.background */
-  --sb-code-foreground: #BBBEBF; /* editor.foreground */
-  --sb-raised: #202122; /* editorWidget.background, menu.background */
-  --sb-chrome: #191A1B; /* sideBar.background, panel.background */
-  --sb-border: #2A2B2C; /* sideBar.border, panel.border, inputOption.activeBorder, textBlockQuote.border */
-  --sb-tab-accent: #3994BC; /* panelTitle.activeBorder */
-  --sb-input: #191A1B; /* input.background, dropdown.background */
-  --sb-input-border: #333536; /* input.border */
-  --sb-placeholder: #8C8C8C; /* input.placeholderForeground */
-  --sb-button: #297AA0; /* button.background */
-  --sb-button-border: #297AA0; /* button.border */
+  --sb-foreground: light-dark(#202020, #BFBFBF); /* foreground, panelTitle.activeForeground, input.foreground, menu.foreground, menu.selectionForeground, inputOption.activeForeground */
+  --sb-muted: light-dark(#606060, #8C8C8C); /* descriptionForeground, panelTitle.inactiveForeground, icon.foreground, checkbox.foreground */
+  --sb-error: light-dark(#AD0707, #F48771); /* errorForeground */
+  --sb-focus: light-dark(#0069CC, #3994BCB3); /* focusBorder */
+  --sb-raised-border: light-dark(#E2E2E5, #2A2B2C); /* widget.border */
+  --sb-content: light-dark(#FFFFFF, #121314); /* editor.background */
+  --sb-code-foreground: light-dark(#202020, #BBBEBF); /* editor.foreground */
+  --sb-raised: light-dark(#FAFAFD, #202122); /* editorWidget.background, menu.background */
+  --sb-chrome: light-dark(#FAFAFD, #191A1B); /* sideBar.background, panel.background */
+  --sb-border: light-dark(#F0F1F2, #2A2B2C); /* sideBar.border, panel.border, inputOption.activeBorder, textBlockQuote.border */
+  --sb-tab-accent: light-dark(#000000, #3994BC); /* panelTitle.activeBorder */
+  --sb-input: light-dark(#FFFFFF, #191A1B); /* input.background, dropdown.background */
+  --sb-input-border: light-dark(#D8D8D866, #333536); /* input.border */
+  --sb-placeholder: light-dark(#767676, #8C8C8C); /* input.placeholderForeground */
+  --sb-button: light-dark(#0069CC, #297AA0); /* button.background */
+  --sb-button-border: light-dark(#0069CC, #297AA0); /* button.border */
   --sb-button-foreground: #FFFFFF; /* button.foreground */
-  --sb-button-hover: #2B7DA3; /* button.hoverBackground */
-  --sb-button-secondary: #00000000; /* button.secondaryBackground */
-  --sb-button-secondary-foreground: #CCCCCC; /* button.secondaryForeground */
-  --sb-button-secondary-hover: #FFFFFF10; /* button.secondaryHoverBackground */
-  --sb-badge: #307E9F; /* badge.background, activityBarBadge.background */
+  --sb-button-hover: light-dark(#0063C1, #2B7DA3); /* button.hoverBackground */
+  --sb-button-secondary: light-dark(#EAEAEA, #00000000); /* button.secondaryBackground */
+  --sb-button-secondary-foreground: light-dark(#202020, #CCCCCC); /* button.secondaryForeground */
+  --sb-button-secondary-hover: light-dark(#F2F3F4, #FFFFFF10); /* button.secondaryHoverBackground */
+  --sb-badge: light-dark(#0069CC, #307E9F); /* badge.background, activityBarBadge.background */
   --sb-badge-foreground: #FFFFFF; /* badge.foreground, activityBarBadge.foreground */
-  --sb-link: #48A0C7; /* textLink.foreground */
-  --sb-code-block: #242526; /* textCodeBlock.background */
-  --sb-inline-code: #8C8C8C; /* textPreformat.foreground */
-  --sb-inline-code-background: #262626; /* textPreformat.background */
-  --sb-quote: #242526; /* textBlockQuote.background */
-  --sb-progress: #878889; /* progressBar.background */
-  --sb-menu-selection: #3994BC26; /* menu.selectionBackground */
-  --sb-menu-separator: #2A2B2C; /* menu.separatorBackground */
-  --sb-menu-border: #2A2B2C; /* menu.border */
-  --sb-dropdown-border: #333536; /* dropdown.border */
-  --sb-hover: #FFFFFF14; /* list.hoverBackground */
-  --sb-selection: #FFFFFF22; /* list.activeSelectionBackground */
-  --sb-selection-foreground: #EDEDED; /* list.activeSelectionForeground, list.inactiveSelectionForeground */
-  --sb-toolbar-hover: rgba(90, 93, 94, 0.31); /* toolbar.hoverBackground */
-  --sb-disabled: #555555; /* disabledForeground */
-  --sb-shadow: rgba(0, 0, 0, 0.36); /* widget.shadow */
-  --sb-success: #73C991; /* testing.iconPassed */
-  --sb-failed: #F88070; /* testing.iconFailed */
-  --sb-selection-inactive: #2C2D2E; /* list.inactiveSelectionBackground */
-  --sb-link-hover: #53A5CA; /* textLink.activeForeground */
-  --sb-toolbar-active: #FFFFFF33; /* toolbar.activeBackground */
-  --sb-toggle-active: #313233; /* inputOption.activeBackground */
-  --sb-checkbox: #242526; /* checkbox.background */
-  --sb-kbd: #CCCCCC; /* keybindingLabel.foreground */
-  --sb-chart-blue: #57A3F8; /* charts.blue */
-  --sb-chart-purple: #AD80D7; /* charts.purple */
-  --sb-chart-green: #86CF86; /* charts.green */
-  --sb-chart-orange: #CD861A; /* charts.orange */
-  --sb-warning: #CCA700; /* editorWarning.foreground */
-  --sb-scrollbar: #A8A9AA85; /* scrollbarSlider.background */
-  --sb-scrollbar-hover: #A8A9AA90; /* scrollbarSlider.hoverBackground */
-  --sb-scrollbar-active: #A8A9AA9C; /* scrollbarSlider.activeBackground */
-  --sb-terminal-background: #121314; /* terminal.background */
-  --sb-terminal-foreground: #CCCCCC; /* terminal.foreground */
-  --sb-terminal-cursor: #BFBFBF; /* terminalCursor.foreground */
-  --sb-terminal-selection: #3994BC33; /* terminal.selectionBackground */
+  --sb-link: light-dark(#0069CC, #48A0C7); /* textLink.foreground */
+  --sb-code-block: light-dark(#ECECEC, #242526); /* textCodeBlock.background */
+  --sb-inline-code: light-dark(#3B3B3B, #8C8C8C); /* textPreformat.foreground */
+  --sb-inline-code-background: light-dark(#0000001F, #262626); /* textPreformat.background */
+  --sb-quote: light-dark(#EAEAEA, #242526); /* textBlockQuote.background */
+  --sb-progress: light-dark(#0069CC, #878889); /* progressBar.background */
+  --sb-menu-selection: light-dark(#0069CC1A, #3994BC26); /* menu.selectionBackground */
+  --sb-menu-separator: light-dark(#EEEEF1, #2A2B2C); /* menu.separatorBackground */
+  --sb-menu-border: light-dark(#E4E5E6, #2A2B2C); /* menu.border */
+  --sb-dropdown-border: light-dark(#D8D8D8, #333536); /* dropdown.border */
+  --sb-hover: light-dark(#00000014, #FFFFFF14); /* list.hoverBackground */
+  --sb-selection: light-dark(#00000025, #FFFFFF22); /* list.activeSelectionBackground */
+  --sb-selection-foreground: light-dark(#202020, #EDEDED); /* list.activeSelectionForeground, list.inactiveSelectionForeground */
+  --sb-toolbar-hover: light-dark(#0000001F, rgba(90, 93, 94, 0.31)); /* toolbar.hoverBackground */
+  --sb-disabled: light-dark(#BBBBBB, #555555); /* disabledForeground */
+  --sb-shadow: light-dark(#00000000, rgba(0, 0, 0, 0.36)); /* widget.shadow */
+  --sb-success: light-dark(#007100, #73C991); /* testing.iconPassed */
+  --sb-failed: light-dark(#B01011, #F88070); /* testing.iconFailed */
+  --sb-selection-inactive: light-dark(#DADADA99, #2C2D2E); /* list.inactiveSelectionBackground */
+  --sb-link-hover: light-dark(#0069CC, #53A5CA); /* textLink.activeForeground */
+  --sb-toolbar-active: light-dark(#D6D6D8, #FFFFFF33); /* toolbar.activeBackground */
+  --sb-toggle-active: light-dark(#D6D6D6, #313233); /* inputOption.activeBackground */
+  --sb-checkbox: light-dark(#EAEAEA, #242526); /* checkbox.background */
+  --sb-kbd: light-dark(#3B3B3B, #CCCCCC); /* keybindingLabel.foreground */
+  --sb-chart-blue: light-dark(#1A5CFF, #57A3F8); /* charts.blue */
+  --sb-chart-purple: light-dark(#652D90, #AD80D7); /* charts.purple */
+  --sb-chart-green: light-dark(#388A34, #86CF86); /* charts.green */
+  --sb-chart-orange: light-dark(#A35F00, #CD861A); /* charts.orange */
+  --sb-warning: light-dark(#895503, #CCA700); /* editorWarning.foreground */
+  --sb-scrollbar: light-dark(#646464C0, #A8A9AA85); /* scrollbarSlider.background */
+  --sb-scrollbar-hover: light-dark(#646464D0, #A8A9AA90); /* scrollbarSlider.hoverBackground */
+  --sb-scrollbar-active: light-dark(#646464E0, #A8A9AA9C); /* scrollbarSlider.activeBackground */
+  --sb-terminal-background: light-dark(#FFFFFF, #121314); /* terminal.background */
+  --sb-terminal-foreground: light-dark(#3B3B3B, #CCCCCC); /* terminal.foreground */
+  --sb-terminal-cursor: light-dark(#202020, #BFBFBF); /* terminalCursor.foreground */
+  --sb-terminal-selection: light-dark(#0069CC26, #3994BC33); /* terminal.selectionBackground */
   --sb-terminal-black: #000000; /* terminal.ansiBlack, and so on for each terminal.ansi* colour */
   --sb-terminal-red: #CD3131;
-  --sb-terminal-green: #0DBC79;
-  --sb-terminal-yellow: #E5E510;
-  --sb-terminal-blue: #2472C8;
-  --sb-terminal-magenta: #BC3FBC;
-  --sb-terminal-cyan: #11A8CD;
-  --sb-terminal-white: #E5E5E5;
+  --sb-terminal-green: light-dark(#107C10, #0DBC79);
+  --sb-terminal-yellow: light-dark(#949800, #E5E510);
+  --sb-terminal-blue: light-dark(#0451A5, #2472C8);
+  --sb-terminal-magenta: light-dark(#BC05BC, #BC3FBC);
+  --sb-terminal-cyan: light-dark(#0598BC, #11A8CD);
+  --sb-terminal-white: light-dark(#555555, #E5E5E5);
   --sb-terminal-bright-black: #666666;
   --sb-terminal-bright-red: #F14C4C;
-  --sb-terminal-bright-green: #23D18B;
-  --sb-terminal-bright-yellow: #F5F543;
+  --sb-terminal-bright-green: light-dark(#14CE14, #23D18B);
+  --sb-terminal-bright-yellow: light-dark(#B5BA00, #F5F543);
   --sb-terminal-bright-blue: #3B8EEA;
   --sb-terminal-bright-magenta: #D670D6;
   --sb-terminal-bright-cyan: #29B8DB;
-  --sb-terminal-bright-white: #E5E5E5;
+  --sb-terminal-bright-white: light-dark(#A5A5A5, #E5E5E5);
   --sb-font: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "Ubuntu", "Droid Sans", sans-serif;
   --sb-font-size: 13px;
   --sb-code-font: Consolas, "Courier New", monospace;
-  --sb-status-warning: #F2CC0C;
-  --sb-status-error: #F14C4C;
-  --sb-status-turn: #3794FF;
+  --sb-status-warning: light-dark(#A37A00, #F2CC0C);
+  --sb-status-error: light-dark(#8F0A14, #F14C4C);
+  --sb-status-turn: light-dark(#005FB8, #3794FF);
   /* A destructive confirm's button (modalFrame.tsx): white text on it is 5.5:1, 6.6:1 hovered. */
-  --sb-danger: #C72E0F;
-  --sb-danger-hover: #B02A0E;
+  --sb-danger: light-dark(#B3261E, #C72E0F);
+  --sb-danger-hover: light-dark(#9C2018, #B02A0E);
   --sb-danger-foreground: #FFFFFF;
-  color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    --sb-foreground: #202020;
-    --sb-muted: #606060;
-    --sb-error: #AD0707;
-    --sb-focus: #0069CC;
-    --sb-raised-border: #E2E2E5;
-    --sb-content: #FFFFFF;
-    --sb-code-foreground: #202020;
-    --sb-raised: #FAFAFD;
-    --sb-chrome: #FAFAFD;
-    --sb-border: #F0F1F2;
-    --sb-tab-accent: #000000;
-    --sb-input: #FFFFFF;
-    --sb-input-border: #D8D8D866;
-    --sb-placeholder: #767676;
-    --sb-button: #0069CC;
-    --sb-button-border: #0069CC;
-    --sb-button-foreground: #FFFFFF;
-    --sb-button-hover: #0063C1;
-    --sb-button-secondary: #EAEAEA;
-    --sb-button-secondary-foreground: #202020;
-    --sb-button-secondary-hover: #F2F3F4;
-    --sb-badge: #0069CC;
-    --sb-badge-foreground: #FFFFFF;
-    --sb-link: #0069CC;
-    --sb-code-block: #ECECEC;
-    --sb-inline-code: #3B3B3B;
-    --sb-inline-code-background: #0000001F;
-    --sb-quote: #EAEAEA;
-    --sb-progress: #0069CC;
-    --sb-menu-selection: #0069CC1A;
-    --sb-menu-separator: #EEEEF1;
-    --sb-menu-border: #E4E5E6;
-    --sb-dropdown-border: #D8D8D8;
-    --sb-hover: #00000014;
-    --sb-selection: #00000025;
-    --sb-selection-foreground: #202020;
-    --sb-toolbar-hover: #0000001F;
-    --sb-disabled: #BBBBBB;
-    --sb-shadow: #00000000;
-    --sb-success: #007100;
-    --sb-failed: #B01011;
-    --sb-selection-inactive: #DADADA99;
-    --sb-link-hover: #0069CC;
-    --sb-toolbar-active: #D6D6D8;
-    --sb-toggle-active: #D6D6D6;
-    --sb-checkbox: #EAEAEA;
-    --sb-kbd: #3B3B3B;
-    --sb-chart-blue: #1A5CFF;
-    --sb-chart-purple: #652D90;
-    --sb-chart-green: #388A34;
-    --sb-chart-orange: #A35F00;
-    --sb-warning: #895503;
-    --sb-scrollbar: #646464C0;
-    --sb-scrollbar-hover: #646464D0;
-    --sb-scrollbar-active: #646464E0;
-    --sb-terminal-background: #FFFFFF;
-    --sb-terminal-foreground: #3B3B3B;
-    --sb-terminal-cursor: #202020;
-    --sb-terminal-selection: #0069CC26;
-    --sb-terminal-black: #000000;
-    --sb-terminal-red: #CD3131;
-    --sb-terminal-green: #107C10;
-    --sb-terminal-yellow: #949800;
-    --sb-terminal-blue: #0451A5;
-    --sb-terminal-magenta: #BC05BC;
-    --sb-terminal-cyan: #0598BC;
-    --sb-terminal-white: #555555;
-    --sb-terminal-bright-black: #666666;
-    --sb-terminal-bright-red: #F14C4C;
-    --sb-terminal-bright-green: #14CE14;
-    --sb-terminal-bright-yellow: #B5BA00;
-    --sb-terminal-bright-blue: #3B8EEA;
-    --sb-terminal-bright-magenta: #D670D6;
-    --sb-terminal-bright-cyan: #29B8DB;
-    --sb-terminal-bright-white: #A5A5A5;
-    --sb-status-warning: #A37A00;
-    --sb-status-error: #8F0A14;
-    --sb-status-turn: #005FB8;
-    --sb-danger: #B3261E;
-    --sb-danger-hover: #9C2018;
-    --sb-danger-foreground: #FFFFFF;
-    color-scheme: light;
-  }
+  color-scheme: light dark;
 }

@@ -4,10 +4,7 @@
    2026 Light's translucent selection is dark enough to bury the amber status stripe. The list's muted texts take the theme's description colour
    in both schemes, moved 30% towards the foreground on the selected row, where 2026 Dark's description colour is 3.8:1. The priority dot and a
    source's off mark are darker in light, to keep a mark's 3:1 on the selected row. */
-:root { --sb-source-off: #8C8C8C; --sb-priority: #e8820c; --sb-row-selected: var(--sb-selection); --sb-row-muted: var(--sb-muted); }
-@media (prefers-color-scheme: light) {
-  :root { --sb-source-off: #6f6f6f; --sb-priority: #b35c00; --sb-row-selected: #E4E6F1; }
-}
+:root { --sb-source-off: light-dark(#6f6f6f, #8C8C8C); --sb-priority: light-dark(#b35c00, #e8820c); --sb-row-selected: light-dark(#E4E6F1, var(--sb-selection)); --sb-row-muted: var(--sb-muted); }
 .row:focus-visible, .pill:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
 .row { box-sizing: border-box; }
 .side { flex: none; width: 100%; display: flex; flex-direction: column; background: var(--sb-content); border-right: 1px solid var(--sb-border); }
@@ -30,8 +27,7 @@
 .list-header button.icon { flex: none; justify-content: center; min-width: 26px; height: 26px; }
 .source-logo { display: block; width: 16px; height: 16px; }
 /* A source kind's declared logo colour comes with it as --source-dark and --source-light, its width as --source-icon-width (listHeader.tsx, SourceLogo). */
-.source-color { --source-color: var(--source-dark); }
-@media (prefers-color-scheme: light) { .source-color { --source-color: var(--source-light); } }
+.source-color { --source-color: light-dark(var(--source-light), var(--source-dark)); }
 svg.source-logo.source-color { color: var(--source-color); }
 svg.source-logo.wide { width: var(--source-icon-width); }
 .source-logo.off, svg.source-logo.off { color: var(--sb-source-off); }
@@ -57,8 +53,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* The bell (architecture.md § Web page, List header): only while an action notice is there, with their count as an amber badge on the icon's
    top-right corner, inside the button's own box, so the button alone takes presses. */
 .notice-bell { position: relative; }
-.notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 10px; font-weight: 600; line-height: 14px; text-align: center; color: #1f1f1f; background: var(--sb-status-warning); }
-@media (prefers-color-scheme: light) { .notice-count { color: #fff; background: #8a5a00; } }
+.notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 10px; font-weight: 600; line-height: 14px; text-align: center; color: light-dark(#fff, #1f1f1f); background: light-dark(#8a5a00, var(--sb-status-warning)); }
 @media (hover: none), (pointer: coarse) { .notice-count { top: 6px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; font-size: 11px; line-height: 16px; } }
 /* Its dropdown, placed as a menu is (menuPlace.ts): a head with Dismiss all, then each notice with its icon, text, time and action, and ×. */
 .menu.notice-panel { width: 360px; padding: 0; white-space: normal; font-size: 13px; }
@@ -182,13 +177,11 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-line .pill[data-action] { cursor: pointer; }
 .row-line .pill[data-action]:hover { background: color-mix(in srgb, var(--sb-foreground) 20%, transparent); }
 /* A key's colour, its source kind's declared key colour for each theme, comes with it as --key-dark and --key-light (list.tsx). */
-.key-color { --key-color: var(--key-dark); }
-@media (prefers-color-scheme: light) { .key-color { --key-color: var(--key-light); } }
+.key-color { --key-color: light-dark(var(--key-light), var(--key-dark)); }
 .row-line .pill.ticket.key-color { border-color: var(--key-color); background: color-mix(in srgb, var(--key-color) 18%, transparent); }
 .row-line .pill.ticket.key-color[data-action]:hover { background: color-mix(in srgb, var(--key-color) 32%, transparent); }
 /* A link's colour, its kind's for each theme, comes with its view as --link-dark and --link-light (list.tsx, linkColor). */
-.link-color { --link-color: var(--link-dark); }
-@media (prefers-color-scheme: light) { .link-color { --link-color: var(--link-light); } }
+.link-color { --link-color: light-dark(var(--link-light), var(--link-dark)); }
 .row-line .pill.link.link-color { border-color: var(--link-color); background: color-mix(in srgb, var(--link-color) 18%, transparent); }
 .row-line .pill.link.link-color:hover { background: color-mix(in srgb, var(--link-color) 32%, transparent); }
 .row-line .pill.link.mentioned { border-color: var(--sb-row-muted); background: color-mix(in srgb, var(--sb-foreground) 12%, transparent); color: var(--sb-row-muted); }

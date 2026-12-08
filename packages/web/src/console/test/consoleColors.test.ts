@@ -62,19 +62,19 @@ describe("the console's light colours", () => {
     expect(colours.flush()).toBe('');
   });
 
-  it("reads xterm.js's theme from the page's terminal variables, leaving out those the page does not set", () => {
-    const values: Record<string, string> = { '--sb-terminal-background': ' #F8F8F8 ', '--sb-terminal-red': '#CD3131' };
-    const theme = terminalTheme({ getPropertyValue: (name: string) => values[name] ?? '' });
+  it("reads xterm.js's theme from the page's terminal variables for the scheme, leaving out those the page does not set", () => {
+    // A custom property's computed value keeps light-dark() as written.
+    const values: Record<string, string> = { '--sb-terminal-background': ' light-dark(#F8F8F8, #181818) ', '--sb-terminal-red': '#CD3131' };
+    const style = { getPropertyValue: (name: string) => values[name] ?? '' };
 
-    expect(theme).toEqual({ background: '#F8F8F8', cursorAccent: '#F8F8F8', red: '#CD3131' });
+    expect(terminalTheme(style, true)).toEqual({ background: '#F8F8F8', cursorAccent: '#F8F8F8', red: '#CD3131' });
+    expect(terminalTheme(style, false)).toEqual({ background: '#181818', cursorAccent: '#181818', red: '#CD3131' });
     expect(Object.keys(TERMINAL_VARIABLES)).toHaveLength(24);
   });
 
   it("keeps dim text in the light palette at 3:1 or more, below the other text's 4.5:1 so it still reads as dim", () => {
-    const css = PAGE_ASSETS['theme.css']!.body;
-    const light = css.slice(css.indexOf('@media (prefers-color-scheme: light)'));
-    const variable = (name: string): string => new RegExp(`${name}: (#[0-9A-F]{6});`, 'i').exec(light)?.[1] ?? '';
-    const theme = terminalTheme({ getPropertyValue: (name: string) => variable(name) });
+    const declared = new Map([...PAGE_ASSETS['theme.css']!.body.matchAll(/(--sb-terminal-[\w-]+): ([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
+    const theme = terminalTheme({ getPropertyValue: (name: string) => declared.get(name) ?? '' }, true);
     const rgb = (colour: string): number[] => [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16));
     const background = rgb(theme['background']!);
     const rules = dimCss(theme).split('\n');

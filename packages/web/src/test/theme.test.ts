@@ -1,18 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
+import { schemeVariables } from './schemes.js';
 
-/** The theme copy's variables in its default (Dark Modern) block and in its light (Light Modern) block. */
-function blocks(): { dark: Map<string, string>; light: Map<string, string> } {
-  const css = PAGE_ASSETS['theme.css']!.body;
-  const start = css.indexOf('@media (prefers-color-scheme: light)');
-  const read = (text: string) => new Map([...text.matchAll(/(--sb-[\w.-]+):\s*([^;]+);/g)].map((match) => [match[1]!, match[2]!.trim()]));
-
-  expect(start).toBeGreaterThan(0);
-  return { dark: read(css.slice(0, start)), light: read(css.slice(start)) };
-}
-
-/** The declarations of every light `:root` block of the page's stylesheets. */
-const lightRoots = (css: string): string => [...css.matchAll(/@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/g)].map((match) => match[1]!).join(' ');
+/** The theme copy's variables as 2026 Dark and 2026 Light compute them. */
+const blocks = (): { dark: Map<string, string>; light: Map<string, string> } => schemeVariables(PAGE_ASSETS['theme.css']!.body);
 
 /** A #rgb, #rrggbb or #rrggbbaa colour's relative luminance over `under`, by WCAG 2. */
 function luminance(colour: string, under = '#ffffff'): number {
@@ -77,22 +68,22 @@ function contrast(text: string, background: string, under = '#ffffff'): number {
 }
 
 describe('the theme copy', () => {
-  it('sets every dark variable again for the light scheme, and only those', () => {
+  it('gives every colour variable a value for each scheme, by light-dark() where the two differ', () => {
     const { dark, light } = blocks();
     const colours = [...dark.keys()].filter((name) => !/font/.test(name));
 
     expect(colours.length).toBeGreaterThan(60);
-    expect([...light.keys()].sort()).toEqual(colours.sort());
-    expect(light.get('--sb-chrome')).toBe('#FAFAFD');
-    expect(light.get('--sb-foreground')).toBe('#202020');
+    expect(colours.filter((name) => dark.get(name) === '' || light.get(name) === '')).toEqual([]);
+    expect([light.get('--sb-chrome'), dark.get('--sb-chrome')]).toEqual(['#FAFAFD', '#191A1B']);
+    expect([light.get('--sb-foreground'), dark.get('--sb-foreground')]).toEqual(['#202020', '#BFBFBF']);
+    expect(PAGE_ASSETS['theme.css']!.body).toContain('--sb-chrome: light-dark(#FAFAFD, #191A1B);');
   });
 
-  it('switches with the operating system, 2026 Dark being the default', () => {
+  it('switches with the operating system by color-scheme, with no media query of its own in any stylesheet', () => {
     const css = PAGE_ASSETS['theme.css']!.body;
 
-    expect(css.indexOf(':root {')).toBeLessThan(css.indexOf('@media (prefers-color-scheme: light)'));
-    expect(css).toMatch(/^:root \{[^}]*color-scheme: dark;/m);
-    expect(css).toMatch(/@media \(prefers-color-scheme: light\) \{\s*:root \{[^}]*color-scheme: light;/);
+    expect(css).toMatch(/^:root \{[^}]*color-scheme: light dark;/m);
+    expect(css + PAGE_ASSETS['page.css']!.body).not.toContain('@media (prefers-color-scheme');
   });
 
   it('keeps text and marks readable on the side bar and the editor in both schemes', () => {
@@ -126,20 +117,18 @@ describe('the theme copy', () => {
   });
 
   it('gives row stripes status colours that show on every row background and stay apart in hue, lightness and with protanopia or deuteranopia', () => {
-    const theme = PAGE_ASSETS['theme.css']!.body;
     const page = PAGE_ASSETS['page.css']!.body;
-    const start = theme.indexOf('@media (prefers-color-scheme: light)');
-    const status = (text: string) => new Map([...text.matchAll(/--sb-status-(\w+): (#[0-9A-Fa-f]{6});/g)].map((match) => [match[1]!, match[2]!]));
-    const pageLight = lightRoots(page);
+    const status = (colours: Map<string, string>) => new Map([...colours].filter(([name]) => name.startsWith('--sb-status-')).map(([name, value]) => [name.slice('--sb-status-'.length), value]));
+    const pageColours = schemeVariables(page);
     const { dark, light } = blocks();
     const schemes = {
       // The list lies on the editor's colour; its hover and selection are translucent over it.
-      dark: { status: status(theme.slice(0, start)), backgrounds: [dark.get('--sb-content')!, dark.get('--sb-hover')!, dark.get('--sb-selection')!].map((one) => over(one, dark.get('--sb-content')!)) },
-      light: { status: status(theme.slice(start)), backgrounds: [light.get('--sb-content')!, light.get('--sb-hover')!, /--sb-row-selected: (#[0-9A-Fa-f]{6,8});/.exec(pageLight)?.[1] ?? light.get('--sb-selection')!].map((one) => over(one, light.get('--sb-content')!)) },
+      dark: { status: status(dark), backgrounds: [dark.get('--sb-content')!, dark.get('--sb-hover')!, dark.get('--sb-selection')!].map((one) => over(one, dark.get('--sb-content')!)) },
+      light: { status: status(light), backgrounds: [light.get('--sb-content')!, light.get('--sb-hover')!, pageColours.light.get('--sb-row-selected')!].map((one) => over(one, light.get('--sb-content')!)) },
     };
 
     // The dark selected row is the list's selection colour; the light one is the page's own.
-    expect(page).toMatch(/^:root \{[^}]*--sb-row-selected: var\(--sb-selection\);/m);
+    expect([pageColours.dark.get('--sb-row-selected'), pageColours.light.get('--sb-row-selected')]).toEqual(['var(--sb-selection)', '#E4E6F1']);
 
     for (const [scheme, { status: colours, backgrounds }] of Object.entries(schemes)) {
       expect([...colours.keys()].sort(), scheme).toEqual(['error', 'turn', 'warning']);
@@ -198,33 +187,31 @@ describe('the theme copy', () => {
 
   it("draws the page's own colours, its surfaces and the composer's light fill from variables that follow the scheme", () => {
     const css = PAGE_ASSETS['page.css']!.body;
-    const light = lightRoots(css);
+    const { dark, light } = schemeVariables(css);
 
     for (const name of ['--sb-source-off', '--sb-composer-background']) {
-      expect(light, name).toContain(`${name}:`);
+      expect(light.get(name), name).not.toBe(dark.get(name));
     }
     // The surfaces take the side bar's colour, which follows the scheme, so light needs none of its own.
     expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
     expect(css).toMatch(/(^|\n):root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/);
-    expect(light).not.toMatch(/--sb-(chat|bar)-background: (?!var\(--sb-chrome\);)/);
+    expect([light.get('--sb-chat-background'), light.get('--sb-bar-background')]).toEqual(['var(--sb-chrome)', 'var(--sb-chrome)']);
 
     expect(css).not.toMatch(/#f0f6fc;\s*\}|#a371f7 18%/);
     // A link's colour comes with its view for each scheme.
-    expect(css).toContain('.link-color { --link-color: var(--link-dark); }');
-    expect(css).toContain('@media (prefers-color-scheme: light) { .link-color { --link-color: var(--link-light); } }');
+    expect(css).toContain('.link-color { --link-color: light-dark(var(--link-light), var(--link-dark)); }');
     // So do a source kind's logo colour and key colour, from its declaration.
-    expect(css).toContain('@media (prefers-color-scheme: light) { .source-color { --source-color: var(--source-light); } }');
-    expect(css).toContain('@media (prefers-color-scheme: light) { .key-color { --key-color: var(--key-light); } }');
+    expect(css).toContain('.source-color { --source-color: light-dark(var(--source-light), var(--source-dark)); }');
+    expect(css).toContain('.key-color { --key-color: light-dark(var(--key-light), var(--key-dark)); }');
     expect(css).toMatch(/\.main \{[^}]*background: var\(--sb-chat-background\)/);
     expect(css).toMatch(/\.row\.selected \{[^}]*background: var\(--sb-row-selected\)/);
     expect(css).toMatch(/\.header \{[^}]*background: var\(--sb-bar-background\)/);
     // The tab strip is a shade of the surface under it, in both schemes, and the chosen tab is that surface.
     expect(css).toMatch(/\.tabs \{[^}]*background: var\(--sb-tab-strip\)/);
-    expect(css).toMatch(/--sb-tab-strip: color-mix\(in srgb, var\(--sb-tab-surface\), #000 var\(--sb-tab-shade\)\)/);
+    expect([dark.get('--sb-tab-strip'), light.get('--sb-tab-strip')]).toEqual(['color-mix(in srgb, var(--sb-tab-surface), #000 25%)', 'color-mix(in srgb, var(--sb-tab-surface), #000 3.5%)']);
     expect(css).toMatch(/\.tab\.selected \{[^}]*background: var\(--sb-tab-surface\)/);
-    expect(light).toContain('--sb-tab-shade:');
     // The line between tabs has its own colour in light, where the panel border is lost on the strip.
-    expect(light).toContain('--sb-tab-divider: #CBCCD1;');
+    expect([dark.get('--sb-tab-divider'), light.get('--sb-tab-divider')]).toEqual(['var(--sb-border)', '#CBCCD1']);
     expect(css).toMatch(/\.tab \{[^}]*border-right: 1px solid var\(--sb-tab-divider\);/);
     // The column's strip starts at its top with no band above, its tabs at their own height, the chosen tab's top edge one pixel down, in the accent.
     expect(css).toMatch(/\.detail-head \{[^}]*align-items: flex-start;[^}]*padding-top: 1px;/);
@@ -253,7 +240,7 @@ describe('the theme copy', () => {
 
     // light-dark() follows theme.css's color-scheme, which follows the operating system's setting.
     expect(css).toContain('--sb-message-bubble: color-mix(in srgb, light-dark(#005fb8, #0078d4) 15%, transparent);');
-    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/@media \(prefers-color-scheme: light\) \{[^@]*color-scheme: light;/);
+    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*color-scheme: light dark;/);
     // 15% of the blue over the conversation's side bar colour, under the foreground.
     expect(contrast(dark.get('--sb-foreground')!, '#0078d426', dark.get('--sb-chrome')!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(light.get('--sb-foreground')!, '#005fb826', light.get('--sb-chrome')!)).toBeGreaterThanOrEqual(4.5);
@@ -276,15 +263,15 @@ describe('the theme copy', () => {
 
   it("gives light its 2026 Light surfaces: content white, the conversation and its bars grey, and a selected row of its own that shows and stays readable", () => {
     const css = PAGE_ASSETS['page.css']!.body;
-    const light = lightRoots(css);
+    const { light } = schemeVariables(css);
     const { light: colours } = blocks();
     const white = colours.get('--sb-content')!;
-    const selected = /--sb-row-selected: (#[0-9A-Fa-f]{6});/.exec(light)?.[1] ?? '';
+    const selected = light.get('--sb-row-selected')!;
 
     // The conversation and its bars keep the side bar's colour, the scheme's grey.
     expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
     expect(css).toMatch(/(^|\n):root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/);
-    expect(light).not.toMatch(/--sb-(chat|bar)-background: (?!var\(--sb-chrome\);)/);
+    expect([light.get('--sb-chat-background'), light.get('--sb-bar-background')]).toEqual(['var(--sb-chrome)', 'var(--sb-chrome)']);
     expect(white).toBe('#FFFFFF');
     expect(contrast(selected, white)).toBeGreaterThan(1.2);
 

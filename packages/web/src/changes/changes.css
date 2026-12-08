@@ -1,8 +1,7 @@
 /* The Changes tab (architecture.md § Web page): its tab first in the strip after Chat, its bar above the diffs, and its Go to menu under the bar, as
    wide as a path needs up to the pane's width. Status letters and counts take 2026 Dark's and 2026 Light's git decoration colours; renamed, which
    they leave unset, takes untracked's. */
-:root { --sb-git-added: #73c991; --sb-git-modified: #e5ba7d; --sb-git-deleted: #f48771; --sb-git-untracked: #73c991; --sb-git-renamed: #73c991; --sb-git-conflict: #f48771; --sb-git-ignored: #8c8c8c; }
-@media (prefers-color-scheme: light) { :root { --sb-git-added: #587c0c; --sb-git-modified: #667309; --sb-git-deleted: #ad0707; --sb-git-untracked: #587c0c; --sb-git-renamed: #587c0c; --sb-git-conflict: #ad0707; --sb-git-ignored: #8e8e90; } }
+:root { --sb-git-added: light-dark(#587c0c, #73c991); --sb-git-modified: light-dark(#667309, #e5ba7d); --sb-git-deleted: light-dark(#ad0707, #f48771); --sb-git-untracked: light-dark(#587c0c, #73c991); --sb-git-renamed: light-dark(#587c0c, #73c991); --sb-git-conflict: light-dark(#ad0707, #f48771); --sb-git-ignored: light-dark(#8e8e90, #8c8c8c); }
 /* On a touch screen every icon button in Changes' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
   .changes-bar :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }

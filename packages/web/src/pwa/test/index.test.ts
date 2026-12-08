@@ -7,8 +7,7 @@ import { PAGE_ASSETS } from '@switchboard/web';
 describe('the installable page', () => {
   const theme = PAGE_ASSETS['theme.css']!.body;
   // The bars' colour, the side bar's.
-  const bars = /--sb-chrome:\s*(#[0-9a-fA-F]{6})/.exec(theme)![1];
-  const lightBars = /@media \(prefers-color-scheme: light\)[^@]*--sb-chrome:\s*(#[0-9a-fA-F]{6})/.exec(theme)![1];
+  const [, lightBars, bars] = /--sb-chrome: light-dark\((#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\);/.exec(theme)!;
 
   /** A PNG's width and height from its header. */
   const size = (name: string): [number, number] => {

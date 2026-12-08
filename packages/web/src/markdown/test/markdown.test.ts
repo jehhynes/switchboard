@@ -140,8 +140,7 @@ describe('GitHub-flavoured Markdown', () => {
     expect(dom('> [!NOTE] same line').querySelector('.markdown-alert')).toBeNull();
     expect(dom('> [!OTHER]\n> x').querySelector('.markdown-alert')).toBeNull();
     expect(dom('> A quote').querySelector('blockquote')!.className).toBe('');
-    expect(css).toMatch(/--sb-alert-note: #4493f8;[^}]*--sb-alert-caution: #f85149;/);
-    expect(css).toMatch(/prefers-color-scheme: light\) \{\n {2}:root \{ --sb-alert-note: #0969da;/);
+    expect(css).toMatch(/--sb-alert-note: light-dark\(#0969da, #4493f8\);[^}]*--sb-alert-caution: light-dark\(#d1242f, #f85149\);/);
   });
 
   it('draws task list items with a read-only checkbox, only in a list', () => {
