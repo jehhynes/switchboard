@@ -43,6 +43,12 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
  * - top-line, top-band: the installed app's title bar line and the status bar's band, over everything.
  */
 :root { --sb-z-bar: 10; --sb-z-sash: 15; --sb-z-bar-menu: 20; --sb-z-sliver: 30; --sb-z-drawer-backdrop: 35; --sb-z-drawer: 40; --sb-z-maximized: 45; --sb-z-dialog: 50; --sb-z-settings: 60; --sb-z-settings-dialog: 70; --sb-z-update: 72; --sb-z-toast: 75; --sb-z-top-line: 1000; --sb-z-top-band: 1001; }
+/* Layers inside a part's own stacking context, over the part's other boxes, which take 1 to 3:
+ * - menu: a menu over the rest of its bar or the composer.
+ * - changes-file, changes-tree, changes-menu: in Changes, a file shown over the diffs, the tree's flyout over both, and Changes' menus over all of them.
+ * - terminal-ring, terminal-card: in the console, its focus border over xterm.js's positioned layers, and the Ended card over that.
+ */
+:root { --sb-z-menu: 20; --sb-z-changes-file: 4; --sb-z-changes-tree: 6; --sb-z-changes-menu: 30; --sb-z-terminal-ring: 50; --sb-z-terminal-card: 60; }
 :is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--sb-z-bar-menu); }
 /* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
 @media (display-mode: standalone) { body::before { content: ''; position: fixed; inset: var(--sb-top) 0 auto 0; z-index: var(--sb-z-top-line); height: 1px; background: var(--sb-raised-border); pointer-events: none; } }

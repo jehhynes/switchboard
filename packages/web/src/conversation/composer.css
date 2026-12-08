@@ -34,7 +34,7 @@
 .context-ring.warn .context-arc { stroke: var(--sb-warning); }
 .context-ring.full .context-arc { stroke: var(--sb-error); }
 .context-ring.unknown .context-track { stroke-opacity: 0.35; stroke-dasharray: 2 2; }
-.context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 20; display: flex; flex-direction: column; gap: 4px; width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); padding: 8px 10px; border-radius: 6px; white-space: normal; }
+.context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: var(--sb-z-menu); display: flex; flex-direction: column; gap: 4px; width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); padding: 8px 10px; border-radius: 6px; white-space: normal; }
 .context-line:first-child { color: var(--sb-foreground); }
 .context-line, .context-confirm { color: var(--sb-muted); }
 .context-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }

@@ -861,10 +861,12 @@ describe("the list's CSS", () => {
   });
 
   it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the drawer and its backdrop over all of them, and Update ready and the toast over every sheet and dialog', () => {
-    const scale = Object.fromEntries([...css.matchAll(/--sb-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name, Number(value)]));
     const order = ['bar', 'sash', 'bar-menu', 'sliver', 'drawer-backdrop', 'drawer', 'maximized', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
+    const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
+    const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--sb-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
+    const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
 
-    expect(Object.keys(scale).sort()).toEqual([...order].sort());
+    expect(Object.keys(layers).sort()).toEqual([...order, ...parts].sort());
     expect(order.map((name) => scale[name])).toEqual(order.map((name) => scale[name]).sort((a, b) => a! - b!));
     expect(new Set(Object.values(scale)).size).toBe(order.length);
     expect(declarationsOf((selector) => selector === '.header')).toContainEqual(expect.stringContaining('z-index: var(--sb-z-bar)'));
@@ -878,6 +880,9 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.conn-update')).toEqual([expect.stringContaining('z-index: var(--sb-z-update)')]);
     // No page-level layer keeps a number of its own outside the scale.
     expect(css).not.toMatch(/\.(sash|sliver|dialog-backdrop|composer-menu|conn-update)\b[^{]*\{[^}]*z-index: \d/);
+    // A part's layers above its own 1 to 3 are named too.
+    expect(css.match(/z-index: \d+/g)!.filter((value) => !/^z-index: [1-3]$/.test(value))).toEqual([]);
+    expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--sb-z-menu)'));
   });
 
   it('makes every box in a scrolling pane a touch target, so a drag starting just under a tab strip scrolls the pane, not the strip', () => {

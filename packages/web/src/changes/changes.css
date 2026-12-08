@@ -16,7 +16,7 @@
 .changes-goto .codicon { font-size: 14px; }
 .changes-goto .codicon-chevron-down { font-size: 12px; }
 .changes-bar > [data-menu] { display: contents; }
-.changes-menu { position: absolute; z-index: 30; top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: 4px; border-radius: 8px; font-size: 13px; }
+.changes-menu { position: absolute; z-index: var(--sb-z-changes-menu); top: calc(100% - 1px); left: 4px; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100% - 8px)); max-height: min(70vh, 560px); padding: 4px; border-radius: 8px; font-size: 13px; }
 .changes-spacer { flex: 1; }
 .changes-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* After Files, the way back (a file shown, then a range other than every change), then what the diffs compare, cut to its share of the bar. */
@@ -70,7 +70,7 @@
 .diff-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .diff-view:focus { outline: none; }
 .diff-view:focus-visible { outline: none; }
-.file-overlay { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--sb-content); }
+.file-overlay { position: absolute; inset: 0; z-index: var(--sb-z-changes-file); display: flex; flex-direction: column; background: var(--sb-content); }
 .diff-slot { display: inline-flex; align-items: center; gap: 6px; font-family: var(--sb-font); }
 .diff-from { color: var(--sb-muted); }
 .diff-at { font-family: var(--diffs-font-family); }
@@ -122,7 +122,7 @@
 .diff-view.tree-pinned > .changes-bar { grid-column: 3; grid-row: 1; }
 .diff-view.tree-pinned > .diff-host { grid-column: 3; grid-row: 2; }
 .diff-view.tree-pinned > .file-overlay { left: calc(var(--tree-width, 300px) + 4px); }
-.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: 6; top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--sb-border); box-shadow: 0 4px 16px rgb(0 0 0 / 35%); }
+.diff-view.tree-open > .changes-tree { display: flex; position: absolute; z-index: var(--sb-z-changes-tree); top: 33px; left: 0; bottom: 0; width: min(330px, 92%); border-right: 1px solid var(--sb-border); box-shadow: 0 4px 16px rgb(0 0 0 / 35%); }
 .changes-tree-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .changes-tree-inner > .tree-head, .changes-tree-inner > .tree-search { flex: none; }
 .tree-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--sb-end, 8px); }
@@ -191,7 +191,7 @@
 .tree-more { position: relative; flex: none; display: inline-flex; align-items: center; }
 /* A row keeps one height whether its controls or its age show. */
 @media (hover: hover) and (pointer: fine) { .tree-item { height: 22px; } }
-.tree-menu { position: absolute; z-index: 30; right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: 4px; border-radius: 6px; }
+.tree-menu { position: absolute; z-index: var(--sb-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: 4px; border-radius: 6px; }
 .tree-menu button { min-height: 26px; padding: 2px 10px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; }
 .tree-menu button:hover, .tree-menu button:focus-visible { background: var(--sb-hover); outline: none; }
 .tree-menu button:disabled { opacity: 0.5; cursor: default; }

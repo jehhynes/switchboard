@@ -5,7 +5,7 @@
 .console { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--sb-foreground); background: var(--sb-terminal-background); position: relative; isolation: isolate; }
 /* While it types, a dimmed focus border inside the console's own box, on all four sides: drawn over xterm.js's positioned layers, which cover an
    outline, and inside the box, so the tab strip and the header beside it never cover it; isolated, so it never rises above the page's menus. */
-.console.typing::after { content: ''; position: absolute; inset: 0; z-index: 50; border: 1px solid color-mix(in srgb, var(--sb-focus) 45%, transparent); pointer-events: none; }
+.console.typing::after { content: ''; position: absolute; inset: 0; z-index: var(--sb-z-terminal-ring); border: 1px solid color-mix(in srgb, var(--sb-focus) 45%, transparent); pointer-events: none; }
 .console > .empty { padding: 20px; }
 /* The console's place in its pane, which holds the console's element as a pane shows it and takes no part in the layout. */
 .console-box { display: contents; }
@@ -25,7 +25,7 @@
 .console-note { flex: 1; min-width: 0; margin: 0; color: var(--sb-error); }
 /* Ended, why and Reconnect are a card centred on the screen, which stays dimmed behind it with what the console drew. */
 .console.ended > .console-screen { opacity: 0.4; }
-.console.ended > .console-foot { position: absolute; top: 50%; left: 50%; z-index: 60; transform: translate(-50%, -50%); box-sizing: border-box; flex-direction: column; gap: 12px; width: max-content; max-width: min(360px, calc(100% - 32px)); padding: 16px 20px; border: 1px solid var(--sb-raised-border); border-radius: 8px; background: var(--sb-raised); box-shadow: 0 6px 20px var(--sb-shadow, rgba(0, 0, 0, 0.45)); font-size: 13px; text-align: center; }
+.console.ended > .console-foot { position: absolute; top: 50%; left: 50%; z-index: var(--sb-z-terminal-card); transform: translate(-50%, -50%); box-sizing: border-box; flex-direction: column; gap: 12px; width: max-content; max-width: min(360px, calc(100% - 32px)); padding: 16px 20px; border: 1px solid var(--sb-raised-border); border-radius: 8px; background: var(--sb-raised); box-shadow: 0 6px 20px var(--sb-shadow, rgba(0, 0, 0, 0.45)); font-size: 13px; text-align: center; }
 .console.ended .console-note { flex: none; }
 .console.ended .console-reconnect { min-height: 32px; padding: 4px 16px; border-radius: 4px; color: var(--sb-button-foreground); background: var(--sb-button); }
 @media (hover: none), (pointer: coarse) { .console.ended .console-reconnect { min-height: 44px; } }

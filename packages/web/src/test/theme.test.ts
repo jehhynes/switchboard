@@ -243,7 +243,7 @@ describe('the theme copy', () => {
     expect(css).not.toMatch(/\.tab\.push|\.tab:is\(\[data-tab="console"\]|\.tab\.(?:changes-tab|diff-tab\.selected) \{[^}]*(?:border-left|margin-left)/);
     // The console's typing border is drawn inside its own box, dimmed, on all four sides, above xterm.js's layers.
     expect(css).toMatch(/\.console \{[^}]*position: relative;[^}]*isolation: isolate;/);
-    expect(css).toMatch(/\.console\.typing::after \{[^}]*inset: 0;[^}]*z-index: 50;[^}]*border: 1px solid color-mix\(in srgb, var\(--sb-focus\) 45%, transparent\);/);
+    expect(css).toMatch(/\.console\.typing::after \{[^}]*inset: 0;[^}]*z-index: var\(--sb-z-terminal-ring\);[^}]*border: 1px solid color-mix\(in srgb, var\(--sb-focus\) 45%, transparent\);/);
     expect(css).not.toMatch(/\.console\.typing \{[^}]*outline/);
   });
 

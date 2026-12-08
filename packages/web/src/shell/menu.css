@@ -2,7 +2,7 @@
    lined up; `placeMenus` (menuPlace.ts) adds flip-x to line it up with that element's right edge, or flip-y to open it above, when it would
    pass the viewport's edge, and sizes it to the room on that side. */
 .menu-anchor { position: relative; display: flex; min-width: 0; }
-.menu { position: absolute; z-index: 20; top: calc(100% + 2px); left: 0; box-sizing: border-box; width: max-content; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 4px; list-style: none; border-radius: 8px; font-size: 13px; font-weight: normal; line-height: 1.4; text-transform: none; }
+.menu { position: absolute; z-index: var(--sb-z-menu); top: calc(100% + 2px); left: 0; box-sizing: border-box; width: max-content; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 4px; list-style: none; border-radius: 8px; font-size: 13px; font-weight: normal; line-height: 1.4; text-transform: none; }
 .menu.flip-x { left: auto; right: 0; }
 .menu.flip-y { top: auto; bottom: calc(100% + 2px); }
 /* A menu taller than its room scrolls; a fade with a chevron at each edge it has rows past (`more-above`, `more-below`, set by `markScroll`)
