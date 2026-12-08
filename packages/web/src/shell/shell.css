@@ -66,7 +66,7 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
 }
 /* Sizes off the scales, each named for its value until it is folded into a neighbour on the scale, which moves pixels: the one list of them. */
 :root {
-  --sb-space-0_75: 0.75px; --sb-space-1: 1px; --sb-space-3: 3px; --sb-space-5: 5px; --sb-space-9: 9px; --sb-space-11: 11px; --sb-space-13: 13px; --sb-space-15: 15px; --sb-space-18: 18px; --sb-space-22: 22px; --sb-space-26: 26px; --sb-space-28: 28px; --sb-space-30: 30px; --sb-space-34: 34px; --sb-space-40: 40px; --sb-space-60: 60px;
+  --sb-space-0_75: 0.75px; --sb-space-1: 1px;
   --sb-radius-5: 5px; --sb-radius-7: 7px; --sb-radius-9: 9px;
   --sb-text-8: 8px; --sb-text-15: 15px; --sb-text-17: 17px; --sb-text-24: 24px;
 }
@@ -158,7 +158,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--sb-focus); outl
 :where(html:not(.phone)) .side-sash { display: block; }
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
 button.icon:hover, a.icon:hover { background: var(--sb-toolbar-hover); }
-button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--sb-muted); padding: var(--sb-space-3); border-radius: var(--sb-radius-4); cursor: pointer; }
+button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--sb-muted); padding: var(--sb-space-4); border-radius: var(--sb-radius-4); cursor: pointer; }
 /* Floating layers that overlap content (menus, the @ and / lists, the New messages pill) share one glass, as VS Code's own context menu: the
    menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
 /* The questions-waiting chip shares the glass without its class, since an open .glass layer hides embedded website frames. */
@@ -206,7 +206,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 }
 /* The unread mark's 7 px dot (architecture.md § Unread): on a conversation the operator is not looking at and on the button while any has one,
    and on a tab or status while it is unread. In forced colours it takes the system's text colour, which the browser keeps there. */
-.unread-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sb-badge);
+.unread-dot { --sb-unread-dot: 7px; flex: none; display: inline-block; width: var(--sb-unread-dot); height: var(--sb-unread-dot); border-radius: 50%; background: var(--sb-badge);
   @media (forced-colors: active) { background: CanvasText; }
 }
 /* A file's type icon (fileIcons.tsx): its Seti character at 150% of the text, centred in a 16-pixel box, as VS Code's Explorer and tabs draw it. */

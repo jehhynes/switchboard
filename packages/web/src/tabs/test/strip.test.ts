@@ -142,7 +142,7 @@ describe('the artifact tabs', () => {
     expect(strip.querySelector('.tab-more-button')!.textContent).toBe('');
     expect(strip.querySelector('.tab-more-button .codicon-chevron-down')).toBeNull();
     expect(strip.querySelector('.tab-more-button')!.getAttribute('aria-haspopup')).toBe('menu');
-    expect(css).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 -9px; box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
+    expect(css).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 calc(4px - 6px - var(--sb-unread-dot)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
     expect(strip.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('8 more tabs, 1 unread');
     // A hidden unread History marks More too; with nothing unread hidden, no dot.
     const status = parse(html(drawSideSwitch('artifacts', { ...state, state: { id: 's', sessionId: 's', at: 1, headline: 'x', body: null, stale: null, unread: true } }, false, { history: true, openArtifactPath: 'chat/a3.md', fit: { ...room(1), width: 140 }, now: 0 }), '.tab-more-button'));

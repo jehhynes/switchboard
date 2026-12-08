@@ -26,7 +26,7 @@
 }
 .menu-row .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: inherit; font-weight: normal; }
 .menu-row > .codicon, .menu-row > .provider, .menu-row > .count { flex: none; }
-.menu-row .count { box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 var(--sb-space-5); border-radius: var(--sb-radius-8); text-align: center; font-size: var(--sb-text-11); line-height: 16px; color: var(--sb-badge-foreground); background: var(--sb-badge); }
+.menu-row .count { box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 var(--sb-space-4); border-radius: var(--sb-radius-8); text-align: center; font-size: var(--sb-text-11); line-height: 16px; color: var(--sb-badge-foreground); background: var(--sb-badge); }
 .menu-note { flex: none; margin-left: var(--sb-space-24); color: var(--sb-muted); }
 .menu-separator { height: 1px; margin: var(--sb-space-4) var(--sb-space-10); background: var(--sb-menu-separator); }
-.menu-message { max-width: 320px; padding: var(--sb-space-5) var(--sb-space-16) var(--sb-space-5) var(--sb-space-34); color: var(--sb-muted); white-space: normal; }
+.menu-message { max-width: 320px; padding: var(--sb-space-4) var(--sb-space-16) var(--sb-space-4) var(--sb-space-32); color: var(--sb-muted); white-space: normal; }

@@ -134,12 +134,12 @@ describe('question cards in replies', () => {
     const page = stylesheet(readFileSync(join(__dirname, '../tabs/tabs.css'), 'utf8'));
     const shell = stylesheet(readFileSync(join(__dirname, '../shell/shell.css'), 'utf8'));
 
-    expect(page).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 -9px; box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
+    expect(page).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 calc(4px - 6px - var(--sb-unread-dot)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
     expect(page).toContain('.tab:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }');
     expect(page).not.toContain('.tab-label + .unread-dot');
     expect(page).not.toMatch(/\.tab(:has\([^)]*\))? > \.unread-dot/);
     expect(page).not.toContain('.status-new');
-    expect(shell).toMatch(/^\.unread-dot \{[^}]*width: 7px; height: 7px; border-radius: 50%; background: var\(--sb-badge\);/m);
+    expect(shell).toMatch(/^\.unread-dot \{[^}]*--sb-unread-dot: 7px; flex: none; display: inline-block; width: var\(--sb-unread-dot\); height: var\(--sb-unread-dot\); border-radius: 50%; background: var\(--sb-badge\);/m);
   });
 
   it('leaves a card answerable under a provisional message queued before the reply, and answered by one queued after it', () => {

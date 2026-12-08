@@ -1,7 +1,7 @@
 /* A ticket's History tab (architecture.md § Web page), its classes prefixed with hist- so the conversation's rules do not reach it. Its
    body scrolls in the tab's pane, so the toolbar sticks at its top. One rail runs down the timeline at --hist-rail from the pinned state's dot. */
 .scroll.history-pane { display: flex; flex-direction: column; padding: 0; overflow: hidden; container-type: inline-size; }
-.hist-body { --hist-bg: var(--sb-tab-surface, var(--sb-content)); --hist-time: 56px; --hist-gap: 10px; --hist-rail: 77px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-22) var(--sb-space-28) calc(var(--sb-space-48) + var(--sb-end));
+.hist-body { --hist-bg: var(--sb-tab-surface, var(--sb-content)); --hist-time: 56px; --hist-gap: 10px; --hist-rail: 77px; --hist-group-indent: calc(var(--sb-text-16) + var(--sb-space-10)); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-24) var(--sb-space-24) calc(var(--sb-space-48) + var(--sb-end));
   & > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
 }
 .history-view button { font: inherit; color: inherit; cursor: pointer;
@@ -9,7 +9,7 @@
 }
 .history-view summary:focus-visible, .history-view input:focus-visible, .history-view button:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: 1px; }
 /* The head: key, repository and links; the title as the page's h1, Settings' 20 px; one line of facts. */
-.hist-head { display: grid; gap: var(--sb-space-8); padding-bottom: var(--sb-space-18);
+.hist-head { display: grid; gap: var(--sb-space-8); padding-bottom: var(--sb-space-16);
   & h1 { margin: 0; font-size: var(--sb-text-20); font-weight: 600; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
 }
 .hist-head-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6) var(--sb-space-10); font-size: var(--sb-text-12); }
@@ -20,14 +20,14 @@
 .hist-head-links { display: flex; flex-wrap: wrap; gap: var(--sb-space-2) var(--sb-space-8); margin-left: auto; }
 .hist-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-4) var(--sb-space-14); font-size: var(--sb-text-12); color: var(--sb-muted); }
 .hist-playbook { font-weight: 600; color: var(--sb-foreground); }
-.hist-pill { display: inline-flex; align-items: center; gap: var(--sb-space-5); padding: 0 var(--sb-space-8); border-radius: var(--sb-radius-10); font-size: var(--sb-text-12); line-height: 20px; font-weight: 600; white-space: nowrap; color: var(--sb-link); background: color-mix(in srgb, var(--sb-focus) 18%, transparent);
+.hist-pill { display: inline-flex; align-items: center; gap: var(--sb-space-4); padding: 0 var(--sb-space-8); border-radius: var(--sb-radius-10); font-size: var(--sb-text-12); line-height: 20px; font-weight: 600; white-space: nowrap; color: var(--sb-link); background: color-mix(in srgb, var(--sb-focus) 18%, transparent);
   & .codicon { font-size: var(--sb-text-12); }
   & .codicon-circle-filled { font-size: var(--sb-text-8); }
   &.tone-success { color: var(--sb-success); background: color-mix(in srgb, var(--sb-success) 14%, transparent); }
   &.tone-warning { color: var(--sb-warning); background: color-mix(in srgb, var(--sb-warning) 14%, transparent); }
   &.tone-error { color: var(--sb-error); background: color-mix(in srgb, var(--sb-error) 12%, transparent); }
 }
-.history-view button.hist-link, .hist-link.off { display: inline-flex; align-items: center; gap: var(--sb-space-5); padding: var(--sb-space-2) var(--sb-space-6); border: none; border-radius: var(--sb-radius-4); font-size: var(--sb-text-12); background: transparent; color: var(--sb-link); }
+.history-view button.hist-link, .hist-link.off { display: inline-flex; align-items: center; gap: var(--sb-space-4); padding: var(--sb-space-2) var(--sb-space-6); border: none; border-radius: var(--sb-radius-4); font-size: var(--sb-text-12); background: transparent; color: var(--sb-link); }
 .hist-link .codicon { font-size: var(--sb-text-14); }
 .hist-link.off { color: var(--sb-muted); cursor: default; }
 .hist-entry-links { display: flex; flex-wrap: wrap; gap: var(--sb-space-4); margin-top: var(--sb-space-4); margin-left: calc(-1 * var(--sb-space-6)); }
@@ -37,11 +37,11 @@
 .hist-order { font-size: var(--sb-text-12); font-weight: 400; color: var(--sb-muted); }
 /* The filter and its buttons on a line of their own, the chips wrapping on the lines under it (the operator's decision, 2026-11-26). */
 .hist-tools { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6); }
-.history-view button.hist-chip { display: inline-flex; align-items: center; gap: var(--sb-space-5); padding: var(--sb-space-1) var(--sb-space-10); border-radius: var(--sb-radius-12); font-size: var(--sb-text-12); line-height: 20px; border: 1px solid var(--sb-raised-border); background: transparent; color: var(--sb-muted); min-width: var(--sb-target-small, auto); min-height: var(--sb-target-small, auto);
+.history-view button.hist-chip { display: inline-flex; align-items: center; gap: var(--sb-space-4); padding: var(--sb-space-1) var(--sb-space-10); border-radius: var(--sb-radius-12); font-size: var(--sb-text-12); line-height: 20px; border: 1px solid var(--sb-raised-border); background: transparent; color: var(--sb-muted); min-width: var(--sb-target-small, auto); min-height: var(--sb-target-small, auto);
   &.on { border-color: var(--sb-focus); color: var(--sb-foreground); background: color-mix(in srgb, var(--sb-focus) 18%, transparent); }
 }
 .hist-chip .codicon { font-size: var(--sb-text-13); }
-.history-view button.hist-chips-toggle { display: none; align-items: center; gap: var(--sb-space-5); padding: var(--sb-space-1) var(--sb-space-10); border-radius: var(--sb-radius-12); font-size: var(--sb-text-12); line-height: 20px; border: 1px solid var(--sb-raised-border); background: transparent; color: var(--sb-foreground); min-width: var(--sb-target-small, auto); min-height: var(--sb-target-small, auto);
+.history-view button.hist-chips-toggle { display: none; align-items: center; gap: var(--sb-space-4); padding: var(--sb-space-1) var(--sb-space-10); border-radius: var(--sb-radius-12); font-size: var(--sb-text-12); line-height: 20px; border: 1px solid var(--sb-raised-border); background: transparent; color: var(--sb-foreground); min-width: var(--sb-target-small, auto); min-height: var(--sb-target-small, auto);
   &.filtered { border-color: var(--sb-focus); background: color-mix(in srgb, var(--sb-focus) 18%, transparent); }
 }
 .hist-find { flex: 1 1 100%; display: flex; align-items: center; gap: var(--sb-space-4); min-width: 0; }
@@ -63,11 +63,11 @@
 .hist-group-toggle:hover .hist-group-title { text-decoration: underline; }
 .hist-group-toggle .codicon { font-size: var(--sb-text-16); color: var(--sb-muted); }
 .hist-group-title { overflow-wrap: anywhere; }
-.hist-group-facts { margin: 0; padding-left: var(--sb-space-26); font-size: var(--sb-text-12); color: var(--sb-muted); overflow-wrap: anywhere; }
-.hist-prompt { margin: var(--sb-space-8) 0 0 var(--sb-space-26); padding: var(--sb-space-6) var(--sb-space-10); border-radius: var(--sb-radius-4); background: color-mix(in srgb, var(--sb-foreground) 6%, transparent); }
+.hist-group-facts { margin: 0; padding-left: var(--hist-group-indent); font-size: var(--sb-text-12); color: var(--sb-muted); overflow-wrap: anywhere; }
+.hist-prompt { margin: var(--sb-space-8) 0 0 var(--hist-group-indent); padding: var(--sb-space-6) var(--sb-space-10); border-radius: var(--sb-radius-4); background: color-mix(in srgb, var(--sb-foreground) 6%, transparent); }
 .hist-prompt-label { font-size: var(--sb-text-11); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sb-muted); }
 .hist-prompt-text { margin-top: var(--sb-space-2); font-family: var(--sb-code-font); font-size: var(--sb-text-12); white-space: pre-wrap; overflow-wrap: anywhere; }
-.hist-empty { margin: 0; padding: var(--sb-space-12) 0 var(--sb-space-12) var(--sb-space-26); color: var(--sb-muted); }
+.hist-empty { margin: 0; padding: var(--sb-space-12) 0 var(--sb-space-12) var(--hist-group-indent); color: var(--sb-muted); }
 ol.hist-timeline { list-style: none; margin: 0; padding: var(--sb-space-4) 0 var(--sb-space-10);
   & > :last-child::before { bottom: auto; height: 14px; }
 }
@@ -78,9 +78,9 @@ ol.hist-pinned { padding-top: var(--sb-space-14); }
 .hist-run ol.hist-timeline { padding: 0;
   & > :last-child::before { bottom: 0; height: auto; }
 }
-.hist-day { padding: var(--sb-space-12) 0 var(--sb-space-2) calc(var(--hist-rail) + var(--sb-space-15)); font-size: var(--sb-text-11); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sb-muted); }
+.hist-day { padding: var(--sb-space-12) 0 var(--sb-space-2) calc(var(--hist-rail) + var(--sb-space-16)); font-size: var(--sb-text-11); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sb-muted); }
 .hist-entry { display: grid; grid-template-columns: var(--hist-time) 24px minmax(0, 1fr); column-gap: var(--hist-gap); padding: var(--sb-space-4) 0;
-  & time { padding-top: var(--sb-space-3); text-align: right; white-space: nowrap; font-size: var(--sb-text-12); color: var(--sb-muted); font-variant-numeric: tabular-nums; }
+  & time { padding-top: var(--sb-space-4); text-align: right; white-space: nowrap; font-size: var(--sb-text-12); color: var(--sb-muted); font-variant-numeric: tabular-nums; }
   &.cat-you .hist-text, &.cat-state .hist-text, &.tone-warning .hist-text, &.tone-accent .hist-text { color: var(--sb-foreground); }
   &.cat-state .hist-words { font-weight: 600; }
   &.pinned-stage .hist-words { font-weight: 400; color: var(--sb-muted); }
@@ -104,15 +104,15 @@ ol.hist-pinned { padding-top: var(--sb-space-14); }
 .hist-mark { margin-left: var(--sb-space-8); font-size: var(--sb-text-11); font-style: italic; color: var(--sb-muted);
   &.refused-mark { font-style: normal; font-weight: 600; color: var(--sb-error); }
 }
-.hist-detail { margin-top: var(--sb-space-3); padding: var(--sb-space-4) var(--sb-space-8); border-left: 2px solid color-mix(in srgb, var(--sb-foreground) 25%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--sb-muted); }
-.hist-lines { margin: var(--sb-space-3) 0 0; padding-left: var(--sb-space-16); color: var(--sb-muted);
+.hist-detail { margin-top: var(--sb-space-4); padding: var(--sb-space-4) var(--sb-space-8); border-left: 2px solid color-mix(in srgb, var(--sb-foreground) 25%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--sb-muted); }
+.hist-lines { margin: var(--sb-space-4) 0 0; padding-left: var(--sb-space-16); color: var(--sb-muted);
   & li { line-height: 18px; overflow-wrap: anywhere; }
 }
 /* A state entry's headline opens the States dialog at it: a link in the timeline's text, its box the whole target. */
 .history-view button.hist-state-link { margin: 0; padding: 0; border: none; background: none; font: inherit; line-height: inherit; text-align: left; overflow-wrap: anywhere; color: var(--sb-link); cursor: pointer; min-width: var(--sb-target-small, auto); min-height: var(--sb-target-small, auto);
   &:hover { text-decoration: underline; color: var(--sb-link-hover); }
 }
-.hist-run > details > summary { display: flex; align-items: center; gap: var(--sb-space-6); padding: var(--sb-space-3) 0 var(--sb-space-3) calc(var(--hist-rail) + var(--sb-space-13)); cursor: pointer; list-style: none; font-size: var(--sb-text-12); color: var(--sb-muted); min-width: var(--sb-target-small, auto); min-height: var(--sb-target-small, auto);
+.hist-run > details > summary { display: flex; align-items: center; gap: var(--sb-space-6); padding: var(--sb-space-4) 0 var(--sb-space-4) calc(var(--hist-rail) + var(--sb-space-12)); cursor: pointer; list-style: none; font-size: var(--sb-text-12); color: var(--sb-muted); min-width: var(--sb-target-small, auto); min-height: var(--sb-target-small, auto);
   &::-webkit-details-marker { display: none; }
   &:hover { color: var(--sb-foreground); }
   @media (hover: none), (pointer: coarse) {
@@ -176,7 +176,7 @@ ol.hist-pinned { padding-top: var(--sb-space-14); }
   .history-view .hist-tools.chips-open > button.hist-chip { display: inline-flex; }
   .hist-now-card { padding-right: var(--sb-space-12); }
   .hist-now-headline, .hist-now-body, .hist-now-foot { padding-left: var(--sb-space-12); }
-  .hist-day { padding-left: calc(var(--hist-rail) + var(--sb-space-13)); }
+  .hist-day { padding-left: calc(var(--hist-rail) + var(--sb-space-12)); }
 }
 /* On a touch screen the filter, the icon buttons, Earlier states and the States dialog's controls are 44 px targets. The chips, links,
    state headlines, group headings and runs are 32 px each way (operator decisions 2026-11-26 and 2026-11-27), so the timeline keeps its

@@ -36,10 +36,10 @@
    while it is closed, carrying their unsaved and error marks. */
 .settings-nav-category + .settings-nav-category { margin-top: var(--sb-space-14); }
 .settings-nav-heading { margin: var(--sb-space-4) 0 var(--sb-space-4) var(--sb-space-8); font-size: var(--sb-text-11); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sb-muted); }
-.settings-nav-children { margin-left: var(--sb-space-15); padding-left: var(--sb-space-6); border-left: 1px solid var(--sb-border); }
+.settings-nav-children { margin-left: var(--sb-space-16); padding-left: var(--sb-space-6); border-left: 1px solid var(--sb-border); }
 .settings-nav-twisty { flex: none; margin-left: calc(-1 * var(--sb-space-4)); color: var(--sb-muted); }
 .settings-nav-count { flex: none; font-size: var(--sb-text-11); color: var(--sb-muted); }
-.settings-nav-entry { display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; width: 100%; min-height: 26px; padding: var(--sb-space-3) var(--sb-space-8); border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; text-align: left; cursor: pointer;
+.settings-nav-entry { display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; width: 100%; min-height: 26px; padding: var(--sb-space-4) var(--sb-space-8); border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; text-align: left; cursor: pointer;
   &[aria-expanded="true"] > :is(.settings-nav-count, .settings-group-mark) { display: none; }
   &:hover { background: var(--sb-hover); }
   &.current { background: var(--sb-selection-inactive); color: var(--sb-selection-foreground, inherit); }
@@ -49,7 +49,7 @@
 .settings-nav-note { color: var(--sb-muted); }
 .settings-dirty { color: var(--sb-foreground); }
 .settings-errors { color: var(--sb-error); }
-.settings-page { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-18) var(--sb-space-24) var(--sb-space-32); }
+.settings-page { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-16) var(--sb-space-24) var(--sb-space-32); }
 .settings-page-head { display: flex; align-items: flex-start; gap: var(--sb-space-8); margin-bottom: var(--sb-space-4); }
 .settings-page-title { flex: 1; min-width: 0;
   & h2 { margin: 0; font-size: var(--sb-text-20); font-weight: 600; overflow-wrap: anywhere;
@@ -69,7 +69,7 @@
 .settings-message { margin: var(--sb-space-8) 0; }
 .settings-nav-message { display: none; }
 /* Three levels: the page's title, a section's heading over its card, and a setting's label with its help under it (architecture.md § Settings). */
-.settings-section { margin-top: var(--sb-space-22); }
+.settings-section { margin-top: var(--sb-space-24); }
 .settings-section-heading { margin: 0 0 var(--sb-space-8); font-size: var(--sb-text-14); font-weight: 600; color: var(--sb-foreground); }
 .settings-card { border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-6); background: var(--sb-raised, transparent);
   & > * + * { border-top: 1px solid var(--sb-border); }
@@ -82,23 +82,23 @@
   &::before { content: "· "; }
 }
 /* A row: the label and help on the left, the control on the right; a list or a prompt takes the row's width under its label. */
-.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sb-space-6) var(--sb-space-16); padding: var(--sb-space-9) var(--sb-space-14);
+.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sb-space-6) var(--sb-space-16); padding: var(--sb-space-8) var(--sb-space-14);
   &.list, &.prompt { grid-template-columns: minmax(0, 1fr); }
   &.list .settings-input, &.prompt .settings-input { align-items: stretch; }
   /* An on/off setting (SwitchRow in settings.tsx): the whole row is one label, so one target, highlighted as one on hover, press and focus, and at
      least 44 px tall on a touch screen (operator decision 2026-11-27). Its checkbox is drawn as a track and a knob; the input itself is clipped to
      nothing, so no box but the row's takes presses. */
   &.boolean { display: block; padding: 0;
-    & > .settings-row-errors { padding: 0 var(--sb-space-14) var(--sb-space-9); }
+    & > .settings-row-errors { padding: 0 var(--sb-space-14) var(--sb-space-8); }
   }
 }
 .settings-row-errors { grid-column: 1 / -1; }
 .settings-caption { display: flex; flex-direction: column; gap: var(--sb-space-2); min-width: 0; overflow-wrap: anywhere; font-size: var(--sb-text-13); }
-.settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sb-space-3); min-width: 0; }
+.settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sb-space-4); min-width: 0; }
 .settings-help { margin: 0; font-size: var(--sb-text-12); color: var(--sb-muted);
   &.settings-file { overflow-wrap: anywhere; }
 }
-.settings-switch-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sb-space-6) var(--sb-space-16); padding: var(--sb-space-9) var(--sb-space-14); cursor: pointer; min-height: var(--sb-target, auto);
+.settings-switch-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sb-space-6) var(--sb-space-16); padding: var(--sb-space-8) var(--sb-space-14); cursor: pointer; min-height: var(--sb-target, auto);
   &:hover { background: var(--sb-hover); }
   &:active { background: var(--sb-selection); color: var(--sb-selection-foreground, inherit);
     & .settings-help { color: inherit; }
@@ -118,7 +118,7 @@
 .settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--sb-foreground) 60%, transparent); border-radius: var(--sb-radius-9); background: color-mix(in srgb, var(--sb-foreground) 10%, transparent); pointer-events: none; transition: background-color 0.12s;
   &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sb-muted); transition: transform 0.12s; }
 }
-.settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--sb-target, 26px); padding: var(--sb-space-3) var(--sb-space-6); font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: var(--sb-radius-2);
+.settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--sb-target, 26px); padding: var(--sb-space-4) var(--sb-space-6); font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: var(--sb-radius-2);
   /* A number field fits "Default: " and its value; its unit follows it. */
   &.numeric { width: calc(13ch + 14px); }
 }
@@ -133,14 +133,14 @@ textarea.settings-text { resize: vertical;
 }
 .settings-table-scroll { overflow-x: auto; max-width: 100%; }
 .settings-table { border-collapse: collapse;
-  & th { padding: var(--sb-space-4) var(--sb-space-5); font-weight: normal; color: var(--sb-muted); text-align: center; white-space: nowrap;
+  & th { padding: var(--sb-space-4) var(--sb-space-4); font-weight: normal; color: var(--sb-muted); text-align: center; white-space: nowrap;
     &.settings-table-group { font-weight: 600; color: var(--sb-foreground); border-bottom: 1px solid var(--sb-border); }
   }
   & .settings-table-name { text-align: left; padding-right: var(--sb-space-16); white-space: nowrap; }
   & tbody tr:first-child td { border-top: 1px solid var(--sb-border); }
-  & td { padding: var(--sb-space-4) var(--sb-space-5); text-align: center;
+  & td { padding: var(--sb-space-4) var(--sb-space-4); text-align: center;
     &.settings-table-name { display: flex; align-items: center; gap: var(--sb-space-6); }
-    @media (hover: none), (pointer: coarse) { padding-top: var(--sb-space-3); padding-bottom: var(--sb-space-3); }
+    @media (hover: none), (pointer: coarse) { padding-top: var(--sb-space-4); padding-bottom: var(--sb-space-4); }
   }
   @media (hover: none), (pointer: coarse) {
     & button.link { min-width: var(--sb-target-small); min-height: var(--sb-target-small); text-align: left; }
@@ -152,11 +152,11 @@ textarea.settings-text { resize: vertical;
   &:hover { text-decoration: underline; }
 }
 .settings-label { font-size: var(--sb-text-13); }
-.settings-required { margin-left: var(--sb-space-6); padding: 0 var(--sb-space-5); border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-3); font-size: var(--sb-text-11); color: var(--sb-muted); }
+.settings-required { margin-left: var(--sb-space-6); padding: 0 var(--sb-space-4); border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-3); font-size: var(--sb-text-11); color: var(--sb-muted); }
 .settings-with-unit { display: inline-flex; align-items: center; gap: var(--sb-space-6); }
 .settings-unit { min-width: 2.2em; color: var(--sb-muted); }
 /* The Devices page's paired devices and Pair a device (architecture.md § Remote access). */
-.settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sb-space-6); padding: var(--sb-space-9) var(--sb-space-14);
+.settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sb-space-6); padding: var(--sb-space-8) var(--sb-space-14);
   & .device-list { align-self: stretch; margin-bottom: var(--sb-space-4); }
   & .pair { align-self: stretch; margin-top: var(--sb-space-8); }
 }
@@ -199,7 +199,8 @@ textarea.settings-text { resize: vertical;
 :where(html.phone) .settings-name .settings-text.settings-namespace { width: 40%; }
 :where(html.phone) .settings-name .settings-text:not(.settings-namespace) { flex: 1; min-width: 0; }
 :where(html.phone) .settings-page { padding: var(--sb-space-12) var(--sb-space-12) var(--sb-space-24); }
-:where(html.phone) .settings-bar { min-height: calc(52px + env(safe-area-inset-bottom)); padding: var(--sb-space-3) var(--sb-space-12) calc(var(--sb-space-3) + env(safe-area-inset-bottom)); }
+/* The phone's bar is one 52 px row: its 1 px top border, a 44 px button and padding of at most 3.5 px above and below it. */
+:where(html.phone) .settings-bar { min-height: calc(52px + env(safe-area-inset-bottom)); padding: var(--sb-space-2) var(--sb-space-12) calc(var(--sb-space-2) + env(safe-area-inset-bottom)); }
 /* A touch screen's targets are 44 px, but for the playbooks table and, outside a phone, the navigation, which are 32 px (operator decision
    2026-11-26), so a namespace's playbooks and the whole navigation stay in view: the box each shows is its whole target, and at least 4 px lies
    between two targets. On a phone the navigation's rows stay 44 px. */

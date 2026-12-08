@@ -46,7 +46,7 @@ describe('the page on a phone', () => {
     // No strip as tall as the home indicator's inset below the composer.
     expect(phone).toContain('#composer .composer { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }');
     expect(css).not.toMatch(/#composer[^{]*\{[^}]*padding-bottom: env\(safe-area-inset-bottom\)/);
-    expect(phone).toContain('#composer .composer-footer { padding-left: max(5px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(5px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(5px, min(14px, env(safe-area-inset-bottom))); }');
+    expect(phone).toContain('#composer .composer-footer { padding-left: max(4px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(4px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(4px, min(14px, env(safe-area-inset-bottom))); }');
     expect(phone).toContain('.session-note { border-left: none; border-right: none; border-radius: 0; }');
     expect(phone).not.toContain('off-conversation');
   });
@@ -58,8 +58,8 @@ describe('the page on a phone', () => {
     expect(css).toMatch(/#list \{[^}]*padding-bottom: calc\(12px \+ var\(--sb-end\)\);/);
     expect(css).toMatch(/(^|\n)\.scroll \{ --sb-scroll-pad: 20px;[^}]*padding: 20px var\(--sb-scroll-pad\) calc\(16px \+ var\(--sb-end\) \+ var\(--sb-update-space, 0px\)\);/);
     expect(phone).toContain('.scroll { --sb-scroll-pad: 12px; padding: 12px var(--sb-scroll-pad) calc(12px + var(--sb-end) + var(--sb-update-space, 0px)); }');
-    expect(css).toMatch(/\.artifact-doc \{[^}]*padding: 8px 20px calc\(60px \+ var\(--sb-end\)\);/);
-    expect(css).toMatch(/\.hist-body \{[^}]*padding: 22px 28px calc\(48px \+ var\(--sb-end\)\);/);
+    expect(css).toMatch(/\.artifact-doc \{[^}]*padding: 8px 20px calc\(48px \+ var\(--sb-end\)\);/);
+    expect(css).toMatch(/\.hist-body \{[^}]*padding: 24px 24px calc\(48px \+ var\(--sb-end\)\);/);
     expect(css).toMatch(/\.hist-body \{[^}]*padding: 16px 14px calc\(48px \+ var\(--sb-end\)\);/);
     expect(css).toMatch(/\.changes-rows \{[^}]*padding: 0 0 var\(--sb-end\);/);
     expect(css).toMatch(/\.diff-host \{[^}]*padding-bottom: var\(--sb-end\);/);
@@ -71,7 +71,7 @@ describe('the page on a phone', () => {
     expect(css).toContain('\n#root.off-conversation > .main { --sb-end: env(safe-area-inset-bottom); }\n');
     // Full-screen Settings runs to the edge too, its bar holding the inset, or without the bar its page and navigation.
     expect(css).toContain('.settings-backdrop { padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);');
-    expect(css).toContain('.settings-bar { min-height: calc(52px + env(safe-area-inset-bottom)); padding: 3px 12px calc(3px + env(safe-area-inset-bottom)); }');
+    expect(css).toContain('.settings-bar { min-height: calc(52px + env(safe-area-inset-bottom)); padding: 2px 12px calc(2px + env(safe-area-inset-bottom)); }');
     expect(css).toContain('.settings:not(:has(> .settings-bar)) :is(.settings-page, .settings-nav) { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }');
   });
 
@@ -83,8 +83,8 @@ describe('the page on a phone', () => {
     expect(narrow).toContain('.scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --sb-scroll-pad: 8px; padding-left: var(--sb-scroll-pad); padding-right: var(--sb-scroll-pad); }');
     // A conversation narrowed on its sash keeps its timeline as wide as the pane less that padding.
     expect(narrow).toContain('.timeline { max-width: calc(var(--chat-width, 940px) - 16px); }');
-    expect(narrow).toContain('.reply, .still-open { --sb-indent: 20px; }');
-    expect(narrow).toContain('.timeline > li.artifact { padding-left: 20px; }');
+    expect(narrow).toContain('.reply, .still-open, .timeline > li.artifact { --sb-indent: 20px; }');
+    expect(css).toContain('.timeline > li.artifact { padding-left: var(--sb-indent); list-style: none; }');
     expect(narrow).toContain('.reply .dot { left: 4px; }');
     expect(narrow).toContain('.body ul, .body ol { padding-inline-start: 1.5em; }');
     expect(narrow).toContain('.message .bubble { max-width: calc(100% - 24px); }');
@@ -92,7 +92,8 @@ describe('the page on a phone', () => {
     // Wider, our messages' bubbles keep their room and the replies their gutter; a reply has no bubble.
     expect(css).toMatch(/(^|\n)\.message \.bubble \{[^}]*max-width: 85%;/);
     expect(css).not.toContain('speech-bubble');
-    expect(css).toMatch(/(^|\n)\.reply \{ --sb-indent: 30px; padding-left: var\(--sb-indent\); \}/);
+    expect(css).toContain(':where(.reply, .still-open, .timeline > li.artifact) { --sb-indent: 30px; }');
+    expect(css).toMatch(/(^|\n)\.reply \{ padding-left: var\(--sb-indent\); \}/);
     expect(css).toMatch(/(^|\n)\.body ul, \.body ol \{ margin: 1em 0; padding-inline-start: 2em; \}/);
   });
 

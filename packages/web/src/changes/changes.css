@@ -178,7 +178,7 @@
   &:hover, &[aria-expanded="true"] { background: var(--sb-toolbar-hover); }
   &.active { border-color: var(--sb-border); background: var(--sb-toggle-active, transparent); color: var(--sb-foreground); }
 }
-.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--sb-space-3); border-radius: var(--sb-radius-7); font-size: var(--sb-text-10); line-height: 14px; text-align: center; color: var(--sb-badge-foreground); background: var(--sb-badge); }
+.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--sb-space-4); border-radius: var(--sb-radius-7); font-size: var(--sb-text-10); line-height: 14px; text-align: center; color: var(--sb-badge-foreground); background: var(--sb-badge); }
 .tree-item { position: relative; display: flex; align-items: center; gap: var(--sb-space-6); min-height: 22px; padding: 0 var(--sb-space-8) 0 calc(var(--sb-space-8) + var(--depth, 0) * var(--sb-space-14));
   &:hover { background: var(--sb-hover); }
   &.selected { background: var(--sb-selection-inactive); }

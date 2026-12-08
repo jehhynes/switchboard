@@ -25,9 +25,9 @@
   &:not(.tab-more-button, .changes-tab):has(> .tab-label) { min-width: 0; }
   & > .tab-label { min-width: max-content; }
   /* A tab's unread dot, More's included, is a badge on its icon's top-right corner, ringed in the tab's own fill (operator decision 2026-11-26). Its
-     margins cancel the gap before it, its width and the gap after it, so it reaches 4 px past the icon and changes neither the tab's width nor
+     margins cancel its width and the gap before it, so it reaches 4 px past the icon and changes neither the tab's width nor
      where its label or close mark sits. */
-  & :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 calc(-1 * var(--sb-space-4)) 0 calc(-1 * var(--sb-space-9)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }
+  & :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 calc(-1 * var(--sb-space-4)) 0 calc(var(--sb-space-4) - var(--sb-space-6) - var(--sb-unread-dot)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }
   &:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen a close mark is a 44 px target, its glyph as before, reaching to the tab's end. */

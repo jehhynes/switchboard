@@ -48,7 +48,8 @@
 .qc-option { display: flex; align-items: flex-start; gap: var(--sb-space-12); box-sizing: border-box; width: 100%; margin: 0; padding: var(--sb-space-10) var(--sb-space-12); border: 1px solid var(--qc-border); border-radius: var(--sb-radius-6); background: color-mix(in srgb, var(--sb-content, transparent) 60%, transparent); color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
   &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
-  &.qc-selected { border: 2px solid var(--qc-accent); padding: var(--sb-space-9) var(--sb-space-11); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
+  /* The chosen option's border is a pixel thicker, and its padding a pixel less, so its content stays where it was. */
+  &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--sb-space-10) - var(--sb-space-1)) calc(var(--sb-space-12) - var(--sb-space-1)); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
   &:disabled { cursor: default; opacity: 0.75; }
 }
 /* An option's mark in place of a letter: a circle for one choice, a square for several, filled with the accent once picked. */
@@ -78,10 +79,10 @@
 .qc-error { flex: 1; min-width: 0; color: var(--sb-error); font-size: 0.9em; overflow-wrap: anywhere;
   & + .qc-primary { margin-left: 0; }
 }
-.qc-primary { margin-left: auto; padding: var(--sb-space-5) var(--sb-space-14); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto);
+.qc-primary { margin-left: auto; padding: var(--sb-space-4) var(--sb-space-14); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto);
   &:hover:not(:disabled) { background: var(--sb-button-hover); }
 }
-.qc-secondary { padding: var(--sb-space-5) var(--sb-space-14); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto);
+.qc-secondary { padding: var(--sb-space-4) var(--sb-space-14); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto);
   &:hover:not(:disabled) { background: var(--sb-button-secondary-hover); }
 }
 /* A disabled button loses the accent border too, so the first question's Back looks as disabled as Next before a pick. */

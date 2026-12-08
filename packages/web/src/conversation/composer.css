@@ -13,7 +13,7 @@
     &:hover:not(:disabled) { background: var(--sb-button-hover); }
   }
 }
-.composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6); min-width: 0; padding: var(--sb-space-5); border-top: 0.5px solid var(--sb-composer-border); color: var(--sb-muted); }
+.composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6); min-width: 0; padding: var(--sb-space-4); border-top: 0.5px solid var(--sb-composer-border); color: var(--sb-muted); }
 /* The footer's two clusters: the message tools and the context meter on the left, which never shrink under their buttons, and the mic and Send
    together on the right. Where both do not fit, the right cluster wraps whole onto its own line, still on the right, so the mic is never drawn
    beside the context meter. */
@@ -96,7 +96,7 @@
   &.drop-target .composer { outline: 2px dashed var(--sb-focus); outline-offset: 2px; }
   @media (max-width: 600px) {
     & .composer { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
-    & .composer-footer { padding-left: max(var(--sb-space-5), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(var(--sb-space-5), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(var(--sb-space-5), min(var(--sb-space-14), env(safe-area-inset-bottom))); }
+    & .composer-footer { padding-left: max(var(--sb-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(var(--sb-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(var(--sb-space-4), min(var(--sb-space-14), env(safe-area-inset-bottom))); }
   }
 }
 .composer { position: relative;
@@ -151,7 +151,7 @@
 @media (orientation: landscape) and (max-height: 500px) {
   :where(html.phone) .main { --sb-composer-pad: 0px; }
   :where(html.phone) #composer, :where(html.phone) #note { padding: 0; }
-  :where(html.phone) #composer .composer { flex-flow: row wrap; align-items: flex-end; column-gap: var(--sb-space-6); padding: var(--sb-space-5) max(var(--sb-space-5), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))) max(var(--sb-space-5), min(var(--sb-space-14), env(safe-area-inset-bottom))) max(var(--sb-space-5), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  :where(html.phone) #composer .composer { flex-flow: row wrap; align-items: flex-end; column-gap: var(--sb-space-6); padding: var(--sb-space-4) max(var(--sb-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))) max(var(--sb-space-4), min(var(--sb-space-14), env(safe-area-inset-bottom))) max(var(--sb-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
   :where(html.phone) #composer .composer-footer { display: contents; }
   :where(html.phone) #composer .attachments { flex: 1 0 100%; }
   :where(html.phone) #composer .composer-controls { order: 1; flex: none; }

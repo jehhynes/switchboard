@@ -36,7 +36,7 @@
   /* Text, data and code shown as they are, wrapped at the pane's width. */
   &.artifact-pdf { background: none; }
 }
-.artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-8) var(--sb-space-20) calc(var(--sb-space-60) + var(--sb-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-8) var(--sb-space-20) calc(var(--sb-space-48) + var(--sb-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
 /* A Markdown artifact opened in a window of its own. */
 body.artifact-window { display: flex; flex-direction: column; background: var(--sb-chrome);
   & > .artifact-view { height: 100%; }
