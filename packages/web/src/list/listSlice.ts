@@ -1,8 +1,9 @@
 // The list slice (architecture.md § Web page, State): the list the server sends the page, its groups of rows and its header, from the stream's
 // `hello` and `list` events, and the row selectors other features read. Only this module writes it.
 import type { SourceIcon } from '@switchboard/core';
-import type { PageGroup, PageHeader, PageRow, ScopeView } from '@switchboard/protocol';
-import type { PageEvent } from '@switchboard/protocol/events';
+import type { PageGroup, PageHeader, PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { PageEvent } from '@switchboard/core/pageEvents';
 import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';

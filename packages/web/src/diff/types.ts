@@ -1,8 +1,8 @@
 // What the page hands the diff viewer and gets back (architecture.md § Web page); shared by the page and the viewer's own bundle.
 
-import type { DiffData, FileData } from '@switchboard/protocol';
+import type { DiffData, FileData } from '@switchboard/core/changeRoutes';
 
-export type { DiffData, FileData } from '@switchboard/protocol';
+export type { DiffData, FileData } from '@switchboard/core/changeRoutes';
 
 /** Lines selected in a view: from `start` to `end`, on the new side (`additions`) or the old one (`deletions`) of a diff. */
 export interface LineRange {

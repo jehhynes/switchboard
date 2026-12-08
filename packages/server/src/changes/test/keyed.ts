@@ -1,7 +1,7 @@
 // The change routes called by page key through their handlers in `changeRoutes`, as the router calls them once the caller's checks pass: each
 // parses its query, then the router checks the page's scope and the handler reads.
-import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
-import type { ViewedTick } from '@switchboard/protocol/changeRoutes';
+import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/core/changeRoutes';
+import type { ViewedTick } from '@switchboard/core/changeRoutes';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
 import type { RouteHandler } from '../../routes/routeHandler.js';
 import { changeRoutes } from '../changeRoutes.js';

@@ -157,6 +157,46 @@
       "source": "./src/routes/fileRoutes.ts",
       "types": "./dist/routes/fileRoutes.d.ts",
       "default": "./dist/routes/fileRoutes.js"
+    },
+    "./changeRoutes": {
+      "source": "./src/routes/changeRoutes.ts",
+      "types": "./dist/routes/changeRoutes.d.ts",
+      "default": "./dist/routes/changeRoutes.js"
+    },
+    "./conversationRoutes": {
+      "source": "./src/routes/conversationRoutes.ts",
+      "types": "./dist/routes/conversationRoutes.d.ts",
+      "default": "./dist/routes/conversationRoutes.js"
+    },
+    "./historyRoutes": {
+      "source": "./src/routes/historyRoutes.ts",
+      "types": "./dist/routes/historyRoutes.d.ts",
+      "default": "./dist/routes/historyRoutes.js"
+    },
+    "./listHeaderRoutes": {
+      "source": "./src/routes/listHeaderRoutes.ts",
+      "types": "./dist/routes/listHeaderRoutes.d.ts",
+      "default": "./dist/routes/listHeaderRoutes.js"
+    },
+    "./pageEvents": {
+      "source": "./src/routes/pageEvents.ts",
+      "types": "./dist/routes/pageEvents.d.ts",
+      "default": "./dist/routes/pageEvents.js"
+    },
+    "./questionRoutes": {
+      "source": "./src/routes/questionRoutes.ts",
+      "types": "./dist/routes/questionRoutes.d.ts",
+      "default": "./dist/routes/questionRoutes.js"
+    },
+    "./sessionRoutes": {
+      "source": "./src/routes/sessionRoutes.ts",
+      "types": "./dist/routes/sessionRoutes.d.ts",
+      "default": "./dist/routes/sessionRoutes.js"
+    },
+    "./tabRoutes": {
+      "source": "./src/routes/tabRoutes.ts",
+      "types": "./dist/routes/tabRoutes.d.ts",
+      "default": "./dist/routes/tabRoutes.js"
     }
   },
   "scripts": {

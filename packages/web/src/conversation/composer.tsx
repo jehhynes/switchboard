@@ -1,7 +1,7 @@
 // The composer (architecture.md § Web page): its Sent line, its box with the `@` and `/` lists, the attached files, the text and the live words,
 // the footer's controls, and the notes above it; each control with its handler.
 import type { ComponentProps, RefObject, VNode } from 'preact';
-import type { SessionView } from '@switchboard/protocol';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
 import { ProviderMark } from '../shell/providerIcons.js';

@@ -1,6 +1,6 @@
 // The New session form (PRD R122), drawn from the `newSession` slice (newSession.ts), with the folder browser over it.
 import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
-import type { PageHeader } from '@switchboard/protocol';
+import type { PageHeader } from '@switchboard/core/listHeaderRoutes';
 import { GrowingText } from '../dialogs/grow.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { FolderBrowser } from './folderBrowser.js';

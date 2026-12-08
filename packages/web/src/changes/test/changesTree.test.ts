@@ -8,7 +8,7 @@ import { folderEntries, ignoredSet, isIgnored, newTree } from '../../files/repos
 import { linkInfo } from '../changesTree.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
-import type { StackData, StackLink } from '@switchboard/protocol';
+import type { StackData, StackLink } from '@switchboard/core/changeRoutes';
 import { fullTime } from '../../shell/formatTime.js';
 import { setUseCommitterDate, usesCommitterDate } from '../commitDate.js';
 import { rendered } from '../../test/rendered.js';

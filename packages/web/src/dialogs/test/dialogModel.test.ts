@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PageAction, PageForm } from '@switchboard/protocol';
+import type { PageAction, PageForm } from '@switchboard/core/rowRoutes';
 import { formDialog, formReady, formSent } from '../dialogModel.js';
 import { mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
 

@@ -20,7 +20,13 @@ import type { CardActions } from '../conversation/questionCard.js';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import { questionLedger, questionsProjection } from '@switchboard/conversation/questions';
 import type { CarriedQuestion, LedgerItem } from '@switchboard/conversation/questions';
-import type { ArtifactView, CardDraft, FormField, ItemView, MessageView, PageForm, PageGroup, PageHeader, PageRow, QuestionsView, ReplyView, ScopeView, SessionView, StateView, StoredAnswer } from '@switchboard/protocol';
+import type { ItemView, MessageView, ReplyView, StateView } from '@switchboard/core/conversationRoutes';
+import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { PageGroup, PageHeader, PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { CardDraft, QuestionsView, StoredAnswer } from '@switchboard/core/questionRoutes';
+import type { FormField, PageForm } from '@switchboard/core/rowRoutes';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 
 /**
  * What a test draws part of the page over, together: the connection's page key and whether it is connected, the list slice's groups and

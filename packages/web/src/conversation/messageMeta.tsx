@@ -6,7 +6,7 @@
  */
 import type { VNode } from 'preact';
 import { timeAt } from '@switchboard/core/time';
-import type { MessageView } from '@switchboard/protocol';
+import type { MessageView } from '@switchboard/core/conversationRoutes';
 import { fullTime } from '../shell/formatTime.js';
 
 /** An item's time as shown: hour and minute, its full time as the tooltip. */

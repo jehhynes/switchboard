@@ -11,7 +11,7 @@ import { consoleNote } from '../consoleState.js';
 import { drawSideSwitch, drawTabs } from '../../tabs/test/strips.js';
 import { newChanges } from '../../changes/changes.js';
 import { html } from '../../test/html.js';
-import type { SessionView } from '@switchboard/protocol';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { PAGE_ASSETS } from '../../../dist/index.js';
 import { rendered } from '../../test/rendered.js';
 import { NOTHING, serverAnswer } from '../../test/pageFixtures.js';

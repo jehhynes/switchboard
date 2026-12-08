@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import type { PageGroup, PageRow } from '@switchboard/protocol';
+import type { PageGroup, PageRow } from '@switchboard/core/listHeaderRoutes';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { PAGE_ASSETS } from '@switchboard/web';

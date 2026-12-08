@@ -1,4 +1,4 @@
-import type { PageAction, PageForm } from '@switchboard/protocol';
+import type { PageAction, PageForm } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import { snoozeChoices } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';

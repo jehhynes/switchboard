@@ -4,8 +4,8 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { SourceIcon, ThemeColor } from '@switchboard/core';
-import type { NoticeAction, PageHeader, SourceGroup } from '@switchboard/protocol';
-import { NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import type { NoticeAction, PageHeader, SourceGroup } from '@switchboard/core/listHeaderRoutes';
+import { NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/core/listHeaderRoutes';
 import type { HeldSessions } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';

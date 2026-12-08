@@ -1,5 +1,5 @@
 import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain } from '@switchboard/conversation/questions';
-import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question } from '@switchboard/protocol';
+import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question } from '@switchboard/core/questionRoutes';
 
 /**
  * The Markdown as the views show it: without `[withdraw: …]` lines and the `{#slug}` ids that end question lines, which are for the view

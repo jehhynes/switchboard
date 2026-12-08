@@ -4,7 +4,7 @@ import type { ChangesList } from '../changes.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
-import type { PageRow } from '@switchboard/protocol';
+import type { PageRow } from '@switchboard/core/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';

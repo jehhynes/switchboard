@@ -1,6 +1,6 @@
 // The artifacts' kind of tab (architecture.md § Web page, Tabs): a tab per artifact not closed, newest first, and More's rows for the closed ones.
 import type { VNode } from 'preact';
-import type { ArtifactView } from '@switchboard/protocol';
+import type { ArtifactView } from '@switchboard/core/fileRoutes';
 import { artifactType } from '../files/artifactIcon.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { FileTab } from '../files/localFiles.js';

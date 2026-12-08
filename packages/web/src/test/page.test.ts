@@ -16,7 +16,9 @@ import { renderList } from '../list/list.js';
 import { html } from './html.js';
 import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { DETAIL_MIN } from '../shell/layout.js';
-import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
+import type { MessageView, ReplyView, StateView } from '@switchboard/core/conversationRoutes';
+import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { artifact, GITHUB_ICON, listGroup, listRow, message, NOTHING, PROVIDERS, questionsOf, reply, scope, session, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
 
 /** History with no ticket History: the head and the pinned state alone. */

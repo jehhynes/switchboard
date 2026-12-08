@@ -13,7 +13,8 @@ import { renderList } from '../../list/list.js';
 import { CardActionsContext, QuestionCard } from '../../conversation/questionCard.js';
 import { questionLedger } from '@switchboard/conversation/questions';
 import { renderMarkdown } from '../markdown.js';
-import type { MessageView, ReplyView, SessionView } from '@switchboard/protocol';
+import type { MessageView, ReplyView } from '@switchboard/core/conversationRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 
 // Text from a ticket, a session, a file's path or the operator stays text wherever the page draws it: a tag in it is never an element, and a
 // quote or an ampersand in it never ends or adds an attribute.

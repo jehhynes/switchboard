@@ -7,7 +7,9 @@ import { cardNote, Prompt, TimelineActionsContext } from '../timeline.js';
 import { NOTHING, timelineHandlers } from '../../test/pageFixtures.js';
 import { renderEndedNote } from '../composer.js';
 import { html } from '../../test/html.js';
-import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
+import type { MessageView } from '@switchboard/core/conversationRoutes';
+import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { PAGE_ASSETS } from '@switchboard/web';
 
 const css = PAGE_ASSETS['page.css']!.body;

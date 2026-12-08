@@ -1,10 +1,10 @@
 import type { ProviderSessionView, Session } from '@switchboard/core';
 import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@switchboard/conversation';
 import type { HeldInput, PromptKey, PromptScreen, TerminalPrompts } from '@switchboard/conversation';
-import type { ScreenPrompt } from '@switchboard/protocol';
+import type { ScreenPrompt } from '@switchboard/core/sessionRoutes';
 import { PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyPress } from '@switchboard/core/sessionInputRoutes';
-import { PROMPT } from '@switchboard/protocol/sessionRoutes';
+import { PROMPT } from '@switchboard/core/sessionRoutes';
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
 import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';

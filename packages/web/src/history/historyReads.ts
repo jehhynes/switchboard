@@ -1,6 +1,6 @@
 // History's reads of the server (architecture.md § Web page, History): while the History tab shows, the ticket's History is read at once, every
 // `HISTORY_REFRESH_MS` and soon after a change that moves its timeline; hidden, nothing is read and an answer on its way is dropped.
-import { TICKET_HISTORY } from '@switchboard/protocol/viewRoutes';
+import { TICKET_HISTORY } from '@switchboard/core/historyRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';

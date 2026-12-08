@@ -3,7 +3,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@switchboard/core/group';
 import { bandOpen, rowKey } from './listState.js';
-import type { PageGroup, PageHeader, PageRow } from '@switchboard/protocol';
+import type { PageGroup, PageHeader, PageRow } from '@switchboard/core/listHeaderRoutes';
 import { SourceLogo, themeColor } from './listHeader.js';
 import type { SourceIcon } from '@switchboard/core';
 import { WindowRows } from './windowRows.js';

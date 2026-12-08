@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PageAction, PageRow } from '@switchboard/protocol';
+import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageAction } from '@switchboard/core/rowRoutes';
 import { rowActions } from '../rowActions.js';
 import type { RowActionPorts } from '../rowActions.js';
 import { rowKey } from '../listState.js';

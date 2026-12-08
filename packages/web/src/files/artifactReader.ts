@@ -3,7 +3,8 @@
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
-import type { ArtifactView, ScopeView } from '@switchboard/protocol';
+import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
 import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
 import type { LinkAnswer, Markup } from '../markdown/markdown.js';
 import type { ArtifactsSlice } from '../documents/artifactsSlice.js';

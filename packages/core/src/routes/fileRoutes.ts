@@ -76,3 +76,20 @@ export const ARTIFACT: ArtifactRoute = {
   response: 'artifact',
   access: { scope: 'work-item' },
 };
+
+export interface ArtifactView {
+  path: string;
+  owner: string;
+  kind: string;
+  title: string;
+  ext: string;
+  type: 'markdown' | 'html' | 'image' | 'audio' | 'video' | 'file';
+  updatedAt: number;
+  /** For a file outside the artifact folder that an artifact tag named, its real path. */
+  file?: string;
+}
+
+const artifact = viewOf<ArtifactView>({ path: stringSchema, title: stringSchema, updatedAt: numberSchema, type: oneOf('markdown', 'html', 'image', 'audio', 'video', 'file') });
+
+// The page stream's `hello` and `artifact` events carry artifacts (pageEvents.ts).
+export { artifact as artifactSchema };

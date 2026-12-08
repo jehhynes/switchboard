@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { answerMessage, cardSteps, carriedQuestions, currentStep, deriveSlug, parseQuestions, picked, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '../questions.js';
 import type { LedgerItem, QuestionLedger } from '../questions.js';
-import type { StoredAnswer } from '@switchboard/protocol';
+import type { StoredAnswer } from '@switchboard/core/questionRoutes';
 
 /** A reply's questions as a session wrote them, from src/questions/test/fixtures/questions. */
 const fixture = (name: string): string => readFileSync(join(__dirname, 'fixtures', 'questions', name), 'utf8');

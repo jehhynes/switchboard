@@ -24,7 +24,7 @@ import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { cardDismissVia, cardDraftVia, sendVia } from './sessionRouteCalls.js';
 import { threadRecord } from '@switchboard/codex';
-import type { CardDraft, QuestionsView } from '@switchboard/protocol';
+import type { CardDraft, QuestionsView } from '@switchboard/core/questionRoutes';
 
 useTempDir();
 

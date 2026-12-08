@@ -19,7 +19,7 @@ export const RUNS = [
 const ALL = RUNS.map((run) => run.name);
 
 /** What the page bundles or the checks read: these workspaces, and the root files that set their builds' dependencies and settings. */
-const PAGE_FOLDERS = ['packages/web/', 'packages/core/', 'packages/protocol/', 'packages/conversation/'];
+const PAGE_FOLDERS = ['packages/web/', 'packages/core/', 'packages/conversation/'];
 const PAGE_FILES = ['package.json', 'package-lock.json', 'tsconfig.base.json'];
 /** Files in those folders that neither the page nor the checks load. */
 const NOT_LOADED = [/\/test\//, /\.md$/, /\/vitest\.config\.ts$/, /\/tsconfig\.test\.json$/, /^packages\/web\/appearance\.json$/];

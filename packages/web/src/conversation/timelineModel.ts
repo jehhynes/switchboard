@@ -1,4 +1,7 @@
-import type { ArtifactView, ItemView, ReplyView, ScopeView, SessionView } from '@switchboard/protocol';
+import type { ItemView, ReplyView } from '@switchboard/core/conversationRoutes';
+import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 
 /**
  * When the shown session's part of the work item ends: for an earlier session, when the next session of the work item started; Infinity for the

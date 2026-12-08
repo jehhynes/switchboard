@@ -3,8 +3,10 @@
 import type { Route } from '@switchboard/core/route';
 import { SEEN } from '@switchboard/core/selectionRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
-import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
-import { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
+import { SEND } from '@switchboard/core/conversationRoutes';
+import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/core/questionRoutes';
+import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@switchboard/core/sessionRoutes';
+import { CONVERSATION_HISTORY } from '@switchboard/core/conversationRoutes';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
 import { declared, declaredMethods } from '../../routes/test/declared.js';
 import type { Reply, RouteHandler } from '../../routes/routeHandler.js';

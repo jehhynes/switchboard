@@ -18,7 +18,7 @@ import { listenHttp } from '../routes/http.js';
 import type { RouteContext, RouteHandler } from '../routes/routeHandler.js';
 import type { ScopeSource } from '../access/pageScopes.js';
 import { declared } from '../routes/test/declared.js';
-import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
+import { SOURCE_SET } from '@switchboard/core/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';

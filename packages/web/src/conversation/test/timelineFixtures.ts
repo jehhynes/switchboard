@@ -1,4 +1,6 @@
-import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
+import type { MessageView } from '@switchboard/core/conversationRoutes';
+import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { NOTHING } from '../../test/pageFixtures.js';
 import type { Shown } from '../../test/pageFixtures.js';
 

@@ -9,7 +9,7 @@ import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js
 // Explorer, every file of the worktree as folders, and text search. Rows toggle; links choose what the diffs compare. Pinned beside the view or
 // opened as a flyout from the bar. Read-only: nothing here writes to git or GitHub.
 import type { ComponentChildren, VNode } from 'preact';
-import type { ChangeRow, ChangesList, CommitInfo, SearchData, StackData, StackLink, TreeData } from '@switchboard/protocol';
+import type { ChangeRow, ChangesList, CommitInfo, SearchData, StackData, StackLink, TreeData } from '@switchboard/core/changeRoutes';
 import { commitDates, commitTime } from './commitDate.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { timeAgo as ago } from '@switchboard/core/time';

@@ -1,4 +1,4 @@
-import type { SessionView } from '@switchboard/protocol';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 
 
 /**

@@ -1,6 +1,6 @@
 import type { StreamEvent } from '@switchboard/core/event';
-import { HELLO } from '@switchboard/protocol/events';
-import type { Hello } from '@switchboard/protocol/events';
+import { HELLO } from '@switchboard/core/pageEvents';
+import type { Hello } from '@switchboard/core/pageEvents';
 
 /** The page stream's version (architecture.md § Conversation API), in each frame and `hello`. */
 export const PAGE_PROTOCOL = 1;

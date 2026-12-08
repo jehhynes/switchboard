@@ -2,7 +2,7 @@
 // shown in the work item's place, the bridge to the browser extension (its host's messages, its Switchboard tab group) and the website frame's
 // place under the page's layers. Its state is the link tabs' slice (linksSlice.ts); it reads the page through the owners' selectors and acts
 // through their commands, and the page reaches it through what it returns and draws on the slice's changes.
-import type { PageRow } from '@switchboard/protocol';
+import type { PageRow } from '@switchboard/core/listHeaderRoutes';
 import { h } from 'preact';
 import type { ComponentType } from 'preact';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';

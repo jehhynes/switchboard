@@ -22,7 +22,7 @@ import type { ServerApp } from '../lifecycle/serve.js';
 import type { Reply } from '../routes/routeHandler.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
-import { SEND } from '@switchboard/protocol/sessionRoutes';
+import { SEND } from '@switchboard/core/conversationRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 

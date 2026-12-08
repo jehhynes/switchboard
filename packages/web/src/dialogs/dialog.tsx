@@ -2,7 +2,7 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 import { GrowingText } from './grow.js';
-import type { PageForm } from '@switchboard/protocol';
+import type { PageForm } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
 import { firstSnoozeDay, formReady, formSent, hasMainText } from './dialogModel.js';

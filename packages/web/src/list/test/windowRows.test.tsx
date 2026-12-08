@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import type { PageRow } from '@switchboard/protocol';
+import type { PageRow } from '@switchboard/core/listHeaderRoutes';
 import { renderList } from '../list.js';
 import { mount, unmount } from '../../shell/island.js';
 import { inertControls } from '../../test/html.js';

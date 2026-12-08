@@ -6,7 +6,7 @@ import { ArtifactIcon } from './artifactIcon.js';
 import { timeAgo as ago } from '@switchboard/core/time';
 import { artifactKind, artifactUrl } from './artifactFiles.js';
 import type { FileSpec } from './fileView.js';
-import type { ArtifactView } from '@switchboard/protocol';
+import type { ArtifactView } from '@switchboard/core/fileRoutes';
 
 /** The Artifacts tab: the work item's artifacts newest first, each by its type's icon, its title and when it changed; a click opens one in the page. */
 export function renderArtifacts(artifacts: readonly ArtifactView[], now: number, open: (path: string) => void): VNode {

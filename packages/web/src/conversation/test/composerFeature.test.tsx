@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Shown as Page } from '../../test/pageFixtures.js';
-import type { MessageView } from '@switchboard/protocol';
+import type { MessageView } from '@switchboard/core/conversationRoutes';
 import { failureOf } from '../../connection/request.js';
 import type { Answer } from '../../connection/request.js';
 import { h } from 'preact';

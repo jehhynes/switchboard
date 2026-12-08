@@ -1,5 +1,5 @@
 import type { ProviderSessionView, Registry, ReportTool, Session, TicketHistory } from '@switchboard/core';
-import { TICKET_HISTORY } from '@switchboard/protocol/viewRoutes';
+import { TICKET_HISTORY } from '@switchboard/core/historyRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { CATEGORIES, historyView } from './history.js';

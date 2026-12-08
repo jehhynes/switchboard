@@ -1,6 +1,6 @@
 // What a link tab is (architecture.md § Embedded link tabs): a web link the website frame may load, named and drawn by the link kinds, a row's
 // link tabs, and a work item's link tabs as the operator left them.
-import type { PageRow } from '@switchboard/protocol';
+import type { PageRow } from '@switchboard/core/listHeaderRoutes';
 import { frameUrl as sharedFrameUrl } from '@switchboard/core/embedding';
 import { knownLinkView, type LinkContext, type LinkKinds } from '@switchboard/core/linkKinds';
 

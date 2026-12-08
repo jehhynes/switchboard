@@ -13,7 +13,7 @@ import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { NOW, session } from '../../test/viewFixtures.js';
 import { handleRoute, handleSessionRoute, handleWorkItemRoute } from '../routeHandler.js';
-import { COMMANDS, CONTEXT_DETAILS } from '@switchboard/protocol/sessionRoutes';
+import { COMMANDS, CONTEXT_DETAILS } from '@switchboard/core/sessionRoutes';
 import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
 import { PICKER_FILES } from '@switchboard/core/sessionInputRoutes';
 import type { ConversationService } from '../../conversation/conversation.js';

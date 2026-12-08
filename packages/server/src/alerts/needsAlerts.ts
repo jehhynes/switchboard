@@ -1,5 +1,5 @@
 import type { AlertSurface, LogLevel } from '@switchboard/core';
-import { NEEDS } from '@switchboard/protocol/events';
+import { NEEDS } from '@switchboard/core/pageEvents';
 import type { PageHub } from '../page/pageHub.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { listsWorkItem } from '../read-model/rowTarget.js';

@@ -1,6 +1,6 @@
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import type { ConversationChange, ConversationStore } from './log.js';
-import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '@switchboard/protocol';
+import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '@switchboard/core/sessionRoutes';
 
 /**
  * The server's hold on a session's input: its place in the session's lane, after the operations admitted before it, such as an end or a

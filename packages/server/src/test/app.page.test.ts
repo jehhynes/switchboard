@@ -34,13 +34,13 @@ import { NOT_HELD } from '@switchboard/claude';
 import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
 import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/core/rowRoutes';
-import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
+import { DONE_SEARCH } from '@switchboard/core/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { BUILT_IN_ACTIONS } from '../work-item-actions/builtInActions.js';
 import { workAction, workActionRegistry } from '../work-item-actions/workActions.js';
 import type { ActionRow } from '../work-item-actions/workActions.js';
-import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
+import { PAGE_LIST } from '@switchboard/core/listHeaderRoutes';
 
 useAppHome();
 

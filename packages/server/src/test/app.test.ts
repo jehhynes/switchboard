@@ -24,7 +24,7 @@ import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
-import { SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { SOURCES_POLL } from '@switchboard/core/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { SERVER_LOG } from '../log/serverLogRoute.js';

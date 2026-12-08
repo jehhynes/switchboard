@@ -6,19 +6,21 @@ import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core'
 import type { BackgroundCounts } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
 import { ConversationLog, SUPERSEDED, messageTags } from '@switchboard/conversation';
-import type { ContextDetails, ContextView } from '@switchboard/protocol';
+import type { ContextDetails, ContextView } from '@switchboard/core/sessionRoutes';
 import type { MessageAnswer } from '@switchboard/core';
-import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
-import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
+import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@switchboard/core/pageEvents';
+import type { ArtifactChange, Hello } from '@switchboard/core/pageEvents';
 import type { PageHub, Send } from '../page/pageHub.js';
-import type { ConversationHistoryRequest } from '@switchboard/protocol/viewRoutes';
+import type { ConversationHistoryRequest } from '@switchboard/core/conversationRoutes';
 import type { Seen } from '@switchboard/core/selectionRoutes';
 import type { RequestAnswer } from '@switchboard/core/sessionInputRoutes';
-import type { Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
-import type { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
+import type { Send as SendInput } from '@switchboard/core/conversationRoutes';
+import type { SessionRead } from '@switchboard/core/sessionRoutes';
+import type { CONVERSATION_HISTORY } from '@switchboard/core/conversationRoutes';
 import type { SEEN } from '@switchboard/core/selectionRoutes';
 import type { ANSWER } from '@switchboard/core/sessionInputRoutes';
-import type { COMMANDS, CONTEXT_DETAILS, SEND } from '@switchboard/protocol/sessionRoutes';
+import type { SEND } from '@switchboard/core/conversationRoutes';
+import type { COMMANDS, CONTEXT_DETAILS } from '@switchboard/core/sessionRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { Artifact } from './artifacts.js';
 import type { ArtifactTag, ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, NativeRequest, TerminalPrompts, TitleReader } from '@switchboard/conversation';
@@ -36,7 +38,7 @@ import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
 import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
-export type { QuestionsView } from '@switchboard/protocol';
+export type { QuestionsView } from '@switchboard/core/questionRoutes';
 
 /** An artifact's file as the route serves it; an external artifact's comes open, as `fd` with its `size`, which the stream closes. */
 export interface ArtifactServed {

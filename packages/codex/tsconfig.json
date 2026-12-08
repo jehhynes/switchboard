@@ -7,5 +7,5 @@
   },
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/test/**"],
-  "references": [{ "path": "../core" }, { "path": "../holder" }, { "path": "../conversation" }, { "path": "../protocol" }]
+  "references": [{ "path": "../core" }, { "path": "../holder" }, { "path": "../conversation" }]
 }

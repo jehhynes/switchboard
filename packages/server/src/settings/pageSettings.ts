@@ -1,5 +1,5 @@
 import type { ViewSettings, WebSettings } from '@switchboard/core';
-import { SETTINGS, SETTINGS_RELOADED } from '@switchboard/protocol/events';
+import { SETTINGS, SETTINGS_RELOADED } from '@switchboard/core/pageEvents';
 import type { PageHub } from '../page/pageHub.js';
 
 /** The settings the page's views read, from `web`. */

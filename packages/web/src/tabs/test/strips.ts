@@ -1,7 +1,7 @@
 // The page's strip kinds built from a test's own inputs, in the page's strip order, and the strips drawn from them.
 import type { ComponentChildren, VNode } from 'preact';
 import type { Shown } from '../../test/pageFixtures.js';
-import type { ArtifactView } from '@switchboard/protocol';
+import type { ArtifactView } from '@switchboard/core/fileRoutes';
 import { renderSideSwitch, renderTabs } from '../strip.js';
 import { conversationStrip } from '../../conversation/conversationTab.js';
 import { changesStrip } from '../../changes/changesTabs.js';

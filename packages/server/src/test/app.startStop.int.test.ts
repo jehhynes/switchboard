@@ -7,7 +7,7 @@ import type { SessionRunner, SessionTarget, StartAction } from '@switchboard/cor
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { ROW_ACTION } from '@switchboard/core/rowRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
-import { PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
+import { PAGE_LIST } from '@switchboard/core/listHeaderRoutes';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { appServerRunner } from './helpers.js';

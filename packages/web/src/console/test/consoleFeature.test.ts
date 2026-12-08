@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ScopeView, SessionView } from '@switchboard/protocol';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { consoleFeature } from '../consoleFeature.js';
 import type { ConsoleModule, ConsolePorts } from '../consoleFeature.js';
 import { conversationKind } from '../../conversation/conversationTab.js';

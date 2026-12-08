@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Store } from '@switchboard/core';
 import { SELECT } from '@switchboard/core/selectionRoutes';
-import { SEND } from '@switchboard/protocol/sessionRoutes';
+import { SEND } from '@switchboard/core/conversationRoutes';
 import { HolderError, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { describe, expect, it, vi } from 'vitest';

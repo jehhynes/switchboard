@@ -26,7 +26,7 @@ import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { busyWith } from '../../test/helpers.js';
 import { ServerRestart } from '../../lifecycle/restart.js';
-import { decodePageEvent, SETTINGS } from '@switchboard/protocol/events';
+import { decodePageEvent, SETTINGS } from '@switchboard/core/pageEvents';
 import { sendVia } from './sessionRouteCalls.js';
 import { threadRecord } from '@switchboard/codex';
 

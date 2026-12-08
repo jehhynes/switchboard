@@ -1,5 +1,5 @@
 import { stripMessageTags } from '@switchboard/conversation';
-import type { SlashCommand } from '@switchboard/protocol';
+import type { SlashCommand } from '@switchboard/core/sessionRoutes';
 import type { TranscriptLine } from './file.js';
 
 /**

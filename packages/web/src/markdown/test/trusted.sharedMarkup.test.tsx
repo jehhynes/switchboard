@@ -9,7 +9,8 @@ import type { HistoryHead } from '../../history/history.js';
 import { renderHeader } from '../../conversation/header.js';
 import { renderMarkdown } from '../markdown.js';
 import { NOTHING, timelineOf, timelineUi } from '../../test/pageFixtures.js';
-import type { MessageView, ReplyView, SessionView, StateView } from '@switchboard/protocol';
+import type { MessageView, ReplyView, StateView } from '@switchboard/core/conversationRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { inertControls } from '../../test/html.js';
 
 // The shared parts (messageMeta, replyBody, voiceControls, providerIcons) draw components, and the page's Markdown is drawn through `trusted`;

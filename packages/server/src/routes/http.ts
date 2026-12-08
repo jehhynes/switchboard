@@ -7,7 +7,7 @@ import type { ServerIdentity } from '@switchboard/core';
 import type { Access, ArtifactRoute, ControlRoute } from '@switchboard/core/route';
 import { CONSOLE_STREAM } from '@switchboard/core/sessionInputRoutes';
 import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PING } from '@switchboard/core/pageRoutes';
-import { PAGE_STREAM } from '@switchboard/protocol/events';
+import { PAGE_STREAM } from '@switchboard/core/pageEvents';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
 import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';

@@ -6,7 +6,7 @@ import { SUPERSEDED } from '@switchboard/conversation';
 import type { SessionRunner } from '@switchboard/core';
 import { ROW_ACTION } from '@switchboard/core/rowRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
-import { SEND } from '@switchboard/protocol/sessionRoutes';
+import { SEND } from '@switchboard/core/conversationRoutes';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { describe, expect, it, vi } from 'vitest';

@@ -13,7 +13,6 @@
     "packages/zoho",
     "packages/holder",
     "packages/conversation",
-    "packages/protocol",
     "packages/claude",
     "packages/codex",
     "packages/web",

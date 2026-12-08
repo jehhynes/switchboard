@@ -25,7 +25,6 @@
     "@switchboard/conversation": "*",
     "@switchboard/core": "*",
     "@switchboard/holder": "*",
-    "@switchboard/protocol": "*",
     "@xterm/headless": "6.0.0"
   },
   "devDependencies": {

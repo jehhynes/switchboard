@@ -24,7 +24,6 @@
     "@switchboard/conversation": "*",
     "@switchboard/core": "*",
     "@switchboard/holder": "*",
-    "@switchboard/protocol": "*",
     "smol-toml": "1.9.0",
     "ws": "^8.23.0"
   },

@@ -1,7 +1,7 @@
 // The Changes and Files tabs (architecture.md § Web page, Changes and Files): the repository slice both read, each tab's own slice and
 // component, kept following the page's work item and read again when the worktree may have changed. It builds the three slices in the page's
 // store, which it hands to their owners and keeps no further.
-import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
+import { MARK_VIEWED } from '@switchboard/core/changeRoutes';
 import { changesSlice } from '../changes/changesSlice.js';
 import { changesKind } from '../changes/changesTabs.js';
 import { viewedTicks } from '../changes/viewedTicks.js';

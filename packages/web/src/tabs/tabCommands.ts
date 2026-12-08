@@ -2,9 +2,10 @@
 // once built), choosing, showing and closing a tab, and the tab kept for the shown work item in the server for every device. Its `savedTabs`
 // slice holds the tabs the server keeps for the shown work item, from its `hello` and each `tabs` event, with this page's choice over them
 // until the server echoes it. Only this module writes it.
-import type { ScopeView } from '@switchboard/protocol';
-import type { PageEvent, PageTabs } from '@switchboard/protocol/events';
-import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { PageEvent } from '@switchboard/core/pageEvents';
+import type { PageTabs } from '@switchboard/core/tabRoutes';
+import { PAGE_TABS } from '@switchboard/core/tabRoutes';
 import type { Route as Declared } from '@switchboard/core/route';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';

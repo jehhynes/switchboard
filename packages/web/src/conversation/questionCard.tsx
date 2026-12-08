@@ -10,7 +10,7 @@ import { Menu } from '../shell/menu.js';
 import { menuPlace } from '../shell/menuPlace.js';
 import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@switchboard/conversation/questions';
-import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
+import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/core/questionRoutes';
 import { renderCardText, renderInline } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';

@@ -109,3 +109,36 @@ export const ROW_OPEN: Route<RowOpen, { opened: true }> = {
   access: { localOnly: true, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
+
+/** One of a row's work item actions on the page (the server's `pageActions.ts` builds it), run with `row-action` by its ID; its label is presentation. */
+export interface PageAction {
+  readonly id: string;
+  readonly label: string;
+  /** Its codicon's name. */
+  readonly icon: string;
+  /** Its group in the row menu, which draws a separator between groups. */
+  readonly group: 'main' | 'work' | 'state' | 'notes' | 'asking';
+  /** What the page asks before it runs the action; null to run it at once. */
+  readonly form: PageForm | null;
+}
+
+/**
+ * A field of an action's form, sent as `key` with the action: the form's main text box, which its question names and Ctrl+Enter sends; a choice;
+ * or a wake time, a day from now, a picked date or none (PRD R49). Each kind has its own key, which `row-action` takes (`RowControl`), so a
+ * form holds at most one of each kind.
+ */
+export type FormField =
+  | { readonly kind: 'text'; readonly key: 'text'; readonly text: string | null }
+  | { readonly kind: 'choice'; readonly key: 'choice'; readonly label: string; readonly value: string; readonly values: readonly string[] }
+  | { readonly kind: 'wake'; readonly key: 'until'; readonly label: string };
+
+/** An action's form: its question over a subtitle or a detail, its fields, and the button that goes ahead; without fields, a confirmation. */
+export interface PageForm {
+  readonly question: string;
+  readonly subtitle: string | null;
+  readonly detail: string | null;
+  readonly action: string;
+  /** Whether the action cannot be undone, so its button is drawn in the danger colour. */
+  readonly danger: boolean;
+  readonly fields: readonly FormField[];
+}

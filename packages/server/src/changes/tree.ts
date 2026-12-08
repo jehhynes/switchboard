@@ -4,7 +4,7 @@ import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit, startGit } from '../git/command.js';
 import type { Git, SpawnGit } from '../git/command.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
-import { SEARCH_EXPECTED, TREE_EXPECTED } from '@switchboard/protocol/changeRoutes';
+import { SEARCH_EXPECTED, TREE_EXPECTED } from '@switchboard/core/changeRoutes';
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
 
 /**

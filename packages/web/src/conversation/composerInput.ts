@@ -1,4 +1,4 @@
-import type { ItemView } from '@switchboard/protocol';
+import type { ItemView } from '@switchboard/core/conversationRoutes';
 // The composer box's input state besides its text (architecture.md § Conversation view, Composer): the slash command chosen from the list,
 // the walk through earlier messages and the `@` or `/` list's request still on its way. Every change of the box's text goes through it.
 

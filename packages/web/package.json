@@ -49,7 +49,6 @@
   "dependencies": {
     "@switchboard/conversation": "*",
     "@switchboard/core": "*",
-    "@switchboard/github": "*",
-    "@switchboard/protocol": "*"
+    "@switchboard/github": "*"
   }
 }

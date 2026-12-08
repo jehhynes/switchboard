@@ -8,7 +8,8 @@ import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
 import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';
 import { artifact, FakeSource, listGroup, listRow, message, questionsOf, reply, resizeTo, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
-import type { CardDraft, MessageView, QuestionsView, ReplyView } from '@switchboard/protocol';
+import type { MessageView, ReplyView } from '@switchboard/core/conversationRoutes';
+import type { CardDraft, QuestionsView } from '@switchboard/core/questionRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {

@@ -3,7 +3,7 @@
  * a quoted line per question; each goes to the card its questions are on.
  */
 import { plain } from '@switchboard/conversation/questions';
-import type { LedgerQuestion } from '@switchboard/protocol';
+import type { LedgerQuestion } from '@switchboard/core/questionRoutes';
 import { answerBrief, questionBrief } from './questionDisplay.js';
 import { briefLead, CardActionsContext } from './questionCard.js';
 

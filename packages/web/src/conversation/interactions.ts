@@ -1,9 +1,12 @@
 // What a session asks the operator, answered on the page (architecture.md § Web page): the question cards of its replies (PRD R103), whose drafts
 // the server keeps for every page, the requests its provider asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
-import type { CardDraft as SharedDraft, LedgerCard, ScreenPrompt } from '@switchboard/protocol';
-import { CARD_DISMISS, CARD_DRAFT, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
-import type { Send } from '@switchboard/protocol/sessionRoutes';
+import type { CardDraft as SharedDraft, LedgerCard } from '@switchboard/core/questionRoutes';
+import type { ScreenPrompt } from '@switchboard/core/sessionRoutes';
+import { SEND } from '@switchboard/core/conversationRoutes';
+import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/core/questionRoutes';
+import { PROMPT } from '@switchboard/core/sessionRoutes';
+import type { Send } from '@switchboard/core/conversationRoutes';
 import { ANSWER, PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
 import { cardSteps, currentStep, picked } from '@switchboard/conversation/questions';

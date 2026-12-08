@@ -3,7 +3,7 @@
 // the commands over them, run by its owner on its own slice.
 import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
-import { FILE } from '@switchboard/protocol/changeRoutes';
+import { FILE } from '@switchboard/core/changeRoutes';
 import { nextReadVersion } from './readVersion.js';
 import { quoteText } from './fileView.js';
 import { keepWrap } from './wrapPreference.js';

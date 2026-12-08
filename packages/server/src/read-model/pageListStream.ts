@@ -1,4 +1,4 @@
-import { LIST } from '@switchboard/protocol/events';
+import { LIST } from '@switchboard/core/pageEvents';
 import type { PageHub } from '../page/pageHub.js';
 import type { PageHeader, PageListGroup } from './readModel.js';
 

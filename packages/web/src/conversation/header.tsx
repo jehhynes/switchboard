@@ -9,7 +9,10 @@ import { timeAgo as ago, timeAt } from '@switchboard/core/time';
 import { LINK_LABEL_MAX, ListShownContext, rowKey } from '../list/listState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
-import type { PageAction, PageHeader, PageRow, ScopeView, SessionView } from '@switchboard/protocol';
+import type { PageHeader, PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageAction } from '@switchboard/core/rowRoutes';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { SessionView } from '@switchboard/core/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */

@@ -20,7 +20,7 @@ import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, systemAlerts, routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SELECT } from '@switchboard/core/selectionRoutes';
-import { NOTICE_DISMISS, PAGE_LIST } from '@switchboard/protocol/listHeaderRoutes';
+import { NOTICE_DISMISS, PAGE_LIST } from '@switchboard/core/listHeaderRoutes';
 import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';

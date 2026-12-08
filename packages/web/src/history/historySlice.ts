@@ -3,7 +3,8 @@
 // ticket while the page is open. The page draws itself after it opens or closes History, as after a stream event or a choice of tab, and after
 // it shows another ticket, which it does as it draws; it draws again on each change of the read, when a read answers, and of the settings, which
 // only the operator's controls make.
-import type { HistoryCategory, HistoryView, StateView } from '@switchboard/protocol';
+import type { StateView } from '@switchboard/core/conversationRoutes';
+import type { HistoryCategory, HistoryView } from '@switchboard/core/historyRoutes';
 import type { Readable, Store } from '../shell/store.js';
 import { EMPTY_HISTORY_UI, expandable, historyStates, stateStep } from './history.js';
 import type { HistoryHead, HistoryOpen, HistoryUi } from './history.js';

@@ -2,7 +2,7 @@
 // and runs it. The composition root registers them in menu order.
 import { registry } from '@switchboard/core/registry';
 import type { RowControl } from '@switchboard/core/rowRoutes';
-import type { FormField as PageField, PageAction, PageForm } from '@switchboard/protocol';
+import type { FormField as PageField, PageAction, PageForm } from '@switchboard/core/rowRoutes';
 import type { Registry } from '@switchboard/core/registry';
 import { REFUSAL } from '@switchboard/core/route';
 import type { KeyLabels, RowOperatorEvent } from '../read-model/rows.js';

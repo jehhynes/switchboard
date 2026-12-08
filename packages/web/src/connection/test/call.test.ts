@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/core/settingsRoutes';
-import { CHANGES, DIFF, FILE_RAW, TREE } from '@switchboard/protocol/changeRoutes';
+import { CHANGES, DIFF, FILE_RAW, TREE } from '@switchboard/core/changeRoutes';
 import { call, read, routeUrl } from '../call.js';
 import type { Post, Posted } from '../call.js';
 import { FAILURE_TEXT } from '../request.js';

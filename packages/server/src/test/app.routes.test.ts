@@ -9,11 +9,14 @@ import * as rowRoutes from '@switchboard/core/rowRoutes';
 import * as selectionRoutes from '@switchboard/core/selectionRoutes';
 import * as sessionInputRoutes from '@switchboard/core/sessionInputRoutes';
 import * as settingsRoutes from '@switchboard/core/settingsRoutes';
-import * as changeRoutes from '@switchboard/protocol/changeRoutes';
-import * as events from '@switchboard/protocol/events';
-import * as listHeaderRoutes from '@switchboard/protocol/listHeaderRoutes';
-import * as sessionRoutes from '@switchboard/protocol/sessionRoutes';
-import * as viewRoutes from '@switchboard/protocol/viewRoutes';
+import * as changeRoutes from '@switchboard/core/changeRoutes';
+import * as conversationRoutes from '@switchboard/core/conversationRoutes';
+import * as historyRoutes from '@switchboard/core/historyRoutes';
+import * as listHeaderRoutes from '@switchboard/core/listHeaderRoutes';
+import * as pageEvents from '@switchboard/core/pageEvents';
+import * as questionRoutes from '@switchboard/core/questionRoutes';
+import * as sessionRoutes from '@switchboard/core/sessionRoutes';
+import * as tabRoutes from '@switchboard/core/tabRoutes';
 import { describe, expect, it } from 'vitest';
 import * as serverLogRoute from '../log/serverLogRoute.js';
 import * as controlRoutes from '../routes/controlRoutes.js';
@@ -25,7 +28,7 @@ useAppHome();
 
 /** Every route the declaration modules declare, by path: each exported route, and the report and claim routes the report tools declare. */
 function declaredRoutes(): Map<string, { path: string; access?: { scope?: unknown; control?: unknown; extension?: unknown } }> {
-  const modules = [deviceRoutes, extensionRoutes, fileRoutes, heldRoutes, newSessionRoutes, pageRoutes, rowRoutes, selectionRoutes, sessionInputRoutes, settingsRoutes, changeRoutes, events, listHeaderRoutes, sessionRoutes, viewRoutes, serverLogRoute, controlRoutes];
+  const modules = [deviceRoutes, extensionRoutes, fileRoutes, heldRoutes, newSessionRoutes, pageRoutes, rowRoutes, selectionRoutes, sessionInputRoutes, settingsRoutes, changeRoutes, conversationRoutes, historyRoutes, listHeaderRoutes, pageEvents, questionRoutes, sessionRoutes, tabRoutes, serverLogRoute, controlRoutes];
   const exported = modules.flatMap((module) => Object.values(module) as unknown[]);
   const routes = [...exported, controlRoutes.reportRoute(reportTools()), controlRoutes.claimRoute(reportTools())].filter(
     (value): value is { path: string; access?: { scope?: unknown; control?: unknown; extension?: unknown } } => typeof value === 'object' && value !== null && 'path' in value && typeof value.path === 'string' && value.path.startsWith('/'),

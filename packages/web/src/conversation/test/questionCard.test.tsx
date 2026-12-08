@@ -10,7 +10,7 @@ import { AnswersBubble, isAnswerMessage } from '../answersBubble.js';
 import { QuestionsChip } from '../cardLinks.js';
 import { questionLedger } from '@switchboard/conversation/questions';
 import type { LedgerItem } from '@switchboard/conversation/questions';
-import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/protocol';
+import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/core/questionRoutes';
 import { MarkdownLinksContext } from '../../markdown/markdownLinks.js';
 import { markdownHandlers } from '../../test/pageFixtures.js';
 

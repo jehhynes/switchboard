@@ -1,4 +1,4 @@
-import type { PageRow } from '@switchboard/protocol';
+import type { PageRow } from '@switchboard/core/listHeaderRoutes';
 import { createContext } from 'preact';
 
 

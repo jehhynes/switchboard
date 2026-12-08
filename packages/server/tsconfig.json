@@ -32,9 +32,6 @@
     },
     {
       "path": "../conversation"
-    },
-    {
-      "path": "../protocol"
     }
   ]
 }

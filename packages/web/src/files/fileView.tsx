@@ -17,7 +17,7 @@ import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
 import { openMarkdownWindow } from './markdownWindow.js';
 import { shownPath } from './localLinks.js';
 import { diffLayout, keepWrap, storedWrap } from './wrapPreference.js';
-import type { ScopeView } from '@switchboard/protocol';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
 import { useSlice } from '../shell/store.js';
 import type { Readable, Store } from '../shell/store.js';
 

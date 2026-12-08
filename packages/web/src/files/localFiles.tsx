@@ -15,7 +15,7 @@ import type { RequestDeps } from '../connection/request.js';
 import type { FileSpec, FileViews } from './fileView.js';
 import { rendererOf } from './fileRenderers.js';
 import type { ViewKind } from './fileRenderers.js';
-import type { ScopeView } from '@switchboard/protocol';
+import type { ScopeView } from '@switchboard/core/selectionRoutes';
 import type { Readable, Store } from '../shell/store.js';
 
 type LocalEntry = { readonly state: 'loading' } | { readonly state: 'ok'; readonly data: Readonly<LocalFileData>; readonly version: string; readonly etag: string | null } | { readonly state: 'error'; readonly error: string };

@@ -4,7 +4,13 @@
  */
 
 import type { NativeRequest } from '@switchboard/conversation';
-import type * as Page from '@switchboard/protocol';
+import type { ChangeRow as WireChangeRow, ChangesList as WireChangesList, DiffData as WireDiffData, FileData as WireFileData } from '@switchboard/core/changeRoutes';
+import type { MessageView as WireMessageView, ReplyView as WireReplyView, StateView as WireStateView } from '@switchboard/core/conversationRoutes';
+import type { ArtifactView as WireArtifactView } from '@switchboard/core/fileRoutes';
+import type { HistoryCategory as WireHistoryCategory, HistoryEntry as WireHistoryEntry, HistoryLink as WireHistoryLink, HistorySection as WireHistorySection, HistoryView as WireHistoryView } from '@switchboard/core/historyRoutes';
+import type { InfoNotice as WireInfoNotice, PageGroup as WirePageGroup, PageHeader as WirePageHeader, PageNotice as WirePageNotice, PageRow as WirePageRow, SourceGroup as WireSourceGroup } from '@switchboard/core/listHeaderRoutes';
+import type { ScopeView as WireScopeView, WorkItemEntry as WireWorkItemEntry } from '@switchboard/core/selectionRoutes';
+import type { NativeRequest as WireNativeRequest, SessionView as WireSessionView } from '@switchboard/core/sessionRoutes';
 import type { ArtifactView, MessageView, ReplyView, ScopeView, SessionView, StateView, WorkItemEntry } from '../conversation/conversation.js';
 import type { PageHeader, PageListGroup, PageRow, SourceGroup } from '../read-model/readModel.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';
@@ -15,27 +21,27 @@ import type { ChangeRow, ChangesView, DiffView, FileView } from '../changes/chan
 type Carries<Sent extends Read, Read> = Sent;
 
 export type PageProtocolChecks = [
-  Carries<SessionView, Page.SessionView>,
-  Carries<NativeRequest, Page.NativeRequest>,
-  Carries<WorkItemEntry, Page.WorkItemEntry>,
-  Carries<ScopeView, Page.ScopeView>,
-  Carries<MessageView, Page.MessageView>,
-  Carries<ReplyView, Page.ReplyView>,
-  Carries<StateView, Page.StateView>,
-  Carries<ArtifactView, Page.ArtifactView>,
-  Carries<PageRow, Page.PageRow>,
-  Carries<PageListGroup, Page.PageGroup>,
-  Carries<PageHeader, Page.PageHeader>,
-  Carries<PageNotice, Page.PageNotice>,
-  Carries<InfoNotice, Page.InfoNotice>,
-  Carries<SourceGroup, Page.SourceGroup>,
-  Carries<(typeof CATEGORIES)[number], Page.HistoryCategory>,
-  Carries<HistoryView, Page.HistoryView>,
-  Carries<Section, Page.HistorySection>,
-  Carries<Entry, Page.HistoryEntry>,
-  Carries<Entry['links'][number], Page.HistoryLink>,
-  Carries<ChangeRow, Page.ChangeRow>,
-  Carries<ChangesView & { scopeGen: number }, Page.ChangesList>,
-  Carries<DiffView, Page.DiffData>,
-  Carries<FileView, Page.FileData>,
+  Carries<SessionView, WireSessionView>,
+  Carries<NativeRequest, WireNativeRequest>,
+  Carries<WorkItemEntry, WireWorkItemEntry>,
+  Carries<ScopeView, WireScopeView>,
+  Carries<MessageView, WireMessageView>,
+  Carries<ReplyView, WireReplyView>,
+  Carries<StateView, WireStateView>,
+  Carries<ArtifactView, WireArtifactView>,
+  Carries<PageRow, WirePageRow>,
+  Carries<PageListGroup, WirePageGroup>,
+  Carries<PageHeader, WirePageHeader>,
+  Carries<PageNotice, WirePageNotice>,
+  Carries<InfoNotice, WireInfoNotice>,
+  Carries<SourceGroup, WireSourceGroup>,
+  Carries<(typeof CATEGORIES)[number], WireHistoryCategory>,
+  Carries<HistoryView, WireHistoryView>,
+  Carries<Section, WireHistorySection>,
+  Carries<Entry, WireHistoryEntry>,
+  Carries<Entry['links'][number], WireHistoryLink>,
+  Carries<ChangeRow, WireChangeRow>,
+  Carries<ChangesView & { scopeGen: number }, WireChangesList>,
+  Carries<DiffView, WireDiffData>,
+  Carries<FileView, WireFileData>,
 ];

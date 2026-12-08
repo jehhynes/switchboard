@@ -1,7 +1,7 @@
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
-import type { ChangesList } from '@switchboard/protocol';
+import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/core/changeRoutes';
+import type { ChangesList } from '@switchboard/core/changeRoutes';
 import type { CodeHost, StackPull } from '@switchboard/core';
 import { SELECT } from '@switchboard/core/selectionRoutes';
 import { createServerApp } from '../root.js';

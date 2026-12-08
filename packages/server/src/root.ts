@@ -82,7 +82,7 @@ import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { rowRoutes } from './work-item-actions/rowCommands.js';
-import { NOTICE, VIEWED } from '@switchboard/protocol/events';
+import { NOTICE, VIEWED } from '@switchboard/core/pageEvents';
 import { PageHub } from './page/pageHub.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';

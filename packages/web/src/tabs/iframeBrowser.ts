@@ -1,4 +1,4 @@
-import type { PageRow } from '@switchboard/protocol';
+import type { PageRow } from '@switchboard/core/listHeaderRoutes';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import { FRAME_HOLES_MAX } from '@switchboard/core/embedding';
 import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@switchboard/core/embedding';
