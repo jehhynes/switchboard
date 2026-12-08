@@ -6,13 +6,15 @@ import type { ConversationServiceDeps } from '../conversation/conversation.js';
 import { Questions, questionIndex } from '../conversation/questions.js';
 import type { QuestionsDeps } from '../conversation/questions.js';
 import { scopedBy } from '../conversation/test/sessionRouteCalls.js';
+import type { PageScopes } from '../access/pageScopes.js';
+import type { PageHub } from '../page/pageHub.js';
 
 /**
  * A conversation service's deps with the fields Claude's adapter takes besides them: the store its queries come from, Claude's projects folder,
- * and the most one transcript read holds, smaller than the default to test bounded reads. Without `titles`, Claude's names alone are read; without `questions`, the sessions'
+ * the page's whole hub and scopes, which the questions read too, and the most one transcript read holds, smaller than the default to test bounded reads. Without `titles`, Claude's names alone are read; without `questions`, the sessions'
  * questions are made from the same deps, with `actor` for its sign-ins.
  */
-export type ClaudeServiceDeps = Omit<ConversationServiceDeps, 'titles' | 'questions' | 'conversations' | 'sessions' | 'work'> & { store: Store } &
+export type ClaudeServiceDeps = Omit<ConversationServiceDeps, 'titles' | 'questions' | 'conversations' | 'sessions' | 'work' | 'hub' | 'pageScopes'> & { store: Store; hub: PageHub; pageScopes: PageScopes } &
   Partial<Pick<ConversationServiceDeps, 'titles'>> &
   Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'claudeUsage' | 'providerTitle' | 'sleep'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions } & Partial<Pick<QuestionsDeps, 'actor'>>;
 
@@ -38,8 +40,8 @@ export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes'
 }
 
 /**
- * A conversation service with Claude's adapter for Claude's sessions, built from the same deps, then the adapters `deps` gives by provider ID. The
- * questions' `hello` part is registered after the service's, as the server registers it.
+ * A conversation service with Claude's adapter for Claude's sessions, built from the same deps, then the adapters `deps` gives by provider ID, and
+ * its questions' `hello` part.
  */
 export function claudeService(deps: ClaudeServiceDeps): ConversationService {
   const { projectsDir, claudeConfig: _config, screen: _screen, transcriptReadBytes, claudeUsage: _usage, providerTitle: _title, sleep: _sleep, questions: given, actor: _actor, store, ...service } = deps;

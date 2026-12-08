@@ -283,9 +283,9 @@ export interface ConversationServiceDeps {
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
   activity: Activity;
-  pageScopes: PageScopes;
+  pageScopes: Pick<PageScopes, 'isPage' | 'listing' | 'scope' | 'showing'>;
   /** The page's streams, which the service registers its `hello` part with and sends its events through. */
-  hub: PageHub;
+  hub: Pick<PageHub, 'changed' | 'forget' | 'hello' | 'isOpen' | 'keys' | 'notify' | 'pages' | 'register' | 'remember' | 'shows'>;
   questions: ConversationQuestions;
   /** Each provider's reader of the names its CLI gives sessions, by the provider's ID (architecture.md § Web page, Earlier sessions). */
   titles: ReadonlyMap<string, TitleReader>;
@@ -342,7 +342,7 @@ export class ConversationService {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
     }
 
-    deps.hub.register({ hello: (key) => this.#hello(key), opened: (key, send) => this.#opened(key, send), closed: () => this.#followArtifacts() });
+    deps.hub.register({ read: (key) => this.#readShown(key), hello: (key) => this.#hello(key), opened: (key, send) => this.#opened(key, send), closed: () => this.#followArtifacts() });
   }
 
   /**
@@ -814,6 +814,14 @@ export class ConversationService {
     }
   }
 
+  /** Reads the rest of the transcript of the ended session the key's page shows, which can add replies, questions and list changes. */
+  #readShown(key: string): void {
+    const sessionId = this.deps.pageScopes.scope(key)?.sessionId ?? null;
+    const session = sessionId === null ? null : this.deps.sessions.session(sessionId);
+
+    if (session !== null) this.#adapter(session)?.readEnded(session);
+  }
+
   /** The service's part of a window's `hello`: its scope, its work item's sessions, and its current session's newest items. */
   #hello(key: string): Partial<Hello> {
     const scope = this.deps.pageScopes.scope(key);
@@ -824,9 +832,6 @@ export class ConversationService {
     }
 
     const current = scope.sessionId === null ? null : this.deps.sessions.session(scope.sessionId);
-
-    if (current !== null) this.#adapter(current)?.readEnded(current);
-
     const page = scope.sessionId === null ? { items: [], more: false } : this.deps.conversations.conversation(scope.sessionId, null, PAGE_ITEMS, false);
     const state = this.state(scope);
 

@@ -472,8 +472,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
   });
-  // The list's hello part registers before the conversation's, so a page's hello carries and remembers the list before the conversation's part
-  // reads a selected ended session's transcript, which can change the list; that change then follows the hello as a `list`, never before it.
   const listStream = new PageListStream(hub, {
     list: listNow,
     header: () => pageHeader(views().model, notices.header(views().model.notices)),
@@ -513,7 +511,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     messageAdded: titles.messageAdded,
     log,
   });
-  // After the conversation's part, so a page's questions are read once its ended session's transcript was read.
   hub.register(questions);
   const tabChoice = new TabChoice(hub, scopes, store.pageState);
   const pageSettings = new PageSettings(hub, () => settings().web);

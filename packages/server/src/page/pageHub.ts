@@ -8,8 +8,13 @@ export const PAGE_PROTOCOL = 1;
 /** Sends an event on one stream, through its declaration. */
 export type Send = <N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>) => void;
 
-/** A feature's share of the page's stream: its fields of `hello`, and what it does once a stream opened and once a key's last stream closed. */
+/**
+ * A feature's share of the page's stream: its fields of `hello`, which only read, and what it does once a stream opened and once a key's last
+ * stream closed.
+ */
 export interface HelloPart {
+  /** Reads what the key's page shows that the server has not read yet, which can change other parts' fields, before any part's `hello`. */
+  read?(key: string): void;
   hello(key: string): Partial<Hello>;
   /** A stream of `key` opened and got its `hello`; `send` writes to that stream alone. */
   opened?(key: string, send: Send): void;
@@ -75,8 +80,12 @@ export class PageHub {
     };
   }
 
-  /** The key's whole state: the protocol, a page's key, then each part's fields. */
+  /** The key's whole state: the protocol, a page's key, then each part's fields, once every part has read what the page shows. */
   hello(key: string): Hello {
+    for (const part of this.#parts) {
+      part.read?.(key);
+    }
+
     const hello: Hello = { protocol: PAGE_PROTOCOL, ...(this.deps.isPage(key) ? { key } : {}) };
 
     for (const part of this.#parts) {

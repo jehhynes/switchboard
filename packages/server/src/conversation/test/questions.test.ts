@@ -108,21 +108,24 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.waiting(running)).toBe(2);
     });
 
-    it("sends a page that selects an ended session with a question it has not read no list before its hello, only the hello's", async () => {
-      let title = 'In progress';
-      const { service, questions, store, held, scopes, open } = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title, glyph: '', empty: null, rows: [] }]);
+    it("reads the transcript of an ended session a page selects before its hello, so its hello carries the list and the questions as they stand after the read", async () => {
+      // The list's row counts the session's replies, so a list read before the transcript misses the reply it holds.
+      let replies = (): number => 0;
+      const { service, questions, store, held, scopes, open } = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, title: `${replies()} replies` } as never] }]);
+      replies = () => store.conversations.latestReplies('s2', 200).length;
       const { key, frames } = open(3);
+      const before = replies();
 
-      // The session ended with a question its transcript holds that the server has not read, and the list changed since the page was sent it.
+      // The session ended with a question its transcript holds that the server has not read.
       store.sessions.updateSession('s2', { state: 'ended' });
       writeFileSync(held.transcript('s2')!, `${JSON.stringify({ type: 'assistant', uuid: 'late', timestamp: '2026-11-26T20:00:00.000Z', message: { role: 'assistant', content: [{ type: 'text', text: '1. Another? {#another-one}\n   - A) x\n   - B) y' }] } })}\n`);
-      title = 'Working';
       scopes.select(key, 2);
       service.scopesChanged([key]);
 
-      expect(frames.map((frame) => frame.type)).toEqual(['hello', 'scope', 'reply', 'unread', 'questions', 'hello']);
-      expect(frames.at(-1)).toMatchObject({ groups: [{ title: 'Working' }] });
-      // The hello's questions are read after its transcript, so they hold the question it just read, as the event before it did.
+      // The read's events follow the scope and come before the hello.
+      expect([frames[1]!.type, frames.at(-1)!.type]).toEqual(['scope', 'hello']);
+      expect(frames.slice(2, -1).map((frame) => frame.type)).toEqual(expect.arrayContaining(['reply', 'questions']));
+      expect(frames.at(-1)).toMatchObject({ groups: [{ rows: [{ title: `${before + 1} replies` }] }] });
       expect(frames.at(-1)!['questions']).toMatchObject({ open: 1, cards: [{ questions: [{ question: { slug: 'another-one' } }] }] });
       questions.stop();
       await service.stop();

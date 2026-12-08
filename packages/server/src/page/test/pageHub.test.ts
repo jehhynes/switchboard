@@ -49,6 +49,17 @@ describe('PageHub', () => {
     expect(hub.hello('p2')).toEqual({ protocol: 1, key: 'p2', unread: 2, more: true });
   });
 
+  it("runs every part's read before any part's hello, so a part registered before the one whose read changes its fields carries the change", () => {
+    const { hub, open } = setup();
+    let unread = 0;
+
+    hub.register({ hello: () => ({ unread }) });
+    hub.register({ read: (key) => (unread = key === 'p1' ? 3 : 4), hello: () => ({}) });
+
+    expect(open('p1').frames()[0]!.data).toMatchObject({ unread: 3 });
+    expect(hub.hello('p2')).toMatchObject({ unread: 4 });
+  });
+
   it('starts a new stream with its hello, never an event sent while its hello was assembled, which the key\'s open streams get', () => {
     const { hub, open } = setup();
     let opening = false;
