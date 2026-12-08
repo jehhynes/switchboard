@@ -117,7 +117,7 @@ const CARD_GONE = 'That card is no longer in the conversation.';
 
 export interface QuestionsDeps {
   index: Pick<QuestionIndex, 'ledger'>;
-  conversations: Pick<ConversationQueries, 'conversationRevision' | 'questionCarry' | 'conversation' | 'dismissals' | 'addDismissal' | 'message'>;
+  conversations: Pick<ConversationQueries, 'conversationRevision' | 'questionCarry' | 'conversation' | 'dismissals' | 'addDismissal' | 'reportDismissals' | 'unreportDismissals' | 'message'>;
   sessions: Pick<Store['sessions'], 'session'>;
   /** The stored operations of `card-dismiss`, so a repeated one answers the first result. */
   operations: Operations;
@@ -472,6 +472,18 @@ export class Questions implements HelloPart, ConversationQuestions {
     }
 
     return { text, answers, dismissals: dismissals.map(({ one }) => ({ replyId: one.replyId, slug: one.slug })) };
+  }
+
+  /** A card's answer message `messageId` told these dismissals, which no later answer tells again while it stands. */
+  told(sessionId: string, dismissals: AnswerText['dismissals'], messageId: string): void {
+    if (dismissals.length > 0) {
+      this.deps.conversations.reportDismissals(sessionId, dismissals, messageId);
+    }
+  }
+
+  /** Message `messageId` was not sent, so the next answer tells the dismissals it told. */
+  notSent(sessionId: string, messageId: string): void {
+    this.deps.conversations.unreportDismissals(sessionId, messageId);
   }
 
   /** What a typed or dictated message answers, against the questions open now; empty when it answers none. */

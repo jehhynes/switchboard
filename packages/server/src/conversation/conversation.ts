@@ -259,20 +259,24 @@ export interface AnswerText {
   dismissals: Array<{ replyId: string; slug: string }>;
 }
 
-/** The sessions' questions as the service uses them (`Questions`): told of each message and reply, and asked what a message answers. */
+/** The sessions' questions as the service uses them (`Questions`): told of each message and reply and of the dismissals a message tells, and asked what a message answers. */
 export interface ConversationQuestions {
   itemChanged(sessionId: string, change: { type: 'message'; message: ConversationMessage } | { type: 'reply'; reply: ConversationReply }): void;
   /** The answer message for a card's Send, or why not. */
   answerText(sessionId: string, given: ReadonlyArray<{ card: string; slug: string; letters: string[]; other: string }>): AnswerText | { refused: string };
   /** What a typed or dictated message answers. */
   resolveTyped(sessionId: string, text: string, via: MessageAnswer['via']): MessageAnswer[];
+  /** A card's answer message `messageId` told these dismissals. */
+  told(sessionId: string, dismissals: AnswerText['dismissals'], messageId: string): void;
+  /** Message `messageId` was not sent, so the dismissals it told are untold. */
+  notSent(sessionId: string, messageId: string): void;
 }
 
 export interface ConversationServiceDeps {
   /** The registered providers' adapters by provider ID, given where they write each session's conversation; each serves its provider's sessions. */
   adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink): ReadonlyMap<string, ConversationAdapter>;
   conversations: ConversationStore &
-    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'reportDismissals' | 'unreportDismissals' | 'externalArtifacts' | 'addExternalArtifact'>;
+    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'externalArtifacts' | 'addExternalArtifact'>;
   sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
@@ -1142,9 +1146,7 @@ export class ConversationService {
 
       const message = this.#type(session, pageKey, launch, written.text, { opId, command: false, answers: written.answers });
 
-      if (written.dismissals.length > 0) {
-        this.deps.conversations.reportDismissals(session.id, written.dismissals, message.id);
-      }
+      this.deps.questions.told(session.id, written.dismissals, message.id);
 
       return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
     }
@@ -1317,7 +1319,7 @@ export class ConversationService {
     if (outcome.delivery === 'not-sent') {
       this.deps.conversations.deleteMessage(id);
       // Its answers reopen with the message gone, the card's picks still in its draft; the dismissals it told are told by the next one.
-      this.deps.conversations.unreportDismissals(message.sessionId, id);
+      this.deps.questions.notSent(message.sessionId, id);
       this.#unsent.set(`${message.sessionId} ${message.opId}`, outcome.error);
 
       for (const key of [...this.#unsent.keys()].slice(0, -UNSENT_KEPT)) {
