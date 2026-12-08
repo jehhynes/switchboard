@@ -1,4 +1,5 @@
-import type { DoneReason, Link, Session, SessionKind, SessionOutcome, SessionState, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
+import type { Link, Session, SessionKind, SessionOutcome, SessionState, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
+import type { DoneReason } from '../list/marks.js';
 
 /** The ticket a change belongs to, and its work item and session when it has them. */
 export interface ChangeOwner {

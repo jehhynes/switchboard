@@ -2,12 +2,11 @@
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Field } from '../settings/field.js';
 import type { Issue } from '../settings/issue.js';
-import type { ProviderSettings } from '../contract/provider.js';
 import type { Route } from './route.js';
 import { isObject } from './schema.js';
 import type { Schema } from './schema.js';
 
-export type { Field, Issue, ProviderSettings };
+export type { Field, Issue };
 
 /** A JSON value as settings.json holds it. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -153,3 +152,13 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
   access: { localOnly: true, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
+
+/** What a provider adds to settings.json: its settings, and those of them a session of it starts with. */
+export interface ProviderSettings {
+  /** Its settings in settings.json's `sessions` object, keyed from there, checked by their type when the file loads (PRD R22, R54). */
+  fields: readonly Field[];
+  /** The permission modes its sessions can run in, which a playbook run in it may name. */
+  permissionModes: readonly string[];
+  /** The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override (PRD R22). */
+  launch: { permissionMode: string; model: string };
+}

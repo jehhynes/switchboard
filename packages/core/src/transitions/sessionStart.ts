@@ -4,7 +4,8 @@ import type { PermissionMode, Settings } from '../settings/settings.js';
 import type { TemplateVariable } from '../settings/template.js';
 import type { Registry } from '../registry.js';
 import type { ReportTool } from '../reports/reports.js';
-import type { ProviderSettings, StartAction } from '../contract/provider.js';
+import type { StartAction } from '../contract/provider.js';
+import type { ProviderSettings } from '../routes/settingsRoutes.js';
 import { status } from './observation.js';
 import type { SessionStep } from './observation.js';
 

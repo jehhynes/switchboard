@@ -1,4 +1,4 @@
-import type { BoardTicket } from '@switchboard/core/group';
+import type { BoardTicket } from '@switchboard/core/extensionRoutes';
 import { itemHref } from './board.js';
 import { PILL } from './pills.js';
 

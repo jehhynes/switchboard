@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MARK_GLYPHS } from '@switchboard/core/group';
+import { MARK_GLYPHS } from '@switchboard/core/marks';
 import { EXTRA_RANGE, EXTRA_UNICODE_RANGE, ICON_FONT } from '@switchboard/core/icons';
 
 const css = readFileSync(join(import.meta.dirname, '../content.css'), 'utf8');

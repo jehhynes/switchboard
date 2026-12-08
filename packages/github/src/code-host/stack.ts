@@ -1,7 +1,7 @@
-import type { PullStack, PullState, StackPull, StackResult } from '@switchboard/core';
-import { isRecord } from '../response.js';
+import type { PullStack, StackPull, StackResult } from '@switchboard/core';
+import type { PullState } from '@switchboard/core/changeRoutes';
+import { isRecord, nodesOf, ResponseError } from '../response.js';
 import type { Gh } from '../gh.js';
-import { nodesOf, ResponseError } from '../response.js';
 
 /**
  * Reads a branch's pull request and the native GitHub stack it belongs to, for the Changes tab's stacked bases (PRD R128, mechanics M163).

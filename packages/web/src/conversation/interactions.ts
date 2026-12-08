@@ -2,7 +2,7 @@
 // the server keeps for every page, the requests its provider asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
 import type { CardDraft as SharedDraft, LedgerCard } from '@switchboard/core/questionRoutes';
-import type { ScreenPrompt } from '@switchboard/core';
+import type { ScreenPrompt } from '@switchboard/core/sessionRoutes';
 import { SEND } from '@switchboard/core/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/core/questionRoutes';
 import { PROMPT } from '@switchboard/core/sessionRoutes';

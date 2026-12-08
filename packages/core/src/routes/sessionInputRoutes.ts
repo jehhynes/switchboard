@@ -152,3 +152,9 @@ export const PICKER_FILES: Route<{ q: string }, { files: PickerFile[] }, 'GET'> 
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: READ_MS,
 };
+
+/** The provider's dark-to-light terminal colour mapping, as hex RGB strings. */
+export interface TerminalColorMap {
+  text: Readonly<Record<string, string>>;
+  background: Readonly<Record<string, string>>;
+}

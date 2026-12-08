@@ -1,12 +1,11 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@switchboard/core/group';
-import type { FlowEvent, SourcePlugin, TicketBlocker } from '@switchboard/core';
+import type { FlowEvent, SourcePlugin, TicketBlocker, LinkContext } from '@switchboard/core';
 import { builtInSource, folderKey } from '@switchboard/core/builtInSources';
 import { waitsOnLimit } from '@switchboard/core/limit';
 import { knownLinkView } from '@switchboard/core/linkKinds';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
-import type { LinkContext } from '@switchboard/core';
 import { timeAt } from '@switchboard/core/time';
-import type { Group } from '@switchboard/core/group';
+import type { Group } from '@switchboard/core/marks';
 import type { Notice, NoticeAction } from './notices.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 

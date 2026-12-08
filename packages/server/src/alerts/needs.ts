@@ -1,5 +1,6 @@
-import { MARK_TITLES, markOf, needsYou } from '@switchboard/core/group';
-import type { Mark } from '@switchboard/core/group';
+import { markOf, needsYou } from '@switchboard/core/group';
+import { MARK_TITLES } from '@switchboard/core/marks';
+import type { Mark } from '@switchboard/core/marks';
 import type { Snapshot, WorkItemView } from '../read-model/snapshot.js';
 
 /**

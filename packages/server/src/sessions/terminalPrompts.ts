@@ -1,7 +1,6 @@
-import type { ProviderSessionView, Session } from '@switchboard/core';
+import type { ProviderSessionView, Session, HeldInput, PromptKey, PromptScreen, TerminalPrompts } from '@switchboard/core';
 import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@switchboard/core';
-import type { HeldInput, PromptKey, PromptScreen, TerminalPrompts } from '@switchboard/core';
-import type { ScreenPrompt } from '@switchboard/core';
+import type { ScreenPrompt } from '@switchboard/core/sessionRoutes';
 import { PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyPress } from '@switchboard/core/sessionInputRoutes';
 import { PROMPT } from '@switchboard/core/sessionRoutes';

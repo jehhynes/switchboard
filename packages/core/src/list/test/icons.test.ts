@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MARK_GLYPHS, MARK_ICONS, SESSION_ICONS } from '../group.js';
+import { MARK_GLYPHS, MARK_ICONS, SESSION_ICONS } from '../marks.js';
 import { EXTRA_UNICODE_RANGE, extraIconCss, extraIconFont, extraIcons, glyphPath, ICON_FONT, ICON_LICENSE, ICONS_DIR } from '../icons.js';
 
 /** A font's tables by tag, as offsets into it. */

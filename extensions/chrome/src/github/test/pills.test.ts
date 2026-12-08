@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BoardTicket } from '@switchboard/core/group';
+import type { BoardTicket } from '@switchboard/core/extensionRoutes';
 import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_MS } from '../board.js';

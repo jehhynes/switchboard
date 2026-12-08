@@ -1,13 +1,10 @@
 // The page's reads of the session it shows (architecture.md § Conversation view, § Context meter, § Slash commands): the session's view and
 // what it waits on, the prompt its terminal shows, the context meter's details and the slash commands it offers. Each refuses 403 outside the
 // page's scope and 409 for a stale `scopeGen`. The session's input is declared in sessionInputRoutes.ts.
-import type { BackgroundCounts } from '../list/group.js';
 import { COMMAND_MS, CONTEXT_DETAILS_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
-import type { ContextParts, ContextView, ProviderContextDetails, UsageWindow } from '../contract/contextMeter.js';
-import type { ScreenPrompt, SlashCommand } from '../contract/conversation.js';
 
 /**
  * The context meter's details, which the page asks for on demand (`context-details`, architecture.md § Context meter): the provider's, and the
@@ -138,3 +135,79 @@ export const COMMANDS: Route<SessionRead, { commands: SlashCommand[] }> = {
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
+
+/** A slash command a session offers: a built-in or one of its skills, without its slash. */
+export interface SlashCommand {
+  name: string;
+  description: string;
+}
+
+/**
+ * A terminal prompt the provider's `TerminalPrompts` reads from its own screen for the page to display (architecture.md § Web page).
+ */
+export interface ScreenPrompt {
+  /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
+  id: string;
+  /** The prompt as the terminal draws it, from below the rule above it to the screen's last line, trailing blank lines left out. */
+  lines: string[];
+  /**
+   * Options and digit keys the provider reads from its screen. It can supply positional keys for unnumbered choices
+   * and omits options that require text entry.
+   */
+  options: Array<{ key: string; label: string; selected: boolean }>;
+  /** The provider read a tab strip on its screen where → moves to the next question or to Submit. */
+  next: boolean;
+}
+
+/** Background work a session's turn left running: subagents, shell commands and every other kind of task (mechanics M124). */
+export interface BackgroundCounts {
+  agents: number;
+  shells: number;
+  other: number;
+}
+
+/**
+ * A session's context size as the server reads it (architecture.md § Context meter): `used` tokens in its latest request; `window` the model's
+ * context window and `compactAt` the size at which it compacts by itself, each null when not known; `model` the model that answered, null when
+ * not known.
+ */
+export interface ContextView {
+  readonly used: number;
+  readonly window: number | null;
+  readonly compactAt: number | null;
+  readonly model: string | null;
+}
+
+/** The latest request's tokens by kind (architecture.md § Context meter); together they make its size. Codex reports no cache write. */
+export interface ContextParts {
+  readonly cacheRead: number;
+  readonly cacheWrite: number | null;
+  readonly input: number;
+  readonly output: number;
+  /** Codex's reasoning tokens, part of `output`; null for Claude. */
+  readonly reasoning: number | null;
+}
+
+/** A plan usage window: its length in minutes, null when not reported, the limit it belongs to when not the default, the share used and its reset. */
+export interface UsageWindow {
+  minutes: number | null;
+  limit: string | null;
+  usedPercent: number;
+  resetsAt: number | null;
+}
+
+/**
+ * The context meter's details as a provider reads them (architecture.md § Context meter): the model and effort, the latest request's tokens by
+ * kind, the last compaction the server knows of and the plan usage windows. `windows` is null when Switchboard does not read plan usage and empty
+ * when no usage windows have been reported; `usageNote` is what the details say under Usage limit while neither a window nor the limit shows, in
+ * the provider's terms.
+ */
+export interface ProviderContextDetails {
+  readonly provider: string;
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly parts: ContextParts | null;
+  readonly compacted: { readonly at: number; readonly trigger: 'auto' | 'manual' | null } | null;
+  readonly windows: readonly Readonly<UsageWindow>[] | null;
+  readonly usageNote: string;
+}

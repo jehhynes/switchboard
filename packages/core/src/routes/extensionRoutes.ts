@@ -1,7 +1,7 @@
 // The browser extension's routes (architecture.md § Browser extension), each served on the server's extension port under its name and
 // on the web page's origin under `/v1/browser/`. The extension's service worker calls them; the page does not.
-import { MARK_TITLES } from '../list/group.js';
-import type { BoardTicket, Group, Mark } from '../list/group.js';
+import { MARK_TITLES } from '../list/marks.js';
+import type { Group, Mark } from '../list/marks.js';
 import { READ_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, nullOr, objectOf, oneOf, stringSchema } from './schema.js';
@@ -72,3 +72,20 @@ export const IFRAME: ExtensionRoute<Record<string, never>, IframeState> = {
   // Shorter than a page read's, since the extension's expiry and removal of embedding rules wait on it.
   timeoutMs: 5_000,
 };
+
+/** A ticket on the extension port's `GET /cards` (PRD R67). `url` is the ticket's URL as stored. */
+export interface BoardTicket {
+  url: string;
+  /** The playbook the list row shows, `<namespace>:triage` during triage, or null before triage chooses one. */
+  playbook: string | null;
+  group: Group;
+  /** The row's mark (PRD R27), or null when the row shows none. */
+  mark: Mark | null;
+  snoozed: boolean;
+  /** The list row's stripe (PRD R27), which colours the pill: null when the row has none. */
+  stripe: 'error' | 'warning' | 'turn' | null;
+  /** The URLs of the ticket's links (PRD R52), so a pull request page finds its ticket (PRD R69). */
+  links: string[];
+  /** The work item the card shows, which the web page opens on another device (PRD R121); null for a pool ticket. */
+  workItemId: number | null;
+}

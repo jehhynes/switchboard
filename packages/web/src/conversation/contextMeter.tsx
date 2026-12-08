@@ -5,8 +5,7 @@
  */
 
 import { timeAgo, timeAt } from '@switchboard/core/time';
-import type { ContextDetails } from '@switchboard/core/sessionRoutes';
-import type { ContextView, UsageWindow } from '@switchboard/core';
+import type { ContextDetails, ContextView, UsageWindow } from '@switchboard/core/sessionRoutes';
 
 /** The details' state in the menu: not asked for, being read, shown, or failed with the reason. */
 export type ContextDetailsState = { readonly state: 'none' } | { readonly state: 'loading' } | { readonly state: 'shown'; readonly details: ContextDetails } | { readonly state: 'failed'; readonly error: string };

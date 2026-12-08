@@ -33,6 +33,11 @@
       "types": "./dist/list/group.d.ts",
       "default": "./dist/list/group.js"
     },
+    "./marks": {
+      "source": "./src/list/marks.ts",
+      "types": "./dist/list/marks.d.ts",
+      "default": "./dist/list/marks.js"
+    },
     "./facts": {
       "source": "./src/transitions/facts.ts",
       "types": "./dist/transitions/facts.d.ts",

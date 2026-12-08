@@ -1,4 +1,4 @@
-export type PullState = 'open' | 'merged' | 'closed' | 'queued';
+import type { PullState } from '../routes/changeRoutes.js';
 
 export interface StackPull {
   number: number;

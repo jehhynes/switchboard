@@ -18,7 +18,7 @@ import type { FrameLink } from '../linkTab.js';
 import { stripTabs } from '../tabs.js';
 import type { StripKind, StripLayout, TabFit, TabView } from '../tabs.js';
 import type { Readable } from '../../shell/store.js';
-import type { SourceIcon } from '@switchboard/core';
+import type { SourceIcon } from '@switchboard/core/listHeaderRoutes';
 import { sourceIcons } from '../../list/list.js';
 
 /** What each kind of a strip reads, as a test gives it. */

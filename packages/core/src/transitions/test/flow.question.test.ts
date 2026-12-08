@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { groupOf, holdsSlot, markOf, MARK_TITLES } from '../../list/group.js';
+import { groupOf, holdsSlot, markOf } from '../../list/group.js';
+import { MARK_TITLES } from '../../list/marks.js';
 import { PERMISSION_PROMPT, START_PROMPT } from '../../../../claude/src/view.js';
 import { Harness, issue, settings } from './flowHarness.js';
 import { sessionViewOf } from '../../providers/provider.js';

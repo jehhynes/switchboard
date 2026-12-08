@@ -4,7 +4,8 @@
 import type { Change, ConversationState, HistoryCategory, HistoryEvent, HistoryFact, HistoryLine, PlainField, Session, ProviderSessionView, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
 import { factLine } from '@switchboard/core/facts';
 import { builtInSource } from '@switchboard/core/builtInSources';
-import { adhocLabel, DONE_WORDS } from '@switchboard/core/group';
+import { adhocLabel } from '@switchboard/core/group';
+import { DONE_WORDS } from '@switchboard/core/marks';
 import { reportTools } from '@switchboard/core/reports';
 import type { Registry } from '@switchboard/core/registry';
 import type { ReportTool } from '@switchboard/core/reports';

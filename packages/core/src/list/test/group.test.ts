@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, failedAtTriage, groupOf, holdsSlot, inReview, MARK_ICONS, MARK_TONES, markOf, needsYou, QUESTION_CARD, reviewOrder, SESSION_ICONS, SESSION_TONES, sessionIcon, triageLabel, turnOf, waitsOnCard } from '../group.js';
-import type { DoneReason, SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
+import { activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitsOnCard } from '../group.js';
+import { MARK_ICONS, MARK_TONES, SESSION_ICONS, SESSION_TONES } from '../marks.js';
+import type { SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
+import type { DoneReason } from '../marks.js';
 
 /** What a provider's view says a session in `state` waits on, with no permission or start prompt. */
 const view = (state: SessionState) => ({ waitsOn: state === 'waiting' ? ('question' as const) : null });

@@ -1,17 +1,15 @@
 // The web page's History tab (architecture.md § Web page): the ticket's head, the session's state pinned at the head of one timeline, and the
 // ticket's activity with every state a session wrote (PRD R59, R98), from the views the server builds, drawn by the page's own code.
 import type { VNode } from 'preact';
-import type { SourceIcon } from '@switchboard/core';
+import type { SourceIcon, PageRow } from '@switchboard/core/listHeaderRoutes';
 import type { StateView } from '@switchboard/core/conversationRoutes';
 import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView } from '@switchboard/core/historyRoutes';
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
 import { fullTime } from '../shell/formatTime.js';
 import { stripQuestionMarkup } from '../conversation/questionDisplay.js';
-import { timeAt } from '@switchboard/core/time';
+import { timeAt, timeAgo as ago } from '@switchboard/core/time';
 import { UnreadDot } from '../tabs/strip.js';
 import { SourceLogo } from '../list/listHeader.js';
 import { renderMarkdown } from '../markdown/markdown.js';
-import { timeAgo as ago } from '@switchboard/core/time';
 import { dayLabel } from '../conversation/timelineText.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';

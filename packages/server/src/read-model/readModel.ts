@@ -1,10 +1,11 @@
-import type { BoardTicket, ProviderDescriptor, Provider, SourceIcon } from '@switchboard/core';
+import type { BoardTicket, ProviderDescriptor, Provider, LinkView } from '@switchboard/core';
+import type { SourceIcon } from '@switchboard/core/listHeaderRoutes';
 import { stateStale } from '@switchboard/core';
-import { MARK_GLYPHS, MARK_TITLES, markOf, turnOf } from '@switchboard/core/group';
-import type { Mark } from '@switchboard/core/group';
+import { markOf, turnOf } from '@switchboard/core/group';
+import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/core/marks';
+import type { Mark } from '@switchboard/core/marks';
 import { wakeText } from '@switchboard/core/snooze';
 import { linkKey, linkView, type LinkKinds } from '@switchboard/core/linkKinds';
-import type { LinkView } from '@switchboard/core';
 import { heldTexts } from '../sessions/held.js';
 import { offersOn } from '../work-item-actions/workActions.js';
 import type { ActionRow, WorkActions } from '../work-item-actions/workActions.js';

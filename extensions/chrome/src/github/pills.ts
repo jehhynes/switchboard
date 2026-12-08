@@ -1,5 +1,6 @@
-import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/core/group';
-import type { BoardTicket, Group } from '@switchboard/core/group';
+import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/core/marks';
+import type { BoardTicket } from '@switchboard/core/extensionRoutes';
+import type { Group } from '@switchboard/core/marks';
 import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { PROJECT, REFRESH_MS, issueKey, itemHref, tableRows } from './board.js';
 import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/server.js';

@@ -1,8 +1,7 @@
 // The page's list and its header (architecture.md § Web page, List header): the rows and groups, the header's sources, notices and choices,
 // and the header's routes: the source toggles, Check sources now, the bell's dismissals, the search further back and the list read whole.
-import type { Mark } from '../list/group.js';
-import type { ProviderDescriptor } from '../contract/provider.js';
-import type { SourceIcon } from '../contract/source.js';
+import type { Mark } from '../list/marks.js';
+import type { ProviderDescriptor } from './newSessionRoutes.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
 import { actionIdSchema } from './workItemActionRoutes.js';
@@ -212,3 +211,24 @@ export const PAGE_LIST: Route<Record<string, never>, { groups: PageGroup[] }> = 
   access: { localOnly: false, scope: 'none' },
   timeoutMs: READ_MS,
 };
+
+/** A colour for each of the page's themes. */
+export interface ThemeColor {
+  dark: string;
+  light: string;
+}
+
+/** An SVG path for a source kind, which the page draws in the list header, on its ticket keys, in History and on link tabs. */
+export interface SourceIcon {
+  viewBox: string;
+  path: string;
+  /** One colour for both themes, or one for each. */
+  color?: string | ThemeColor;
+  /** Width in pixels; height stays 16 pixels. */
+  width?: number;
+  fillRule?: 'nonzero' | 'evenodd';
+  /** The path is drawn as a thin outline rather than filled. */
+  outline?: true;
+  /** The colour of the kind's ticket key pills, their border and a tint of their fill; without it they are plain. */
+  keyColor?: ThemeColor;
+}

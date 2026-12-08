@@ -1,6 +1,5 @@
 // The New session form's routes (PRD R122): the providers a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now (PRD R82) (architecture.md § Web page, List header).
-import type { ModelChoice, ProviderDescriptor } from '../contract/provider.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, recordOf, stringSchema, textUpTo, trueSchema } from './schema.js';
@@ -151,3 +150,17 @@ export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: tru
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
+
+/** A provider's mark is SVG path data in a 24 by 24 box. Without theme colours it takes the text colour. */
+export interface ProviderDescriptor {
+  id: string;
+  label: string;
+  icon: string;
+  color?: { light: string; dark: string };
+}
+
+/** A model the New session form's Model list offers: what is sent, and what it shows. */
+export interface ModelChoice {
+  id: string;
+  label: string;
+}

@@ -4,20 +4,9 @@ import type { PermissionMode, Provider } from '../settings/settings.js';
 import type { PlaybookChoice } from '../settings/template.js';
 import type { ConversationProvider } from './conversation.js';
 import type { LogLevel, RepeatedWarnings } from './log.js';
-
-/** A provider's mark is SVG path data in a 24 by 24 box. Without theme colours it takes the text colour. */
-export interface ProviderDescriptor {
-  id: string;
-  label: string;
-  icon: string;
-  color?: { light: string; dark: string };
-}
-
-/** A model the New session form's Model list offers: what is sent, and what it shows. */
-export interface ModelChoice {
-  id: string;
-  label: string;
-}
+import type { ModelChoice, ProviderDescriptor } from '../routes/newSessionRoutes.js';
+import type { TerminalColorMap } from '../routes/sessionInputRoutes.js';
+import type { ProviderSettings } from '../routes/settingsRoutes.js';
 
 /**
  * What a provider chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the
@@ -39,24 +28,8 @@ export interface ProviderInstructions {
   rules: { view: string; ask: string };
 }
 
-/** What a provider adds to settings.json: its settings, and those of them a session of it starts with. */
-export interface ProviderSettings {
-  /** Its settings in settings.json's `sessions` object, keyed from there, checked by their type when the file loads (PRD R22, R54). */
-  fields: readonly Field[];
-  /** The permission modes its sessions can run in, which a playbook run in it may name. */
-  permissionModes: readonly string[];
-  /** The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override (PRD R22). */
-  launch: { permissionMode: string; model: string };
-}
-
 /** A provider's own settings: the value of each field it declares (`ProviderSettings.fields`), by the field's key. */
 export type ProviderValues = Readonly<Record<string, unknown>>;
-
-/** The provider's dark-to-light terminal colour mapping, as hex RGB strings. */
-export interface TerminalColorMap {
-  text: Readonly<Record<string, string>>;
-  background: Readonly<Record<string, string>>;
-}
 
 /** How a session's terminal looks and is reached, which the page and the server use without running provider code. */
 export interface TerminalDescriptor {

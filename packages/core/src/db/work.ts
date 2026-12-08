@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { Approval, ApprovalState, Comment, DoneReason, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
+import type { Approval, ApprovalState, Comment, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
+import type { DoneReason } from '../list/marks.js';
 import type { NewTicket, NewTriage, NewWorkItem } from '../transitions/domain.js';
 import { pathKey } from '../git/repo.js';
 import { ADHOC_SOURCE, SCHEDULE_SOURCE } from '../sources/builtInSources.js';

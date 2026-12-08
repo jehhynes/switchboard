@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtInSource, seconds, sessionName } from '@switchboard/core';
-import type { ConversationMessage, LogLevel, Session, Ticket, WorkItem } from '@switchboard/core';
-import type { ContextView, ProviderContextDetails, SlashCommand, UsageWindow } from '@switchboard/core';
-import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@switchboard/core';
+import type { ConversationMessage, LogLevel, Session, Ticket, WorkItem, ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@switchboard/core';
+import type { ContextView, ProviderContextDetails, SlashCommand, UsageWindow } from '@switchboard/core/sessionRoutes';
 import { joinMessages, pasteText, SessionInput, stepsText } from '../terminal/input.js';
 import type { InputSteps } from '../terminal/input.js';
 import { promptInput, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';

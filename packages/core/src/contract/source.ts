@@ -2,6 +2,7 @@ import type { Ticket, TicketBlocker } from '../model.js';
 import type { FocusPage } from '../settings/playbook.js';
 import type { Field } from '../settings/field.js';
 import type { SourceIdentity } from '../settings/settings.js';
+import type { SourceIcon } from '../routes/listHeaderRoutes.js';
 
 /** One ticket from a complete poll. A ticket of the source missing from the poll is not in the assigned state. */
 export interface PolledTicket {
@@ -79,27 +80,6 @@ export interface Source {
    * source's board (PRD R85). A claimed ticket is read with `anyBoard`, so leaving the board does not fail the poll.
    */
   assignmentAt?(url: string, anyBoard?: boolean): Promise<AssignmentLookup | null>;
-}
-
-/** A colour for each of the page's themes. */
-export interface ThemeColor {
-  dark: string;
-  light: string;
-}
-
-/** An SVG path for a source kind, which the page draws in the list header, on its ticket keys, in History and on link tabs. */
-export interface SourceIcon {
-  viewBox: string;
-  path: string;
-  /** One colour for both themes, or one for each. */
-  color?: string | ThemeColor;
-  /** Width in pixels; height stays 16 pixels. */
-  width?: number;
-  fillRule?: 'nonzero' | 'evenodd';
-  /** The path is drawn as a thin outline rather than filled. */
-  outline?: true;
-  /** The colour of the kind's ticket key pills, their border and a tint of their fill; without it they are plain. */
-  keyColor?: ThemeColor;
 }
 
 /**

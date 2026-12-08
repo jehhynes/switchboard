@@ -1,4 +1,6 @@
-import type { ProviderContribution, ProviderDeclaration, ProviderDescriptor, ProviderSessionView, ProviderSettings, ProviderValues } from '../contract/provider.js';
+import type { ProviderContribution, ProviderDeclaration, ProviderSessionView, ProviderValues } from '../contract/provider.js';
+import type { ProviderDescriptor } from '../routes/newSessionRoutes.js';
+import type { ProviderSettings } from '../routes/settingsRoutes.js';
 import type { Session } from '../model.js';
 import type { SessionSettings } from '../settings/settings.js';
 

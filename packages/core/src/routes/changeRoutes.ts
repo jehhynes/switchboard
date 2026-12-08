@@ -1,7 +1,6 @@
 // The Changes and Files tabs' reads of the shown conversation's worktree and its viewed ticks (architecture.md § Web page, Changes), with their
 // answers. A read's input is its query, each parameter as text; the server's handler checks what the text says, such as a plain relative path or a
 // range's points.
-import type { PullState } from '../contract/codeHost.js';
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { FileRoute, Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from './schema.js';
@@ -367,3 +366,5 @@ export const MARK_VIEWED: Route<ViewedTick, { path: string; hash: string; viewed
   access: page,
   timeoutMs: COMMAND_MS,
 };
+
+export type PullState = 'open' | 'merged' | 'closed' | 'queued';
