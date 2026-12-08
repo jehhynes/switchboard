@@ -85,7 +85,7 @@ Run commands from the repository root:
 | `npm run verify:staged` | Build, typecheck and test the workspaces the staged files touch and their dependents; the pre-commit hook runs it |
 | `npm run verify` | Build, typechecks and unit tests; run before merging into `main` |
 | `npm run verify:full` | Build, typechecks, unit and integration tests with coverage; GitHub Actions runs it on every push |
-| `npm run check:transcript-load --workspace @switchboard/claude` | On demand: how long reading a 500 MB Claude transcript backlog and thousands of stored replies holds up the event loop |
+| `npm run check:transcript-load --workspace @switchboard/server` | On demand: how long reading a 500 MB Claude transcript backlog and thousands of stored replies holds up the event loop |
 
 ### Reinstalling after a change
 
