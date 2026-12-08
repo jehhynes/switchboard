@@ -1,7 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import { MAX_MESSAGE_CHARS, plainError, REFUSAL, RepeatedLog, SESSION_ENDED } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
-import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store, TerminalPrompt } from '@switchboard/core';
+import type { ConversationMessage, ConversationReply, ConversationState, Provider, Session, ProviderSessionView, Store, TerminalPrompt } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
@@ -19,7 +19,7 @@ import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
 import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
 import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRoutes';
 import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
-import type { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import type { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import type { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -38,8 +38,6 @@ import { join } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
 import { realInsideSync, realPathSync, under } from '../files/realPath.js';
 import { writeUpload } from './uploads.js';
-import { CATEGORIES, historyView } from '../read-model/history.js';
-import type { KeyLabels } from '../read-model/rows.js';
 import { providerChoiceError } from '../new-session/newSession.js';
 import { EARLIER_SESSION, GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
@@ -281,10 +279,6 @@ export interface ConversationServiceDeps {
   /** Waits between screen reads while a prompt's cursor moves; a timer by default. */
   sleep?(ms: number): Promise<void>;
   newId(): string;
-  /** The report tools, whose History lines a ticket's History shows; the built-ins without it. */
-  reports?: Registry<ReportTool>;
-  /** The registered source kinds' key labels, which name sources in History's keys (`keyLabelsOf`). */
-  keyLabels(): KeyLabels;
   /**
    * Starts a new session of the work item with `prompt`, the operator's first message, as New session in this work item… on the page does (architecture.md
    * § Web page): the session, or why it was refused. `made` runs with the session in the transaction that makes it.
@@ -1534,22 +1528,6 @@ export class ConversationService {
       // A page's tabs for its work item, kept for every device (architecture.md § Web page).
       ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageState.pageTabs(scope.workItemId) } : {}),
     };
-  }
-
-
-  /**
-   * `page-history {pageKey, ticketId}` (architecture.md § Web page): a ticket's History, built by the server
-   * (`historyView`), with the filter chips' categories: `{view, categories}`. 403 for a key that is not a page's, 409 for a ticket the store
-   * does not know.
-   */
-  pageHistory(pageKey: string, { ticketId }: { ticketId: number }): ReplyTo<typeof TICKET_HISTORY> {
-    if (!this.deps.pageScopes.isPage(pageKey)) {
-      return this.#outside(pageKey);
-    }
-
-    const history = this.deps.store.ticketHistory(ticketId);
-
-    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id, limitContinues: (id) => this.deps.providers().find((one) => one.id === id)?.limitContinues ?? null }, this.deps.keyLabels(), this.deps.reports), categories: [...CATEGORIES] } };
   }
 
 

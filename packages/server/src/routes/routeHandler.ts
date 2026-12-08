@@ -4,7 +4,7 @@ import type { Route } from '@switchboard/core';
 import type { ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@switchboard/core/route';
 import type { PageOrigin } from '../access/pageAccess.js';
 import type { Why } from './commandResult.js';
-import { NO_ARTIFACT } from './fileReplies.js';
+import { NO_ARTIFACT } from './commandResult.js';
 import type { ArtifactFile, ServedFile } from './fileReplies.js';
 
 export interface Reply {

@@ -399,19 +399,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageTabs('forged', { workItemId, tab: 'console' }).status).toBe(403);
   });
 
-  it("answers a page's History of a ticket the store knows, with the chips' categories, for a page key only", () => {
-    const { service, openPage, scopes, view, store } = setup();
-    const page = openPage();
-    const window = 'forged';
-    const ticketId = view.view.workItems[0]!.ticket.id;
-    const answer = service.pageHistory(page.key, { ticketId });
-
-    expect(answer.status).toBe(200);
-    expect(answer.body).toMatchObject({ view: { key: expect.any(String), title: store.work.ticket(ticketId)!.title, sections: expect.any(Array) }, categories: expect.arrayContaining([{ key: 'you', label: 'You', icon: 'account' }]) });
-    expect(service.pageHistory(page.key, { ticketId: 999 })).toEqual({ status: 409, body: { error: 'Unknown ticket 999.' } });
-    expect(service.pageHistory(window, { ticketId }).status).toBe(403);
-  });
-
   it("sends the page that raises alerts, and no other page or window, the work items that started needing the operator with their needs-you message (PRD R65)", () => {
     const { hub, service, openPage, scopes, view } = setup();
     const page = openPage();

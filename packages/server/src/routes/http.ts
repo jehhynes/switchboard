@@ -10,7 +10,8 @@ import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PING } from '@switchboard/core/p
 import { PAGE_STREAM } from '@switchboard/protocol/events';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
-import { NO_ARTIFACT, sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
+import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
+import { NO_ARTIFACT } from './commandResult.js';
 import type { PageAsset } from './fileReplies.js';
 import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from './controlRoutes.js';
 import { cookieValue, deviceLabel, PAGE_COOKIE, pageCookie, pageOrigin, PUBLIC_PAGE_FILES } from '../access/pageAccess.js';

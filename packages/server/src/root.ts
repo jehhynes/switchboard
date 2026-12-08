@@ -82,6 +82,7 @@ import { NOTICE, VIEWED } from '@switchboard/protocol/events';
 import { PageHub } from './page/pageHub.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { PageListStream } from './read-model/pageListStream.js';
+import { ticketHistoryRoute } from './read-model/ticketHistory.js';
 
 /** How long a session the server keeps stays idle before it is released, unless `--idle-release-ms` sets another limit (PRD R95, R107). */
 const IDLE_MS = 60 * 60_000;
@@ -457,8 +458,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   });
   const conversation: ConversationService = new ConversationService({
     activity,
-    reports: tools,
-    keyLabels: () => keyLabelsOf(plugins.current.all()),
     adapters: (changed, sink) =>
       new Map(
         registered.all().map(([id, kind]) => [
@@ -530,6 +529,15 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       workItemChanged: () => conversation.workItemChanged(),
     }),
     ...conversationRoutes(conversation),
+    ticketHistoryRoute({
+      isPage: (key) => scopes.isPage(key),
+      history: (ticketId) => store.ticketHistory(ticketId),
+      now,
+      providerView: (session) => sessionViewOf(registered.all(), session),
+      providers: () => registered.all().map(([id, { label, limitContinues }]) => ({ id, label, limitContinues })),
+      keyLabels: () => keyLabelsOf(plugins.current.all()),
+      reports: tools,
+    }),
     consoleRoute(pageConsole),
     // A row command is checked against the state as it is now, not the last build the page was sent (architecture.md § Web page).
     ...rowRoutes(listedRowCommands({ pageScopes: scopes, views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),

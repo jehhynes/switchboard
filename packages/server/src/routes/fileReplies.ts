@@ -12,6 +12,7 @@ import { ARTIFACT_CSP } from '../files/artifactFiles.js';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 import { PAGE_CSP } from '../access/pageAccess.js';
 import { json, takesGzip } from './jsonReplies.js';
+import { NO_ARTIFACT } from './commandResult.js';
 
 /** A file a file route answers with: its bytes, or a file opened for it, streamed from its start and no further than `size`. */
 export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handle: FileHandle; size: number };
@@ -27,9 +28,6 @@ export interface ArtifactFile {
   fd?: number;
   size?: number;
 }
-
-/** The 404 of an artifact route, for any name it does not serve, so a refusal tells nothing of why. */
-export const NO_ARTIFACT = { status: 404, body: { error: 'No such artifact here.' } } as const;
 
 /** An opened file's descriptor and size, as a route streams it. */
 function openedSize(opened: OpenedFd | null): { fd: number; size: number } | null {
