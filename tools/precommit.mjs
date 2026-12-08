@@ -18,6 +18,7 @@ import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { checkNames, INVENTORY } from './implementation-names.mjs';
 import { checkCoreTestDependencies } from './test-dependencies.mjs';
+import { checkLayers } from './layers.mjs';
 import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 
@@ -73,6 +74,11 @@ if (full || outside.length > 0) {
 // The full verify above checks the inventory of implementation names itself.
 const names = checkNames(root);
 const testDependencies = checkCoreTestDependencies(root);
+const layers = checkLayers(root);
+if (layers.length > 0) {
+  console.error(`pre-commit: imports that break the layer rule (docs/target-architecture.md § 3.1):\n${layers.join('\n')}`);
+  process.exit(1);
+}
 if (testDependencies.length > 0) {
   console.error(`pre-commit: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
   process.exit(1);
