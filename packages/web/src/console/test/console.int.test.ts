@@ -863,7 +863,7 @@ describe("the console's keys bar", () => {
     const css = flatten(PAGE_ASSETS['page.css']!.body);
 
     expect(css).toMatch(/\.console-keys \{ display: none;[^}]*overflow-x: auto;/);
-    expect(css).toContain('@media (pointer: coarse) {\n  .console.typing { padding-bottom: max(var(--sb-keys-lift, 0px), env(keyboard-inset-height, 0px)); }\n  .console.typing > .console-keys { display: flex; }\n}');
+    expect(css).toContain('@media (pointer: coarse) { .console.typing { padding-bottom: max(var(--sb-keys-lift, 0px), env(keyboard-inset-height, 0px)); } .console.typing > .console-keys { display: flex; } }');
     expect(css).toMatch(/\.console-key \{[^}]*align-items: center; justify-content: center; min-width: 44px; min-height: 44px;/);
   });
 });

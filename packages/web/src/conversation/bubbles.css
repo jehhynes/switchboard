@@ -14,10 +14,11 @@
 
 /* Our messages' text, slash commands included. */
 .message .box { font-size: 110%; }
-/* A reply is plain text after its dot, with no bubble; an aside stays smaller and dimmed. Its dot moves down by half of what the larger text adds
-   to the first line's height (1.5 × the scale's excess / 2), level with it. */
-.reply:not(.aside) > .body { font-size: calc(var(--sb-reply-scale) * 100%); }
-.reply:not(.aside) { --dot-shift: calc((var(--sb-reply-scale) - 1) * 0.75em); }
+.reply:not(.aside) { --dot-shift: calc((var(--sb-reply-scale) - 1) * 0.75em);
+  /* A reply is plain text after its dot, with no bubble; an aside stays smaller and dimmed. Its dot moves down by half of what the larger text adds
+     to the first line's height (1.5 × the scale's excess / 2), level with it. */
+  & > .body { font-size: calc(var(--sb-reply-scale) * 100%); }
+}
 .reply-details { font-size: calc(var(--sb-details-scale) / var(--sb-reply-scale) * 1em); }
 
 /* A reply's primary response and its details are set apart by their sizes alone, with the paragraph spacing between them that the rest of the
@@ -40,7 +41,6 @@
   &:hover, &:focus-visible { text-decoration: underline; outline: none; background: var(--sb-toolbar-hover); }
   & > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-
 /* A card superseded by a later reply can no longer be answered, and is dimmed. */
 .question-card.superseded { opacity: 0.6; }
 

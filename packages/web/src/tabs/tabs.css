@@ -1,5 +1,4 @@
 /* The tab strips (strip.tsx, tabs.ts): the conversation's and the column's, their More menu, the maximize button and link tabs' icons. */
-.tab:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
 /* The tabs drawn as VS Code's editor tabs (style A): a cell each on a strip one shade darker than the surface under it, the chosen one filled with
    that surface, its top edge in the accent colour and no bottom border, so it joins the content below. Every other tab draws the strip's bottom
    border under itself, over the strip's own, so the line runs the whole strip and only the chosen tab breaks it. 13 px sentence-case labels, 35 px tall. */
@@ -14,49 +13,54 @@
    open button and close mark into it, so the tabs grow from the same width. A label is cut at --sb-tab-label-max. */
 .tabs { --sb-tab-label-max: 100px; --sb-tab-label-least: 44px; }
 .tab { --sb-tab-pad: 14px; --sb-tab-close-room: 32px; box-sizing: border-box; flex: 1 1 0; min-width: calc(2 * var(--sb-tab-pad) + 23px + var(--sb-tab-label-least)); max-width: max-content; position: relative; display: flex; align-items: center; gap: var(--sb-space-6); overflow: hidden; height: 35px; margin-bottom: calc(-1 * var(--sb-space-1)); padding: 0 var(--sb-tab-pad); border: none; border-top: 1px solid transparent; border-right: 1px solid var(--sb-tab-divider); border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-strip); color: var(--sb-muted); font-size: var(--sb-text-13); cursor: pointer; white-space: nowrap; min-height: var(--sb-target, auto);
+  &:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
   &:hover { color: var(--sb-foreground); background: var(--sb-tab-surface); }
   &.selected { color: var(--sb-foreground); background: var(--sb-tab-surface); border-top-color: var(--sb-tab-accent); border-bottom-color: var(--sb-tab-surface); }
+  /* An artifact's tab has its kind's icon, its title cut with an ellipsis, and a close mark. */
+  &:has(> .tab-close) { min-width: calc(var(--sb-tab-pad) + 23px + var(--sb-tab-label-least) + var(--sb-tab-close-room)); }
+  & .tab-label { min-width: var(--sb-tab-label-least); max-width: var(--sb-tab-label-max); overflow: hidden; text-overflow: ellipsis; }
+  /* A fixed tab (Chat, Changes, History, Browser, Console) keeps its whole label at every width, so it never shrinks; only a link's, an artifact's
+     or a file's tab, whose label sits in its open button, is cut. */
+  &:not(.tab-more-button):has(> .tab-label) { flex: none; }
+  &:not(.tab-more-button, .changes-tab):has(> .tab-label) { min-width: 0; }
+  & > .tab-label { min-width: max-content; }
+  /* A tab's unread dot, More's included, is a badge on its icon's top-right corner, ringed in the tab's own fill (operator decision 2026-11-26). Its
+     margins cancel the gap before it, its width and the gap after it, so it reaches 4 px past the icon and changes neither the tab's width nor
+     where its label or close mark sits. */
+  & :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 calc(-1 * var(--sb-space-4)) 0 calc(-1 * var(--sb-space-9)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }
+  &:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }
+  @media (hover: none), (pointer: coarse) {
+    /* On a touch screen a close mark is a 44 px target, its glyph as before, reaching to the tab's end. */
+    --sb-tab-close-room: 50px;
+  }
+  &.tab-more-button.open { color: var(--sb-foreground); background: var(--sb-tab-surface); }
+  @container (max-width: 480px) {
+    /* Under 480 px, as on a phone, the tabs' padding shrinks, so a strip there keeps more of them. */
+    --sb-tab-pad: 9px;
+  }
 }
 .main { --sb-tab-surface: var(--sb-chat-background); }
 .detail { --sb-tab-surface: var(--sb-content); }
 .main, .detail { --sb-tab-strip: light-dark(color-mix(in srgb, var(--sb-tab-surface), var(--sb-shade) 3.5%), color-mix(in srgb, var(--sb-tab-surface), var(--sb-shade) 25%)); }
-/* An artifact's tab has its kind's icon, its title cut with an ellipsis, and a close mark. */
-.tab:has(> .tab-close) { min-width: calc(var(--sb-tab-pad) + 23px + var(--sb-tab-label-least) + var(--sb-tab-close-room)); }
-.tab-open { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sb-space-6); min-width: 0; height: 100%; margin-left: calc(-1 * var(--sb-tab-pad)); padding: 0 0 0 var(--sb-tab-pad); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.tab .tab-label { min-width: var(--sb-tab-label-least); max-width: var(--sb-tab-label-max); overflow: hidden; text-overflow: ellipsis; }
-.tab-open .tab-label { flex: 1 1 auto; }
-/* A fixed tab (Chat, Changes, History, Browser, Console) keeps its whole label at every width, so it never shrinks; only a link's, an artifact's
-   or a file's tab, whose label sits in its open button, is cut. */
-.tab:not(.tab-more-button):has(> .tab-label) { flex: none; }
-.tab:not(.tab-more-button, .changes-tab):has(> .tab-label) { min-width: 0; }
-.tab > .tab-label { min-width: max-content; }
+.tab-open { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sb-space-6); min-width: 0; height: 100%; margin-left: calc(-1 * var(--sb-tab-pad)); padding: 0 0 0 var(--sb-tab-pad); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  & .tab-label { flex: 1 1 auto; }
+}
 .tab .codicon { flex: none; font-size: var(--sb-text-14); }
-/* A tab's unread dot, More's included, is a badge on its icon's top-right corner, ringed in the tab's own fill (operator decision 2026-11-26). Its
-   margins cancel the gap before it, its width and the gap after it, so it reaches 4 px past the icon and changes neither the tab's width nor
-   where its label or close mark sits. */
-.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 calc(-1 * var(--sb-space-4)) 0 calc(-1 * var(--sb-space-9)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }
-.tab:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }
 .tab-close { display: flex; flex: none; align-items: center; margin-right: calc(var(--sb-space-6) - var(--sb-tab-pad)); justify-content: center; width: var(--sb-target, 20px); height: var(--sb-target, 20px); padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; cursor: pointer;
   &:hover { background: color-mix(in srgb, var(--sb-foreground) 15%, transparent); }
-}
-/* On a touch screen a close mark is a 44 px target, its glyph as before, reaching to the tab's end. */
-@media (hover: none), (pointer: coarse) {
-  .tab { --sb-tab-close-room: 50px; }
-  .tab-close { margin-right: calc(-1 * var(--sb-tab-pad)); border-radius: 0; }
+  @media (hover: none), (pointer: coarse) { margin-right: calc(-1 * var(--sb-tab-pad)); border-radius: 0; }
 }
 /* More, its icon alone, at the strip's end after its tabs, while some tabs do not fit or some artifacts are closed, opening a menu of them. It and
    the maximize button have no border of their own, so the last tab's border is the only line between them, whether or not they touch. */
 .tab-more { position: relative; display: flex; flex: none; margin-left: auto;
-  & > .tab { --sb-tab-pad: 12px; flex: none; min-width: 0; max-width: none; border-right: none; }
+  & > .tab { --sb-tab-pad: 12px; flex: none; min-width: 0; max-width: none; border-right: none;
+    @container (max-width: 480px) { --sb-tab-pad: 8px; }
+  }
+  /* At the strip's end; after More, which already sits there, it needs no push of its own. */
+  & + .tab.panel-max { margin-left: 0; }
 }
 /* It has no caret, its menu named by aria-haspopup; on a touch screen it is a 44 px target. */
 @media (hover: none), (pointer: coarse) { .tab.tab-more-button { min-width: var(--sb-target); justify-content: center; } }
-.tab.tab-more-button.open { color: var(--sb-foreground); background: var(--sb-tab-surface); }
-/* Under 480 px, as on a phone, the tabs' padding shrinks, so a strip there keeps more of them. */
-@container (max-width: 480px) {
-  .tab { --sb-tab-pad: 9px; }
-  .tab-more > .tab { --sb-tab-pad: 8px; }
-}
 /* The More menu's rows share its columns, so each row's age lines up under the one above: the title takes the room left and is cut first. The
    menu may reach past its strip, up to 480 px and the viewport's width. */
 .tab-menu { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; max-width: min(480px, calc(100vw - 16px));
@@ -68,8 +72,6 @@
   & .menu-gutter { margin-right: var(--sb-space-6); }
 }
 .tab.panel-max { flex: none; min-width: var(--sb-target, 0); max-width: none; justify-content: center; margin-left: auto; padding: 0 var(--sb-space-10); border-right: none; cursor: pointer; }
-/* At the strip's end; after More, which already sits there, it needs no push of its own. */
-.tab-more + .tab.panel-max { margin-left: 0; }
 /* The maximize button is no tab: it keeps the strip's background when focused or pressed, so it never looks chosen, shows the focus outline
    alone for the keyboard, and takes an icon button's hover where the pointer can hover. */
 .tab.panel-max, .tab.panel-max:hover, .tab.panel-max:focus, .tab.panel-max:active { background: var(--sb-tab-strip); }

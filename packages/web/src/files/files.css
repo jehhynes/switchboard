@@ -24,19 +24,19 @@
 /* The head of an artifact of every type, and of a file's tab, is one bar: the tab surface, 30 px tall (52 px on a touch screen, for its 44 px
    button), and Open in new window as an icon button, a link or not, its glyph 14 px as the tab strip's. */
 .artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: var(--sb-space-6); min-height: 30px; padding: var(--sb-space-4) var(--sb-space-12); border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-surface, transparent);
-  & .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--sb-target, 22px); height: var(--sb-target, 22px); padding: 0; text-decoration: none; }
-  & .icon > .codicon { font-size: var(--sb-text-14); line-height: 1; }
+  & .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--sb-target, 22px); height: var(--sb-target, 22px); padding: 0; text-decoration: none;
+    & > .codicon { font-size: var(--sb-text-14); line-height: 1; }
+  }
+  @media (hover: none), (pointer: coarse) { min-height: 52px; }
+  /* The head shows the type's icon before the title and when it changed after it. A file's tab shows what it is as a badge. A Markdown document, a state's and an artifact's or a file's alike (`md-doc`), is
+     typeset in the theme's colours. */
+  & .artifact-title { font-weight: 600; }
 }
-@media (hover: none), (pointer: coarse) {
-  .artifact-head { min-height: 52px; }
+.artifact-frame { flex: 1; width: 100%; border: 0; background: var(--sb-artifact-background);
+  /* Text, data and code shown as they are, wrapped at the pane's width. */
+  &.artifact-pdf { background: none; }
 }
-.artifact-frame { flex: 1; width: 100%; border: 0; background: var(--sb-artifact-background); }
 .artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-8) var(--sb-space-20) calc(var(--sb-space-60) + var(--sb-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
-/* The head shows the type's icon before the title and when it changed after it. A file's tab shows what it is as a badge. A Markdown document, a state's and an artifact's or a file's alike (`md-doc`), is
-   typeset in the theme's colours. */
-.artifact-head .artifact-title { font-weight: 600; }
-/* Text, data and code shown as they are, wrapped at the pane's width. */
-.artifact-frame.artifact-pdf { background: none; }
 /* A Markdown artifact opened in a window of its own. */
 body.artifact-window { display: flex; flex-direction: column; background: var(--sb-chrome);
   & > .artifact-view { height: 100%; }

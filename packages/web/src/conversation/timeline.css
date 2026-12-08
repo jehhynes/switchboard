@@ -2,21 +2,26 @@
    terminal prompt. */
 /* The conversation is as wide as the width set on its sash (--chat-width), 940 px by default, less the pane's padding. */
 .timeline { list-style: none; margin: 0 auto; padding: 0; max-width: calc(var(--chat-width, 940px) - 40px);
-  & > li { --pad-top: 8px; position: relative; padding-top: var(--pad-top); padding-bottom: var(--sb-space-8); }
-  & > li:first-child { --pad-top: 0px; }
-  & > li.message { padding-bottom: var(--sb-space-4); }
+  & > li { --pad-top: 8px; position: relative; padding-top: var(--pad-top); padding-bottom: var(--sb-space-8);
+    &:first-child { --pad-top: 0px; }
+    &.message { padding-bottom: var(--sb-space-4); }
+    &.reply:has(> .meta) { padding-bottom: 0; }
+    &.artifact { padding-left: var(--sb-space-30); list-style: none;
+      @container conversation (max-width: 600px) { padding-left: var(--sb-space-20); }
+    }
+  }
 }
 .stamp { white-space: nowrap; cursor: default; }
 /* The one line under a message or a reply: its marks from the text's left edge, the copy button first on a reply, its time at the right end. */
-.meta { display: flex; align-items: center; gap: var(--sb-space-8); min-height: 16px; margin-top: var(--sb-space-4); color: var(--sb-muted); font-size: 0.85em; line-height: 16px; }
-.meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sb-space-8); min-width: 0; overflow: hidden; }
-.meta .stamp { flex: none; margin-left: auto; }
-.meta .codicon { font-size: var(--sb-text-12); }
-.meta .voice-mark, .meta .delivery { display: inline-flex; flex: none; align-items: center; gap: var(--sb-space-4); white-space: nowrap; cursor: default; }
-.meta .copy { flex: none; width: 14px; height: 16px; padding: 0; margin: 0;
-  & .codicon { font-size: var(--sb-text-14); }
+.meta { display: flex; align-items: center; gap: var(--sb-space-8); min-height: 16px; margin-top: var(--sb-space-4); color: var(--sb-muted); font-size: 0.85em; line-height: 16px;
+  & .stamp { flex: none; margin-left: auto; }
+  & .codicon { font-size: var(--sb-text-12); }
+  & .voice-mark, & .delivery { display: inline-flex; flex: none; align-items: center; gap: var(--sb-space-4); white-space: nowrap; cursor: default; }
+  & .copy { flex: none; width: 14px; height: 16px; padding: 0; margin: 0;
+    & .codicon { font-size: var(--sb-text-14); }
+  }
 }
-.timeline > li.reply:has(> .meta) { padding-bottom: 0; }
+.meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sb-space-8); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--sb-warning); }
 .meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
   &:hover { text-decoration: underline; }
@@ -25,29 +30,33 @@
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 }
 .message { display: flex; flex-direction: column; align-items: flex-end;
-  & .bubble { display: flex; flex-direction: column; align-items: flex-end; max-width: 85%; }
-  & .bubble > .meta { align-self: stretch; }
+  & .bubble { display: flex; flex-direction: column; align-items: flex-end; max-width: 85%;
+    & > .meta { align-self: stretch; }
+  }
   & .meta-marks { justify-content: flex-end; }
-  & .box { max-width: 100%; margin: 0; border-radius: var(--sb-radius-12) var(--sb-radius-12) var(--sb-radius-4) var(--sb-radius-12); background: var(--sb-message-bubble); padding: var(--sb-space-6) var(--sb-space-12); white-space: pre-wrap; overflow-wrap: anywhere; }
-  & .box.command { font-family: var(--sb-code-font); }
+  & .box { max-width: 100%; margin: 0; border-radius: var(--sb-radius-12) var(--sb-radius-12) var(--sb-radius-4) var(--sb-radius-12); background: var(--sb-message-bubble); padding: var(--sb-space-6) var(--sb-space-12); white-space: pre-wrap; overflow-wrap: anywhere;
+    &.command { font-family: var(--sb-code-font); }
+  }
   &.provisional .box { opacity: 0.7; }
 }
 /* --sb-indent: a reply's text and the Still open section's cards start this far in from the timeline's left edge. */
 .reply { --sb-indent: 30px; padding-left: var(--sb-indent);
-  & .dot { position: absolute; left: 9px; top: calc(var(--pad-top) + 7px + var(--dot-shift, 0px)); width: 7px; height: 7px; border-radius: 50%; background: var(--sb-muted); }
+  & .dot { position: absolute; left: 9px; top: calc(var(--pad-top) + 7px + var(--dot-shift, 0px)); width: 7px; height: 7px; border-radius: 50%; background: var(--sb-muted);
+    @container conversation (max-width: 600px) { left: 4px; }
+  }
   &.aside { color: var(--sb-muted); font-size: 0.92em; }
+  /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it opens it. */
+  &.folded > .body { cursor: pointer; border-radius: var(--sb-radius-4);
+    &:has(.reply-fade:focus-visible) { outline: 1px solid var(--sb-focus); outline-offset: 2px; }
+    @media (hover: hover) {
+      /* The highlight reaches a little past the text without moving it. */
+      &:hover { background: var(--sb-hover); box-shadow: 0 0 0 4px var(--sb-hover); }
+    }
+  }
 }
 .note { text-align: center; color: var(--sb-muted); font-size: 0.92em; }
 .working { display: flex; align-items: center; gap: var(--sb-space-6); padding-left: var(--sb-space-3); font-weight: 500;
   & .codicon { color: var(--sb-progress); font-size: var(--sb-text-16); }
-}
-/* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it opens it. */
-.reply.folded > .body { cursor: pointer; border-radius: var(--sb-radius-4);
-  &:has(.reply-fade:focus-visible) { outline: 1px solid var(--sb-focus); outline-offset: 2px; }
-}
-@media (hover: hover) {
-  /* The highlight reaches a little past the text without moving it. */
-  .reply.folded > .body:hover { background: var(--sb-hover); box-shadow: 0 0 0 4px var(--sb-hover); }
 }
 /* The details after a folded reply's primary response draw in one box, opened or not, which only its height and mask tell apart, so opening a
    reply moves none of its lines. The box holds its details' margins and its first block has none, so the fade starts on text. The page measures
@@ -72,10 +81,10 @@
 .working { display: flex; align-items: center; gap: var(--sb-space-6); flex-wrap: wrap;
   &.waiting .codicon { color: var(--sb-warning); }
   &.waiting .working-label { font-weight: 500; }
+  /* Background work after the turn ended: a quieter line than Thinking. */
+  &.background { color: var(--sb-muted); font-weight: normal; }
 }
 .working-detail { color: var(--sb-muted); font-size: 0.92em; }
-/* Background work after the turn ended: a quieter line than Thinking. */
-.working.background { color: var(--sb-muted); font-weight: normal; }
 /* A session's pending question or approval. */
 .request { margin: var(--sb-space-8) auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: var(--sb-space-8); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-8); background: var(--sb-input); }
 .request-title { display: flex; align-items: center; gap: var(--sb-space-6); font-weight: 500; margin-bottom: var(--sb-space-8);
@@ -85,7 +94,6 @@
 .request-button { padding: var(--sb-space-4) var(--sb-space-12); border: 1px solid var(--sb-button-border); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer;
   &:hover { background: var(--sb-button-secondary-hover); }
 }
-.timeline > li.artifact { padding-left: var(--sb-space-30); list-style: none; }
 /* A conversation under 600 px wide, on a phone or in a narrow column, gives its text the width: 8 px at its sides, a 20 px gutter for the
    replies' dots, a shallower list indent, and our messages' bubbles that stop 24 px short of the left side. A wider one keeps the room messaging
    apps leave. */
@@ -93,9 +101,7 @@
   .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --sb-scroll-pad: 8px; padding-left: var(--sb-scroll-pad); padding-right: var(--sb-scroll-pad); }
   .timeline { max-width: calc(var(--chat-width, 940px) - 16px); }
   .reply, .still-open { --sb-indent: 20px; }
-  .timeline > li.artifact { padding-left: var(--sb-space-20); }
   .still-open { max-width: calc(var(--chat-width, 940px) - 16px); }
-  .reply .dot { left: 4px; }
   .message .bubble { max-width: calc(100% - 24px); }
 }
 /* A prompt a session waits on in its terminal (architecture.md § Web page): the screen's lines as the terminal draws them, then a button per option. */

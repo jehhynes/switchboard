@@ -18,6 +18,8 @@
   &:hover, &:focus { outline: none; background: var(--sb-menu-selection); color: var(--sb-foreground); }
   &:disabled { cursor: default; opacity: 0.5; }
   &.submenu-row { padding-left: var(--sb-space-16); }
+  &:hover .menu-note, &:focus .menu-note { color: inherit; opacity: 0.8; }
+  &[aria-haspopup] > .codicon { margin-left: auto; }
 }
 .menu-gutter { display: flex; flex: none; align-items: center; justify-content: center; width: 28px;
   & .codicon { font-size: var(--sb-text-14); }
@@ -26,7 +28,5 @@
 .menu-row > .codicon, .menu-row > .provider, .menu-row > .count { flex: none; }
 .menu-row .count { box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 var(--sb-space-5); border-radius: var(--sb-radius-8); text-align: center; font-size: var(--sb-text-11); line-height: 16px; color: var(--sb-badge-foreground); background: var(--sb-badge); }
 .menu-note { flex: none; margin-left: var(--sb-space-24); color: var(--sb-muted); }
-.menu-row:hover .menu-note, .menu-row:focus .menu-note { color: inherit; opacity: 0.8; }
-.menu-row[aria-haspopup] > .codicon { margin-left: auto; }
 .menu-separator { height: 1px; margin: var(--sb-space-4) var(--sb-space-10); background: var(--sb-menu-separator); }
 .menu-message { max-width: 320px; padding: var(--sb-space-5) var(--sb-space-16) var(--sb-space-5) var(--sb-space-34); color: var(--sb-muted); white-space: normal; }

@@ -9,6 +9,11 @@
 .server-log-tools { display: flex; flex-wrap: wrap; gap: var(--sb-space-8) var(--sb-space-16); align-items: center; flex: none;
   & .dialog-input { flex: 1 1 120px; min-width: 0; width: auto; min-height: var(--sb-target, 32px); max-height: none; }
   & label { display: inline-flex; gap: var(--sb-space-4); align-items: center; min-height: var(--sb-target, 32px); }
+  & .server-log-area, & .server-log-source { flex: 0 1 160px; }
+  @media (max-width: 600px) {
+    &.server-log-levels { flex-wrap: nowrap; overflow-x: auto; }
+    & .server-log-area { flex: 0 0 140px; }
+  }
 }
 .server-log-live { display: flex; flex-wrap: wrap; gap: var(--sb-space-8) var(--sb-space-16); align-items: center; justify-content: space-between; flex: none; }
 .server-log-failing { color: var(--sb-warning); }
@@ -25,8 +30,9 @@
 .server-log-day { margin: var(--sb-space-6) 0 var(--sb-space-2); color: var(--sb-muted); font-family: var(--sb-font, sans-serif); border-bottom: 1px solid var(--sb-border); }
 .server-log-chip { min-height: var(--sb-target, 28px); padding: 0 var(--sb-space-10); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-14); background: transparent; color: var(--sb-foreground); cursor: pointer;
   &[aria-pressed="true"] { background: var(--sb-button); border-color: var(--sb-button); color: var(--sb-button-foreground); }
+  @media (max-width: 600px) { flex: none; }
 }
-.server-log-tools .server-log-area, .server-log-tools .server-log-source { flex: 0 1 160px; }
-.server-log-errors { border: none; background: none; padding: 0; color: var(--sb-error); text-decoration: underline; cursor: pointer; }
+.server-log-errors { border: none; background: none; padding: 0; color: var(--sb-error); text-decoration: underline; cursor: pointer;
+  @media (max-width: 600px) { flex: none; }
+}
 .server-log-earlier { padding-bottom: var(--sb-space-8); font-family: var(--sb-font, sans-serif); white-space: normal; }
-@media (max-width: 600px) { .server-log-tools.server-log-levels { flex-wrap: nowrap; overflow-x: auto; } .server-log-chip { flex: none; } .server-log-tools .server-log-area { flex: 0 0 140px; } .server-log-errors { flex: none; } }

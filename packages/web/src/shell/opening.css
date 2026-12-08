@@ -8,7 +8,9 @@ button.picker.opening-title { background: transparent; cursor: default; font-wei
 :is(.opening-line, .message .box.opening-box, .opening-skeleton) { background: color-mix(in srgb, var(--sb-foreground) 8%, transparent); }
 /* The column right of the conversation: a loading note and two blocks. */
 .opening-side { display: flex; flex-direction: column; gap: var(--sb-space-10); padding: var(--sb-space-12) var(--sb-space-16); }
-.opening-skeleton { height: 46px; width: 85%; border-radius: var(--sb-radius-8); }
+.opening-skeleton { height: 46px; width: 85%; border-radius: var(--sb-radius-8);
+  &.short { width: 55%; }
+}
 .opening-failed { margin: auto; max-width: 28rem; padding: var(--sb-space-32) var(--sb-space-20); text-align: center;
   & h3 { margin: 0 0 var(--sb-space-8); font-size: var(--sb-text-15); font-weight: 600; }
 }
@@ -20,4 +22,3 @@ button.picker.opening-title { background: transparent; cursor: default; font-wei
   & .tab { cursor: default; opacity: 0.5; }
 }
 #root.item-opening #composer, #root.item-opening #note { visibility: hidden; }
-.opening-skeleton.short { width: 55%; }

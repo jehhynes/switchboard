@@ -176,7 +176,7 @@ describe("an artifact view's head", () => {
     expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-surface, transparent); }');
     expect(css).toContain('.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--sb-target, 22px); height: var(--sb-target, 22px); padding: 0; text-decoration: none; }');
     expect(css).toContain('.artifact-head .icon > .codicon { font-size: 14px; line-height: 1; }');
-    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  \.artifact-head \{ min-height: 52px; \}\n\}/);
+    expect(css).toContain('@media (hover: none), (pointer: coarse) { .artifact-head { min-height: 52px; } }');
     // No other rule sizes its button or glyph, as the bars' touch rule did.
     expect(css.match(/\.artifact-head[^{]*\{[^}]*(min-width|min-height|font-size)/g)).toEqual(['.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height', '.artifact-head .icon > .codicon { font-size', '.artifact-head { min-height']);
   });
@@ -191,7 +191,7 @@ describe('the tab strip on a narrow screen', () => {
     // No container rule hides a tab, its label or a close mark: tabs that do not fit go into More instead.
     expect(css).not.toMatch(/@container[^{]*\{[^@]*\.tab[^{]*\{[^}]*display: (?:none|var)/);
     expect(css).not.toContain('--sb-tab-label-display');
-    expect(css).toMatch(/@container \(max-width: 480px\) \{\n  \.tab \{ --sb-tab-pad: 9px; \}/);
+    expect(css).toContain('@container (max-width: 480px) { .tab { --sb-tab-pad: 9px; } }');
   });
 
   it('puts the Changes bar\'s note on its own row on a touch screen under 480 px', () => {

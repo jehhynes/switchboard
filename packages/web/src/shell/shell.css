@@ -17,7 +17,12 @@ textarea { overscroll-behavior: none; }
    editor's colour (--sb-content), the deepest of the scheme as in VS Code's 2026 themes; the conversation and the bars take the side bar's
    (--sb-chrome), a step more moderate. */
 :root { --sb-chat-background: var(--sb-chrome); --sb-bar-background: var(--sb-chrome); }
-body { color: var(--sb-foreground); background: var(--sb-content); font-family: var(--sb-font); font-size: var(--sb-font-size); line-height: 1.5; }
+body { color: var(--sb-foreground); background: var(--sb-content); font-family: var(--sb-font); font-size: var(--sb-font-size); line-height: 1.5;
+  @media (display-mode: standalone) {
+    /* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
+    &::before { content: ''; position: fixed; inset: var(--sb-top) 0 auto 0; z-index: var(--sb-z-top-line); height: 1px; background: var(--sb-raised-border); pointer-events: none; }
+  }
+}
 /* The band at the page's top (#safe-top, below): the status bar's inset, 0 under an iPhone's opaque status bar. Everything at the top starts
    below it. */
 :root { --sb-top: env(safe-area-inset-top); }
@@ -74,14 +79,27 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
   :root { --sb-target: 44px; --sb-target-small: 32px; }
 }
 :is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--sb-z-bar-menu); }
-/* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
-@media (display-mode: standalone) { body::before { content: ''; position: fixed; inset: var(--sb-top) 0 auto 0; z-index: var(--sb-z-top-line); height: 1px; background: var(--sb-raised-border); pointer-events: none; } }
 /* Safe areas (viewport-fit=cover): on a phone the page keeps out of the notch, the rounded corners and the home indicator. The bars' colour
    fills any band under the status bar: #safe-top is a full-width fixed element as tall as the top inset, 0 under an opaque status bar, where
    the top bars themselves are the page's top edge (above), and the side bands are #root's own. Each column pads its bottom, so its own colour runs under the home
    indicator. Every inset is 0 on a desktop and under an opaque status bar. */
 #safe-top { position: fixed; inset: 0 0 auto 0; z-index: var(--sb-z-top-band); height: var(--sb-top); background: var(--sb-bar-background); pointer-events: none; }
-#root { box-sizing: border-box; display: flex; height: 100%; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sb-bar-background); }
+#root { box-sizing: border-box; display: flex; height: 100%; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sb-bar-background);
+  /*
+   * Phone first: in the phone's layout (html.phone, set by pageLayout.ts from `isPhone` in layout.ts: under 768 px wide, or a phone's screen in
+   * either orientation) the list and the conversation are each a full-width view, the list until a work item is opened, the conversation with a
+   * Back button at the start of its header; touch targets are at least 44 px tall. Outside it the list is the side column while pinned at its
+   * header's pin, and unpinned (pageLayout.ts, which sets #root.drawers) a drawer over the conversation's left edge (list.css), shown by the header's
+   * Work items button in Back's place. With no work item open it is the side column either way, and the pin is left out. Every other switch is by the page's width and the kept widths alone, so a desktop window narrowed to a phone's width gets the
+   * phone's layout.
+   */
+  &.listing > .main, &:not(.listing) > .side { display: none; }
+  /* Where the tabs fold into the conversation's, as on a phone, the other tabs get the whole height while dictation is off: the composer and the
+     ended session's note above it show only on the Chat tab (#root.off-conversation, set by pageTree.tsx), hidden rather than removed so the
+     draft, attachments and live words stay. While dictation is on pageTree.tsx leaves the class off, so the composer shows
+     under every tab, which ends above it, as dictation's sign. A wide layout always shows the conversation here. */
+  &.off-conversation #note, &.off-conversation #composer { display: none; }
+}
 /* The bottom: every scroller runs to the screen's bottom edge, under the home indicator, as a native list does, and pads the end of its content
    by --sb-end, the home indicator's inset, so its last item still scrolls clear of it. Under a shown composer the inset is 0: the composer
    is the bottom (its footer's buttons move in from the rounded corners instead, below). */
@@ -119,20 +137,12 @@ button { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
 .empty, .notice { margin: var(--sb-space-8) 0; color: var(--sb-muted); }
 .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-/*
- * Phone first: in the phone's layout (html.phone, set by pageLayout.ts from `isPhone` in layout.ts: under 768 px wide, or a phone's screen in
- * either orientation) the list and the conversation are each a full-width view, the list until a work item is opened, the conversation with a
- * Back button at the start of its header; touch targets are at least 44 px tall. Outside it the list is the side column while pinned at its
- * header's pin, and unpinned (pageLayout.ts, which sets #root.drawers) a drawer over the conversation's left edge (list.css), shown by the header's
- * Work items button in Back's place. With no work item open it is the side column either way, and the pin is left out. Every other switch is by the page's width and the kept widths alone, so a desktop window narrowed to a phone's width gets the
- * phone's layout.
- */
-#root.listing > .main, #root:not(.listing) > .side { display: none; }
-/* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved
-   left until the conversation leaves, as iOS's navigation shows the view below. swipeBack.ts sets the transforms and the shade's opacity. */
-:where(html.phone) #root.swiping:not(.listing) > .side { box-sizing: border-box; display: flex; position: fixed; inset: 0; z-index: 1; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); will-change: transform; }
-:where(html.phone) #root.swiping > .main { position: relative; z-index: 3; will-change: transform; box-shadow: 0 0 12px var(--sb-swipe-shadow); }
-:where(html.phone) #root.swiping { user-select: none; -webkit-user-select: none; }
+:where(html.phone) #root.swiping { user-select: none; -webkit-user-select: none;
+  /* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved
+     left until the conversation leaves, as iOS's navigation shows the view below. swipeBack.ts sets the transforms and the shade's opacity. */
+  &:not(.listing) > .side { box-sizing: border-box; display: flex; position: fixed; inset: 0; z-index: 1; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); will-change: transform; }
+  & > .main { position: relative; z-index: 3; will-change: transform; box-shadow: 0 0 12px var(--sb-swipe-shadow); }
+}
 .swipe-shade { position: fixed; inset: 0; z-index: 2; background: var(--sb-shade); opacity: 0; pointer-events: none; }
 /* A sash resizes the pane before it (resizer in sashes.ts, which keeps the width in --side-width or --chat-width), drawn as VS Code's:
    invisible until hovered, dragged or focused, then a 4 px line in the sash colour over the edge, taking no width of its own, the page's
@@ -161,11 +171,13 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
      so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
      everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. */
   & :hover { --sb-touch-target: 1; }
+  @media (max-width: 600px) {
+    /* A narrow screen gives the conversation its width: less padding round the panes' content. */
+    --sb-scroll-pad: 12px; padding: var(--sb-space-12) var(--sb-scroll-pad) calc(var(--sb-space-12) + var(--sb-end) + var(--sb-update-space, 0px));
+  }
 }
 /* What a pane host shows, in a box of its own that moves with it between hosts (panes.tsx); the box itself takes no part in the layout. */
 .pane-box { display: contents; }
-/* A narrow screen gives the conversation its width: less padding round the panes' content. */
-@media (max-width: 600px) { .scroll { --sb-scroll-pad: 12px; padding: var(--sb-space-12) var(--sb-scroll-pad) calc(var(--sb-space-12) + var(--sb-end) + var(--sb-update-space, 0px)); } }
 /* iOS zooms the page into a text field under 16 px when it takes the focus, so on a touch screen every field types at 16 px. */
 @media (hover: none), (pointer: coarse) {
   input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: var(--sb-text-16) !important; }
@@ -177,11 +189,6 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
    The conversation's pane keeps the width set on its sash, 940 px by default, its timeline and composer as wide as with the column hidden, and
    the column, at least 360 px (DETAIL_MIN), takes the rest of the width, so a wide screen gives the status and artifacts the room. */
 .detail { display: none; }
-/* Where the tabs fold into the conversation's, as on a phone, the other tabs get the whole height while dictation is off: the composer and the
-   ended session's note above it show only on the Chat tab (#root.off-conversation, set by pageTree.tsx), hidden rather than removed so the
-   draft, attachments and live words stay. While dictation is on pageTree.tsx leaves the class off, so the composer shows
-   under every tab, which ends above it, as dictation's sign. A wide layout always shows the conversation here. */
-#root.off-conversation #note, #root.off-conversation #composer { display: none; }
 :where(html:not(.phone)) #root.wide > .main { flex: 0 1 var(--chat-width, 940px); }
 :where(html:not(.phone)) #root.wide > .chat-sash { display: block; }
 :where(html:not(.phone)) #root.wide > .detail { display: flex; flex: 1 1 360px; flex-direction: column; min-width: 360px; background: var(--sb-content); border-left: 1px solid var(--sb-border); }

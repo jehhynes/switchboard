@@ -149,7 +149,7 @@ describe('the page on a phone', () => {
     // Each bar's stylesheet has the rule, after that bar's own sizes.
     for (const bar of ['.header', '.list-header', '.settings-head', '.changes-bar']) {
       const icon = `${bar} :is(button.icon, a.icon, button.actions)`;
-      const touch = new RegExp(`@media \\(hover: none\\), \\(pointer: coarse\\) \\{\\n  ${icon.replace(/[.()]/g, '\\$&')} \\{([^}]*)\\}\\n  ${icon.replace(/[.()]/g, '\\$&')} > \\.codicon \\{([^}]*)\\}`).exec(css);
+      const touch = new RegExp(`@media \\(hover: none\\), \\(pointer: coarse\\) \\{\\s+${icon.replace(/[.()]/g, '\\$&')} \\{([^}]*)\\}\\s+${icon.replace(/[.()]/g, '\\$&')} > \\.codicon \\{([^}]*)\\}`).exec(css);
 
       expect(touch?.[1], bar).toContain('align-items: center; justify-content: center;');
       // By descent, not as a child, so a header button inside its menu's anchor is as large as the buttons beside it.
