@@ -7,8 +7,8 @@ import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, SessionConversation,
 import { sessionView } from '../conversation.js';
 import { QUESTIONS_SETTLE_MS } from '../questions.js';
 import { Activity } from '../../activity.js';
-import type { QuestionsView } from '@switchboard/core/questionRoutes';
-import type { UsageWindow } from '@switchboard/core/sessionRoutes';
+import type { QuestionsView } from '@switchboard/shared/routes/questionRoutes';
+import type { UsageWindow } from '@switchboard/shared/routes/sessionRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';

@@ -1,6 +1,6 @@
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import { rowKey } from './listState.js';
 
 const ESTIMATE = 72;

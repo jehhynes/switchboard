@@ -1,6 +1,6 @@
 // Holds a server test's 200 answers to their route's declared response, so an answer that drifts from its declaration fails the test that got it.
-import type { ControlRoute, Route } from '@switchboard/core/route';
-import type { Schema } from '@switchboard/core/schema';
+import type { ControlRoute, Route } from '@switchboard/shared/routes/route';
+import type { Schema } from '@switchboard/shared/routes/schema';
 import type { Reply, RouteHandler } from '../routeHandler.js';
 
 /** `reply`, once a 200 JSON answer parses as the route's declared response. */

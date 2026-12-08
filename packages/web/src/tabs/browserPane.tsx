@@ -1,6 +1,6 @@
 // The Browser pane (architecture.md § Embedded link tabs): the slot the extension's host shows the website frame over, with the ordinary page's
 // toolbar, or, without the extension, the link offered in a browser tab and the extension's download.
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { IframeBrowser } from './iframeBrowser.js';

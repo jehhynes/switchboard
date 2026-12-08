@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contractLines, playbookOptions, reportLine, reportTool, reportTools, reportUsage, usageLine } from '../reports.js';
-import { reportInput } from '../reportArgs.js';
+import { reportInput } from '@switchboard/shared/reports/reportArgs';
 import type { ReportRecords, ReportTool } from '../reports.js';
 import { applyReport } from '../reportsStore.js';
 import type { ReportStore } from '../reportsStore.js';

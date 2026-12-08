@@ -1,7 +1,7 @@
 // The composer's `@` file list and `/` command list: what the text before the caret asks for, the option the arrow keys mark, and the option
 // chosen into the box. The `composerList` slice holds the list shown; only this module writes it.
-import { COMMANDS } from '@switchboard/core/sessionRoutes';
-import { PICKER_FILES } from '@switchboard/core/sessionInputRoutes';
+import { COMMANDS } from '@switchboard/shared/routes/sessionRoutes';
+import { PICKER_FILES } from '@switchboard/shared/routes/sessionInputRoutes';
 import { read } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { SelectionSlice } from '../shell/selection.js';

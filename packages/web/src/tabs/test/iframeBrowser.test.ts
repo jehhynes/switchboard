@@ -3,8 +3,8 @@ import { IframeBrowser, canInstallExtension, colorAlpha, frameCover } from '../i
 import { frameLink, frameUrl, frameLinks } from '../linkTab.js';
 import { linksSlice } from '../linksSlice.js';
 import { Store } from '../../shell/store.js';
-import { FRAME_HOLES_MAX } from '@switchboard/core/embedding';
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import { FRAME_HOLES_MAX } from '@switchboard/shared/routes/embedding';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { h } from 'preact';
 import { BrowserPane } from '../browserPane.js';

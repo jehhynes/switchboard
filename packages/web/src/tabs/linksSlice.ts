@@ -1,6 +1,6 @@
 // The link tabs' slice (architecture.md § Embedded link tabs): the followed row's link tabs and each work item's as left, what the browser
 // extension answered, the pool ticket shown and what the extension's host asked to show. Only this module writes it.
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { Store } from '../shell/store.js';
 import { frameItem, frameLink, frameLinks, frameUrl } from './linkTab.js';

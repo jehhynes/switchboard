@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILE_RENDERERS } from '../../files/fileRenderers.js';
 import { fileKind } from '../../files/repositoryModel.js';
 import { worktreeTarget } from '../../changes/changesMarkdown.js';
-import type { ChangesList } from '@switchboard/core/changeRoutes';
+import type { ChangesList } from '@switchboard/shared/routes/changeRoutes';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { rendered } from '../../test/rendered.js';

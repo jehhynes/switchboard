@@ -1,7 +1,7 @@
-import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/core/marks';
-import type { BoardTicket } from '@switchboard/core/extensionRoutes';
-import type { Group } from '@switchboard/core/marks';
-import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
+import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/shared/list/marks';
+import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import type { Group } from '@switchboard/shared/list/marks';
+import { BOARD_TICKETS } from '@switchboard/shared/routes/extensionRoutes';
 import { PROJECT, REFRESH_MS, issueKey, itemHref, tableRows } from './board.js';
 import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/server.js';
 import type { FetchWithSignal, ServerRoutes } from '../bridge/server.js';

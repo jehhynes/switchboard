@@ -1,7 +1,8 @@
 // The New session form's provider choice (PRD R122): the providers whose CLI the server finds, and each one's models.
 import { providerDescriptor, providerValues } from '@switchboard/core';
-import type { ProviderKind, Registry } from '@switchboard/core';
-import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
+import type { ProviderKind } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
+import { PROVIDER_LIST } from '@switchboard/shared/routes/newSessionRoutes';
 import type { Config } from '../settings/config.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';

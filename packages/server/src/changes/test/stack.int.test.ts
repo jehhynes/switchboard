@@ -14,7 +14,7 @@ import { keyedStack } from './keyed.js';
 import type { PageStackDeps, StackView } from '../stack.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
-import { STACK } from '@switchboard/core/changeRoutes';
+import { STACK } from '@switchboard/shared/routes/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
 
 beforeAll(() => isolateGit());

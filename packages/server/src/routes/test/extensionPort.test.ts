@@ -1,7 +1,7 @@
 import { request } from 'node:http';
 import { createServer } from 'node:net';
-import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/core';
-import type { BoardTicket, IframeState } from '@switchboard/core';
+import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
+import type { BoardTicket, IframeState } from '@switchboard/shared/routes/extensionRoutes';
 import { afterEach, describe, expect, it } from 'vitest';
 import { listenExtension } from '../extensionPort.js';
 import type { ExtensionPort } from '../extensionPort.js';

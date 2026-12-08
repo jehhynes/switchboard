@@ -4,7 +4,7 @@
  * console drawn in light colours (mechanics M106, M126).
  */
 
-import type { TerminalColorMap } from '@switchboard/core';
+import type { TerminalColorMap } from '@switchboard/shared/routes/sessionInputRoutes';
 
 /** xterm.js's theme options and the page's terminal variables for them, which theme.css sets in both schemes. */
 export const TERMINAL_VARIABLES: Readonly<Record<string, string>> = {

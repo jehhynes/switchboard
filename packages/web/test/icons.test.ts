@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MARK_GLYPHS, MARK_ICONS } from '@switchboard/core/marks';
+import { MARK_GLYPHS, MARK_ICONS } from '@switchboard/shared/list/marks';
 import { EXTRA_RANGE, ICON_FONT, ICONS_DIR } from '@switchboard/core/icons';
 import { PAGE_ASSETS } from '@switchboard/web';
-import type { Mark } from '@switchboard/core/marks';
+import type { Mark } from '@switchboard/shared/list/marks';
 
 const codicons = createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.css');
 /** The codicon.css the page serves: Codicons' own, then Switchboard's extra icons. */

@@ -1,6 +1,6 @@
 // Which of a commit's dates the page shows: git's author date by default, or its committer date, which a rebase, amend, cherry-pick or squash
 // rewrites (PRD R118). Chosen on the Changes tab's `⋯` menu and kept in local storage, as Wrap is, so it holds where Settings cannot be changed.
-import type { CommitInfo } from '@switchboard/core/changeRoutes';
+import type { CommitInfo } from '@switchboard/shared/routes/changeRoutes';
 import { fullTime } from '../shell/formatTime.js';
 import { device } from '../shell/deviceStorage.js';
 

@@ -1,4 +1,4 @@
-import type { Issue, JsonObject } from '@switchboard/core/settingsRoutes';
+import type { Issue, JsonObject } from '@switchboard/shared/routes/settingsRoutes';
 import { type FieldOption, type Section, type SectionView, fieldView, getAt, json } from './fields.js';
 import type { PlaybookTable } from './pages/playbooks.js';
 import type { EditorState } from './settingsModel.js';

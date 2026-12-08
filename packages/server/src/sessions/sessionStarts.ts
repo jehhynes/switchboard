@@ -1,7 +1,8 @@
 import { existsSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
-import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartResult, StartSession, StopFailure, StopSession, StopTarget } from '@switchboard/core';
+import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Session, SessionQueries, StartResult, StartSession, StopFailure, StopSession, StopTarget } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
 import type { LaneOperation, SessionLanes } from './lanes.js';
 
 /** What starting sessions and settling the starts a stopped server left reach. */

@@ -4,7 +4,7 @@ import { drawSideSwitch, drawTabs } from './strips.js';
 import { artifactUrl } from '../../files/artifactFiles.js';
 import { closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../../files/artifactState.js';
 import type { TabFit } from '../tabs.js';
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
 import { html } from '../../test/html.js';
 import { frameLink } from '../linkTab.js';
 import { changesTab, newChanges } from '../../changes/changes.js';

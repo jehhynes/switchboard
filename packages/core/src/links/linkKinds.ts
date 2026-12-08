@@ -1,5 +1,5 @@
-import { registry } from '../registry.js';
-import type { Registry } from '../registry.js';
+import { registry } from '@switchboard/shared/registry';
+import type { Registry } from '@switchboard/shared/registry';
 import type { LinkContext, LinkKind, LinkKindEntry, LinkView } from '../contract/linkKind.js';
 import type { SourceLink } from '../contract/source.js';
 

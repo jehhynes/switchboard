@@ -10,7 +10,10 @@ import {
   templateError,
   TRIAGE_VARIABLES,
 } from '@switchboard/core';
-import type { Issue, Json, Playbook, PlaybookError, Provider, ProviderDeclarations, Result, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
+import type { Issue } from '@switchboard/shared/settings/issue';
+import type { Json } from '@switchboard/shared/routes/settingsRoutes';
+import type { Playbook, PlaybookError, Provider, ProviderDeclarations, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
+import type { Result } from '@switchboard/shared/routes/schema';
 import { noKind, parseOptions, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 

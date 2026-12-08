@@ -1,5 +1,5 @@
 import type { ConversationMessage, LogLevel, Session, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard } from '@switchboard/core';
-import type { ContextParts, ContextView, ProviderContextDetails, SlashCommand } from '@switchboard/core/sessionRoutes';
+import type { ContextParts, ContextView, ProviderContextDetails, SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
 import { SUPERSEDED } from '@switchboard/core';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';

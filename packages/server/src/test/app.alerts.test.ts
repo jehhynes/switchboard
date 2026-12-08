@@ -18,10 +18,10 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, systemAlerts, routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
-import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
-import { PAGE_FOCUS, SELECT } from '@switchboard/core/selectionRoutes';
-import { NOTICE_DISMISS, PAGE_LIST } from '@switchboard/core/listHeaderRoutes';
-import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
+import { NEW_SESSION } from '@switchboard/shared/routes/newSessionRoutes';
+import { PAGE_FOCUS, SELECT } from '@switchboard/shared/routes/selectionRoutes';
+import { NOTICE_DISMISS, PAGE_LIST } from '@switchboard/shared/routes/listHeaderRoutes';
+import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/shared/routes/heldRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 

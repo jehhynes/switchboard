@@ -1,12 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { heldRecord } from '@switchboard/claude';
-import { Store } from '@switchboard/core';
-import { SUPERSEDED } from '@switchboard/core';
+import { Store, SUPERSEDED } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
-import { ROW_ACTION } from '@switchboard/core/workItemActionRoutes';
-import { SELECT } from '@switchboard/core/selectionRoutes';
-import { SEND } from '@switchboard/core/conversationRoutes';
+import { ROW_ACTION } from '@switchboard/shared/routes/workItemActionRoutes';
+import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
+import { SEND } from '@switchboard/shared/routes/conversationRoutes';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { describe, expect, it, vi } from 'vitest';

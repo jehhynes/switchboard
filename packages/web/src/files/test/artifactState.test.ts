@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../artifactState.js';
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
 
 const artifact = (index: number): ArtifactView => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 1_000 + index });
 const eight = [0, 1, 2, 3, 4, 5, 6, 7].map(artifact);

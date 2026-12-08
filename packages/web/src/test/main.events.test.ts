@@ -1,7 +1,7 @@
 // The page stream's events (architecture.md § Web page): each is declared once, and the page decodes every frame by its declaration.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { decodePageEvent, PAGE_EVENTS } from '@switchboard/core/pageEvents';
-import type { NativeRequest, TerminalPrompt } from '@switchboard/core/sessionRoutes';
+import { decodePageEvent, PAGE_EVENTS } from '@switchboard/shared/routes/pageEvents';
+import type { NativeRequest, TerminalPrompt } from '@switchboard/shared/routes/sessionRoutes';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { artifact, FakeSource, listGroup, listRow, message, scope, session, serverAnswer } from './pageFixtures.js';

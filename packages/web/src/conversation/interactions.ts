@@ -1,15 +1,15 @@
 // What a session asks the operator, answered on the page (architecture.md § Web page): the question cards of its replies (PRD R103), whose drafts
 // the server keeps for every page, the requests its provider asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
-import type { CardDraft as SharedDraft, LedgerCard } from '@switchboard/core/questionRoutes';
-import type { ScreenPrompt } from '@switchboard/core/sessionRoutes';
-import { SEND } from '@switchboard/core/conversationRoutes';
-import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/core/questionRoutes';
-import { PROMPT } from '@switchboard/core/sessionRoutes';
-import type { Send } from '@switchboard/core/conversationRoutes';
-import { ANSWER, PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
-import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
-import { cardSteps, currentStep, picked } from '@switchboard/core/questions';
+import type { CardDraft as SharedDraft, LedgerCard } from '@switchboard/shared/routes/questionRoutes';
+import type { ScreenPrompt } from '@switchboard/shared/routes/sessionRoutes';
+import { SEND } from '@switchboard/shared/routes/conversationRoutes';
+import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/shared/routes/questionRoutes';
+import { PROMPT } from '@switchboard/shared/routes/sessionRoutes';
+import type { Send } from '@switchboard/shared/routes/conversationRoutes';
+import { ANSWER, PROMPT_KEY } from '@switchboard/shared/routes/sessionInputRoutes';
+import type { PromptKeyName } from '@switchboard/shared/routes/sessionInputRoutes';
+import { cardSteps, currentStep, picked } from '@switchboard/shared/conversation/questions';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import { clearToast, showToast } from '../shell/toast.js';

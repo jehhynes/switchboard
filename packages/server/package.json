@@ -37,6 +37,7 @@
     "@switchboard/core": "*",
     "@switchboard/github": "*",
     "@switchboard/holder": "*",
+    "@switchboard/shared": "*",
     "@switchboard/web": "*",
     "@switchboard/zoho": "*"
   },

@@ -1,6 +1,6 @@
 import { chromeManifest as manifest } from '../../manifest.mjs';
-import { EXTENSION_PORT as SERVER_EXTENSION_PORT } from '@switchboard/core';
-import { IFRAME, SNOOZED } from '@switchboard/core/extensionRoutes';
+import { EXTENSION_PORT as SERVER_EXTENSION_PORT } from '@switchboard/shared/folders/serverRecord';
+import { IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
 import { describe, expect, it, vi } from 'vitest';
 import { EXTENSION_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../server.js';
 import { atDeadline, hungServer, stalledServer } from '../../test/deadline.js';

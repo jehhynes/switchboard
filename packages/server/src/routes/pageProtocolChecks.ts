@@ -4,13 +4,13 @@
  */
 
 import type { NativeRequest } from '@switchboard/core';
-import type { ChangeRow as WireChangeRow, ChangesList as WireChangesList, DiffData as WireDiffData, FileData as WireFileData } from '@switchboard/core/changeRoutes';
-import type { MessageView as WireMessageView, ReplyView as WireReplyView, StateView as WireStateView } from '@switchboard/core/conversationRoutes';
-import type { ArtifactView as WireArtifactView } from '@switchboard/core/fileRoutes';
-import type { HistoryCategory as WireHistoryCategory, HistoryEntry as WireHistoryEntry, HistoryLink as WireHistoryLink, HistorySection as WireHistorySection, HistoryView as WireHistoryView } from '@switchboard/core/historyRoutes';
-import type { InfoNotice as WireInfoNotice, PageGroup as WirePageGroup, PageHeader as WirePageHeader, PageNotice as WirePageNotice, PageRow as WirePageRow, SourceGroup as WireSourceGroup } from '@switchboard/core/listHeaderRoutes';
-import type { ScopeView as WireScopeView, WorkItemEntry as WireWorkItemEntry } from '@switchboard/core/selectionRoutes';
-import type { NativeRequest as WireNativeRequest, SessionView as WireSessionView } from '@switchboard/core/sessionRoutes';
+import type { ChangeRow as WireChangeRow, ChangesList as WireChangesList, DiffData as WireDiffData, FileData as WireFileData } from '@switchboard/shared/routes/changeRoutes';
+import type { MessageView as WireMessageView, ReplyView as WireReplyView, StateView as WireStateView } from '@switchboard/shared/routes/conversationRoutes';
+import type { ArtifactView as WireArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { HistoryCategory as WireHistoryCategory, HistoryEntry as WireHistoryEntry, HistoryLink as WireHistoryLink, HistorySection as WireHistorySection, HistoryView as WireHistoryView } from '@switchboard/shared/routes/historyRoutes';
+import type { InfoNotice as WireInfoNotice, PageGroup as WirePageGroup, PageHeader as WirePageHeader, PageNotice as WirePageNotice, PageRow as WirePageRow, SourceGroup as WireSourceGroup } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { ScopeView as WireScopeView, WorkItemEntry as WireWorkItemEntry } from '@switchboard/shared/routes/selectionRoutes';
+import type { NativeRequest as WireNativeRequest, SessionView as WireSessionView } from '@switchboard/shared/routes/sessionRoutes';
 import type { ArtifactView, MessageView, ReplyView, ScopeView, SessionView, StateView, WorkItemEntry } from '../conversation/conversation.js';
 import type { PageHeader, PageListGroup, PageRow, SourceGroup } from '../read-model/readModel.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';

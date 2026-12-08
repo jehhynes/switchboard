@@ -1,6 +1,6 @@
 import type { PageStateQueries } from '@switchboard/core';
 import type { Snapshot } from './snapshot.js';
-import type { HeldSession } from '@switchboard/core/controlRoutes';
+import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
 import { isClientTerminal } from '../sessions/held.js';
 import { errorNotices, setupNotices } from './rows.js';
 

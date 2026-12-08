@@ -1,7 +1,7 @@
 // The list header's bell (architecture.md § Web page, List header): the server's notices, each with its time, its action and, where the server
 // allows it, ×.
-import type { NoticeAction, PageHeader, PageNotice } from '@switchboard/core/listHeaderRoutes';
-import { timeAgo, timeAt } from '@switchboard/core/time';
+import type { NoticeAction, PageHeader, PageNotice } from '@switchboard/shared/routes/listHeaderRoutes';
+import { timeAgo, timeAt } from '@switchboard/shared/time';
 import { fullTime } from '../shell/formatTime.js';
 import { Menu } from '../shell/menu.js';
 

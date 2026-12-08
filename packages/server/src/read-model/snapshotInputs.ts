@@ -1,6 +1,7 @@
 import { providerDescriptor } from '@switchboard/core';
-import type { ProviderKind, Registry } from '@switchboard/core';
-import type { SourceIcon } from '@switchboard/core/listHeaderRoutes';
+import type { ProviderKind } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
+import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { Config } from '../settings/config.js';
 import type { HeldSessions } from '../sessions/heldSessions.js';
 import type { HookInstalls } from '../sessions/hookInstalls.js';

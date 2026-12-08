@@ -1,5 +1,5 @@
 import type { PullStack, StackPull, StackResult } from '@switchboard/core';
-import type { PullState } from '@switchboard/core/changeRoutes';
+import type { PullState } from '@switchboard/shared/routes/changeRoutes';
 import { isRecord, nodesOf, ResponseError } from '../response.js';
 import type { Gh } from '../gh.js';
 

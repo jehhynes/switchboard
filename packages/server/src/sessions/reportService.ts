@@ -1,10 +1,11 @@
-import type { FlowEvent, FlowResult, LogLevel, ProviderKind, Registry, ReportReaders, ReportTool, Session, SessionQueries, Ticket, WorkQueries } from '@switchboard/core';
+import type { FlowEvent, FlowResult, LogLevel, ProviderKind, ReportReaders, ReportTool, Session, SessionQueries, Ticket, WorkQueries } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
 import { awaitsRecheck, keptFields, sessionContract } from '@switchboard/core';
 import { reportedWorktree } from '../git/worktrees.js';
 import type { Git } from '../git/command.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import type { SourcesService } from '../sources/service.js';
-import type { ReportBody } from '@switchboard/core/controlRoutes';
+import type { ReportBody } from '@switchboard/shared/routes/controlRoutes';
 import type { SessionStarts } from './sessionStarts.js';
 import { sessionOpsOf } from './sessionOps.js';
 

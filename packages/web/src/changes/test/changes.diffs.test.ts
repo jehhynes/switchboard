@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import type { ChangesList } from '@switchboard/core/changeRoutes';
+import type { ChangesList } from '@switchboard/shared/routes/changeRoutes';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';

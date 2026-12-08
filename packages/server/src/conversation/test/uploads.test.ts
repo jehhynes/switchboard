@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Session as StoredSession } from '@switchboard/core';
-import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/shared/routes/sessionInputRoutes';
 import { heldRecord } from '@switchboard/claude';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';

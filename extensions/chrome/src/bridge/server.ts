@@ -1,5 +1,5 @@
-import { BOARD_TICKETS, IFRAME, SNOOZED, loopbackPath } from '@switchboard/core/extensionRoutes';
-import type { ExtensionRoute } from '@switchboard/core/extensionRoutes';
+import { BOARD_TICKETS, IFRAME, SNOOZED, loopbackPath } from '@switchboard/shared/routes/extensionRoutes';
+import type { ExtensionRoute } from '@switchboard/shared/routes/extensionRoutes';
 
 /** The server's extension port; equal to `EXTENSION_PORT` in @switchboard/core and the manifest's host permission. */
 export const EXTENSION_PORT = 47615;

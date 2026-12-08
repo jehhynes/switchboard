@@ -1,12 +1,12 @@
-import { logLine } from '@switchboard/core';
+import { logLine, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
 import { PAUSED } from '../activity.js';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { EXTENSION_PORT, SERVER_NAME, PROTOCOL, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
-import type { ServerRecord } from '@switchboard/core';
+import { EXTENSION_PORT, SERVER_NAME, PROTOCOL } from '@switchboard/shared/folders/serverRecord';
+import type { ServerRecord } from '@switchboard/shared/folders/serverRecord';
 import { listenExtension } from '../routes/extensionPort.js';
 import type { ExtensionPort } from '../routes/extensionPort.js';
 import type { ExtensionRouteHandler } from '../routes/extension.js';

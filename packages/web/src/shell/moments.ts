@@ -3,9 +3,9 @@
 // run it. It stays for good: no slice's change marks that point, and a feature that followed each slice instead would act on an event's
 // half-written state, as a list written before its session. A moment holds no value; what a feature reads then is the page's state. The end of
 // the page's draw is no moment: a part that measures what was drawn does so in its own layout effect in the page's tree.
-import type { StateView } from '@switchboard/core/conversationRoutes';
+import type { StateView } from '@switchboard/shared/routes/conversationRoutes';
 import { listeners } from './listeners.js';
-import type { PageEvent } from '@switchboard/core/pageEvents';
+import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
 
 /** A moment as a subscriber sees it. */
 export interface Moment<T> {

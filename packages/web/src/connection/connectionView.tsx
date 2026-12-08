@@ -1,7 +1,7 @@
 // What the page shows of its connection (architecture.md § Web page, Connection): a dot in the heads, a banner once offline, a screen in the
 // page's place when it never connected or is signed out, and the Update ready card. Nothing changes during the grace period.
 import type { VNode } from 'preact';
-import { timeAt } from '@switchboard/core/time';
+import { timeAt } from '@switchboard/shared/time';
 import type { ConnectionState } from './connection.js';
 
 /** How long offline before the dot turns from amber to grey. */

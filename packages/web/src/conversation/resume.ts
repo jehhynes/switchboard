@@ -1,6 +1,6 @@
 // Resume (architecture.md § Web page): starts the ended session the page shows again, and holds whether a resume is on its way, which the
 // ended session's note shows. Only this module writes the `resume` slice.
-import { RESUME } from '@switchboard/core/sessionInputRoutes';
+import { RESUME } from '@switchboard/shared/routes/sessionInputRoutes';
 import type { Store } from '../shell/store.js';
 import type { Toast } from '../shell/toast.js';
 import type { CallRoute } from './earlierItems.js';

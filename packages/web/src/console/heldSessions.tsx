@@ -1,8 +1,8 @@
 // Held sessions (PRD R94), from More actions or a notice's Review: the `held` slice, which holds what the dialog lists and asks, its commands, and
 // the dialog. Only this module writes the slice.
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { HeldView } from '@switchboard/core/heldRoutes';
-import { HELD_LIST, HELD_STOP } from '@switchboard/core/heldRoutes';
+import type { HeldView } from '@switchboard/shared/routes/heldRoutes';
+import { HELD_LIST, HELD_STOP } from '@switchboard/shared/routes/heldRoutes';
 import { ListDialogFrame as Frame } from '../list/listDialogFrame.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
 import { call } from '../connection/call.js';

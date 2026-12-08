@@ -1,6 +1,6 @@
 // An artifact's type, by what the file is and how the page shows it, which the page shows in place of the kind its session gave it.
 import type { VNode } from 'preact';
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
 import { artifactKind } from './artifactFiles.js';
 import { rendererOf } from './fileRenderers.js';
 

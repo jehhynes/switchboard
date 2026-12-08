@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PageEvent } from '@switchboard/core/pageEvents';
-import type { StateView } from '@switchboard/core/conversationRoutes';
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
-import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
+import type { StateView } from '@switchboard/shared/routes/conversationRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
 import { linksFeature } from '../linksFeature.js';
 import type { LinksPorts } from '../linksFeature.js';
 import type { PageLayers } from '../../shell/layers.js';

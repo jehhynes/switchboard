@@ -1,8 +1,8 @@
 import type { Store } from '@switchboard/core';
-import { TABS } from '@switchboard/core/pageEvents';
-import type { Hello } from '@switchboard/core/pageEvents';
-import { PAGE_TABS } from '@switchboard/core/tabRoutes';
-import type { TabsChange } from '@switchboard/core/tabRoutes';
+import { TABS } from '@switchboard/shared/routes/pageEvents';
+import type { Hello } from '@switchboard/shared/routes/pageEvents';
+import { PAGE_TABS } from '@switchboard/shared/routes/tabRoutes';
+import type { TabsChange } from '@switchboard/shared/routes/tabRoutes';
 import type { PageScopes, WorkItemScope } from '../access/pageScopes.js';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';

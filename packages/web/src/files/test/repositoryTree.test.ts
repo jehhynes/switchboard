@@ -2,18 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { patchLines } from '../../changes/changes.js';
 import { quoteText } from '../fileView.js';
-import { treePinned } from '../repositoryModel.js';
-import type { ChangesList } from '@switchboard/core/changeRoutes';
-import { folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
+import { treePinned, folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
+import type { ChangesList, StackData, StackLink } from '@switchboard/shared/routes/changeRoutes';
 import { linkInfo } from '../../changes/changesTree.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
-import type { StackData, StackLink } from '@switchboard/core/changeRoutes';
-import { reply } from '../../test/pageFixtures.js';
+import { reply, serverAnswer } from '../../test/pageFixtures.js';
 import { fullTime } from '../../shell/formatTime.js';
 import { setUseCommitterDate, usesCommitterDate } from '../../changes/commitDate.js';
 import { rendered } from '../../test/rendered.js';
-import { serverAnswer } from '../../test/pageFixtures.js';
 
 import { FakeSource, sha, BASE, C1, C2, C3, FORK, NOW, COMMITS, LIST, UNCOMMITTED, link, STACK, session, scope, repositoryFixtures } from './repositoryFixtures.js';
 describe('the repository tree', () => {

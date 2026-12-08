@@ -1,4 +1,4 @@
-import type { BoardTicket } from '@switchboard/core/extensionRoutes';
+import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
 import { itemHref } from './board.js';
 
 const ITEM = 'switchboard-menu-item';

@@ -1,6 +1,6 @@
-import { isRecord } from '../response.js';
+import { isRecord, absentOr, checkNodes, isActor, isChecks, nodesOf, ResponseError } from '../response.js';
 import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source, Ticket, TicketBlocker } from '@switchboard/core';
-import { clip } from '@switchboard/core';
+import { clip } from '@switchboard/shared/clip';
 import type { GithubConfig } from '../config.js';
 import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';
@@ -9,7 +9,6 @@ import type { Roles, RolesResult } from './roles.js';
 import { readAssigned, readAssignment } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
 import { boardItem, isProject } from './board.js';
-import { absentOr, checkNodes, isActor, isChecks, nodesOf, ResponseError } from '../response.js';
 import type { ProjectItem, ProjectRef } from './board.js';
 import type { IssueId } from './keys.js';
 

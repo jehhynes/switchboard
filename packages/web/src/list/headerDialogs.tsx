@@ -1,6 +1,6 @@
 // The list header's dialogs (architecture.md § Web page), drawn as the page's other dialogs: the one the `headerDialog` slice shows.
-import { EXTENSION_DOWNLOAD } from '@switchboard/core/pageRoutes';
-import type { PageHeader } from '@switchboard/core/listHeaderRoutes';
+import { EXTENSION_DOWNLOAD } from '@switchboard/shared/routes/pageRoutes';
+import type { PageHeader } from '@switchboard/shared/routes/listHeaderRoutes';
 import { HeldDialog } from '../console/heldSessions.js';
 import type { HeldSessions } from '../console/heldSessions.js';
 import { LogViewer } from '../log/logViewer.js';

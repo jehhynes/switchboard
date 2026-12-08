@@ -2,8 +2,8 @@
  * A message that answered questions (design § 4): an answer message as the Answers bubble, and above any other message that answered questions
  * a quoted line per question; each goes to the card its questions are on.
  */
-import { plain } from '@switchboard/core/questions';
-import type { LedgerQuestion } from '@switchboard/core/questionRoutes';
+import { plain } from '@switchboard/shared/conversation/questions';
+import type { LedgerQuestion } from '@switchboard/shared/routes/questionRoutes';
 import { answerBrief, questionBrief } from './questionDisplay.js';
 import { briefLead, CardActionsContext } from './questionCard.js';
 

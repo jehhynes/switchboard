@@ -1,11 +1,9 @@
-import type { LogLevel } from '@switchboard/core';
+import type { LogLevel, Reservation, Session, ProviderSessionView } from '@switchboard/core';
 import { SUPERSEDED } from '@switchboard/core';
-import type { Reservation } from '@switchboard/core';
-import { CONSOLE_INPUT } from '@switchboard/core/sessionInputRoutes';
-import type { ConsoleInput } from '@switchboard/core/sessionInputRoutes';
+import { CONSOLE_INPUT } from '@switchboard/shared/routes/sessionInputRoutes';
+import type { ConsoleInput } from '@switchboard/shared/routes/sessionInputRoutes';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';
-import type { Session, ProviderSessionView } from '@switchboard/core';
 import { SESSION_RELAUNCHED } from './heldSessions.js';
 import type { HeldViewHandlers } from './heldSessions.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';

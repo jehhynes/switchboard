@@ -1,4 +1,5 @@
-import type { FlowEvent, IdentityChange, LogLevel, ObservedSession, Observations, ProviderKind, Registry, Session, SessionQueries, StopSession, WorkQueries } from '@switchboard/core';
+import type { FlowEvent, IdentityChange, LogLevel, ObservedSession, Observations, ProviderKind, Session, SessionQueries, StopSession, WorkQueries } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
 import { MESSAGES } from '@switchboard/core';
 import { ignorePaused } from '../activity.js';
 import type { Activity, Track } from '../activity.js';

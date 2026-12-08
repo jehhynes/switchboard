@@ -18,7 +18,8 @@
     "@switchboard/core": "*",
     "@switchboard/github": "*",
     "@switchboard/holder": "*",
-    "@switchboard/server": "*"
+    "@switchboard/server": "*",
+    "@switchboard/shared": "*"
   },
   "devDependencies": {
     "@switchboard/chrome": "*",

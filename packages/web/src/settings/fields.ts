@@ -1,4 +1,4 @@
-import { clone, type Field as Declared, type Json, type JsonObject } from '@switchboard/core/settingsRoutes';
+import { clone, type Field as Declared, type Json, type JsonObject } from '@switchboard/shared/routes/settingsRoutes';
 import type { EditorState } from './settingsModel.js';
 
 type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt';

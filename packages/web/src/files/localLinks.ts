@@ -1,7 +1,7 @@
 // Local file links (architecture.md § Web page): reading a link's target and line, the server's routes for a local file, and a local Markdown
 // file drawn as HTML, its relative links and pictures resolved against its own folder.
-import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
-import type { LocalFileView } from '@switchboard/core/fileRoutes';
+import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/shared/routes/fileRoutes';
+import type { LocalFileView } from '@switchboard/shared/routes/fileRoutes';
 import { routeUrl } from '../connection/call.js';
 import { markdownBody, renderMarkdown } from '../markdown/markdown.js';
 import type { LinkAnswer, Markup } from '../markdown/markdown.js';

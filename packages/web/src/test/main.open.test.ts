@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeAt } from '@switchboard/core/time';
+import { timeAt } from '@switchboard/shared/time';
 import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';

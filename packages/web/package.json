@@ -48,6 +48,7 @@
   },
   "dependencies": {
     "@switchboard/core": "*",
-    "@switchboard/github": "*"
+    "@switchboard/github": "*",
+    "@switchboard/shared": "*"
   }
 }

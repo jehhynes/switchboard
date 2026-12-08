@@ -3,7 +3,7 @@ import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Session } from '@switchboard/core';
-import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/shared/routes/sessionInputRoutes';
 
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleUpload } from '../routes/routeHandler.js';

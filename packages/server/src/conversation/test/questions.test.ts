@@ -3,11 +3,10 @@ import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, Store } from '@switchboard/core';
-import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
+import type { ConversationMessage, Session as StoredSession, ConversationAdapter, ConversationChanged } from '@switchboard/core';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
 import type { ConversationServiceDeps } from '../conversation.js';
-import type { ConversationAdapter, ConversationChanged } from '@switchboard/core';
 import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
@@ -24,7 +23,7 @@ import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { cardDismissVia, cardDraftVia, sendVia } from './sessionRouteCalls.js';
 import { threadRecord } from '@switchboard/codex';
-import type { CardDraft, QuestionsView } from '@switchboard/core/questionRoutes';
+import type { CardDraft, QuestionsView } from '@switchboard/shared/routes/questionRoutes';
 
 useTempDir();
 

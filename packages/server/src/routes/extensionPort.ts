@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
-import { loopbackPath } from '@switchboard/core';
+import { loopbackPath } from '@switchboard/shared/routes/extensionRoutes';
 import { answerExtension } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
 
@@ -10,7 +10,7 @@ export interface ExtensionPort {
 }
 
 /**
- * Extension port, serving each extension route at `/<name>` (packages/core/src/routes/extensionRoutes.ts). A
+ * Extension port, serving each extension route at `/<name>` (packages/shared/src/routes/extensionRoutes.ts). A
  * browser extension cannot read `server.json`, so the port is fixed. It sends no CORS headers, so web pages cannot read it, and it refuses a Host
  * other than the loopback address, against DNS rebinding.
  */

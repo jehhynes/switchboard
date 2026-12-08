@@ -1,5 +1,5 @@
-import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
-import { APP_SHORTCUT } from '@switchboard/core/pageRoutes';
+import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
+import { APP_SHORTCUT } from '@switchboard/shared/routes/pageRoutes';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ListDialogFrame } from './listDialogFrame.js';

@@ -1,4 +1,4 @@
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import { createContext } from 'preact';
 
 

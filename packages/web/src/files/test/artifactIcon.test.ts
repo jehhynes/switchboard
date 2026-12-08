@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { artifactType } from '../artifactIcon.js';
-import type { MessageView } from '@switchboard/core/conversationRoutes';
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
-import type { SessionView } from '@switchboard/core/sessionRoutes';
+import type { MessageView } from '@switchboard/shared/routes/conversationRoutes';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
 import { html } from '../../test/html.js';
 import { NOTHING, timelineOf, timelineUi } from '../../test/pageFixtures.js';
 

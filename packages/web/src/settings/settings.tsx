@@ -1,5 +1,5 @@
-import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
-import { clone, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@switchboard/core/settingsRoutes';
+import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/shared/routes/deviceRoutes';
+import { clone, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@switchboard/shared/routes/settingsRoutes';
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
 import type { Layers } from '../shell/layers.js';

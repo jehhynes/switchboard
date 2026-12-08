@@ -1,5 +1,5 @@
 import type { ServerResponse } from 'node:http';
-import { TICK } from '@switchboard/core/pageEvents';
+import { TICK } from '@switchboard/shared/routes/pageEvents';
 import { CONSOLE_QUEUE_BYTES } from '../access/pageAccess.js';
 import type { PageOrigin, RemoteAccess } from '../access/pageAccess.js';
 import { pageClosed } from '../access/pageScopes.js';

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { PageEvent } from '@switchboard/core/pageEvents';
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
-import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
 import { Store } from '../../shell/store.js';
 import type { SavedTabs } from '../../tabs/tabCommands.js';
 import { documents } from '../documents.js';

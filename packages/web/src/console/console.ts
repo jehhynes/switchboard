@@ -7,7 +7,7 @@
  */
 
 import { dimCss, LightColors, readLightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
-import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
+import { CONSOLE_INPUT_CHARS } from '@switchboard/shared/routes/sessionInputRoutes';
 
 /** The part of xterm.js's `Terminal` the console uses, so tests can pass a fake. */
 export interface ConsoleTerm {

@@ -1,8 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { framePlacement } from '@switchboard/core/embedding';
+import { describe, expect, it, vi } from 'vitest';
+import { framePlacement } from '@switchboard/shared/routes/embedding';
 const placement = { type: 'switchboard-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, holes: [], dim: 0, modal: false };
 import { IframeHostController } from '../iframeHostController.js';
-import { vi } from 'vitest';
 
 describe('extension host messages', () => {
   it('does not renew the page heartbeat when live authority is checked again', () => {

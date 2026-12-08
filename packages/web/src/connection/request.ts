@@ -3,7 +3,7 @@
 
 
 /** How long a request may take: a read, a command, and opening a work item; the page's routes declare theirs from the same. */
-export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@switchboard/core/route';
+export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@switchboard/shared/routes/route';
 /** The waits between a retried command's attempts, the last repeating. */
 export const RETRY_MS = [500, 1_000, 2_000, 4_000];
 

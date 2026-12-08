@@ -9,7 +9,7 @@ import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos, twoCommits } from './gitFixture.js';
-import { CHANGES, DIFF, FILE, MARK_VIEWED } from '@switchboard/core/changeRoutes';
+import { CHANGES, DIFF, FILE, MARK_VIEWED } from '@switchboard/shared/routes/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
 
 beforeAll(() => isolateGit());

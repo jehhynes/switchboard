@@ -1,7 +1,7 @@
-// The page's typed client: it calls a declared route (packages/core/src/routes/route.ts), a command, a read or an upload, and parses the answer
+// The page's typed client: it calls a declared route (packages/shared/src/routes/route.ts), a command, a read or an upload, and parses the answer
 // by the declaration.
-import { PAGE_COMMAND_PATH } from '@switchboard/core/route';
-import type { FileRoute, Route, UploadRoute } from '@switchboard/core/route';
+import { PAGE_COMMAND_PATH } from '@switchboard/shared/routes/route';
+import type { FileRoute, Route, UploadRoute } from '@switchboard/shared/routes/route';
 import { FAILURE_TEXT, timedFetch } from './request.js';
 import type { RequestDeps } from './request.js';
 

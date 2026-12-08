@@ -5,11 +5,11 @@ import type { Change, ConversationState, HistoryCategory, HistoryEvent, HistoryF
 import { factLine } from '@switchboard/core/facts';
 import { builtInSource } from '@switchboard/core/builtInSources';
 import { adhocLabel } from '@switchboard/core/group';
-import { DONE_WORDS } from '@switchboard/core/marks';
+import { DONE_WORDS } from '@switchboard/shared/list/marks';
 import { reportTools } from '@switchboard/core/reports';
-import type { Registry } from '@switchboard/core/registry';
+import type { Registry } from '@switchboard/shared/registry';
 import type { ReportTool } from '@switchboard/core/reports';
-import { timeAt } from '@switchboard/core/time';
+import { timeAt } from '@switchboard/shared/time';
 import { shownKey } from './rows.js';
 import type { KeyLabels } from './rows.js';
 

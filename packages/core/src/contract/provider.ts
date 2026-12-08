@@ -1,12 +1,12 @@
 import type { Immediacy, LimitReading, ProviderRecord, Session, SessionState, Severity } from '../model.js';
-import type { Field } from '../settings/field.js';
+import type { Field } from '@switchboard/shared/settings/field';
 import type { PermissionMode, Provider } from '../settings/settings.js';
 import type { PlaybookChoice } from '../settings/template.js';
 import type { ConversationProvider } from './conversation.js';
 import type { LogLevel, RepeatedWarnings } from './log.js';
-import type { ModelChoice, ProviderDescriptor } from '../routes/newSessionRoutes.js';
-import type { TerminalColorMap } from '../routes/sessionInputRoutes.js';
-import type { ProviderSettings } from '../routes/settingsRoutes.js';
+import type { ModelChoice, ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
+import type { TerminalColorMap } from '@switchboard/shared/routes/sessionInputRoutes';
+import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
 
 /**
  * What a provider chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the

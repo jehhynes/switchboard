@@ -1,5 +1,6 @@
 import { SESSION_ENDED, sessionViewOf } from '@switchboard/core';
-import type { ProviderDeclarations, ProviderKind, Registry, Session, SessionOps, SessionQueries } from '@switchboard/core';
+import type { ProviderDeclarations, ProviderKind, Session, SessionOps, SessionQueries } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
 import { folderRefusal } from './sessionStarts.js';
 
 /** The operations the session's provider can run on it now; none for a provider that is not registered. */

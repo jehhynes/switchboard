@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
-import { parseQuestions, resolveAnswers } from '@switchboard/core/questions';
+import { parseQuestions, resolveAnswers } from '@switchboard/shared/conversation/questions';
 import { listGroups } from '../list/listGroups.js';
 import { Store } from '../shell/store.js';
-import { markdownBody } from '../markdown/markdown.js';
+import { markdownBody, Markup, renderMarkdown } from '../markdown/markdown.js';
 
 import { renderHistory } from '../history/history.js';
 import { backgroundRow, turnRow } from '../conversation/timeline.js';
@@ -14,11 +14,10 @@ import { renderHeader } from '../conversation/header.js';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { renderList } from '../list/list.js';
 import { html } from './html.js';
-import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { DETAIL_MIN } from '../shell/layout.js';
-import type { MessageView, ReplyView, StateView } from '@switchboard/core/conversationRoutes';
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
-import type { SessionView } from '@switchboard/core/sessionRoutes';
+import type { MessageView, ReplyView, StateView } from '@switchboard/shared/routes/conversationRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
 import { artifact, GITHUB_ICON, listGroup, listRow, message, NOTHING, PROVIDERS, questionsOf, reply, scope, session, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
 
 /** History with no ticket History: the head and the pinned state alone. */

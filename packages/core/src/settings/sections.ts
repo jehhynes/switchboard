@@ -1,6 +1,6 @@
 // The settings.json sections the server owns (PRD R54): one declaration of each key, which the server's parse and the web page's Settings
 // both read. Sources' and providers' own keys come from their declarations (`SourcePlugin.settings.fields`, `ProviderSettings.fields`).
-import type { Field } from './field.js';
+import type { Field } from '@switchboard/shared/settings/field';
 
 /**
  * Which surface raises needs-you alerts (PRD R65), so one event alerts once: `auto` the installed web page while one is open, else a system

@@ -3,8 +3,8 @@
 // session they were asked for, dropped when the menu closes or the page shows another scope. The `contextMenu` slice holds both; only this
 // module writes it.
 import type { ComponentProps, RefObject } from 'preact';
-import { SEND } from '@switchboard/core/conversationRoutes';
-import { CONTEXT_DETAILS } from '@switchboard/core/sessionRoutes';
+import { SEND } from '@switchboard/shared/routes/conversationRoutes';
+import { CONTEXT_DETAILS } from '@switchboard/shared/routes/sessionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerServer } from './composerServer.js';

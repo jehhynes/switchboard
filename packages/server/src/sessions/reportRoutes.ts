@@ -1,6 +1,7 @@
-import type { ProviderKind, Registry, ReportTool, SessionQueries } from '@switchboard/core';
+import type { ProviderKind, ReportTool, SessionQueries } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
 import type { Activity } from '../activity.js';
-import { claimRoute, CONTRACT, reportRoute } from '@switchboard/core/controlRoutes';
+import { claimRoute, CONTRACT, reportRoute } from '@switchboard/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import type { ReportService } from './reportService.js';

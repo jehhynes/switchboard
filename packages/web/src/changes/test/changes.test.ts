@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import { fileKind, fileAt } from '../../files/repositoryModel.js';
+import { fileKind, fileAt, fileNote } from '../../files/repositoryModel.js';
 import { emptyNote, listBase, listNote, rowTitle } from '../changes.js';
 import { compareValid, rangeKind, rangeLabel, tickRange } from '../rangeModel.js';
 import { diffNote, listRef } from '../diffScheduler.js';
 import { diffLayout } from '../../files/wrapPreference.js';
-import type { ChangesList } from '@switchboard/core/changeRoutes';
-import { fileNote } from '../../files/repositoryModel.js';
+import type { ChangesList } from '@switchboard/shared/routes/changeRoutes';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';

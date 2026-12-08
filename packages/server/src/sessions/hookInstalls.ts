@@ -1,4 +1,5 @@
-import type { Exec, ProviderKind, Registry, Settings } from '@switchboard/core';
+import type { Exec, ProviderKind, Settings } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
 import { executableDirOnPath, providerValues } from '@switchboard/core';
 import type { Track } from '../activity.js';
 

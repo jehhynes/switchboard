@@ -26,7 +26,8 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/core": "*"
+    "@switchboard/core": "*",
+    "@switchboard/shared": "*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -1,6 +1,6 @@
 // History's components (architecture.md § Web page, History): the History tab's pane and the States dialog over the page, each drawn as the page
 // draws, with its controls' actions.
-import type { StateView } from '@switchboard/core/conversationRoutes';
+import type { StateView } from '@switchboard/shared/routes/conversationRoutes';
 import { HistoryActionsContext, renderHistory, renderStatesDialog } from './history.js';
 import type { HistoryActions, HistoryHead, HistoryOpen } from './history.js';
 

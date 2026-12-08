@@ -1,7 +1,7 @@
 // The routes that make new sessions or read folders for them (PRD R122, R82): the New session form's folders, its new session or task, a schedule
 // run now, and New session in this work item….
-import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
-import type { NewSessionMade } from '@switchboard/core/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@switchboard/shared/routes/newSessionRoutes';
+import type { NewSessionMade } from '@switchboard/shared/routes/newSessionRoutes';
 import { pageClosed } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';

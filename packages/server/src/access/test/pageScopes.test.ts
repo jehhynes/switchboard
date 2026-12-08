@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyedChanges } from '../../changes/test/keyed.js';
-import { SELECT } from '@switchboard/core/selectionRoutes';
+import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { checkScope, PageScopes } from '../pageScopes.js';
 import type { PageScope, ScopeSource } from '../pageScopes.js';

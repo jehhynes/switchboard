@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { POOL_ACTION, ROW_OPEN } from '@switchboard/core/workItemActionRoutes';
+import { POOL_ACTION, ROW_OPEN } from '@switchboard/shared/routes/workItemActionRoutes';
 import { readModel } from '../../read-model/readModel.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import { declaredMethods } from '../../routes/test/declared.js';

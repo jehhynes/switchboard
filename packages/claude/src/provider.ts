@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import { onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, ProviderValues, Reconciled, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget } from '@switchboard/core';
+import type { Exec, ProviderDeclaration, ProviderValues, Reconciled, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/core';
+import type { ModelChoice } from '@switchboard/shared/routes/newSessionRoutes';
 import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';
 import { ClaudeStop } from './sessions/heldStop.js';
@@ -21,7 +22,6 @@ import type { CodeModeRunnerDeps } from './sessions/codeMode.js';
 import { findTranscript } from './sessions/transcript.js';
 import { readRoster } from './sessions/roster.js';
 import { claudeSettingsPath, installHooks } from './hooks/install.js';
-import type { ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/core';
 import type { HolderLookup } from '@switchboard/holder';
 import { ClaudeTitles } from './conversation/titles.js';
 import { ClaudeTranscripts } from './transcript/file.js';

@@ -1,18 +1,17 @@
 import { readFileSync } from 'node:fs';
-import { PERMISSION_PROMPT } from '@switchboard/claude';
+import { PERMISSION_PROMPT, heldRecord } from '@switchboard/claude';
 import { MESSAGES, QUESTION_CARD } from '@switchboard/core';
-import { wakeText } from '@switchboard/core/snooze';
+import { wakeText } from '@switchboard/shared/list/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { turnOf } from '@switchboard/core/group';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
 import type { PageRow } from '../readModel.js';
 import { CONTROL_GLYPHS } from '../rows.js';
-import type { HeldSession } from '@switchboard/core/controlRoutes';
+import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { heldRecord } from '@switchboard/claude';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** Where the tests' item windows keep their workspace files. */

@@ -1,9 +1,8 @@
-import { ARTIFACT } from '@switchboard/core/fileRoutes';
-import { SEEN } from '@switchboard/core/selectionRoutes';
-import { ANSWER } from '@switchboard/core/sessionInputRoutes';
-import { SEND } from '@switchboard/core/conversationRoutes';
-import { COMMANDS, CONTEXT_DETAILS } from '@switchboard/core/sessionRoutes';
-import { CONVERSATION_HISTORY } from '@switchboard/core/conversationRoutes';
+import { ARTIFACT } from '@switchboard/shared/routes/fileRoutes';
+import { SEEN } from '@switchboard/shared/routes/selectionRoutes';
+import { ANSWER } from '@switchboard/shared/routes/sessionInputRoutes';
+import { SEND, CONVERSATION_HISTORY } from '@switchboard/shared/routes/conversationRoutes';
+import { COMMANDS, CONTEXT_DETAILS } from '@switchboard/shared/routes/sessionRoutes';
 import { handleArtifact, handleSessionRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { ConversationService } from './conversation.js';

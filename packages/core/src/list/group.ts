@@ -1,8 +1,8 @@
 import type { DoneCheck, Session, Triage, WorkItem } from '../model.js';
-import type { DoneReason, Group, Mark, SessionIcon } from './marks.js';
+import type { DoneReason, Group, Mark, SessionIcon } from '@switchboard/shared/list/marks';
 import type { ProviderSessionView } from '../contract/provider.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from '../transitions/limit.js';
-import type { BackgroundCounts } from '../routes/sessionRoutes.js';
+import type { BackgroundCounts } from '@switchboard/shared/routes/sessionRoutes';
 
 // Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@switchboard/core/group`.
 

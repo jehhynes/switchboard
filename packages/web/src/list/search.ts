@@ -1,7 +1,7 @@
 // The list's search (PRD R63): the `search` slice, which holds the box, the filter it applied, the searched range and the Done rows the server
 // found before the Done list, and the commands that change it. Only this module writes the slice; the list reads it through `filtered`.
-import type { PageGroup, PageRow } from '@switchboard/core/listHeaderRoutes';
-import { DONE_SEARCH } from '@switchboard/core/listHeaderRoutes';
+import type { PageGroup, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import { DONE_SEARCH } from '@switchboard/shared/routes/listHeaderRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';

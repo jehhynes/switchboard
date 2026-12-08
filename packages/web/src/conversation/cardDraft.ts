@@ -1,4 +1,4 @@
-import type { CardDraft as SharedDraft } from '@switchboard/core/questionRoutes';
+import type { CardDraft as SharedDraft } from '@switchboard/shared/routes/questionRoutes';
 
 /**
  * What the page draws of a question card beside the server's draft (PRD R103): a draft it changed whose `card-draft` the server has not echoed

@@ -1,5 +1,5 @@
 import { playbookOptions, reportTools } from '@switchboard/core/reports';
-import { type Json, type JsonObject, clone } from '@switchboard/core/settingsRoutes';
+import { type Json, type JsonObject, clone } from '@switchboard/shared/routes/settingsRoutes';
 import { Errors } from '../fieldRows.js';
 import { type Field, SEGMENT, type Section, type SectionView, defaultProvider, fieldView, getAt, isObject, json, providerName, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';

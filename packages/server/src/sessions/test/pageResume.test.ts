@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session as StoredSession } from '@switchboard/core';
-import { RESUME } from '@switchboard/core/sessionInputRoutes';
+import { RESUME } from '@switchboard/shared/routes/sessionInputRoutes';
 import { heldRecord } from '@switchboard/claude';
 import { PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';

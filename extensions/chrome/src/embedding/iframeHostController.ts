@@ -1,5 +1,5 @@
-import { FRAME_EPOCH_MAX, FRAME_TITLE_MAX, framePlacement, frameUrl } from '@switchboard/core/embedding';
-import type { FramePlacement, PageMessage } from '@switchboard/core/embedding';
+import { FRAME_EPOCH_MAX, FRAME_TITLE_MAX, framePlacement, frameUrl } from '@switchboard/shared/routes/embedding';
+import type { FramePlacement, PageMessage } from '@switchboard/shared/routes/embedding';
 
 export interface HostControllerDeps {
   origin: string;

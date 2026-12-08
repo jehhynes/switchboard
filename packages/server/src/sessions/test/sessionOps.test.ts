@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registry } from '@switchboard/core';
+import { registry } from '@switchboard/shared/registry';
 import type { ProviderKind, Session } from '@switchboard/core';
 import { sessionResumes } from '../sessionOps.js';
 

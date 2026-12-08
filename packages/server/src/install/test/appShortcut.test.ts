@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_SHORTCUT, type LinuxShortcut, type WindowsShortcut } from '@switchboard/core/pageRoutes';
+import { APP_SHORTCUT, type LinuxShortcut, type WindowsShortcut } from '@switchboard/shared/routes/pageRoutes';
 import { appShortcut, linuxAppShortcut } from '../appShortcut.js';
 
 function shortcutOptions(query: string): WindowsShortcut | LinuxShortcut {

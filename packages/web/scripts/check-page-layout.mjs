@@ -37,7 +37,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from '../dist/index.js';
-import { questionLedger, questionsProjection } from '@switchboard/core/questions';
+import { questionLedger, questionsProjection } from '@switchboard/shared/conversation/questions';
 import { openChrome, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle, trackLoads } from './screenshot-environment.mjs';
 import { checkWait } from './check-wait.mjs';

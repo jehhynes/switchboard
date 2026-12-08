@@ -1,8 +1,8 @@
 import type { HistoryLine } from './historyLine.js';
-import { MARK_ICONS } from '../list/marks.js';
+import { MARK_ICONS } from '@switchboard/shared/list/marks';
 import type { WaitKind } from '../contract/provider.js';
 import type { LimitReading, SessionState } from '../model.js';
-import { timeAt } from '../time.js';
+import { timeAt } from '@switchboard/shared/time';
 
 // The facts a session's start, stop, usage limit and observed state record and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.

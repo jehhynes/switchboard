@@ -1,12 +1,10 @@
-import type { LogLevel, Session, SessionOps, SessionTerminal, Store } from '@switchboard/core';
-import { SESSION_ENDED } from '@switchboard/core';
+import type { LogLevel, Session, SessionOps, SessionTerminal, Store, Reservation } from '@switchboard/core';
+import { SESSION_ENDED, NotWritten } from '@switchboard/core';
 import { existsSync } from 'node:fs';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/core';
-import type { Reservation } from '@switchboard/core';
 import { findHeld, heldFromHolder, isClientTerminal, ownerOf } from './held.js';
-import type { HeldSession } from '@switchboard/core/controlRoutes';
+import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
 import type { HolderRestartState, HolderState } from './held.js';
 import { olderHolder } from './holderCli.js';
 import { resumeOf } from './sessionOps.js';

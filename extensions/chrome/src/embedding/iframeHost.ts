@@ -5,7 +5,7 @@ import { HostFocus } from './hostFocus.js';
 import { consumeSelection, selectionOf } from './iframeSelection.js';
 import { IframeFrames } from './iframeFrames.js';
 import { IframeHostController } from './iframeHostController.js';
-import type { HostMessage } from '@switchboard/core/embedding';
+import type { HostMessage } from '@switchboard/shared/routes/embedding';
 const app = document.querySelector<HTMLIFrameElement>('#app')!;
 const frames = new IframeFrames(document.body);
 const note = document.querySelector<HTMLElement>('#note')!;

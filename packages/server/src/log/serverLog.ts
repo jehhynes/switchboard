@@ -1,7 +1,7 @@
 import { open } from 'node:fs/promises';
 import type { BigIntStats } from 'node:fs';
 import { join } from 'node:path';
-import type { LogName, LogTail } from '@switchboard/core/logRoutes';
+import type { LogName, LogTail } from '@switchboard/shared/routes/logRoutes';
 
 /** Bound both the work and the response, even for a file with no newlines. */
 export const SERVER_LOG_MAX_BYTES = 4 * 1024 * 1024;

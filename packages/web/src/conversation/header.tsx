@@ -4,16 +4,16 @@ import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Menu, placeInView } from '../shell/menu.js';
 import { ProviderMark } from '../shell/providerIcons.js';
 import { sessionIcon } from '@switchboard/core/group';
-import { SESSION_ICONS, SESSION_TONES } from '@switchboard/core/marks';
-import type { IconTone, SessionIcon } from '@switchboard/core/marks';
-import { timeAgo as ago, timeAt } from '@switchboard/core/time';
+import { SESSION_ICONS, SESSION_TONES } from '@switchboard/shared/list/marks';
+import type { IconTone, SessionIcon } from '@switchboard/shared/list/marks';
+import { timeAgo as ago, timeAt } from '@switchboard/shared/time';
 import { LINK_LABEL_MAX, ListShownContext, rowKey } from '../list/listState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
-import type { PageHeader, PageRow } from '@switchboard/core/listHeaderRoutes';
-import type { PageAction } from '@switchboard/core/workItemActionRoutes';
-import type { ScopeView } from '@switchboard/core/selectionRoutes';
-import type { SessionView } from '@switchboard/core/sessionRoutes';
+import type { PageHeader, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageAction } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */

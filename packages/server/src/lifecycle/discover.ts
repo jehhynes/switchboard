@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { SERVER_NAME, serverRecordPath, parseServerIdentity, parseServerRecord } from '@switchboard/core';
-import type { ServerRecord } from '@switchboard/core';
+import { SERVER_NAME, parseServerIdentity, parseServerRecord } from '@switchboard/shared/folders/serverRecord';
+import { serverRecordPath } from '@switchboard/core';
+import type { ServerRecord } from '@switchboard/shared/folders/serverRecord';
 import { call } from './http.js';
 
 export function readServerRecord(home: string): ServerRecord | null {

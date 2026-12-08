@@ -89,11 +89,11 @@ describe('checkPlan in this repository', () => {
     expect(plan.affected.has('@switchboard/core')).toBe(true);
   });
 
-  it('checks every workspace that depends on core when a core file is staged', () => {
+  it('checks every workspace that depends on core when a core file is staged, and not shared, which core depends on', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(workspaces.map((w) => w.name).sort());
+    expect([...plan.affected].sort()).toEqual(workspaces.map((w) => w.name).filter((name) => name !== '@switchboard/shared').sort());
   });
 
   it('leaves out workspaces that do not depend on the holder when a holder file is staged', () => {

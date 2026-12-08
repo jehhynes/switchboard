@@ -14,10 +14,11 @@ export default defineConfig({
     include: ['src/**/test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      // Claude's conversation reader and adapter are tested here, composed with the server's conversation log, which claude cannot depend on.
+      // Claude's conversation reader and adapter are tested here, composed with the server's conversation log, which claude cannot depend on;
+      // shared's route and event declarations are tested here, through the server's routes.
       allowExternal: true,
-      include: ['**/server/src/**/*.ts', '**/claude/src/conversation/conversation.ts', '**/claude/src/conversation/adapter.ts'],
-      exclude: ['**/server/src/**/test/**', '**/server/src/index.ts'],
+      include: ['**/server/src/**/*.ts', '**/claude/src/conversation/conversation.ts', '**/claude/src/conversation/adapter.ts', '**/shared/src/routes/**/*.ts'],
+      exclude: ['**/server/src/**/test/**', '**/server/src/index.ts', '**/shared/src/routes/test/**'],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },
   },

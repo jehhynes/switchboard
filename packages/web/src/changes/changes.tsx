@@ -11,7 +11,7 @@ import { ALL_CHANGES, rangeOf, sameRange } from '../files/repositoryModel.js';
 import { rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
 import type { ComparePoint, RangeKind } from './rangeModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
-import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData } from '@switchboard/core/changeRoutes';
+import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData } from '@switchboard/shared/routes/changeRoutes';
 
 
 /** What the Changes tab's strip and bar draw: the list as last read, a read on its way or why one failed, and the tab. */

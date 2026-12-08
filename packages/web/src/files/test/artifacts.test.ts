@@ -6,10 +6,9 @@ import { Store } from '../../shell/store.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { markdownBody } from '../../markdown/markdown.js';
 import type { Markup } from '../../markdown/markdown.js';
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
 import { html } from '../../test/html.js';
-import { artifact as pageArtifact } from '../../test/pageFixtures.js';
-import { showPane } from '../../test/pageFixtures.js';
+import { artifact as pageArtifact, showPane } from '../../test/pageFixtures.js';
 
 const artifact = (path: string, type: ArtifactView['type'], patch: Partial<ArtifactView> = {}): ArtifactView => ({ path, owner: 'chat', kind: 'plan', title: 'Rollout steps', ext: path.slice(path.lastIndexOf('.') + 1), type, updatedAt: 1_000, ...patch });
 const parse = (markup: string): HTMLElement => {

@@ -1,6 +1,6 @@
 import { contractLines } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
-import type { Registry } from '../registry.js';
+import type { Registry } from '@switchboard/shared/registry';
 import type { FocusPage } from './playbook.js';
 
 export type TemplateResult = { text: string } | { error: string };

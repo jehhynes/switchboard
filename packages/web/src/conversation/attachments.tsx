@@ -1,6 +1,6 @@
 // Files attached to a message from the composer (architecture.md § Web page): each work item's files in the attachments slice, which only this
 // module writes, kept over a reload; each one's upload to the server; and their chips above the box.
-import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { UPLOAD } from '@switchboard/shared/routes/sessionInputRoutes';
 import { upload as post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { RequestDeps } from '../connection/request.js';

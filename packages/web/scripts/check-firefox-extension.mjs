@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { EXTENSION_PORT } from '@switchboard/core/serverRecord';
+import { EXTENSION_PORT } from '@switchboard/shared/folders/serverRecord';
 import { waitForExtension, withExtensionBrowser } from './extension-browser.mjs';
 
 const extensions = resolve(import.meta.dirname, '../../../extensions');

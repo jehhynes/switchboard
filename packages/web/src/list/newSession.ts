@@ -1,8 +1,7 @@
 // The New session form (PRD R122): the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
 // it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
-import type { ProviderDescriptor } from '@switchboard/core';
-import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
-import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
+import type { ProviderDescriptor, FolderPlaces } from '@switchboard/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/shared/routes/newSessionRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import { device } from '../shell/deviceStorage.js';

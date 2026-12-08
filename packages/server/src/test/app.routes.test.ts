@@ -1,34 +1,22 @@
 import { reportTools } from '@switchboard/core';
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import * as extensionRoutes from '@switchboard/core/extensionRoutes';
-import * as sessionInputRoutes from '@switchboard/core/sessionInputRoutes';
+import * as extensionRoutes from '@switchboard/shared/routes/extensionRoutes';
+import * as sessionInputRoutes from '@switchboard/shared/routes/sessionInputRoutes';
 import { describe, expect, it } from 'vitest';
-import * as controlRoutes from '@switchboard/core/controlRoutes';
+import * as controlRoutes from '@switchboard/shared/routes/controlRoutes';
 import { listenHttp } from '../routes/http.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { useAppHome, start, writeSettings } from './appFixtures.js';
 
 useAppHome();
 
-/** Core's routes folder, which declares every route and event, and each module of it by its package subpath; a module without a subpath fails. */
+/** Shared's routes folder, which declares every route and event, and each module of it by its package subpath. */
 async function routeModules(): Promise<Record<string, unknown>[]> {
-  const manifest = fileURLToPath(new URL('../../../core/package.json', import.meta.url));
-  const exports = (JSON.parse(readFileSync(manifest, 'utf8')) as { exports: Record<string, { source: string }> }).exports;
-  const folder = join(dirname(manifest), 'src', 'routes');
+  const folder = fileURLToPath(new URL('../../../shared/src/routes', import.meta.url));
   const files = readdirSync(folder).filter((name) => name.endsWith('.ts'));
-  const subpaths = files.map((name) => {
-    const entry = Object.entries(exports).find(([, target]) => target.source === `./src/routes/${name}`);
 
-    if (entry === undefined) {
-      throw new Error(`core's routes/${name} has no package subpath`);
-    }
-
-    return entry[0].replace('.', '@switchboard/core');
-  });
-
-  return Promise.all(subpaths.map(async (subpath) => (await import(subpath)) as Record<string, unknown>));
+  return Promise.all(files.map(async (name) => (await import(`@switchboard/shared/routes/${name.replace(/\.ts$/, '')}`)) as Record<string, unknown>));
 }
 
 /** Every route the declaration modules declare, by path: each exported route, and the report and claim routes the report tools declare. */

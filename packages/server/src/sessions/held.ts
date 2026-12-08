@@ -1,4 +1,4 @@
-import type { HeldSession } from '@switchboard/core/controlRoutes';
+import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
 import type { SessionEntry } from '@switchboard/holder';
 
 /** A restart of the terminal holder to the installed build, as the web page shows it (architecture.md § Restarting the holder). */

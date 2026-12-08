@@ -4,8 +4,8 @@ import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { menuRows, rowMenuState } from '../conversation/header.js';
 import { html } from './html.js';
 import { composerMax } from '../conversation/composer.js';
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
-import type { PageAction } from '@switchboard/core/workItemActionRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageAction } from '@switchboard/shared/routes/workItemActionRoutes';
 
 // The page's rules for a phone's screen (architecture.md § Web page), read from the built page.css.
 const css = PAGE_ASSETS['page.css']!.body;

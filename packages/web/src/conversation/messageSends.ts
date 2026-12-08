@@ -1,9 +1,8 @@
 // The composer's messages on their way to the session (architecture.md § Web page, Requests): each sent once by an opId kept over a reload, and
 // each not-sent event matched to the send it refuses, whether that send has answered yet or not.
-import type { MessageView } from '@switchboard/core/conversationRoutes';
-import { SEND } from '@switchboard/core/conversationRoutes';
-import type { Send } from '@switchboard/core/conversationRoutes';
-import { REFUSAL } from '@switchboard/core/route';
+import type { MessageView, Send } from '@switchboard/shared/routes/conversationRoutes';
+import { SEND } from '@switchboard/shared/routes/conversationRoutes';
+import { REFUSAL } from '@switchboard/shared/routes/route';
 import { transient } from '../connection/request.js';
 import type { Answer } from '../connection/request.js';
 import { device } from '../shell/deviceStorage.js';

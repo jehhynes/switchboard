@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import headless from '@xterm/headless';
 import type { PromptKey } from '@switchboard/core';
-import type { ScreenPrompt } from '@switchboard/core/sessionRoutes';
+import type { ScreenPrompt } from '@switchboard/shared/routes/sessionRoutes';
 import { menuCursor } from './input.js';
 
 const RULE = /^\s*[─━]{10,}/;

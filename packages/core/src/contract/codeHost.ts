@@ -1,4 +1,4 @@
-import type { PullState } from '../routes/changeRoutes.js';
+import type { PullState } from '@switchboard/shared/routes/changeRoutes';
 
 export interface StackPull {
   number: number;

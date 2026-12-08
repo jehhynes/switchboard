@@ -1,5 +1,5 @@
 import type { FlowEvent, LogLevel } from '@switchboard/core';
-import { REFUSAL } from '@switchboard/core/route';
+import { REFUSAL } from '@switchboard/shared/routes/route';
 import { windowOf } from '../access/workspaces.js';
 import type { Launcher, WorkspaceNotWritten } from '../launch.js';
 import { actionRowOf, listedRow } from '../read-model/readModel.js';
@@ -11,7 +11,7 @@ import { OPEN_IN_VSCODE, rowOpenUrl } from './pageOpens.js';
 import { RowCommands } from './rowCommands.js';
 import { runAction } from './workActions.js';
 import type { WorkActions } from './workActions.js';
-import type { RowControl } from '@switchboard/core/workItemActionRoutes';
+import type { RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
 
 interface ListedRowCommandsDeps {
   views(): { model: Pick<ReadModel, 'groups'>; snapshot: Pick<Snapshot, 'workItems' | 'pool' | 'repoKeys'> };

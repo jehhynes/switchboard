@@ -1,11 +1,12 @@
-import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, Approval, Comment, ConversationState, Link, Playbook, Provider, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import type { SourceIcon } from '@switchboard/core/listHeaderRoutes';
+import type { ProviderDeclarations, ProviderSessionView, Approval, Comment, ConversationState, Link, Playbook, Provider, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
+import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
+import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 /**
  * The snapshot every window and the read model are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
-import type { HeldSession } from '@switchboard/core/controlRoutes';
+import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
 import type { HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
 import type { KeyLabels, RepoKeys } from './rows.js';

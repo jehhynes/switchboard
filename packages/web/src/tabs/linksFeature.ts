@@ -2,10 +2,10 @@
 // shown in the work item's place, the bridge to the browser extension (its host's messages, its Switchboard tab group) and the website frame's
 // place under the page's layers. Its state is the link tabs' slice (linksSlice.ts); it reads the page through the owners' selectors and acts
 // through their commands, and the page reaches it through what it returns and draws on the slice's changes.
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import { h } from 'preact';
 import type { ComponentType } from 'preact';
-import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
+import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageLayers } from '../shell/layers.js';
@@ -23,7 +23,7 @@ import type { TabCommands } from './tabCommands.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { canInstallExtension, frameCover, IframeBrowser, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS, postToHost } from './iframeBrowser.js';
 import type { BrowserIdentity, FrameCover } from './iframeBrowser.js';
-import { hostMessage } from '@switchboard/core/embedding';
+import { hostMessage } from '@switchboard/shared/routes/embedding';
 import { frameLinks, frameUrl, isLinkSet } from './linkTab.js';
 import type { LinkSet } from './linkTab.js';
 import { linksSlice } from './linksSlice.js';

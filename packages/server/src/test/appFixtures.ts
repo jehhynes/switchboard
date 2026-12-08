@@ -2,7 +2,7 @@ import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
-import { claude } from '@switchboard/claude';
+import { claude, heldRecord } from '@switchboard/claude';
 import type { Exec } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';
 import type { SessionRunner } from '@switchboard/core';
@@ -18,7 +18,7 @@ import { listenHttp } from '../routes/http.js';
 import type { RouteContext, RouteHandler } from '../routes/routeHandler.js';
 import type { ScopeSource } from '../access/pageScopes.js';
 import { declared } from '../routes/test/declared.js';
-import { SOURCE_SET } from '@switchboard/core/listHeaderRoutes';
+import { SOURCE_SET } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';
@@ -27,7 +27,6 @@ import type { ServiceParts, Services } from '../root.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { migrated } from './migrated.js';
-import { heldRecord } from '@switchboard/claude';
 
 /** The server's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
 /** By default the caller is this computer's page that holds the body's `pageKey`; a scoped route is checked against the app's pages' scopes. */

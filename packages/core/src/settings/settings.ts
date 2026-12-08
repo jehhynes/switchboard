@@ -1,5 +1,5 @@
-import type { Field } from './field.js';
-import type { Issue } from './issue.js';
+import type { Field } from '@switchboard/shared/settings/field';
+import type { Issue } from '@switchboard/shared/settings/issue';
 import type { ProviderDeclarations } from '../providers/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { registry } from '@switchboard/core';
+import { registry } from '@switchboard/shared/registry';
 import type { ClassifyInput, FlowAction, FlowEvent, ProviderDeclaration, ProviderKind, Settings, Source, Ticket } from '@switchboard/core';
 import { TriageRunner } from '../triageRunner.js';
 

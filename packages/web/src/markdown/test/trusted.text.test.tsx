@@ -11,10 +11,10 @@ import { cardHandlers, listRow, NOTHING, timelineOf, timelineUi } from '../../te
 import { inertControls } from '../../test/html.js';
 import { renderList } from '../../list/list.js';
 import { CardActionsContext, QuestionCard } from '../../conversation/questionCard.js';
-import { questionLedger } from '@switchboard/core/questions';
+import { questionLedger } from '@switchboard/shared/conversation/questions';
 import { renderMarkdown } from '../markdown.js';
-import type { MessageView, ReplyView } from '@switchboard/core/conversationRoutes';
-import type { SessionView } from '@switchboard/core/sessionRoutes';
+import type { MessageView, ReplyView } from '@switchboard/shared/routes/conversationRoutes';
+import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
 
 // Text from a ticket, a session, a file's path or the operator stays text wherever the page draws it: a tag in it is never an element, and a
 // quote or an ampersand in it never ends or adds an attribute.

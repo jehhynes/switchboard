@@ -1,4 +1,4 @@
-import { frameUrl } from '@switchboard/core/embedding';
+import { frameUrl } from '@switchboard/shared/routes/embedding';
 export interface HostSelection { workItemId: number; url: string }
 /** The work item and link a launch fragment selects, or null for a fragment without a valid pair. */
 export function selectionOf(href: string): HostSelection | null {

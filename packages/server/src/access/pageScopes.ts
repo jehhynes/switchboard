@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Session, WorkItem } from '@switchboard/core';
-import { REFUSAL } from '@switchboard/core/route';
-import type { RefusalCode } from '@switchboard/core/route';
+import { REFUSAL } from '@switchboard/shared/routes/route';
+import type { RefusalCode } from '@switchboard/shared/routes/route';
 import { windowFolders } from './workspaces.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 

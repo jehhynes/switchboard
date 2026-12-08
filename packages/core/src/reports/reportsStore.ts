@@ -6,7 +6,7 @@ import type { ConversationQueries } from '../db/conversation.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import type { Registry } from '../registry.js';
+import type { Registry } from '@switchboard/shared/registry';
 import { markDone } from '../transitions/statusStore.js';
 import type { StatusContext } from '../transitions/statusStore.js';
 

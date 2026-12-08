@@ -1,4 +1,5 @@
-import type { FlowAction, FlowEvent, ActedOn, LogLevel, ProviderDeclaration, ProviderKind, Registry, Settings } from '@switchboard/core';
+import type { FlowAction, FlowEvent, ActedOn, LogLevel, ProviderDeclaration, ProviderKind, Settings } from '@switchboard/core';
+import type { Registry } from '@switchboard/shared/registry';
 import { nothingNew, providerValues, triageModel } from '@switchboard/core';
 import type { SourcesService } from '../sources/service.js';
 

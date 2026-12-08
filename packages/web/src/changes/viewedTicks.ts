@@ -8,8 +8,8 @@ import { UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import type { RepositorySlice } from '../files/repository.js';
 import type { Called } from '../connection/call.js';
-import type { Viewed } from '@switchboard/core/pageEvents';
-import type { ViewedTick } from '@switchboard/core/changeRoutes';
+import type { Viewed } from '@switchboard/shared/routes/pageEvents';
+import type { ViewedTick } from '@switchboard/shared/routes/changeRoutes';
 
 export interface ViewedTicksDeps {
   repository: RepositorySlice;

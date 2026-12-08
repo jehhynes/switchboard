@@ -1,5 +1,5 @@
 import { groupOf, markOf, triageLabel } from '@switchboard/core';
-import type { BoardTicket } from '@switchboard/core';
+import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
 import { stripeOf } from './rows.js';
 import type { Snapshot } from './snapshot.js';
 

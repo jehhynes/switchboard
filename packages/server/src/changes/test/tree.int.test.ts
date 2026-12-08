@@ -13,7 +13,7 @@ import { nodeGit } from '../../git/command.js';
 import type { Git } from '../../git/command.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
-import { SEARCH, TREE } from '@switchboard/core/changeRoutes';
+import { SEARCH, TREE } from '@switchboard/shared/routes/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
 
 beforeAll(() => isolateGit());

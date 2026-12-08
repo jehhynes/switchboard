@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
-import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@switchboard/core/serverRecord';
+import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@switchboard/shared/folders/serverRecord';
 import { extensionChromium } from './extension-chromium.mjs';
 import { waitForExtension, withExtensionBrowser } from './extension-browser.mjs';
 

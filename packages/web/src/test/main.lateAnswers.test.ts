@@ -4,8 +4,8 @@ import { rendered } from './rendered.js';
 import { listGroup, listRow, message, questionsOf, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { LINK_KINDS } from './linkKinds.js';
-import type { MessageView, ReplyView } from '@switchboard/core/conversationRoutes';
-import type { NativeRequest } from '@switchboard/core/sessionRoutes';
+import type { MessageView, ReplyView } from '@switchboard/shared/routes/conversationRoutes';
+import type { NativeRequest } from '@switchboard/shared/routes/sessionRoutes';
 
 describe('the page against late answers', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

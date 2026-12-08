@@ -2,7 +2,7 @@ import { playbookOptions, reportTools } from '../reports/reports.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
 import type { PermissionMode, Provider } from './settings.js';
 import { builtInSource } from '../sources/builtInSources.js';
-import type { Issue } from './issue.js';
+import type { Issue } from '@switchboard/shared/settings/issue';
 
 /** The reports a task playbook can offer its session; stage and link are always offered (PRD R23). */
 export const PLAYBOOK_REPORTS: readonly string[] = playbookOptions(reportTools()).map((option) => option.kind);

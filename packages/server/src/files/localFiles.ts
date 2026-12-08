@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { looksBinary, rawMime } from '../changes/changes.js';
 import { readLimited } from './byteLimit.js';
-import type { LocalFileView } from '@switchboard/core/fileRoutes';
+import type { LocalFileView } from '@switchboard/shared/routes/fileRoutes';
 import { openFile } from './openFile.js';
 import { realPath, under } from './realPath.js';
 

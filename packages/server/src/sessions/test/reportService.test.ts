@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { registry, reportTools } from '@switchboard/core';
+import { registry } from '@switchboard/shared/registry';
+import { reportTools } from '@switchboard/core';
 import type { FlowEvent, PolledTicket, ProviderKind, Session, SessionOps, Ticket, WorkItem } from '@switchboard/core';
 import { REPORT_CHECK_MS } from '../../sources/service.js';
 import { RECHECK_MS, ReportService } from '../reportService.js';

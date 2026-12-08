@@ -1,7 +1,7 @@
 // Restart held sessions (architecture.md § Restarting the holder), from the holder notice's Restart and resume: the `holderRestart` slice, which
 // holds whether the restart is on its way and why the server refused it, its commands, and the dialog. Only this module writes the slice.
-import type { NoticeAction, PageHeader } from '@switchboard/core/listHeaderRoutes';
-import { HOLDER_RESTART } from '@switchboard/core/heldRoutes';
+import type { NoticeAction, PageHeader } from '@switchboard/shared/routes/listHeaderRoutes';
+import { HOLDER_RESTART } from '@switchboard/shared/routes/heldRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';

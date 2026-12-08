@@ -2,7 +2,7 @@ import { UNSNOOZED } from './domain.js';
 import type { Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Comment, Ticket, WorkItem } from '../model.js';
-import { timeAt } from '../time.js';
+import { timeAt } from '@switchboard/shared/time';
 
 /**
  * The operator's own actions on tickets and work items: snooze, restore and comment (PRD R49, R87).

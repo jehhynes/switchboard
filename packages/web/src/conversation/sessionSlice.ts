@@ -1,11 +1,11 @@
 // The session slice (architecture.md § Web page, State): what the page shows of the work item it selected, from its stream: the scope, its current
 // session, the messages and replies the page holds and whether earlier ones remain, the state History pins, the session's unread count and its
 // questions. Only this module writes it.
-import type { ItemView, StateView } from '@switchboard/core/conversationRoutes';
-import type { QuestionsView } from '@switchboard/core/questionRoutes';
-import type { ScopeView } from '@switchboard/core/selectionRoutes';
-import type { SessionView } from '@switchboard/core/sessionRoutes';
-import type { PageEvent } from '@switchboard/core/pageEvents';
+import type { ItemView, StateView } from '@switchboard/shared/routes/conversationRoutes';
+import type { QuestionsView } from '@switchboard/shared/routes/questionRoutes';
+import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
+import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
 import type { Store } from '../shell/store.js';
 
 export interface ShownSession {

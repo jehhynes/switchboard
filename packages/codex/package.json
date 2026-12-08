@@ -23,6 +23,7 @@
   "dependencies": {
     "@switchboard/core": "*",
     "@switchboard/holder": "*",
+    "@switchboard/shared": "*",
     "smol-toml": "1.9.0",
     "ws": "^8.23.0"
   },

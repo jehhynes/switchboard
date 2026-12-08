@@ -1,4 +1,4 @@
-import type { BoardTicket } from '@switchboard/core/extensionRoutes';
+import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
 import { issueKey, watchBoard } from './board.js';
 import { LAYOUT_HANDOFF, pageStorage, watchLayout } from './layout.js';
 import { updateCardMenus } from './menu.js';

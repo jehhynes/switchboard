@@ -7,7 +7,7 @@ import type { CodeViewDiffItem, CodeViewItem, CodeViewOptions, FileDiffMetadata 
 import { getOrCreateWorkerPoolSingleton } from '@pierre/diffs/worker';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
 import { largeReason } from '../changes/changesWindow.js';
-import type { DiffData, FileData } from '@switchboard/core/changeRoutes';
+import type { DiffData, FileData } from '@switchboard/shared/routes/changeRoutes';
 import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, LineRange, RowContent } from './types.js';
 
 registerCustomTheme('sb-dark-2026', () => import('./themes/sb-dark-2026.json').then((module) => module.default as never));

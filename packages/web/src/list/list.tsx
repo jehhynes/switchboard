@@ -1,9 +1,9 @@
 // The page's list of work items (architecture.md § Web page).
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { MARK_ICONS, SPINNING_MARKS } from '@switchboard/core/marks';
+import { MARK_ICONS, SPINNING_MARKS } from '@switchboard/shared/list/marks';
 import { bandOpen, rowKey } from './listState.js';
-import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@switchboard/core/listHeaderRoutes';
+import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 import { SourceLogo, themeColor } from './listHeader.js';
 import { WindowRows } from './windowRows.js';
 import { kept } from '../shell/island.js';

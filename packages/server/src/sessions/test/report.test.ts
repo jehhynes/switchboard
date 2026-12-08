@@ -1,7 +1,7 @@
 import { reportTools, reportUsage } from '@switchboard/core';
 import type { ReportTool } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
-import { parseReport } from '@switchboard/core/controlRoutes';
+import { parseReport } from '@switchboard/shared/routes/controlRoutes';
 import { historyView } from '../../read-model/history.js';
 import { reportBody } from '../report.js';
 import { useServicesHome, T0, issue, setup } from '../../test/servicesFixtures.js';

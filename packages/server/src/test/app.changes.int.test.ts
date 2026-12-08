@@ -1,9 +1,9 @@
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/core/changeRoutes';
-import type { ChangesList } from '@switchboard/core/changeRoutes';
+import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/shared/routes/changeRoutes';
+import type { ChangesList } from '@switchboard/shared/routes/changeRoutes';
 import type { CodeHost, StackPull } from '@switchboard/core';
-import { SELECT } from '@switchboard/core/selectionRoutes';
+import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
 import { createServerApp } from '../root.js';
 import { isolateGit, makeRepo, removeRepos } from '../changes/test/gitFixture.js';
 import { useAppHome, closers, noCli, routeOf, runningSession, start, temp, writeSettings } from './appFixtures.js';

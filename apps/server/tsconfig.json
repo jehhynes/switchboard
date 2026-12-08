@@ -7,5 +7,5 @@
   },
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/test/**"],
-  "references": [{ "path": "../../packages/core" }, { "path": "../../packages/claude" }, { "path": "../../packages/codex" }, { "path": "../../packages/github" }, { "path": "../../packages/server" }]
+  "references": [{ "path": "../../packages/shared" }, { "path": "../../packages/core" }, { "path": "../../packages/claude" }, { "path": "../../packages/codex" }, { "path": "../../packages/github" }, { "path": "../../packages/server" }]
 }

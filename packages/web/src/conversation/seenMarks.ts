@@ -1,7 +1,7 @@
 // Seen marks (architecture.md § Unread): what the page tells the server the operator sees. While the page is focused and visible, an unread
 // reply or state in view for `SEEN_MS` is reported seen (`seen`); the page's focus goes to the server as it changes (`page-focus`), for unread
 // replies and needs-you alerts. Its timer ends with `signal`.
-import { PAGE_FOCUS, SEEN } from '@switchboard/core/selectionRoutes';
+import { PAGE_FOCUS, SEEN } from '@switchboard/shared/routes/selectionRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';

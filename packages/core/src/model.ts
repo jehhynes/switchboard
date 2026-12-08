@@ -1,5 +1,5 @@
 import type { Provider } from './settings/settings.js';
-import type { DoneReason } from './list/marks.js';
+import type { DoneReason } from '@switchboard/shared/list/marks';
 
 /** Work item statuses (PRD R34). */
 export type WorkItemStatus = 'triaging' | 'unstarted' | 'queued' | 'setup' | 'running' | 'awaiting-approval' | 'finished' | 'blocked' | 'failed' | 'done';

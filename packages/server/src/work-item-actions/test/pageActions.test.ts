@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { readModel } from '../../read-model/readModel.js';
+import { readModel, actionRowOf, listedRow } from '../../read-model/readModel.js';
 import type { ReadModel } from '../../read-model/readModel.js';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
-import { actionRowOf, listedRow } from '../../read-model/readModel.js';
 import type { RowOperatorEvent } from '../../read-model/rows.js';
 import { BUILT_IN_ACTIONS } from '../builtInActions.js';
 import { runAction, workAction, workActionRegistry } from '../workActions.js';
-import type { RowControl } from '@switchboard/core/workItemActionRoutes';
+import type { RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
 import type { WorkActions } from '../workActions.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';

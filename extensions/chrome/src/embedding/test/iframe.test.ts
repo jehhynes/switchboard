@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { IFRAME } from '@switchboard/core/extensionRoutes';
+import { IFRAME } from '@switchboard/shared/routes/extensionRoutes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IframeRules, iframePage, iframeRule, iframePageRule, iframeTab, iframeEnabled, iframeWorkerRule, IFRAME_LEASE_MS } from '../iframe.js';
 import type { IframeLease, IframeRule, IframeSender } from '../iframe.js';

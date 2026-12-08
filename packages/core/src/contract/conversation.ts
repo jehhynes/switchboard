@@ -1,7 +1,7 @@
 import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from '../conversation/conversation.js';
-import type { ArtifactTag } from '../conversation/replyTags.js';
+import type { ArtifactTag } from '@switchboard/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
-import type { ContextView, ProviderContextDetails, ScreenPrompt, SlashCommand } from '../routes/sessionRoutes.js';
+import type { ContextView, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
 import type { LogLevel } from './log.js';
 
 /** The lines of a reply read from one API message, which Claude Code writes one per content block. */

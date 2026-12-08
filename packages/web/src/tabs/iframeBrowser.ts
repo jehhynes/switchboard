@@ -1,7 +1,7 @@
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
-import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
-import { FRAME_HOLES_MAX } from '@switchboard/core/embedding';
-import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@switchboard/core/embedding';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
+import { FRAME_HOLES_MAX } from '@switchboard/shared/routes/embedding';
+import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@switchboard/shared/routes/embedding';
 import { frameUrl } from './linkTab.js';
 import type { FrameLink, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';

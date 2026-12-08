@@ -1,15 +1,15 @@
 import { join } from 'node:path';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
-import { parseQuestions } from '@switchboard/core/questions';
+import { parseQuestions } from '@switchboard/shared/conversation/questions';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
 import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';
 import { artifact, FakeSource, listGroup, listRow, message, questionsOf, reply, resizeTo, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
-import type { MessageView, ReplyView } from '@switchboard/core/conversationRoutes';
-import type { CardDraft, QuestionsView } from '@switchboard/core/questionRoutes';
+import type { MessageView, ReplyView } from '@switchboard/shared/routes/conversationRoutes';
+import type { CardDraft, QuestionsView } from '@switchboard/shared/routes/questionRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {

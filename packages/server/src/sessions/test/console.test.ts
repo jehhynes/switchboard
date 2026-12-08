@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { sessionViewOf } from '@switchboard/core';
 import type { Session, ProviderSessionView } from '@switchboard/core';
-import { CODEX_TERMINAL, NOT_THREAD } from '@switchboard/codex';
-import { CLAUDE_TERMINAL, NOT_HELD } from '@switchboard/claude';
+import { CODEX_TERMINAL, NOT_THREAD, threadRecord } from '@switchboard/codex';
+import { CLAUDE_TERMINAL, NOT_HELD, heldRecord } from '@switchboard/claude';
 import { PageConsole } from '../console.js';
-import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
+import { CONSOLE_INPUT_CHARS } from '@switchboard/shared/routes/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
 import { SESSION_RELAUNCHED } from '../../sessions/heldSessions.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -14,8 +14,6 @@ import { migrated } from '../../test/migrated.js';
 import { NOW as VIEW_NOW, session } from '../../test/viewFixtures.js';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
 import { consoleInputVia, scopedBy } from '../../conversation/test/sessionRouteCalls.js';
-import { heldRecord } from '@switchboard/claude';
-import { threadRecord } from '@switchboard/codex';
 
 const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: 'claude', nativeSessionId: null, shortId: null, providerRecord: heldRecord(true), launchId: 'L1', state: 'idle', ...patch }) as unknown as Session;
 /** Why the page has no console for `session`, as its provider says. */

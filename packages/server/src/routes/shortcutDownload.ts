@@ -1,4 +1,4 @@
-import type { LinuxShortcut, WindowsShortcut } from '@switchboard/core/pageRoutes';
+import type { LinuxShortcut, WindowsShortcut } from '@switchboard/shared/routes/pageRoutes';
 import { appShortcut, linuxAppShortcut } from '../install/appShortcut.js';
 import { zip } from '../install/browserExtension.js';
 import type { DownloadReply } from './routeHandler.js';

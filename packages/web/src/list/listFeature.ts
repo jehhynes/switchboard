@@ -1,7 +1,7 @@
 // The list (architecture.md § Web page): its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
 // drawer it is outside the phone's layout. The page reaches it through what `listFeature` returns.
-import type { PageRow } from '@switchboard/core/listHeaderRoutes';
-import { ROW_OPEN } from '@switchboard/core/workItemActionRoutes';
+import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import { ROW_OPEN } from '@switchboard/shared/routes/workItemActionRoutes';
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';

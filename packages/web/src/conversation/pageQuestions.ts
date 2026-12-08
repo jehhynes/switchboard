@@ -1,5 +1,5 @@
 // The server's questions as the page looks them up (PRD R103), shared by the timeline that draws the cards and the interactions that answer them.
-import type { LedgerCard, LedgerQuestion, QuestionsView } from '@switchboard/core/questionRoutes';
+import type { LedgerCard, LedgerQuestion, QuestionsView } from '@switchboard/shared/routes/questionRoutes';
 
 /** The server's questions as the page looks them up (PRD R103): each card by key, and the questions each message answered, by message ID. */
 export interface PageQuestions {

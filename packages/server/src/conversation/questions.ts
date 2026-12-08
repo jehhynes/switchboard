@@ -1,13 +1,13 @@
 // Each session's questions (PRD R103): its ledger, shared by the runtime and the page, and the questions as the page sees and answers them.
-import { CONVERSATION_RETENTION, MAX_MESSAGE_CHARS } from '@switchboard/core';
+import { CONVERSATION_RETENTION } from '@switchboard/core';
+import { MAX_MESSAGE_CHARS } from '@switchboard/shared/routes/route';
 import type { ConversationMessage, ConversationQueries, ConversationReply, MessageAnswer, ProviderSessionView, Session, Store } from '@switchboard/core';
-import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/core';
-import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@switchboard/core';
-import type { CardDraft, QuestionsView } from '@switchboard/core/questionRoutes';
-import { QUESTIONS } from '@switchboard/core/pageEvents';
-import type { Hello } from '@switchboard/core/pageEvents';
-import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/core/questionRoutes';
-import type { CardDismissal, CardDraftChange } from '@switchboard/core/questionRoutes';
+import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/shared/conversation/questions';
+import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@switchboard/shared/conversation/questions';
+import type { CardDraft, QuestionsView, CardDismissal, CardDraftChange } from '@switchboard/shared/routes/questionRoutes';
+import { QUESTIONS } from '@switchboard/shared/routes/pageEvents';
+import type { Hello } from '@switchboard/shared/routes/pageEvents';
+import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/shared/routes/questionRoutes';
 import { pageClosed } from '../access/pageScopes.js';
 import type { PageScopes, SessionScope } from '../access/pageScopes.js';
 import type { HelloPart, PageHub } from '../page/pageHub.js';

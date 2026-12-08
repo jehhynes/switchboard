@@ -1,5 +1,5 @@
 // The folder browser over the New session form (PRD R122): the starting places, or a folder's subfolders, from `page-folders`.
-import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
+import type { FolderPlaces } from '@switchboard/shared/routes/newSessionRoutes';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import type { FolderBrowser as Browser, NewSession } from './newSession.js';
 

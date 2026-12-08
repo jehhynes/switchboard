@@ -1,4 +1,4 @@
-import { parseConfig, type Issue } from '@switchboard/core/settingsRoutes';
+import { parseConfig, type Issue } from '@switchboard/shared/routes/settingsRoutes';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

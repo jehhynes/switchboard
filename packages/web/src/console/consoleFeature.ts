@@ -2,7 +2,7 @@
 // once no pane shows it; a change of layout moves the pane, and the console with it. The page reaches it only through what it returns.
 import { h } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { CONSOLE_INPUT } from '@switchboard/core/sessionInputRoutes';
+import { CONSOLE_INPUT } from '@switchboard/shared/routes/sessionInputRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';

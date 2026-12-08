@@ -2,9 +2,8 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 import { GrowingText } from './grow.js';
-import type { PageForm } from '@switchboard/core/workItemActionRoutes';
-import type { RowControl } from '@switchboard/core/workItemActionRoutes';
-import type { SnoozeChoice } from '@switchboard/core/snooze';
+import type { PageForm, RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { SnoozeChoice } from '@switchboard/shared/list/snooze';
 import { firstSnoozeDay, formReady, formSent, hasMainText } from './dialogModel.js';
 import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';

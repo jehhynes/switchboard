@@ -1,4 +1,4 @@
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
 
 
 /**

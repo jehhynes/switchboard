@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PageGroup } from '@switchboard/core/listHeaderRoutes';
+import type { PageGroup } from '@switchboard/shared/routes/listHeaderRoutes';
 import { Store } from '../../shell/store.js';
 import { listSearch, SEARCH_DELAY_MS } from '../search.js';
 import { listGroup, listRow } from '../../test/pageFixtures.js';

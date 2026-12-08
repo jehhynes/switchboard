@@ -1,4 +1,4 @@
-import type { ServerRecord } from '@switchboard/core';
+import type { ServerRecord } from '@switchboard/shared/folders/serverRecord';
 import { call } from './http.js';
 import { STOP_REQUESTS_MS, STOP_WORK_MS } from './serve.js';
 

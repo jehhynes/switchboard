@@ -1,4 +1,4 @@
-import { parseConfig } from '@switchboard/core/settingsRoutes';
+import { parseConfig } from '@switchboard/shared/routes/settingsRoutes';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../../fields.js';
 import { type Answer, CHECK_DELAY_MS, settings } from '../../settings.js';

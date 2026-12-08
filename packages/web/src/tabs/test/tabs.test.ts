@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { NOTHING } from '../../test/pageFixtures.js';
 import type { Shown } from '../../test/pageFixtures.js';
-import { closable, fitTabs, UNMEASURED } from '../tabs.js';
+import { closable, fitTabs, UNMEASURED, FIT_REST } from '../tabs.js';
 import type { StripKind, TabFit, TabView } from '../tabs.js';
 import { h } from 'preact';
 import type { VNode } from 'preact';
-import { FIT_REST } from '../tabs.js';
 import { Store } from '../../shell/store.js';
 import { artifactsStrip } from '../artifactTabs.js';
 import { historyStrip } from '../../history/historyTab.js';
@@ -16,7 +15,7 @@ import type { LocalTab } from '../../files/localFiles.js';
 import { mount } from '../../shell/island.js';
 import { act } from 'preact/test-utils';
 import { frameLink } from '../linkTab.js';
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const artifact = (n: number): ArtifactView => ({ path: `chat/a${n}.md`, owner: 'o', kind: 'notes', title: `A ${n}`, ext: 'md', type: 'markdown', updatedAt: n });

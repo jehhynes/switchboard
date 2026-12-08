@@ -6,7 +6,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { parseServerRecord, serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
+import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
+import { serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
 import { HolderLink, buildOf } from '@switchboard/server';
 import type { HolderConnection } from '@switchboard/server';
 import { PROTOCOL, holderLockAddress, parseHolderRecord, recordPath } from '@switchboard/holder';

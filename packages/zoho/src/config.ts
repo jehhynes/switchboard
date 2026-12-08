@@ -1,4 +1,5 @@
-import type { Field, SourceOptionsParse, SourceSettingsSchema } from '@switchboard/core';
+import type { Field } from '@switchboard/shared/settings/field';
+import type { SourceOptionsParse, SourceSettingsSchema } from '@switchboard/core';
 
 export interface ZohoConfig {
   /** Prints a Desk access token on stdout, such as a runner script. Switchboard never reads the credentials. */

@@ -1,6 +1,6 @@
 // The page's commands (architecture.md § Web page, Requests): each posts with the page key and an `opId`, and fails at once while the page is
 // offline or signed out.
-import type { Route as Declared } from '@switchboard/core/route';
+import type { Route as Declared } from '@switchboard/shared/routes/route';
 import { call } from './call.js';
 import type { Called } from './call.js';
 import type { ConnectionSlice } from './connectionSlice.js';

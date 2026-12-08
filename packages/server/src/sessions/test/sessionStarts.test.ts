@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { registry } from '@switchboard/core';
+import { registry } from '@switchboard/shared/registry';
 import type { FlowEvent, ProviderKind, Reconciled, Session, StartResult, StartSession, StopFailure } from '@switchboard/core';
 import { SessionLanes } from '../lanes.js';
 import { SessionStarts, folderRefusal } from '../sessionStarts.js';

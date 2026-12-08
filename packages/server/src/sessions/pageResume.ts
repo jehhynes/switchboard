@@ -1,5 +1,5 @@
 import type { Session } from '@switchboard/core';
-import { RESUME } from '@switchboard/core/sessionInputRoutes';
+import { RESUME } from '@switchboard/shared/routes/sessionInputRoutes';
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';

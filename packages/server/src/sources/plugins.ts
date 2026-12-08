@@ -1,8 +1,10 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { registry } from '@switchboard/core';
-import type { Issue, Result, Schema, Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin, SourceSettings } from '@switchboard/core';
+import { registry } from '@switchboard/shared/registry';
+import type { Issue } from '@switchboard/shared/settings/issue';
+import type { Result, Schema } from '@switchboard/shared/routes/schema';
+import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin, SourceSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import { findBash } from './bash.js';

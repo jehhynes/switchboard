@@ -1,6 +1,6 @@
 import { skillListing } from './transcript.js';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from './file.js';
-import type { SlashCommand } from '@switchboard/core/sessionRoutes';
+import type { SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
 
 /**
  * Built-in commands the composer lists before the session's skills: those that finish without opening a menu in the terminal, which the view

@@ -6,7 +6,7 @@ import { HolderError, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHeld, heldFromHolder } from '../held.js';
-import type { HeldSession } from '@switchboard/core/controlRoutes';
+import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
 import { connectHolder, heldTable, idleText, runHolder } from '../holderCli.js';
 import type { HolderCliDeps, HolderControl } from '../holderCli.js';
 import { tempHome } from '../../test/helpers.js';

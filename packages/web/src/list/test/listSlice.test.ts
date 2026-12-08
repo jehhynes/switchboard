@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PageHeader } from '@switchboard/core/listHeaderRoutes';
-import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { PageHeader } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
 import { Store } from '../../shell/store.js';
 import { listSlice } from '../listSlice.js';
 import { GITHUB_ICON, listGroup, listRow, scope } from '../../test/pageFixtures.js';

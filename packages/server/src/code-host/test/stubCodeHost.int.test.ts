@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeHost, StackQuery, StackResult } from '@switchboard/core';
 import { linkKindRegistry } from '@switchboard/core/linkKinds';
-import { STACK } from '@switchboard/core/changeRoutes';
+import { STACK } from '@switchboard/shared/routes/changeRoutes';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { pullLinkOf } from '../../changes/stack.js';

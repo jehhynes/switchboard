@@ -4,7 +4,7 @@ import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
 import { FOLDER_CHECK_MS, OTHER_MODEL, RUN_AS_KEY } from '../newSession.js';
-import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/core/listHeaderRoutes';
+import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 

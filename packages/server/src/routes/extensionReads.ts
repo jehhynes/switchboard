@@ -1,4 +1,4 @@
-import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/core';
+import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
 import type { Store } from '@switchboard/core';
 import type { ReadModel } from '../read-model/readModel.js';
 import { handleExtensionRoute } from './extension.js';

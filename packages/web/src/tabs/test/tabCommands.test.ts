@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
-import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
 import { Store } from '../../shell/store.js';
 import { listRow, session, scope } from '../../test/pageFixtures.js';
 import { tabCommands } from '../tabCommands.js';

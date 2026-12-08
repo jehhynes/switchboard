@@ -9,7 +9,7 @@ import type { DiffToolHandlers } from './changes.js';
 import type { ChangesSlice } from './changesSlice.js';
 import type { ViewedTicks } from './viewedTicks.js';
 import type { PanePorts, Shown } from '../files/repositoryPane.js';
-import type { ChangeRow } from '@switchboard/core/changeRoutes';
+import type { ChangeRow } from '@switchboard/shared/routes/changeRoutes';
 import type { ChangesMount, DiffModule } from '../diff/types.js';
 import { mount as island } from '../shell/island.js';
 import { useSlice } from '../shell/store.js';

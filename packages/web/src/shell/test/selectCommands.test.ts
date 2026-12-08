@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScopeView } from '@switchboard/core/selectionRoutes';
+import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
 import { scope } from '../../test/pageFixtures.js';
 import { pageLayout } from '../pageLayout.js';
 import { selectCommands } from '../selectCommands.js';

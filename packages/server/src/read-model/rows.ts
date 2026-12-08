@@ -4,8 +4,8 @@ import { builtInSource, folderKey } from '@switchboard/core/builtInSources';
 import { waitsOnLimit } from '@switchboard/core/limit';
 import { knownLinkView } from '@switchboard/core/linkKinds';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
-import { timeAt } from '@switchboard/core/time';
-import type { Group } from '@switchboard/core/marks';
+import { timeAt } from '@switchboard/shared/time';
+import type { Group } from '@switchboard/shared/list/marks';
 import type { Notice, NoticeAction } from './notices.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 

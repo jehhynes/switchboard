@@ -8,11 +8,27 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 
 type Target = string | Record<string, string>;
 
+/** The files under `dir` ending in `suffix`, relative to `dir` with forward slashes and without the suffix; tests, which no build emits, are left out. */
+function filesUnder(dir: string, suffix: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) return entry.name === 'test' ? [] : filesUnder(join(dir, entry.name), suffix).map((file) => `${entry.name}/${file}`);
+    return entry.name.endsWith(suffix) && !entry.name.endsWith(`.d${suffix}`) ? [entry.name.slice(0, -suffix.length)] : [];
+  });
+}
+
+/** A pattern export, such as `./*` to `./src/*.ts`, as the concrete subpath each of its source files gives, such as `./routes/route`. */
+function expanded(dir: string, [subpath, target]: [string, Target]): [string, Target][] {
+  if (!subpath.includes('*') || typeof target === 'string') return [[subpath, target]];
+  const [before = '', after = ''] = (target.source ?? '').split('*');
+
+  return filesUnder(join(dir, before), after).map((file) => [subpath.replace('*', file), Object.fromEntries(Object.entries(target).map(([condition, path]) => [condition, path.replace('*', file)]))]);
+}
+
 const packages = readdirSync(join(ROOT, 'packages')).map((name) => {
   const dir = join(ROOT, 'packages', name);
   const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string; exports: Record<string, Target> };
 
-  return { dir, name: manifest.name, exports: Object.entries(manifest.exports) };
+  return { dir, name: manifest.name, exports: Object.entries(manifest.exports).flatMap((entry) => expanded(dir, entry)) };
 });
 
 describe("the packages' export maps after a build", () => {

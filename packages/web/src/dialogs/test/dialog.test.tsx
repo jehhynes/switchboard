@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import type { PageAction, PageForm } from '@switchboard/core/workItemActionRoutes';
+import type { PageAction, PageForm } from '@switchboard/shared/routes/workItemActionRoutes';
 import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
 import { formDialog } from '../dialogModel.js';

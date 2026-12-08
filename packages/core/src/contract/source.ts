@@ -1,8 +1,8 @@
 import type { Ticket, TicketBlocker } from '../model.js';
 import type { FocusPage } from '../settings/playbook.js';
-import type { Field } from '../settings/field.js';
+import type { Field } from '@switchboard/shared/settings/field';
 import type { SourceIdentity } from '../settings/settings.js';
-import type { SourceIcon } from '../routes/listHeaderRoutes.js';
+import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 
 /** One ticket from a complete poll. A ticket of the source missing from the poll is not in the assigned state. */
 export interface PolledTicket {

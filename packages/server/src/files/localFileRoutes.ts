@@ -1,7 +1,7 @@
 // The page's local file routes (architecture.md § Web page, Local files): a file's or folder's view, and a picture's, PDF's, recording's or
 // video's bytes, read for the page key's selected conversation.
 import { createHash } from 'node:crypto';
-import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
+import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/shared/routes/fileRoutes';
 import { handleFileRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { ticketRoot } from '@switchboard/core';

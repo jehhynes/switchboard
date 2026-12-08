@@ -1,7 +1,7 @@
 // The page's strip kinds built from a test's own inputs, in the page's strip order, and the strips drawn from them.
 import type { ComponentChildren, VNode } from 'preact';
 import type { Shown } from '../../test/pageFixtures.js';
-import type { ArtifactView } from '@switchboard/core/fileRoutes';
+import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
 import { renderSideSwitch, renderTabs } from '../strip.js';
 import { conversationStrip } from '../../conversation/conversationTab.js';
 import { changesStrip } from '../../changes/changesTabs.js';
@@ -18,7 +18,7 @@ import type { FrameLink } from '../linkTab.js';
 import { stripTabs } from '../tabs.js';
 import type { StripKind, StripLayout, TabFit, TabView } from '../tabs.js';
 import type { Readable } from '../../shell/store.js';
-import type { SourceIcon } from '@switchboard/core/listHeaderRoutes';
+import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 import { sourceIcons } from '../../list/list.js';
 
 /** What each kind of a strip reads, as a test gives it. */

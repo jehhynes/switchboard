@@ -1,6 +1,7 @@
 import { join } from 'node:path';
-import { artifactsDir, observeRunners, onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, Reconciled, RepeatedWarnings, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget } from '@switchboard/core';
+import { artifactsDir, observeRunners, onPath, conversationRules } from '@switchboard/core';
+import type { Exec, ProviderDeclaration, Reconciled, RepeatedWarnings, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@switchboard/core';
+import type { ModelChoice } from '@switchboard/shared/routes/newSessionRoutes';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
 import { CodexStop } from './app-server/threadStop.js';
@@ -11,8 +12,6 @@ import { CODEX_SETTINGS, codexOwnsModel, codexSettings } from './settings.js';
 import { codexView, isThread } from './view.js';
 import { installCodexHooks } from './hooks/install.js';
 import type { CodexHookDeps } from './hooks/install.js';
-import { conversationRules } from '@switchboard/core';
-import type { ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@switchboard/core';
 import type { HolderLookup } from '@switchboard/holder';
 import { AppServer } from './app-server/appServer.js';
 import { AppServerRunner } from './app-server/appServerRunner.js';

@@ -1,4 +1,4 @@
-import type { Issue } from '@switchboard/core/settingsRoutes';
+import type { Issue } from '@switchboard/shared/routes/settingsRoutes';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import { providerSettings } from '../../test/providerSettings.js';

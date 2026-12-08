@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NEEDS, SETTINGS_RELOADED } from '@switchboard/core/pageEvents';
+import { NEEDS, SETTINGS_RELOADED } from '@switchboard/shared/routes/pageEvents';
 import { PageHub } from '../pageHub.js';
 import type { HelloPart } from '../pageHub.js';
 

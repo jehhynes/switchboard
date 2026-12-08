@@ -1,4 +1,4 @@
-import type { NeedsItem } from '@switchboard/core/pageEvents';
+import type { NeedsItem } from '@switchboard/shared/routes/pageEvents';
 
 /** The two tones of the needs-you chime, in hertz and seconds. */
 const CHIME = [

@@ -2,10 +2,10 @@ import type { Session, SessionKind, Ticket, WorkItem } from '../model.js';
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import type { PermissionMode, Settings } from '../settings/settings.js';
 import type { TemplateVariable } from '../settings/template.js';
-import type { Registry } from '../registry.js';
+import type { Registry } from '@switchboard/shared/registry';
 import type { ReportTool } from '../reports/reports.js';
 import type { StartAction } from '../contract/provider.js';
-import type { ProviderSettings } from '../routes/settingsRoutes.js';
+import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
 import { status } from './observation.js';
 import type { SessionStep } from './observation.js';
 

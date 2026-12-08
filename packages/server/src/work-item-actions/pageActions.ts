@@ -1,4 +1,4 @@
-import type { FormField as PageField, PageAction } from '@switchboard/core/workItemActionRoutes';
+import type { FormField as PageField, PageAction } from '@switchboard/shared/routes/workItemActionRoutes';
 import type { ActionOffer, FormField } from './workActions.js';
 
 const ORDER: PageAction['group'][] = ['main', 'work', 'state', 'notes', 'asking'];
