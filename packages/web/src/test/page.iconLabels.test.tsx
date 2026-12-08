@@ -15,8 +15,9 @@ import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { NOTHING, ZOHO_ICON } from './pageFixtures.js';
 import { inertControls } from './html.js';
+import { stylesheet } from './css.js';
 
-const css = PAGE_ASSETS['page.css']!.body;
+const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 /** Room for `n` tabs of 100 px beside a 50 px More. */
 const room = (n: number): TabFit => ({ width: n * 100 + 50, more: 50, plain: 100, closable: 100, measured: {} });
 const artifact = (n: number): ArtifactView => ({ path: `chat/a${n}.${n % 2 === 0 ? 'md' : 'png'}`, owner: 'o', kind: 'notes', title: `A ${n}`, ext: n % 2 === 0 ? 'md' : 'png', type: n % 2 === 0 ? 'markdown' : 'image', updatedAt: n });

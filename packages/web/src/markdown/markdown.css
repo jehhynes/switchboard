@@ -8,40 +8,40 @@
    focus ring on keyboard focus. */
 .body a, .body a:visited { color: var(--sb-link); text-decoration: underline; }
 .body a:hover { color: var(--sb-link-hover); }
-.body a:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: 1px; border-radius: 2px; }
+.body a:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: 1px; border-radius: var(--sb-radius-2); }
 .body a.path-link { cursor: default; }
 /* A local file link opens in a file tab (architecture.md § Web page); a paired device's page gets only files in the session's working folder. */
 #root .body a.path-link[data-action="local-file"] { cursor: pointer; }
-.body code { font-family: var(--sb-code-font); font-size: 0.9em; color: var(--sb-inline-code); background: var(--sb-inline-code-background); border-radius: 3px; padding: 2px 4px; }
-.body pre { margin: 8px 0; padding: 8px; border-radius: 4px; overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; background: var(--sb-code-block); }
+.body code { font-family: var(--sb-code-font); font-size: 0.9em; color: var(--sb-inline-code); background: var(--sb-inline-code-background); border-radius: var(--sb-radius-3); padding: var(--sb-space-2) var(--sb-space-4); }
+.body pre { margin: var(--sb-space-8) 0; padding: var(--sb-space-8); border-radius: var(--sb-radius-4); overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; background: var(--sb-code-block); }
 .body pre code { background: none; padding: 0; color: inherit; }
 /* Code in a link takes the link's colour, on a lighter ground so it keeps its contrast. */
 .body a code { color: inherit; background: color-mix(in srgb, var(--sb-inline-code-background) 50%, transparent); }
 .body pre.mermaid { text-align: center; }
 .body table { display: block; max-width: 100%; overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; border-collapse: collapse; }
-.body th, .body td { border: 1px solid var(--sb-input-border); padding: 2px 6px; }
-.body blockquote { margin: 0 0 8px; padding: 2px 12px; border-left: 3px solid var(--sb-border); background: var(--sb-quote); }
+.body th, .body td { border: 1px solid var(--sb-input-border); padding: var(--sb-space-2) var(--sb-space-6); }
+.body blockquote { margin: 0 0 var(--sb-space-8); padding: var(--sb-space-2) var(--sb-space-12); border-left: 3px solid var(--sb-border); background: var(--sb-quote); }
 .body img, .body video, .body svg, .body iframe { max-width: 100%; }
 /* A Markdown picture the page cannot show leaves a note naming it in its place (`picture` in markdown.ts). */
 .picture-missing { display: none; }
 .picture.broken > img { display: none; }
-.picture.broken > .picture-missing { display: inline-block; padding: 2px 8px; border: 1px dashed var(--sb-border); border-radius: 4px; color: var(--sb-muted); font-size: 13px; }
+.picture.broken > .picture-missing { display: inline-block; padding: var(--sb-space-2) var(--sb-space-8); border: 1px dashed var(--sb-border); border-radius: var(--sb-radius-4); color: var(--sb-muted); font-size: var(--sb-text-13); }
 .code-block { position: relative; }
-.copy { display: inline-flex; padding: 3px; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; opacity: 0; }
+.copy { display: inline-flex; padding: var(--sb-space-3); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-muted); cursor: pointer; opacity: 0; }
 .code-block > .copy { position: absolute; top: 4px; right: 4px; background: var(--sb-content); min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .code-block:hover > .copy, .reply:hover .meta .copy, .copy:focus-visible { opacity: 1; }
-.body.md-doc { font-size: 15px; line-height: 1.55; }
+.body.md-doc { font-size: var(--sb-text-15); line-height: 1.55; }
 .body.md-doc p, .body.md-doc ul, .body.md-doc ol { margin: 1em 0; }
-.body.md-doc ul, .body.md-doc ol { padding-inline-start: 40px; }
+.body.md-doc ul, .body.md-doc ol { padding-inline-start: var(--sb-space-40); }
 .body.md-doc h1, .body.md-doc h2, .body.md-doc h3 { line-height: 1.25; margin: 1.4em 0 0.5em; }
-.body.md-doc code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: inherit; background: var(--sb-border); padding: 1px 4px; border-radius: 4px; }
-.body.md-doc pre { margin: 1em 0; padding: 10px; border: 1px solid var(--sb-border); border-radius: 6px; overflow-x: auto; background: var(--sb-content); }
+.body.md-doc code { font-family: ui-monospace, Consolas, monospace; font-size: var(--sb-text-13); color: inherit; background: var(--sb-border); padding: var(--sb-space-1) var(--sb-space-4); border-radius: var(--sb-radius-4); }
+.body.md-doc pre { margin: 1em 0; padding: var(--sb-space-10); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-6); overflow-x: auto; background: var(--sb-content); }
 .body.md-doc pre code { background: none; padding: 0; }
 .body.md-doc pre.mermaid { text-align: center; }
-.body.md-doc table { border-collapse: collapse; margin: 0 0 12px; font-size: 14px; display: block; overflow-x: auto; }
-.body.md-doc th, .body.md-doc td { border: 1px solid var(--sb-border); padding: 5px 9px; text-align: left; vertical-align: top; }
+.body.md-doc table { border-collapse: collapse; margin: 0 0 var(--sb-space-12); font-size: var(--sb-text-14); display: block; overflow-x: auto; }
+.body.md-doc th, .body.md-doc td { border: 1px solid var(--sb-border); padding: var(--sb-space-5) var(--sb-space-9); text-align: left; vertical-align: top; }
 .body.md-doc th { background: var(--sb-content); }
-.body.md-doc blockquote { margin: 0 0 12px; padding: 2px 14px; border-left: 3px solid var(--sb-border); background: none; color: var(--sb-muted); }
+.body.md-doc blockquote { margin: 0 0 var(--sb-space-12); padding: var(--sb-space-2) var(--sb-space-14); border-left: 3px solid var(--sb-border); background: none; color: var(--sb-muted); }
 /* Markdown bullets: a disc at the root, then a circle, then a square, in every Markdown surface, whatever list
    (such as the conversation's timeline) the Markdown sits in, which would otherwise make its root a browser's second level. */
 .body ul { list-style-type: disc; }
@@ -52,7 +52,7 @@
 .body .task-list-item-checkbox { margin: 0 0.2em 0.25em -1.4em; vertical-align: middle; }
 .body details:not(.fold) { margin: 0.5em 0; }
 .body details:not(.fold) > summary { cursor: pointer; }
-.body kbd { display: inline-block; padding: 2px 5px; font: 0.8em/1 var(--sb-code-font, ui-monospace, Consolas, monospace); vertical-align: middle; color: var(--sb-kbd, inherit); background: var(--sb-code-block); border: 1px solid var(--sb-border); border-bottom-color: var(--sb-border); border-radius: 4px; box-shadow: inset 0 -1px 0 var(--sb-border); }
+.body kbd { display: inline-block; padding: var(--sb-space-2) var(--sb-space-5); font: 0.8em/1 var(--sb-code-font, ui-monospace, Consolas, monospace); vertical-align: middle; color: var(--sb-kbd, inherit); background: var(--sb-code-block); border: 1px solid var(--sb-border); border-bottom-color: var(--sb-border); border-radius: var(--sb-radius-4); box-shadow: inset 0 -1px 0 var(--sb-border); }
 .body sub, .body sup { line-height: 0; }
 .body a.anchor-link { cursor: pointer; }
 .body .footnotes { margin-top: 1.5em; padding-top: 0.5em; border-top: 1px solid var(--sb-border); color: var(--sb-muted); font-size: 0.9em; }
@@ -61,10 +61,10 @@
 .body code.language-diff .diff-del { color: var(--sb-alert-caution); }
 .body code.language-diff .diff-hunk { color: var(--sb-link); }
 :root { --sb-alert-note: light-dark(#0969da, #4493f8); --sb-alert-tip: light-dark(#1a7f37, #3fb950); --sb-alert-important: light-dark(#8250df, #ab7df8); --sb-alert-warning: light-dark(#9a6700, #d29922); --sb-alert-caution: light-dark(#d1242f, #f85149); }
-.body blockquote.markdown-alert { margin: 0 0 1em; padding: 8px 16px; border-left: 0.25em solid var(--sb-alert); background: none; color: inherit; }
+.body blockquote.markdown-alert { margin: 0 0 1em; padding: var(--sb-space-8) var(--sb-space-16); border-left: 0.25em solid var(--sb-alert); background: none; color: inherit; }
 .body blockquote.markdown-alert > :first-child { margin-top: 0; }
 .body blockquote.markdown-alert > :last-child { margin-bottom: 0; }
-.body blockquote.markdown-alert > .markdown-alert-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--sb-alert); font-weight: 500; line-height: 1; }
+.body blockquote.markdown-alert > .markdown-alert-title { display: flex; align-items: center; gap: var(--sb-space-8); margin: 0 0 var(--sb-space-4); color: var(--sb-alert); font-weight: 500; line-height: 1; }
 .markdown-alert-note { --sb-alert: var(--sb-alert-note); }
 .markdown-alert-tip { --sb-alert: var(--sb-alert-tip); }
 .markdown-alert-important { --sb-alert: var(--sb-alert-important); }
@@ -74,9 +74,9 @@
   /* On a touch screen a code block's copy button always shows, beside the code rather than over its first lines; the code scrolls in its own
      box left of it. */
   .code-block > .copy { opacity: 1; align-items: center; justify-content: center; }
-  .code-block { display: flex; align-items: flex-start; gap: 4px; }
+  .code-block { display: flex; align-items: flex-start; gap: var(--sb-space-4); }
   .code-block > pre { flex: 1 1 auto; min-width: 0; }
-  .code-block > .copy { position: static; flex: none; order: 1; margin-top: 8px; background: transparent; }
+  .code-block > .copy { position: static; flex: none; order: 1; margin-top: var(--sb-space-8); background: transparent; }
   .md-doc .code-block > .copy { margin-top: 1em; }
 }
 /* In a conversation under 600 px wide, a shallower list indent. */

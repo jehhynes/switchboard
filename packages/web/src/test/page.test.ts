@@ -19,6 +19,7 @@ import type { MessageView, ReplyView, StateView } from '@switchboard/shared/rout
 import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
 import { artifact, GITHUB_ICON, listGroup, listRow, message, NOTHING, PROVIDERS, questionsOf, reply, scope, session, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
+import { stylesheet } from './css.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
 const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
@@ -130,8 +131,8 @@ describe('question cards in replies', () => {
   });
 
   it("draws a tab's unread dot as a badge on its icon's top-right corner, ringed in the tab's fill, and the dropdown's dot alike, so the dot leaves the tab's width as it was", () => {
-    const page = readFileSync(join(__dirname, '../tabs/tabs.css'), 'utf8');
-    const shell = readFileSync(join(__dirname, '../shell/shell.css'), 'utf8');
+    const page = stylesheet(readFileSync(join(__dirname, '../tabs/tabs.css'), 'utf8'));
+    const shell = stylesheet(readFileSync(join(__dirname, '../shell/shell.css'), 'utf8'));
 
     expect(page).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 -9px; box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
     expect(page).toContain('.tab:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }');
@@ -161,8 +162,8 @@ describe('question cards in replies', () => {
     expect(options.map((one) => one.textContent)).toEqual(['8765RecommendedThe default.', '8799']);
     expect(options.map((one) => [...one.children].map((child) => child.className))).toEqual(Array(2).fill(['qc-mark qc-mark-radio', 'qc-option-body']));
     expect(host.querySelector('.qc-options + .qc-comment-box textarea.qc-comment')).not.toBeNull();
-    const css = PAGE_ASSETS['page.css']!.body;
-    const card = readFileSync(join(__dirname, '../conversation/questionCard.css'), 'utf8');
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
+    const card = stylesheet(readFileSync(join(__dirname, '../conversation/questionCard.css'), 'utf8'));
 
     expect(css.indexOf(card)).toBeGreaterThanOrEqual(0);
     // No other stylesheet restyles the options.
@@ -785,7 +786,7 @@ describe('drawing', () => {
 
 describe("the list's CSS", () => {
   // Every stylesheet the page loads but bubbles.css, which holds the conversation's shared text sizes.
-  const css = PAGE_ASSETS['page.css']!.body.replace(readFileSync(join(__dirname, '../conversation/bubbles.css'), 'utf8'), '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = stylesheet(PAGE_ASSETS['page.css']!.body).replace(stylesheet(readFileSync(join(__dirname, '../conversation/bubbles.css'), 'utf8')), '').replace(/\/\*[\s\S]*?\*\//g, '');
   /** The declarations of every rule with a selector the test picks. */
   const declarationsOf = (pick: (selector: string) => boolean): string[] =>
     [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selectors]) => selectors!.split(',').some((selector) => pick(selector.trim()))).map(([, , body]) => body!.trim());
@@ -894,7 +895,7 @@ describe("the list's CSS", () => {
   });
 
   it("switches the phone's layout by the document's phone class alone, which isPhone sets, never by a media query on the width", () => {
-    const sheet = PAGE_ASSETS['page.css']!.body.replace(/\/\*[\s\S]*?\*\//g, '');
+    const sheet = stylesheet(PAGE_ASSETS['page.css']!.body).replace(/\/\*[\s\S]*?\*\//g, '');
 
     expect(sheet).not.toMatch(/@media[^{]*\b(7\d\d)px/);
     expect(sheet.replaceAll(':where(html.phone)', '').replaceAll(':where(html:not(.phone))', '')).not.toContain('.phone');
@@ -913,7 +914,7 @@ describe("the list's CSS", () => {
     expect(css).toContain('.main { --sb-composer-pad: 20px; }');
     expect(declarationsOf((selector) => selector === '.session-note').join(' ')).toMatch(/margin: 0 0 8px;.*border-radius: 8px;/);
     // The composer stylesheet sets its corners.
-    expect(readFileSync(join(__dirname, '../conversation/composer.css'), 'utf8')).toMatch(/\n\.composer \{[^}]*border-radius: 8px;/);
+    expect(stylesheet(readFileSync(join(__dirname, '../conversation/composer.css'), 'utf8'))).toMatch(/\n\.composer \{[^}]*border-radius: 8px;/);
   });
 
   it("pins each group's header at the list's top on an opaque bar, with the gap inside the group so the next header pushes it up", () => {
@@ -951,7 +952,7 @@ describe("the list's CSS", () => {
     }
     expect(declarationsOf((selector) => selector === '.composer textarea').join(' ')).toContain('font: inherit');
     expect(declarationsOf((selector) => selector === '.composer textarea').join(' ')).not.toContain('font-size');
-    const bubbles = readFileSync(join(__dirname, '../conversation/bubbles.css'), 'utf8');
+    const bubbles = stylesheet(readFileSync(join(__dirname, '../conversation/bubbles.css'), 'utf8'));
 
     expect(bubbles).toContain('\n.message .box { font-size: 110%; }');
     // A reply's text is at --sb-reply-scale (1.1) of the theme's size and its details at --sb-details-scale (1), each set in one place.
@@ -1021,7 +1022,7 @@ describe("the list's CSS", () => {
 });
 
 describe('the highlight an answer link gives', () => {
-  const sheet = PAGE_ASSETS['page.css']!.body;
+  const sheet = stylesheet(PAGE_ASSETS['page.css']!.body);
 
   /** Each style rule of the sheet, with its declarations and whether it applies under reduced motion only, read with its enclosing blocks. */
   const rules = (): Array<{ selectors: string[]; reduced: boolean; body: string; declarations: Array<[string, string]> }> => {

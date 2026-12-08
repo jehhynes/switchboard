@@ -6,6 +6,7 @@ import { MARK_GLYPHS, MARK_ICONS } from '@switchboard/shared/list/marks';
 import { EXTRA_RANGE, ICON_FONT, ICONS_DIR } from '@switchboard/core/list/icons';
 import { PAGE_ASSETS } from '@switchboard/web';
 import type { Mark } from '@switchboard/shared/list/marks';
+import { stylesheet } from '../src/test/css.js';
 
 const codicons = createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.css');
 /** The codicon.css the page serves: Codicons' own, then Switchboard's extra icons. */
@@ -57,7 +58,7 @@ describe("the page's extra icons", () => {
 });
 
 describe('the spinning codicons', () => {
-  const page = PAGE_ASSETS['page.css']!.body;
+  const page = stylesheet(PAGE_ASSETS['page.css']!.body);
 
   it('keep spinning under reduced motion, while the other reduced-motion rules stay', () => {
     // Each reduced-motion block whole, over as many lines as it takes.

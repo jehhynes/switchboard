@@ -5,6 +5,7 @@ import { PAGE_ASSETS } from '@switchboard/web';
 import { describe, expect, it, vi } from 'vitest';
 import { KEPT_LONGEST } from '../lru.js';
 import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, slug } from '../markdown.js';
+import { stylesheet } from '../../test/css.js';
 
 /** The renderers' HTML, to compare as text. */
 const renderMarkdown = (...args: Parameters<typeof markdownMarkup>): string => Markup.html(markdownMarkup(...args));
@@ -17,7 +18,7 @@ const dom = (text: string): HTMLElement => {
   host.innerHTML = renderMarkdown(text);
   return host;
 };
-const css = PAGE_ASSETS['page.css']!.body;
+const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 const rule = (selector: string): string => {
   const at = css.indexOf(`\n${selector} {`);
 

@@ -1,50 +1,50 @@
 /* The dialogs over the page (modalFrame.tsx, dialog.tsx; architecture.md § Web page, Dialogs) and the controls they share. */
-.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--sb-target, 28px); padding: 2px 6px; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-dropdown-border, transparent); border-radius: 4px; }
-.dialog-error { margin: 0 0 12px; color: var(--sb-error); }
+.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--sb-target, 28px); padding: var(--sb-space-2) var(--sb-space-6); font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-dropdown-border, transparent); border-radius: var(--sb-radius-4); }
+.dialog-error { margin: 0 0 var(--sb-space-12); color: var(--sb-error); }
 .dialog-field .dialog-error { margin: 0; }
-.dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: 4px; padding: 4px 8px; }
-.dialog-note { margin: 4px 0 0; font-size: 12px; color: var(--sb-muted); }
+.dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: var(--sb-radius-4); padding: var(--sb-space-4) var(--sb-space-8); }
+.dialog-note { margin: var(--sb-space-4) 0 0; font-size: var(--sb-text-12); color: var(--sb-muted); }
 /* A keyboard shortcut's hint, only where a keyboard is likely. */
 @media (hover: none), (pointer: coarse) { .dialog-note.keys { display: none; } }
 /* The dialogs over the page (modalFrame.tsx, architecture.md § Web page, Dialogs), drawn as Settings is: a card on the editor's background, the
    side bar's title bar and footer, and a body that alone scrolls, so the title and the buttons stay in view. A group of choices is one of
    Settings' cards, rows between hairlines. */
-.dialog-backdrop { position: fixed; inset: 0; z-index: var(--sb-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(16px, var(--sb-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(0, 0, 0, 0.45); }
+.dialog-backdrop { position: fixed; inset: 0; z-index: var(--sb-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(var(--sb-space-16), var(--sb-top)) max(var(--sb-space-16), env(safe-area-inset-right)) max(var(--sb-space-16), env(safe-area-inset-bottom)) max(var(--sb-space-16), env(safe-area-inset-left)); background: rgba(0, 0, 0, 0.45); }
 /* Two dialog widths: 480 px for a question or a form, and --sb-dialog-wide for a list, a log or Settings. */
 :root { --sb-dialog-wide: 960px; }
-.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: 8px; box-shadow: 0 8px 32px var(--sb-shadow, rgba(0, 0, 0, 0.5)); background: var(--sb-content); color: var(--sb-foreground); }
-.dialog-head { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; padding: 0 8px 0 20px; border-bottom: 1px solid var(--sb-border); background: var(--sb-chrome); }
+.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-8); box-shadow: 0 8px 32px var(--sb-shadow, rgba(0, 0, 0, 0.5)); background: var(--sb-content); color: var(--sb-foreground); }
+.dialog-head { flex: none; display: flex; align-items: center; gap: var(--sb-space-8); box-sizing: border-box; min-height: 44px; padding: 0 var(--sb-space-8) 0 var(--sb-space-20); border-bottom: 1px solid var(--sb-border); background: var(--sb-chrome); }
 /* A long title, such as Snooze's work item, takes two lines at most, so the body and the footer keep their room on a short screen. */
 /* The clamped box has no padding, where a third line would show, and is two lines high at most; its margin spaces it in the bar. */
-.dialog-title { flex: 1; min-width: 0; margin: 10px 0; padding: 0; font-size: 14px; font-weight: 600; line-height: 1.4; max-height: 2.8em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.dialog-titles { flex: 1; min-width: 0; margin: 8px 0; }
+.dialog-title { flex: 1; min-width: 0; margin: var(--sb-space-10) 0; padding: 0; font-size: var(--sb-text-14); font-weight: 600; line-height: 1.4; max-height: 2.8em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.dialog-titles { flex: 1; min-width: 0; margin: var(--sb-space-8) 0; }
 .dialog-titles > .dialog-title { margin: 0; }
-.dialog-subtitle { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sb-muted); font-size: 12px; }
-.dialog-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 28px); height: var(--sb-target, 28px); padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; }
+.dialog-subtitle { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sb-muted); font-size: var(--sb-text-12); }
+.dialog-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 28px); height: var(--sb-target, 28px); padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-muted); cursor: pointer; }
 .dialog-close:hover { background: var(--sb-toolbar-hover); }
-.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 20px; }
+.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-16) var(--sb-space-20) var(--sb-space-20); }
 .dialog-body > :last-child { margin-bottom: 0; }
-.dialog-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; box-sizing: border-box; min-height: 52px; padding: 8px 20px; border-top: 1px solid var(--sb-border); background: var(--sb-chrome); }
-.dialog-detail { margin: 0 0 12px; color: var(--sb-muted); }
-.dialog-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0 0 16px; padding: 0; border: none; }
-.dialog-field legend, .dialog-label { padding: 0; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--sb-foreground); }
+.dialog-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sb-space-8); box-sizing: border-box; min-height: 52px; padding: var(--sb-space-8) var(--sb-space-20); border-top: 1px solid var(--sb-border); background: var(--sb-chrome); }
+.dialog-detail { margin: 0 0 var(--sb-space-12); color: var(--sb-muted); }
+.dialog-field { display: flex; flex-direction: column; gap: var(--sb-space-6); min-width: 0; margin: 0 0 var(--sb-space-16); padding: 0; border: none; }
+.dialog-field legend, .dialog-label { padding: 0; margin: 0 0 var(--sb-space-6); font-size: var(--sb-text-13); font-weight: 600; color: var(--sb-foreground); }
 .dialog-field > .dialog-label { margin-bottom: 0; }
-.dialog-card { overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: 6px; background: var(--sb-raised, transparent); }
+.dialog-card { overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-6); background: var(--sb-raised, transparent); }
 .dialog-card > * + * { border-top: 1px solid var(--sb-border); }
-.dialog-choice { display: flex; align-items: center; gap: 10px; min-height: var(--sb-target, 32px); cursor: pointer; }
-.dialog-card > .dialog-choice { min-height: var(--sb-target, 36px); padding: 0 12px; }
+.dialog-choice { display: flex; align-items: center; gap: var(--sb-space-10); min-height: var(--sb-target, 32px); cursor: pointer; }
+.dialog-card > .dialog-choice { min-height: var(--sb-target, 36px); padding: 0 var(--sb-space-12); }
 .dialog-choice-label { flex: none; }
 .dialog-choice-detail { flex: 1; min-width: 0; text-align: right; color: var(--sb-muted); font-variant-numeric: tabular-nums; }
 .dialog-choice .dialog-date { margin-left: auto; }
-.dialog textarea, .dialog input[type="date"] { box-sizing: border-box; min-height: 28px; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: 4px; padding: 4px 8px; }
+.dialog textarea, .dialog input[type="date"] { box-sizing: border-box; min-height: 28px; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: var(--sb-radius-4); padding: var(--sb-space-4) var(--sb-space-8); }
 .dialog :is(textarea, input, select):focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
 /* A dialog's text boxes grow with their text (grow.tsx) up to their max-height, then scroll. */
 .dialog textarea { display: block; width: 100%; resize: none; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
 .dialog textarea.dialog-input { max-height: 40vh; }
 .dialog textarea.dialog-input.tall { max-height: 60vh; }
 .dialog textarea.dialog-prompt { max-height: 30vh; }
-.dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.dialog-button { min-height: var(--sb-target, 28px); padding: 0 14px; font: inherit; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; cursor: pointer; min-width: var(--sb-target, auto); }
+.dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sb-space-8); }
+.dialog-button { min-height: var(--sb-target, 28px); padding: 0 var(--sb-space-14); font: inherit; border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); cursor: pointer; min-width: var(--sb-target, auto); }
 .dialog-button.primary { background: var(--sb-button); color: var(--sb-button-foreground); }
 .dialog-button.primary:hover { background: var(--sb-button-hover); }
 .dialog-button.secondary { background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); }
@@ -55,12 +55,12 @@
 .dialog-button:disabled { opacity: 0.5; cursor: default; }
 /* On a phone a dialog spans the width at the bottom, clear of the top safe area, and its last part ends above the home indicator's inset. */
 :where(html.phone) .dialog-backdrop { align-items: flex-end; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-:where(html.phone) .dialog { width: 100%; border-bottom: none; border-radius: 12px 12px 0 0; }
-:where(html.phone) .dialog > .dialog-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom)); min-height: calc(52px + env(safe-area-inset-bottom)); }
-:where(html.phone) .dialog > .dialog-body:last-child { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+:where(html.phone) .dialog { width: 100%; border-bottom: none; border-radius: var(--sb-radius-12) var(--sb-radius-12) 0 0; }
+:where(html.phone) .dialog > .dialog-foot { padding-bottom: calc(var(--sb-space-8) + env(safe-area-inset-bottom)); min-height: calc(52px + env(safe-area-inset-bottom)); }
+:where(html.phone) .dialog > .dialog-body:last-child { padding-bottom: calc(var(--sb-space-20) + env(safe-area-inset-bottom)); }
 a.dialog-button { display: inline-flex; align-items: center; text-decoration: none; }
-.extension-steps { padding-left: 20px; }
-.extension-steps li { margin-bottom: 4px; }
+.extension-steps { padding-left: var(--sb-space-20); }
+.extension-steps li { margin-bottom: var(--sb-space-4); }
 @media (hover: none), (pointer: coarse) {
   .dialog-choice { height: auto; }
 }

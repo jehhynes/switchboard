@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
+import { stylesheet } from '../../test/css.js';
 
 describe('the installable page', () => {
   const theme = PAGE_ASSETS['theme.css']!.body;
@@ -34,7 +35,7 @@ describe('the installable page', () => {
   });
 
   it("keeps the title bar in the page's colour and draws a line along the installed app's top edge, not the browser tab's", () => {
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const rule = /@media \(display-mode: standalone\) \{ body::before \{([^}]*)\} \}/.exec(css);
 
     expect(rule?.[1]).toContain('height: 1px');
@@ -48,10 +49,10 @@ describe('the installable page', () => {
   });
 
   it("keeps the composer's, the picker's and the menu's looks in their own stylesheets", () => {
-    const css = PAGE_ASSETS['page.css']!.body;
-    const composer = readFileSync(join(__dirname, '../../conversation/composer.css'), 'utf8');
-    const picker = readFileSync(join(__dirname, '../../conversation/picker.css'), 'utf8');
-    const menu = readFileSync(join(__dirname, '../../shell/menu.css'), 'utf8');
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
+    const composer = stylesheet(readFileSync(join(__dirname, '../../conversation/composer.css'), 'utf8'));
+    const picker = stylesheet(readFileSync(join(__dirname, '../../conversation/picker.css'), 'utf8'));
+    const menu = stylesheet(readFileSync(join(__dirname, '../../shell/menu.css'), 'utf8'));
     // Every other stylesheet the page loads.
     const own = css.replace(composer, '').replace(picker, '').replace(menu, '');
 
@@ -69,7 +70,7 @@ describe('the installable page', () => {
 
   it('fits an iPhone: an opaque status bar, the safe areas in the bars\' colour, 16 px fields and an opaque 180 px Home Screen icon', () => {
     const page = PAGE_ASSETS['index.html']!.body;
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
     expect(page).toContain('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">');
     // black-translucent gets iOS 26.1's blur over the page's top; with no key the status bar is opaque and the page starts below it.
@@ -106,7 +107,7 @@ describe('the installable page', () => {
   });
 
   it("leaves a reply's copy button out on a touch screen, where the text is copied as the system does, and keeps a code block's", () => {
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.code-block > \.copy \{ opacity: 1; align-items: center; justify-content: center; \}\n/);
     expect(css).toMatch(/\n\.code-block > \.copy \{[^}]*min-width: var\(--sb-target, auto\); min-height: var\(--sb-target, auto\);/);
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.meta \.copy \{ display: none; \}\n/);

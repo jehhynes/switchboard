@@ -7,21 +7,21 @@
   --sb-composer-border: var(--sb-input-border, rgba(127, 127, 127, 0.4));
 }
 
-.composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--sb-composer-border); border-radius: 8px; background: var(--sb-composer-background); color: var(--sb-foreground); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
+.composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--sb-composer-border); border-radius: var(--sb-radius-8); background: var(--sb-composer-background); color: var(--sb-foreground); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
 .composer:focus-within { border-color: var(--sb-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-focus) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--sb-focus), transparent 80%); }
-.composer textarea { padding: 10px 14px; }
-.composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding: 5px; border-top: 0.5px solid var(--sb-composer-border); color: var(--sb-muted); }
+.composer textarea { padding: var(--sb-space-10) var(--sb-space-14); }
+.composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6); min-width: 0; padding: var(--sb-space-5); border-top: 0.5px solid var(--sb-composer-border); color: var(--sb-muted); }
 /* The footer's two clusters: the message tools and the context meter on the left, which never shrink under their buttons, and the mic and Send
    together on the right. Where both do not fit, the right cluster wraps whole onto its own line, still on the right, so the mic is never drawn
    beside the context meter. */
-.composer-end { display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin-left: auto; }
-.composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 5px; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
+.composer-end { display: flex; flex: 0 1 auto; align-items: center; gap: var(--sb-space-6); min-width: 0; max-width: 100%; margin-left: auto; }
+.composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-5); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .composer-tool { color: var(--sb-muted); background: transparent; font: inherit; }
 .composer-tool:hover:not(:disabled) { color: var(--sb-foreground); background: var(--sb-toolbar-hover); }
 .composer .send { color: var(--sb-button-foreground); background: var(--sb-button); }
 .composer .send:hover:not(:disabled) { background: var(--sb-button-hover); }
 .composer-tool:disabled, .composer .send:disabled { cursor: not-allowed; opacity: 0.4; }
-.composer-tool .codicon, .composer .send .codicon { font-size: 16px; }
+.composer-tool .codicon, .composer .send .codicon { font-size: var(--sb-text-16); }
 
 /* The context meter (architecture.md § Context meter): a ring in the footer's controls, drawn as Claude Code's context indicator is, its track the
    text colour at 15% and its arc the secondary text colour, the warning colour from 80% of the auto-compact threshold and the error colour from
@@ -33,41 +33,41 @@
 .context-ring.warn .context-arc { stroke: var(--sb-warning); }
 .context-ring.full .context-arc { stroke: var(--sb-error); }
 .context-ring.unknown .context-track { stroke-opacity: 0.35; stroke-dasharray: 2 2; }
-.context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: var(--sb-z-menu); display: flex; flex-direction: column; gap: 4px; width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); padding: 8px 10px; border-radius: 6px; white-space: normal; }
+.context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: var(--sb-z-menu); display: flex; flex-direction: column; gap: var(--sb-space-4); width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); padding: var(--sb-space-8) var(--sb-space-10); border-radius: var(--sb-radius-6); white-space: normal; }
 .context-line:first-child { color: var(--sb-foreground); }
 .context-line, .context-confirm { color: var(--sb-muted); }
-.context-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.context-details { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--sb-raised-border, transparent); color: var(--sb-muted); }
-.context-row { display: flex; justify-content: space-between; gap: 16px; }
+.context-actions { display: flex; flex-wrap: wrap; gap: var(--sb-space-6); margin-top: var(--sb-space-4); }
+.context-details { display: flex; flex-direction: column; gap: var(--sb-space-2); margin-top: var(--sb-space-4); padding-top: var(--sb-space-6); border-top: 1px solid var(--sb-raised-border, transparent); color: var(--sb-muted); }
+.context-row { display: flex; justify-content: space-between; gap: var(--sb-space-16); }
 .context-row > span:last-child { color: var(--sb-foreground); font-variant-numeric: tabular-nums; text-align: right; }
-.context-row.sub { padding-left: 8px; }
-.context-heading { margin-top: 6px; font-size: 0.85em; letter-spacing: 0.04em; text-transform: uppercase; }
+.context-row.sub { padding-left: var(--sb-space-8); }
+.context-heading { margin-top: var(--sb-space-6); font-size: 0.85em; letter-spacing: 0.04em; text-transform: uppercase; }
 .context-error { color: var(--sb-error); }
-.context-action { padding: 2px 10px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; color: var(--sb-button-secondary-foreground); background: var(--sb-button-secondary, transparent); font: inherit; cursor: pointer; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto); }
+.context-action { padding: var(--sb-space-2) var(--sb-space-10); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); color: var(--sb-button-secondary-foreground); background: var(--sb-button-secondary, transparent); font: inherit; cursor: pointer; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto); }
 .context-action:hover { background: var(--sb-button-secondary-hover); }
 .context-action.primary { color: var(--sb-button-foreground); background: var(--sb-button); }
 .context-action.primary:hover { background: var(--sb-button-hover); }
 /* While the card that can be answered is out of view: how many of its questions wait, 8 px over the composer and any line above it, in the
    shared glass, taking no room; a click goes to the card (PRD R103). */
 #composer { position: relative; }
-.question-waiting { position: absolute; z-index: 2; bottom: 100%; margin-bottom: 8px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; font-size: 12px; cursor: pointer; border-radius: 10px; padding: 4px 12px; min-height: var(--sb-target, auto); }
-.question-waiting .codicon { font-size: 14px; color: var(--sb-warning); }
+.question-waiting { position: absolute; z-index: 2; bottom: 100%; margin-bottom: var(--sb-space-8); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--sb-space-6); white-space: nowrap; font: inherit; font-size: var(--sb-text-12); cursor: pointer; border-radius: var(--sb-radius-10); padding: var(--sb-space-4) var(--sb-space-12); min-height: var(--sb-target, auto); }
+.question-waiting .codicon { font-size: var(--sb-text-14); color: var(--sb-warning); }
 .question-waiting[hidden] { display: none; }
 /* An ended session's note and the composer's "Sent" line, just above the composer. */
 /* Notes above the composer share its edges and corners: #note has #composer's width and side padding, and each note fills it. */
-#note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 20px; }
-.session-note { display: flex; align-items: center; gap: 6px; box-sizing: border-box; margin: 0 0 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--sb-input-border); border-radius: 8px; background: var(--sb-input); }
+#note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--sb-space-20); }
+.session-note { display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; margin: 0 0 var(--sb-space-8); padding: var(--sb-space-6) var(--sb-space-6) var(--sb-space-6) var(--sb-space-10); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-8); background: var(--sb-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* A secondary button, so the header's main control stays the page's one primary button. */
-.session-resume { flex: none; min-height: var(--sb-target, 26px); padding: 0 10px; border: 1px solid var(--sb-button-border); border-radius: 4px; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer; }
+.session-resume { flex: none; min-height: var(--sb-target, 26px); padding: 0 var(--sb-space-10); border: 1px solid var(--sb-button-border); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer; }
 .session-resume:hover { background: var(--sb-button-secondary-hover); }
 .session-resume:disabled { opacity: 0.6; cursor: default; }
 /* The context meter's menu scrolls inside itself where the viewport is short; on a phone it spans the composer, which places it. */
 .context-menu { max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain; }
 :where(html.phone) .context-meter { position: static; }
 :where(html.phone) .context-menu { left: 8px; right: 8px; width: auto; max-width: none; }
-@media (hover: none), (pointer: coarse) { .context-action { padding: 0 14px; } }
-.composer-sent { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; color: var(--sb-muted); font-size: 0.9em; }
+@media (hover: none), (pointer: coarse) { .context-action { padding: 0 var(--sb-space-14); } }
+.composer-sent { display: flex; align-items: center; gap: var(--sb-space-4); margin: 0 0 var(--sb-space-6); color: var(--sb-muted); font-size: 0.9em; }
 .composer-sent[hidden] { display: none; }
 .composer-sent .codicon { color: var(--sb-success); }
 
@@ -75,40 +75,40 @@
 /* The composer's edges line up with the timeline's: the same 900 px at most inside the same 20 px of padding as the conversation's scroller. */
 /* --sb-composer-pad: the composer's side padding, which question cards keep to as well. */
 .main { --sb-composer-pad: 20px; }
-#composer { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--sb-composer-pad) 16px; }
+#composer { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--sb-composer-pad) var(--sb-space-16); }
 #composer[hidden] { display: none; }
 .composer { position: relative; }
-.composer textarea { position: relative; display: block; width: 100%; box-sizing: border-box; min-height: calc(1.5em + 20px); max-height: 200px; resize: none; border: none; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.5; padding: 10px 14px; scrollbar-gutter: stable; overflow-wrap: break-word; }
+.composer textarea { position: relative; display: block; width: 100%; box-sizing: border-box; min-height: calc(1.5em + 20px); max-height: 200px; resize: none; border: none; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.5; padding: var(--sb-space-10) var(--sb-space-14); scrollbar-gutter: stable; overflow-wrap: break-word; }
 /* The placeholder stays on one line, cut with an ellipsis on a narrow screen, rather than wrapping under itself. */
 .composer textarea::placeholder { color: var(--sb-placeholder); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Live words sit dimmed right after the text: a copy of the text, laid out as the text area lays it out, lies under the transparent text area with
    the live words after it, so they continue the text's line and settle in place. */
 .composer-input { position: relative; }
-.composer .live-mirror { position: absolute; inset: 0; box-sizing: border-box; padding: 10px 14px; overflow: hidden; scrollbar-gutter: stable; font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+.composer .live-mirror { position: absolute; inset: 0; box-sizing: border-box; padding: var(--sb-space-10) var(--sb-space-14); overflow: hidden; scrollbar-gutter: stable; font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
 .composer .mirror-text { color: transparent; }
 .composer .live-words { color: var(--sb-muted); font-style: italic; }
 .composer .live-words[hidden] { display: none; }
 .composer .live-words::before { content: attr(data-lead); }
 .live-showing .composer textarea::placeholder { color: transparent; }
-.composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: 2px; }
-.slash-glyph { font-family: var(--sb-code-font); font-size: 14px; }
+.composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--sb-space-2); }
+.slash-glyph { font-family: var(--sb-code-font); font-size: var(--sb-text-14); }
 .sending .composer { opacity: 0.7; }
 /* Attached files as chips above the box, each with its name cut short and a remove button; files dragged over the page outline the box. */
-.attachments { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 0; }
+.attachments { display: flex; flex-wrap: wrap; gap: var(--sb-space-4); padding: var(--sb-space-8) var(--sb-space-10) 0; }
 .attachments[hidden] { display: none; }
-.attachment { display: inline-flex; align-items: center; gap: 4px; max-width: min(240px, 100%); min-width: 0; padding: 0 0 0 6px; border: 1px solid var(--sb-input-border); border-radius: 4px; background: var(--sb-badge); color: var(--sb-badge-foreground); font-size: 0.9em; }
+.attachment { display: inline-flex; align-items: center; gap: var(--sb-space-4); max-width: min(240px, 100%); min-width: 0; padding: 0 0 0 var(--sb-space-6); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); background: var(--sb-badge); color: var(--sb-badge-foreground); font-size: 0.9em; }
 .attachment-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: var(--sb-target-small, 22px); height: var(--sb-target-small, 22px); padding: 0; border: none; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
+.attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: var(--sb-target-small, 22px); height: var(--sb-target-small, 22px); padding: 0; border: none; border-radius: var(--sb-radius-3); background: transparent; color: inherit; cursor: pointer; }
 .attachment-remove:hover { background: var(--sb-toolbar-hover); }
 .attach-input { display: none; }
 #composer.drop-target .composer { outline: 2px dashed var(--sb-focus); outline-offset: 2px; }
-.composer-menu { position: absolute; z-index: var(--sb-z-bar-menu); left: -1px; right: -1px; bottom: 100%; margin-bottom: 8px; max-height: min(300px, 50vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; border-radius: 8px; }
+.composer-menu { position: absolute; z-index: var(--sb-z-bar-menu); left: -1px; right: -1px; bottom: 100%; margin-bottom: var(--sb-space-8); max-height: min(300px, 50vh); overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-2); border-radius: var(--sb-radius-8); }
 .composer-menu[hidden] { display: none; }
-.menu-item { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.menu-item { display: flex; align-items: center; gap: var(--sb-space-6); padding: var(--sb-space-4) var(--sb-space-8); border-radius: var(--sb-radius-4); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .menu-item.command { flex-direction: column; align-items: stretch; gap: 0; }
 .menu-item.active { background: var(--sb-selection); color: var(--sb-selection-foreground); }
 .menu-description { font-size: 0.85em; color: var(--sb-muted); white-space: normal; }
-.menu-empty { padding: 8px; text-align: center; color: var(--sb-muted); }
+.menu-empty { padding: var(--sb-space-8); text-align: center; color: var(--sb-muted); }
 /* A narrow screen gives the conversation its width: less padding round the timeline and the composer. */
 @media (max-width: 600px) {
   /* On a phone the composer is as wide as the screen and sits on its bottom edge, and the notes above it share its edges. Rather than keep a
@@ -118,12 +118,12 @@
   .main { --sb-composer-pad: 0px; }
   #composer, #note { padding: 0; }
   #composer .composer { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
-  #composer .composer-footer { padding-left: max(5px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(5px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(5px, min(14px, env(safe-area-inset-bottom))); }
+  #composer .composer-footer { padding-left: max(var(--sb-space-5), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(var(--sb-space-5), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(var(--sb-space-5), min(var(--sb-space-14), env(safe-area-inset-bottom))); }
   .session-note { border-left: none; border-right: none; border-radius: 0; }
   /* New session in this work item's draft note keeps only its mark, the provider switch and Cancel; its sentence stays for a screen reader. */
   .draft-note .session-note-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .draft-note .session-resume { margin-left: auto; }
-  .composer-sent { padding: 0 12px; }
+  .composer-sent { padding: 0 var(--sb-space-12); }
 }
 /* A phone on its side has under 430 px of height, so the timeline gets most of it (S1 in the 2026-11-26 UI pass): the header and the tab strip
    share one bar, the header's title taking what the tabs leave, and the composer is one row, Attach, the slash commands and the context meter
@@ -131,34 +131,34 @@
 @media (orientation: landscape) and (max-height: 500px) {
   :where(html.phone) .main { --sb-composer-pad: 0px; }
   :where(html.phone) #composer, :where(html.phone) #note { padding: 0; }
-  :where(html.phone) #composer .composer { flex-flow: row wrap; align-items: flex-end; column-gap: 6px; padding: 5px max(5px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))) max(5px, min(14px, env(safe-area-inset-bottom))) max(5px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  :where(html.phone) #composer .composer { flex-flow: row wrap; align-items: flex-end; column-gap: var(--sb-space-6); padding: var(--sb-space-5) max(var(--sb-space-5), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))) max(var(--sb-space-5), min(var(--sb-space-14), env(safe-area-inset-bottom))) max(var(--sb-space-5), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
   :where(html.phone) #composer .composer-footer { display: contents; }
   :where(html.phone) #composer .attachments { flex: 1 0 100%; }
   :where(html.phone) #composer .composer-controls { order: 1; flex: none; }
   :where(html.phone) #composer .composer-input { order: 2; flex: 1 1 0; min-width: 0; }
   :where(html.phone) #composer .composer-end { order: 3; flex: none; margin-left: 0; }
   :where(html.phone) .session-note { border-left: none; border-right: none; border-radius: 0; }
-  :where(html.phone) .composer-sent { padding: 0 12px; }
+  :where(html.phone) .composer-sent { padding: 0 var(--sb-space-12); }
 }
 /* The mic button (architecture.md § Dictation), a ghost icon whose glyph is its state: slashed while off, filled in the accent colour and pulsing while it listens, ringed
    by a turning arc while it starts. The slash is cut out of the glyph with the input's background, as a codicon mic-off would be. */
 .composer-mic { display: flex; flex: none; }
-.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 5px; cursor: pointer; color: var(--sb-foreground); background: transparent; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
+.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-5); cursor: pointer; color: var(--sb-foreground); background: transparent; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .composer .mic:hover { background: var(--sb-toolbar-hover); }
 .composer .mic.off { color: var(--sb-muted); }
 .composer .mic.off:hover { color: var(--sb-foreground); }
 .composer .mic.listening, .composer .mic.starting { color: var(--sb-focus); }
 .composer .mic.starting .codicon-mic-filled { opacity: 0.6; }
 .mic-glyph { position: relative; display: inline-flex; }
-.mic-glyph.off::after { content: ''; position: absolute; left: 50%; top: -1px; width: 1.5px; height: 18px; margin-left: -0.75px; background: currentColor; box-shadow: 0 0 0 1px var(--sb-composer-background); transform: rotate(-45deg); }
+.mic-glyph.off::after { content: ''; position: absolute; left: 50%; top: -1px; width: 1.5px; height: 18px; margin-left: calc(-1 * var(--sb-space-0_75)); background: currentColor; box-shadow: 0 0 0 1px var(--sb-composer-background); transform: rotate(-45deg); }
 .composer .mic.listening .codicon-mic-filled { animation: mic-pulse 2s ease-in-out infinite; }
 @keyframes mic-pulse { 50% { opacity: 0.45; } }
 /* The starting ring, a 24 px circle round the mic's middle, turns as a spinner (shell.css). */
-.mic-ring { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.mic-ring { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: calc(-1 * var(--sb-space-12)) 0 0 calc(-1 * var(--sb-space-12)); }
 .mic-ring::before { content: ''; box-sizing: border-box; width: 100%; height: 100%; border: 1.5px solid transparent; border-top-color: currentColor; border-right-color: currentColor; border-radius: 50%; }
 @media (prefers-reduced-motion: reduce) { .composer .mic .codicon { animation: none; } }
 @media (hover: none), (pointer: coarse) {
-  .composer-input { font-size: 16px; }
-  .question-waiting { border-radius: 22px; font-size: 13px; }
-  .attachments { gap: 12px 8px; }
+  .composer-input { font-size: var(--sb-text-16); }
+  .question-waiting { border-radius: var(--sb-radius-22); font-size: var(--sb-text-13); }
+  .attachments { gap: var(--sb-space-12) var(--sb-space-8); }
 }

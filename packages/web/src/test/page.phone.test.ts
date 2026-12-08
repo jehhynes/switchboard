@@ -6,9 +6,10 @@ import { html } from './html.js';
 import { composerMax } from '../conversation/composer.js';
 import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { PageAction } from '@switchboard/shared/routes/workItemActionRoutes';
+import { stylesheet } from './css.js';
 
 // The page's rules for a phone's screen (architecture.md § Web page), read from the built page.css.
-const css = PAGE_ASSETS['page.css']!.body;
+const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 /** The rules of every block that opens with `at`, joined; each feature's stylesheet has its own. */
 const blocksOf = (at: string): string => {
   const bodies: string[] = [];

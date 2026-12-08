@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { schemeVariables } from './schemes.js';
+import { stylesheet } from './css.js';
 
 /** The theme copy's variables as 2026 Dark and 2026 Light compute them. */
 const blocks = (): { dark: Map<string, string>; light: Map<string, string> } => schemeVariables(PAGE_ASSETS['theme.css']!.body);
@@ -83,7 +84,7 @@ describe('the theme copy', () => {
     const css = PAGE_ASSETS['theme.css']!.body;
 
     expect(css).toMatch(/^:root \{[^}]*color-scheme: light dark;/m);
-    expect(css + PAGE_ASSETS['page.css']!.body).not.toContain('@media (prefers-color-scheme');
+    expect(css + stylesheet(PAGE_ASSETS['page.css']!.body)).not.toContain('@media (prefers-color-scheme');
   });
 
   it('keeps text and marks readable on the side bar and the editor in both schemes', () => {
@@ -117,7 +118,7 @@ describe('the theme copy', () => {
   });
 
   it('gives row stripes status colours that show on every row background and stay apart in hue, lightness and with protanopia or deuteranopia', () => {
-    const page = PAGE_ASSETS['page.css']!.body;
+    const page = stylesheet(PAGE_ASSETS['page.css']!.body);
     const status = (colours: Map<string, string>) => new Map([...colours].filter(([name]) => name.startsWith('--sb-status-')).map(([name, value]) => [name.slice('--sb-status-'.length), value]));
     const pageColours = schemeVariables(page);
     const { dark, light } = blocks();
@@ -186,7 +187,7 @@ describe('the theme copy', () => {
   });
 
   it("draws the page's own colours, its surfaces and the composer's light fill from variables that follow the scheme", () => {
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { dark, light } = schemeVariables(css);
 
     for (const name of ['--sb-source-off', '--sb-composer-background']) {
@@ -235,7 +236,7 @@ describe('the theme copy', () => {
   });
 
   it("tints our messages' bubble with Modern's button blue, not 2026's grey-teal, readable in both schemes", () => {
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { dark, light } = blocks();
 
     // light-dark() follows theme.css's color-scheme, which follows the operating system's setting.
@@ -247,7 +248,7 @@ describe('the theme copy', () => {
   });
 
   it("makes content the scheme's deepest colour, the editor's, and the conversation and bars the side bar's, as VS Code's 2026 themes do", () => {
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { dark: darkColours, light: lightColours } = blocks();
 
     expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
@@ -262,7 +263,7 @@ describe('the theme copy', () => {
   });
 
   it("gives light its 2026 Light surfaces: content white, the conversation and its bars grey, and a selected row of its own that shows and stays readable", () => {
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { light } = schemeVariables(css);
     const { light: colours } = blocks();
     const white = colours.get('--sb-content')!;

@@ -49,6 +49,22 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
  * - terminal-ring, terminal-card: in the console, its focus border over xterm.js's positioned layers, and the Ended card over that.
  */
 :root { --sb-z-menu: 20; --sb-z-changes-file: 4; --sb-z-changes-tree: 6; --sb-z-changes-menu: 30; --sb-z-terminal-ring: 50; --sb-z-terminal-card: 60; }
+/*
+ * The size scales: spacing (margin, padding and gap), corner radius and font size. Every stylesheet but theme.css takes those properties'
+ * lengths only from these variables (Stylelint, packages/web/.stylelintrc.json), so a size off the scale shows. They are here, not in theme.css,
+ * so the page keeps its layout when theme.css fails to load.
+ */
+:root {
+  --sb-space-2: 2px; --sb-space-4: 4px; --sb-space-6: 6px; --sb-space-8: 8px; --sb-space-10: 10px; --sb-space-12: 12px; --sb-space-14: 14px; --sb-space-16: 16px; --sb-space-20: 20px; --sb-space-24: 24px; --sb-space-32: 32px; --sb-space-48: 48px;
+  --sb-radius-2: 2px; --sb-radius-3: 3px; --sb-radius-4: 4px; --sb-radius-6: 6px; --sb-radius-8: 8px; --sb-radius-10: 10px; --sb-radius-12: 12px; --sb-radius-14: 14px; --sb-radius-22: 22px;
+  --sb-text-10: 10px; --sb-text-11: 11px; --sb-text-12: 12px; --sb-text-13: 13px; --sb-text-14: 14px; --sb-text-16: 16px; --sb-text-20: 20px;
+}
+/* Sizes off the scales, each named for its value until it is folded into a neighbour on the scale, which moves pixels: the one list of them. */
+:root {
+  --sb-space-0_75: 0.75px; --sb-space-1: 1px; --sb-space-3: 3px; --sb-space-5: 5px; --sb-space-9: 9px; --sb-space-11: 11px; --sb-space-13: 13px; --sb-space-15: 15px; --sb-space-18: 18px; --sb-space-22: 22px; --sb-space-26: 26px; --sb-space-28: 28px; --sb-space-30: 30px; --sb-space-34: 34px; --sb-space-40: 40px; --sb-space-60: 60px;
+  --sb-radius-5: 5px; --sb-radius-7: 7px; --sb-radius-9: 9px;
+  --sb-text-8: 8px; --sb-text-15: 15px; --sb-text-17: 17px;
+}
 :is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--sb-z-bar-menu); }
 /* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
 @media (display-mode: standalone) { body::before { content: ''; position: fixed; inset: var(--sb-top) 0 auto 0; z-index: var(--sb-z-top-line); height: 1px; background: var(--sb-raised-border); pointer-events: none; } }
@@ -85,7 +101,7 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
    properties, which Chromium would let override those parts. */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 4px; background: var(--sb-scrollbar) padding-box; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--sb-radius-4); background: var(--sb-scrollbar) padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--sb-scrollbar-hover); }
 ::-webkit-scrollbar-thumb:active { background-color: var(--sb-scrollbar-active); }
 @supports not selector(::-webkit-scrollbar) {
@@ -93,7 +109,7 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
 }
 button { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
-.empty, .notice { margin: 8px 0; color: var(--sb-muted); }
+.empty, .notice { margin: var(--sb-space-8) 0; color: var(--sb-muted); }
 .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /*
  * Phone first: in the phone's layout (html.phone, set by pageLayout.ts from `isPhone` in layout.ts: under 768 px wide, or a phone's screen in
@@ -114,7 +130,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--sb-focus); outl
    invisible until hovered, dragged or focused, then a 4 px line in the sash colour over the edge, taking no width of its own, the page's
    whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
    Artifacts column. */
-.sash { display: none; flex: none; position: relative; z-index: var(--sb-z-sash); width: 4px; margin: 0 -2px; cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s; }
+.sash { display: none; flex: none; position: relative; z-index: var(--sb-z-sash); width: 4px; margin: 0 calc(-1 * var(--sb-space-2)); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s; }
 .sash:hover, .sash.dragging, .sash:focus-visible { background: var(--sb-focus); outline: none; }
 .sash.dragging { transition: none; }
 #root.resizing { cursor: col-resize; user-select: none; }
@@ -122,7 +138,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--sb-focus); outl
 :where(html:not(.phone)) .side-sash { display: block; }
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
 button.icon:hover, a.icon:hover { background: var(--sb-toolbar-hover); }
-button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--sb-muted); padding: 3px; border-radius: 4px; cursor: pointer; }
+button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--sb-muted); padding: var(--sb-space-3); border-radius: var(--sb-radius-4); cursor: pointer; }
 /* Floating layers that overlap content (menus, the @ and / lists, the New messages pill) share one glass, as VS Code's own context menu: the
    menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
 /* The questions-waiting chip shares the glass without its class, since an open .glass layer hides embedded website frames. */
@@ -130,7 +146,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting { background: var(--glass-fill); } }
 /* --sb-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
 /* --sb-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
-.scroll { --sb-scroll-pad: 20px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px var(--sb-scroll-pad) calc(16px + var(--sb-end) + var(--sb-update-space, 0px)); touch-action: pan-y pinch-zoom; }
+.scroll { --sb-scroll-pad: 20px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-20) var(--sb-scroll-pad) calc(var(--sb-space-16) + var(--sb-end) + var(--sb-update-space, 0px)); touch-action: pan-y pinch-zoom; }
 /* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
    so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
    everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. */
@@ -138,10 +154,10 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 /* What a pane host shows, in a box of its own that moves with it between hosts (panes.tsx); the box itself takes no part in the layout. */
 .pane-box { display: contents; }
 /* A narrow screen gives the conversation its width: less padding round the panes' content. */
-@media (max-width: 600px) { .scroll { --sb-scroll-pad: 12px; padding: 12px var(--sb-scroll-pad) calc(12px + var(--sb-end) + var(--sb-update-space, 0px)); } }
+@media (max-width: 600px) { .scroll { --sb-scroll-pad: 12px; padding: var(--sb-space-12) var(--sb-scroll-pad) calc(var(--sb-space-12) + var(--sb-end) + var(--sb-update-space, 0px)); } }
 /* iOS zooms the page into a text field under 16 px when it takes the focus, so on a touch screen every field types at 16 px. */
 @media (hover: none), (pointer: coarse) {
-  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: 16px !important; }
+  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: var(--sb-text-16) !important; }
 }
 /* Where the composer hides off the Chat tab (below), the other tabs' scrollers keep the home indicator's inset. */
 #root.off-conversation > .main { --sb-end: env(safe-area-inset-bottom); }
@@ -166,7 +182,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 :where(html:not(.phone)) #root.wide.maximized.dictating > .detail { bottom: var(--sb-composer-height, 0px); border-bottom: 1px solid var(--sb-border); }
 /* The column's tab strip starts at the column's top, with no band above, and its tabs keep their own height. One pixel of the strip above
    them keeps the chosen tab's top edge off the window's top edge, which the window's frame can cover. */
-:where(html:not(.phone)) .detail-head { flex: none; display: flex; align-items: flex-start; padding-top: 1px; border-bottom: 1px solid var(--sb-border); }
+:where(html:not(.phone)) .detail-head { flex: none; display: flex; align-items: flex-start; padding-top: var(--sb-space-1); border-bottom: 1px solid var(--sb-border); }
 :where(html:not(.phone)) .detail-head { background: var(--sb-tab-strip); }
 :where(html:not(.phone)) .detail-head .tabs { flex: 1; min-width: 0; border-bottom: none; }
 /* The unread mark's 7 px dot (architecture.md § Unread): on a conversation the operator is not looking at and on the button while any has one,

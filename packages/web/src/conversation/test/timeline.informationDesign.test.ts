@@ -12,8 +12,8 @@ import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
 import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
 import { PAGE_ASSETS } from '@switchboard/web';
 
-const css = PAGE_ASSETS['page.css']!.body;
-const cardCss = readFileSync(join(import.meta.dirname, '../questionCard.css'), 'utf8');
+const css = stylesheet(PAGE_ASSETS['page.css']!.body);
+const cardCss = stylesheet(readFileSync(join(import.meta.dirname, '../questionCard.css'), 'utf8'));
 /** The declarations of the stylesheet's first rule whose selector list is exactly `selector`. */
 const rule = (sheet: string, selector: string): string => {
   const start = sheet.indexOf(`\n${selector} {`);
@@ -126,3 +126,4 @@ describe('the conversation status row and question card', () => {
 });
 
 import { session, showing } from './timelineFixtures.js';
+import { stylesheet } from '../../test/css.js';

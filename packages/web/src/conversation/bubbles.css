@@ -28,15 +28,15 @@
 
 /* Above a message that answered a question card: a quoted line per question answered, which goes to the card. Each line keeps to one line, the
    question giving way before the answer. */
-.answer-ref { display: flex; flex-direction: column; gap: 1px; box-sizing: border-box; max-width: 100%; margin: 0 0 4px auto; padding: 2px 8px; border: none; border-left: 2px solid var(--sb-border); border-radius: 2px; background: transparent; color: var(--sb-muted); font: inherit; font-size: 0.85em; text-align: left; cursor: pointer; }
+.answer-ref { display: flex; flex-direction: column; gap: var(--sb-space-1); box-sizing: border-box; max-width: 100%; margin: 0 0 var(--sb-space-4) auto; padding: var(--sb-space-2) var(--sb-space-8); border: none; border-left: 2px solid var(--sb-border); border-radius: var(--sb-radius-2); background: transparent; color: var(--sb-muted); font: inherit; font-size: 0.85em; text-align: left; cursor: pointer; }
 .answer-ref:hover, .answer-ref:focus-visible { color: var(--sb-foreground); background: var(--sb-toolbar-hover, rgba(127, 127, 127, 0.15)); outline: none; }
-.answer-ref-line { display: flex; gap: 4px; min-width: 0; white-space: nowrap; }
+.answer-ref-line { display: flex; gap: var(--sb-space-4); min-width: 0; white-space: nowrap; }
 .answer-ref-mark { flex: none; }
 .answer-ref-question { flex: 0 1 auto; min-width: 2em; overflow: hidden; text-overflow: ellipsis; }
 .answer-ref-answer { flex: 0 1000 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 
 /* A card's link to the message that answered it, at the end of its footer. */
-.question-link { display: inline-flex; align-items: center; gap: 4px; max-width: 60%; padding: 2px 6px; border: none; border-radius: 4px; background: transparent; color: var(--sb-link); font: inherit; font-size: 0.85em; cursor: pointer; }
+.question-link { display: inline-flex; align-items: center; gap: var(--sb-space-4); max-width: 60%; padding: var(--sb-space-2) var(--sb-space-6); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-link); font: inherit; font-size: 0.85em; cursor: pointer; }
 .question-link:hover, .question-link:focus-visible { text-decoration: underline; outline: none; background: var(--sb-toolbar-hover, rgba(127, 127, 127, 0.15)); }
 .question-link > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -46,6 +46,6 @@
 /* A card or a message an answer link went to, highlighted for a moment: a message on its bubble only, never on its full-width row, so the
    highlight is one ring in its bubble's shape; with reduced motion, a still outline instead of the fading ring. */
 @keyframes sb-linked { from { box-shadow: 0 0 0 2px var(--sb-focus); } to { box-shadow: 0 0 0 2px transparent; } }
-.linked:not(.message) { animation: sb-linked 1.6s ease-out; border-radius: 8px; }
+.linked:not(.message) { animation: sb-linked 1.6s ease-out; border-radius: var(--sb-radius-8); }
 .message.linked .box { animation: sb-linked 1.6s ease-out; }
 @media (prefers-reduced-motion: reduce) { .linked:not(.message), .message.linked .box { animation: none; outline: 2px solid var(--sb-focus); } }

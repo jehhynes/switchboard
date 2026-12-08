@@ -1,33 +1,33 @@
 /* The connection (architecture.md § Web page, Connection; connectionView.tsx): the dot in the heads, the offline banner over the list and the
    conversation, the dimmed content it explains, the screen in the page's place, and the Update ready chip. */
-.conn-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin: 0 8px 0 4px; border-radius: 50%; align-self: center; }
+.conn-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin: 0 var(--sb-space-8) 0 var(--sb-space-4); border-radius: 50%; align-self: center; }
 .conn-dot.live { background: var(--sb-success); }
 .conn-dot.waiting { background: var(--sb-warning); }
 .conn-dot.off { background: var(--sb-muted); }
-.header > .conn-dot { margin-left: 2px; }
+.header > .conn-dot { margin-left: var(--sb-space-2); }
 .conn-banner-host:empty { display: none; }
-.conn-banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; color: var(--sb-warning); background: color-mix(in srgb, var(--sb-warning) 14%, var(--sb-content)); border-bottom: 1px solid var(--sb-border, transparent); }
+.conn-banner { display: flex; align-items: center; gap: var(--sb-space-8); padding: var(--sb-space-6) var(--sb-space-12); font-size: var(--sb-text-12); color: var(--sb-warning); background: color-mix(in srgb, var(--sb-warning) 14%, var(--sb-content)); border-bottom: 1px solid var(--sb-border, transparent); }
 .conn-banner-text { flex: 1; min-width: 0; }
-.conn-banner button, .conn-update button, .conn-primary { font: inherit; border: 0; border-radius: 2px; padding: 3px 10px; color: var(--sb-button-foreground); background: var(--sb-button); cursor: pointer; text-decoration: none; }
+.conn-banner button, .conn-update button, .conn-primary { font: inherit; border: 0; border-radius: var(--sb-radius-2); padding: var(--sb-space-3) var(--sb-space-10); color: var(--sb-button-foreground); background: var(--sb-button); cursor: pointer; text-decoration: none; }
 .conn-banner button:hover, .conn-update button:hover, .conn-primary:hover { background: var(--sb-button-hover); }
 .conn-banner button { min-height: var(--sb-target, auto); }
 /* Outside the phone's layout the conversation's banner says it for both, since the list and the conversation show side by side. */
 :where(html:not(.phone)) .side > .conn-banner-host { display: none; }
 #root.stale #list, #root.stale #panel, #root.stale .detail-body { opacity: 0.6; }
-.conn-screen { position: fixed; inset: 0; z-index: var(--sb-z-settings); display: grid; place-items: center; padding: var(--sb-top) 24px env(safe-area-inset-bottom); background: var(--sb-content); color: var(--sb-foreground); text-align: center; }
+.conn-screen { position: fixed; inset: 0; z-index: var(--sb-z-settings); display: grid; place-items: center; padding: var(--sb-top) var(--sb-space-24) env(safe-area-inset-bottom); background: var(--sb-content); color: var(--sb-foreground); text-align: center; }
 .conn-screen-body { max-width: 28rem; }
 .conn-screen-icon { display: block; width: 48px; height: 48px; margin: 0 auto; }
-.conn-screen h2 { margin: 14px 0 6px; font-size: 17px; font-weight: 600; }
-.conn-screen p { margin: 0 0 14px; color: var(--sb-muted); }
-.conn-primary { display: inline-block; padding: 6px 14px; }
-.conn-screen-start { margin-top: 14px; }
+.conn-screen h2 { margin: var(--sb-space-14) 0 var(--sb-space-6); font-size: var(--sb-text-17); font-weight: 600; }
+.conn-screen p { margin: 0 0 var(--sb-space-14); color: var(--sb-muted); }
+.conn-primary { display: inline-block; padding: var(--sb-space-6) var(--sb-space-14); }
+.conn-screen-start { margin-top: var(--sb-space-14); }
 .conn-screen-start a { color: var(--sb-link); }
 /* Update ready: a card above the composer with an icon, a line saying what Reload does and Reload as the primary button, in the accent
    colour so it is noticed on a wide desktop page; within the viewport on a phone. */
-.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--sb-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 10px 10px 14px; border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: 8px; background: var(--sb-raised); color: var(--sb-foreground); font-size: 14px; line-height: 1.4; box-shadow: 0 6px 20px var(--sb-shadow, rgba(0, 0, 0, 0.45)); }
-.conn-update .codicon.conn-update-icon { flex: none; font-size: 20px; color: var(--sb-focus); }
+.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--sb-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: var(--sb-space-12); width: max-content; max-width: calc(100vw - 24px); padding: var(--sb-space-10) var(--sb-space-10) var(--sb-space-10) var(--sb-space-14); border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: var(--sb-radius-8); background: var(--sb-raised); color: var(--sb-foreground); font-size: var(--sb-text-14); line-height: 1.4; box-shadow: 0 6px 20px var(--sb-shadow, rgba(0, 0, 0, 0.45)); }
+.conn-update .codicon.conn-update-icon { flex: none; font-size: var(--sb-text-20); color: var(--sb-focus); }
 .conn-update-text { display: flex; flex-direction: column; min-width: 0; }
 .conn-update-text strong { font-weight: 600; }
-.conn-update-text span { color: var(--sb-muted); font-size: 13px; }
-.conn-update button.conn-reload { flex: none; height: 28px; padding: 0 16px; border-radius: 4px; font-weight: 600; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto); }
-.conn-primary { padding: 6px 14px; }
+.conn-update-text span { color: var(--sb-muted); font-size: var(--sb-text-13); }
+.conn-update button.conn-reload { flex: none; height: 28px; padding: 0 var(--sb-space-16); border-radius: var(--sb-radius-4); font-weight: 600; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto); }
+.conn-primary { padding: var(--sb-space-6) var(--sb-space-14); }

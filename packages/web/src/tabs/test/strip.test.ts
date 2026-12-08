@@ -10,6 +10,7 @@ import { frameLink } from '../linkTab.js';
 import { changesTab, newChanges } from '../../changes/changes.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { stylesheet } from '../../test/css.js';
 
 const artifact = (index: number): ArtifactView => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 1_000 + index });
 const eight = [0, 1, 2, 3, 4, 5, 6, 7].map(artifact);
@@ -19,7 +20,7 @@ const room = (n: number): TabFit => ({ width: n * 100 + 50, more: 50, plain: 100
 /** The artifact tabs' paths, from each tab's cell. */
 const tabPaths = (markup: string) => [...markup.matchAll(/role="presentation" data-action="artifact" data-path="([^"]+)"/g)].map((match) => match[1]);
 
-const css = PAGE_ASSETS['page.css']!.body;
+const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
 describe('the artifact tabs', () => {
   const state = { ...NOTHING, connected: true, artifacts: eight };
@@ -169,7 +170,7 @@ describe('the artifact tabs', () => {
 });
 
 describe("an artifact view's head", () => {
-  const css = PAGE_ASSETS['page.css']!.body;
+  const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
   it('is one bar for every type: the tab surface, a fixed height, and Open in new window as a 14 px icon, a link drawn as the button is', () => {
     expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-surface, transparent); }');
@@ -182,7 +183,7 @@ describe("an artifact view's head", () => {
 });
 
 describe('the tab strip on a narrow screen', () => {
-  const css = PAGE_ASSETS['page.css']!.body;
+  const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
   it('never wraps, never hides a tab or its label by its width, and shrinks the padding under 480 px', () => {
     // A size container is a stacking context: the strip stands above the pane after it, so the More menu inside it does too.
@@ -194,7 +195,7 @@ describe('the tab strip on a narrow screen', () => {
   });
 
   it('puts the Changes bar\'s note on its own row on a touch screen under 480 px', () => {
-    const changes = PAGE_ASSETS['page.css']!.body;
+    const changes = stylesheet(PAGE_ASSETS['page.css']!.body);
 
     expect(changes).toMatch(/\.changes-bar \{[^}]*display: flex; flex-wrap: wrap;/);
     expect(changes).toContain('@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px);');
@@ -247,7 +248,7 @@ describe('the tab strip on a narrow screen', () => {
 
 describe('the Changes tab on a narrow pane', () => {
   it('shows only the viewed box in a pane under 600 px', () => {
-    const changesCss = PAGE_ASSETS['page.css']!.body;
+    const changesCss = stylesheet(PAGE_ASSETS['page.css']!.body);
 
     expect(changesCss).toContain('container-type: inline-size;');
     expect(changesCss).toContain('@container (max-width: 599px) { .diff-viewed-label { display: none; } }');
