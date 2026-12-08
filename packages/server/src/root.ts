@@ -454,8 +454,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const titles = conversationTitles(store.work, (event) => flow.send(event));
   const input = { reserve: (sessionId: string, start: string | null, kind: 'send' | 'answer') => held.reserve(sessionId, start, kind), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
   const views = () => builder.views();
-  // The list's hello part comes before the conversation's, so a page's hello remembers the list it carries before reading a selected session's
-  // transcript can change the list.
+  // The page's list, as `PAGE_LIST` answers it and the list stream sends it.
+  const listNow = () => pageList(views().model, views().snapshot, (item) => questions.waiting(item));
   const questions = new Questions({
     index: questionIndex(store),
     conversations: store.conversations,
@@ -472,8 +472,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
   });
+  // The list's hello part registers before the conversation's, so a page's hello carries and remembers the list before the conversation's part
+  // reads a selected ended session's transcript, which can change the list; that change then follows the hello as a `list`, never before it.
   const listStream = new PageListStream(hub, {
-    list: () => pageList(views().model, views().snapshot, (item) => questions.waiting(item)),
+    list: listNow,
     header: () => pageHeader(views().model, notices.header(views().model.notices)),
     isPage: (key) => scopes.isPage(key),
   });
@@ -531,7 +533,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
     ...settingsRoutes({ configDir, providers, plugins, config: () => config.current(), enabled: () => sources.enabled(), recorded, snapshot: () => services.snapshot() }),
-    ...listHeaderRoutes({ sources, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => listStream.list(), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
+    ...listHeaderRoutes({ sources, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     providerListRoute(registered, () => config.current()),
     ...newSessionRoutes({
       providers: () => registered.all().map(([id, { label }]) => ({ id, label })),

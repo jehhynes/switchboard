@@ -76,12 +76,4 @@ describe('PageListStream', () => {
     list.changed();
     expect(late.map((frame) => frame.type)).toEqual(['hello']);
   });
-
-  it("answers the list as the read model gives it, for the page's list read", () => {
-    const { list, setGroups } = setup();
-    const changed = [{ ...GROUPS[0]!, title: 'Working' }];
-
-    setGroups(changed);
-    expect(list.list()).toEqual(changed);
-  });
 });

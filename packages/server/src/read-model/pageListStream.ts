@@ -23,11 +23,6 @@ export class PageListStream {
     hub.register({ hello: (key) => (deps.isPage(key) ? this.#hello(key) : {}) });
   }
 
-  /** The web page's list, as `PAGE_LIST` answers it. */
-  list(): PageListGroup[] {
-    return this.deps.list();
-  }
-
   /** Sends each page its list when it or its header changed. */
   changed(): void {
     const pages = this.hub.pages();
