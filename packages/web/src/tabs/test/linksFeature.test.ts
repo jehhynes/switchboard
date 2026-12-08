@@ -18,7 +18,7 @@ const docs = 'https://example.com/docs';
 const state: StateView = { id: 'st-1', sessionId: 's', at: 1_000, headline: 'Fixing tests', body: '', stale: null, unread: false, shortId: 'abc12345', endedAt: null };
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** Layers with none open, as the page's are while nothing floats over it. */
-const noLayers: PageLayers = { sync: () => {}, close: () => {}, floating: () => [], backdrops: () => [], modal: () => false, follow: () => {} };
+const noLayers: PageLayers = { sync: () => {}, Sync: () => null, close: () => {}, floating: () => [], backdrops: () => [], modal: () => false, follow: () => {} };
 
 // The link tabs built from their declared inputs alone: the extension, the work item's row and scope, and the page's choices, no page around them.
 describe('the link tabs (linksFeature.ts)', () => {

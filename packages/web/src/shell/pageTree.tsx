@@ -1,8 +1,9 @@
 // The page's one Preact tree (architecture.md § Web page, Drawing): what it draws into each host for the state, drawn again at most once a
-// frame after a change of any slice but the composer's own, and what the page does around each draw: the root's classes and the focus a
-// command named before the panes' own layout effects, and after them the strips, menus, fades, connection and route fitted to what was drawn.
+// frame after a change of any slice but the composer's own. What a part does once drawn is its own component's layout effect; the tree orders
+// only two: the root's classes first, which lay out what the others measure, and the focus a command named before the panes, so a pane that
+// focuses what it drew has the last word.
 import type { Post } from '../connection/call.js';
-import type { ConnectionDraw } from '../connection/connectionDraw.js';
+import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { ConsoleFeature } from '../console/consoleFeature.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
@@ -11,7 +12,6 @@ import type { EndedNoteActions } from '../conversation/composer.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import { HeaderActionsContext, renderHeader, renderPoolHead } from '../conversation/header.js';
 import type { HeaderActions } from '../conversation/header.js';
-import type { ReplyFades } from '../conversation/replyFades.js';
 import type { Resume } from '../conversation/resume.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
@@ -37,7 +37,7 @@ import type { FocusSlot } from './focusSlot.js';
 import { nextFrame, perFrame } from './frame.js';
 import { mount, unmount } from './island.js';
 import type { PageLayers } from './layers.js';
-import { markScroll, MENU_MAX_WIDTH, placeMenus } from './menuPlace.js';
+import { PlaceMenus } from './menu.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './opening.js';
 import type { Opening, OpeningActions } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
@@ -62,13 +62,13 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'dialogs' | 'newSessi
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked' | 'title'>;
-  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'Rows' | 'Form' | 'placeRowMenus' | 'Fit'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked'>;
+  readonly list: Pick<List, 'drawer' | 'rowControls' | 'toggleDrawer' | 'focusRow' | 'Rows' | 'Form' | 'Fit'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
   readonly layout: Pick<PageLayoutSlice, 'wide' | 'workItemOpen' | 'maximized' | 'maximize'>;
-  readonly choice: Pick<TabChoice, 'main' | 'side' | 'showHome' | 'chosen'>;
+  readonly choice: Pick<TabChoice, 'main' | 'side' | 'showHome'>;
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
@@ -77,15 +77,14 @@ export interface PageTreeOwners {
   readonly history: Pick<HistoryFeature, 'open'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
   readonly links: Pick<Links, 'Place'>;
-  readonly layers: Pick<PageLayers, 'sync'>;
-  readonly consoles: Pick<ConsoleFeature, 'drop'>;
-  readonly seen: Pick<SeenMarks, 'check'>;
-  readonly cards: Pick<CardLinks, 'drawn' | 'showWaiting' | 'showWanted'>;
-  readonly workTabs: Pick<WorkItemTabs, 'remember'>;
-  readonly browsing: Pick<BrowserHistory, 'back' | 'keepRoute'>;
-  readonly connection: Pick<ConnectionDraw, 'draw' | 'fitUpdateSpace'>;
-  readonly fades: ReplyFades;
-  readonly focus: FocusSlot;
+  readonly layers: Pick<PageLayers, 'Sync'>;
+  readonly consoles: Pick<ConsoleFeature, 'Covered'>;
+  readonly seen: Pick<SeenMarks, 'Check'>;
+  readonly cards: Pick<CardLinks, 'Waiting' | 'Wanted'>;
+  readonly workTabs: Pick<WorkItemTabs, 'Keep'>;
+  readonly browsing: Pick<BrowserHistory, 'back' | 'Route'>;
+  readonly connection: ConnectionScreen;
+  readonly focus: Pick<FocusSlot, 'after' | 'Take'>;
   /** The opening the page draws; null with none. */
   opening(): Opening | null;
   /** A failed open's controls. */
@@ -114,7 +113,7 @@ export interface PageTree {
 }
 
 export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTreeOwners, ports: PageTreePorts): PageTree {
-  const { store, link, listed, list, header, session, selecting, layout, choice, kinds, tabFit, tabs, composer, resuming, pool, layers, consoles, seen, cards, workTabs, browsing, connection, fades, focus } = owners;
+  const { store, link, listed, list, header, session, selecting, layout, choice, kinds, tabFit, tabs, composer, resuming, pool, layers, consoles, seen, cards, workTabs, browsing, connection, focus } = owners;
   const { signal } = ports;
   const wide = (): boolean => layout.wide();
   /**
@@ -230,35 +229,18 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds, pick: tabs.pickNamed };
 
-    return tree(
-      [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, ports.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
-      renderSideSwitch(choice.side().id, strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
-      kindShown(choice.main(), scope.workItemId),
-      side ? kindShown(choice.side(), scope.workItemId) : null,
-    );
-  };
-  /** What the page does once drawn. */
-  const afterDraw = (): void => {
-    const { scope, pool: poolRow, pending, side } = shownNow();
-
-    // The layers take in the dialogs drawn, and a console a pool ticket covered ends once the work item's panes show again without it.
-    layers.sync();
-    consoles.drop();
-
-    if (poolRow === null && scope !== null && pending === null) {
-      workTabs.remember();
-      seen.check();
-      cards.drawn();
-      cards.showWaiting();
-      cards.showWanted();
-    }
-
-    // The strip's room for its tabs, measured from what was drawn: a change draws the strip again.
-    fitStripTabs();
-    fitMenus();
-    fades.watch();
-    connection.draw();
-    browsing.keepRoute();
+    return [
+      ...tree(
+        [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.get().header, row: listed.row(), dot }, ports.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
+        renderSideSwitch(choice.side().id, strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
+        kindShown(choice.main(), scope.workItemId),
+        side ? kindShown(choice.side(), scope.workItemId) : null,
+      ),
+      // What is seen, whether the newest card is in view, and the card a link wants.
+      h(seen.Check, null),
+      h(cards.Waiting, null),
+      h(cards.Wanted, null),
+    ];
   };
   /**
    * The changes the page's tree draws again on, at most once a frame: every slice but the composer's own, which it draws itself; of those, only
@@ -290,25 +272,53 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** The page's tree: each region drawn into its host, drawn again after each change of the state it draws. */
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
-    useLayoutEffect(afterDraw);
-    return [h(RootClasses, null), createPortal(h(list.Rows, null), hosts.list), h(composer.Shows, null), h(focus.Take, null), createPortal(h(list.Form, null), hosts.dialog), ...regions(), h(list.Fit, null), h(owners.links.Place, null)];
-  };
-  /** Opens each open menu down and to the right of its button, or the other way where the page has no room (`placeMenus`, architecture.md § Conversation view, Menus). */
-  // A menu may set a wider max-width of its own, as the More menu does for its kind column.
-  const fitMenus = (): void => {
-    list.placeRowMenus();
-    placeMenus(root, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
+    return [
+      h(RootClasses, null),
+      createPortal(h(list.Rows, null), hosts.list),
+      h(composer.Shows, null),
+      // Before the panes, so a pane that focuses what it drew has the last word.
+      h(focus.Take, null),
+      createPortal(h(list.Form, null), hosts.dialog),
+      ...regions(),
+      h(consoles.Covered, null),
+      h(workTabs.Keep, null),
+      h(StripFit, null),
+      h(list.Fit, null),
+      h(owners.links.Place, null),
+      h(PlaceMenus, { root }),
+      h(connection.Screen, null),
+      h(browsing.Route, null),
+      h(layers.Sync, null),
+    ];
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
   const fitStripTabs = (): boolean => tabFit.measure((wide() && pool.shown() === null ? hosts.detailHead : hosts.head).querySelector<HTMLElement>('.tabs'));
+  /** Fits the shown strip's tabs to their room after each draw, and again as a strip widens or narrows. */
+  const StripFit = (): null => {
+    useLayoutEffect(() => void fitStripTabs());
+    useLayoutEffect(() => {
+      let stripWidth = -1;
+      const strips = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+        const width = (wide() ? hosts.detailHead : hosts.head).getBoundingClientRect().width;
+
+        if (width !== stripWidth) {
+          stripWidth = width;
+          fitStripTabs();
+        }
+      }) : null;
+
+      strips?.observe(hosts.detailHead);
+      strips?.observe(hosts.head);
+      return () => strips?.disconnect();
+    }, []);
+    return null;
+  };
 
   // The maximized column ends this far above the page's bottom while the mic is on, so the composer shows below it (shell.css).
-  // Update ready's room (`fitUpdateSpace`) follows the composer's height too, since the pane ends at the composer.
-  const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { root.style.setProperty('--sb-composer-height', `${hosts.composer.offsetHeight}px`); connection.fitUpdateSpace(); }) : null;
+  const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => root.style.setProperty('--sb-composer-height', `${hosts.composer.offsetHeight}px`)) : null;
 
   composerSized?.observe(hosts.composer);
   signal.addEventListener('abort', () => composerSized?.disconnect());
-  window.addEventListener('resize', connection.fitUpdateSpace, { signal });
   // Escape restores the maximized column, after the parts under the page's root, the drawer last (drawer.ts), have had it; a console typing into
   // its session stops its keys first (console.ts), so its Escape stays the session's.
   window.addEventListener('keydown', (event) => {
@@ -318,35 +328,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     }
   }, { signal });
 
-  // A strip that widens or narrows fits another set of tabs.
-  let stripWidth = -1;
-  const strips = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
-    const width = (wide() ? hosts.detailHead : hosts.head).getBoundingClientRect().width;
-
-    if (width !== stripWidth) {
-      stripWidth = width;
-      fitStripTabs();
-    }
-  }) : null;
-
-  strips?.observe(hosts.detailHead);
-  strips?.observe(hosts.head);
-  window.addEventListener('resize', fitMenus, { signal });
-  // A scroll moves a menu's anchor; a menu's own scrolling does not, but changes which of its edges have rows past them.
-  document.addEventListener(
-    'scroll',
-    (event) => {
-      const menu = event.target instanceof Element ? event.target.closest<HTMLElement>('.menu') : null;
-
-      if (menu === null) {
-        fitMenus();
-      } else if (menu === event.target) {
-        markScroll(menu);
-      }
-    },
-    { capture: true, signal },
-  );
-
   /** The tree's own element, which draws each region into its host through a portal; it is in no host itself. */
   const appRoot = document.createElement('div');
 
@@ -355,7 +336,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     mount: () => mount(appRoot, h(Page, null)),
     close: () => {
       pageDraws.stop();
-      strips?.disconnect();
       // The page's components end with it, and with them their listeners and observers; the tab strips' More menus listen on the document while open.
       unmount(appRoot);
     },

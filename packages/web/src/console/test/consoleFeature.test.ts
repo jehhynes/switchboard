@@ -40,16 +40,16 @@ describe('the Console feature (consoleFeature.ts)', () => {
     const feature = consoleFeature(ports, { key: () => 'pk' }, { scope: () => now.scope, session: () => now.session }, { choose: () => {} }, { shown: () => now.pool }, fallback);
     const pane = (): HTMLElement => document.body.appendChild(document.createElement('div'));
     const tree = document.createElement('div');
-    /** Draws the panes with the Console's pane in `host`, or in none, as the page draws them; `other` shows something else. */
+    /** Draws the console's `Covered`, then the panes with the Console's pane in `host`, or in none, as the page draws them; `other` shows something else. */
     const draw = (host: HTMLElement | null, other: HTMLElement | null = null): void =>
       mount(
         tree,
-        h(Panes, {
+        [h(feature.Covered, null), h(Panes, {
           hosts: [
             ...(host === null ? [] : [[host, { id: 'console', classes: [], content: h(feature.kind.pane.Pane, { workItemId: 1 }) }] as const]),
             ...(other === null ? [] : [[other, { id: 'other', classes: [], content: h('p', null, 'other') }] as const]),
           ],
-        }),
+        })],
       );
 
     return { feature, mounts, posts, now, loads: () => loads, pane, draw, tree, page };
@@ -112,18 +112,17 @@ describe('the Console feature (consoleFeature.ts)', () => {
   });
 
   it("keeps the console a pool ticket covers for its work item's return, and ends it once the work item shows without it, or with the page", async () => {
-    const { feature, mounts, now, pane, draw, page } = build();
+    const { mounts, now, pane, draw, page } = build();
     const one = pane();
 
     draw(one);
     await tick();
     now.pool = 'pool:7';
     draw(null, one);
-    feature.drop();
     expect(mounts[0]!.disposed).toBe(false);
     now.pool = null;
     draw(one);
-    feature.drop();
+    await tick();
     expect(mounts).toHaveLength(1);
     expect(one.contains(mounts[0]!.host)).toBe(true);
 
@@ -131,7 +130,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
     draw(null, one);
     now.pool = null;
     draw(null, one);
-    feature.drop();
+    await tick();
     expect(mounts[0]!.disposed).toBe(true);
 
     draw(one);

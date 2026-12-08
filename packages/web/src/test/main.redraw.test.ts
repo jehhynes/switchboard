@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { timeline } from '../conversation/timelineModel.js';
 import { startPage } from '../main.js';
 import { countRenders, rendered } from './rendered.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer, questionsOf } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -360,6 +360,37 @@ describe('the page', () => {
     await rendered();
     page.close();
     expect(FakeRecognition.last!.aborted).toBe(true);
+  });
+
+  it("brings the card the questions chip goes to into view once the Chat tab it shows is drawn, from another tab where dictation keeps the composer", async () => {
+    speech();
+    window.innerWidth = 700;
+    keepHistoryOpen();
+    const scrolled: string[] = [];
+
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset['cardKey'] ?? '');
+    };
+    onTestFinished(() => void delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView);
+
+    const { page, source } = start();
+    const items = [reply('r1', 1, { opening: '1. Port?\n   - A) 1\n   - B) 2' })];
+
+    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [] });
+    await rendered();
+    root.querySelector<HTMLElement>('#composer button.mic')!.click();
+    await rendered();
+    root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
+    await rendered();
+    expect(root.querySelector('#panel .question-card')).toBeNull();
+    expect(root.querySelector<HTMLElement>('#composer > .question-waiting')!.hidden).toBe(false);
+
+    root.querySelector<HTMLElement>('#composer .question-waiting')!.click();
+    expect(scrolled).toEqual([]);
+    await rendered();
+    expect(root.querySelector('#panel .question-card')).not.toBeNull();
+    expect(scrolled).toEqual(['reply:r1']);
+    page.close();
   });
 
   it('stops dictation when another work item opens or the page is hidden', async () => {

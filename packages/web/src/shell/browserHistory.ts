@@ -15,6 +15,7 @@ import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
 import type { Frame } from './shell.js';
 import { browserBackPreview, swipeBack } from './swipeBack.js';
+import { useLayoutEffect } from 'preact/hooks';
 
 /** What the browser's history reads of the page and the commands it calls. */
 export interface BrowserHistoryOwners {
@@ -37,8 +38,8 @@ export interface BrowserHistoryOwners {
 export interface BrowserHistory {
   /** Back to the list on a phone, from the Back button or a swipe right, with the focus on the selected row. */
   back(): void;
-  /** Puts the route in the address and keeps it on this device, once the work item asked for shows. */
-  keepRoute(): void;
+  /** In the page's tree: puts the route of what it drew in the address and keeps it on this device, once the work item asked for shows. */
+  Route(): null;
 }
 
 /**
@@ -77,15 +78,26 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   };
   /** The hash last kept. */
   let keptRoute: string | null = null;
-  const keepRoute = (): void => {
+  /** The address the page keeps for what it shows: its route's hash, the phone's list, or none while it keeps the one it has. */
+  const routeNow = (): string | null => {
     // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket shown has no route, so
     // the address stays its work item's.
     if (backPending || pool.shown() !== null) {
-      return;
+      return null;
     }
 
-    // The phone's list is `#list` in the address, so a reload shows the list; the device keeps the work item it showed, for an installed app.
     if (layout.listing()) {
+      return LIST_HASH;
+    }
+
+    // No work item: none to come back to.
+    const waiting = routing.waiting() !== null || (wanted() !== null && (owners.opening() !== null || session.scope()?.workItemId !== wanted()));
+
+    return waiting ? null : routeHash(routeOf());
+  };
+  const keep = (hash: string | null): void => {
+    // The phone's list is `#list` in the address, so a reload shows the list; the device keeps the work item it showed, for an installed app.
+    if (hash === LIST_HASH) {
       if (parseRoute(location.hash).w !== null) {
         history.replaceState(history.state, '', LIST_HASH);
       }
@@ -93,10 +105,6 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       keptRoute = null;
       return;
     }
-
-    // No work item: none to come back to.
-    const waiting = routing.waiting() !== null || (wanted() !== null && (owners.opening() !== null || session.scope()?.workItemId !== wanted()));
-    const hash = waiting ? null : routeHash(routeOf());
 
     if (hash === null || hash === keptRoute) {
       return;
@@ -111,6 +119,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     // Refused: kept in the address only.
     device.write(ROUTE_KEY, hash);
   };
+  const keepRoute = (): void => keep(routeNow());
   const back = (): void => {
     layout.chooseList(true);
     owners.focusAfterDraw(() => hosts.list.querySelector<HTMLElement>('.row.selected'));
@@ -209,5 +218,13 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     }),
   );
 
-  return { back, keepRoute };
+  return {
+    back,
+    Route: () => {
+      const hash = routeNow();
+
+      useLayoutEffect(() => keep(hash), [hash]);
+      return null;
+    },
+  };
 }

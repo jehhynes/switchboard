@@ -3,6 +3,7 @@
 // closes. The toast, the connection screen and the live region stay live over it. The page's floating layers, the dialogs, menus, popovers,
 // the toast, Update ready and the list's drawer, are followed for what lies under them, as the extension host's website frame does
 // (architecture.md § Embedded link tabs).
+import { useLayoutEffect } from 'preact/hooks';
 import type { ListDrawer } from '../list/drawer.js';
 
 /** The controls that can take the focus. */
@@ -150,6 +151,8 @@ export interface PageLayers extends Layers {
    * the list header's dialogs, each frame while a layer slides or fades, for at most `LAYER_MOVE_MS`, and once more when it stops.
    */
   follow(changed: () => void): void;
+  /** In the page's tree, after all it draws: takes in the dialogs it drew or removed. */
+  Sync(): null;
 }
 
 /** The layers drawn under `root`: its modal layers (`modalLayers`), and its floating layers, followed until `close`. */
@@ -217,6 +220,10 @@ export function pageLayers(hosts: LayerHosts, { parts }: LayerOwners): PageLayer
 
   return {
     sync: modals.sync,
+    Sync: () => {
+      useLayoutEffect(modals.sync);
+      return null;
+    },
     floating: () => {
       const drawer = parts().list.drawer.shown() !== null ? hosts.side : null;
 

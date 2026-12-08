@@ -8,6 +8,7 @@ import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
+import { useAfterDraw } from '../shell/frame.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import { consoleNote, hasConsole } from './consoleState.js';
 import type { TabKind } from '../tabs/tabs.js';
@@ -35,8 +36,8 @@ export interface ConsolePorts {
 /** The Console feature as the page composes it: its tab kind, and its end of a console a pool ticket covered. */
 export interface ConsoleFeature {
   readonly kind: TabKind;
-  /** The page drew the work item's panes again: a console kept while a pool ticket covered it and not shown again ends. */
-  drop(): void;
+  /** In the page's tree: a console kept while a pool ticket covered it ends once none covers it and its pane, drawn in the same draw, has not taken it back. */
+  Covered(): null;
 }
 
 /** A line of text in the console's place. */
@@ -176,8 +177,14 @@ export function consoleFeature(
 
   return {
     kind,
-    drop: () => {
-      if (kept !== null && pool.shown() === null) end(kept);
+    Covered: () => {
+      const covered = pool.shown() !== null;
+
+      // Once the pane drew, as a pool ticket stops covering it.
+      useAfterDraw(() => {
+        if (!covered && kept !== null && pool.shown() === null) end(kept);
+      }, [covered]);
+      return null;
     },
   };
 }

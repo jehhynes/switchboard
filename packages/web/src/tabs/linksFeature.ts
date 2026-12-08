@@ -5,12 +5,12 @@
 import type { PageRow } from '@switchboard/protocol';
 import { h } from 'preact';
 import type { ComponentType } from 'preact';
-import { useLayoutEffect } from 'preact/hooks';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
 import type { LinkKinds } from '@switchboard/core/linkKinds';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from './tabSets.js';
+import { useAfterDraw } from '../shell/frame.js';
 import type { Store } from '../shell/store.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
@@ -490,7 +490,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   return {
     kind,
     Place: (): null => {
-      useLayoutEffect(reportFrames);
+      useAfterDraw(reportFrames);
       return null;
     },
     tabs: {

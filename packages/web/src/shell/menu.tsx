@@ -3,7 +3,7 @@
 // loses the focus; Up and Down move between its rows that show.
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { MENU_MAX_WIDTH, placeMenus } from './menuPlace.js';
+import { markScroll, MENU_MAX_WIDTH, placeMenus } from './menuPlace.js';
 
 /** A menu's rows. */
 const ROWS = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
@@ -17,9 +17,38 @@ function shows(row: HTMLElement, menu: HTMLElement): boolean {
   return true;
 }
 
-/** Places a menu under its button in the viewport (`placeMenus`), as wide as its CSS allows. */
+/** Places the menus under `anchor` in the viewport (`placeMenus`), each as wide as its CSS allows. */
 export function placeInView(anchor: HTMLElement): void {
   placeMenus(anchor, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
+}
+
+/**
+ * In the page's tree, after all it draws: opens each open menu under `root` down and to the right of its button, or the other way where the page
+ * has no room (`placeMenus`, architecture.md § Conversation view, Menus), after each draw, a resize and a scroll, which moves a menu's anchor; a
+ * menu's own scrolling does not, but changes which of its edges have rows past them.
+ */
+export function PlaceMenus({ root }: { root: HTMLElement }): null {
+  useLayoutEffect(() => placeInView(root));
+  useLayoutEffect(() => {
+    const resized = (): void => placeInView(root);
+    const scrolled = (event: Event): void => {
+      const menu = event.target instanceof Element ? event.target.closest<HTMLElement>('.menu') : null;
+
+      if (menu === null) {
+        placeInView(root);
+      } else if (menu === event.target) {
+        markScroll(menu);
+      }
+    };
+
+    window.addEventListener('resize', resized);
+    document.addEventListener('scroll', scrolled, { capture: true });
+    return () => {
+      window.removeEventListener('resize', resized);
+      document.removeEventListener('scroll', scrolled, { capture: true });
+    };
+  }, []);
+  return null;
 }
 
 export interface MenuProps {

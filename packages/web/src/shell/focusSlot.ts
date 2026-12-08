@@ -5,9 +5,7 @@ import { useLayoutEffect } from 'preact/hooks';
 export interface FocusSlot {
   /** Focuses the element `find` gives once the page has drawn; a later call replaces it. */
   after(find: () => HTMLElement | null): void;
-  /** Focuses the element named, if any, and empties the slot. */
-  take(): void;
-  /** In the page's tree, before the panes: takes the focus named once each draw is done, so a pane that focuses what it drew has the last word. */
+  /** In the page's tree, before the panes: focuses the element named, if any, and empties the slot, so a pane that focuses what it drew has the last word. */
   Take(): null;
 }
 
@@ -24,7 +22,6 @@ export function focusSlot(): FocusSlot {
     after: (find) => {
       next = find;
     },
-    take,
     Take: () => {
       useLayoutEffect(take);
       return null;

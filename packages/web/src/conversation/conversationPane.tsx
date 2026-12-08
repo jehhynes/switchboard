@@ -6,15 +6,22 @@ import { useLayoutEffect, useMemo } from 'preact/hooks';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 import { usePanePlace } from '../shell/panes.js';
 import { parseScrolls, SCROLL_KEY, withScroll } from '../shell/route.js';
+import type { CardLinks } from './cardLinks.js';
+import type { ReplyFades } from './replyFades.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-/** What the conversation's pane reads: the session shown, whether the conversation's tab is chosen and whether a pool ticket covers it. */
+/**
+ * What the conversation's pane reads: the session shown, whether the conversation's tab is chosen and whether a pool ticket covers it; and what
+ * acts on its timeline once drawn: the card links and the reply fades.
+ */
 export interface ConversationPaneOwners {
   session: Pick<SessionSlice, 'scope' | 'session'>;
   tabs: { homeChosen(): boolean };
   pool: { shown(): string | null };
   /** The work item opened last, whose subscribers run as another opens (tabs.ts `opened`). */
   opened: { subscribe(listener: (item: number | null, left: number | null) => void): () => void };
+  cards: Pick<CardLinks, 'drawn' | 'showWanted'>;
+  fades: ReplyFades;
 }
 
 /** The conversation's pane and the commands that scroll it. */
@@ -150,15 +157,21 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
         host.removeEventListener('scroll', onScroll);
         window.removeEventListener('pagehide', hide);
         document.removeEventListener('visibilitychange', hidden);
+        // Once its replies are out of the page, the fades no longer observe them.
+        queueMicrotask(owners.fades.watch);
       };
     }, []);
 
-    // After each draw the conversation follows its end, the timeline drawn now observed as it grows.
+    // After each draw the conversation follows its end, the timeline drawn now observed as it grows; then what a card link showed comes into
+    // view, the card wanted shows once drawn, and the reply fades fit the replies drawn.
     useLayoutEffect(() => {
       const list = where.box.querySelector('.timeline');
 
       if (list !== null) resized?.observe(list);
       followEnd();
+      owners.cards.drawn();
+      owners.cards.showWanted();
+      owners.fades.watch();
     });
 
     return <>{timeline.tree()}</>;

@@ -7,6 +7,7 @@ import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import { notificationsAllowed } from '../list/alerts.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { useAfterDraw } from '../shell/frame.js';
 import type { SessionSlice } from './sessionSlice.js';
 
 /** How long an unread reply or state must be visible on a focused page before it counts as seen. */
@@ -117,7 +118,13 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
   document.addEventListener('visibilitychange', () => report(), { signal: ports.signal });
 
   return {
-    check,
+    /**
+     * In the page's tree, while it shows a work item: checks what is seen once each draw is done (`useAfterDraw`).
+     */
+    Check: (): null => {
+      useAfterDraw(check);
+      return null;
+    },
     report,
     /** The extension's host says whether it has the focus, which counts as the page's. */
     hostFocus: (focused: boolean): void => {

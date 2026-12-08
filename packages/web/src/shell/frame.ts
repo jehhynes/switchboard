@@ -1,4 +1,6 @@
 // The page's frame (architecture.md § Web page, Drawing): the page's tree draws again at most once a frame, however many changes came in it.
+import type { Inputs } from 'preact/hooks';
+import { useLayoutEffect } from 'preact/hooks';
 import type { Readable } from './store.js';
 import { listeners } from './listeners.js';
 
@@ -8,7 +10,22 @@ import { listeners } from './listeners.js';
  */
 export const nextFrame = (run: () => void): void => (typeof requestAnimationFrame === 'function' ? void requestAnimationFrame(run) : queueMicrotask(run));
 
-/** How many times a frame counts the changes its own draw made at once, before they wait for the next frame. */
+/**
+ * Runs `run` after every layout effect of the draw that ran this component's, whatever its place in the tree, as the panes' putting their boxes in
+ * their hosts, and before the page paints; after each draw, or with `deps` only after a draw where they changed. It rests on Preact running all
+ * of a draw's layout effects in one pass, at the end of the draw's own task, so a microtask one of them queues runs after the last. A change
+ * `run` makes is not the draw's own (`perFrame`): it draws in the next frame.
+ */
+export function useAfterDraw(run: () => void, deps?: Inputs): void {
+  useLayoutEffect(() => queueMicrotask(run), deps);
+}
+
+/**
+ * How many times a frame counts the changes its own draw made at once, before they wait for the next frame. The draw's layout effects write
+ * what they measure, as a strip's room for its tabs or whether the newest card is in view, and a few correct the state for what was drawn, as
+ * Changes opening as the column's fallback or a drawer the layout no longer has dropped; each settles in a draw or two. The bound keeps a
+ * measure that never settles, as a strip whose fit flips between two widths, from drawing forever in one frame, so the page still paints.
+ */
 const SETTLE_MAX = 10;
 
 /**

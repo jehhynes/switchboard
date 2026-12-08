@@ -2,6 +2,7 @@
 // only this module writes, and reaching the card a link or a row's waiting questions go to, reading earlier pages of the conversation while the
 // page does not hold its reply, and to the message that answered one.
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { useAfterDraw } from '../shell/frame.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
@@ -189,6 +190,26 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
     reach(key);
   };
 
+  /**
+   * Shows the chip while the newest card that can be answered is not in view, as when the asides after it pushed it up or another tab is
+   * shown; it changes only when one of its parts does.
+   */
+  const showWaiting = (): void => {
+    const state = session.get();
+    // Every open question of the conversation counts, from the server, which reads back past the items the page holds; the chip goes to the oldest.
+    const count = state.questions?.open ?? 0;
+    const key = state.questions?.oldest ?? null;
+    // Questions the page cannot answer, while the composer could not send, have no chip.
+    const shown = key !== null && count > 0 && connection.connected() && state.session?.conversation === 'full';
+    const card = shown ? cardNamed(key) : null;
+    const before = chip.get();
+    const next = shown ? { count, key, hidden: card !== null && inView(card, panel) } : { ...before, hidden: true };
+
+    if (next.count !== before.count || next.key !== before.key || next.hidden !== before.hidden) {
+      chip.set(next);
+    }
+  };
+
   return {
     goto,
     /** Shows the message that answered a card's question. */
@@ -201,26 +222,24 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
     },
     /** Runs `listener` after each change of the chip. */
     subscribe: (listener: () => void): (() => void) => chip.subscribe(() => listener()),
+    showWaiting,
     /**
-     * Shows the chip while the newest card that can be answered is not in view, as when the asides after it pushed it up or another tab is
-     * shown; it changes only when one of its parts does.
+     * In the page's tree, while it shows a work item: shows or hides the chip once each draw is done, as the newest card's place may have
+     * changed (`useAfterDraw`).
      */
-    showWaiting: (): void => {
-      const state = session.get();
-      // Every open question of the conversation counts, from the server, which reads back past the items the page holds; the chip goes to the oldest.
-      const count = state.questions?.open ?? 0;
-      const key = state.questions?.oldest ?? null;
-      // Questions the page cannot answer, while the composer could not send, have no chip.
-      const shown = key !== null && count > 0 && connection.connected() && state.session?.conversation === 'full';
-      const card = shown ? cardNamed(key) : null;
-      const before = chip.get();
-      const next = shown ? { count, key, hidden: card !== null && inView(card, panel) } : { ...before, hidden: true };
-
-      if (next.count !== before.count || next.key !== before.key || next.hidden !== before.hidden) {
-        chip.set(next);
-      }
+    Waiting: (): null => {
+      useAfterDraw(showWaiting);
+      return null;
     },
     showWanted,
+    /**
+     * In the page's tree, while it shows a work item: tries the card wanted again once each draw is done (`useAfterDraw`), whichever tab shows, so a card whose
+     * questions come while another tab is chosen still shows the conversation's tab; the conversation then shows the card once it draws it.
+     */
+    Wanted: (): null => {
+      useAfterDraw(showWanted);
+      return null;
+    },
     /** The page drew: what a link showed on the conversation's tab comes into view. */
     drawn: (): void => {
       const shown = showing;

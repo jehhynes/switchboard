@@ -9,6 +9,7 @@ import type { Opening } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
 import type { RoutingSlice } from './route.js';
 import type { SelectionSlice } from './selection.js';
+import { useLayoutEffect } from 'preact/hooks';
 
 /** The owners whose selectors a work item's tabs read and whose commands they call. */
 export interface WorkItemTabsOwners {
@@ -27,6 +28,8 @@ export interface WorkItemTabsOwners {
 export interface WorkItemTabs {
   /** Keeps the shown work item's tabs once its own are drawn, none while a pool ticket covers it. */
   remember(): void;
+  /** In the page's tree, after the panes: keeps the shown work item's tabs as `remember` does, each time they change. */
+  Keep(): null;
   /**
    * Shows the tab the route waiting names for the work item shown, through the first kind that opens it (`TabKind.open`), as no choice of the
    * operator's: an artifact gone or closed on every device gives way to History. Where the column folds into the conversation's strip, the
@@ -36,19 +39,21 @@ export interface WorkItemTabs {
 }
 
 /** Puts back each work item's tabs as it opens (`opened`), from `kept` into `choice` and each of `kinds`. */
-export function workItemTabs(kept: Pick<TabSets, 'keep' | 'restore'>, choice: Pick<TabChoice, 'chosen' | 'fold'>, kinds: readonly TabKind[], owners: WorkItemTabsOwners): WorkItemTabs {
+export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>, choice: Pick<TabChoice, 'chosen' | 'fold'>, kinds: readonly TabKind[], owners: WorkItemTabsOwners): WorkItemTabs {
   const { session, opened, routing, selection, layout, tabs } = owners;
   /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no tab set is kept meanwhile. */
   let restoring = false;
-  const remember = (): void => {
+  /** The work item whose own tabs show now, which they are kept for; null with none. */
+  const keeping = (): number | null => {
     const w = session.scope()?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoring || owners.opening() !== null || opened.item() !== w || selection.wanted() !== w || owners.pool.shown() !== null) {
-      return;
-    }
+    return w == null || restoring || owners.opening() !== null || opened.item() !== w || selection.wanted() !== w || owners.pool.shown() !== null ? null : w;
+  };
+  const remember = (): void => {
+    const w = keeping();
 
-    kept.keep(w);
+    if (w !== null) kept.keep(w);
   };
 
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
@@ -66,6 +71,15 @@ export function workItemTabs(kept: Pick<TabSets, 'keep' | 'restore'>, choice: Pi
 
   return {
     remember,
+    Keep: () => {
+      const w = keeping();
+      const shown = w === null ? '' : JSON.stringify(kept.current());
+
+      useLayoutEffect(() => {
+        if (w !== null) kept.keep(w);
+      }, [w, shown]);
+      return null;
+    },
     routeTab: () => {
       const route = routing.take();
 

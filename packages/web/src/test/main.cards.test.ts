@@ -162,6 +162,39 @@ describe('the page in use', () => {
     }
   });
 
+  it("goes to the oldest open card a waiting-questions press asked for once its questions come, though another tab was chosen while they were coming", async () => {
+    window.innerWidth = 700;
+
+    const { page, source } = start();
+    const scrolled: string[] = [];
+    const asked = '1. Port?\n   - A) 1\n   - B) 2';
+    const items = [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })];
+
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset['cardKey'] ?? '');
+    };
+
+    try {
+      // The questions held are another session's: the shown session's have not come yet.
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], items, questions: { sessionId: 'earlier' } });
+      await click('[data-work-item="1"] .questions');
+      await flush();
+      expect(scrolled).toEqual([]);
+      root.querySelector<HTMLElement>('[data-action="diff-tab"]')!.click();
+      await rendered();
+      expect(root.classList.contains('off-conversation')).toBe(true);
+
+      await emitQuestions(source, { sessionId: 's' });
+      await flush();
+      expect(root.classList.contains('off-conversation')).toBe(false);
+      expect(scrolled).toEqual(['reply:r1']);
+      expect(document.activeElement).toBe(root.querySelector('.question-card.qc'));
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+      page.close();
+    }
+  });
+
   it('shows the conversation and reads it back to an older card a waiting-questions press goes to, and says so when it cannot', async () => {
     window.innerWidth = 700;
 
@@ -1381,6 +1414,35 @@ describe('the page in use', () => {
     page.close();
     expect(disconnected).toBe(true);
     expect(observed).toEqual([]);
+  });
+
+  it('lets go of the fades of a conversation another tab replaced on a narrow page', async () => {
+    window.innerWidth = 700;
+    // Only the observer of the fades' details is followed.
+    const observed: Element[] = [];
+
+    vi.stubGlobal('ResizeObserver', class {
+      observe(target: Element): void {
+        if (target.classList.contains('reply-more-text')) observed.push(target);
+      }
+
+      unobserve(target: Element): void {
+        if (observed.includes(target)) observed.splice(observed.indexOf(target), 1);
+      }
+
+      disconnect(): void {}
+    });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const { page, source } = start();
+
+    await hello(source, { items: [reply('r1', 2, { opening: 'Long.\n\nLine 1.\n\nLine 2.\n\nLine 3.\n\nLine 4.', primaryResponse: 'Long.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
+    expect(observed.map((text) => text.closest<HTMLElement>('li.reply')!.dataset['id'])).toEqual(['r1']);
+
+    root.querySelector<HTMLElement>('[data-action="diff-tab"]')!.click();
+    await flush();
+    expect(root.querySelector('#panel .timeline')).toBeNull();
+    expect(observed).toEqual([]);
+    page.close();
   });
 
   it('opens a folded reply for good on a click on its fade, with no Show less', async () => {

@@ -237,7 +237,7 @@ function OpenRowMenu({ row, point, menuState, close }: { row: PageRow; point: { 
  * Places a row's open menu at its row in the viewport: where the right click was, kept as its offset from the row, or under the row's start;
  * the row's place is read again on each placing, so the menu stays with it. Kept inside the viewport.
  */
-export function placeRowMenu(anchor: HTMLElement): void {
+function placeRowMenu(anchor: HTMLElement): void {
   const width = document.documentElement.clientWidth;
   const height = document.documentElement.clientHeight;
   const box = anchor.parentElement!.getBoundingClientRect();
@@ -249,7 +249,7 @@ export function placeRowMenu(anchor: HTMLElement): void {
 }
 
 /** A row menu's place: at its row (`placeRowMenu`), then turned and sized to fit the viewport (`placeInView`). */
-function placeAtRow(entry: HTMLElement): void {
+export function placeAtRow(entry: HTMLElement): void {
   const anchor = entry.querySelector<HTMLElement>(':scope > .row-menu-anchor');
 
   if (anchor !== null) placeRowMenu(anchor);

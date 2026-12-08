@@ -24,7 +24,7 @@ import type { Toast } from '../shell/toast.js';
 import type { Links } from '../tabs/linksFeature.js';
 import { listDrawer } from './drawer.js';
 import type { DrawerHosts } from './drawer.js';
-import { ListActionsContext, placeRowMenu, renderList, renderListPane } from './list.js';
+import { ListActionsContext, placeAtRow, renderList, renderListPane } from './list.js';
 import type { ListActions } from './list.js';
 import { listGroups } from './listGroups.js';
 import type { ListSearch } from './search.js';
@@ -123,10 +123,23 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const listResized = typeof ResizeObserver === 'function' ? new ResizeObserver(fitListLinks) : null;
   listResized?.observe(list);
   signal.addEventListener('abort', () => listResized?.disconnect());
-  /** Places each open row menu at its row again (`placeRowMenu`), as after a draw that moved its row. */
+  /**
+   * Places each open row menu at its row again and fits it to the viewport there (`placeAtRow`), as after a draw, a resize or a scroll that moved
+   * its row, so its direction and height follow the row's new place whatever runs after.
+   */
   const placeRowMenus = (): void => {
-    for (const anchor of list.querySelectorAll<HTMLElement>('.row-menu-anchor')) placeRowMenu(anchor);
+    for (const anchor of list.querySelectorAll<HTMLElement>('.row-menu-anchor')) placeAtRow(anchor.parentElement!);
   };
+
+  window.addEventListener('resize', placeRowMenus, { signal });
+  // A menu's own scrolling leaves its row where it is.
+  document.addEventListener(
+    'scroll',
+    (event) => {
+      if (!(event.target instanceof Element) || event.target.closest('.menu') === null) placeRowMenus();
+    },
+    { capture: true, signal },
+  );
   /**
    * Scope-bound menu controls select their row only when chosen, and wait for the server's matching scope before running, since the server runs a work
    * item's controls only on the page's selected one. `opens` for a control that shows the work item (History, Open report, a link in its Browser
@@ -385,7 +398,6 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     Fit,
     Rows,
     Form,
-    placeRowMenus,
     forRow,
     /** The VS Code control on the selected work item, which History's Open folder runs. */
     runCommand: rowAction.runCommand,

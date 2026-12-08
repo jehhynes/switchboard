@@ -88,16 +88,22 @@ export function tabSets(inputs: TabSetsInputs) {
     return kept === null && unkept ? null : parseTabSets(kept, inputs.parts);
   };
   let sets: Record<string, TabSet> = read() ?? {};
+  /** The tabs as they show now. */
+  const current = (): TabSet => {
+    const parts = Object.fromEntries(Object.entries(inputs.parts).flatMap(([name, part]) => {
+      const fields = part.keep();
+
+      return Object.keys(fields).length === 0 ? [] : [[name, fields] as const];
+    }));
+
+    return { ...inputs.choice.kept(), parts };
+  };
 
   return {
+    current,
     /** Keeps a work item's tabs as they show now, the latest `TAB_SETS_KEPT`, added to what this device's other pages kept since. */
     keep: (workItemId: number): void => {
-      const parts = Object.fromEntries(Object.entries(inputs.parts).flatMap(([name, part]) => {
-        const fields = part.keep();
-
-        return Object.keys(fields).length === 0 ? [] : [[name, fields] as const];
-      }));
-      const set: TabSet = { ...inputs.choice.kept(), parts };
+      const set = current();
       const key = tabSetKey(workItemId);
 
       if (Object.keys(sets).at(-1) === key && JSON.stringify(sets[key]) === JSON.stringify(set)) {

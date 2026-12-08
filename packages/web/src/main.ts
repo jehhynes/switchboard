@@ -1,5 +1,4 @@
-import { connectionDraw } from './connection/connectionDraw.js';
-import { replyFades } from './conversation/replyFades.js';
+import { connectionScreen } from './connection/connectionScreen.js';
 import type { DiffModule } from './diff/types.js';
 import { mermaidOptions } from './markdown/diagrams.js';
 import { browserHistory } from './shell/browserHistory.js';
@@ -40,16 +39,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     { link, list: listed, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab },
     page.moments.event,
   );
-  // The connection drawn outside the tree (connectionDraw.ts), the reply fades (replyFades.ts), and the page's tree (pageTree.tsx).
-  const connection = connectionDraw(root, shell, link, () => deps.now());
-  const fades = replyFades(root, page.timeline, signal);
+  // The connection as the page draws it (connectionScreen.ts), and the page's tree (pageTree.tsx).
+  const connection = connectionScreen(root, shell, link, () => deps.now());
   const tree = pageTree(
     root,
     shell,
     {
       store, link, listed, list, header: page.header, session, selecting, layout, choice, kinds: page.tabKinds, tabFit: page.tabFit, tabs, composer,
       resuming: page.resuming, history: page.history, pool: links.pool, links, layers: page.layers, consoles: page.consoles, seen: page.seen,
-      cards: page.cards, workTabs, browsing, connection, fades, focus, opening: page.opening, openingActions: answers.opening,
+      cards: page.cards, workTabs, browsing, connection, focus, opening: page.opening, openingActions: answers.opening,
       diagrams: page.diagrams, markdownLinks: page.markdownLinks,
     },
     { now: () => deps.now(), fetch: deps.fetch, frame: deps.frame, signal },
@@ -67,7 +65,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       page.dropFileIcons();
       toast.close();
       link.close();
-      connection.stop();
     },
   };
 }

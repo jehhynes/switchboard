@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'preact/hooks';
 import { describe, expect, it } from 'vitest';
-import { perFrame } from '../frame.js';
+import { perFrame, useAfterDraw } from '../frame.js';
 import { mount, unmount } from '../island.js';
 import { listeners } from '../listeners.js';
 import { useSlice } from '../store.js';
@@ -70,5 +70,29 @@ describe("the page's frame (perFrame)", () => {
     expect(frames.asked).toHaveLength(0);
     unmount(host);
     drawn.stop();
+  });
+});
+
+describe('after the draw (useAfterDraw)', () => {
+  it("runs after every layout effect of the draw, so an earlier sibling's callback sees what a later sibling's layout effect wrote", async () => {
+    const host = document.createElement('div');
+    const written: string[] = [];
+    const seen: string[][] = [];
+    const Reader = () => {
+      useAfterDraw(() => seen.push([...written]));
+      return null;
+    };
+    const Writer = ({ value }: { value: string }) => {
+      useLayoutEffect(() => void written.push(value));
+      return null;
+    };
+
+    mount(host, <><Reader /><Writer value="first" /></>);
+    await settle();
+    expect(seen).toEqual([['first']]);
+    mount(host, <><Reader /><Writer value="second" /></>);
+    await settle();
+    expect(seen).toEqual([['first'], ['first', 'second']]);
+    unmount(host);
   });
 });

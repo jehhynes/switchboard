@@ -15,6 +15,7 @@ import { conversationPane } from '../conversation/conversationPane.js';
 import { conversationKind as newConversationKind } from '../conversation/conversationTab.js';
 import { earlierItems } from '../conversation/earlierItems.js';
 import { cardsSending, interactions } from '../conversation/interactions.js';
+import { replyFades } from '../conversation/replyFades.js';
 import { resume } from '../conversation/resume.js';
 import { seenMarks } from '../conversation/seenMarks.js';
 import { sessionSlice } from '../conversation/sessionSlice.js';
@@ -399,7 +400,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     { session, connection: link, settings: settingsShown, list: listed, asked, composer, cards, earlier, documents },
   );
   // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
-  const conversation = conversationPane(panel, tabStorage, signal, { session, tabs, pool: links.pool, opened }, timeline);
+  // The reply fades (replyFades.ts), fitted to the replies the timeline draws.
+  const fades = replyFades(root, timeline, signal);
+  const conversation = conversationPane(panel, tabStorage, signal, { session, tabs, pool: links.pool, opened, cards, fades }, timeline);
 
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.
   signal.addEventListener(
@@ -444,7 +447,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     documents,
     list: listView,
     interactions: asked,
-    timeline,
     tabKinds,
     choice,
     workTabs,
