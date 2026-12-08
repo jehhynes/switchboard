@@ -292,14 +292,15 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     ];
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
-  const fitStripTabs = (): boolean => tabFit.measure((wide() && pool.shown() === null ? hosts.detailHead : hosts.head).querySelector<HTMLElement>('.tabs'));
+  const stripHost = (): HTMLElement => (wide() && pool.shown() === null ? hosts.detailHead : hosts.head);
+  const fitStripTabs = (): boolean => tabFit.measure(stripHost().querySelector<HTMLElement>('.tabs'));
   /** Fits the shown strip's tabs to their room after each draw, and again as a strip widens or narrows. */
   const StripFit = (): null => {
     useLayoutEffect(() => void fitStripTabs());
     useLayoutEffect(() => {
       let stripWidth = -1;
       const strips = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
-        const width = (wide() ? hosts.detailHead : hosts.head).getBoundingClientRect().width;
+        const width = stripHost().getBoundingClientRect().width;
 
         if (width !== stripWidth) {
           stripWidth = width;

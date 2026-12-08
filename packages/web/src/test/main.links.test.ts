@@ -1036,6 +1036,52 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("fits a pool ticket's strip to its room again as the head narrows on a wide page, putting a tab that no longer fits in More", async () => {
+    const host = extensionHost();
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(host);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    window.innerWidth = 1920;
+    // Size observers that report only when the test says so.
+    const reports: Array<(entries: unknown[]) => void> = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(report: (entries: unknown[]) => void) { reports.push(report); }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    // The head and its strip as wide as `head`, each tab 100 px; the hidden column's head has no width.
+    let head = 1000;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width = this.id === 'head' || this.matches('#head .tabs') ? head : this.matches('#head .tabs > .tab[data-id]') ? 100 : 0;
+      return { left: 0, top: 0, right: width, bottom: 30, x: 0, y: 0, width, height: 30, toJSON: () => ({}) } as DOMRect;
+    });
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, toExtension: async () => ({ ok: true }),
+    });
+    const forum = { label: 'Forum', url: 'https://forum.example.com/t/9', kind: 'url' as const, badge: 'Forum', glyph: '\u{eb15}', color: null, mentioned: true };
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: 'https://desk.zoho.com/agent/ticket/9', links: [forum], actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'Start' });
+    const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])];
+    const tabs = (): number => root.querySelectorAll('#head .tabs > .tab[data-id]').length;
+    const report = async (): Promise<void> => { for (const one of [...reports]) one([]); await flush(); };
+
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups }); await flush();
+    await click('#list .row[data-row="ticket:9"]'); await flush();
+    expect(root.querySelector('.pool-head')).not.toBeNull();
+    await report();
+    expect(tabs()).toBe(2);
+    expect(root.querySelector('#head .tab-more')).toBeNull();
+
+    // Narrower than both tabs and More: the shown ticket's tab stays and the forum's goes in More, with no draw but the resize's.
+    head = 200;
+    await report();
+    expect(tabs()).toBe(1);
+    expect(root.querySelector('#head .tab-more')).not.toBeNull();
+    page.close();
+  });
+
   it('opens a pool ticket\'s menu when its row is clicked outside the host', async () => {
     window.innerWidth = 1920;
     const page = startPage(root, {
