@@ -240,16 +240,16 @@ describe('the boundary rule', () => {
     ]);
   });
 
-  it("holds a workspace's tooling outside src/ to the module edge and the names rule, and not to its layer's edges", () => {
-    write('packages/web/scripts/check.mjs', "import { claude } from '@switchboard/claude';\nimport { icons } from '@switchboard/core/list/icons';\nimport { t } from '../../../tools/t.mjs';\nexport const isClaude = (p) => p === 'claude';\n");
-    write('packages/web/vitest.config.ts', "import { source } from '../../tools/vitest-source.js';\n");
+  it("holds a workspace's tooling outside src/ to the module edge alone, and not to its layer's edges or the names rule", () => {
+    write(
+      'packages/web/scripts/check.mjs',
+      "import { claude } from '@switchboard/claude';\nimport { icons } from '@switchboard/core/list/icons';\nimport { t } from '../../../tools/t.mjs';\nexport const isClaude = (p) => p === 'claude';\nexport const icon = markOf('codex');\n",
+    );
+    write('packages/web/vitest.config.ts', "import { source } from '../../tools/vitest-source.js';\nexport const providers = ['claude', 'codex'] as const;\n");
     write('packages/claude/build.mjs', "export const self = (p) => p === 'claude';\n");
     write('apps/server/build.mjs', "import { claude } from '@switchboard/claude';\n");
 
-    expect(checkBoundaries(root)).toEqual([
-      `packages/web/scripts/check.mjs imports @switchboard/claude: ${ROOTS}`,
-      "packages/web/scripts/check.mjs:4: names an implementation outside the modules (comparison): p === 'claude'",
-    ]);
+    expect(checkBoundaries(root)).toEqual([`packages/web/scripts/check.mjs imports @switchboard/claude: ${ROOTS}`]);
   });
 
   it("refuses an implementation's name in production code outside the modules and the composition roots, with a constant from another workspace", () => {

@@ -4,13 +4,14 @@
 // - Imports. Each workspace belongs to a layer, and each layer's production code imports only the layers `MAY_IMPORT` gives it. Only a
 //   composition root imports a module (an implementation package): apps/server, and the page's and the extension's entry files, which import
 //   a module's links entry only. Nothing imports core's root entry, the source-plugin contract for other repositories.
-// - Implementation names. Production code outside the modules and the composition roots does not compare with an implementation's name or
-//   flag, declare a union or list of the names, or pass a name as a literal argument.
+// - Implementation names. Production code under src/ outside the modules and the composition roots does not compare with an implementation's
+//   name or flag, declare a union or list of the names, or pass a name as a literal argument. The argument check stays because an
+//   implementation's name passed as an argument is code choosing an implementation by name.
 //
-// The layer edges bind production code under each workspace's src/. Tests, and a workspace's tooling outside src/ (build scripts,
-// configuration, browser checks), are held to the module edge alone: they run in Node and are in no bundle, so the other edges, which keep
-// runtime code browser-safe and pure, do not bind them; a test assembles its subject with real collaborators and recorded fixtures, and
-// `testMayImportModule` gives its exceptions. Tooling outside the modules and the composition root is held to the names rule too.
+// The layer edges and the names rule bind production code under each workspace's src/. Tests, and a workspace's tooling outside src/ (build
+// scripts, configuration, browser checks), are held to the module edge alone: they run in Node and are in no bundle, so the other edges, which
+// keep runtime code browser-safe and pure, do not bind them, and they may name the implementations they set up or check; a test assembles its
+// subject with real collaborators and recorded fixtures, and `testMayImportModule` gives its exceptions.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, posix } from 'node:path';
@@ -294,7 +295,7 @@ export function checkBoundaries(root) {
       if (reason !== null) failures.push(`${path} imports ${specifier}: ${reason}`);
     }
 
-    if (!test && !['module', 'app'].includes(workspace.layer) && !ENTRY_FILES.includes(path)) {
+    if (runtime && !['module', 'app'].includes(workspace.layer) && !ENTRY_FILES.includes(path)) {
       for (const p of namePlaces(file, constants)) failures.push(`${path}:${p.line}: names an implementation outside the modules (${p.what}): ${p.text}`);
     }
   }
