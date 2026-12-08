@@ -351,7 +351,17 @@ describe('ZohoSource.poll', () => {
 
     expect(await poll([{ ...row, createdTime: 1 }])).toEqual({ error: 'Zoho Desk returned ticket 1 with a malformed createdTime.' });
     expect(await poll([row], { json: { data: [] } })).toEqual({ error: 'Zoho Desk returned the history of ticket 1 without its list.' });
-    expect(await poll([row], { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: null }] })).toEqual({ error: 'Zoho Desk returned a history event of ticket 1 without its time or changes.' });
+    expect(await poll([row], { json: [{ changes: [] }] })).toEqual({ error: 'Zoho Desk returned a history event of ticket 1 without its time.' });
+    expect(await poll([row], { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: 'Status' }] })).toEqual({ error: 'Zoho Desk returned a history event of ticket 1 with malformed changes.' });
+    expect(await poll([row], { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: [{ newValue: 'Open' }] }] })).toEqual({
+      error: 'Zoho Desk returned a history event of ticket 1 with malformed changes.',
+    });
+    // Non-field-change history events (such as mail or follower events) omit `changes` or carry null; they are ignored.
+    expect(
+      await poll([{ ...row, createdTime: '2026-09-01T00:00:00Z' }], {
+        json: [{ name: 'Mail_Response_Received', eventTime: '2026-10-01T10:00:00.000Z' }, { eventTime: '2026-10-01T09:00:00.000Z', changes: null }],
+      }),
+    ).toMatchObject({ tickets: [{ sourceKey: '91', enteredAt: Date.parse('2026-09-01T00:00:00Z') }] });
     // Another engineer's ticket is left out before its fields are read.
     expect(await poll([{ ...noSubject, assigneeId: '9000000000000000099' }])).toEqual({ tickets: [] });
     // A history without content is none, so the ticket enters scope at its creation.
@@ -478,9 +488,9 @@ describe('ZohoSource.context', () => {
       [`/tickets/${id}/conversations?limit=100`, { json: { data: [{ id: '1', type: 'thread', author: { firstName: ['Ada'] } }] } }, 'Zoho Desk returned conversation entry 1 with a malformed author.'],
       [`/tickets/${id}/history?limit=100`, { json: { data: [] } }, `Zoho Desk returned the history of ticket ${id} without its list.`],
       [`/tickets/${id}/history?limit=100`, { json: null }, `Zoho Desk returned the history of ticket ${id} without its list.`],
-      [`/tickets/${id}/history?limit=100`, { json: [{ changes: [] }] }, `Zoho Desk returned a history event of ticket ${id} without its time or changes.`],
-      [`/tickets/${id}/history?limit=100`, { json: [{ eventTime: '2026-10-01T10:00:00.000Z' }] }, `Zoho Desk returned a history event of ticket ${id} without its time or changes.`],
-      [`/tickets/${id}/history?limit=100`, { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: [{ newValue: 'Open' }] }] }, `Zoho Desk returned a history event of ticket ${id} without its time or changes.`],
+      [`/tickets/${id}/history?limit=100`, { json: [{ changes: [] }] }, `Zoho Desk returned a history event of ticket ${id} without its time.`],
+      [`/tickets/${id}/history?limit=100`, { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: 'Status' }] }, `Zoho Desk returned a history event of ticket ${id} with malformed changes.`],
+      [`/tickets/${id}/history?limit=100`, { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: [{ newValue: 'Open' }] }] }, `Zoho Desk returned a history event of ticket ${id} with malformed changes.`],
       [`/tickets/${id}/threads/${thread}`, { empty: true }, `Zoho Desk returned nothing for thread ${thread}.`],
       [`/tickets/${id}/threads/${thread}`, { json: { content: ['<div>Hi</div>'] } }, `Zoho Desk returned thread ${thread} with a malformed content.`],
       [`/tickets/${id}/threads/${thread}`, { json: { content: 'Hi', author: { lastName: 7 } } }, `Zoho Desk returned thread ${thread} with a malformed author.`],

@@ -76,7 +76,7 @@ interface Thread {
 interface HistoryEvent {
   eventTime: string;
   agentName?: string | null;
-  changes: { field: string; oldValue?: unknown; newValue?: unknown }[];
+  changes?: { field: string; oldValue?: unknown; newValue?: unknown }[] | null;
 }
 
 interface Detail {
@@ -161,7 +161,7 @@ function parseTeams(result: DeskResult): Team[] {
   return teams as Team[];
 }
 
-/** A page of ticket history, each event with its time and changes; no content is no events. */
+/** A page of ticket history, each event with its time and any field changes; no content is no events. */
 function parseHistory(result: DeskResult, id: Id): HistoryEvent[] {
   if ('empty' in result) {
     return [];
@@ -174,8 +174,12 @@ function parseHistory(result: DeskResult, id: Id): HistoryEvent[] {
   }
 
   for (const event of body) {
-    if (!isRecord(event) || typeof event.eventTime !== 'string' || !Array.isArray(event.changes) || !event.changes.every((change) => isRecord(change) && typeof change.field === 'string')) {
-      throw new DeskError(`Zoho Desk returned a history event of ticket ${id} without its time or changes.`);
+    if (!isRecord(event) || typeof event.eventTime !== 'string') {
+      throw new DeskError(`Zoho Desk returned a history event of ticket ${id} without its time.`);
+    }
+
+    if (event.changes !== undefined && event.changes !== null && (!Array.isArray(event.changes) || !event.changes.every((change) => isRecord(change) && typeof change.field === 'string'))) {
+      throw new DeskError(`Zoho Desk returned a history event of ticket ${id} with malformed changes.`);
     }
 
     checkFields(event, { agentName: 'string' }, `a history event of ticket ${id}`);
@@ -463,7 +467,7 @@ export class ZohoSource implements Source {
         ...this.config.contextFields.map((field) => `${field}: ${String(detail.cf[field] ?? 'none')}`),
       ];
       const moves = history
-        .flatMap((event) => event.changes.filter((change) => this.config.historyFields.includes(change.field)).map((change) => ({ event, change })))
+        .flatMap((event) => (event.changes ?? []).filter((change) => this.config.historyFields.includes(change.field)).map((change) => ({ event, change })))
         .map(({ event, change }) => `${event.eventTime.slice(0, 16).replace('T', ' ')} ${event.agentName ?? 'Zoho'}: ${change.field} ${this.value(change.field, change.oldValue)} → ${this.value(change.field, change.newValue)}`)
         .reverse();
 
