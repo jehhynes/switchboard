@@ -3,22 +3,21 @@ import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SEEN } from '@switchboard/core/selectionRoutes';
 import { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
-import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { handleArtifact, handleRoute, handleUpload } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { ConversationService } from './conversation.js';
 
 /**
- * The conversation service's page routes, each for the page that owns the key (architecture.md § Web page): the replies and states its page saw, the conversation's earlier items and the tabs kept for every device; a message or a
- * card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its terminal shows and a key
- * on it, a file the composer attaches, the context meter's details, the slash commands, New session in this work item… and
- * an artifact's file.
+ * The conversation service's page routes, each for the page that owns the key (architecture.md § Web page): the replies and states its page saw
+ * and the conversation's earlier items; a message or a card's answers sent, a card's draft kept and a question dismissed, a native request
+ * answered, a resume, the prompt its terminal shows and a key on it, a file the composer attaches, the context meter's details, the slash
+ * commands, New session in this work item… and an artifact's file.
  */
 export function conversationRoutes(conversation: ConversationService): RouteHandler[] {
   return [
     handleRoute(SEEN, async (input, { key }) => conversation.seen(key, input)),
     handleRoute(CONVERSATION_HISTORY, async (input, { key }) => conversation.history(key, input)),
-    handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
     handleRoute(SEND, async (input, { key }) => conversation.send(key, input)),
     handleRoute(CARD_DRAFT, async (input, { key }) => conversation.cardDraft(key, input)),
     handleRoute(CARD_DISMISS, async (input, { key }) => conversation.cardDismiss(key, input)),

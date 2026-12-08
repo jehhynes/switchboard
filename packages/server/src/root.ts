@@ -80,6 +80,7 @@ import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { rowRoutes } from './work-item-actions/rowCommands.js';
 import { NOTICE, VIEWED } from '@switchboard/protocol/events';
 import { PageHub } from './page/pageHub.js';
+import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
@@ -494,6 +495,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     messageAdded: titles.messageAdded,
     log,
   });
+  const tabChoice = new TabChoice(hub, scopes, store.pageState);
   const pageSettings = new PageSettings(hub, () => settings().web);
 
   config.onReload((next) => {
@@ -532,6 +534,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     pageFocusRoute(pageTargets, (key) => scopes.isPage(key)),
     pickerFilesRoute((key) => scopes.scope(key)),
+    tabChoiceRoute(tabChoice),
     ticketHistoryRoute({
       isPage: (key) => scopes.isPage(key),
       history: (ticketId) => store.ticketHistory(ticketId),

@@ -11,15 +11,15 @@ import type { CarriedQuestion, QuestionLedger } from '@switchboard/conversation'
 import type { MessageAnswer } from '@switchboard/core';
 import { questionIndex } from './questions.js';
 import { TYPING_PAUSE_MS } from '@switchboard/conversation';
-import { ARTIFACT, HELLO, MESSAGE, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
+import { ARTIFACT, HELLO, MESSAGE, QUESTIONS, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { PageHub, Send } from '../page/pageHub.js';
-import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protocol/viewRoutes';
+import type { ConversationHistoryRequest } from '@switchboard/protocol/viewRoutes';
 import type { Seen } from '@switchboard/core/selectionRoutes';
 import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
 import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRoutes';
 import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
-import type { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import type { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import type { SEEN } from '@switchboard/core/selectionRoutes';
 import type { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -994,36 +994,6 @@ export class ConversationService {
 
 
   /**
-   * `page-tabs {pageKey, workItemId, tab?, close?, reopen?}` (architecture.md § Web page): keeps the right column's chosen tab, `console` or
-   * `artifact:<path>`, and closes an artifact's tab at its version, `{path, updatedAt}`, or opens one again by its path, for the page's work
-   * item, one artifact at a time so devices do not overwrite each other, and sends the result to every page showing it as `tabs`, the sender's
-   * with its `opId`. 403 for a key that is not a page's or another work item.
-   */
-  pageTabs(pageKey: string, { workItemId: id, tab, close: closing, reopen, opId }: TabsChange): ReplyTo<typeof PAGE_TABS> {
-    if (!this.deps.pageScopes.isPage(pageKey) || this.deps.pageScopes.scope(pageKey)?.workItemId !== id) {
-      return this.#outside(pageKey);
-    }
-
-    const kept = this.deps.store.pageState.pageTabs(id) ?? { tab: null, closed: [] };
-    const touched = closing?.path ?? reopen;
-    // At most 500 closed tabs are kept, the latest.
-    const closed = [...kept.closed.filter((one) => one.path !== touched), ...(closing === undefined ? [] : [{ path: closing.path, updatedAt: closing.updatedAt }])].slice(-500);
-    const tabs = { tab: tab === undefined ? kept.tab : tab, closed };
-
-    this.deps.store.pageState.setPageTabs(id, tabs);
-
-    for (const key of this.deps.hub.pages()) {
-      // The sender too, with its request's opId, so it knows which `tabs` first carries its change: the stream's order makes the last `tabs`
-      // the server's latest, whichever device's request came first.
-      if (this.deps.pageScopes.scope(key)?.workItemId === id) {
-        this.deps.hub.notify(key, TABS, { workItemId: id, tabs, ...(key === pageKey && opId !== undefined ? { opId } : {}) });
-      }
-    }
-
-    return { status: 200, body: { tabs } };
-  }
-
-  /**
    * `resume` (`RESUME`, architecture.md § Web page): resumes the page's selected conversation's current session when it
    * has ended; 403 outside the scope or for a window key, 409 for a stale `scopeGen`, a session that has not ended, and with the resume's refusal.
    */
@@ -1492,8 +1462,6 @@ export class ConversationService {
       // The artifact folder's files, then the work item's external artifacts.
       artifacts: [...(folder?.list() ?? []), ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? (this.#external.get(scope.workItemId)?.list() ?? []) : [])].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path)),
       questions: scope.sessionId === null ? null : this.#questionsHello(key, scope.sessionId),
-      // A page's tabs for its work item, kept for every device (architecture.md § Web page).
-      ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageState.pageTabs(scope.workItemId) } : {}),
     };
   }
 

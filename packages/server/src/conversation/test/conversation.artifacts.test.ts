@@ -366,38 +366,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     return { store, view, scopes, service, hub, openPage, resumed, refuseResume, held };
   }
 
-  it("keeps a page's tabs for its work item in the store, sends them in hello and to the other pages showing it, and refuses another work item", () => {
-    const { hub, service, openPage, scopes, view, store } = setup();
-    const workItemId = store.work.workItems(0)[0]!.id;
-    const page = openPage();
-    const phone = openPage();
-    const elsewhere = openPage();
-
-    expect(scopes.select(page.key, workItemId)).toBe(true);
-    expect(scopes.select(phone.key, workItemId)).toBe(true);
-    expect(hub.hello(page.key)['tabs']).toBeNull();
-
-    expect(service.pageTabs(page.key, { workItemId, tab: 'artifact:chat/plan.md' })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [] } } });
-    expect(service.pageTabs(page.key, { workItemId, close: { path: 'chat/old.md', updatedAt: 5 } })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } } });
-    // One artifact at a time: a second device closing another keeps the first, and reopening drops only its own.
-    expect(service.pageTabs(phone.key, { workItemId, close: { path: 'chat/b.md', updatedAt: 6 } }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }, { path: 'chat/b.md', updatedAt: 6 }] } });
-    expect(service.pageTabs(phone.key, { workItemId, reopen: 'chat/b.md' }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
-    expect(store.pageState.pageTabs(workItemId)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
-    expect(hub.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
-    // Every page showing the work item hears each change, the sender too, in the order the server took them; a page elsewhere does not.
-    expect(phone.frames.filter((frame) => frame.type === 'tabs')).toHaveLength(4);
-    expect(page.frames.filter((frame) => frame.type === 'tabs')).toHaveLength(4);
-    expect(page.frames.filter((frame) => frame.type === 'tabs').at(-1)).toMatchObject({ workItemId, tabs: { closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
-    expect(elsewhere.frames.filter((frame) => frame.type === 'tabs')).toEqual([]);
-    // The sender's `tabs` carries its request's opId, so it knows the event that first holds its change; the other pages' carry none.
-    service.pageTabs(page.key, { workItemId, reopen: 'chat/old.md', opId: 'op-1' });
-    expect(page.frames.filter((frame) => frame.type === 'tabs').at(-1)).toMatchObject({ workItemId, opId: 'op-1', tabs: { closed: [] } });
-    expect(phone.frames.filter((frame) => frame.type === 'tabs').at(-1)).not.toHaveProperty('opId');
-
-    expect(service.pageTabs(elsewhere.key, { workItemId, tab: 'console' }).status).toBe(403);
-    expect(service.pageTabs('forged', { workItemId, tab: 'console' }).status).toBe(403);
-  });
-
   it('starts a page unbound with its key and list, binds it to any work item it selects, and holds it to that work item', async () => {
     const { scopes, service, openPage, view } = setup();
     const page = openPage();

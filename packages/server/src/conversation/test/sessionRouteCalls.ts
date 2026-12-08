@@ -4,7 +4,7 @@ import type { Route } from '@switchboard/core/route';
 import { SEEN } from '@switchboard/core/selectionRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
-import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { handleRoute } from '../../routes/routeHandler.js';
 import { declared, declaredMethods } from '../../routes/test/declared.js';
 import type { Reply, RouteReply } from '../../routes/routeHandler.js';
@@ -15,7 +15,6 @@ import type { PageConsole } from '../../sessions/console.js';
 const ROUTES = {
   seen: SEEN,
   history: CONVERSATION_HISTORY,
-  pageTabs: PAGE_TABS,
   send: SEND,
   cardDraft: CARD_DRAFT,
   cardDismiss: CARD_DISMISS,
