@@ -67,16 +67,17 @@ export class EditorState {
     return this.names('schedules');
   }
 
-  entryNameError(kind: string, name: string): string | null {
+  entryNameError(section: string, name: string): string | null {
     if (!SEGMENT.test(name)) {
       return 'The name must be lowercase letters, digits and hyphens.';
     }
 
-    return this.entryError(kind, name);
+    return this.entryError(section, name);
   }
 
-  entryError(kind: string, name: string): string | null {
-    const section = `${kind}s`;
+  /** Why `name` cannot be a new entry of `section`, a settings section of named entries such as `schedules`, or null. */
+  entryError(section: string, name: string): string | null {
+    const kind = section.slice(0, -1);
     const value = this.value;
     const entries = value?.[section];
 

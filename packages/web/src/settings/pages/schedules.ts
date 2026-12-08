@@ -36,7 +36,7 @@ export const SCHEDULES: SettingsPage = {
   key: 'schedules',
   holds: (page) => page === 'new-schedule' || named(page, 'schedule:') !== null,
   entry: (state) => group(state, 'schedules', 'Schedules', [...state.scheduleNames.map((name) => item(state, `schedule:${name}`, name)), add(state, 'New schedule', 'new-schedule')], undefined, 'schedules'),
-  ...entryPages('schedule', (state) => state.scheduleNames, scheduleFields),
+  ...entryPages('schedules', (state) => state.scheduleNames, scheduleFields),
   view: (state, page) => {
     const name = named(page, 'schedule:');
 
@@ -48,10 +48,10 @@ export const SCHEDULES: SettingsPage = {
 
     const { name: typed, touched } = state.newSchedule;
 
-    return { ...newPage('New schedule'), newName: { label: 'Name', help: 'Lowercase letters, digits and hyphens. Create adds the schedule to settings.json when you save.', placeholder: 'cleanup-worktrees', name: typed, error: typed === '' && !touched ? null : state.entryNameError('schedule', state.newSchedule.name.trim()) } };
+    return { ...newPage('New schedule'), newName: { label: 'Name', help: 'Lowercase letters, digits and hyphens. Create adds the schedule to settings.json when you save.', placeholder: 'cleanup-worktrees', name: typed, error: typed === '' && !touched ? null : state.entryNameError('schedules', state.newSchedule.name.trim()) } };
   },
   create: (state, value) => {
-    if (state.entryNameError('schedule', state.newSchedule.name.trim()) !== null) {
+    if (state.entryNameError('schedules', state.newSchedule.name.trim()) !== null) {
       state.newSchedule = { ...state.newSchedule, touched: true };
       return null;
     }

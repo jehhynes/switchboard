@@ -56,13 +56,13 @@ export function fixedPage(category: SettingsPage['category'], key: string, title
 /** The name after `prefix` in a page such as `source:github`, or null for another page. */
 export const named = (page: string, prefix: string): string | null => (page.startsWith(prefix) ? page.slice(prefix.length) : null);
 
-/** The fields and draft paths of entries in a named settings section. */
-export function entryPages(kind: string, names: (state: EditorState) => string[], fields: (state: EditorState, name: string) => Section[]) {
-  const prefix = kind + ':';
+/** The fields and draft paths of entries in a settings section of named entries, such as `schedules`, whose pages are `schedule:<name>`. */
+export function entryPages(section: string, names: (state: EditorState) => string[], fields: (state: EditorState, name: string) => Section[]) {
+  const prefix = section.slice(0, -1) + ':';
   return {
     pages: (state: EditorState) => names(state).map((name) => prefix + name),
     sections: (state: EditorState, page: string) => page.startsWith(prefix) ? fields(state, page.slice(prefix.length)) : [],
-    paths: (_state: EditorState, page: string) => page.startsWith(prefix) ? [kind + 's.' + page.slice(prefix.length)] : [],
+    paths: (_state: EditorState, page: string) => page.startsWith(prefix) ? [section + '.' + page.slice(prefix.length)] : [],
   };
 }
 

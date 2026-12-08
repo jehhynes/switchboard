@@ -430,7 +430,7 @@ function newNameError(state: EditorState): string | null {
     return 'Namespace and name must be lowercase letters, digits and hyphens.';
   }
 
-  return state.entryError('playbook', newPlaybookName(state.newPlaybook));
+  return state.entryError('playbooks', newPlaybookName(state.newPlaybook));
 }
 
 /** One playbook's check error, as its page shows it: without the `playbooks.<name>: ` it starts with, and at the key it names, or none. */

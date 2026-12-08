@@ -9,16 +9,14 @@
 // verify`. Markdown and text files need no checks. Integration tests and
 // coverage run in GitHub Actions, not here. Every staged file, these included,
 // fails on a name tools/blocked-names.txt lists. A staged workspace file first
-// checks the inventory of implementation names (tools/implementation-names.mjs), as the full
-// verify does.
+// checks the boundary rule (tools/boundaries.mjs), as the full verify does.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
-import { checkNames, INVENTORY } from './implementation-names.mjs';
 import { checkCoreTestDependencies } from './test-dependencies.mjs';
-import { checkLayers } from './layers.mjs';
+import { checkBoundaries } from './boundaries.mjs';
 import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 
@@ -71,20 +69,15 @@ if (full || outside.length > 0) {
   process.exit(0);
 }
 
-// The full verify above checks the inventory of implementation names itself.
-const names = checkNames(root);
+// The full verify above checks the boundary rule itself.
 const testDependencies = checkCoreTestDependencies(root);
-const layers = checkLayers(root);
-if (layers.length > 0) {
-  console.error(`pre-commit: imports that break the layer rule (docs/target-architecture.md § 3.1):\n${layers.join('\n')}`);
+const boundaries = checkBoundaries(root);
+if (boundaries.length > 0) {
+  console.error(`pre-commit: code that breaks the boundary rule (docs/target-architecture.md § 3.1, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
   process.exit(1);
 }
 if (testDependencies.length > 0) {
   console.error(`pre-commit: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
-  process.exit(1);
-}
-if (names.length > 0) {
-  console.error(`pre-commit: the inventory of implementation names, ${INVENTORY}, does not match (docs/testing.md):\n${names.join('\n')}`);
   process.exit(1);
 }
 

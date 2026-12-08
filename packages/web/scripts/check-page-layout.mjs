@@ -160,7 +160,7 @@ if (!['--schemes', '--sizes', '--views'].some((flag) => process.argv.includes(fl
 // The providers as the server describes them, each with its package's own mark, read from its source rather than imported, as the page runs no
 // provider code.
 const markOf = (pkg) => /const ICON =\s*'([^']+)'/.exec(readFileSync(fileURLToPath(new URL(`../../${pkg}/src/provider.ts`, import.meta.url)), 'utf8'))[1];
-const PROVIDERS = [{ id: 'claude', label: 'Claude', icon: markOf('claude'), color: { dark: '#D97757', light: '#C96442' } }, { id: 'codex', label: 'Codex', icon: markOf('codex') }];
+const PROVIDERS = [{ id: 'claude', label: 'Claude', color: { dark: '#D97757', light: '#C96442' } }, { id: 'codex', label: 'Codex' }].map((provider) => ({ ...provider, icon: markOf(provider.id) }));
 
 const SOURCE_FIELDS = JSON.parse(readFileSync(new URL('../src/settings/test/fixtures/sourceFields.json', import.meta.url), 'utf8'));
 // Claude's and Codex's settings as the server sends them, offering the modes this check offered before the providers declared them.

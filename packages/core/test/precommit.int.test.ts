@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { HELD } from '../../../tools/check-lock.mjs';
 import { cleanGitEnv } from '../../../tools/git-guard.mjs';
-import { INVENTORY, takeInventory } from '../../../tools/implementation-names.mjs';
 import { ciTimeouts } from '../../../tools/vitest-timeouts.js';
 
 // Each test runs git, and the hook's tests a node process that runs git, several times one after another at the below-normal priority checks
@@ -19,8 +18,8 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
   const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/server': '@switchboard/server', 'packages/claude': '@switchboard/claude' };
 
   /**
-   * A scratch repository with four workspaces that have no build, typecheck or test scripts, its inventory of
-   * implementation names recorded and committed, and `files` written and staged. Returns the hook's result there.
+   * A scratch repository with four workspaces that have no build, typecheck or test scripts, committed, and `files` written and staged.
+   * Returns the hook's result there.
    */
   function commitHook(files: Record<string, string>): { status: number | null; output: string } {
     const dir = mkdtempSync(join(tmpdir(), 'precommit-'));
@@ -38,7 +37,6 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
     write('packages/claude/src/index.ts', "export const claudeFile = 'x';\n");
     write('packages/web/src/a.ts', 'export const a = 1;\n');
     write('tools/blocked-names.txt', 'blockedco\n');
-    write(INVENTORY, JSON.stringify(takeInventory(dir)));
     git('add', '.');
     git('commit', '-qm', 'base');
 
@@ -51,19 +49,19 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
     return { status: result.status, output: result.stdout + result.stderr };
   }
 
-  it('fails on the inventory when a staged workspace file imports an implementation', () => {
+  it('fails on the boundary rule when a staged workspace file imports a module', () => {
     const { status, output } = commitHook({ 'packages/web/src/a.ts': "import { claudeFile } from '@switchboard/claude';\nexport const a = claudeFile;\n" });
 
     expect(status).toBe(1);
-    expect(output).toContain(`pre-commit: the inventory of implementation names, ${INVENTORY}, does not match`);
-    expect(output).toContain('packages/web/src/a.ts imports @switchboard/claude; only a composition root (apps/server, packages/web/src/entry.ts, extensions/chrome/src/entry.ts) may import an implementation package');
+    expect(output).toContain('pre-commit: code that breaks the boundary rule');
+    expect(output).toContain("packages/web/src/a.ts imports @switchboard/claude: only a composition root imports a module: apps/server, and the page's and the extension's entry files");
   });
 
-  it('fails on the raised count when a staged workspace file compares with an implementation name', () => {
+  it('fails on the boundary rule when a staged workspace file compares with an implementation name', () => {
     const { status, output } = commitHook({ 'packages/core/src/b.ts': "export const isZoho = (source: string) => source === 'zoho';\n" });
 
     expect(status).toBe(1);
-    expect(output).toContain('packages/core has 1 comparisons with implementation names or flags, up from 0');
+    expect(output).toContain("packages/core/src/b.ts:1: names an implementation outside the modules (comparison): source === 'zoho'");
   });
 
   it('fails and names a blocked name in a staged workspace file', () => {
@@ -73,10 +71,10 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
     expect(output).toContain('packages/web/src/a.ts:1: BlockedCo');
   });
 
-  it('passes a staged workspace file the inventory allows', () => {
+  it('passes a staged workspace file the boundary rule allows', () => {
     const { status, output } = commitHook({ 'packages/web/src/a.ts': 'export const a = 2;\n' });
 
-    expect(output).not.toContain('inventory');
+    expect(output).not.toContain('boundary rule');
     expect(status).toBe(0);
   });
 

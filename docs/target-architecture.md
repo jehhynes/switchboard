@@ -71,9 +71,9 @@ A workspace exists for a runtime boundary or a separately built artifact. Everyt
 | `modules/github`, `modules/zoho`, `modules/claude`, `modules/codex` | One implementation each. GitHub registers a source kind, a code host and link kinds. |
 | `apps/server` | The composition root's list of built-ins, and the CLI. |
 
-Node-side process helpers shared by the server and holder live behind core's Node-only subpaths, separate from browser-safe `shared`. The holder imports only `@switchboard/core/folders/answers` and nothing else from core.
+Node-side process helpers shared by the server, the holder and the modules live behind core's Node-only subpaths, separate from browser-safe `shared`. The holder imports only `@switchboard/core/folders/answers` and nothing else from core.
 
-`domain` imports only `shared`. Modules import `shared` and `domain`. A module has a server entry and, where it has link kinds, a browser-safe links entry. Nothing in `shared`, `domain`, `server`, `web` or `extension` imports a module, except the three composition roots that list them: `apps/server`, the page's entry file and the extension's entry files, the last two importing links entries only. A lint rule enforces this.
+`domain` imports only `shared`. Modules import `shared` and `domain`, core's Node-only subpaths, and the holder's client entry, since the Claude and Codex modules hold their terminals in the holder through the client's types, errors and process helpers. A module has a server entry and, where it has link kinds, a browser-safe links entry. Nothing in `shared`, `domain`, `server`, `web` or `extension` imports a module, except the three composition roots that list them: `apps/server`, the page's entry file and the extension's entry files, the last two importing links entries only. One rule, [tools/boundaries.mjs](../tools/boundaries.mjs), enforces every layer edge and refuses an implementation's name in shared code, with no exceptions file; [testing.md](testing.md#required-checks) states it, with what it applies to tests.
 
 ### 3.2 Interfaces and registries
 
@@ -626,7 +626,7 @@ None of these edits a shared union, switch or list other than the composition ro
 ## 14. Verification and tooling
 
 - **Contracts are tested through registration.** Each interface's tests register a stub — an `acme` provider, source and code host — through the production path and drive it through the production consumers, with no built-in registered. Anything that falls through to Claude or GitHub fails. This proves tenet 4 better than a name scan.
-- **Import rule.** Lint forbids imports of `modules/*` outside the composition roots.
+- **Boundary rule.** One check forbids imports of `modules/*` outside the composition roots, every other layer edge of §3.1 and implementation names in shared code (§3.1).
 - **Domain sequences.** Keep today's flow scenarios as tests of the transition modules with injected time and IDs: returns and departures, a late triage, pool pick, done-check races, approval through a resumed turn and a stop, retry, reopen, delete racing a start, claims, schedules, ticket adoption. Add: a malformed poll and confirming read changes nothing; a thrown effect ends in a failed outcome; an older read model never replaces a newer one; a retried operation after reconnect and restart acts once.
 - **Provider fixtures.** Keep the recorded, scrubbed transcripts, hook payloads, screens and app-server traffic; they encode more behavior than new mocks would. Keep real pseudo-terminal tests for the holder.
 - **Unit tests run against source**, not other workspaces' `dist`; a small set of packaged tests covers exports, the worker entry, copied assets and native modules. One declared workspace graph drives builds and affected checks.

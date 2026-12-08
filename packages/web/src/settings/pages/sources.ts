@@ -67,7 +67,7 @@ function newSourceKind(state: EditorState): string {
 function newSourceError(state: EditorState): string | null {
   const name = state.newSource.name.trim();
 
-  return builtInSource(name) === null ? state.entryNameError('source', name) : `${name} names Switchboard's own tickets; choose another name.`;
+  return builtInSource(name) === null ? state.entryNameError('sources', name) : `${name} names Switchboard's own tickets; choose another name.`;
 }
 
 export const SOURCES: SettingsPage = {
@@ -85,7 +85,7 @@ export const SOURCES: SettingsPage = {
     entries.push(add(state, 'New source', 'new-source'));
     return group(state, 'sources', 'Sources', entries, undefined, 'sources');
   },
-  ...entryPages('source', (state) => state.sourceNames, sourceFields),
+  ...entryPages('sources', (state) => state.sourceNames, sourceFields),
   view: (state, page) => {
     const name = named(page, 'source:');
 

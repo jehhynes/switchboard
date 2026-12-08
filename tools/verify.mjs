@@ -11,16 +11,14 @@
 // Checks run without the caller's GIT_* variables and fail if they changed the
 // repository's shared git config (tools/git-guard.mjs). It first fails on a name
 // tools/blocked-names.txt lists in a tracked file, unless the pre-commit hook
-// started it and searched the staged files itself, then on an import of an
-// implementation package or a count of implementation names that
-// tools/implementation-names-inventory.json does not record (tools/implementation-names.mjs). See docs/testing.md.
+// started it and searched the staged files itself, then on code that breaks the boundary rule
+// (tools/boundaries.mjs). See docs/testing.md.
 import { spawn, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
-import { checkNames, INVENTORY } from './implementation-names.mjs';
 import { checkCoreTestDependencies } from './test-dependencies.mjs';
-import { checkLayers } from './layers.mjs';
+import { checkBoundaries } from './boundaries.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
@@ -58,20 +56,14 @@ if (blocked.length > 0) {
   process.exit(1);
 }
 
-const names = checkNames(root);
 const testDependencies = checkCoreTestDependencies(root);
-const layers = checkLayers(root);
-if (layers.length > 0) {
-  console.error(`verify: imports that break the layer rule (docs/target-architecture.md § 3.1):\n${layers.join('\n')}`);
+const boundaries = checkBoundaries(root);
+if (boundaries.length > 0) {
+  console.error(`verify: code that breaks the boundary rule (docs/target-architecture.md § 3.1, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
   process.exit(1);
 }
 if (testDependencies.length > 0) {
   console.error(`verify: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
-  process.exit(1);
-}
-
-if (names.length > 0) {
-  console.error(`verify: the inventory of implementation names, ${INVENTORY}, does not match (docs/testing.md):\n${names.join('\n')}`);
   process.exit(1);
 }
 
