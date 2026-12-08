@@ -1,35 +1,42 @@
-import type { ConversationMessage, ConversationReply, ConversationState } from '../conversation/conversation.js';
+import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from '../conversation/conversation.js';
 import type { ArtifactTag } from '../conversation/replyTags.js';
-import type { ConversationQueries } from '../db/conversation.js';
-import type { Store } from '../db/store.js';
-import type { LogLevel } from '../log.js';
-import type { Session } from '../model.js';
-import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '../routes/sessionRoutes.js';
+import type { Session, Ticket, WorkItem } from '../model.js';
+import type { ContextView, ProviderContextDetails } from './contextMeter.js';
+import type { LogLevel } from './log.js';
 
-/** The conversation queries the conversation layer makes; the server passes the store's. */
-export type ConversationStore = Pick<
-  ConversationQueries,
-  | 'addMessage'
-  | 'updateMessage'
-  | 'message'
-  | 'replyOfApiMessage'
-  | 'setApiMessage'
-  | 'replyBlocks'
-  | 'messageByTranscriptUuid'
-  | 'provisionalMessages'
-  | 'typedAwaitingTranscript'
-  | 'placeLast'
-  | 'addReply'
-  | 'updateReply'
-  | 'reply'
-  | 'latestReplies'
-  | 'latestMessageId'
-  | 'hasTranscriptEntry'
-  | 'checkpoint'
-  | 'setCheckpoint'
-  | 'setState'
-  | 'state'
->;
+/** The lines of a reply read from one API message, which Claude Code writes one per content block. */
+export type ReplyBlock = { uuid: string | null; text: string };
+
+/** The conversation records a provider's adapter reads and writes for a session whose transcript it reads; the server passes the store's. */
+export interface ConversationStore {
+  /** Adds a message to a session's conversation; false, storing nothing, for a session no longer stored. */
+  addMessage(message: Omit<ConversationMessage, 'ord'>): boolean;
+  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt'>>): void;
+  message(id: string): ConversationMessage | null;
+  /** The message a transcript line added; of messages typed as one, which share the line, the last. */
+  messageByTranscriptUuid(sessionId: string, uuid: string): ConversationMessage | null;
+  /** A session's sent messages not yet received, oldest first. */
+  provisionalMessages(sessionId: string): ConversationMessage[];
+  /** A session's typed messages that may still reach its transcript, oldest first: pasted, not `not-sent`, and not yet matched to an entry. */
+  typedAwaitingTranscript(sessionId: string): ConversationMessage[];
+  /** Moves a message or reply after every item before it, because its transcript line was just read. */
+  placeLast(id: string): void;
+  /** The newest message of a session that its provider received, which a reply read after a restart answers. */
+  latestMessageId(sessionId: string): string | null;
+  /** Whether a transcript entry is already in the session's conversation. */
+  hasTranscriptEntry(sessionId: string, uuid: string): boolean;
+  reply(id: string): ConversationReply | null;
+  /** A session's newest replies, newest first. */
+  latestReplies(sessionId: string, limit: number): ConversationReply[];
+  /** The reply read from an API message, with the UUIDs and texts of its lines, in order. */
+  replyOfApiMessage(sessionId: string, apiMessageId: string): { replyId: string; blocks: ReplyBlock[] } | null;
+  /** The line texts of a session's newest `limit` replies joined from API messages, newest first. */
+  replyBlocks(sessionId: string, limit: number): string[];
+  setApiMessage(replyId: string, apiMessageId: string, blocks: ReplyBlock[]): void;
+  checkpoint(sessionId: string): TranscriptCheckpoint | null;
+  /** Keeps a session's transcript checkpoint; none for a session no longer stored. */
+  setCheckpoint(checkpoint: TranscriptCheckpoint): void;
+}
 
 /** What changed in a session's conversation, for the windows that show it. */
 export type ConversationChange =
@@ -133,6 +140,29 @@ export interface HeldInput {
   cannotType(): string | null;
 }
 
+/** A slash command a session offers: a built-in or one of its skills, without its slash. */
+export interface SlashCommand {
+  name: string;
+  description: string;
+}
+
+/**
+ * A terminal prompt the provider's `TerminalPrompts` reads from its own screen for the page to display (architecture.md § Web page).
+ */
+export interface ScreenPrompt {
+  /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
+  id: string;
+  /** The prompt as the terminal draws it, from below the rule above it to the screen's last line, trailing blank lines left out. */
+  lines: string[];
+  /**
+   * Options and digit keys the provider reads from its screen. It can supply positional keys for unnumbered choices
+   * and omits options that require text entry.
+   */
+  options: Array<{ key: string; label: string; selected: boolean }>;
+  /** The provider read a tab strip on its screen where → moves to the next question or to Submit. */
+  next: boolean;
+}
+
 /** A key the page may send to a prompt: an option's digit, Escape, or → on a question form. */
 export type PromptKey = `${number}` | 'escape' | 'next';
 
@@ -174,8 +204,8 @@ export interface ConversationAdapter {
   requests?(session: Session): NativeRequest[];
   /** The session's context size as last read (architecture.md § Context meter), or null while it is not known. */
   context?(session: Session): ContextView | null;
-  /** The context meter's details, read when the page asks (architecture.md § Context meter), without the session's limit, which the server adds. */
-  details?(session: Session): Omit<ContextDetails, 'limit'> | Promise<Omit<ContextDetails, 'limit'>>;
+  /** The context meter's details, read when the page asks (architecture.md § Context meter); the server adds the session's limit. */
+  details?(session: Session): ProviderContextDetails | Promise<ProviderContextDetails>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
   /** A dictated message's text as the provider types it after the message's tags; the text as written for a provider that does not escape it. */
   pasteText(text: string): string;
@@ -188,7 +218,14 @@ export interface ConversationAdapter {
 /** What the server gives a provider's conversation adapter: where it writes conversations, the terminal holder, and the server's clock, IDs and log. */
 export interface ConversationPorts {
   /** The store reads and conversation writes the providers' adapters make. */
-  store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'>; conversations: ConversationStore & Pick<Store['conversations'], 'openMessages'> };
+  store: {
+    sessions: { session(id: string): Session | null };
+    work: { workItem(id: number): WorkItem | null; ticket(id: number): Ticket | null };
+    conversations: ConversationStore & {
+      /** Typed messages a stopped server left `open`, which the provider settles. */
+      openMessages(): ConversationMessage[];
+    };
+  };
   changed: ConversationChanged;
   /** Where the session's conversation items go; asked once per session. */
   sink(session: Session): ConversationSink;

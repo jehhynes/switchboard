@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 /** The deps with the server's log of the session, which publishes the replies the conversation reads. */
-const logged = (sessionId: string, workItemId: number, deps: ConversationDeps & Pick<SessionConversationDeps, 'hold'>): SessionConversationDeps => ({ ...deps, sessionLog: new ConversationLog(sessionId, workItemId, deps) });
+const logged = (sessionId: string, workItemId: number, deps: ConversationDeps & Pick<SessionConversationDeps, 'store' | 'hold'>): SessionConversationDeps => ({ ...deps, sessionLog: new ConversationLog(sessionId, workItemId, deps) });
 
 const T0 = Date.UTC(2026, 10, 19, 12);
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -915,7 +915,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     append(chained(user('m1', T0, 'First?'), null), enqueue(T0 + 1, 'Second?'));
     conversation.readTranscript(fileOf(path));
 
-    const deps = (prefix: string): ConversationDeps => ({ store: store.conversations, now: () => T0, newId: (() => { let n = 0; return () => `${prefix}${++n}`; })(), onChange: () => {}, log: () => {} });
+    const deps = (prefix: string): ConversationDeps & Pick<SessionConversationDeps, 'store'> => ({ store: store.conversations, now: () => T0, newId: (() => { let n = 0; return () => `${prefix}${++n}`; })(), onChange: () => {}, log: () => {} });
     const other = new SessionConversation('s2', 8, logged('s2', 8, deps('o')));
     const otherPath = join(dir, 'native-2.jsonl');
 

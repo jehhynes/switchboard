@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { NOT_LATEST, SESSION_ENDED } from '@switchboard/core';
-import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
+import type { ProviderEvent, Session, SessionRunner } from '@switchboard/core';
 import type { SessionLanesPort, SessionOperation } from '@switchboard/core';
 import { isThread } from '../view.js';
 
@@ -14,7 +14,7 @@ export interface ThreadResumePorts {
   /** The app-server runner, which joins the thread again, checking `check` before each write, and leaves it. */
   runner: { resumeThread(session: Session, check?: () => string | null): Promise<void> } & Pick<SessionRunner, 'stop'>;
   /** Tells the flow the session is held again under a launch. */
-  send(event: Extract<FlowEvent, { type: 'resumed' }>): void;
+  send(event: Extract<ProviderEvent, { type: 'resumed' }>): void;
   /** Runs a resume as an operation the server's restart waits for. */
   run<T>(work: () => Promise<T>): Promise<T>;
   /** Runs a resume no caller waits for, as such an operation; its failure is logged. */

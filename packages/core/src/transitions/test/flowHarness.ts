@@ -1,6 +1,6 @@
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
-import type { ProviderInstructions, SessionLaunch } from '../../providers/provider.js';
+import type { ProviderInstructions, SessionLaunch } from '../../contract/provider.js';
 import { providerValues, sessionViewOf } from '../../providers/provider.js';
 import type { PolledTicket } from '../../contract/source.js';
 import { parsePlaybook } from '../../settings/playbook.js';

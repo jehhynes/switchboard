@@ -2,26 +2,7 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, join, posix, win32 } from 'node:path';
-
-export interface ExecResult {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-  /** The executable was not found. */
-  missing: boolean;
-  timedOut: boolean;
-}
-
-export interface ExecOptions {
-  cwd?: string;
-  stdin?: string;
-  timeoutMs: number;
-  /** Variables added to the CLI environment. */
-  env?: Record<string, string>;
-}
-
-/** Runs a CLI without a shell, so a prompt's leading slash command reaches it unchanged. */
-export type Exec = (file: string, args: string[], options: ExecOptions) => Promise<ExecResult>;
+import type { Exec } from './contract/provider.js';
 
 /**
  * Puts an absolute executable path's directory first on PATH, because an npm launcher runs `node` from PATH and nvm installs `node` beside it.

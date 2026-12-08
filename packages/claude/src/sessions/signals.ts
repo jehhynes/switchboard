@@ -1,5 +1,5 @@
 import { MESSAGES, observeRunners, QUESTION_CARD, waitsOnLimit } from '@switchboard/core';
-import type { FlowEvent, LimitReading, ObservedSession, Observations, RepeatedLog, Session, SessionRunner } from '@switchboard/core';
+import type { LimitReading, ObservedSession, Observations, ProviderEvent, RepeatedWarnings, Session, SessionRunner } from '@switchboard/core';
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
 import type { ClaudeTranscripts } from '../transcript/file.js';
@@ -17,7 +17,7 @@ export interface ClaudeSignalPorts {
   /** The Code Mode runner's reads and markers. */
   held: Pick<SessionRunner, 'markers' | 'observe'>;
   /** Warns once of a read that keeps failing, and says when it works again. */
-  repeated: Pick<RepeatedLog, 'warn' | 'recovered'>;
+  repeated: RepeatedWarnings;
   /** Claude's transcripts. */
   transcripts: Pick<ClaudeTranscripts, 'file'>;
   /** Reads every session's state again; only it can decide a session whose process may have ended or taken a new ID. */
@@ -26,7 +26,7 @@ export interface ClaudeSignalPorts {
   onHolderGone(listener: () => void): void;
   /** The held session's screen, with when a terminal attached to it last typed a key, which the server's own typing never sets; null when the holder cannot tell. */
   screen(sessionId: string): Promise<{ keyAt: number | null } | null>;
-  send(event: Extract<FlowEvent, { type: 'state-observed' | 'limit-found' | 'session-ended' }>): void;
+  send(event: Extract<ProviderEvent, { type: 'state-observed' | 'limit-found' | 'session-ended' }>): void;
   now(): number;
   log(line: string): void;
 }

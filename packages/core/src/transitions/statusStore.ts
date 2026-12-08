@@ -1,6 +1,6 @@
 import { awaitsRecheck } from '../list/group.js';
 import type { ApprovalState, Session, WorkItem } from '../model.js';
-import type { StopTarget } from '../providers/provider.js';
+import type { StopReason, StopTarget } from '../contract/provider.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
@@ -9,7 +9,7 @@ import type { StatusPatch } from './domain.js';
 import { TURN_ENDED } from './observation.js';
 import { waitsOnLimit } from './limit.js';
 import { stopSession } from './sessionStop.js';
-import type { StopReason, StopSession } from './sessionStop.js';
+import type { StopSession } from './sessionStop.js';
 
 // A work item's status changes and the held-session ends they cause. Each area that settles a work item calls these after its own writes
 // (target-architecture.md § 4.2).

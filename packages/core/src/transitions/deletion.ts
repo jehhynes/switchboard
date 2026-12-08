@@ -1,7 +1,7 @@
 import type { CommandFact } from './commandHistory.js';
 import type { Outcome } from './domain.js';
 import type { Session, Ticket, WorkItem } from '../model.js';
-import type { StopTarget } from '../providers/provider.js';
+import type { StopTarget } from '../contract/provider.js';
 
 /**
  * Delete (PRD R120): the work item goes, and foreign keys take what it owns: its triages, sessions, comments, conversations and page

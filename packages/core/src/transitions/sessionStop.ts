@@ -1,5 +1,5 @@
 import type { Session, WorkItem } from '../model.js';
-import type { StopTarget } from '../providers/provider.js';
+import type { StopAction, StopReason, StopTarget } from '../contract/provider.js';
 import { returnsToApproval } from './approval.js';
 import type { Outcome } from './domain.js';
 import { block, restoreApproval } from './observation.js';
@@ -10,14 +10,11 @@ import type { EndRecords, SessionStep } from './observation.js';
  * the steps the observation store writes, in order (target-architecture.md § 4.2).
  */
 
-export type StopReason = 'operator' | 'release';
-
 /**
- * A session's stop or release. The stop target travels with it, because Delete removes the session's row before its stop runs. `leftovers`: ends
- * the processes of an ended Code Mode session's last process tree that still run (PRD R95). `resuming`: stops an ended session the server is
- * resuming, whose result settles it as a stop of a live one.
+ * A session's stop or release as the flow issues it. `resuming`: stops an ended session the server is resuming, whose result settles it as a stop of
+ * a live one.
  */
-export type StopSession = { type: 'stop-session'; reason: StopReason; leftovers?: true; resuming?: true } & StopTarget;
+export type StopSession = { type: 'stop-session'; resuming?: true } & StopAction;
 
 /** `sessionId` names a held session of the work item to stop, which may be an older one whose end waits for its terminal (PRD R94). */
 export type StopEvent = { type: 'stop'; workItemId: number; sessionId?: string };

@@ -26,7 +26,7 @@ This document describes the eventual architecture of Switchboard. The rebuild ke
 | Problem | Evidence |
 |---|---|
 | **Mixed responsibilities.** `Runtime` is composition root, source scheduler, effect executor, report service, provider code and holder client. `createServerApp` builds dozens of route closures in an order that matters. `Flow` is one 3,000-line class over the whole store. The page is one 6,200-line closure. `ConversationService` also serves row actions, source toggles, New session and folder browsing. `ChangesController` runs two tabs through a mode field. | [runtime.ts:155](https://github.com/jehhynes/switchboard/blob/fd29b9c17128e8ce98757733c9a9e2e1825734ce/packages/hub/src/runtime.ts#L155), [app.ts:204](../packages/server/src/app.ts#L204), [flow.ts:656](../packages/core/src/transitions/flow.ts#L656), [main.ts:203](https://github.com/jehhynes/switchboard/blob/fd29b9c17128e8ce98757733c9a9e2e1825734ce/packages/web/src/main.ts#L203), [conversation.ts:389](../packages/server/src/conversation/conversation.ts#L389), [changes.tsx:787](../packages/web/src/changes/changes.tsx#L787) |
-| **Implementation names in shared code.** `Provider` is a closed union in core. About forty provider-name tests sit outside the provider packages, and `codeMode`, `withoutCodeMode` and `execution` carry the same test through flow, rows, history, console and the conversation service. `SessionRunner` has five members marked "the Code Mode runner only". GitHub URLs are parsed in core, server rows, the stack reader, the page's link tabs and the extension. `'adhoc'` and `'schedule'` are tested in settings, flow, store migrations and rows. | [settings.ts:15](../packages/core/src/settings/settings.ts#L15), [runner.ts:60](../packages/core/src/providers/runner.ts#L60), [model.ts:230](../packages/core/src/model.ts#L230), [runtime.ts:92](https://github.com/jehhynes/switchboard/blob/fd29b9c17128e8ce98757733c9a9e2e1825734ce/packages/hub/src/runtime.ts#L92), [rows.ts:516](../packages/server/src/read-model/rows.ts#L516), [linkTab.ts:31](../packages/web/src/tabs/linkTab.ts#L31), [main.ts:5469](https://github.com/jehhynes/switchboard/blob/fd29b9c17128e8ce98757733c9a9e2e1825734ce/packages/web/src/main.ts#L5469) |
+| **Implementation names in shared code.** `Provider` is a closed union in core. About forty provider-name tests sit outside the provider packages, and `codeMode`, `withoutCodeMode` and `execution` carry the same test through flow, rows, history, console and the conversation service. `SessionRunner` has five members marked "the Code Mode runner only". GitHub URLs are parsed in core, server rows, the stack reader, the page's link tabs and the extension. `'adhoc'` and `'schedule'` are tested in settings, flow, store migrations and rows. | [settings.ts:15](../packages/core/src/settings/settings.ts#L15), [provider.ts:370](../packages/core/src/contract/provider.ts#L370), [model.ts:230](../packages/core/src/model.ts#L230), [runtime.ts:92](https://github.com/jehhynes/switchboard/blob/fd29b9c17128e8ce98757733c9a9e2e1825734ce/packages/hub/src/runtime.ts#L92), [rows.ts:516](../packages/server/src/read-model/rows.ts#L516), [linkTab.ts:31](../packages/web/src/tabs/linkTab.ts#L31), [main.ts:5469](https://github.com/jehhynes/switchboard/blob/fd29b9c17128e8ce98757733c9a9e2e1825734ce/packages/web/src/main.ts#L5469) |
 | **Parallel lists.** Routes, local-only routes, page commands, SSE event names, report kinds, History event kinds, row actions, tab names and settings pages are separate central lists; one feature edits several. | [server.ts:117](../packages/server/src/routes/http.ts#L117), [main.ts:77](https://github.com/jehhynes/switchboard/blob/fd29b9c17128e8ce98757733c9a9e2e1825734ce/packages/web/src/main.ts#L77), [history.ts:115](../packages/server/src/read-model/history.ts#L115), [render.ts:15](../packages/web/src/tabs/render.ts#L15) |
 | **Words as identity.** A row action is found by its English label; a pending done check is an English prefix in `outcomeDetail`; the page matches a server error by its sentence; settings errors are mapped to fields by parsing sentences. | [page.ts:565](../packages/server/src/access/page.ts#L565), [flow.ts:53](../packages/core/src/transitions/flow.ts#L53), [request.ts:198](../packages/web/src/connection/request.ts#L198), [settingsModel.ts:1203](../packages/web/src/settings/settingsModel.ts#L1203) |
 | **Several representations of one fact.** Rows pass through snapshot, the intermediate list view and the page view, which parses list row keys back into IDs. Selection on the page is nine flags. Settings are declared in the core parser, the plugin field list and the page's field tables. Handled assignments (R85) are read back out of History JSON. | [page.ts:703](../packages/server/src/access/page.ts#L703), [main.ts:3883](https://github.com/jehhynes/switchboard/blob/fd29b9c17128e8ce98757733c9a9e2e1825734ce/packages/web/src/main.ts#L3883), [settingsModel.ts:1052](../packages/web/src/settings/settingsModel.ts#L1052), [store.ts:1283](../packages/core/src/db/store.ts#L1283) |
@@ -39,7 +39,7 @@ This document describes the eventual architecture of Switchboard. The rebuild ke
 
 - The flow decides in one transaction and returns effects; the server performs them. Only three effects exist: triage, start session, stop session.
 - One SQLite database with WAL, one server per home, read-only sources.
-- The `Source` interface's shape: two required reads and optional methods a source implements only if it can ([source.ts:57](../packages/core/src/sources/source.ts#L57)).
+- The `Source` interface's shape: two required reads and optional methods a source implements only if it can ([source.ts:63](../packages/core/src/contract/source.ts#L63)).
 - Per-source read serialization and the rule that a failed read changes nothing.
 - Page key, scope generation, launch and operation ID on every scoped request.
 - The terminal holder as a separate, neutral process that outlives the server.
@@ -194,7 +194,7 @@ One file repository owns reading, the content hash, the atomic whole-file save, 
 
 ### 5.2 Playbooks and templates
 
-Unchanged in behavior: strict one-pass rendering, unknown variables refused, `session.id` filled at start. `ticket.number` comes from the source's explicit optional `number` field; when omitted it renders empty, never parsed from the display ref ([source.ts](../packages/core/src/sources/source.ts), [sessionStart.ts](../packages/core/src/transitions/sessionStart.ts)).
+Unchanged in behavior: strict one-pass rendering, unknown variables refused, `session.id` filled at start. `ticket.number` comes from the source's explicit optional `number` field; when omitted it renders empty, never parsed from the display ref ([source.ts](../packages/core/src/contract/source.ts), [sessionStart.ts](../packages/core/src/transitions/sessionStart.ts)).
 
 ### 5.3 Triage
 
@@ -282,7 +282,7 @@ interface LinkView {
 }
 ```
 
-A field another feature needs, such as the tab group kind (R123) or whether Ready for review selects it first (R125), joins `LinkView` when that feature moves ([linkKinds.ts](../packages/core/src/links/linkKinds.ts)).
+A field another feature needs, such as the tab group kind (R123) or whether Ready for review selects it first (R125), joins `LinkView` when that feature moves ([linkKind.ts](../packages/core/src/contract/linkKind.ts)).
 
 A ticket's own tab and pill use its source's icon and key from the row, not a link kind. Link kinds are browser-safe and used by all three runtimes: the server (links found in Zoho text, R61; reported links, R52; row pills and search, R27, R63), the page (pills, link tabs, the Open link menu) and the extension (the tab group). They replace four GitHub URL parsers.
 
@@ -292,7 +292,7 @@ A ticket's own tab and pill use its source's icon and key from the row, not a li
 
 A provider owns everything that knows its CLI. Inside the module that is separate parts — launching, observing, input, conversation reading, terminal, reports — each built from the ports it uses, assembled into the interface below; it is not one class that holds them all. The conversation adapters, Codex's Console terminal and the session title readers have moved from the server into the providers' modules; core's launch preparation, permission modes and model-family tests move there too.
 
-The interface is `ProviderKind`, since `Provider` is the provider ID type ([provider.ts](../packages/core/src/providers/provider.ts)). The composition root registers the providers, each built from its `ProviderPorts` ([providerPorts.ts](../packages/server/src/sessions/providerPorts.ts)).
+The interface is `ProviderKind`, since `Provider` is the provider ID type ([provider.ts](../packages/core/src/contract/provider.ts)). The composition root registers the providers, each built from its `ProviderPorts` ([providerPorts.ts](../packages/server/src/sessions/providerPorts.ts)).
 
 ```ts
 interface ProviderKind {

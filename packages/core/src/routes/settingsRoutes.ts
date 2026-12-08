@@ -2,7 +2,7 @@
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Field } from '../settings/field.js';
 import type { Issue } from '../settings/issue.js';
-import type { ProviderSettings } from '../providers/provider.js';
+import type { ProviderSettings } from '../contract/provider.js';
 import type { Route } from './route.js';
 import { isObject } from './schema.js';
 import type { Schema } from './schema.js';

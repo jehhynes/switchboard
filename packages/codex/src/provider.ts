@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { artifactsDir, observeRunners, onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, Reconciled, RepeatedLog, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderDeclaration, Reconciled, RepeatedWarnings, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget } from '@switchboard/core';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
 import { CodexStop } from './app-server/threadStop.js';
@@ -138,7 +138,7 @@ export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, program:
 
 /** The warning of a read of Codex sessions that keeps failing. */
 export interface CodexReadPorts {
-  repeated: Pick<RepeatedLog, 'warn' | 'recovered'>;
+  repeated: RepeatedWarnings;
 }
 
 /**

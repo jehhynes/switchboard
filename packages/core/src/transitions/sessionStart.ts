@@ -1,32 +1,20 @@
 import type { Session, SessionKind, Ticket, WorkItem } from '../model.js';
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
-import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
+import type { PermissionMode, Settings } from '../settings/settings.js';
 import type { TemplateVariable } from '../settings/template.js';
 import type { Registry } from '../registry.js';
 import type { ReportTool } from '../reports/reports.js';
-import type { ProviderSettings, SessionLaunch } from '../providers/provider.js';
+import type { ProviderSettings, StartAction } from '../contract/provider.js';
 import { status } from './observation.js';
 import type { SessionStep } from './observation.js';
 
-/** A session's start, with its provider's choices for it (ProviderKind.prepare). */
+/** A session's start as the flow issues it: what its provider runs, and what the server checks before. */
 export type StartSession = {
   type: 'start-session';
-  sessionId: string;
-  workItemId: number;
   kind: SessionKind;
-  /** The runner that starts it (PRD R22). */
-  provider: Provider;
-  cwd: string;
   /** The repository whose clone `cwd` must be, when a `{name}` pattern resolved it; the server refuses a folder that is not a checkout. */
   clone?: string;
-  /** The first message. */
-  prompt: string;
-  /** The report contract, appended to the system prompt. */
-  contract: string;
-  name: string;
-  permissionMode: PermissionMode;
-  model: string | null;
-} & SessionLaunch;
+} & StartAction;
 
 /** A session's start as its provider reported it (ProviderKind.start, reconcile). */
 export type StartEvent =

@@ -1,4 +1,4 @@
-import type { FlowEvent, IdentityChange, LogLevel, ObservedSession, Observations, ProviderKind, Registry, Session, SessionQueries, StopAction, WorkQueries } from '@switchboard/core';
+import type { FlowEvent, IdentityChange, LogLevel, ObservedSession, Observations, ProviderKind, Registry, Session, SessionQueries, StopSession, WorkQueries } from '@switchboard/core';
 import { MESSAGES } from '@switchboard/core';
 import { ignorePaused } from '../activity.js';
 import type { Activity, Track } from '../activity.js';
@@ -24,7 +24,7 @@ export interface RosterDeps {
   track: Track;
   send(event: FlowEvent): void;
   /** Runs a release's stop, as the flow runs a stop action. */
-  stop(action: StopAction): Promise<void>;
+  stop(action: StopSession): Promise<void>;
   /** Whether the server stopped, so a read in flight sends nothing more. */
   stopped(): boolean;
   log(line: string, level?: LogLevel): void;

@@ -1,7 +1,7 @@
 // The page's list and its header (architecture.md § Web page, List header): the rows and groups, the header's sources, notices and choices,
 // and the header's routes: the source toggles, Check sources now, the bell's dismissals, the search further back and the list read whole.
 import type { Mark } from '../list/group.js';
-import type { ProviderDescriptor } from '../providers/provider.js';
+import type { ProviderDescriptor } from '../contract/provider.js';
 import type { SourceIcon } from '../contract/source.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';

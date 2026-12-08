@@ -1,7 +1,7 @@
 import type { Session, SessionKind, Ticket, WorkItem } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
-import type { ProviderInstructions, ProviderSettings, SessionLaunch } from '../providers/provider.js';
+import type { ProviderInstructions, ProviderSettings, SessionLaunch } from '../contract/provider.js';
 import type { Registry } from '../registry.js';
 import type { ReportTool } from '../reports/reports.js';
 import { isRootPattern, repoOf, ticketRoot } from '../git/repo.js';

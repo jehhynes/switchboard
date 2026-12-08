@@ -1,11 +1,6 @@
 import { appendFileSync, renameSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
-
-/**
- * Log levels (architecture.md § Server log): error, something failed and needs the operator; warn, something degraded or was skipped but
- * Switchboard carried on; info, an event worth seeing; debug, timing and internals, hidden on the page by default.
- */
-export type LogLevel = 'error' | 'warn' | 'info' | 'debug';
+import type { LogLevel, RepeatedWarnings } from './contract/log.js';
 
 export const LOG_LEVELS: readonly LogLevel[] = ['error', 'warn', 'info', 'debug'];
 
@@ -16,7 +11,7 @@ export type Log = (line: string, level?: LogLevel) => void;
  * Repeated warnings (architecture.md § Server log): the first is logged in full; repeats are counted, and at most one line an hour says how many
  * came since; `recovered` logs one info line once the warning stops.
  */
-export class RepeatedLog {
+export class RepeatedLog implements RepeatedWarnings {
   readonly #seen = new Map<string, { count: number; loggedAt: number }>();
 
   constructor(

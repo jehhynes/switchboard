@@ -1,4 +1,5 @@
-import type { ProviderDeclarations, ProviderKind, ProviderSessionView } from '../provider.js';
+import type { ProviderDeclarations } from '../provider.js';
+import type { ProviderKind, ProviderSessionView } from '../../contract/provider.js';
 import type { Session } from '../../model.js';
 // Core cannot depend on the provider packages, which depend on it, so core's tests take the built-in providers' real declarations, launches and
 // instructions from their source files, imported here only.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '../../model.js';
 import { observeRunners } from '../runner.js';
-import type { SessionRunner } from '../runner.js';
+import type { SessionRunner } from '../../contract/provider.js';
 
 function session(id: string, state: Session['state'] = 'running'): Session {
   return {

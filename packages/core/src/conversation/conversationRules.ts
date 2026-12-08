@@ -1,4 +1,4 @@
-import type { ProviderInstructions } from '../providers/provider.js';
+import type { ProviderInstructions } from '../contract/provider.js';
 
 /** The environment variable naming a Code Mode session's artifact folder (architecture.md § Artifacts), which the rules name. */
 export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';

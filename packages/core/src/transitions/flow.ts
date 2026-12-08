@@ -29,7 +29,7 @@ import type { OperatorActionEvent } from './operatorActions.js';
 import { applyOperatorAction, wakeSnoozes } from './operatorActionsStore.js';
 import { applyDelete } from './deletionStore.js';
 import type { DeleteEvent } from './deletion.js';
-import type { StopTarget } from '../providers/provider.js';
+import type { StopTarget } from '../contract/provider.js';
 import { applySessionReport } from '../reports/reportsStore.js';
 import { applyClaim, releaseUnownedClaims } from './claimStore.js';
 import type { ClaimEvent } from './claimStore.js';

@@ -48,7 +48,7 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
 }
 
 /** The stop action the flow sends for the stored session, with what Claude's stop target gives. */
-const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ type: 'stop-session', ...claudeStopTarget(stored)!, reason });
+const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ ...claudeStopTarget(stored)!, reason });
 
 describe("Claude's stop (PRD R40, R95, R120)", () => {
   it('ends a held session in the holder and reports the result, a failure included', async () => {
@@ -84,7 +84,7 @@ describe("Claude's stop (PRD R40, R95, R120)", () => {
     const ended = session({ state: 'ended', released: true, lastTree: tree });
     const c = claude(ended);
 
-    await c.stop({ type: 'stop-session', sessionId: 's1', provider: 'claude', shortId: 'native-1', reason: 'operator', leftovers: true });
+    await c.stop({ sessionId: 's1', provider: 'claude', shortId: 'native-1', reason: 'operator', leftovers: true });
     expect(c.held.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'native-1', lastTree: tree }, 'operator');
     expect(c.settled).toEqual([null]);
   });

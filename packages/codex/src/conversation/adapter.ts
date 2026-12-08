@@ -1,6 +1,6 @@
-import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
-import type { ContextDetails, ContextParts, ContextView, SlashCommand } from '@switchboard/core/sessionRoutes';
-import type { ConversationAdapter, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard } from '@switchboard/core';
+import type { ConversationMessage, LogLevel, Session } from '@switchboard/core';
+import type { ContextParts, ContextView, ProviderContextDetails, SlashCommand } from '@switchboard/core';
+import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard } from '@switchboard/core';
 import { SUPERSEDED } from '@switchboard/core';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
@@ -17,7 +17,7 @@ const DECISIONS: Record<string, string> = { accept: 'Allow once', acceptForSessi
 export interface CodexConversationDeps {
   appServer: AppServer;
   runner: AppServerRunner;
-  store: { sessions: Pick<Store['sessions'], 'session'>; conversations: Pick<Store['conversations'], 'openMessages' | 'updateMessage' | 'message'> };
+  store: { sessions: ConversationPorts['store']['sessions']; conversations: Pick<ConversationPorts['store']['conversations'], 'openMessages' | 'updateMessage' | 'message'> };
   /** The latest Codex session with the thread ID, so an event never reaches another provider's session with the same native ID. */
   sessionByNativeId(threadId: string): Session | null;
   /** Where the session's conversation items go; asked once per session. */
@@ -69,7 +69,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
    * The context meter's details (architecture.md § Context meter): the model and effort of the thread's latest settings, else of its start, the
    * latest request's tokens, its last compaction and the plan usage windows; the server adds the session's limit.
    */
-  details(session: Session): Omit<ContextDetails, 'limit'> {
+  details(session: Session): ProviderContextDetails {
     const settings = this.#current.get(session.id) ?? this.deps.runner.startSettings(session);
     const compacted = this.#compacted.get(session.id);
     return {

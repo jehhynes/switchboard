@@ -1,6 +1,6 @@
 // The New session form's routes (PRD R122): the providers a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now (PRD R82) (architecture.md § Web page, List header).
-import type { ModelChoice, ProviderDescriptor } from '../providers/provider.js';
+import type { ModelChoice, ProviderDescriptor } from '../contract/provider.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, recordOf, stringSchema, textUpTo, trueSchema } from './schema.js';

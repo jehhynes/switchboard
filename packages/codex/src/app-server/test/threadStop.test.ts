@@ -61,7 +61,7 @@ function codex(...stored: Session[]) {
   return { provider, stop, sessions, ends, settled, events, tracked, order, listed, fresh, clock, unended, consoles, thread };
 }
 
-const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ type: 'stop-session', ...codexStopTarget(stored)!, reason });
+const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ ...codexStopTarget(stored)!, reason });
 
 describe("Codex's stop (PRD R40, R107, R120)", () => {
   it('leaves the thread, then ends its Console terminal and reports the stop', async () => {
@@ -80,7 +80,7 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
     const c = codex(old);
 
     // The flow stops a session its provider gives no target by its IDs alone.
-    await c.stop({ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'exec-1', reason: 'operator' });
+    await c.stop({ sessionId: 's1', provider: 'codex', shortId: 'exec-1', reason: 'operator' });
     expect(c.thread.stop).not.toHaveBeenCalled();
     expect(c.consoles.end).not.toHaveBeenCalled();
     expect(c.settled).toEqual([null]);

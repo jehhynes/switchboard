@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
 import { clockTime, ContextMeter, contextLevel, contextLines, timeAgo, tokens, windowName } from '../contextMeter.js';
 import type { ContextDetailsState, ContextMenuState, ContextMeterActions } from '../contextMeter.js';
-import type { ContextDetails, ContextView } from '@switchboard/core/sessionRoutes';
+import type { ContextDetails } from '@switchboard/core/sessionRoutes';
+import type { ContextView } from '@switchboard/core';
 import { html } from '../../test/html.js';
 
 const noActions = (): ContextMeterActions => ({ toggle: vi.fn(), details: vi.fn(), compact: vi.fn(), cancel: vi.fn(), confirm: vi.fn(), escape: vi.fn() });

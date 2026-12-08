@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { UsageWindow } from '@switchboard/core/sessionRoutes';
+import type { UsageWindow } from '@switchboard/core';
 import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
 import { claudeRouting } from '../routing.js';

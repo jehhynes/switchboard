@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { IdentityChange } from '../observation.js';
+import type { IdentityChange } from '../../contract/provider.js';
 import { MESSAGES } from '../flow.js';
 import { Harness, issue } from './flowHarness.js';
 import { heldRecord } from '../../providers/test/providers.js';

@@ -1,6 +1,6 @@
 import type { HistoryLine } from './historyLine.js';
 import { MARK_ICONS } from '../list/group.js';
-import type { WaitKind } from '../providers/provider.js';
+import type { WaitKind } from '../contract/provider.js';
 import type { LimitReading, SessionState } from '../model.js';
 import { timeAt } from '../time.js';
 

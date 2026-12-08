@@ -1,11 +1,11 @@
 import type { LogLevel } from '@switchboard/core';
 import type { ConversationReply } from '@switchboard/core';
 import { parseReply } from '@switchboard/core';
-import type { ArtifactTag, ConversationChange, ConversationSink, ConversationStore, ReplyState, SessionLog, Via } from '@switchboard/core';
+import type { ArtifactTag, ConversationChange, ConversationQueries, ConversationSink, ReplyState, SessionLog, Via } from '@switchboard/core';
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
 export interface ConversationDeps {
-  store: ConversationStore;
+  store: Pick<ConversationQueries, 'addMessage' | 'addReply' | 'latestMessageId' | 'latestReplies' | 'message' | 'messageByTranscriptUuid' | 'placeLast' | 'reply' | 'replyOfApiMessage' | 'setApiMessage' | 'setState' | 'state' | 'updateMessage' | 'updateReply'>;
   now(): number;
   newId(): string;
   onChange(change: ConversationChange): void;

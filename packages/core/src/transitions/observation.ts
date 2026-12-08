@@ -1,6 +1,6 @@
 import { awaitsRecheck, QUESTION_CARD, waitsOnCard } from '../list/group.js';
 import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
-import type { ProviderSessionView } from '../providers/provider.js';
+import type { IdentityChange, LiveState, ObservedSession, ProviderEvent, ProviderSessionView } from '../contract/provider.js';
 import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
 import { backoff, limitFor, MAX_ATTEMPTS, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
@@ -12,54 +12,17 @@ import type { SessionObservation } from './sessionHistory.js';
  * module writes, in order (target-architecture.md § 4.2).
  */
 
-export type LiveState = Exclude<SessionState, 'starting' | 'ended'>;
-
-/** A Switchboard session on a successful read of its provider's sessions, with the state its provider's fast signal gives, or the read's. */
-export interface ObservedSession {
-  sessionId: string;
-  state: LiveState;
-  detail: string | null;
-  /** A held session's process tree as the read found it, which the resume guard checks (PRD R95). */
-  tree?: Array<{ pid: number; created: string }>;
-  /** The usage or rate limit the turn the read found ended at (architecture.md § Rate limits). */
-  limit?: LimitReading;
-  /** The ended session runs again under this new launch, as when a client outside Switchboard resumed it (PRD R107). */
-  launchId?: string;
-}
-
-/** A held process's session under a new native ID, as after `/clear`, `/branch` or `/resume` in its terminal, with its own state (PRD R93). */
-export interface IdentityChange {
-  sessionId: string;
-  nativeSessionId: string;
-  shortId: string;
-  state: LiveState;
-  detail: string | null;
-}
-
 export type ObservationEvent =
+  | ProviderEvent
   /**
    * A read of a provider's sessions: a listed session is alive, an unlisted one has ended (GC M20). `checked` lists the sessions the read looked
    * for, so a session whose start completed during the read is not ended; all when absent.
    */
   | { type: 'roster'; sessions: ObservedSession[]; checked?: string[]; identities?: IdentityChange[] }
-  /** A live session's state from its provider's fast signal; `limit`: what the provider read about the limit a turn ended at (architecture.md § Rate limits). */
-  | { type: 'state-observed'; sessionId: string; state: LiveState; detail: string | null; limit?: LimitReading | null }
-  /** A limit read after the turn end's state, such as one its CLI writes just after the turn ends (mechanics M100). */
-  | { type: 'limit-found'; sessionId: string; limit: LimitReading }
   /** The server typed the continue text into a session waiting on its limit, or could not, with why (architecture.md § Rate limits). */
   | { type: 'limit-attempt'; sessionId: string; error: string | null }
   /** The server did not continue a session waiting on its limit, because the operator acted in its terminal since. */
-  | { type: 'limit-skipped'; sessionId: string; reason: string }
-  /** The process the server held for the session is gone, with why, such as its terminal holder stopping (PRD R94). */
-  | { type: 'session-ended'; sessionId: string; cause: string }
-  /** The held session has been idle past its provider's idle limit, so the server ends it (PRD R95, R107). */
-  | { type: 'idle-release'; sessionId: string }
-  /**
-   * A resume of this ended session is about to start under this launch, stored first so a server restart during the spawn can recognize it (PRD R95).
-   */
-  | { type: 'resuming'; sessionId: string; launchId: string }
-  /** The ended session runs again under this launch, resumed by the server or found live under its stored launch (PRD R95, R107). */
-  | { type: 'resumed'; sessionId: string; launchId: string };
+  | { type: 'limit-skipped'; sessionId: string; reason: string };
 
 /** What the flow reads of a session's provider view: what the session waits on. */
 export type FlowView = Pick<ProviderSessionView, 'waitsOn'>;

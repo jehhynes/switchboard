@@ -4,6 +4,7 @@ import type { ConversationMessage, ConversationReply, ConversationState, Message
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
 import type { SessionQueries } from './sessions.js';
+import type { ConversationStore, ReplyBlock } from '../contract/conversation.js';
 
 /** A file outside a work item's artifact folder that an artifact tag named (architecture.md § Artifacts): `path` is its real path. */
 export interface ExternalArtifact {
@@ -25,9 +26,6 @@ export interface QuestionDismissal {
 
 /** A message or a reply, as a session's conversation lists them. */
 export type ConversationItem = ({ type: 'message' } & ConversationMessage) | ({ type: 'reply' } & ConversationReply);
-
-/** The lines of a reply read from one API message, which Claude Code writes one per content block. */
-export type ReplyBlock = { uuid: string | null; text: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -195,7 +193,7 @@ function placeOf(item: ConversationItem): number {
  * its transcript reader's checkpoint, its dismissed and carried questions, and its work item's external artifacts, each row read through its
  * decode function.
  */
-export class ConversationQueries {
+export class ConversationQueries implements ConversationStore {
   readonly #statements: Statements;
   readonly #sessions: Pick<SessionQueries, 'session'>;
   /** Each session's conversation revision, which every write to its messages, replies, dismissals or carried questions advances. */

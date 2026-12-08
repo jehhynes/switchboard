@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, WorkItem } from '../../model.js';
-import type { StopTarget } from '../../providers/provider.js';
+import type { StopTarget } from '../../contract/provider.js';
 import { stop, stopFailed, stopSucceeded } from '../sessionStop.js';
 import type { StopCandidate } from '../sessionStop.js';
 

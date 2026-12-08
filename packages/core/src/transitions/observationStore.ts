@@ -1,7 +1,8 @@
 import type { SessionQueries } from '../db/sessions.js';
 import type { LimitReading, Session, WorkItem } from '../model.js';
 import { adoptIdentity, idleRelease, LIMIT_GAVE_UP, LIMIT_SKIPPED, limitAttempted, limitFound, listedSession, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from './observation.js';
-import type { FlowView, ObservationEvent, ObservedSession, SessionChanges, SessionStep, StateRecords } from './observation.js';
+import type { ObservedSession } from '../contract/provider.js';
+import type { FlowView, ObservationEvent, SessionChanges, SessionStep, StateRecords } from './observation.js';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from './sessionStart.js';
 import type { StartEvent } from './sessionStart.js';
 import { limitFact } from './sessionHistory.js';

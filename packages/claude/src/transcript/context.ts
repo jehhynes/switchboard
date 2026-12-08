@@ -1,4 +1,4 @@
-import type { ContextParts, ContextView } from '@switchboard/core/sessionRoutes';
+import type { ContextParts, ContextView } from '@switchboard/core';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from './file.js';
 
 /** A Claude model's context window and the output it reserves, as Claude Code's model table gives them (mechanics M105). */

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtInSource, seconds, sessionName } from '@switchboard/core';
-import type { ConversationMessage, LogLevel, Session, Store, Ticket, WorkItem } from '@switchboard/core';
-import type { ContextDetails, ContextView, SlashCommand, UsageWindow } from '@switchboard/core/sessionRoutes';
-import type { ConversationAdapter, ConversationChanged, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@switchboard/core';
+import type { ConversationMessage, LogLevel, Session, Ticket, WorkItem } from '@switchboard/core';
+import type { ContextView, ProviderContextDetails, SlashCommand, UsageWindow } from '@switchboard/core';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@switchboard/core';
 import { joinMessages, pasteText, SessionInput, stepsText } from '../terminal/input.js';
 import type { InputSteps } from '../terminal/input.js';
 import { promptInput, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
@@ -60,7 +60,7 @@ interface Reader {
 
 /** What Claude's adapter reaches of the server. */
 export interface ClaudeConversationDeps {
-  store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'>; conversations: ConversationStore };
+  store: Pick<ConversationPorts['store'], 'sessions' | 'work'> & { conversations: ConversationStore };
   /** The server's log of a session's conversation, which publishes the replies the session's reader finds. */
   sessionLog(session: Session): SessionLog;
   /** Claude's transcripts, shared with the parts of the provider that also read them. */
@@ -160,7 +160,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
    * The context meter's details (architecture.md § Context meter): the model, effort, tokens and last compaction from the end of the session's
    * transcript, and the plan usage Claude Code reports when asked once; a failed usage read fails the details with its reason.
    */
-  async details(session: Session): Promise<Omit<ContextDetails, 'limit'>> {
+  async details(session: Session): Promise<ProviderContextDetails> {
     const usage = this.deps.claudeUsage === undefined ? { windows: null } : await this.deps.claudeUsage();
 
     if ('error' in usage) {

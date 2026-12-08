@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionLimit } from '../../model.js';
-import type { SessionLaunch } from '../../providers/provider.js';
+import type { SessionLaunch } from '../../contract/provider.js';
 import { usedSlots, nextStart, queueWaits } from '../starts.js';
 import type { LiveSession, QueuedItem, StartRecords } from '../starts.js';
 import { Harness, settings } from './flowHarness.js';

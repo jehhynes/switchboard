@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
-import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartAction, StartResult, StopFailure, StopTarget } from '@switchboard/core';
+import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Registry, Session, SessionQueries, StartResult, StartSession, StopFailure, StopSession, StopTarget } from '@switchboard/core';
 import type { LaneOperation, SessionLanes } from './lanes.js';
 
 /** What starting sessions and settling the starts a stopped server left reach. */
@@ -123,7 +123,7 @@ export class SessionStarts {
    * Runs a start the flow decided in the session's lane, and sends what came of it. A start past its deadline is left unsettled, as one its provider
    * could not confirm, for the roster reads to settle (PRD R43).
    */
-  async start(action: StartAction): Promise<void> {
+  async start(action: StartSession): Promise<void> {
     const failed = (message: string) => this.#failed(action.sessionId, message);
 
     // Switchboard never clones: a folder a pattern names must already hold the repository's clone.
@@ -141,7 +141,7 @@ export class SessionStarts {
     return this.deps.lanes.run(action.sessionId, 'start', (operation) => this.#start(action, provider, operation), (deadlineMs) => this.#late(action, deadlineMs));
   }
 
-  async #start(action: StartAction, provider: ProviderKind, operation: LaneOperation): Promise<void> {
+  async #start(action: StartSession, provider: ProviderKind, operation: LaneOperation): Promise<void> {
     const session = this.deps.sessions.session(action.sessionId);
 
     if (session === null) {
@@ -224,15 +224,21 @@ export class SessionStarts {
    * Ends what a start started for a session that no longer wants it, by the stop target read before the start, under the launch the start ran
    * under, so it never ends a later launch.
    */
-  #end(provider: ProviderKind, target: StopTarget | null, action: StartAction, started: { shortId: string; launchId?: string }, why: string): Promise<void> {
+  #end(provider: ProviderKind, target: StopTarget | null, action: StartSession, started: { shortId: string; launchId?: string }, why: string): Promise<void> {
     const ended = async (failure: StopFailure | null) => this.deps.log(`session ${action.sessionId} ${why}; ${failure === null ? 'ended it' : `ending it failed, so it may still be running: ${failure.error}`}`, 'warn');
     const launchId = started.launchId ?? action.launchId;
 
-    return target === null ? ended({ error: 'its provider gives nothing to stop it by' }) : provider.stop({ type: 'stop-session', ...target, shortId: started.shortId, ...(launchId == null ? {} : { launchId }), reason: 'operator' }, ended);
+    if (target === null) {
+      return ended({ error: 'its provider gives nothing to stop it by' });
+    }
+
+    const stop: StopSession = { type: 'stop-session', ...target, shortId: started.shortId, ...(launchId == null ? {} : { launchId }), reason: 'operator' };
+
+    return provider.stop(stop, ended);
   }
 
   /** A start past its deadline may have run, so it stays starting, unsettled, for the roster reads to ask its provider about (PRD R43). */
-  #late(action: StartAction, deadlineMs: number): void {
+  #late(action: StartSession, deadlineMs: number): void {
     const why = `The start did not finish within ${deadlineMs / 1000} seconds; Switchboard checks it again at each roster read.`;
 
     this.deps.log(`session ${action.sessionId}: ${why}`, 'warn');

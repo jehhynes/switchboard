@@ -4,7 +4,7 @@ import type { DeleteEvent, DeleteRecords } from './deletion.js';
 import type { CommandFact } from './commandHistory.js';
 import type { FactLog } from './historyLine.js';
 import type { Session } from '../model.js';
-import type { StopTarget } from '../providers/provider.js';
+import type { StopTarget } from '../contract/provider.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 

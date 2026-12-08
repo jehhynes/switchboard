@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deleteWorkItem } from '../deletion.js';
 import type { DeleteRecords } from '../deletion.js';
-import type { StopTarget } from '../../providers/provider.js';
+import type { StopTarget } from '../../contract/provider.js';
 
 // The transition runs on records built here: no store, no providers, no harness.
 

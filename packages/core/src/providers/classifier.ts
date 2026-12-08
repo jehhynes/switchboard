@@ -1,5 +1,6 @@
 import { IMMEDIACIES, SEVERITIES } from '../model.js';
 import type { Immediacy, Severity } from '../model.js';
+import type { ClassifyInput, ClassifyResult } from '../contract/provider.js';
 import type { TriageChoice } from '../transitions/triage.js';
 import type { ProviderDeclarations } from './provider.js';
 import type { Provider } from '../settings/settings.js';
@@ -8,23 +9,6 @@ import type { Provider } from '../settings/settings.js';
 export function triageModel(provider: Provider, model: string | null, providers: ProviderDeclarations): string | null {
   return model === null || providers.some(([id, declared]) => id !== provider && declared.ownsModel(model)) ? null : model;
 }
-
-export interface ClassifyInput {
-  /** The triage playbook's body with the choices rendered in (core `triagePrompt`). */
-  systemPrompt: string;
-  choices: TriageChoice[];
-  /** Whether the triage playbook rates immediacy and severity; without it, the schema has neither field. */
-  rates: boolean;
-  /** The anchor ids the context tags, such as `ticket`, `pr` and `c1`, one of which triage returns as the focus (PRD R79). */
-  focusIds: string[];
-  context: string;
-  model: string | null;
-  timeoutSeconds: number;
-  /** A directory with no project instructions, such as the Switchboard folder. */
-  cwd: string;
-}
-
-export type ClassifyResult = { playbook: string; immediacy: Immediacy | null; severity: Severity | null; focus: string | null } | { error: string };
 
 /** The classifier's system prompt: the rendered triage playbook, how to choose the focus when the context tags anchors (PRD R79), then where the ticket is. */
 export function classifierPrompt(systemPrompt: string, focus: boolean): string {

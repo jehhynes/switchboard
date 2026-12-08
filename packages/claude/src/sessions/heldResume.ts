@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
+import type { ProviderEvent, Session, SessionRunner } from '@switchboard/core';
 import type { ResumeLaunch, SessionLanesPort, SessionOperation } from '@switchboard/core';
 import { HOOKS_REQUIRED } from './codeMode.js';
 import { NOT_HELD } from '../view.js';
@@ -23,7 +23,7 @@ export interface HeldResumePorts {
   /** Reads every session's state again, which ends a session the holder no longer runs. */
   readRoster(): Promise<void>;
   /** Tells the flow the session's resume starts, or that it is held again under a launch. */
-  send(event: Extract<FlowEvent, { type: 'resuming' | 'resumed' }>): void;
+  send(event: Extract<ProviderEvent, { type: 'resuming' | 'resumed' }>): void;
   /** Runs a resume as an operation the server's restart waits for. */
   run<T>(work: () => Promise<T>): Promise<T>;
   log(line: string, level?: 'warn'): void;

@@ -326,10 +326,8 @@ function entry(session: string, exited = false): SessionEntry {
 }
 
 const ACTION: StartAction = {
-  type: 'start-session',
   sessionId: 'sb-1',
   workItemId: 1,
-  kind: 'task',
   provider: 'claude',
   cwd: 'D:/work',
   prompt: 'Do it',

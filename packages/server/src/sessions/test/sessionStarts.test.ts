@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { registry } from '@switchboard/core';
-import type { FlowEvent, ProviderKind, Reconciled, Session, StartAction, StartResult, StopFailure } from '@switchboard/core';
+import type { FlowEvent, ProviderKind, Reconciled, Session, StartResult, StartSession, StopFailure } from '@switchboard/core';
 import { SessionLanes } from '../lanes.js';
 import { SessionStarts, folderRefusal } from '../sessionStarts.js';
 
 const session = (id: string, patch: Partial<Session> = {}): Session => ({ id, workItemId: 1, provider: 'acme', state: 'starting', shortId: null, ...patch }) as Session;
-const action = (patch: Partial<StartAction> = {}): StartAction =>
-  ({ type: 'start-session', sessionId: 's1', workItemId: 1, kind: 'task', provider: 'acme', cwd: tmpdir(), prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, ...patch }) as StartAction;
+const action = (patch: Partial<StartSession> = {}): StartSession =>
+  ({ type: 'start-session', sessionId: 's1', workItemId: 1, kind: 'task', provider: 'acme', cwd: tmpdir(), prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, ...patch }) as StartSession;
 
 /** A provider whose start, reconcile and legacy ends a test sets; its stop records each target and settles it. */
 function provider(patch: Partial<ProviderKind> = {}) {

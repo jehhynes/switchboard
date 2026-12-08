@@ -7,7 +7,8 @@ import type { BackgroundCounts } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
 import { SUPERSEDED, messageTags } from '@switchboard/core';
 import { ConversationLog } from './conversationLog.js';
-import type { ContextDetails, ContextView } from '@switchboard/core/sessionRoutes';
+import type { ConversationDeps } from './conversationLog.js';
+import type { ContextView } from '@switchboard/core';
 import type { MessageAnswer } from '@switchboard/core';
 import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@switchboard/core/pageEvents';
 import type { ArtifactChange, Hello } from '@switchboard/core/pageEvents';
@@ -16,7 +17,7 @@ import type { ConversationHistoryRequest } from '@switchboard/core/conversationR
 import type { Seen } from '@switchboard/core/selectionRoutes';
 import type { RequestAnswer } from '@switchboard/core/sessionInputRoutes';
 import type { Send as SendInput } from '@switchboard/core/conversationRoutes';
-import type { SessionRead } from '@switchboard/core/sessionRoutes';
+import type { ContextDetails, SessionRead } from '@switchboard/core/sessionRoutes';
 import type { CONVERSATION_HISTORY } from '@switchboard/core/conversationRoutes';
 import type { SEEN } from '@switchboard/core/selectionRoutes';
 import type { ANSWER } from '@switchboard/core/sessionInputRoutes';
@@ -278,6 +279,7 @@ export interface ConversationServiceDeps {
   /** The registered providers' adapters by provider ID, given where they write each session's conversation; each serves its provider's sessions. */
   adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink, sessionLog: (session: Session) => SessionLog): ReadonlyMap<string, ConversationAdapter>;
   conversations: ConversationStore &
+    ConversationDeps['store'] &
     Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'externalArtifacts' | 'addExternalArtifact'>;
   sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;

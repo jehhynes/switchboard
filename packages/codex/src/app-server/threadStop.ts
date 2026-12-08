@@ -1,4 +1,4 @@
-import type { FlowEvent, Session, SessionRunner, StopAction, StopFailure } from '@switchboard/core';
+import type { ProviderEvent, Session, SessionRunner, StopAction, StopFailure } from '@switchboard/core';
 import { isThread } from '../view.js';
 
 /** The ports stopping and releasing Codex sessions use. */
@@ -23,7 +23,7 @@ export interface CodexStopPorts {
   typedAt(sessionId: string): number | null | undefined;
   /** Reads the holder's list again. */
   readHolder(): Promise<void>;
-  send(event: Extract<FlowEvent, { type: 'idle-release' }>): void;
+  send(event: Extract<ProviderEvent, { type: 'idle-release' }>): void;
   /** Runs `work` as an operation the server's restart waits for, as a session's end or a holder read; its failure is logged. */
   track(reason: 'end' | 'read', work: () => Promise<void>): void;
   /** The idle limit after which a thread whose turn ended is released. */

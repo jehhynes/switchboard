@@ -1,5 +1,5 @@
 import type { DoneCheck, DoneReason, Session, Triage, WorkItem } from '../model.js';
-import type { ProviderSessionView } from '../providers/provider.js';
+import type { ProviderSessionView } from '../contract/provider.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from '../transitions/limit.js';
 
 // Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@switchboard/core/group`.

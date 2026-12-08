@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { FlowAction, FlowEvent, FlowResult, LogLevel, Playbook, ProviderKind, Registry, ReportTool, SessionState, Settings, StopAction, StopFailure, Store } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, LogLevel, Playbook, ProviderKind, Registry, ReportTool, SessionState, Settings, StopFailure, StopSession, Store } from '@switchboard/core';
 import { handle, providerValues, QUESTION_CARD, recordRefusal, sessionViewOf } from '@switchboard/core';
 import type { Activity, Track } from '../activity.js';
 import { questionIndex } from '../conversation/questions.js';
@@ -159,7 +159,7 @@ export class FlowRunner {
    * Runs a stop or release in the session's lane, a stop ahead of the operations waiting there. A release while an end runs or waits is left to
    * it. A stop past its deadline fails as one that may not have ended the session; its late result applies only while no later operation started.
    */
-  private stop(action: StopAction): Promise<void> {
+  private stop(action: StopSession): Promise<void> {
     const provider = this.deps.providers.get(action.provider);
 
     if (provider === undefined) {
@@ -179,7 +179,7 @@ export class FlowRunner {
         const session = this.deps.store.sessions.session(action.sessionId);
         const target = session === null ? null : provider.stopTarget(session);
         const launch = session?.launchId == null ? {} : { launchId: session.launchId };
-        const run: StopAction = { ...action, ...(target ?? {}), ...launch };
+        const run: StopSession = { ...action, ...(target ?? {}), ...launch };
         const ignored = () => this.deps.log(`${action.reason === 'release' ? 'release' : 'stop'} of session ${action.sessionId} finished after a later operation started; its result was ignored`, 'warn');
 
         return provider.stop(run, (failure) => (operation.current() ? this.settleStop(run, failure, () => operation.current() || (ignored(), false)) : Promise.resolve(ignored())));
@@ -301,7 +301,7 @@ export class FlowRunner {
   }
 
   /** Reports a stop's or release's result to the flow, once its provider has one, while `current` says it still applies. */
-  private async settleStop(action: StopAction, failure: StopFailure | null, current: () => boolean = () => true): Promise<void> {
+  private async settleStop(action: StopSession, failure: StopFailure | null, current: () => boolean = () => true): Promise<void> {
     const { leftovers, resuming } = action;
     const marks = { ...(leftovers === true ? { leftovers: true as const } : {}), ...(resuming === true ? { resuming: true as const } : {}) };
 

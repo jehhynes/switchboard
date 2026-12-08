@@ -9,7 +9,7 @@ import { QUESTIONS_SETTLE_MS } from '../questions.js';
 import { Activity } from '../../activity.js';
 import { SessionConversation } from '@switchboard/claude';
 import type { QuestionsView } from '@switchboard/core/questionRoutes';
-import type { UsageWindow } from '@switchboard/core/sessionRoutes';
+import type { UsageWindow } from '@switchboard/core';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
