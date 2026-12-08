@@ -1,8 +1,8 @@
 // The name Codex gives a thread (architecture.md § Web page, Earlier sessions), read from its `session_index.jsonl` and cached by file size, so only
 // what was appended since is read and a rename shows on the page's next poll.
 import { join } from 'node:path';
-import { jsonObject, readTail } from '@switchboard/conversation';
-import type { Tail } from '@switchboard/conversation';
+import { jsonObject, readTail } from './fileTail.js';
+import type { Tail } from './fileTail.js';
 import type { Session } from '@switchboard/core';
 
 /** Codex's `session_index.jsonl`: one line per name it gives a thread, the latest a thread's name. */

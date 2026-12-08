@@ -1,6 +1,10 @@
 import type { Exec, FlowEvent, LogLevel, PermissionMode, ProviderDeclaration, ProviderKind, ProviderValues, RepeatedLog, Session } from '@switchboard/core';
 import type { ConversationProvider } from './adapter.js';
-import type { TitleReader } from './fileTail.js';
+
+/** Reads the name a provider's CLI gives its sessions, from the files the CLI keeps; null while it has named a session nothing. */
+export interface TitleReader {
+  title(session: Pick<Session, 'nativeSessionId' | 'retiredIds' | 'cwd'>): string | null;
+}
 
 /** What a resume of a session starts with from its work item, as its start had them. */
 export interface ResumeLaunch {

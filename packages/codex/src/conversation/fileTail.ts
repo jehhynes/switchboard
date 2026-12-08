@@ -1,6 +1,5 @@
 // Reading what a CLI appended to a file it keeps, as each provider's session names are read (architecture.md § Web page, Earlier sessions).
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
-import type { Session } from '@switchboard/core';
 
 /** The most read from a file at once. */
 const CHUNK = 1 << 20;
@@ -16,11 +15,6 @@ export interface Tail {
   /** The file's inode and its first bytes (up to `HEAD`) as last read, which tell a replaced file from a grown one. */
   ino?: string;
   head?: Buffer;
-}
-
-/** Reads the name a provider's CLI gives its sessions, from the files the CLI keeps; null while it has named a session nothing. */
-export interface TitleReader {
-  title(session: Pick<Session, 'nativeSessionId' | 'retiredIds' | 'cwd'>): string | null;
 }
 
 /** A JSON line as an object; null for a line that is not one. */
