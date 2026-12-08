@@ -7,10 +7,7 @@ import { performance } from 'node:perf_hooks';
 import { afterEach, expect, it } from 'vitest';
 import type { Session } from '@switchboard/core';
 import { ConversationLog } from '@switchboard/conversation';
-import { ClaudeConversationAdapter } from '../adapter.js';
-import { ClaudeTranscripts } from '../../transcript/file.js';
-import { projectSlug } from '../../sessions/transcript.js';
-import { heldRecord } from '../../sessions/record.js';
+import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug } from '@switchboard/claude';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
 

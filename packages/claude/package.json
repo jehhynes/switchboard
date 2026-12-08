@@ -18,8 +18,7 @@
     "build": "tsc -b",
     "watch": "tsc -b -w",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json",
-    "test": "vitest run --coverage",
-    "check:transcript-load": "vitest run --config vitest.check.config.ts"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@switchboard/conversation": "*",
