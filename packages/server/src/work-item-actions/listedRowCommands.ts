@@ -1,4 +1,4 @@
-import type { FlowEvent } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core/transitions/flow';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import { REFUSAL } from '@switchboard/shared/routes/route';
 import { windowOf } from '../access/workspaces.js';

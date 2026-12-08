@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RemoteAccess } from '../pageAccess.js';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import { cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, loopbackHost, PageAccess, pageCookie, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT } from '../pageAccess.js';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';

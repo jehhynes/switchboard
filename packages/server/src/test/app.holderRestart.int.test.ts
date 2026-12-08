@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { heldRecord } from '@switchboard/claude';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import { HOLDER_RESTART } from '@switchboard/shared/routes/heldRoutes';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';

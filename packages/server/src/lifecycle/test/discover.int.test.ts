@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core';
+import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { recordedServerPid } from '../discover.js';
 import { tempHome } from '../../test/helpers.js';

@@ -6,7 +6,7 @@ import type { Plugin } from 'vite';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * Each workspace export, such as `@switchboard/core/answers`, mapped to the file its `source` entry names; a pattern export such as
+ * Each workspace export, such as `@switchboard/github/links`, mapped to the file its `source` entry names; a pattern export such as
  * `@switchboard/shared/*` is kept with its `*`, which a specifier's rest fills.
  */
 function sources(): Map<string, string> {

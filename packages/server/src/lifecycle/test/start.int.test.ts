@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { serverLogPath, LOG_ROTATE_BYTES, switchboardFolderOf } from '@switchboard/core';
+import { serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { LOG_ROTATE_BYTES } from '@switchboard/core/log';
 import { startDetached } from '../start.js';
 import { startSuccessor } from '../restart.js';
 

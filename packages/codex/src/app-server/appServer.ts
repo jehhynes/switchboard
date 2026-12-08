@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { Duplex } from 'node:stream';
 import WebSocket from 'ws';
-import { cliEnvironment, executableDirOnPath } from '@switchboard/core';
+import { cliEnvironment, executableDirOnPath } from '@switchboard/core/exec';
 
 export type Json = Record<string, unknown>;
 export const object = (value: unknown): Json => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};

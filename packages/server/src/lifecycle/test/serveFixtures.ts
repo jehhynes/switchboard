@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core';
+import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
 import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

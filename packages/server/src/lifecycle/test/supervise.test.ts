@@ -4,7 +4,8 @@ import { createConnection } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearStopped, holdSupervisorLock, ServerSupervisor, readStopped, restartDelay, SUPERVISE_GRACE_MS, SUPERVISE_STABLE_MS, stopSupervisor, stoppedPath, supervisorAddress, supervisorTokenPath, writeStopped } from '../supervise.js';
 import type { StoppedRecord, SuperviseDeps } from '../supervise.js';
-import { answers, switchboardFolderOf } from '@switchboard/core';
+import { answers } from '@switchboard/core/folders/answers';
+import { switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { tempHome, until } from '../../test/helpers.js';
 
 /** A server lock, handover and stop record that `script` sets for each time, on a clock each check moves on by a second. */

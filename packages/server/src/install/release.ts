@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { serverBundlePath, switchboardFolderOf } from '@switchboard/core';
+import { serverBundlePath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { installBundle } from './bundle.js';
 import { installHolder } from './holderInstall.js';
 import { installBrowserExtension } from './browserExtension.js';

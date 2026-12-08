@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/icons';
+import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/list/icons';
 import { buildNumber } from './src/version.mjs';
 import { firefoxCss } from './src/css.mjs';
 

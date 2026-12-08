@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { Session } from '@switchboard/domain/model';
-import { cliEnvironment, executableDirOnPath, executableFile } from '@switchboard/core';
+import { cliEnvironment, executableDirOnPath, executableFile } from '@switchboard/core/exec';
 import { HolderError } from '@switchboard/holder';
 import type { HolderLookup } from '@switchboard/holder';
 import type { SessionLanesPort, SessionOperation } from '@switchboard/domain/contract/provider';

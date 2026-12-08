@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { serverRunning, stoppedFolders } from '@switchboard/core';
+import { serverRunning, stoppedFolders } from '@switchboard/core/folders/hookFolders';
 import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE, planHooks } from './hooks.js';
 import type { Marker } from './hooks.js';
 

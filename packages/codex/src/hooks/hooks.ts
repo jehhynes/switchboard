@@ -1,5 +1,5 @@
 import { NODE_NAME } from '@switchboard/domain/settings/settings';
-import { scriptFolder } from '@switchboard/core';
+import { scriptFolder } from '@switchboard/core/folders/hookFolders';
 
 /** The contract hook's timeout. */
 export const CONTRACT_TIMEOUT_SECONDS = 10;

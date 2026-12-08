@@ -1,4 +1,4 @@
-import type { FlowAction, FlowEvent } from '@switchboard/core';
+import type { FlowAction, FlowEvent } from '@switchboard/core/transitions/flow';
 import type { ActedOn } from '@switchboard/domain/transitions/triage';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { ProviderDeclaration, ProviderKind } from '@switchboard/domain/contract/provider';

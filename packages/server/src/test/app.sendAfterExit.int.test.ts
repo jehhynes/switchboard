@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
 import { SEND } from '@switchboard/shared/routes/conversationRoutes';
 import { HolderError, recordPath } from '@switchboard/holder';

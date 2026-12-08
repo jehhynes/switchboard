@@ -3,7 +3,7 @@ import type { Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createConnection } from 'node:net';
-import { answers } from '@switchboard/core/answers';
+import { answers } from '@switchboard/core/folders/answers';
 import { Host } from './host.js';
 import { closePseudoTerminal, releasePseudoTerminal } from './close.js';
 import { loadNodePty } from './nodePty.js';

@@ -1,6 +1,7 @@
 import { builtInSource } from '@switchboard/domain/sources/builtInSources';
 import { NEW_SESSION_TITLE } from '@switchboard/domain/transitions/adhoc';
-import type { FlowEvent, FlowResult, WorkQueries } from '@switchboard/core';
+import type { FlowEvent, FlowResult } from '@switchboard/core/transitions/flow';
+import type { WorkQueries } from '@switchboard/core/db/work';
 
 /**
  * Titles a standalone conversation (PRD R122): with the name its provider gives it, and until then with a short label from its first message, sent

@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { answers } from '@switchboard/core/answers';
+import { answers } from '@switchboard/core/folders/answers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 import { HolderClient } from '../client.js';

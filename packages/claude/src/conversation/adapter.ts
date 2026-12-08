@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtInSource } from '@switchboard/domain/sources/builtInSources';
-import { seconds } from '@switchboard/core';
+import { seconds } from '@switchboard/core/log';
 import { sessionName } from '@switchboard/domain/transitions/sessionStart';
 import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
 import type { LogLevel } from '@switchboard/domain/contract/log';

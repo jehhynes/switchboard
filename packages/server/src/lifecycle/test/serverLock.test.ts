@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { switchboardFolderOf } from '@switchboard/core';
+import { switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { describe, expect, it } from 'vitest';
 import { holdServerLock, releaseServerLock } from '../serverLock.js';
 import { tempHome as makeHome } from '../../test/helpers.js';

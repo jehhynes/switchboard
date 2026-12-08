@@ -1,7 +1,7 @@
 // Operations of the page's commands that create work (target-architecture.md § 4.4): a command repeated with its operation ID after a lost answer,
 // a reconnect or a server restart answers its first result and creates nothing more.
 import { createHash } from 'node:crypto';
-import type { Store } from '@switchboard/core';
+import type { Store } from '@switchboard/core/db/store';
 
 /** Why a command is refused whose operation ID its sign-in already used with other input. */
 export const OPERATION_REUSED = 'This form was already sent with other details. Open it again to send these.';

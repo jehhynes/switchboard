@@ -1,11 +1,12 @@
-import type { FlowEvent, TicketHistory } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core/transitions/flow';
+import type { TicketHistory } from '@switchboard/core/db/store';
 import type { HistoryFact } from '@switchboard/domain/transitions/facts';
 import type { Playbook } from '@switchboard/domain/settings/playbook';
 import type { Settings } from '@switchboard/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
-import { MESSAGES, handle } from '@switchboard/core';
+import { MESSAGES, handle } from '@switchboard/core/transitions/flow';
 import { parsePlaybook } from '@switchboard/domain/settings/playbook';
 import { providerValues } from '@switchboard/domain/providers/provider';
 import { reportTools } from '@switchboard/domain/reports/reports';

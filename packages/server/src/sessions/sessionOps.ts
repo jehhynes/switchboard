@@ -1,7 +1,7 @@
 import { SESSION_ENDED, sessionViewOf } from '@switchboard/domain/providers/provider';
 import type { ProviderDeclarations, ProviderKind, SessionOps } from '@switchboard/domain/contract/provider';
 import type { Session } from '@switchboard/domain/model';
-import type { SessionQueries } from '@switchboard/core';
+import type { SessionQueries } from '@switchboard/core/db/sessions';
 import type { Registry } from '@switchboard/shared/registry';
 import { folderRefusal } from './sessionStarts.js';
 

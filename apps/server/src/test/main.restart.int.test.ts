@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
+import { serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { buildOf, runServer, vscodeSettingsPath } from '@switchboard/server';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, writeBuildFolder, start, launch, record, recorded, until, stopAndWait, pageStreamStatus, pageCookie, get, serverLog } from './serverProcess.js';

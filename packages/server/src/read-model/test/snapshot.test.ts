@@ -1,4 +1,4 @@
-import type { HistoryEvent, Store as StoreType } from '@switchboard/core';
+import type { HistoryEvent, Store as StoreType } from '@switchboard/core/db/store';
 import type { Session, WorkItemStatus } from '@switchboard/domain/model';
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';

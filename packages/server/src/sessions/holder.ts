@@ -1,4 +1,5 @@
-import { rotateLog, answers } from '@switchboard/core';
+import { rotateLog } from '@switchboard/core/log';
+import { answers } from '@switchboard/core/folders/answers';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';

@@ -7,7 +7,7 @@ import type { RouteHandler } from '../routes/routeHandler.js';
 import { ticketRoot } from '@switchboard/domain/git/repo';
 import type { Session } from '@switchboard/domain/model';
 import type { Settings } from '@switchboard/domain/settings/settings';
-import type { Store } from '@switchboard/core';
+import type { Store } from '@switchboard/core/db/store';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
 import { listedRow } from '../read-model/readModel.js';
 import type { ReadModel } from '../read-model/readModel.js';

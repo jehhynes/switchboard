@@ -4,7 +4,9 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { createConnection, createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { join } from 'node:path';
-import { answers, lockAddress, switchboardFolderOf } from '@switchboard/core';
+import { answers } from '@switchboard/core/folders/answers';
+import { lockAddress } from '@switchboard/core/folders/hookFolders';
+import { switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { lockAddress as folderLockAddress } from './processLock.js';
 
 /** How often the supervisor checks the server lock. */

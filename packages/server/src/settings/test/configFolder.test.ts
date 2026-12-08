@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { serverConfigPath, switchboardFolderOf, writeServerConfig } from '@switchboard/core';
+import { serverConfigPath, writeServerConfig } from '@switchboard/core/folders/serverConfig';
+import { switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONFIG_USAGE, loadConfigFolder, parseJsonc, runConfig, vscodeSettingsPath } from '../configFolder.js';
 import type { ConfigCli, ConfigFolderDeps } from '../configFolder.js';

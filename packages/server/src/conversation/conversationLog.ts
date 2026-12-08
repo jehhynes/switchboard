@@ -1,7 +1,7 @@
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { ConversationReply } from '@switchboard/domain/conversation/conversation';
 import type { ConversationChange, ConversationSink, SessionLog, Via } from '@switchboard/domain/contract/conversation';
-import type { ConversationQueries } from '@switchboard/core';
+import type { ConversationQueries } from '@switchboard/core/db/conversation';
 import { parseReply } from '@switchboard/shared/conversation/replyTags';
 import type { ArtifactTag, ReplyState } from '@switchboard/shared/conversation/replyTags';
 

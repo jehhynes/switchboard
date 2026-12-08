@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { serverBundlePath, switchboardFolderOf } from '@switchboard/core';
+import { serverBundlePath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { recordPath } from '@switchboard/holder';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lockAddress } from '../../lifecycle/processLock.js';

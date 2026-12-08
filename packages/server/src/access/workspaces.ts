@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { adhocIdentity } from '@switchboard/domain/sources/builtInSources';
-import { switchboardFolderOf } from '@switchboard/core';
+import { switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { ticketKey } from '../read-model/rows.js';
 import type { KeyLabels } from '../read-model/rows.js';
 import type { WorkItemView } from '../read-model/snapshot.js';

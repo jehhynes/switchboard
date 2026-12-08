@@ -1,7 +1,7 @@
 import type { Playbook } from '@switchboard/domain/settings/playbook';
 import type { Session, Ticket, WorkItem } from '@switchboard/domain/model';
 import type { Settings } from '@switchboard/domain/settings/settings';
-import type { Store as StoreType } from '@switchboard/core';
+import type { Store as StoreType } from '@switchboard/core/db/store';
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';

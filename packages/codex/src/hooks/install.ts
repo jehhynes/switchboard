@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { executableDirOnPath, serverRunning, stoppedFolders } from '@switchboard/core';
+import { executableDirOnPath } from '@switchboard/core/exec';
+import { serverRunning, stoppedFolders } from '@switchboard/core/folders/hookFolders';
 import { codexHookCommand, planCodexHooks } from './hooks.js';
 import { trustHooks } from './trust.js';
 

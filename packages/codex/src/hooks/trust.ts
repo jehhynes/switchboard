@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { cliEnvironment } from '@switchboard/core';
+import { cliEnvironment } from '@switchboard/core/exec';
 import { codexNotFound } from '../sessions/cliErrors.js';
 
 /** One step of the trust exchange: send the next request, finish with an error or null, or ignore the message. */

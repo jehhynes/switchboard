@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { storeOwners } from './owners.js';
 import { CONVERSATION_RETENTION, TURN_SLACK_MS } from '@switchboard/domain/conversation/conversation';
-import { Store } from '../../index.js';
+import { Store } from '../store.js';
 import { SCHEMA_VERSION } from '../schema.js';
 import type { ConversationReply } from '@switchboard/domain/conversation/conversation';
 import { migrated } from './migrated.js';

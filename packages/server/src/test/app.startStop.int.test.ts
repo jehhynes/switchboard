@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { claude } from '@switchboard/claude';
 import { AppServer, codex } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import type { SessionRunner, SessionTarget, StartAction } from '@switchboard/domain/contract/provider';
 import { NEW_SESSION } from '@switchboard/shared/routes/newSessionRoutes';
 import { ROW_ACTION } from '@switchboard/shared/routes/workItemActionRoutes';

@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import { describe, expect, it } from 'vitest';
 import { DISMISSALS_KEPT, DISMISSED_PREF, INFO_SHOWN_MS, keptDismissals, noticeHash, Notices } from '../notices.js';
 import type { InfoNotice, Notice } from '../notices.js';

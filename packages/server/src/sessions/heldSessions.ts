@@ -1,7 +1,7 @@
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { Session } from '@switchboard/domain/model';
 import type { SessionOps, SessionTerminal } from '@switchboard/domain/contract/provider';
-import type { Store } from '@switchboard/core';
+import type { Store } from '@switchboard/core/db/store';
 import type { Reservation } from '@switchboard/domain/contract/conversation';
 import { SESSION_ENDED } from '@switchboard/domain/providers/provider';
 import { NotWritten } from '@switchboard/domain/providers/sessionWrites';

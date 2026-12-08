@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extraIconCss, ICON_FONT, ICONS_DIR } from '@switchboard/core/icons';
+import { extraIconCss, ICON_FONT, ICONS_DIR } from '@switchboard/core/list/icons';
 
 const require = createRequire(import.meta.url);
 const DIR = dirname(fileURLToPath(import.meta.url));

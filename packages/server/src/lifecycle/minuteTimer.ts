@@ -1,4 +1,4 @@
-import type { FlowEvent, FlowResult } from '@switchboard/core';
+import type { FlowEvent, FlowResult } from '@switchboard/core/transitions/flow';
 import type { ProviderKind } from '@switchboard/domain/contract/provider';
 import type { Registry } from '@switchboard/shared/registry';
 import type { Track } from '../activity.js';

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
 import type { LimitReading, ProviderRecord, Session } from '@switchboard/domain/model';
 import type { LiveState, MarkerReading, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@switchboard/domain/contract/provider';
-import { artifactsDir } from '@switchboard/core';
+import { artifactsDir } from '@switchboard/core/folders/paths';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';
 import { AppServer, AppServerError, object } from './appServer.js';

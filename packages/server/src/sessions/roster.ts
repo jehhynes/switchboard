@@ -1,10 +1,12 @@
-import type { FlowEvent, SessionQueries, WorkQueries } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core/transitions/flow';
+import type { SessionQueries } from '@switchboard/core/db/sessions';
+import type { WorkQueries } from '@switchboard/core/db/work';
 import type { IdentityChange, ObservedSession, Observations, ProviderKind } from '@switchboard/domain/contract/provider';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { Session } from '@switchboard/domain/model';
 import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
 import type { Registry } from '@switchboard/shared/registry';
-import { MESSAGES } from '@switchboard/core';
+import { MESSAGES } from '@switchboard/core/transitions/flow';
 import { ignorePaused } from '../activity.js';
 import type { Activity, Track } from '../activity.js';
 import type { SourcesService } from '../sources/service.js';

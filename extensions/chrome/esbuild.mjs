@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 import { build } from 'esbuild';
-import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/icons';
+import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/list/icons';
 
 import { chromeManifestText } from './src/manifest.mjs';
 

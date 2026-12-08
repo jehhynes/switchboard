@@ -1,6 +1,6 @@
 import { ClaudeConversationAdapter, ClaudeTitles, ClaudeTranscripts } from '@switchboard/claude';
 import type { ClaudeConversationDeps } from '@switchboard/claude';
-import type { Store } from '@switchboard/core';
+import type { Store } from '@switchboard/core/db/store';
 import { ConversationService } from '../conversation/conversation.js';
 import type { ConversationServiceDeps } from '../conversation/conversation.js';
 import { Questions, questionIndex } from '../conversation/questions.js';

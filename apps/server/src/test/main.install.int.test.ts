@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
-import { serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
+import { serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { HolderLink, buildOf } from '@switchboard/server';
 import type { HolderConnection } from '@switchboard/server';
 import { PROTOCOL, holderLockAddress, parseHolderRecord, recordPath } from '@switchboard/holder';

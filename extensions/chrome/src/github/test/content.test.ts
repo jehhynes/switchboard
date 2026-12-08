@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MARK_GLYPHS } from '@switchboard/shared/list/marks';
-import { EXTRA_RANGE, EXTRA_UNICODE_RANGE, ICON_FONT } from '@switchboard/core/icons';
+import { EXTRA_RANGE, EXTRA_UNICODE_RANGE, ICON_FONT } from '@switchboard/core/list/icons';
 
 const css = readFileSync(join(import.meta.dirname, '../content.css'), 'utf8');
 import { chromeManifest as manifest } from '../../manifest.mjs';

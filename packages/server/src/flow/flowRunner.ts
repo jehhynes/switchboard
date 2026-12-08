@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { FlowAction, FlowEvent, FlowResult, Store } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult } from '@switchboard/core/transitions/flow';
+import type { Store } from '@switchboard/core/db/store';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { Playbook } from '@switchboard/domain/settings/playbook';
 import type { ProviderKind, StopFailure } from '@switchboard/domain/contract/provider';
@@ -8,7 +9,8 @@ import type { SessionState } from '@switchboard/domain/model';
 import type { Settings } from '@switchboard/domain/settings/settings';
 import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
 import type { Registry } from '@switchboard/shared/registry';
-import { handle, recordRefusal } from '@switchboard/core';
+import { handle } from '@switchboard/core/transitions/flow';
+import { recordRefusal } from '@switchboard/core/transitions/eventLog';
 import { providerValues, sessionViewOf } from '@switchboard/domain/providers/provider';
 import { QUESTION_CARD } from '@switchboard/domain/list/group';
 import type { Activity, Track } from '../activity.js';

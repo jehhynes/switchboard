@@ -4,7 +4,7 @@ import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail } from '@switchboard/domain/list/group';
 import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
 import type { Session as StoredSession } from '@switchboard/domain/model';
 import type { ConversationAdapter, ConversationChanged } from '@switchboard/domain/contract/conversation';

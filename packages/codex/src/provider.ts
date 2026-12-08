@@ -1,5 +1,6 @@
 import { join } from 'node:path';
-import { artifactsDir, onPath } from '@switchboard/core';
+import { artifactsDir } from '@switchboard/core/folders/paths';
+import { onPath } from '@switchboard/core/exec';
 import { observeRunners } from '@switchboard/domain/providers/runner';
 import { conversationRules } from '@switchboard/domain/conversation/conversationRules';
 import type { Exec, ProviderDeclaration, Reconciled, Restored, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@switchboard/domain/contract/provider';

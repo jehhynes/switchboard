@@ -1,7 +1,8 @@
 import { createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { rmSync } from 'node:fs';
-import { answers, lockAddress } from '@switchboard/core';
+import { answers } from '@switchboard/core/folders/answers';
+import { lockAddress } from '@switchboard/core/folders/hookFolders';
 
 function listenOn(address: string): Promise<Server | null> {
   return new Promise((done, fail) => {

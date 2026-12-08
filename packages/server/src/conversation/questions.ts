@@ -2,7 +2,8 @@
 import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
 import { MAX_MESSAGE_CHARS } from '@switchboard/shared/routes/route';
 import type { ConversationMessage, ConversationReply, MessageAnswer } from '@switchboard/domain/conversation/conversation';
-import type { ConversationQueries, Store } from '@switchboard/core';
+import type { ConversationQueries } from '@switchboard/core/db/conversation';
+import type { Store } from '@switchboard/core/db/store';
 import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
 import type { Session } from '@switchboard/domain/model';
 import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/shared/conversation/questions';

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
 import { reportTools } from '@switchboard/domain/reports/reports';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import type { Issue } from '@switchboard/shared/settings/issue';
 import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import { GithubCodeHost } from '@switchboard/github';

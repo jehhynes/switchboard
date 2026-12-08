@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { PERMISSION_PROMPT, heldRecord } from '@switchboard/claude';
-import { MESSAGES } from '@switchboard/core';
+import { MESSAGES } from '@switchboard/core/transitions/flow';
 import { QUESTION_CARD, turnOf } from '@switchboard/domain/list/group';
 import { wakeText } from '@switchboard/shared/list/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

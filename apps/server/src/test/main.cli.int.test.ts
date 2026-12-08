@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
-import { serverRecordPath } from '@switchboard/core';
+import { serverRecordPath } from '@switchboard/core/folders/paths';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, startWith } from './serverProcess.js';
 

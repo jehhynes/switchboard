@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { serverLogPath, switchboardFolderOf } from '@switchboard/core';
+import { serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { closeSync, fstatSync, openSync, renameSync, statSync, type StatOptions } from 'node:fs';
 
 vi.mock('node:fs', async (original) => {

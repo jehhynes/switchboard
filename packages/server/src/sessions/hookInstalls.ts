@@ -1,7 +1,7 @@
 import type { Exec, ProviderKind } from '@switchboard/domain/contract/provider';
 import type { Settings } from '@switchboard/domain/settings/settings';
 import type { Registry } from '@switchboard/shared/registry';
-import { executableDirOnPath } from '@switchboard/core';
+import { executableDirOnPath } from '@switchboard/core/exec';
 import { providerValues } from '@switchboard/domain/providers/provider';
 import type { Track } from '../activity.js';
 

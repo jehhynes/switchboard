@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import type { Session } from '@switchboard/domain/model';
 import { createServerApp } from '../root.js';
 import { windowsDir } from '../access/workspaces.js';

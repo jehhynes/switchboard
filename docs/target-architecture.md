@@ -71,7 +71,7 @@ A workspace exists for a runtime boundary or a separately built artifact. Everyt
 | `modules/github`, `modules/zoho`, `modules/claude`, `modules/codex` | One implementation each. GitHub registers a source kind, a code host and link kinds. |
 | `apps/server` | The composition root's list of built-ins, and the CLI. |
 
-Node-side process helpers shared by the server and holder live behind core's Node-only subpaths, separate from browser-safe `shared`. The holder imports only `@switchboard/core/answers` and nothing else from core.
+Node-side process helpers shared by the server and holder live behind core's Node-only subpaths, separate from browser-safe `shared`. The holder imports only `@switchboard/core/folders/answers` and nothing else from core.
 
 `domain` imports only `shared`. Modules import `shared` and `domain`. A module has a server entry and, where it has link kinds, a browser-safe links entry. Nothing in `shared`, `domain`, `server`, `web` or `extension` imports a module, except the three composition roots that list them: `apps/server`, the page's entry file and the extension's entry files, the last two importing links entries only. A lint rule enforces this.
 

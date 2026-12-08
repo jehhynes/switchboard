@@ -4,7 +4,7 @@ import { createServer as createHttpServer } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { BOARD_TICKETS, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core';
+import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
 import { SETTINGS_CHECK } from '@switchboard/shared/routes/settingsRoutes';
 import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';

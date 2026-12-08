@@ -1,4 +1,5 @@
-import type { FlowEvent, FlowResult, WorkQueries } from '@switchboard/core';
+import type { FlowEvent, FlowResult } from '@switchboard/core/transitions/flow';
+import type { WorkQueries } from '@switchboard/core/db/work';
 import type { HookInstalls } from '../sessions/hookInstalls.js';
 import type { ReportService } from '../sessions/reportService.js';
 import type { Roster } from '../sessions/roster.js';

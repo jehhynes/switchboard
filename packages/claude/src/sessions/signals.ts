@@ -1,4 +1,4 @@
-import { MESSAGES } from '@switchboard/core';
+import { MESSAGES } from '@switchboard/core/transitions/flow';
 import { observeRunners } from '@switchboard/domain/providers/runner';
 import { QUESTION_CARD } from '@switchboard/domain/list/group';
 import { waitsOnLimit } from '@switchboard/domain/transitions/limit';

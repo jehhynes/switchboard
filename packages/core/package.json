@@ -4,29 +4,19 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Domain types, paths and contracts for Switchboard.",
+  "description": "The store, the flow and the Node-side helpers the server and the providers share, and the source-plugin contract's root entry.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    "./answers": {
-      "source": "./src/folders/answers.ts",
-      "types": "./dist/folders/answers.d.ts",
-      "default": "./dist/folders/answers.js"
-    },
     ".": {
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./log": {
-      "source": "./src/log.ts",
-      "types": "./dist/log.d.ts",
-      "default": "./dist/log.js"
-    },
-    "./icons": {
-      "source": "./src/list/icons.ts",
-      "types": "./dist/list/icons.d.ts",
-      "default": "./dist/list/icons.js"
+    "./*": {
+      "source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
     }
   },
   "scripts": {

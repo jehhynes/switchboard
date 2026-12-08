@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core';
+import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findServer, readServerRecord } from '../discover.js';
 import { listenHttp } from '../../routes/http.js';

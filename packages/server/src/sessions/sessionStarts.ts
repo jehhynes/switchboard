@@ -1,7 +1,8 @@
 import { existsSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
-import type { FlowEvent, SessionQueries } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core/transitions/flow';
+import type { SessionQueries } from '@switchboard/core/db/sessions';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { ProviderKind, Reconciled, StartResult, StopFailure, StopTarget } from '@switchboard/domain/contract/provider';
 import type { Session } from '@switchboard/domain/model';

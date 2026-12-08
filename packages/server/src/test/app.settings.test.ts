@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
 import { IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/shared/routes/settingsRoutes';
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import type { ExtensionRoute } from '@switchboard/shared/routes/extensionRoutes';
 import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';

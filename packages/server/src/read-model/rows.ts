@@ -1,5 +1,5 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@switchboard/domain/list/group';
-import type { FlowEvent } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core/transitions/flow';
 import type { SourcePlugin } from '@switchboard/domain/contract/source';
 import type { TicketBlocker } from '@switchboard/domain/model';
 import type { LinkContext } from '@switchboard/domain/contract/linkKind';

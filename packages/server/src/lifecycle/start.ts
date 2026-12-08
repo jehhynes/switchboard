@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, statSync } from 'node:fs';
-import { serverLogPath, rotateLog, switchboardFolderOf } from '@switchboard/core';
+import { serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { rotateLog } from '@switchboard/core/log';
 import { spawnEnvironment } from './processEnvironment.js';
 
 /** The serving flags `server.js start` passes on to the server it starts (architecture.md § Server lifecycle). */

@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path';
-import { onPath } from '@switchboard/core';
+import { onPath } from '@switchboard/core/exec';
 import type { Exec, ProviderDeclaration, ProviderValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/domain/contract/provider';
 import type { Session } from '@switchboard/domain/model';
 import type { ModelChoice } from '@switchboard/shared/routes/newSessionRoutes';

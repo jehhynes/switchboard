@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MARK_GLYPHS, MARK_ICONS } from '@switchboard/shared/list/marks';
-import { EXTRA_RANGE, ICON_FONT, ICONS_DIR } from '@switchboard/core/icons';
+import { EXTRA_RANGE, ICON_FONT, ICONS_DIR } from '@switchboard/core/list/icons';
 import { PAGE_ASSETS } from '@switchboard/web';
 import type { Mark } from '@switchboard/shared/list/marks';
 

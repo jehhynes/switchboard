@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { switchboardFolderOf } from '@switchboard/core';
+import { switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { holdServerLock, releaseServerLock } from '@switchboard/server';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './serverProcess.js';

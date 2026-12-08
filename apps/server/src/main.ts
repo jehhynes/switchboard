@@ -1,6 +1,10 @@
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import { answers, serverBundlePath, serverLogPath, lockAddress, logLine, SchemaVersionRefused, switchboardFolderOf } from '@switchboard/core';
+import { answers } from '@switchboard/core/folders/answers';
+import { serverBundlePath, serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { lockAddress } from '@switchboard/core/folders/hookFolders';
+import { logLine } from '@switchboard/core/log';
+import { SchemaVersionRefused } from '@switchboard/core/db/store';
 import { reportTools, reportUsage, usageLine } from '@switchboard/domain/reports/reports';
 import { claude } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';

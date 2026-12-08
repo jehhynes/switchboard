@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serverBundlePath, serverLogPath, switchboardFolderOf } from '@switchboard/core';
+import { serverBundlePath, serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { buildOf, stopSupervisor, supervisorAddress, supervisorOffPath } from '@switchboard/server';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, start, startWith, launch, record, recorded, status, until, stopAndWait } from './serverProcess.js';

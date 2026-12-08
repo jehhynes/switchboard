@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { registry } from '@switchboard/shared/registry';
-import type { FlowEvent } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core/transitions/flow';
 import type { ProviderKind, Reconciled, StartResult, StopFailure } from '@switchboard/domain/contract/provider';
 import type { Session } from '@switchboard/domain/model';
 import type { StartSession } from '@switchboard/domain/transitions/sessionStart';

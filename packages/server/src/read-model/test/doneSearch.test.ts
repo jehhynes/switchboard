@@ -1,4 +1,4 @@
-import { Store } from '@switchboard/core';
+import { Store } from '@switchboard/core/db/store';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DoneSearch, monthBand, SEARCH_LIMIT, searchWords } from '../doneSearch.js';
 import { doneSince } from '../rows.js';

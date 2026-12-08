@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NOT_LATEST, SESSION_ENDED } from '@switchboard/domain/providers/provider';
-import type { FlowEvent } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core/transitions/flow';
 import type { Session } from '@switchboard/domain/model';
 import { ThreadResume } from '../threadResume.js';
 import type { ThreadResumePorts } from '../threadResume.js';

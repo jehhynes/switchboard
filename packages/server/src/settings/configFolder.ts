@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
-import { serverConfigPath, readServerConfig, resolveConfigDir, switchboardFolderOf, writeServerConfig } from '@switchboard/core';
+import { serverConfigPath, readServerConfig, writeServerConfig } from '@switchboard/core/folders/serverConfig';
+import { resolveConfigDir, switchboardFolderOf } from '@switchboard/core/folders/paths';
 
 /**
  * Parses JSON with comments and trailing commas, as VS Code's settings.json allows; null when it is not that. Commas and comment marks

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FlowEvent } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core/transitions/flow';
 import type { Session } from '@switchboard/domain/model';
 import type { SessionRunner, ResumeLaunch } from '@switchboard/domain/contract/provider';
 import type { HolderLookup, SessionEntry } from '@switchboard/holder';

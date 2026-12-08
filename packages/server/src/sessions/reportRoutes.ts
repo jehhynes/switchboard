@@ -1,6 +1,6 @@
 import type { ProviderKind } from '@switchboard/domain/contract/provider';
 import type { ReportTool } from '@switchboard/domain/reports/reports';
-import type { SessionQueries } from '@switchboard/core';
+import type { SessionQueries } from '@switchboard/core/db/sessions';
 import type { Registry } from '@switchboard/shared/registry';
 import type { Activity } from '../activity.js';
 import { claimRoute, CONTRACT, reportRoute } from '@switchboard/shared/routes/controlRoutes';

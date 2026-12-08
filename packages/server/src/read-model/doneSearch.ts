@@ -4,7 +4,7 @@
  */
 import type { Link, Ticket } from '@switchboard/domain/model';
 import type { ProviderDeclarations } from '@switchboard/domain/contract/provider';
-import type { Store } from '@switchboard/core';
+import type { Store } from '@switchboard/core/db/store';
 import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
 import type { WorkActions } from '../work-item-actions/workActions.js';
 import { pageRow, searchText } from './readModel.js';
