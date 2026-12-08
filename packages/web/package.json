@@ -26,8 +26,8 @@
     "appearance": "node scripts/appearance.mjs"
   },
   "devDependencies": {
-    "@pierre/diffs": "1.6.4",
-    "@shikijs/langs": "4.6.0",
+    "@pierre/diffs": "1.7.3",
+    "@shikijs/langs": "4.6.1",
     "@types/markdown-it": "^14.2.0",
     "@types/markdown-it-emoji": "^3.0.1",
     "@types/node": "^24.0.0",
@@ -39,10 +39,10 @@
     "markdown-it": "^14.3.3",
     "markdown-it-emoji": "^3.1.0",
     "markdown-it-footnote": "^4.0.0",
-    "playwright-core": "1.65.1",
+    "playwright-core": "1.65.2",
     "preact": "^11.2.0",
     "qrcode-generator": "^2.0.4",
-    "shiki": "4.6.0",
+    "shiki": "4.6.1",
     "stylelint": "^17.16.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.7"

@@ -39,7 +39,7 @@ describe('the provider marks', () => {
 
   it('falls back to the ID as text for a provider with no descriptor, and to nothing for none, escaping what it draws', () => {
     expect(providerMark('gemini<x>', undefined)).toBe('<span class="provider" title="Session provider">gemini&lt;x&gt;</span>');
-    expect(providerMark('acme', { label: 'A<b>', icon: 'M0 0"/>' }, 'provider-option-mark')).toBe('<span class="provider-option-mark" role="img" title="A<b>" aria-label="A<b>"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0&quot;/>"></path></svg></span>');
+    expect(providerMark('acme', { label: 'A<b>', icon: 'M0 0"/>' }, 'provider-option-mark')).toBe('<span class="provider-option-mark" role="img" title="A&lt;b&gt;" aria-label="A&lt;b&gt;"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0&quot;/&gt;"></path></svg></span>');
     expect(providerMark(undefined, undefined)).toBe('');
     expect(providerMark(null, undefined)).toBe('');
     expect(providerMark('', undefined)).toBe('');
