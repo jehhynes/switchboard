@@ -89,6 +89,8 @@ export interface LinksOwners {
    * takes it (`openOutside`); built after the link tabs and typed here, since it shows their pool ticket.
    */
   rows(): { forRow(key: string, run: () => void, opens: boolean): void; openOutside(row: PageRow, url: string): void };
+  /** Each work item's tabs (workItemTabs.ts), which keep the work item's before a pool ticket covers it; built after the link tabs. */
+  workTabs(): { remember(): void };
 }
 
 /** A pool ticket shown in the work item's place (architecture.md § Web page, Row actions): its link tabs alone, with no conversation beside them. */
@@ -241,7 +243,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
       return false;
     }
 
-    // The maximized column restores, as the pool ticket's pane has no column beside it.
+    // The work item covered keeps its tabs, and the maximized column restores, as the pool ticket's pane has no column beside it.
+    owners.workTabs().remember();
     owners.layout.maximize(false);
     tabs.showPool(key, workItemId());
     iframe.follow(row);

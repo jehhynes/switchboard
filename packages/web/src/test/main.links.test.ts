@@ -1009,6 +1009,33 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("keeps the work item's tabs as they were chosen when a pool ticket covers it before the page draws the choice", async () => {
+    const host = extensionHost();
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(host);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    window.innerWidth = 1920;
+    localStorage.clear();
+    history.replaceState(null, '', '#w=1');
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, toExtension: async () => ({ ok: true }),
+    });
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: 'https://desk.zoho.com/agent/ticket/9', actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'Start' });
+    const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])];
+    const kept = () => JSON.parse(localStorage.getItem('switchboard.tabs') ?? '{}').w1?.side;
+
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 1 } }); await flush();
+    expect(kept()).toBe('diff');
+    // Files chosen in the column, and the pool ticket clicked, in one task.
+    root.querySelector<HTMLElement>('#detail [data-side="files"]')!.click();
+    root.querySelector<HTMLElement>('#list .row[data-row="ticket:9"]')!.click();
+    await flush();
+    expect(root.querySelector('.pool-head')).not.toBeNull();
+    expect(kept()).toBe('files');
+    page.close();
+  });
+
   it('opens a pool ticket\'s menu when its row is clicked outside the host', async () => {
     window.innerWidth = 1920;
     const page = startPage(root, {

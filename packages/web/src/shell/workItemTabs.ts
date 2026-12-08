@@ -18,15 +18,15 @@ export interface WorkItemTabsOwners {
   readonly selection: Pick<SelectionSlice, 'wanted'>;
   readonly layout: Pick<PageLayoutSlice, 'wide'>;
   readonly tabs: Pick<TabCommands, 'openTabs'>;
+  /** The pool ticket shown in the work item's place, whose tabs are not the work item's. */
+  readonly pool: { shown(): string | null };
   /** The opening the page draws; null with none. */
   opening(): Opening | null;
 }
 
 export interface WorkItemTabs {
-  /** Keeps the shown work item's tabs once its own are drawn. */
+  /** Keeps the shown work item's tabs once its own are drawn, none while a pool ticket covers it. */
   remember(): void;
-  /** Says whether a pool ticket is drawn in the work item's place; one coming over it keeps the work item's tabs first. */
-  cover(pool: boolean): void;
   /**
    * Shows the tab the route waiting names for the work item shown, through the first kind that opens it (`TabKind.open`), as no choice of the
    * operator's: an artifact gone or closed on every device gives way to History. Where the column folds into the conversation's strip, the
@@ -40,13 +40,11 @@ export function workItemTabs(kept: Pick<TabSets, 'keep' | 'restore'>, choice: Pi
   const { session, opened, routing, selection, layout, tabs } = owners;
   /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no tab set is kept meanwhile. */
   let restoring = false;
-  /** Whether the last draw showed a pool ticket in the work item's place. */
-  let covered = false;
   const remember = (): void => {
     const w = session.scope()?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoring || owners.opening() !== null || opened.item() !== w || selection.wanted() !== w || covered) {
+    if (w == null || restoring || owners.opening() !== null || opened.item() !== w || selection.wanted() !== w || owners.pool.shown() !== null) {
       return;
     }
 
@@ -68,13 +66,6 @@ export function workItemTabs(kept: Pick<TabSets, 'keep' | 'restore'>, choice: Pi
 
   return {
     remember,
-    cover: (pool) => {
-      if (pool && !covered) {
-        remember();
-      }
-
-      covered = pool;
-    },
     routeTab: () => {
       const route = routing.take();
 

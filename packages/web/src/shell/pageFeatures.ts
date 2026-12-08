@@ -277,7 +277,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       panes: [detailBody, panel],
       moments,
     },
-    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, layout: shownLayout, history: historyTab, rows: () => listView },
+    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, dialogs: headerDialogs, layout: shownLayout, history: historyTab, rows: () => listView, workTabs: () => workTabs },
   );
   const linksKind = links.kind;
   // The session's Console (consoleFeature.ts), which ends with the page.
@@ -364,7 +364,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const keptTabs = tabSets({ storage: device, choice, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs } });
 
   // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
-  const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, opening: () => openingShown() });
+  const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });
 
   // The page shows the composer on every tab while dictation is on, and New session in this work item…'s draft in its head, Chat tab and note;
   // the conversation stays at its end as the live words change the box's height, and comes to its end for a send.

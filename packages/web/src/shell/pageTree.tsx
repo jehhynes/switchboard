@@ -81,7 +81,7 @@ export interface PageTreeOwners {
   readonly consoles: Pick<ConsoleFeature, 'drop'>;
   readonly seen: Pick<SeenMarks, 'check'>;
   readonly cards: Pick<CardLinks, 'drawn' | 'showWaiting' | 'showWanted'>;
-  readonly workTabs: Pick<WorkItemTabs, 'remember' | 'cover'>;
+  readonly workTabs: Pick<WorkItemTabs, 'remember'>;
   readonly browsing: Pick<BrowserHistory, 'back' | 'keepRoute'>;
   readonly connection: Pick<ConnectionDraw, 'draw' | 'fitUpdateSpace'>;
   readonly fades: ReplyFades;
@@ -237,12 +237,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       side ? kindShown(choice.side(), scope.workItemId) : null,
     );
   };
-  /**
-   * What the page does before the list's rows take their places: it keeps the work item's tabs as a pool ticket comes over them, and sets the
-   * root's `listing` class, which the stylesheets lay the page out by, and the title.
-   */
+  /** What the page does before the list's rows take their places: it sets the root's `listing` class, which the stylesheets lay the page out by, and the title. */
   const beforeList = (): void => {
-    workTabs.cover(shownNow().pool !== null);
     // On a narrow screen the list and the conversation are each a full-width view (shell.css); the list shows until a work item is opened.
     root.classList.toggle('listing', !layout.workItemOpen());
     document.title = listed.title();

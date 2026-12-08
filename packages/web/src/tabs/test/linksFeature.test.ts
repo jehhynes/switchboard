@@ -82,6 +82,7 @@ describe('the link tabs (linksFeature.ts)', () => {
       dialogs: { open: (kind) => void calls.push(`dialog ${kind}`) },
       layout: { listing: () => false, maximize: () => undefined },
       history: { kind: { shows: () => true } },
+      workTabs: () => ({ remember: () => undefined }),
       rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()), openOutside: (row, url) => void opened.push(`outside ${row.ticketId} ${url}`) }),
     });
 
