@@ -463,9 +463,10 @@ describe('createServerApp', () => {
     writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
     writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none', approved: false });
     writer.close();
-    // Another work item builds a snapshot with the worktree and the report.
+    // Another work item builds a snapshot with the worktree and the report, at the setImmediate it asks for, so the page selects in the worktree.
     app.services.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
+    await new Promise((done) => setImmediate(done));
 
     const page = app.page!.opened();
     const selected = await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 });

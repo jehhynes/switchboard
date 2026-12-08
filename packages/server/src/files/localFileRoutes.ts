@@ -61,43 +61,32 @@ const notFound = (remote: boolean) => ({ status: 404 as const, body: { error: re
 const outside = (_why: unknown, { remote }: { remote: boolean }) => notFound(remote);
 
 /**
- * Opens the target for the scope the router checked, and again for the scope the page has once it opened, when the work item's shown session or
- * folder changed meanwhile, since those decide where it may read; null once the page shows another work item or the scope changed again.
+ * Opens the target for the scope the router checked; the recheck's refusal, with the file closed, once that scope or the session it shows,
+ * which decides where a paired device may read, moved while it opened.
  */
-async function openFollowed(open: OpenLocal, scope: WorkItemScope, target: string, paired: boolean): Promise<LocalOpened | null> {
+async function openChecked(open: OpenLocal, scope: WorkItemScope, target: string, paired: boolean): Promise<LocalOpened | ScopeRefusal | null> {
   const found = await open(scope, target, paired);
-  const now = scope.follow();
+  const moved = scope.recheck(true);
 
-  if (sameFolders(scope, now)) {
-    return found;
+  if (moved !== null) {
+    void found?.handle?.close();
+    return moved;
   }
 
-  void found?.handle?.close();
-
-  if (!('recheck' in now)) {
-    return null;
-  }
-
-  const again = await open(now, target, paired);
-
-  if (!sameFolders(now, now.follow())) {
-    void again?.handle?.close();
-    return null;
-  }
-
-  return again;
+  return found;
 }
-
-/** Whether the page still shows the work item, session and folder a file was opened for, which decide where it may read. */
-const sameFolders = (opened: WorkItemScope, now: ScopeRefusal | WorkItemScope): boolean => 'recheck' in now && now.sessionId === opened.sessionId && now.cwd === opened.cwd;
 
 export function localFileRoutes(open: OpenLocal): RouteHandler[] {
   return [
     handleWorkItemRoute(LOCAL_FILE, async ({ path }, scope, { remote }) => {
-      const found = await openFollowed(open, scope, path ?? '', remote);
+      const found = await openChecked(open, scope, path ?? '', remote);
 
       if (found === null) {
         return notFound(remote);
+      }
+
+      if ('status' in found) {
+        return found;
       }
 
       void found.handle?.close();
@@ -108,10 +97,14 @@ export function localFileRoutes(open: OpenLocal): RouteHandler[] {
     // A picture shows in an img, a PDF in a frame of the page, a recording or a video in its player. The bytes come from the handle the check
     // was made on.
     handleFileRoute(LOCAL_FILE_RAW, async ({ path }, scope, { remote }) => {
-      const found = await openFollowed(open, scope, path ?? '', remote);
+      const found = await openChecked(open, scope, path ?? '', remote);
 
       if (found === null) {
         return notFound(remote);
+      }
+
+      if ('status' in found) {
+        return found;
       }
 
       const mime = rawMime(found.real);

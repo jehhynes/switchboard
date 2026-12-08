@@ -190,87 +190,55 @@ describe('a read that answers after an await', () => {
     return answer;
   };
 
-  it('answers no local file, and closes the file it opened, once the page moved while it opened', async () => {
-    const closed: string[] = [];
-    const opened = (name: string): LocalOpened => ({
-      real: `D:/w3/${name}`,
-      view: { path: `D:/w3/${name}`, name, kind: 'image', contents: null, tooLarge: false, size: 3, entries: null, more: false, modified: 1 },
-      handle: { close: async () => void closed.push(name) } as unknown as LocalOpened['handle'],
-    });
-    const [file, raw] = localFileRoutes(async (_scope, target) => {
-      await Promise.resolve();
-      return opened(target);
-    });
+  /** Each way the page's scope moves while a read awaits, and none, given another folder to move to. */
+  const scopeMoves: Array<[string, ((t: ReturnType<typeof setup>, folder: string) => void) | null]> = [
+    // The new session runs in the same folder, so only the session tells it.
+    ['its session changed', (t) => started(t, 's3b', t.store.sessions.sessionsFor(3).at(-1)!.cwd)],
+    [
+      'its folder changed',
+      (t, folder) => {
+        t.store.sessions.updateSession(t.store.sessions.sessionsFor(3).at(-1)!.id, { cwd: folder });
+        t.scopes.update(t.view.view);
+      },
+    ],
+    ['it opened another work item', (t) => void t.scopes.select(t.page, 2)],
+    ['nothing moved', null],
+  ];
 
-    expect(await movedDuring(file!, { path: 'a.png' })).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
-    expect(await movedDuring(raw!, { path: 'b.png' })).toEqual({ status: 404, body: { error: 'No such file in this conversation’s folders.' } });
-    expect(closed).toEqual(['a.png', 'b.png']);
+  it.each(scopeMoves)('answers a local file and its bytes only while the scope held: %s while it opened', async (_name, move) => {
+    for (const raw of [false, true]) {
+      const t = setup();
+      const closed: string[] = [];
+      const [file, bytes] = localFileRoutes(async (scope, target) => {
+        move?.(t, 'D:/w3b');
+        await Promise.resolve();
+        return {
+          real: `${scope.cwd}/${target}`,
+          view: { path: `${scope.cwd}/${target}`, name: target, kind: 'image', contents: null, tooLarge: false, size: 3, entries: null, more: false, modified: 1 },
+          handle: { close: async () => void closed.push(target) } as unknown as LocalOpened['handle'],
+        };
+      });
+      const answer = await (raw ? bytes! : file!).answer({ path: 'a.png' }, { key: t.page, remote: false, scopes: t.scopes });
+
+      if (move === null) {
+        expect(answer).toMatchObject(raw ? { status: 200, body: null, file: { mime: 'image/png', size: 3 } } : { status: 200, body: { path: 'D:/w3/a.png' } });
+        // The bytes are sent from the open handle, so only the view's is closed.
+        expect(closed).toEqual(raw ? [] : ['a.png']);
+      } else {
+        expect(answer).toEqual(changed);
+        expect(closed).toEqual(['a.png']);
+      }
+    }
+  });
+
+  it('declares the local file routes it answers', () => {
+    const [file, raw] = localFileRoutes(async () => null);
+
     expect(file!.route).toBe(LOCAL_FILE);
     expect(raw!.route).toBe(LOCAL_FILE_RAW);
   });
 
-  it('opens a local file again for the session the page shows once it changed while the file opened, and closes the first', async () => {
-    const t = setup();
-    const opens: string[] = [];
-    const closed: string[] = [];
-    const [file] = localFileRoutes(async (scope, target) => {
-      opens.push(`${scope.sessionId} ${scope.cwd}`);
-
-      if (opens.length === 1) {
-        started(t, 's3b', 'D:/w3b');
-      }
-
-      await Promise.resolve();
-      return {
-        real: `${scope.cwd}/${target}`,
-        view: { path: `${scope.cwd}/${target}`, name: target, kind: 'markdown', contents: scope.sessionId, tooLarge: false, size: 2, entries: null, more: false, modified: 1 },
-        handle: { close: async () => void closed.push(scope.sessionId!) } as unknown as LocalOpened['handle'],
-      };
-    });
-    const answer = await file!.answer({ path: 'a.md' }, { key: t.page, remote: true, scopes: t.scopes });
-
-    expect(answer).toMatchObject({ status: 200, body: { path: 'D:/w3b/a.md', contents: 's3b' } });
-    expect(opens).toEqual(['s3 D:/w3', 's3b D:/w3b']);
-    expect(closed).toEqual(['s3', 's3b']);
-  });
-
-  it('refuses a local file whose session changed again while it opened again, and closes both', async () => {
-    const t = setup();
-    const closed: string[] = [];
-    let opens = 0;
-    const [file] = localFileRoutes(async (scope, target) => {
-      opens += 1;
-      // The second change keeps the folder, so only the session tells it.
-      started(t, opens === 1 ? 's3b' : 's3c', 'D:/w3b');
-      await Promise.resolve();
-      return {
-        real: `${scope.cwd}/${target}`,
-        view: { path: `${scope.cwd}/${target}`, name: target, kind: 'markdown', contents: scope.sessionId, tooLarge: false, size: 2, entries: null, more: false, modified: 1 },
-        handle: { close: async () => void closed.push(scope.sessionId!) } as unknown as LocalOpened['handle'],
-      };
-    });
-    const answer = await file!.answer({ path: 'a.md' }, { key: t.page, remote: true, scopes: t.scopes });
-
-    expect(answer).toMatchObject({ status: 404 });
-    expect(opens).toBe(2);
-    expect(closed).toEqual(['s3', 's3b']);
-  });
-
-  it('finds a local file that only the folder of the session the page changed to while it opened holds', async () => {
-    const t = setup();
-    const [file] = localFileRoutes(async (scope, target) => {
-      if (scope.sessionId === 's3') {
-        started(t, 's3b', 'D:/w3b');
-        return null;
-      }
-
-      return { real: `${scope.cwd}/${target}`, view: { path: `${scope.cwd}/${target}`, name: target, kind: 'markdown', contents: scope.sessionId, tooLarge: false, size: 2, entries: null, more: false, modified: 1 }, handle: null };
-    });
-
-    expect(await file!.answer({ path: 'a.md' }, { key: t.page, remote: true, scopes: t.scopes })).toMatchObject({ status: 200, body: { path: 'D:/w3b/a.md' } });
-  });
-
-  it('walks only the picker’s own folder: none once the page moved, and the new one once its work item moved to it', async () => {
+  it.each(scopeMoves)('lists the picker’s files only while the scope held: %s while it walked the folder', async (_name, move) => {
     const dir = mkdtempSync(join(tmpdir(), 'scoped-picker-'));
 
     try {
@@ -279,23 +247,14 @@ describe('a read that answers after an await', () => {
         writeFileSync(join(dir, folder!, name!), '');
       }
 
-      const moved = setup();
+      const t = setup();
 
-      started(moved, 's3t', join(dir, 'first'));
+      started(t, 's3t', join(dir, 'first'));
 
-      const elsewhere = pickerFilesRoute().answer({ q: '' }, { key: moved.page, remote: false, scopes: moved.scopes });
+      const answer = pickerFilesRoute().answer({ q: '' }, { key: t.page, remote: false, scopes: t.scopes });
 
-      moved.scopes.select(moved.page, 2);
-      expect(await elsewhere).toEqual(changed);
-
-      const followed = setup();
-
-      started(followed, 's3t', join(dir, 'first'));
-
-      const there = pickerFilesRoute().answer({ q: '' }, { key: followed.page, remote: false, scopes: followed.scopes });
-
-      started(followed, 's3u', join(dir, 'second'));
-      expect(await there).toEqual({ status: 200, body: { files: [{ path: 'b.txt', dir: false }] } });
+      move?.(t, join(dir, 'second'));
+      expect(await answer).toEqual(move === null ? { status: 200, body: { files: [{ path: 'a.txt', dir: false }] } } : changed);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

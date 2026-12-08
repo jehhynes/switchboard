@@ -82,20 +82,9 @@ export function pickerFilesRoute(): RouteHandler {
       }
 
       const files = await findFiles(scope.cwd, q);
-      // The page may have moved to another work item while the folder was walked, or its work item to another folder, which is walked once.
-      const now = scope.follow();
 
-      if (!('recheck' in now) || now.cwd === scope.cwd) {
-        return 'recheck' in now ? { status: 200, body: { files } } : now;
-      }
-
-      if (now.cwd === null) {
-        return none;
-      }
-
-      const again = await findFiles(now.cwd, q);
-
-      return now.recheck() ?? { status: 200, body: { files: again } };
+      // The page may have moved to another work item or session, or its work item to another folder, while the folder was walked.
+      return scope.recheck(true) ?? { status: 200, body: { files } };
     },
     { refused: () => none },
   );

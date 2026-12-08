@@ -59,9 +59,10 @@ export interface WorkItemScope extends PageScope {
   workItemId: number;
   /**
    * Why the scope no longer holds after an await, or null. A route that names a session is checked again in full, so a page that moved is
-   * refused 403; any other gets 409 once the page's work item or folder, for a `session` route its session, or the scope generation it named, changed.
+   * refused 403; any other gets 409 once the page's work item or folder, for a `session` route or with `session` the session it shows, or the
+   * scope generation it named, changed.
    */
-  recheck(): ScopeRefusal | null;
+  recheck(session?: boolean): ScopeRefusal | null;
   /** The same work item's scope now, as after its first session started in another folder; 409 once the page shows another work item. */
   follow(): ScopeRefusal | WorkItemScope;
 }
@@ -119,7 +120,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
     }
   }
 
-  const recheck = (): ScopeRefusal | null => {
+  const recheck = (session = false): ScopeRefusal | null => {
     if (named !== null) {
       const again = checkScope(source, key, need, ids);
 
@@ -127,7 +128,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
     }
 
     const now = source.scope(key);
-    const same = now !== null && now.workItemId === scope.workItemId && now.cwd === scope.cwd && (need !== 'session' || now.sessionId === sessionId);
+    const same = now !== null && now.workItemId === scope.workItemId && now.cwd === scope.cwd && ((need !== 'session' && !session) || now.sessionId === sessionId);
 
     if (!same || (ids.scopeGen !== undefined && now.scopeGen !== Number(ids.scopeGen))) {
       return scopeChanged();
@@ -296,11 +297,6 @@ export class PageScopes implements ScopeSource {
     return page === undefined || page.selected === null
       ? null
       : { kind: 'page', key, folder: page.folder, title: page.title, scopeGen: page.scopeGen, workItemId: page.selected, cwd: page.cwd, sessionId: page.sessionId, ...(page.pinned === null ? {} : { earlier: true as const }) };
-  }
-
-  /** Whether the key names a connected page. */
-  has(key: string): boolean {
-    return this.#pages.has(key);
   }
 
   storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | null {
