@@ -2,10 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
-import type { MarkerReading, ObservedSession, SessionRunner } from '@switchboard/domain/contract/provider';
+import type { MarkerReading, ObservedSession, ProviderEvent, SessionRunner } from '@switchboard/domain/contract/provider';
 import type { Session } from '@switchboard/domain/model';
-import { MESSAGES } from '@switchboard/core/transitions/flow';
+import { HOLDER_STOPPED } from '@switchboard/domain/transitions/observation';
 import { ClaudeSignals, LIMIT_READ_MS } from '../signals.js';
 import type { ClaudeSignalPorts } from '../signals.js';
 import { projectSlug } from '../transcript.js';
@@ -37,7 +36,7 @@ afterEach(() => {
  */
 function signals(sessions: Session[], markers: { held?: Record<string, MarkerReading> } = {}, reads: { held?: SessionRunner['observe'] } = {}) {
   const projects = mkdtempSync(join(tmpdir(), 'switchboard-signals-'));
-  const sent: FlowEvent[] = [];
+  const sent: ProviderEvent[] = [];
   const logs: string[] = [];
   const gone: Array<() => void> = [];
   let now = NOW;
@@ -142,8 +141,8 @@ describe("Claude's signals (PRD R93, R94)", () => {
 
     s.holderGone();
     expect(s.sent).toEqual([
-      { type: 'session-ended', sessionId: 's1', cause: MESSAGES.holderStopped },
-      { type: 'session-ended', sessionId: 's2', cause: MESSAGES.holderStopped },
+      { type: 'session-ended', sessionId: 's1', cause: HOLDER_STOPPED },
+      { type: 'session-ended', sessionId: 's2', cause: HOLDER_STOPPED },
     ]);
     expect(s.logs).toEqual(['session s1 ended: the terminal holder stopped', 'session s2 ended: the terminal holder stopped']);
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NOT_LATEST, SESSION_ENDED } from '@switchboard/domain/providers/provider';
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
+import type { ProviderEvent } from '@switchboard/domain/contract/provider';
 import type { Session } from '@switchboard/domain/model';
 import { ThreadResume } from '../threadResume.js';
 import type { ThreadResumePorts } from '../threadResume.js';
@@ -17,7 +17,7 @@ function session(patch: Partial<Session> = {}): Session {
 /** The ports over one stored session, with a lane that runs one operation at a time, after one the test admits first, and whose `current` a test sets. */
 function ports(stored: Session | null, patch: Partial<ThreadResumePorts> = {}) {
   const sessions = new Map(stored === null ? [] : [[stored.id, stored]]);
-  const events: FlowEvent[] = [];
+  const events: ProviderEvent[] = [];
   const logs: string[] = [];
   const resuming = new Set<string>();
   const tracked: Array<Promise<void>> = [];

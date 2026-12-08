@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
 import type { Session } from '@switchboard/domain/model';
-import type { SessionRunner, ResumeLaunch } from '@switchboard/domain/contract/provider';
+import type { ProviderEvent, SessionRunner, ResumeLaunch } from '@switchboard/domain/contract/provider';
 import type { HolderLookup, SessionEntry } from '@switchboard/holder';
 import { HOOKS_REQUIRED } from '../codeMode.js';
 import { HeldResume } from '../heldResume.js';
@@ -27,7 +26,7 @@ function entry(id: string, exited = false): SessionEntry {
 function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   const sessions = new Map(stored === null ? [] : [[stored.id, stored]]);
   const entries: SessionEntry[] = [];
-  const events: FlowEvent[] = [];
+  const events: ProviderEvent[] = [];
   const logs: string[] = [];
   const guarded = new Map<string, number[] | null>();
   const resuming = new Set<string>();

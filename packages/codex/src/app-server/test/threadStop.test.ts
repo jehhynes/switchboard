@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
 import type { Session } from '@switchboard/domain/model';
-import type { SessionRunner, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
+import type { ProviderEvent, SessionRunner, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
 import { codexProvider, codexStopTarget } from '../../provider.js';
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../../provider.js';
 import type { ThreadResumePorts } from '../threadResume.js';
@@ -24,7 +23,7 @@ function codex(...stored: Session[]) {
   const sessions = new Map(stored.map((one) => [one.id, one]));
   const ends = new Set<string>();
   const settled: Array<StopFailure | null> = [];
-  const events: FlowEvent[] = [];
+  const events: ProviderEvent[] = [];
   const tracked: Array<Promise<void>> = [];
   const order: string[] = [];
   /** The holder's last list: when each live terminal was last typed in. */

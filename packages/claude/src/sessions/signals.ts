@@ -1,4 +1,4 @@
-import { MESSAGES } from '@switchboard/core/transitions/flow';
+import { HOLDER_STOPPED } from '@switchboard/domain/transitions/observation';
 import { observeRunners } from '@switchboard/domain/providers/runner';
 import { QUESTION_CARD } from '@switchboard/domain/list/group';
 import { waitsOnLimit } from '@switchboard/domain/transitions/limit';
@@ -193,7 +193,7 @@ export class ClaudeSignals {
     for (const session of this.ports.active()) {
       if (isHeld(session) && session.state !== 'starting') {
         this.ports.log(`session ${session.id} ended: the terminal holder stopped`);
-        this.ports.send({ type: 'session-ended', sessionId: session.id, cause: MESSAGES.holderStopped });
+        this.ports.send({ type: 'session-ended', sessionId: session.id, cause: HOLDER_STOPPED });
       }
     }
   }

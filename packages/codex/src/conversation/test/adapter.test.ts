@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
 import type { Session } from '@switchboard/domain/model';
-import type { Store } from '@switchboard/core/db/store';
-import type { ConversationSink, DeliveryOutcome } from '@switchboard/domain/contract/conversation';
+import type { ConversationPorts, ConversationSink, DeliveryOutcome } from '@switchboard/domain/contract/conversation';
 import { AppServerError } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
@@ -62,7 +61,7 @@ function setup(sessions: Session[] = [thread()]) {
   const adapter = new CodexConversationAdapter({
     appServer: appServer as unknown as AppServer,
     runner: runner as unknown as AppServerRunner,
-    store: store as unknown as Store,
+    store: store as unknown as ConversationPorts['store'],
     sessionByNativeId: store.sessions.sessionByNativeId,
     sink,
     now: () => now,
