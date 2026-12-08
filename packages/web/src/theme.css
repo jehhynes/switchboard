@@ -103,3 +103,12 @@
   --sb-danger-foreground: #FFFFFF;
   color-scheme: light dark;
 }
+
+/*
+ * The least size of a control a finger presses (WCAG 2.5.5's 44 px), and of a link, a chip or a control in a dense row or table, which keeps
+ * 32 px with at least 4 px between two of them (the operator's decisions 2026-11-26 and 2026-11-27). They are set only on a touch screen; with a
+ * mouse each control keeps its own size, the fallback where it uses them: var(--sb-target, 26px).
+ */
+@media (hover: none), (pointer: coarse) {
+  :root { --sb-target: 44px; --sb-target-small: 32px; }
+}

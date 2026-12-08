@@ -920,7 +920,7 @@ describe("the list's CSS", () => {
     const head = declarationsOf((selector) => selector === '.group-head').join(' ');
 
     expect(head).toMatch(/position: sticky; top: 0; z-index: 2;/);
-    expect(head).toContain('min-height: var(--group-head-height)');
+    expect(head).toContain('min-height: var(--sb-target, var(--group-head-height))');
     // Mixed with the list's background, never with transparent, so rows do not show through.
     for (const rule of [head, declarationsOf((selector) => selector === '.group-head:hover').join(' ')]) {
       expect(rule).toMatch(/background: color-mix\(in srgb, var\(--sb-focus\) \d+%, var\(--sb-content\)\)/);

@@ -13,7 +13,7 @@
 /* On a phone the conversation's header is one row as tall as its 44 px targets, with no padding above or below them. */
 :where(html.phone) .header { padding-top: 0; padding-bottom: 0; }
 /* The selected work item's row actions (architecture.md § Web page): the row's main control as a small button and the rest under an ellipsis. */
-.header > button.row-main { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); cursor: pointer; white-space: nowrap; }
+.header > button.row-main { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .header > button.row-main:hover { background: var(--sb-button-hover); }
 .header > button.row-main:disabled { opacity: 0.5; cursor: default; }
 /* On a phone the main control is its icon alone, a 44 px target beside Actions, its label its tooltip and accessible name, so the title keeps the
@@ -21,7 +21,7 @@
 :where(html.phone) .header > button.row-main { position: relative; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; }
 :where(html.phone) .header > button.row-main > .row-main-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .actions-anchor { flex: none; }
-button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--sb-muted); padding: 0; border-radius: 4px; cursor: pointer; }
+button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--sb-muted); padding: 0; border-radius: 4px; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 button.actions:hover { background: var(--sb-toolbar-hover); }
 /* Session state icons (architecture.md § Conversation view): one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
    muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/shared/src/list/marks.ts). */
@@ -43,6 +43,5 @@ button.actions:hover { background: var(--sb-toolbar-hover); }
 @media (hover: none), (pointer: coarse) {
   .header :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
   .header :is(button.icon, a.icon, button.actions) > .codicon { font-size: 20px; line-height: 1; }
-  .header > button.row-main, button.actions { min-height: 44px; min-width: 44px; }
   .actions-menu .menu-row { min-height: 44px; height: auto; }
 }

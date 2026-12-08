@@ -12,18 +12,18 @@
 .qc-progress { overflow: hidden; color: var(--qc-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .qc-dots { display: inline-flex; gap: 4px; }
 /* A step dot is a 22 by 4 px bar centred in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, below). */
-.qc-dot { position: relative; flex: none; width: 22px; height: 24px; padding: 0; border: none; background: transparent; cursor: pointer; }
+.qc-dot { position: relative; flex: none; width: var(--sb-target, 22px); height: var(--sb-target, 24px); padding: 0; border: none; background: transparent; cursor: pointer; }
 .qc-dot::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--sb-foreground) 25%, transparent); }
 .qc-dot.qc-filled::before { background: color-mix(in srgb, var(--qc-accent) 55%, transparent); }
 .qc-dot.qc-current::before { background: var(--qc-accent); }
 .qc-dot:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: -1px; }
 .qc-menu-anchor { position: relative; flex: none; margin-left: auto; }
-.qc-menu-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; }
+.qc-menu-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto); }
 .qc-menu-button:hover, .qc-menu-button:focus-visible { outline: none; background: var(--sb-toolbar-hover, rgba(127, 127, 127, 0.15)); color: var(--sb-foreground); }
 .qc-menu { position: absolute; z-index: 3; top: 100%; right: 0; margin-top: 4px; padding: 4px; border: 1px solid var(--sb-menu-border, var(--qc-border)); border-radius: 6px; background: var(--sb-raised); box-shadow: 0 2px 8px var(--sb-shadow, rgba(0, 0, 0, 0.36)); white-space: nowrap; }
 /* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
 .qc-menu.flip-y { top: auto; bottom: 100%; margin: 0 0 4px; }
-.qc-menu button { display: block; width: 100%; padding: 4px 10px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; }
+.qc-menu button { display: block; width: 100%; padding: 4px 10px; border: none; border-radius: 4px; background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; min-height: var(--sb-target, auto); }
 .qc-menu button:hover, .qc-menu button:focus-visible { outline: none; background: var(--sb-menu-selection); color: var(--sb-foreground); }
 /* The topic is a label, not a link: the description colour at full strength, 4.5:1 or more on the card in both themes. */
 .qc-topic { color: var(--sb-muted); font-size: 0.85em; font-weight: 600; }
@@ -64,9 +64,9 @@
 .qc-later, .qc-note { margin: 0; color: var(--sb-muted); font-size: 0.85em; }
 .qc-footer { display: flex; align-items: center; gap: 8px; }
 .qc-error { flex: 1; min-width: 0; color: var(--sb-error); font-size: 0.9em; overflow-wrap: anywhere; }
-.qc-primary { margin-left: auto; padding: 5px 14px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.qc-primary { margin-left: auto; padding: 5px 14px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto); }
 .qc-primary:hover:not(:disabled) { background: var(--sb-button-hover); }
-.qc-secondary { padding: 5px 14px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; }
+.qc-secondary { padding: 5px 14px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto); }
 .qc-secondary:hover:not(:disabled) { background: var(--sb-button-secondary-hover); }
 /* A disabled button loses the accent border too, so the first question's Back looks as disabled as Next before a pick. */
 .qc-primary:disabled, .qc-secondary:disabled { opacity: 0.5; border-color: transparent; cursor: default; }
@@ -115,7 +115,7 @@
 .question-block { display: flex; flex-direction: column; gap: 8px; }
 .question-text { font-weight: 500; }
 .question-options { display: flex; flex-direction: column; gap: 2px; }
-.question-option { display: flex; align-items: flex-start; gap: 10px; padding: 4px; border: none; border-radius: 4px; background: transparent; color: inherit; font-size: 0.9em; text-align: left; cursor: pointer; }
+.question-option { display: flex; align-items: flex-start; gap: 10px; padding: 4px; border: none; border-radius: 4px; background: transparent; color: inherit; font-size: 0.9em; text-align: left; cursor: pointer; min-height: var(--sb-target, auto); }
 .question-option:hover:not(:disabled) { background: var(--sb-toolbar-hover); }
 .question-option:disabled { cursor: default; }
 .question-option.dimmed { opacity: 0.6; }
@@ -134,15 +134,12 @@
 .question-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .question-error { flex: 1; color: var(--sb-error); font-size: 0.9em; }
 .question-state { color: var(--sb-muted); font-size: 0.85em; }
-.question-submit { padding: 4px 12px; border: none; border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); font-weight: 500; cursor: pointer; }
+.question-submit { padding: 4px 12px; border: none; border-radius: 4px; background: var(--sb-button); color: var(--sb-button-foreground); font-weight: 500; cursor: pointer; min-height: var(--sb-target, auto); }
 .question-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 /* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
 :where(html.phone) .question-card.qc { max-width: none; font-size: 14px; }
 @media (hover: none), (pointer: coarse) {
-  .question-option, .question-submit, .question-link, .qc-primary, .qc-secondary, .qc-menu-button, .qc-menu button { min-height: 44px; }
-  .qc-menu-button { min-width: 44px; }
-  /* A step dot keeps its 22 px bar inside a 44 px target. */
-  .qc-dot { width: 44px; height: 44px; }
+  .question-link { min-height: 44px; }
   /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centred in the row as one block: wrapping makes
      align-content apply, and the text's zero flex basis keeps it on the mark's line, its first line still beside the mark. */
   .qc-option { min-height: 56px; flex-wrap: wrap; align-content: center; }

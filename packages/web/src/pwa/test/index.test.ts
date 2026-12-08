@@ -107,7 +107,8 @@ describe('the installable page', () => {
 
   it("leaves a reply's copy button out on a touch screen, where the text is copied as the system does, and keeps a code block's", () => {
     const css = PAGE_ASSETS['page.css']!.body;
-    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.code-block > \.copy \{ opacity: 1; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; \}\n/);
+    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.code-block > \.copy \{ opacity: 1; align-items: center; justify-content: center; \}\n/);
+    expect(css).toMatch(/\n\.code-block > \.copy \{[^}]*min-width: var\(--sb-target, auto\); min-height: var\(--sb-target, auto\);/);
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.meta \.copy \{ display: none; \}\n/);
     // The hover rule a desktop uses is unchanged.
     expect(css).toContain('.code-block:hover > .copy, .reply:hover .meta .copy, .copy:focus-visible { opacity: 1; }');

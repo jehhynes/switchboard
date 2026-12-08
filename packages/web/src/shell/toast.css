@@ -9,14 +9,11 @@
 .toast .codicon.toast-icon { flex: none; align-self: center; font-size: 20px; color: var(--sb-focus); }
 .toast.warning .codicon.toast-icon { color: var(--sb-warning); }
 .toast-text { flex: 1; min-width: 0; align-self: center; padding: 4px 0; overflow-wrap: anywhere; }
-button.toast-open { border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.toast-open { border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: var(--sb-target, auto); }
 button.toast-open:hover { color: var(--sb-link-hover); text-decoration: underline; }
 /* Width and height, not their least values, so the touch rule's 44 px least values win on a touch screen. */
-.toast .dismiss { flex: none; align-self: center; justify-content: center; width: 28px; height: 28px; color: inherit; }
+.toast .dismiss { flex: none; align-self: center; justify-content: center; width: 28px; height: 28px; color: inherit; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 @keyframes sb-toast-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 /* A touch screen's bars are 44 px tall. */
-@media (hover: none), (pointer: coarse) { #toast { top: calc(var(--sb-top) + 96px); } .toast .dismiss { min-width: 44px; } .toast-open { min-height: 44px; } }
-@media (hover: none), (pointer: coarse) {
-  .toast .dismiss { min-height: 44px; min-width: 44px; }
-}
+@media (hover: none), (pointer: coarse) { #toast { top: calc(var(--sb-top) + 96px); } }

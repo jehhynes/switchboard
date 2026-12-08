@@ -2,11 +2,11 @@
 .folder-field { position: relative; }
 .folder-combo { display: flex; align-items: stretch; }
 .folder-combo .folder-input { flex: 1; min-width: 0; padding: 2px 6px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.folder-combo .folder-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 26px; border: 1px solid var(--sb-dropdown-border, transparent); border-left: none; border-radius: 0 2px 2px 0; background: var(--sb-input); color: var(--sb-foreground); }
+.folder-combo .folder-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: var(--sb-target, 26px); border: 1px solid var(--sb-dropdown-border, transparent); border-left: none; border-radius: 0 2px 2px 0; background: var(--sb-input); color: var(--sb-foreground); min-height: var(--sb-target, auto); }
 .folder-menu { position: absolute; z-index: 1; background: var(--sb-input); border: 1px solid var(--sb-dropdown-border, transparent); box-shadow: 0 4px 12px var(--sb-shadow, rgba(0, 0, 0, 0.3)); top: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; margin: 2px 0 0; padding: 4px 0; list-style: none; border-radius: 6px; }
 .folder-menu, .folder-browser { list-style: none; }
 .folder-group { padding: 6px 10px 2px; font-size: 11px; color: var(--sb-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.folder-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 2px 10px; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.folder-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--sb-target, 26px); padding: 2px 10px; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .folder-row:hover, .folder-row:focus-visible, .folder-row[aria-selected="true"] { background: var(--sb-hover); }
 .folder-row.browse { border-top: 1px solid var(--sb-raised-border, transparent); color: var(--sb-link); }
 .folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -15,12 +15,10 @@
 .folder-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; overflow-wrap: anywhere; }
 .folder-crumb-gap { color: var(--sb-muted); }
 .provider-switch { display: inline-flex; align-self: flex-start; border: 1px solid var(--sb-raised-border, transparent); border-radius: 4px; overflow: hidden; }
-.provider-option { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 14px; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.provider-option { display: inline-flex; align-items: center; gap: 6px; min-height: var(--sb-target, 26px); padding: 0 14px; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .provider-option + .provider-option { border-left: 1px solid var(--sb-raised-border, transparent); }
 .provider-option[aria-pressed="true"] { background: var(--sb-button); color: var(--sb-button-foreground); }
 .provider-option-mark { display: inline-flex; font-size: 14px; }
-.run-as .dialog-choice { min-height: 32px; padding: 0 12px; }
-.more-options-toggle { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; }
+.run-as .dialog-choice { min-height: var(--sb-target, 32px); padding: 0 12px; }
+.more-options-toggle { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; min-height: var(--sb-target, auto); }
 .more-options .dialog-field { margin: 8px 0 0; }
-@media (hover: none), (pointer: coarse) { .folder-row, .provider-option, .folder-combo .folder-toggle { min-height: 44px; } .folder-combo .folder-toggle { width: 44px; } .run-as .dialog-choice { min-height: 44px; } }
-@media (hover: none), (pointer: coarse) { .more-options-toggle { min-height: 44px; } }

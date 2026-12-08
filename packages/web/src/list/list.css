@@ -10,7 +10,7 @@
 .side { flex: none; width: 100%; display: flex; flex-direction: column; background: var(--sb-content); border-right: 1px solid var(--sb-border); }
 /* The list's header, one title row: the icons keep their width at the right. */
 .side-head { flex: none; }
-.list-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; min-height: 35px; padding: 0 4px 0 20px; background: var(--sb-bar-background); }
+.list-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; min-height: var(--sb-target, 35px); padding: 0 4px 0 20px; background: var(--sb-bar-background); }
 /* Outside the phone's layout the header has no title at its left, so its icons take its width; a list too narrow for them all wraps the last
    ones onto a second row rather than lay one over another. */
 :where(html:not(.phone)) .list-header { padding-left: 4px; }
@@ -24,7 +24,7 @@
 .list-title-icon { flex: none; width: 16px; height: 16px; }
 .list-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-sources { display: flex; flex: none; }
-.list-header button.icon { flex: none; justify-content: center; min-width: 26px; height: 26px; }
+.list-header button.icon { flex: none; justify-content: center; min-width: var(--sb-target, 26px); height: 26px; min-height: var(--sb-target, auto); }
 .source-logo { display: block; width: 16px; height: 16px; }
 /* A source kind's declared logo colour comes with it as --source-dark and --source-light, its width as --source-icon-width (listHeader.tsx, SourceLogo). */
 .source-color { --source-color: light-dark(var(--source-light), var(--source-dark)); }
@@ -36,20 +36,19 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .search-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0 8px 8px 8px; }
 .search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--sb-input-border, transparent); border-radius: 2px; background: var(--sb-input); }
 .search-field:focus-within { border-color: var(--sb-focus); }
-.search-box { flex: 1; min-width: 0; box-sizing: border-box; height: 26px; padding: 0 6px; border: none; outline: none; background: transparent; color: var(--sb-foreground); font: inherit; font-size: 13px; }
+.search-box { flex: 1; min-width: 0; box-sizing: border-box; height: var(--sb-target, 26px); padding: 0 6px; border: none; outline: none; background: transparent; color: var(--sb-foreground); font: inherit; font-size: 13px; }
 .search-box::placeholder { color: var(--sb-placeholder); }
 .search-box::-webkit-search-cancel-button { display: none; }
-.search-range, .search-end button.link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: none; background: transparent; color: var(--sb-link); cursor: pointer; }
+.search-range, .search-end button.link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: none; background: transparent; color: var(--sb-link); cursor: pointer; min-height: var(--sb-target, auto); }
 .search-range:hover, .search-end button.link:hover { color: var(--sb-link-hover); text-decoration: underline; }
 .search-end { padding: 0 8px 8px 11px; }
 .search-none, .search-note { margin: 0 0 4px; color: var(--sb-muted); }
 .search-links { display: flex; flex-wrap: wrap; gap: 12px; }
-@media (hover: none), (pointer: coarse) { .search-box { height: 44px; } .search-field button.icon { min-width: 44px; min-height: 44px; } .search-range, .search-end button.link { min-height: 44px; } }
+.search-field button.icon { min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .menu-row .source-logo { flex: none; margin-right: 2px; }
 /* On a phone the source icons leave the title row for the top of More Actions, as check rows; outside the phone's layout they are in the row. */
 :where(html.phone) .list-header .header-sources, :where(html.phone) .list-header .header-separator { display: none; }
 :where(html:not(.phone)) .more-menu .more-source { display: none; }
-@media (hover: none), (pointer: coarse) { .more-menu .menu-row { height: 44px; } }
 /* The bell (architecture.md § Web page, List header): only while an action notice is there, with their count as an amber badge on the icon's
    top-right corner, inside the button's own box, so the button alone takes presses. */
 .notice-bell { position: relative; }
@@ -71,11 +70,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .notice-body { flex: 1; min-width: 0; }
 .notice-text { margin: 0; overflow-wrap: anywhere; }
 .notice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 2px 0 0; color: var(--sb-muted); }
-.notice-link { display: inline-flex; align-items: center; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; }
+.notice-link { display: inline-flex; align-items: center; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .notice-link:hover { color: var(--sb-link-hover); text-decoration: underline; }
-.notice .dismiss { flex: none; justify-content: center; width: 24px; height: 24px; }
-@media (hover: none), (pointer: coarse) { .notice-link { min-width: 44px; min-height: 44px; justify-content: center; } .notice-head { padding-block: 0; } .notice-head .notice-link { padding: 0 8px; } .notice .dismiss { width: 44px; height: 44px; } .notice { padding-block: 4px; } .notice-icon, .notice-text { margin-top: 12px; } }
-@media (hover: none), (pointer: coarse) { .list-header button.icon { min-width: 44px; min-height: 44px; } .list-header { min-height: 44px; } }
+.notice .dismiss { flex: none; justify-content: center; width: var(--sb-target, 24px); height: var(--sb-target, 24px); }
+@media (hover: none), (pointer: coarse) { .notice-link { justify-content: center; } .notice-head { padding-block: 0; } .notice-head .notice-link { padding: 0 8px; } .notice { padding-block: 4px; } .notice-icon, .notice-text { margin-top: 12px; } }
 /* The list is a stacking context, so iOS WebKit composites the pinned group headers (z-index 2) inside the list's scroll view, below its
    scroll indicator; otherwise they belong to an outer stacking context, sit above the scroll view and cover the indicator. */
 #list { flex: 1; overflow-y: auto; isolation: isolate; overscroll-behavior: contain; padding-bottom: calc(12px + var(--sb-end)); touch-action: pan-y pinch-zoom; }
@@ -87,7 +85,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* A group's header is a light tint of the focus blue: chevron, the group's codicon, its title and its count. It stays pinned at the
    top of the list while the group's rows scroll under it, until the next group's header pushes it up; mixed with the list's background, so the
    bar is opaque and rows do not show through it. Rows and their menus scroll to below it. */
-.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--group-head-height); padding: 4px 8px 4px 6px; border: none; background: color-mix(in srgb, var(--sb-focus) 10%, var(--sb-content)); color: var(--sb-foreground); text-align: left; cursor: pointer; }
+.group-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--sb-target, var(--group-head-height)); padding: 4px 8px 4px 6px; border: none; background: color-mix(in srgb, var(--sb-focus) 10%, var(--sb-content)); color: var(--sb-foreground); text-align: left; cursor: pointer; }
 .group-head:hover { background: color-mix(in srgb, var(--sb-focus) 16%, var(--sb-content)); }
 .work-list .row, .work-list .row-menu { scroll-margin-top: var(--group-head-height); }
 .group-head .group-icon { font-size: 16px; }
@@ -99,12 +97,11 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .group[data-group="blocked"] .group-count { background: var(--sb-warning); color: var(--sb-content); }
 .group[data-group="review"] .group-count:not(.zero) { background: var(--sb-badge); color: var(--sb-badge-foreground); }
 /* Done's date bands: a muted label with its count and a rule, no tint or stripe, which opens or closes its rows. */
-.band-head { display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 100%; margin-top: 6px; padding: 3px 8px; border: none; background: transparent; color: var(--sb-muted); font-size: 12px; text-align: left; cursor: pointer; }
+.band-head { display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 100%; margin-top: 6px; padding: 3px 8px; border: none; background: transparent; color: var(--sb-muted); font-size: 12px; text-align: left; cursor: pointer; min-height: var(--sb-target, auto); }
 .band-head:hover { background: var(--sb-hover); }
 .band-title { font-weight: 600; }
 .band-count { margin-left: 2px; }
 .band-rule { flex: 1; height: 1px; margin-left: 8px; background: var(--sb-muted); opacity: 0.3; }
-@media (hover: none), (pointer: coarse) { .band-head { min-height: 44px; } }
 .group-empty { margin: 0; padding: 6px 12px 4px 11px; color: var(--sb-muted); font-style: italic; }
 /* A row: three lines, each 18 px tall with 3 px between them, in its 13 px text (its pills' 12 px); a 1 px stripe on its left
    edge, inset so neighbouring stripes stay apart, in its status colour (--sb-status-* in theme.css). Colours: the foreground for
@@ -254,9 +251,6 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-menu:focus { outline: none; }
 .row-menu-anchor > .row-menu.flip-x { left: auto; right: 0; }
 .row-menu-anchor > .row-menu.flip-y { top: auto; bottom: 0; }
-@media (hover: none), (pointer: coarse) {
-  .row, .group-head { min-height: 44px; }
-}
 /* On a touch screen every icon button in the list's header, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
   .list-header :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }

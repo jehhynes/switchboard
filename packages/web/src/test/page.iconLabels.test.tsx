@@ -151,7 +151,7 @@ describe('the tab strips', () => {
     expect(css).toMatch(/\nbutton\.picker \{[^}]*align-items: center;/);
     expect(css).not.toMatch(/(?:\.menu-row|\.conversation-row|\.conversation-menu|button\.picker)[^{,]*\{[^}]*align-(?:items|self): (?!center)/);
     // The button is a whole number of pixels tall, so the menu under it, and its rows, start on a whole pixel.
-    expect(css).toMatch(/\nbutton\.picker \{[^}]*min-height: 32px; box-sizing: border-box;/);
+    expect(css).toMatch(/\nbutton\.picker \{[^}]*min-height: var\(--sb-target, 32px\); box-sizing: border-box;/);
   });
 
   it('draws the bottom border on every tab except the chosen one', () => {
@@ -194,7 +194,9 @@ describe('the tab strips', () => {
   });
 
   it('gives the close mark a 44 px touch target counted in the tab\'s least width', () => {
-    expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  .tab { --sb-tab-close-room: 50px; }\n  .tab-close { width: 44px; height: 44px; margin-right: calc(-1 * var(--sb-tab-pad)); border-radius: 0; }\n}');
+    expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  .tab { --sb-tab-close-room: 50px; }\n  .tab-close { margin-right: calc(-1 * var(--sb-tab-pad)); border-radius: 0; }\n}');
+    expect(css).toMatch(/\n\.tab-close \{[^}]*width: var\(--sb-target, 20px\); height: var\(--sb-target, 20px\);/);
+    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  :root \{ --sb-target: 44px;/);
   });
 
   it('counts link tabs as the strip\'s own children', () => {

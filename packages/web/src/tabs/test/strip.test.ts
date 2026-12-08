@@ -173,9 +173,9 @@ describe("an artifact view's head", () => {
 
   it('is one bar for every type: the tab surface, a fixed height, and Open in new window as a 14 px icon, a link drawn as the button is', () => {
     expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-surface, transparent); }');
-    expect(css).toContain('.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: 22px; height: 22px; padding: 0; text-decoration: none; }');
+    expect(css).toContain('.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--sb-target, 22px); height: var(--sb-target, 22px); padding: 0; text-decoration: none; }');
     expect(css).toContain('.artifact-head .icon > .codicon { font-size: 14px; line-height: 1; }');
-    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  \.artifact-head \{ min-height: 52px; \}\n  \.artifact-head \.icon \{ width: 44px; height: 44px; \}\n\}/);
+    expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  \.artifact-head \{ min-height: 52px; \}\n\}/);
     // No other rule sizes its button or glyph, as the bars' touch rule did.
     expect(css.match(/\.artifact-head[^{]*\{[^}]*(min-width|min-height|font-size)/g)).toEqual(['.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height', '.artifact-head .icon > .codicon { font-size', '.artifact-head { min-height']);
   });
@@ -251,6 +251,6 @@ describe('the Changes tab on a narrow pane', () => {
 
     expect(changesCss).toContain('container-type: inline-size;');
     expect(changesCss).toContain('@container (max-width: 599px) { .diff-viewed-label { display: none; } }');
-    expect(changesCss).toMatch(/\.diff-viewed \{ justify-content: center; min-width: 44px; min-height: 44px; \}/);
+    expect(changesCss).toMatch(/\n\.diff-viewed \{[^}]*min-width: var\(--sb-target, auto\); min-height: var\(--sb-target, auto\); \}/);
   });
 });

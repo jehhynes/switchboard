@@ -8,7 +8,7 @@
 }
 /* A whole number of pixels tall, which its label's text-box alone does not make it, so the dropdown under it and each of its rows start on a whole
    pixel and Chrome does not snap their icons half a pixel off their centre. */
-button.picker { flex: 1 1 auto; min-width: 0; min-height: 32px; box-sizing: border-box; overflow: hidden; display: flex; align-items: center; gap: 6px; border: none; color: inherit; padding: 2px 6px; cursor: pointer; text-align: left; font-weight: 500; }
+button.picker { flex: 1 1 auto; min-width: 0; min-height: var(--sb-target, 32px); box-sizing: border-box; overflow: hidden; display: flex; align-items: center; gap: 6px; border: none; color: inherit; padding: 2px 6px; cursor: pointer; text-align: left; font-weight: 500; }
 button.picker .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The button's text: the work item's title, then the session's name on a smaller muted line, each cut with an ellipsis; both lines fit the
    button's 32 px, so the header keeps its height. */
@@ -37,4 +37,3 @@ button.picker > .codicon-chevron-down { order: 2; }
 /* The dropdown grows to show its titles whole, up to 720 px, and as placed (`placeMenus`) no wider than the room to the viewport's edge. */
 .menu.conversation-menu { max-width: 720px; }
 /* A conversation's earlier sessions sit under its row, with their state codicon and provider mark in the same columns and their titles at the same edge. */
-@media (hover: none), (pointer: coarse) { button.picker { min-height: 44px; } }

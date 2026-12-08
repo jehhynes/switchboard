@@ -28,7 +28,7 @@
 .picture.broken > .picture-missing { display: inline-block; padding: 2px 8px; border: 1px dashed var(--sb-border); border-radius: 4px; color: var(--sb-muted); font-size: 13px; }
 .code-block { position: relative; }
 .copy { display: inline-flex; padding: 3px; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; opacity: 0; }
-.code-block > .copy { position: absolute; top: 4px; right: 4px; background: var(--sb-content); }
+.code-block > .copy { position: absolute; top: 4px; right: 4px; background: var(--sb-content); min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .code-block:hover > .copy, .reply:hover .meta .copy, .copy:focus-visible { opacity: 1; }
 .body.md-doc { font-size: 15px; line-height: 1.55; }
 .body.md-doc p, .body.md-doc ul, .body.md-doc ol { margin: 1em 0; }
@@ -73,7 +73,7 @@
 @media (hover: none), (pointer: coarse) {
   /* On a touch screen a code block's copy button always shows, beside the code rather than over its first lines; the code scrolls in its own
      box left of it. */
-  .code-block > .copy { opacity: 1; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .code-block > .copy { opacity: 1; align-items: center; justify-content: center; }
   .code-block { display: flex; align-items: flex-start; gap: 4px; }
   .code-block > pre { flex: 1 1 auto; min-width: 0; }
   .code-block > .copy { position: static; flex: none; order: 1; margin-top: 8px; background: transparent; }

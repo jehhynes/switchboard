@@ -15,7 +15,7 @@
    together on the right. Where both do not fit, the right cluster wraps whole onto its own line, still on the right, so the mic is never drawn
    beside the context meter. */
 .composer-end { display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin-left: auto; }
-.composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 5px; cursor: pointer; }
+.composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 5px; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .composer-tool { color: var(--sb-muted); background: transparent; font: inherit; }
 .composer-tool:hover:not(:disabled) { color: var(--sb-foreground); background: var(--sb-toolbar-hover); }
 .composer .send { color: var(--sb-button-foreground); background: var(--sb-button); }
@@ -43,14 +43,14 @@
 .context-row.sub { padding-left: 8px; }
 .context-heading { margin-top: 6px; font-size: 0.85em; letter-spacing: 0.04em; text-transform: uppercase; }
 .context-error { color: var(--sb-error); }
-.context-action { padding: 2px 10px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; color: var(--sb-button-secondary-foreground); background: var(--sb-button-secondary, transparent); font: inherit; cursor: pointer; }
+.context-action { padding: 2px 10px; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; color: var(--sb-button-secondary-foreground); background: var(--sb-button-secondary, transparent); font: inherit; cursor: pointer; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto); }
 .context-action:hover { background: var(--sb-button-secondary-hover); }
 .context-action.primary { color: var(--sb-button-foreground); background: var(--sb-button); }
 .context-action.primary:hover { background: var(--sb-button-hover); }
 /* While the card that can be answered is out of view: how many of its questions wait, 8 px over the composer and any line above it, in the
    shared glass, taking no room; a click goes to the card (PRD R103). */
 #composer { position: relative; }
-.question-waiting { position: absolute; z-index: 2; bottom: 100%; margin-bottom: 8px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; font-size: 12px; cursor: pointer; border-radius: 10px; padding: 4px 12px; }
+.question-waiting { position: absolute; z-index: 2; bottom: 100%; margin-bottom: 8px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font: inherit; font-size: 12px; cursor: pointer; border-radius: 10px; padding: 4px 12px; min-height: var(--sb-target, auto); }
 .question-waiting .codicon { font-size: 14px; color: var(--sb-warning); }
 .question-waiting[hidden] { display: none; }
 /* An ended session's note and the composer's "Sent" line, just above the composer. */
@@ -59,15 +59,14 @@
 .session-note { display: flex; align-items: center; gap: 6px; box-sizing: border-box; margin: 0 0 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--sb-input-border); border-radius: 8px; background: var(--sb-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* A secondary button, so the header's main control stays the page's one primary button. */
-.session-resume { flex: none; min-height: 26px; padding: 0 10px; border: 1px solid var(--sb-button-border); border-radius: 4px; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer; }
+.session-resume { flex: none; min-height: var(--sb-target, 26px); padding: 0 10px; border: 1px solid var(--sb-button-border); border-radius: 4px; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer; }
 .session-resume:hover { background: var(--sb-button-secondary-hover); }
 .session-resume:disabled { opacity: 0.6; cursor: default; }
-@media (hover: none), (pointer: coarse) { .session-resume { min-height: 44px; } }
 /* The context meter's menu scrolls inside itself where the viewport is short; on a phone it spans the composer, which places it. */
 .context-menu { max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain; }
 :where(html.phone) .context-meter { position: static; }
 :where(html.phone) .context-menu { left: 8px; right: 8px; width: auto; max-width: none; }
-@media (hover: none), (pointer: coarse) { .context-action { min-height: 44px; padding: 0 14px; } }
+@media (hover: none), (pointer: coarse) { .context-action { padding: 0 14px; } }
 .composer-sent { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; color: var(--sb-muted); font-size: 0.9em; }
 .composer-sent[hidden] { display: none; }
 .composer-sent .codicon { color: var(--sb-success); }
@@ -99,7 +98,7 @@
 .attachments[hidden] { display: none; }
 .attachment { display: inline-flex; align-items: center; gap: 4px; max-width: min(240px, 100%); min-width: 0; padding: 0 0 0 6px; border: 1px solid var(--sb-input-border); border-radius: 4px; background: var(--sb-badge); color: var(--sb-badge-foreground); font-size: 0.9em; }
 .attachment-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: none; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
+.attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: var(--sb-target-small, 22px); height: var(--sb-target-small, 22px); padding: 0; border: none; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; }
 .attachment-remove:hover { background: var(--sb-toolbar-hover); }
 .attach-input { display: none; }
 #composer.drop-target .composer { outline: 2px dashed var(--sb-focus); outline-offset: 2px; }
@@ -144,7 +143,7 @@
 /* The mic button (architecture.md § Dictation), a ghost icon whose glyph is its state: slashed while off, filled in the accent colour and pulsing while it listens, ringed
    by a turning arc while it starts. The slash is cut out of the glyph with the input's background, as a codicon mic-off would be. */
 .composer-mic { display: flex; flex: none; }
-.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 5px; cursor: pointer; color: var(--sb-foreground); background: transparent; }
+.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 5px; cursor: pointer; color: var(--sb-foreground); background: transparent; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .composer .mic:hover { background: var(--sb-toolbar-hover); }
 .composer .mic.off { color: var(--sb-muted); }
 .composer .mic.off:hover { color: var(--sb-foreground); }
@@ -158,15 +157,8 @@
 .mic-ring { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
 .mic-ring::before { content: ''; box-sizing: border-box; width: 100%; height: 100%; border: 1.5px solid transparent; border-top-color: currentColor; border-right-color: currentColor; border-radius: 50%; }
 @media (prefers-reduced-motion: reduce) { .composer .mic .codicon { animation: none; } }
-@media (hover: none), (pointer: coarse) { .composer .mic { min-width: 44px; min-height: 44px; } }
 @media (hover: none), (pointer: coarse) {
   .composer-input { font-size: 16px; }
-  .composer-tool, .send, .question-waiting, .context-action { min-height: 44px; }
-  .context-action { min-width: 44px; }
   .question-waiting { border-radius: 22px; font-size: 13px; }
-  .composer-tool, .send { min-width: 44px; }
   .attachments { gap: 12px 8px; }
-  /* An attached file's remove button is 32 px each way, the box it shows being its whole target, as History's compact rows are
-     (operator decision 2026-11-26). */
-  .attachment-remove { width: 32px; height: 32px; }
 }

@@ -13,7 +13,7 @@
 /* Menus (architecture.md § Conversation view), drawn as VS Code's context menus from its menu colours: a panel as wide as its content, at least
    160 px and never wider than the view, anchored under the button that opens it and overlapping what is below; 13 px single-line rows in normal
    weight with a gutter for a check mark, a muted note at the right, a rounded highlight inset from the edges, and separators inset from both. */
-.menu-row { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; height: 28px; margin: 0; padding: 0 16px 0 0; border: none; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; white-space: nowrap; cursor: pointer; }
+.menu-row { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; height: var(--sb-target, 28px); margin: 0; padding: 0 16px 0 0; border: none; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; white-space: nowrap; cursor: pointer; }
 .menu-row:hover, .menu-row:focus { outline: none; background: var(--sb-menu-selection); color: var(--sb-foreground); }
 .menu-row:disabled { cursor: default; opacity: 0.5; }
 .menu-row.submenu-row { padding-left: 16px; }
@@ -27,4 +27,3 @@
 .menu-row[aria-haspopup] > .codicon { margin-left: auto; }
 .menu-separator { height: 1px; margin: 4px 10px; background: var(--sb-menu-separator, rgba(127, 127, 127, 0.35)); }
 .menu-message { max-width: 320px; padding: 5px 16px 5px 34px; color: var(--sb-muted); white-space: normal; }
-@media (hover: none), (pointer: coarse) { .menu-row { height: 44px; } }

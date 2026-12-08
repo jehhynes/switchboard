@@ -1,5 +1,5 @@
 /* The dialogs over the page (modalFrame.tsx, dialog.tsx; architecture.md § Web page, Dialogs) and the controls they share. */
-.dialog-select { box-sizing: border-box; width: 100%; min-height: 28px; padding: 2px 6px; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-dropdown-border, transparent); border-radius: 4px; }
+.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--sb-target, 28px); padding: 2px 6px; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-dropdown-border, transparent); border-radius: 4px; }
 .dialog-error { margin: 0 0 12px; color: var(--sb-error); }
 .dialog-field .dialog-error { margin: 0; }
 .dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: 4px; padding: 4px 8px; }
@@ -20,7 +20,7 @@
 .dialog-titles { flex: 1; min-width: 0; margin: 8px 0; }
 .dialog-titles > .dialog-title { margin: 0; }
 .dialog-subtitle { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sb-muted); font-size: 12px; }
-.dialog-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; }
+.dialog-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--sb-target, 28px); height: var(--sb-target, 28px); padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; }
 .dialog-close:hover { background: var(--sb-toolbar-hover); }
 .dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 20px; }
 .dialog-body > :last-child { margin-bottom: 0; }
@@ -31,8 +31,8 @@
 .dialog-field > .dialog-label { margin-bottom: 0; }
 .dialog-card { overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: 6px; background: var(--sb-raised, transparent); }
 .dialog-card > * + * { border-top: 1px solid var(--sb-border); }
-.dialog-choice { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
-.dialog-card > .dialog-choice { min-height: 36px; padding: 0 12px; }
+.dialog-choice { display: flex; align-items: center; gap: 10px; min-height: var(--sb-target, 32px); cursor: pointer; }
+.dialog-card > .dialog-choice { min-height: var(--sb-target, 36px); padding: 0 12px; }
 .dialog-choice-label { flex: none; }
 .dialog-choice-detail { flex: 1; min-width: 0; text-align: right; color: var(--sb-muted); font-variant-numeric: tabular-nums; }
 .dialog-choice .dialog-date { margin-left: auto; }
@@ -44,7 +44,7 @@
 .dialog textarea.dialog-input.tall { max-height: 60vh; }
 .dialog textarea.dialog-prompt { max-height: 30vh; }
 .dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.dialog-button { min-height: 28px; padding: 0 14px; font: inherit; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; cursor: pointer; }
+.dialog-button { min-height: var(--sb-target, 28px); padding: 0 14px; font: inherit; border: 1px solid var(--sb-button-border, transparent); border-radius: 4px; cursor: pointer; min-width: var(--sb-target, auto); }
 .dialog-button.primary { background: var(--sb-button); color: var(--sb-button-foreground); }
 .dialog-button.primary:hover { background: var(--sb-button-hover); }
 .dialog-button.secondary { background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); }
@@ -58,12 +58,9 @@
 :where(html.phone) .dialog { width: 100%; border-bottom: none; border-radius: 12px 12px 0 0; }
 :where(html.phone) .dialog > .dialog-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom)); min-height: calc(52px + env(safe-area-inset-bottom)); }
 :where(html.phone) .dialog > .dialog-body:last-child { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-@media (hover: none), (pointer: coarse) { .dialog-close { width: 44px; height: 44px; } .dialog-card > .dialog-choice { min-height: 44px; } }
 a.dialog-button { display: inline-flex; align-items: center; text-decoration: none; }
 .extension-steps { padding-left: 20px; }
 .extension-steps li { margin-bottom: 4px; }
 @media (hover: none), (pointer: coarse) {
-  .dialog-select { min-height: 44px; }
-  .dialog-button { min-height: 44px; min-width: 44px; }
-  .dialog-choice { min-height: 44px; height: auto; }
+  .dialog-choice { height: auto; }
 }

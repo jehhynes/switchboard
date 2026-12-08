@@ -17,12 +17,12 @@
 .device-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
 .device-detail { color: var(--sb-muted); overflow-wrap: break-word; }
 /* A checkbox or a switch in its label (settings.tsx), the label as wide and tall as the mark on a desktop and a 44 px target on a touch screen. */
-.settings-box { display: inline-flex; align-items: center; justify-content: center; }
+.settings-box { display: inline-flex; align-items: center; justify-content: center; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .settings-backdrop { position: fixed; inset: 0; z-index: var(--sb-z-settings); display: flex; align-items: center; justify-content: center; padding: max(24px, var(--sb-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: rgba(0, 0, 0, 0.45); }
 .settings { box-sizing: border-box; display: flex; flex-direction: column; width: min(var(--sb-dialog-wide), 100%); height: min(80vh, 100%); overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: 8px; box-shadow: 0 8px 32px var(--sb-shadow, rgba(0, 0, 0, 0.5)); background: var(--sb-content); color: var(--sb-foreground); }
 .settings-head { flex: none; display: flex; align-items: center; gap: 4px; min-height: 35px; padding: 0 4px 0 12px; border-bottom: 1px solid var(--sb-border); background: var(--sb-chrome); }
 .settings-title { flex: 1; margin: 0; font-size: 13px; font-weight: 600; }
-.settings-head button.icon { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; }
+.settings-head button.icon { display: inline-flex; align-items: center; justify-content: center; min-width: var(--sb-target, 26px); height: 26px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--sb-muted); cursor: pointer; min-height: var(--sb-target, auto); }
 .settings-head button.icon:hover { background: var(--sb-toolbar-hover); }
 .settings-back { display: none !important; }
 .settings-body { flex: 1; min-height: 0; display: flex; }
@@ -65,7 +65,7 @@
 .settings-section-heading { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--sb-foreground); }
 .settings-card { border: 1px solid var(--sb-raised-border); border-radius: 6px; background: var(--sb-raised, transparent); }
 .settings-card > * + * { border-top: 1px solid var(--sb-border); }
-.settings-toggle { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 0; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.settings-toggle { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 0; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: var(--sb-target, auto); }
 .settings-toggle-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: normal; color: var(--sb-muted); }
 .settings-toggle-summary::before { content: "· "; }
 /* A row: the label and help on the left, the control on the right; a list or a prompt takes the row's width under its label. */
@@ -80,7 +80,7 @@
    least 44 px tall on a touch screen (operator decision 2026-11-27). Its checkbox is drawn as a track and a knob; the input itself is clipped to
    nothing, so no box but the row's takes presses. */
 .settings-row.boolean { display: block; padding: 0; }
-.settings-switch-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 9px 14px; cursor: pointer; }
+.settings-switch-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 9px 14px; cursor: pointer; min-height: var(--sb-target, auto); }
 .settings-switch-row:hover { background: var(--sb-hover); }
 .settings-switch-row:active { background: var(--sb-selection); color: var(--sb-selection-foreground, inherit); }
 .settings-switch-row:active .settings-help { color: inherit; }
@@ -98,7 +98,7 @@
 .settings-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sb-muted); transition: transform 0.12s; }
 .settings-switch input:checked + .settings-switch-track { border-color: var(--sb-button); background: var(--sb-button); }
 .settings-switch input:checked + .settings-switch-track::after { transform: translateX(16px); background: var(--sb-button-foreground); }
-.settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: 26px; padding: 3px 6px; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: 2px; }
+.settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--sb-target, 26px); padding: 3px 6px; font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: 2px; }
 .settings-text:focus, .settings-select:focus { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
 /* A number field fits "Default: " and its value; its unit follows it. */
 .settings-text.numeric { width: calc(13ch + 14px); }
@@ -168,14 +168,8 @@ textarea.settings-text.prompt { font-family: var(--sb-code-font, monospace); }
    between two targets. On a phone the navigation's rows stay 44 px. */
 @media (hover: none), (pointer: coarse) {
   :where(html:not(.phone)) .settings-nav-entry { min-height: 32px; margin-bottom: 4px; }
-  .settings-head button.icon { min-width: 44px; min-height: 44px; }
-  .settings-text, .settings-select { min-height: 44px; }
-  .settings-toggle { min-height: 44px; }
   .settings-table button.link { min-width: 32px; min-height: 32px; text-align: left; }
   .settings-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
-  /* A checkbox's 20 px mark sits in a 44 px label, which takes the press. */
-  .settings-box { min-width: 44px; min-height: 44px; }
-  .settings-switch-row { min-height: 44px; }
   .settings-table .settings-box { min-width: 32px; min-height: 32px; }
   .settings-table td { padding-top: 3px; padding-bottom: 3px; }
 }

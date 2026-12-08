@@ -9,8 +9,7 @@
 .console > .empty { padding: 20px; }
 /* The console's place in its pane, which holds the console's element as a pane shows it and takes no part in the layout. */
 .console-box { display: contents; }
-@media (hover: none), (pointer: coarse) { .console-reconnect { min-height: 44px; } }
-.console-reconnect { flex: none; padding: 2px 8px; border: 1px solid var(--sb-button-border, transparent); border-radius: 2px; color: var(--sb-button-secondary-foreground); background: var(--sb-button-secondary, #313131); font: inherit; cursor: pointer; }
+.console-reconnect { flex: none; padding: 2px 8px; border: 1px solid var(--sb-button-border, transparent); border-radius: 2px; color: var(--sb-button-secondary-foreground); background: var(--sb-button-secondary, #313131); font: inherit; cursor: pointer; min-height: var(--sb-target, auto); }
 /* The screen never scrolls: the font fits xterm.js's screen into it, and a screen too large even at the smallest font is cut off, so xterm.js's
    scrollbar is the console's only one and its scrollbars never change the area the console fits to. */
 .console-screen { flex: 1; min-height: 0; overflow: hidden; padding: 4px 8px; }
@@ -27,8 +26,7 @@
 .console.ended > .console-screen { opacity: 0.4; }
 .console.ended > .console-foot { position: absolute; top: 50%; left: 50%; z-index: var(--sb-z-terminal-card); transform: translate(-50%, -50%); box-sizing: border-box; flex-direction: column; gap: 12px; width: max-content; max-width: min(360px, calc(100% - 32px)); padding: 16px 20px; border: 1px solid var(--sb-raised-border); border-radius: 8px; background: var(--sb-raised); box-shadow: 0 6px 20px var(--sb-shadow, rgba(0, 0, 0, 0.45)); font-size: 13px; text-align: center; }
 .console.ended .console-note { flex: none; }
-.console.ended .console-reconnect { min-height: 32px; padding: 4px 16px; border-radius: 4px; color: var(--sb-button-foreground); background: var(--sb-button); }
-@media (hover: none), (pointer: coarse) { .console.ended .console-reconnect { min-height: 44px; } }
+.console.ended .console-reconnect { min-height: var(--sb-target, 32px); padding: 4px 16px; border-radius: 4px; color: var(--sb-button-foreground); background: var(--sb-button); }
 /* The keys a phone's keyboard lacks (console.ts `CONSOLE_KEYS`), on a bar under the screen, only on a touch screen while the console types. A phone
    keeps the page's layout when its keyboard opens, so console.ts sets --sb-keys-lift, how far the keyboard covers the bar, and the console pads its
    bottom by it, raising the bar over the keyboard and shrinking the screen above it; where the browser lays its keyboard over the page instead
