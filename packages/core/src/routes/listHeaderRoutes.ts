@@ -10,7 +10,7 @@ import type { PageAction } from './rowRoutes.js';
 import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, stringSchema, textUpTo, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
 
-/** A row of the page's list: the server's list row's three lines, mark and stripe (`PageRow` in the server's `page.ts`). */
+/** A row of the page's list: the server's list row's three lines, mark and stripe (`PageRow` in the server's `readModel.ts`). */
 export interface PageRow {
   /** The work item's ID, or null on a pool ticket's row, which has no conversation and carries its ticket's ID instead. */
   workItemId: number | null;
@@ -102,7 +102,7 @@ export interface InfoNotice {
   at: number;
 }
 
-/** What the list's header shows besides the list (`PageHeader` in the server's `page.ts`). */
+/** What the list's header shows besides the list (`PageHeader` in the server's `readModel.ts`). */
 export interface PageHeader {
   /** The bell's notices, oldest first; empty with none. */
   readonly notices: readonly PageNotice[];

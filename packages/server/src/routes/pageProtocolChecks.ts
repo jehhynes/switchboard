@@ -1,5 +1,5 @@
 /**
- * The views the server sends the web page, checked against the fields the page reads (`@switchboard/protocol`, architecture.md § Conversation API):
+ * The views the server sends the web page, checked against the fields the page reads (core's routes/, architecture.md § Conversation API):
  * a server view that no longer carries one of them fails the server's build, so the page's types cannot drift from what the server sends.
  */
 

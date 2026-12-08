@@ -1,7 +1,6 @@
 // The page's input to the session it shows (architecture.md § Web page): an answer to a native request, a resume, a key on the prompt its
 // terminal shows, the console's stream and keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
-// The routes whose answers use the conversation's types (send, the prompt, the context details, the commands) are declared in
-// packages/protocol's sessionRoutes.ts.
+// Send is declared in conversationRoutes.ts, and the prompt, the context details and the commands in sessionRoutes.ts.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
 import type { Route, StreamRoute, UploadRoute } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';

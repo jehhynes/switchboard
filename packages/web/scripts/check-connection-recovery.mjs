@@ -160,7 +160,7 @@ const httpServer = createServer(async (req, res) => {
     return;
   }
 
-  // The open work item's worktree has no changes, as the server answers (packages/protocol/src/changeRoutes.ts CHANGES).
+  // The open work item's worktree has no changes, as the server answers (packages/core/src/routes/changeRoutes.ts CHANGES).
   if (url.pathname === '/v1/conversation/changes') {
     return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, base: 'b0', head: 'b0', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 }));
   }

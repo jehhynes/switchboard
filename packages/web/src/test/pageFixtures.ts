@@ -127,9 +127,9 @@ const EMPTY_TICKET_SECTION = { key: 'ticket', workItemId: null, title: 'Ticket',
 const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../settings/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown[]>;
 /**
  * An answer the server gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus` and `page-tabs`
- * answer as their declarations say (selectionRoutes.ts, viewRoutes.ts), with nothing else kept, and so do the shown session's routes
- * (sessionInputRoutes.ts, sessionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
- * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (viewRoutes.ts), an empty
+ * answer as their declarations say (selectionRoutes.ts, tabRoutes.ts), with nothing else kept, and so do the shown session's routes
+ * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
+ * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (historyRoutes.ts), an empty
  * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop
  * and restart (heldRoutes.ts), no signed-in devices beside a pairing link (deviceRoutes.ts), and the New session form's one provider and empty
  * folders (newSessionRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration

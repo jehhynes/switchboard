@@ -1,5 +1,5 @@
 // The page's routes for opening a work item, the replies and states it saw and its focus (architecture.md § Window scope, § Unread, § Web
-// page). The conversation's reads, whose answers use the page's view types, are declared in packages/protocol's viewRoutes.ts.
+// page). The conversation's reads are declared in conversationRoutes.ts.
 import { COMMAND_MS, NAVIGATION_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, viewOf } from './schema.js';
