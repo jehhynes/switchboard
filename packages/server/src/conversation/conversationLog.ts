@@ -42,13 +42,13 @@ export class ConversationLog implements ConversationSink, SessionLog {
     const existing = this.deps.store.replyOfApiMessage(this.sessionId, nativeId);
     if (existing !== null && existing.blocks[0]?.text === text) return;
     this.transcriptUuid = nativeId;
-    const id = this.publish(text, at, false, 'transcript', existing?.replyId, false);
+    const id = this.publish(text, at, 'transcript', existing?.replyId, false);
     this.deps.store.setApiMessage(id, nativeId, [{ uuid: nativeId, text }]);
     this.transcriptUuid = null;
   }
 
   /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`). */
-  publish(text: string, at: number, _aside: boolean, via: Via, replaces: string | undefined, move = true): string {
+  publish(text: string, at: number, via: Via, replaces: string | undefined, move = true): string {
     const parsed = parseReply(text);
 
     // A reply that is only a state rewrites nothing: the view shows it on the History tab, not in the timeline.

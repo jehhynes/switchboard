@@ -5,7 +5,7 @@ import type { ConversationChange } from '@switchboard/conversation';
 import { migrated } from '../../test/migrated.js';
 
 class Screen extends ConversationLog {
-  screen(text: string): string { return this.publish(text, 5, false, 'screen', undefined); }
+  screen(text: string): string { return this.publish(text, 5, 'screen', undefined); }
   remove(id: string): void { this.withdraw(id); }
 }
 

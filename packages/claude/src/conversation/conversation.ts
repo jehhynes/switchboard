@@ -116,7 +116,7 @@ export class SessionConversation {
     private readonly deps: SessionConversationDeps,
   ) {
     this.#log = deps.sessionLog;
-    this.#hold = new ScreenHold((text, at, aside, via, replaces) => this.#log.publish(text, at, aside, via, replaces), deps.hold);
+    this.#hold = new ScreenHold((text, at, _aside, via, replaces) => this.#log.publish(text, at, via, replaces), deps.hold);
     this.#reader = new ScreenReader((text, aside, replaces) => this.#hold.screen(text, aside, replaces), deps.now);
 
     // A reply read after a server restart answers the last message stored before it.
@@ -639,7 +639,7 @@ export class SessionConversation {
       this.#log.answers = first?.answers ?? this.#log.answers;
       this.#log.transcriptUuid = null;
       this.deps.store.setApiMessage(joined.replyId, entry.messageId, blocks);
-      this.#log.publish(blocks.map((block) => block.text).join('\n\n'), first?.at ?? entry.at, stripAside(blocks[0]!.text).aside, 'transcript', joined.replyId, false);
+      this.#log.publish(blocks.map((block) => block.text).join('\n\n'), first?.at ?? entry.at, 'transcript', joined.replyId, false);
     } else {
       const id = this.#hold.transcript(handle, entry.text, entry.at, aside);
 

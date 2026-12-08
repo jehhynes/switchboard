@@ -113,7 +113,7 @@ export interface SessionLog {
   /** The transcript line of the reply published next; null when it has none. */
   transcriptUuid: string | null;
   /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`), which a transcript copy moves to the end unless `move` is false. Returns the reply's ID. */
-  publish(text: string, at: number, aside: boolean, via: Via, replaces: string | undefined, move?: boolean): string;
+  publish(text: string, at: number, via: Via, replaces: string | undefined, move?: boolean): string;
   /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
   withdraw(id: string): void;
   /** A note of Switchboard's own, such as a change it found in the session's settings. */
