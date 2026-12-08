@@ -16,7 +16,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       // The route and event declarations are counted by the server's tests, which exercise them through its routes, except embedding.ts;
-      // the marks by domain's, beside the grouping rules that use them; the report arguments by core's, beside the report tools.
+      // the marks by domain's, beside the grouping rules that use them; the report arguments by the server's, through the report tools' store tests.
       exclude: ['src/**/test/**', 'src/routes/!(embedding).ts', 'src/list/marks.ts', 'src/reports/reportArgs.ts'],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },

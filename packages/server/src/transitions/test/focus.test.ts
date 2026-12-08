@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { FlowAction } from '../flow.js';
+import type { FlowAction } from '../../flow/flow.js';
 import { effectiveFocus, focusUrl } from '../../../../domain/src/transitions/focus.js';
 import type { Triage } from '../../../../domain/src/model.js';
 import type { Anchor } from '../../../../domain/src/contract/source.js';
-import { Harness, issue, playbooks } from './flowHarness.js';
+import { Harness, issue, playbooks } from '../../flow/test/flowHarness.js';
 
 const ISSUE = 'https://github.com/o/r/issues/7';
 const PR = 'https://github.com/o/r/pull/9';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { registry } from '@switchboard/shared/registry';
 import { reportTools } from '@switchboard/domain/reports/reports';
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
+import type { FlowEvent } from '../../flow/flow.js';
 import type { PolledTicket } from '@switchboard/domain/contract/source';
 import type { ProviderKind, SessionOps } from '@switchboard/domain/contract/provider';
 import type { Session, Ticket, WorkItem } from '@switchboard/domain/model';

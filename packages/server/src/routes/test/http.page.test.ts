@@ -18,7 +18,7 @@ import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
 import { REFUSAL } from '@switchboard/shared/routes/route';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/shared/routes/settingsRoutes';
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../../db/store.js';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
 import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@switchboard/shared/routes/listHeaderRoutes';
 import { serverLogRoute } from '../../log/serverLogRoute.js';

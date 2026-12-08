@@ -1,6 +1,6 @@
-import type { FlowEvent, FlowResult } from '@switchboard/core/transitions/flow';
-import type { SessionQueries } from '@switchboard/core/db/sessions';
-import type { WorkQueries } from '@switchboard/core/db/work';
+import type { FlowEvent, FlowResult } from '../flow/flow.js';
+import type { SessionQueries } from '../db/sessions.js';
+import type { WorkQueries } from '../db/work.js';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { ProviderKind } from '@switchboard/domain/contract/provider';
 import type { ReportReaders, ReportTool } from '@switchboard/domain/reports/reports';

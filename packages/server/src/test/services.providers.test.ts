@@ -8,8 +8,8 @@ import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexConversationAdapte
 import type { Json } from '@switchboard/codex';
 import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
 import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { MESSAGES } from '@switchboard/core/transitions/flow';
-import { Store } from '@switchboard/core/db/store';
+import { MESSAGES } from '../flow/flow.js';
+import { Store } from '../db/store.js';
 import { parsePlaybook } from '@switchboard/domain/settings/playbook';
 import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
 import { sessionViewOf } from '@switchboard/domain/providers/provider';

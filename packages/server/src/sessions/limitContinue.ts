@@ -1,6 +1,6 @@
 import { givesUp, waitsOnLimit } from '@switchboard/domain/transitions/limit';
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
-import type { Store } from '@switchboard/core/db/store';
+import type { FlowEvent } from '../flow/flow.js';
+import type { Store } from '../db/store.js';
 import type { Observations } from '@switchboard/domain/contract/provider';
 import type { Session, SessionLimit } from '@switchboard/domain/model';
 

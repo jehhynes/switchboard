@@ -7,7 +7,7 @@ import { applyReport } from '../reportsStore.js';
 import type { ReportStore } from '../reportsStore.js';
 import type { Session } from '../../../../domain/src/model.js';
 import { sessionContract } from '../../../../domain/src/settings/template.js';
-import { Harness, issue, playbooks } from '../../transitions/test/flowHarness.js';
+import { Harness, issue, playbooks } from '../../flow/test/flowHarness.js';
 
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')) as T;
 

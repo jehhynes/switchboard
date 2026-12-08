@@ -238,7 +238,7 @@ No provider-choice test starts a real agent: server and package tests use fake r
 
 ## Claims
 
-Test claim rules (R85) in core with arbitrary source and playbook names, and GitHub's event interpretation in the GitHub adapter. Live acceptance uses isolated storage, real read-only GitHub assignment queries and the report CLI; it changes no source assignments or project status.
+Test claim rules (R85) in the server's flow tests with arbitrary source and playbook names, and GitHub's event interpretation in the GitHub adapter. Live acceptance uses isolated storage, real read-only GitHub assignment queries and the report CLI; it changes no source assignments or project status.
 
 ## Source plugins
 

@@ -1,6 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import type { MessagePort } from 'node:worker_threads';
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../db/store.js';
 import type { Contributions } from '../contributions.js';
 import { readModel } from './readModel.js';
 import { buildSnapshot } from './snapshot.js';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { recordRefusal } from '../../transitions/eventLog.js';
+import { recordRefusal } from '../../flow/eventLog.js';
 import type { HistoryEvent } from '../store.js';
-import { Harness, MINUTE, T0, issue, settings } from '../../transitions/test/flowHarness.js';
+import { Harness, MINUTE, T0, issue, settings } from '../../flow/test/flowHarness.js';
 
 /** The ticket's logged events as `type/actor`. */
 function types(events: HistoryEvent[]): string[] {

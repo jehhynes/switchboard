@@ -1,6 +1,6 @@
 import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { PageListGroup } from '../read-model/readModel.js';
-import type { Store } from '@switchboard/core/db/store';
+import type { Store } from '../db/store.js';
 import type { DoneSearch } from '../read-model/doneSearch.js';
 import type { Notices } from '../read-model/notices.js';
 import type { SnapshotInputs } from '../read-model/snapshot.js';

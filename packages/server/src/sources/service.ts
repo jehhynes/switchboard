@@ -1,6 +1,6 @@
 import type { AssignmentLookup, PolledTicket, Source } from '@switchboard/domain/contract/source';
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
-import type { Store } from '@switchboard/core/db/store';
+import type { FlowEvent } from '../flow/flow.js';
+import type { Store } from '../db/store.js';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { Settings, SourceSettings } from '@switchboard/domain/settings/settings';
 import { defaultRepository, repoOf, ticketRoot } from '@switchboard/domain/git/repo';

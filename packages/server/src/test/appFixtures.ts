@@ -7,7 +7,7 @@ import type { Exec } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';
 import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import type { Contributions } from '../contributions.js';
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../db/store.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { SystemNotifier } from '../alerts/systemAlerts.js';

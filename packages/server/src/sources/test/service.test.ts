@@ -1,4 +1,4 @@
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../../db/store.js';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { NewTicket } from '@switchboard/domain/transitions/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';

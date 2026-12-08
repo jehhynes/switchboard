@@ -17,8 +17,7 @@ export default defineConfig({
       // Shared's marks are tested here, beside the grouping rules that use them.
       allowExternal: true,
       include: ['**/domain/src/**/*.ts', '**/shared/src/list/marks.ts'],
-      // Core's flow and store tests exercise these through the store, and core's coverage counts them; the server's History tests exercise
-      // the command, fact and server history lines, and the server's coverage counts them.
+      // The server's flow, store and History tests exercise these, and the server's coverage counts them.
       exclude: [
         '**/src/**/test/**',
         '**/domain/src/conversation/{conversation,conversationRules}.ts',

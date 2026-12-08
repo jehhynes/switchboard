@@ -1,11 +1,11 @@
-import { ADHOC_COMMANDS } from './adhocStore.js';
-import type { AdhocStore, PromptContext } from './adhocStore.js';
+import { ADHOC_COMMANDS } from '../transitions/adhocStore.js';
+import type { AdhocStore, PromptContext } from '../transitions/adhocStore.js';
 import type { PromptEvent } from '@switchboard/domain/transitions/adhoc';
 import type { CommandFact } from '@switchboard/domain/transitions/commandHistory';
 import type { SourceCommand, SourceCommands } from '@switchboard/domain/transitions/domain';
 import type { RunScheduleEvent } from '@switchboard/domain/transitions/schedule';
-import { SCHEDULE_COMMANDS } from './scheduleStore.js';
-import type { ScheduleContext, ScheduleStore } from './scheduleStore.js';
+import { SCHEDULE_COMMANDS } from '../transitions/scheduleStore.js';
+import type { ScheduleContext, ScheduleStore } from '../transitions/scheduleStore.js';
 
 /** What a built-in source's command reads and writes besides its event. */
 type CommandStore = AdhocStore & ScheduleStore;

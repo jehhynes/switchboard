@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleSettings } from '../../../../domain/src/settings/settings.js';
 import type { SourceCommands } from '../../../../domain/src/transitions/domain.js';
-import { ADHOC_COMMANDS } from '../adhocStore.js';
+import { ADHOC_COMMANDS } from '../../transitions/adhocStore.js';
 import type { RunScheduleEvent } from '../../../../domain/src/transitions/schedule.js';
 import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
 

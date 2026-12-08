@@ -4,7 +4,7 @@ import { answers } from '@switchboard/core/folders/answers';
 import { serverBundlePath, serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
 import { lockAddress } from '@switchboard/core/folders/hookFolders';
 import { logLine } from '@switchboard/core/log';
-import { SchemaVersionRefused } from '@switchboard/core/db/store';
+import { SchemaVersionRefused } from '@switchboard/server';
 import { reportTools, reportUsage, usageLine } from '@switchboard/domain/reports/reports';
 import { claude } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';

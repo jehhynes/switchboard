@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { AccessQueries, PageDevice } from '@switchboard/core/db/access';
+import type { AccessQueries, PageDevice } from '../db/access.js';
 import type { IncomingHttpHeaders } from 'node:http';
 import { PAGE_SCRIPT_HASHES } from '@switchboard/web';
 

@@ -3,7 +3,7 @@ import type { SessionLimit } from '../../../../domain/src/model.js';
 import type { SessionLaunch } from '../../../../domain/src/contract/provider.js';
 import { usedSlots, nextStart, queueWaits } from '../../../../domain/src/transitions/starts.js';
 import type { LiveSession, QueuedItem, StartRecords } from '../../../../domain/src/transitions/starts.js';
-import { Harness, settings } from './flowHarness.js';
+import { Harness, settings } from '../../flow/test/flowHarness.js';
 
 // The scheduler and the wait reasons run on records built here: no store, no settings, no harness.
 

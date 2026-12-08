@@ -2,7 +2,7 @@ import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../db/store.js';
 import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import { createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';

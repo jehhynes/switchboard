@@ -11,7 +11,7 @@ import type { TriageFact } from '../../../../domain/src/transitions/triage.js';
 import { applyTriageEnd, applyTriageStart } from '../triageStore.js';
 import type { TriageConfig, TriageStore } from '../triageStore.js';
 import type { WorkQueries } from '../../db/work.js';
-import { playbooks, settings } from './flowHarness.js';
+import { playbooks, settings } from '../../flow/test/flowHarness.js';
 import { migrated } from '../../db/test/migrated.js';
 
 // The appliers run against an in-memory store.

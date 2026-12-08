@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Session } from '@switchboard/domain/model';
-import type { Store } from '@switchboard/core/db/store';
+import type { Store } from '../../db/store.js';
 import { ConversationLog } from '../conversationLog.js';
 import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug } from '@switchboard/claude';
 import type { ClaudeConversationDeps } from '@switchboard/claude';

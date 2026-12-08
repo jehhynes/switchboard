@@ -10,7 +10,7 @@ useTestHome();
 
 describe('server entry point', () => {
   it('prints the report usage text it printed before the report registry, claim its own line, and the withdrawn ticket report the general usage', async () => {
-    const usage = JSON.parse(readFileSync(new URL('../../../../packages/core/src/reports/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; claim: string };
+    const usage = JSON.parse(readFileSync(new URL('../../../../packages/server/src/reports/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; claim: string };
 
     expect(await start('report', 'blocked', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
     expect(await start('report', 'stage', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });

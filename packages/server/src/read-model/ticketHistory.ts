@@ -1,7 +1,7 @@
 import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
 import type { ReportTool } from '@switchboard/domain/reports/reports';
 import type { Session } from '@switchboard/domain/model';
-import type { TicketHistory } from '@switchboard/core/db/store';
+import type { TicketHistory } from '../db/store.js';
 import type { Registry } from '@switchboard/shared/registry';
 import { TICKET_HISTORY } from '@switchboard/shared/routes/historyRoutes';
 import { handleRoute } from '../routes/routeHandler.js';

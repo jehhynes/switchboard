@@ -1,7 +1,7 @@
 import type { ProviderDeclarations, ProviderKind, ProviderSessionView } from '../../contract/provider.js';
 import type { Session } from '../../model.js';
-// Core cannot depend on the provider packages, which depend on it, so core's tests take the built-in providers' real declarations, launches and
-// instructions from their source files, imported here only.
+// Domain cannot depend on the provider packages, which depend on it, so domain's tests take the built-in providers' real declarations, launches
+// and instructions from their source files, imported here only; the server's flow and store tests use the same set.
 import { CLAUDE, claudeLaunch, claudeStopTarget, NEEDS_HOOKS } from '../../../../claude/src/provider.js';
 import { CODEX, codexLaunch, codexStopTarget } from '../../../../codex/src/provider.js';
 import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';

@@ -1,4 +1,4 @@
-import type { PageStateQueries } from '@switchboard/core/db/pageState';
+import type { PageStateQueries } from '../db/pageState.js';
 import type { Snapshot } from './snapshot.js';
 import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
 import { isClientTerminal } from '../sessions/held.js';

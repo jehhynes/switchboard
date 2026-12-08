@@ -7,7 +7,7 @@ import { PROVIDERS, heldRecord } from '../../../../domain/src/providers/test/pro
 import { BACKOFF_MS, CLI_MARGIN_MS, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, waitsOnLimit } from '../../../../domain/src/transitions/limit.js';
 import type { LimitReading } from '../../../../domain/src/model.js';
 import { queueWaits } from '../../../../domain/src/transitions/starts.js';
-import { queueRecords, queuedItem } from '../startsStore.js';
+import { queueRecords, queuedItem } from '../../transitions/startsStore.js';
 import { Harness, HOUR, issue, MINUTE, T0 } from './flowHarness.js';
 
 const RESET = T0 + 2 * HOUR;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../../db/store.js';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/shared/routes/workItemActionRoutes';
 import type { ControlName, RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
 import { PageScopes } from '../../access/pageScopes.js';

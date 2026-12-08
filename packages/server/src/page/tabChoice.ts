@@ -1,4 +1,4 @@
-import type { Store } from '@switchboard/core/db/store';
+import type { Store } from '../db/store.js';
 import { TABS } from '@switchboard/shared/routes/pageEvents';
 import type { Hello } from '@switchboard/shared/routes/pageEvents';
 import { PAGE_TABS } from '@switchboard/shared/routes/tabRoutes';

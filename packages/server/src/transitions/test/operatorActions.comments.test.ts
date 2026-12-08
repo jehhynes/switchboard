@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Harness, HOUR, issue, T0 } from './flowHarness.js';
+import { Harness, HOUR, issue, T0 } from '../../flow/test/flowHarness.js';
 
 describe('Comments (PRD R87)', () => {
   it('adds a trimmed comment to an open or done work item and logs its text, oldest first', () => {

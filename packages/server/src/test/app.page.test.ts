@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import type { Exec } from '@switchboard/claude';
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../db/store.js';
 import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';

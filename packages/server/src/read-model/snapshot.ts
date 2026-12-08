@@ -3,7 +3,7 @@ import type { Approval, Comment, Link, Provider, QueueWait, Session, Ticket, Tri
 import type { ConversationState } from '@switchboard/domain/conversation/conversation';
 import type { Playbook } from '@switchboard/domain/settings/playbook';
 import type { Settings } from '@switchboard/domain/settings/settings';
-import type { Store } from '@switchboard/core/db/store';
+import type { Store } from '../db/store.js';
 import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
 import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 /**
@@ -15,7 +15,7 @@ import { effectiveFocus } from '@switchboard/domain/transitions/focus';
 import { defaultRepository, repoRoots } from '@switchboard/domain/git/repo';
 import { itemProvider, queueWaits } from '@switchboard/domain/transitions/starts';
 import { playbookChoices, taskPlaybook } from '@switchboard/domain/settings/playbook';
-import { queueRecords } from '@switchboard/core/transitions/startsStore';
+import { queueRecords } from '../transitions/startsStore.js';
 import { reopenRefusal } from '@switchboard/domain/transitions/workItemCommands';
 import { sessionViewOf } from '@switchboard/domain/providers/provider';
 import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';

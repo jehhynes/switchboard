@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
-import { liveSessions } from '../startsStore.js';
+import { liveSessions } from '../../transitions/startsStore.js';
 import { Harness, settings } from './flowHarness.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {

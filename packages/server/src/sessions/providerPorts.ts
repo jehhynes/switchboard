@@ -1,7 +1,7 @@
 import type { Exec, ProviderDeclaration, ProviderKind, ProviderContributions, ProviderPorts, ProviderRuntime } from '@switchboard/domain/contract/provider';
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
+import type { FlowEvent } from '../flow/flow.js';
 import type { RepeatedLog } from '@switchboard/core/log';
-import type { Store } from '@switchboard/core/db/store';
+import type { Store } from '../db/store.js';
 import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { Session } from '@switchboard/domain/model';
 import type { Registry } from '@switchboard/shared/registry';

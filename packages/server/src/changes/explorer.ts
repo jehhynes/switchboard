@@ -1,8 +1,8 @@
 import { realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, sep } from 'node:path';
 import { artifactsDir } from '@switchboard/core/folders/paths';
-import type { PageStateQueries } from '@switchboard/core/db/pageState';
-import type { WorkQueries } from '@switchboard/core/db/work';
+import type { PageStateQueries } from '../db/pageState.js';
+import type { WorkQueries } from '../db/work.js';
 import type { Settings } from '@switchboard/domain/settings/settings';
 import { ignoredByGit } from './changes.js';
 import { nodeGit } from '../git/command.js';

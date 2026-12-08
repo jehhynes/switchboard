@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { Store } from '@switchboard/core/db/store';
+import type { Store } from './db/store.js';
 import { PageAccess } from './access/pageAccess.js';
 import type { PageAddress } from './access/pageAddress.js';
 import type { PageScopes } from './access/pageScopes.js';

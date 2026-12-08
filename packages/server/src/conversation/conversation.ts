@@ -2,7 +2,7 @@ import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer } from '@switchboard/domain/conversation/conversation';
 import type { Provider, Session } from '@switchboard/domain/model';
 import type { ProviderSessionView, TerminalPrompt, TitleReader } from '@switchboard/domain/contract/provider';
-import type { Store } from '@switchboard/core/db/store';
+import type { Store } from '../db/store.js';
 import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, SessionLog, TerminalPrompts, ConversationStore } from '@switchboard/domain/contract/conversation';
 import type { ArtifactTag } from '@switchboard/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@switchboard/core/log';

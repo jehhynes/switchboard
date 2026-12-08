@@ -1,4 +1,4 @@
-import type { Store } from '@switchboard/core/db/store';
+import type { Store } from '../db/store.js';
 
 /** Stores work items numbered from 1 up to the highest of `workItems`, and each session of `sessions` in its work item, which a conversation's rows belong to by foreign key. */
 export function storeOwners(store: Store, workItems: readonly number[], sessions: Readonly<Record<string, number>>): void {

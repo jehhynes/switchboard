@@ -1,6 +1,6 @@
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { Worker } from 'node:worker_threads';
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../db/store.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { useAppHome, noCli, temp, writeSettings } from './appFixtures.js';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { FlowEvent } from '../flow.js';
+import type { FlowEvent } from '../../flow/flow.js';
 import type { ScheduleSettings } from '../../../../domain/src/settings/settings.js';
-import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
+import { Harness, MINUTE, playbooks, settings } from '../../flow/test/flowHarness.js';
 
 // What prompts, New session and schedules write to the store: tickets, work items, sessions, each event's detail, fact, refusal and
 // changes, and the schedules' state, with each event's refusal and actions (PRD R6, R82, R122).

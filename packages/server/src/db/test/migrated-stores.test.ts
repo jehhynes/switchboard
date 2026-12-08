@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { migratedStores } from '../../../tools/migrated-stores.js';
-import { Store } from '../src/db/store.js';
-import { SCHEMA_VERSION } from '../src/db/schema.js';
+import { migratedStores } from '../../../../../tools/migrated-stores.js';
+import { Store } from '../store.js';
+import { SCHEMA_VERSION } from '../schema.js';
 
 const version = (db: { prepare(sql: string): { get(): unknown } }) => (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
 

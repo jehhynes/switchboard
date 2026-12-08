@@ -1,5 +1,5 @@
 // The check of an operator event a work item action sends to the flow, from what the page's row action filled in.
-import type { FlowEvent } from '@switchboard/core/transitions/flow';
+import type { FlowEvent } from '../flow/flow.js';
 import type { RowOperatorEvent } from '../read-model/rows.js';
 
 /** Operator events a page's row controls may post (PRD R27). */

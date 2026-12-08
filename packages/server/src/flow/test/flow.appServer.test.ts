@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
-import { liveSessions } from '../startsStore.js';
+import { liveSessions } from '../../transitions/startsStore.js';
 import { Harness, settings } from './flowHarness.js';
 import { threadRecord } from '../../../../domain/src/providers/test/providers.js';
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { groupOf } from '../../../../domain/src/list/group.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
-import { liveSessions } from '../startsStore.js';
+import { liveSessions } from '../../transitions/startsStore.js';
 import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 
 // dev:question offers approval and done, so a resumed run can finish either way.

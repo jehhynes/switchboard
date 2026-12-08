@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { registry } from '@switchboard/shared/registry';
 import type { ClassifyInput, ProviderDeclaration, ProviderKind } from '@switchboard/domain/contract/provider';
-import type { FlowAction, FlowEvent } from '@switchboard/core/transitions/flow';
+import type { FlowAction, FlowEvent } from '../../flow/flow.js';
 import type { Settings } from '@switchboard/domain/settings/settings';
 import type { Source } from '@switchboard/domain/contract/source';
 import type { Ticket } from '@switchboard/domain/model';

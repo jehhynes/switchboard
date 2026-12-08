@@ -4,7 +4,7 @@ import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { Store } from '@switchboard/core/db/store';
+import { Store } from '../../db/store.js';
 import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
 import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

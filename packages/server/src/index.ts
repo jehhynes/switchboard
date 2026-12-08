@@ -35,3 +35,4 @@ export * from './read-model/rowTarget.js';
 export * from './work-item-actions/workActions.js';
 export * from './work-item-actions/builtInActions.js';
 export * from './contributions.js';
+export { SchemaVersionRefused } from './db/store.js';
