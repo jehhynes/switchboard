@@ -1,6 +1,10 @@
 import { join } from 'node:path';
-import { artifactsDir, observeRunners, onPath, conversationRules } from '@switchboard/core';
-import type { Exec, ProviderDeclaration, Reconciled, RepeatedWarnings, Restored, Session, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@switchboard/core';
+import { artifactsDir, onPath } from '@switchboard/core';
+import { observeRunners } from '@switchboard/domain/providers/runner';
+import { conversationRules } from '@switchboard/domain/conversation/conversationRules';
+import type { Exec, ProviderDeclaration, Reconciled, Restored, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@switchboard/domain/contract/provider';
+import type { RepeatedWarnings } from '@switchboard/domain/contract/log';
+import type { Session } from '@switchboard/domain/model';
 import type { ModelChoice } from '@switchboard/shared/routes/newSessionRoutes';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';

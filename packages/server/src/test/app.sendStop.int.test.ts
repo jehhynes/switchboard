@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { heldRecord } from '@switchboard/claude';
-import { Store, SUPERSEDED } from '@switchboard/core';
-import type { SessionRunner } from '@switchboard/core';
+import { Store } from '@switchboard/core';
+import { SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
+import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import { ROW_ACTION } from '@switchboard/shared/routes/workItemActionRoutes';
 import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
 import { SEND } from '@switchboard/shared/routes/conversationRoutes';

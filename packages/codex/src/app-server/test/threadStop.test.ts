@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FlowEvent, Session, SessionRunner, StopAction, StopFailure } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
+import type { SessionRunner, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
 import { codexProvider, codexStopTarget } from '../../provider.js';
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../../provider.js';
 import type { ThreadResumePorts } from '../threadResume.js';

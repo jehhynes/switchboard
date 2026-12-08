@@ -1,4 +1,4 @@
-import type { Session } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
 import { RESUME } from '@switchboard/shared/routes/sessionInputRoutes';
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';

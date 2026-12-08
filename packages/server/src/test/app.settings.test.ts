@@ -8,7 +8,7 @@ import { IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/shared/routes/settingsRoutes';
 import { Store } from '@switchboard/core';
 import type { ExtensionRoute } from '@switchboard/shared/routes/extensionRoutes';
-import type { SessionRunner } from '@switchboard/core';
+import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';

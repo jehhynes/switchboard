@@ -2,9 +2,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../columns.js';
 import { decodeApproval, decodeComment, decodeDoneSearchEntry, decodeLink, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../work.js';
-import type { NewTicket, NewWorkItem } from '../../transitions/domain.js';
+import type { NewTicket, NewWorkItem } from '../../../../domain/src/transitions/domain.js';
 import type { Change, ChangeRecorder } from '../changes.js';
-import type { ApprovalState } from '../../model.js';
+import type { ApprovalState } from '../../../../domain/src/model.js';
 import { migrated } from './migrated.js';
 
 const TICKET_ROW = {

@@ -1,7 +1,10 @@
 // Each session's questions (PRD R103): its ledger, shared by the runtime and the page, and the questions as the page sees and answers them.
-import { CONVERSATION_RETENTION } from '@switchboard/core';
+import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
 import { MAX_MESSAGE_CHARS } from '@switchboard/shared/routes/route';
-import type { ConversationMessage, ConversationQueries, ConversationReply, MessageAnswer, ProviderSessionView, Session, Store } from '@switchboard/core';
+import type { ConversationMessage, ConversationReply, MessageAnswer } from '@switchboard/domain/conversation/conversation';
+import type { ConversationQueries, Store } from '@switchboard/core';
+import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
 import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/shared/conversation/questions';
 import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@switchboard/shared/conversation/questions';
 import type { CardDraft, QuestionsView, CardDismissal, CardDraftChange } from '@switchboard/shared/routes/questionRoutes';

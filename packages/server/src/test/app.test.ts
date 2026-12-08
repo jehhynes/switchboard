@@ -3,9 +3,10 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, TEST_PLUGINS } from './sourcePlu
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
-import { reportTools, Store } from '@switchboard/core';
+import { reportTools } from '@switchboard/domain/reports/reports';
+import { Store } from '@switchboard/core';
 import type { Issue } from '@switchboard/shared/settings/issue';
-import type { SessionRunner } from '@switchboard/core';
+import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import { GithubCodeHost } from '@switchboard/github';
 import { describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';

@@ -1,8 +1,15 @@
-import type { FlowEvent, Playbook, Settings, Ticket, TicketHistory } from '@switchboard/core';
+import type { FlowEvent, TicketHistory } from '@switchboard/core';
+import type { Playbook } from '@switchboard/domain/settings/playbook';
+import type { Settings } from '@switchboard/domain/settings/settings';
+import type { Ticket } from '@switchboard/domain/model';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { handle, parsePlaybook, parseSettings, providerValues, reportTools } from '@switchboard/core';
+import { handle } from '@switchboard/core';
+import { parsePlaybook } from '@switchboard/domain/settings/playbook';
+import { parseSettings } from '@switchboard/domain/settings/settings';
+import { providerValues } from '@switchboard/domain/providers/provider';
+import { reportTools } from '@switchboard/domain/reports/reports';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@switchboard/claude';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { historyView } from '../history.js';

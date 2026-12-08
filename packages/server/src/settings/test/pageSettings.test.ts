@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WebSettings } from '@switchboard/core';
+import type { WebSettings } from '@switchboard/domain/settings/settings';
 import { DEFAULT_SETTINGS } from '../../test/providers.js';
 import { PageHub } from '../../page/pageHub.js';
 import { PageSettings } from '../pageSettings.js';

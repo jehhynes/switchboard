@@ -3,7 +3,7 @@ import type { Tabs } from './tabs.js';
 import type { ServerRoutes } from '../bridge/server.js';
 import type { MessageHandler } from '../bridge/messages.js';
 import type { IframeSender } from '../embedding/iframe.js';
-import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
 
 /** Opens the page's links in the Switchboard tab group, one tab per kind of `linkKinds` or site. */
 export function tabGroupHandler(routes: Promise<ServerRoutes>, linkKinds: LinkKinds): MessageHandler<IframeSender> {

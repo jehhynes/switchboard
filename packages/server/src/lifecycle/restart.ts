@@ -1,9 +1,8 @@
-import { rotateLog } from '@switchboard/core';
-import type { LogLevel } from '@switchboard/core';
+import { rotateLog, switchboardFolderOf } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { switchboardFolderOf } from '@switchboard/core';
 import { buildOf } from '../install/bundle.js';
 
 /** How often the server looks at the installed bundle and, while a restart waits, whether it is quiet. */

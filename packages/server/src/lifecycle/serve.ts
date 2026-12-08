@@ -1,5 +1,5 @@
 import { logLine, serverRecordPath, switchboardFolderOf } from '@switchboard/core';
-import type { LogLevel } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import { PAUSED } from '../activity.js';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { SessionLimit } from '../../model.js';
-import type { SessionLaunch } from '../../contract/provider.js';
-import { usedSlots, nextStart, queueWaits } from '../starts.js';
-import type { LiveSession, QueuedItem, StartRecords } from '../starts.js';
+import type { SessionLimit } from '../../../../domain/src/model.js';
+import type { SessionLaunch } from '../../../../domain/src/contract/provider.js';
+import { usedSlots, nextStart, queueWaits } from '../../../../domain/src/transitions/starts.js';
+import type { LiveSession, QueuedItem, StartRecords } from '../../../../domain/src/transitions/starts.js';
 import { Harness, settings } from './flowHarness.js';
 
 // The scheduler and the wait reasons run on records built here: no store, no settings, no harness.

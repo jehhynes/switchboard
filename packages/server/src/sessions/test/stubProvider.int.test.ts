@@ -1,4 +1,8 @@
-import type { ClassifyInput, PolledTicket, ProviderValues, Session, SourcePlugin, StartAction, StopAction, ConversationPorts, NativeRequest, ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/core';
+import type { ClassifyInput, ProviderValues, StartAction, StopAction, ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/domain/contract/provider';
+import type { PolledTicket, SourcePlugin } from '@switchboard/domain/contract/source';
+import type { Session } from '@switchboard/domain/model';
+import type { ConversationPorts } from '@switchboard/domain/contract/conversation';
+import type { NativeRequest } from '@switchboard/shared/routes/sessionRoutes';
 import type { HolderLookup } from '@switchboard/holder';
 import { ROW_ACTION } from '@switchboard/shared/routes/workItemActionRoutes';
 import { ANSWER } from '@switchboard/shared/routes/sessionInputRoutes';

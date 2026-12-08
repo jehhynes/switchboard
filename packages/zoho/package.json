@@ -21,7 +21,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/core": "*",
+    "@switchboard/domain": "*",
     "@switchboard/shared": "*"
   },
   "devDependencies": {

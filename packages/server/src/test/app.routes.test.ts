@@ -1,4 +1,4 @@
-import { reportTools } from '@switchboard/core';
+import { reportTools } from '@switchboard/domain/reports/reports';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as extensionRoutes from '@switchboard/shared/routes/extensionRoutes';

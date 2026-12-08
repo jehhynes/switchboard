@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import headless from '@xterm/headless';
-import type { PromptKey } from '@switchboard/core';
+import type { PromptKey } from '@switchboard/domain/contract/conversation';
 import type { ScreenPrompt } from '@switchboard/shared/routes/sessionRoutes';
 import { menuCursor } from './input.js';
 

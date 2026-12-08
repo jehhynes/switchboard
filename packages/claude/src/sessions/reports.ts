@@ -1,4 +1,5 @@
-import type { Restored, Session } from '@switchboard/core';
+import type { Restored } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
 import { isHeld } from './record.js';
 
 /** The variable Claude Code sets in its sessions' shells to the ID of the copy that runs (mechanics M63). */

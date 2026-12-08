@@ -1,9 +1,8 @@
-import { rotateLog } from '@switchboard/core';
-import type { LogLevel } from '@switchboard/core';
+import { rotateLog, answers } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { answers } from '@switchboard/core';
 import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, killTree, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { ConnectOptions, HolderRecord, SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { currentHolderBuild, reserveHolderBuild } from '../install/holderInstall.js';

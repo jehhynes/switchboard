@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
-import type { LimitReading, LiveState, MarkerReading, ProviderRecord, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@switchboard/core';
+import type { LimitReading, ProviderRecord, Session } from '@switchboard/domain/model';
+import type { LiveState, MarkerReading, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@switchboard/domain/contract/provider';
 import { artifactsDir } from '@switchboard/core';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';

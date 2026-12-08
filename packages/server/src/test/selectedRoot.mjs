@@ -2,7 +2,7 @@
 // Claude alone under another label, session view and limit continuation, GitHub's issue link kind without its pull request kind, and one more work item action. A test gives the server
 // these contributions and names this file as the snapshot worker script, which, run as the worker, gives the worker the same ones.
 import { claude } from '@switchboard/claude';
-import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { BUILT_IN_ACTIONS, isSnapshotWorker, runSnapshotWorker, workAction, workActionRegistry } from '@switchboard/server';
 

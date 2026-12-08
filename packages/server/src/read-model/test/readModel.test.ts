@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { PERMISSION_PROMPT, heldRecord } from '@switchboard/claude';
-import { MESSAGES, QUESTION_CARD } from '@switchboard/core';
+import { MESSAGES } from '@switchboard/core';
+import { QUESTION_CARD, turnOf } from '@switchboard/domain/list/group';
 import { wakeText } from '@switchboard/shared/list/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { turnOf } from '@switchboard/core/group';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
 import type { PageRow } from '../readModel.js';
 import { CONTROL_GLYPHS } from '../rows.js';

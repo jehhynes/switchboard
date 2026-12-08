@@ -1,5 +1,8 @@
-import type { LogLevel, Reservation, Session, ProviderSessionView } from '@switchboard/core';
-import { SUPERSEDED } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { Reservation } from '@switchboard/domain/contract/conversation';
+import type { Session } from '@switchboard/domain/model';
+import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
+import { SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
 import { CONSOLE_INPUT } from '@switchboard/shared/routes/sessionInputRoutes';
 import type { ConsoleInput } from '@switchboard/shared/routes/sessionInputRoutes';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';

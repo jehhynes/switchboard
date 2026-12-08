@@ -1,9 +1,9 @@
-import type { FactLog } from '../transitions/historyLine.js';
-import { keptReport } from './reports.js';
-import type { ReportChanges, ReportFact, ReportReads, ReportTool } from './reports.js';
-import type { Session } from '../model.js';
+import type { FactLog } from '@switchboard/domain/transitions/historyLine';
+import { keptReport } from '@switchboard/domain/reports/reports';
+import type { ReportChanges, ReportFact, ReportReads, ReportTool } from '@switchboard/domain/reports/reports';
+import type { Session } from '@switchboard/domain/model';
 import type { ConversationQueries } from '../db/conversation.js';
-import type { Playbook } from '../settings/playbook.js';
+import type { Playbook } from '@switchboard/domain/settings/playbook';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Registry } from '@switchboard/shared/registry';

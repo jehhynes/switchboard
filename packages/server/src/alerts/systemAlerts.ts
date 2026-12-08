@@ -1,4 +1,4 @@
-import type { LogLevel } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import { spawn } from 'node:child_process';
 import { win32 } from 'node:path';
 import { browserCommand, launchEnvironment } from '../launch.js';

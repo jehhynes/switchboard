@@ -4,9 +4,10 @@ import { pathToFileURL } from 'node:url';
 import { registry } from '@switchboard/shared/registry';
 import type { Issue } from '@switchboard/shared/settings/issue';
 import type { Result, Schema } from '@switchboard/shared/routes/schema';
-import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin, SourceSettings } from '@switchboard/core';
-import { linksIn } from '@switchboard/core/linkKinds';
-import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin } from '@switchboard/domain/contract/source';
+import type { SourceSettings } from '@switchboard/domain/settings/settings';
+import { linksIn } from '@switchboard/domain/links/linkKinds';
+import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
 import { findBash } from './bash.js';
 
 const BASH = findBash(process.platform, process.env);

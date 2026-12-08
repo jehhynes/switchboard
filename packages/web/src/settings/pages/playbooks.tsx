@@ -1,4 +1,4 @@
-import { playbookOptions, reportTools } from '@switchboard/core/reports';
+import { playbookOptions, reportTools } from '@switchboard/domain/reports/reports';
 import { type Json, type JsonObject, clone } from '@switchboard/shared/routes/settingsRoutes';
 import { Errors } from '../fieldRows.js';
 import { type Field, SEGMENT, type Section, type SectionView, defaultProvider, fieldView, getAt, isObject, json, providerName, withCurrent } from '../fields.js';

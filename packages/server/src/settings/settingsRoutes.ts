@@ -1,6 +1,6 @@
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/shared/routes/settingsRoutes';
-import { TEMPLATE_VARIABLES } from '@switchboard/core';
-import type { ProviderDeclarations } from '@switchboard/core';
+import { TEMPLATE_VARIABLES } from '@switchboard/domain/settings/template';
+import type { ProviderDeclarations } from '@switchboard/domain/contract/provider';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';

@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
+import type { SessionRunner, ResumeLaunch } from '@switchboard/domain/contract/provider';
 import type { HolderLookup, SessionEntry } from '@switchboard/holder';
 import { HOOKS_REQUIRED } from '../codeMode.js';
 import { HeldResume } from '../heldResume.js';
-import type { ResumeLaunch } from '@switchboard/core';
 import type { HeldResumePorts } from '../heldResume.js';
 import { NOT_HELD } from '../../view.js';
 import { heldRecord } from '../record.js';

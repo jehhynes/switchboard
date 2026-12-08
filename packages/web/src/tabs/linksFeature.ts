@@ -6,7 +6,7 @@ import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
 import { h } from 'preact';
 import type { ComponentType } from 'preact';
 import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
-import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from './tabSets.js';

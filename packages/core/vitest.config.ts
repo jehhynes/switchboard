@@ -14,10 +14,18 @@ export default defineConfig({
     include: ['src/**/test/**/*.test.ts', 'test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      // Shared's marks and report arguments are tested here, beside the grouping rules and report tools that use them.
+      // Shared's report arguments and the domain modules the flow and store tests exercise are tested here, through the store.
       allowExternal: true,
-      include: ['**/core/src/**/*.ts', '**/shared/src/list/marks.ts', '**/shared/src/reports/reportArgs.ts'],
-      exclude: ['**/core/src/**/test/**', '**/core/src/index.ts'],
+      include: [
+        '**/core/src/**/*.ts',
+        '**/shared/src/reports/reportArgs.ts',
+        '**/domain/src/conversation/{conversation,conversationRules}.ts',
+        '**/domain/src/git/repo.ts',
+        '**/domain/src/providers/provider.ts',
+        '**/domain/src/reports/reports.ts',
+        '**/domain/src/transitions/{approval,domain,doneCheck,focus,historyLine,limit,observation,sessionHistory,sessionStart,starts}.ts',
+      ],
+      exclude: ['**/src/**/test/**', '**/core/src/index.ts'],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },
   },

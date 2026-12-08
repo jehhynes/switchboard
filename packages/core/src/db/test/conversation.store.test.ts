@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { storeOwners } from './owners.js';
-import { CONVERSATION_RETENTION, Store, TURN_SLACK_MS } from '../../index.js';
+import { CONVERSATION_RETENTION, TURN_SLACK_MS } from '@switchboard/domain/conversation/conversation';
+import { Store } from '../../index.js';
 import { SCHEMA_VERSION } from '../schema.js';
-import type { ConversationReply } from '../../index.js';
+import type { ConversationReply } from '@switchboard/domain/conversation/conversation';
 import { migrated } from './migrated.js';
 
 const dirs: string[] = [];

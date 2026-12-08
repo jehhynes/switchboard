@@ -1,4 +1,4 @@
-import { SCHEDULE_FIELDS } from '@switchboard/core/settingsSections';
+import { SCHEDULE_FIELDS } from '@switchboard/domain/settings/sections';
 import { type Field, type Section, declaredAt, getAt, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';

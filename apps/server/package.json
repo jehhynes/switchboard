@@ -16,6 +16,7 @@
     "@switchboard/claude": "*",
     "@switchboard/codex": "*",
     "@switchboard/core": "*",
+    "@switchboard/domain": "*",
     "@switchboard/github": "*",
     "@switchboard/holder": "*",
     "@switchboard/server": "*",

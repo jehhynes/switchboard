@@ -1,15 +1,15 @@
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
-import type { ProviderInstructions, SessionLaunch } from '../../contract/provider.js';
-import { providerValues, sessionViewOf } from '../../providers/provider.js';
-import type { PolledTicket, SourceIdentity } from '../../contract/source.js';
-import { parsePlaybook } from '../../settings/playbook.js';
-import { reportTools } from '../../reports/reports.js';
-import type { Playbook } from '../../settings/playbook.js';
-import { parseSettings } from '../../settings/settings.js';
-import type { Settings } from '../../settings/settings.js';
+import type { ProviderInstructions, SessionLaunch } from '../../../../domain/src/contract/provider.js';
+import { providerValues, sessionViewOf } from '../../../../domain/src/providers/provider.js';
+import type { PolledTicket, SourceIdentity } from '../../../../domain/src/contract/source.js';
+import { parsePlaybook } from '../../../../domain/src/settings/playbook.js';
+import { reportTools } from '../../../../domain/src/reports/reports.js';
+import type { Playbook } from '../../../../domain/src/settings/playbook.js';
+import { parseSettings } from '../../../../domain/src/settings/settings.js';
+import type { Settings } from '../../../../domain/src/settings/settings.js';
 import { Store } from '../../db/store.js';
-import { builtInSessions, PROVIDERS, providerSettings } from '../../providers/test/providers.js';
+import { builtInSessions, PROVIDERS, providerSettings } from '../../../../domain/src/providers/test/providers.js';
 import { migrated } from '../../db/test/migrated.js';
 
 const defaults = parseSettings('{}', PROVIDERS);

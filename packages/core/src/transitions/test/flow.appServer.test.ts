@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { usedSlots } from '../starts.js';
+import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../startsStore.js';
 import { Harness, settings } from './flowHarness.js';
-import { threadRecord } from '../../providers/test/providers.js';
+import { threadRecord } from '../../../../domain/src/providers/test/providers.js';
 
 function start(h: Harness) {
   const action = h.act({type:'adhoc',prompt:'Do work',repoRoot:'D:/scratch',start:true})[0] as Extract<FlowAction,{type:'start-session'}>;

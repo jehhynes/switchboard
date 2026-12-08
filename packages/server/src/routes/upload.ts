@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@switchboard/shared/routes/route';
-import type { LogLevel } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { UploadRoute } from '@switchboard/shared/routes/route';
 import { failed, json, queryOf } from './jsonReplies.js';
 import type { RefusalBody, Reply, RouteContext } from './routeHandler.js';

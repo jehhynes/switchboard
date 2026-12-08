@@ -1,4 +1,4 @@
-import type { SourcePlugin } from '@switchboard/core';
+import type { SourcePlugin } from '@switchboard/domain/contract/source';
 import { ZOHO_SETTINGS } from './config.js';
 import type { ZohoConfig } from './config.js';
 import { commandToken, deskClient } from './desk.js';

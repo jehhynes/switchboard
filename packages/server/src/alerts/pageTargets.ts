@@ -1,4 +1,4 @@
-import type { AlertSurface } from '@switchboard/core';
+import type { AlertSurface } from '@switchboard/domain/settings/sections';
 import { PAGE_FOCUS } from '@switchboard/shared/routes/selectionRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';

@@ -1,6 +1,6 @@
 // The name Claude Code gives a session (architecture.md § Web page, Earlier sessions), read from its transcript through a cursor the session's
 // other reads also feed, so only what was appended since is read and a rename shows on the page's next poll.
-import type { Session } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
 import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
 /** How long a Claude session whose transcript was not found waits before it is looked for again. */

@@ -1,6 +1,6 @@
-import { approve } from './approval.js';
-import type { ApprovalFact, ApproveEvent } from './approval.js';
-import type { FactLog } from './historyLine.js';
+import { approve } from '@switchboard/domain/transitions/approval';
+import type { ApprovalFact, ApproveEvent } from '@switchboard/domain/transitions/approval';
+import type { FactLog } from '@switchboard/domain/transitions/historyLine';
 import type { WorkQueries } from '../db/work.js';
 
 /** The work queries Approve reads and writes. */

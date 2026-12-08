@@ -1,5 +1,6 @@
 import { Store } from '@switchboard/core';
-import type { LogLevel, NewTicket } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { NewTicket } from '@switchboard/domain/transitions/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../../activity.js';
 import type { Config } from '../../settings/config.js';

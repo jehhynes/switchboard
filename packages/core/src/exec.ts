@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, join, posix, win32 } from 'node:path';
-import type { Exec } from './contract/provider.js';
+import type { Exec } from '@switchboard/domain/contract/provider';
 
 /**
  * Puts an absolute executable path's directory first on PATH, because an npm launcher runs `node` from PATH and nvm installs `node` beside it.

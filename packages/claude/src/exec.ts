@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import type { ExecResult } from '@switchboard/core';
+import type { ExecResult } from '@switchboard/domain/contract/provider';
 import { executableDirOnPath } from '@switchboard/core';
 
 export { cliEnvironment, spawnExec } from '@switchboard/core';
-export type { Exec, ExecOptions, ExecResult } from '@switchboard/core';
+export type { Exec, ExecOptions, ExecResult } from '@switchboard/domain/contract/provider';
 
 /** The message for a Claude Code CLI the server could not find. */
 export function claudeNotFound(claudePath: string): string {

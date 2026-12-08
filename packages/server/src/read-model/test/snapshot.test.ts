@@ -1,10 +1,11 @@
-import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
+import type { HistoryEvent, Store as StoreType } from '@switchboard/core';
+import type { Session, WorkItemStatus } from '@switchboard/domain/model';
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { sessionViewOf } from '@switchboard/core';
-import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
-import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
+import { sessionViewOf } from '@switchboard/domain/providers/provider';
+import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@switchboard/claude';
+import { PERMISSION_PROMPT as CODEX_APPROVAL, threadRecord } from '@switchboard/codex';
 import { sessionView, stateView } from '../../conversation/conversation.js';
 import { pageList, readModel } from '../readModel.js';
 import { historyView, sessionOpen } from '../history.js';
@@ -14,8 +15,6 @@ import { buildSnapshot } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
-import { heldRecord } from '@switchboard/claude';
-import { threadRecord } from '@switchboard/codex';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 // Every kind of session each consumer of a session's provider facts draws: rows, the read model, the console, the conversation view and History.

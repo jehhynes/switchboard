@@ -3,7 +3,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Menu, placeInView } from '../shell/menu.js';
 import { ProviderMark } from '../shell/providerIcons.js';
-import { sessionIcon } from '@switchboard/core/group';
+import { sessionIcon } from '@switchboard/domain/list/group';
 import { SESSION_ICONS, SESSION_TONES } from '@switchboard/shared/list/marks';
 import type { IconTone, SessionIcon } from '@switchboard/shared/list/marks';
 import { timeAgo as ago, timeAt } from '@switchboard/shared/time';

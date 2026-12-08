@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sessionViewOf } from '@switchboard/core';
+import { sessionViewOf } from '@switchboard/domain/providers/provider';
 import { TICKET_HISTORY } from '@switchboard/shared/routes/historyRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';

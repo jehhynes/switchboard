@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { approvalLine, approve, keptWhenDone, returnsToApproval } from '../approval.js';
+import { approvalLine, approve, keptWhenDone, returnsToApproval } from '../../../../domain/src/transitions/approval.js';
 import type { FlowAction } from '../flow.js';
-import type { WorkItemStatus } from '../../model.js';
-import type { PolledTicket } from '../../contract/source.js';
+import type { WorkItemStatus } from '../../../../domain/src/model.js';
+import type { PolledTicket } from '../../../../domain/src/contract/source.js';
 import { HOUR, Harness, T0, issue, playbooks } from './flowHarness.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {

@@ -1,4 +1,4 @@
-import type { ViewSettings, WebSettings } from '@switchboard/core';
+import type { ViewSettings, WebSettings } from '@switchboard/domain/settings/settings';
 import { SETTINGS, SETTINGS_RELOADED } from '@switchboard/shared/routes/pageEvents';
 import type { PageHub } from '../page/pageHub.js';
 

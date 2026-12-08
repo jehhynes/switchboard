@@ -1,4 +1,4 @@
-import type { ProviderInstructions } from '@switchboard/core';
+import type { ProviderInstructions } from '@switchboard/domain/contract/provider';
 
 /**
  * What a Codex session is told. A background Codex run cannot wait on the operator mid-turn, so it reports its question and ends its turn

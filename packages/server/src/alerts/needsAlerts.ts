@@ -1,4 +1,5 @@
-import type { AlertSurface, LogLevel } from '@switchboard/core';
+import type { AlertSurface } from '@switchboard/domain/settings/sections';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import { NEEDS } from '@switchboard/shared/routes/pageEvents';
 import type { PageHub } from '../page/pageHub.js';
 import type { Snapshot } from '../read-model/snapshot.js';

@@ -1,4 +1,5 @@
-import type { FlowEvent, FlowResult, ProviderKind } from '@switchboard/core';
+import type { FlowEvent, FlowResult } from '@switchboard/core';
+import type { ProviderKind } from '@switchboard/domain/contract/provider';
 import type { Registry } from '@switchboard/shared/registry';
 import type { Track } from '../activity.js';
 import type { LimitContinue } from '../sessions/limitContinue.js';

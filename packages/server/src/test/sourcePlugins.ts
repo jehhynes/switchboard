@@ -1,5 +1,6 @@
 import { githubCodeHost, githubPlugin } from '@switchboard/github';
-import type { CodeHost, SourceSettings } from '@switchboard/core';
+import type { CodeHost } from '@switchboard/domain/contract/codeHost';
+import type { SourceSettings } from '@switchboard/domain/settings/settings';
 import { zohoPlugin } from '@switchboard/zoho';
 import { pluginSet } from '../sources/plugins.js';
 import { keyLabelsOf } from '../read-model/rows.js';

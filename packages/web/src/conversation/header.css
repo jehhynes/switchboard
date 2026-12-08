@@ -24,7 +24,7 @@
 button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--sb-muted); padding: 0; border-radius: 4px; cursor: pointer; }
 button.actions:hover { background: var(--sb-toolbar-hover); }
 /* Session state icons (architecture.md § Conversation view): one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
-   muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/core/src/list/group.ts). */
+   muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/shared/src/list/marks.ts). */
 .codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; font-size: 13px; line-height: 1; color: var(--sb-muted); }
 .codicon.state-icon.tone-attention { color: var(--sb-warning); }
 .codicon.state-icon.tone-error { color: var(--sb-error); }

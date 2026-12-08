@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ExecResult } from '@switchboard/core';
+import type { ExecResult } from '@switchboard/domain/contract/provider';
 import { classifyCodex } from '../classifier.js';
 import type { CodexClassifyInput } from '../classifier.js';
 

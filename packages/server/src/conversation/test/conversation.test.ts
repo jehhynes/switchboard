@@ -1,8 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, sessionViewOf } from '@switchboard/core';
-import type { Session as StoredSession } from '@switchboard/core';
+import { backgroundDetail } from '@switchboard/domain/list/group';
+import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
+import { sessionViewOf } from '@switchboard/domain/providers/provider';
+import type { Session as StoredSession } from '@switchboard/domain/model';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, SessionConversation, heldRecord } from '@switchboard/claude';
 import { sessionView } from '../conversation.js';
 import { QUESTIONS_SETTLE_MS } from '../questions.js';

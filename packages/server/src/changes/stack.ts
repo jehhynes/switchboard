@@ -1,8 +1,9 @@
 import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import type { CodeHost, Link, PullStack, StackPull, StackQuery, StackResult } from '@switchboard/core';
-import { isPullRequest, linkKey } from '@switchboard/core/linkKinds';
-import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { CodeHost, PullStack, StackPull, StackQuery, StackResult } from '@switchboard/domain/contract/codeHost';
+import type { Link } from '@switchboard/domain/model';
+import { isPullRequest, linkKey } from '@switchboard/domain/links/linkKinds';
+import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
 import { BASE_REFS, etagOf, noFolder } from './changes.js';
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit } from '../git/command.js';

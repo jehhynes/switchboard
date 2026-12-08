@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { PolledTicket } from '../../contract/source.js';
+import type { PolledTicket } from '../../../../domain/src/contract/source.js';
 import { MESSAGES } from '../flow.js';
 import { Harness, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, only } from './flowFixtures.js';
-import { heldRecord } from '../../providers/test/providers.js';
+import { heldRecord } from '../../../../domain/src/providers/test/providers.js';
 
 describe('limits and the one-session-in-a-turn rule', () => {
   it('ends only the sessions a roster read looked for, so a start confirmed during the read survives it', () => {

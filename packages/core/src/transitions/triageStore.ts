@@ -1,13 +1,13 @@
 import type { ClaimQueries } from '../db/claims.js';
-import type { FactLog } from './historyLine.js';
-import type { Ticket, Triage, WorkItem } from '../model.js';
-import { taskPlaybook } from '../settings/playbook.js';
-import type { Playbook } from '../settings/playbook.js';
+import type { FactLog } from '@switchboard/domain/transitions/historyLine';
+import type { Ticket, Triage, WorkItem } from '@switchboard/domain/model';
+import { taskPlaybook } from '@switchboard/domain/settings/playbook';
+import type { Playbook } from '@switchboard/domain/settings/playbook';
 import type { SessionQueries } from '../db/sessions.js';
-import { defaultRepository } from '../git/repo.js';
-import type { Settings } from '../settings/settings.js';
-import { lastActedOn, startTriage, triageCancelled, triageFailed, triageSucceeded } from './triage.js';
-import type { Attempt, EndChanges, ActedOn, TriageAction, TriagedItem, TriagedStatus, TriageEvent, TriageFact } from './triage.js';
+import { defaultRepository } from '@switchboard/domain/git/repo';
+import type { Settings } from '@switchboard/domain/settings/settings';
+import { lastActedOn, startTriage, triageCancelled, triageFailed, triageSucceeded } from '@switchboard/domain/transitions/triage';
+import type { Attempt, EndChanges, ActedOn, TriageAction, TriagedItem, TriagedStatus, TriageEvent, TriageFact } from '@switchboard/domain/transitions/triage';
 import type { WorkQueries } from '../db/work.js';
 import { fail, queue, setStatus } from './statusStore.js';
 

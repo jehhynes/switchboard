@@ -1,11 +1,23 @@
-import type { ProviderDeclarations, ProviderSessionView, Approval, Comment, ConversationState, Link, Playbook, Provider, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
+import type { ProviderDeclarations, ProviderSessionView } from '@switchboard/domain/contract/provider';
+import type { Approval, Comment, Link, Provider, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@switchboard/domain/model';
+import type { ConversationState } from '@switchboard/domain/conversation/conversation';
+import type { Playbook } from '@switchboard/domain/settings/playbook';
+import type { Settings } from '@switchboard/domain/settings/settings';
+import type { Store } from '@switchboard/core';
 import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
 import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 /**
  * The snapshot every window and the read model are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
-import { builtInSource, effectiveFocus, defaultRepository, itemProvider, playbookChoices, taskPlaybook, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
+import { builtInSource } from '@switchboard/domain/sources/builtInSources';
+import { effectiveFocus } from '@switchboard/domain/transitions/focus';
+import { defaultRepository, repoRoots } from '@switchboard/domain/git/repo';
+import { itemProvider, queueWaits } from '@switchboard/domain/transitions/starts';
+import { playbookChoices, taskPlaybook } from '@switchboard/domain/settings/playbook';
+import { queueRecords } from '@switchboard/core';
+import { reopenRefusal } from '@switchboard/domain/transitions/workItemCommands';
+import { sessionViewOf } from '@switchboard/domain/providers/provider';
 import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
 import type { HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';

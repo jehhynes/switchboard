@@ -1,6 +1,8 @@
-import type { LiveState } from '@switchboard/core';
+import type { LiveState } from '@switchboard/domain/contract/provider';
 import type { BackgroundCounts } from '@switchboard/shared/routes/sessionRoutes';
-import { BACKGROUND_DETAIL, backgroundDetail, NODE_NAME, scriptFolder } from '@switchboard/core';
+import { BACKGROUND_DETAIL, backgroundDetail } from '@switchboard/domain/list/group';
+import { NODE_NAME } from '@switchboard/domain/settings/settings';
+import { scriptFolder } from '@switchboard/core';
 import { PERMISSION_PROMPT } from '../view.js';
 
 export { BACKGROUND_DETAIL };

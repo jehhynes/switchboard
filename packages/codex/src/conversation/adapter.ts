@@ -1,6 +1,9 @@
-import type { ConversationMessage, LogLevel, Session, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard } from '@switchboard/core';
-import type { ContextParts, ContextView, ProviderContextDetails, SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
-import { SUPERSEDED } from '@switchboard/core';
+import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { Session } from '@switchboard/domain/model';
+import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ResolveGuard, SendGuard } from '@switchboard/domain/contract/conversation';
+import type { ContextParts, ContextView, NativeRequest, ProviderContextDetails, SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
+import { SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';

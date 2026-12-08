@@ -1,5 +1,10 @@
-import { MESSAGES, observeRunners, QUESTION_CARD, waitsOnLimit } from '@switchboard/core';
-import type { LimitReading, ObservedSession, Observations, ProviderEvent, RepeatedWarnings, Session, SessionRunner } from '@switchboard/core';
+import { MESSAGES } from '@switchboard/core';
+import { observeRunners } from '@switchboard/domain/providers/runner';
+import { QUESTION_CARD } from '@switchboard/domain/list/group';
+import { waitsOnLimit } from '@switchboard/domain/transitions/limit';
+import type { LimitReading, Session } from '@switchboard/domain/model';
+import type { ObservedSession, Observations, ProviderEvent, SessionRunner } from '@switchboard/domain/contract/provider';
+import type { RepeatedWarnings } from '@switchboard/domain/contract/log';
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
 import type { ClaudeTranscripts } from '../transcript/file.js';

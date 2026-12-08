@@ -1,6 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
-import type { DoneCheck, ProviderRecord, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '../model.js';
-import { TURN_STATES } from '../conversation/conversation.js';
+import type { DoneCheck, ProviderRecord, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '@switchboard/domain/model';
+import { TURN_STATES } from '@switchboard/domain/conversation/conversation';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import { insertRow, updateRow } from './work.js';

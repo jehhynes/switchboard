@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { registry } from '@switchboard/shared/registry';
-import type { FlowEvent, ProviderKind, Reconciled, Session, StartResult, StartSession, StopFailure } from '@switchboard/core';
+import type { FlowEvent } from '@switchboard/core';
+import type { ProviderKind, Reconciled, StartResult, StopFailure } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
+import type { StartSession } from '@switchboard/domain/transitions/sessionStart';
 import { SessionLanes } from '../lanes.js';
 import { SessionStarts, folderRefusal } from '../sessionStarts.js';
 

@@ -21,6 +21,7 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@switchboard/domain": "*",
     "@switchboard/shared": "*"
   }
 }

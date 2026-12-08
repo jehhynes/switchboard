@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { failedAtTriage } from '../../list/group.js';
-import { usedSlots } from '../starts.js';
+import { failedAtTriage } from '../../../../domain/src/list/group.js';
+import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../startsStore.js';
 import { Harness, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, QUESTION_REPORTS, FINISH, BOTH, only } from './flowFixtures.js';

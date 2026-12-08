@@ -1,11 +1,10 @@
-import { isRecord } from '../response.js';
-import type { AssignmentLookup } from '@switchboard/core';
+import { isRecord, checkNodes, ResponseError } from '../response.js';
+import type { AssignmentLookup } from '@switchboard/domain/contract/source';
 import type { GithubConfig } from '../config.js';
 import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';
 import { keyOf, ownerName, refOf } from './keys.js';
 import { boardItem } from './board.js';
-import { checkNodes, ResponseError } from '../response.js';
 import type { ProjectItem } from './board.js';
 import type { IssueId } from './keys.js';
 

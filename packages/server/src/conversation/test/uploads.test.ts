@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, s
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Session as StoredSession } from '@switchboard/core';
+import type { Session as StoredSession } from '@switchboard/domain/model';
 import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/shared/routes/sessionInputRoutes';
 import { heldRecord } from '@switchboard/claude';
 import { PageScopes } from '../../access/pageScopes.js';

@@ -1,5 +1,5 @@
 // The built-in work item actions, each an operator event the flow runs (PRD R27), in the row menu's order.
-import { activeSession, groupOf, ownPrompt, retries } from '@switchboard/core/group';
+import { activeSession, groupOf, ownPrompt, retries } from '@switchboard/domain/list/group';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';

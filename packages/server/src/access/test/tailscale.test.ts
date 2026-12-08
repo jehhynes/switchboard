@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Exec, ExecResult } from '@switchboard/core';
+import type { Exec, ExecResult } from '@switchboard/domain/contract/provider';
 import { tailscaleIdentity } from '../tailscale.js';
 
 /** `tailscale status --json` as Tailscale 1.98 prints it, cut to the fields read, with another user's peer whose UserID comes later. */

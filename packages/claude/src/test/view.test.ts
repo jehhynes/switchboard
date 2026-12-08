@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Session } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
 import { CLAUDE_TERMINAL } from '../sessions/terminal.js';
 import { claudeView, NOT_HELD, PERMISSION_PROMPT, START_PROMPT } from '../view.js';
 import { heldRecord } from '../sessions/record.js';

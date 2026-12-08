@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { ARTIFACTS_ENV, artifactsDir } from '@switchboard/core';
+import { ARTIFACTS_ENV } from '@switchboard/domain/conversation/conversationRules';
+import { artifactsDir, executableDirOnPath, executableFile } from '@switchboard/core';
 import { PERMISSION_MODES } from '../settings.js';
-import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, PermissionMode, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/core';
+import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/domain/contract/provider';
+import type { PermissionMode, Session } from '@switchboard/domain/model';
 import { HolderError, killTree, processTable } from '@switchboard/holder';
 import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwner } from '@switchboard/holder';
-import { executableDirOnPath, executableFile } from '@switchboard/core';
 import { markerState } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
 import { readMarkers } from '../hooks/install.js';

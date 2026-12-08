@@ -4,7 +4,7 @@ import type { ProviderSessionView } from '../contract/provider.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from '../transitions/limit.js';
 import type { BackgroundCounts } from '@switchboard/shared/routes/sessionRoutes';
 
-// Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@switchboard/core/group`.
+// Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@switchboard/domain/list/group`.
 
 /** The state detail of a `running` session whose turn ended while background tasks run; a count of each kind follows it. */
 export const BACKGROUND_DETAIL = 'turn ended with background tasks';

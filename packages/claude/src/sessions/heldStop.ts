@@ -1,5 +1,6 @@
-import { waitsOnLimit } from '@switchboard/core';
-import type { Session, SessionRunner, StopAction, StopFailure } from '@switchboard/core';
+import { waitsOnLimit } from '@switchboard/domain/transitions/limit';
+import type { Session } from '@switchboard/domain/model';
+import type { SessionRunner, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
 
 /** How long input to a held session after its turn defers its end, for the prompt's marker to be read. */
 export const INPUT_SETTLE_MS = 60_000;

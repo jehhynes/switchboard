@@ -1,4 +1,4 @@
-import type { TerminalDescriptor } from '@switchboard/core';
+import type { TerminalDescriptor } from '@switchboard/domain/contract/provider';
 
 /** The colour mapping for Codex's Console in the page's light theme. */
 export const CODEX_TERMINAL: TerminalDescriptor = { lightColors: {

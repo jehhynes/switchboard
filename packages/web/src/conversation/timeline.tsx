@@ -28,7 +28,7 @@ import type { CardDraft } from './cardDraft.js';
 import type { ShownPrompt } from './interactions.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
-import { backgroundLabel } from '@switchboard/core/group';
+import { backgroundLabel } from '@switchboard/domain/list/group';
 
 /** What the timeline's controls do, given by the conversation that draws it; the cards' own are `CardActions`. */
 export interface TimelineActions {

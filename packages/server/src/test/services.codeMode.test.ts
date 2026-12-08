@@ -2,15 +2,23 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { CODE_MODE_IDLE_MS, INPUT_SETTLE_MS, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
-import type { RosterEntry } from '@switchboard/claude';
-import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONVERSATION_RETENTION, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
+import { CODE_MODE_IDLE_MS, INPUT_SETTLE_MS, conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@switchboard/claude';
+import type { RosterEntry, Exec, ExecResult } from '@switchboard/claude';
+import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
+import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
+import { launchOptions } from '@switchboard/domain/transitions/sessionStart';
+import { MESSAGES, Store } from '@switchboard/core';
+import { parsePlaybook } from '@switchboard/domain/settings/playbook';
+import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
+import { sessionViewOf } from '@switchboard/domain/providers/provider';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/core';
-import { markOf } from '@switchboard/core/group';
-import type { ContextResult, MarkerReading, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
+import type { ContextResult, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
+import type { MarkerReading, SessionRunner, StartAction } from '@switchboard/domain/contract/provider';
+import type { Playbook } from '@switchboard/domain/settings/playbook';
+import type { Session, Ticket } from '@switchboard/domain/model';
+import type { Settings } from '@switchboard/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -32,7 +40,6 @@ import { useServicesHome, T0, home, claudeCopy, config, fail, issue, deferred, s
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { migrated } from './migrated.js';
-import { heldRecord } from '@switchboard/claude';
 import { threadRecord } from '@switchboard/codex';
 
 useServicesHome();

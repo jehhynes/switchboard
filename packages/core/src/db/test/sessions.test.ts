@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../columns.js';
-import type { Session, SessionLimit } from '../../model.js';
+import type { Session, SessionLimit } from '../../../../domain/src/model.js';
 import { decodeSession, SessionQueries } from '../sessions.js';
 import type { Change, ChangeRecorder } from '../changes.js';
 import { migrated } from './migrated.js';

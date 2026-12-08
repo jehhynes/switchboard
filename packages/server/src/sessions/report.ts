@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { argValue } from '@switchboard/shared/reports/reportArgs';
-import { reportTools } from '@switchboard/core';
+import { reportTools } from '@switchboard/domain/reports/reports';
 import type { ArgType } from '@switchboard/shared/reports/reportArgs';
 import type { Registry } from '@switchboard/shared/registry';
-import type { ReportTool } from '@switchboard/core';
+import type { ReportTool } from '@switchboard/domain/reports/reports';
 
 /** The Windows root that Git Bash puts in front of an argument starting with `/` (mechanics M20), or null outside Git Bash. */
 export function gitBashRoot(env: NodeJS.ProcessEnv, run: (file: string, args: string[]) => string = runSync): string | null {

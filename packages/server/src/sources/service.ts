@@ -1,5 +1,8 @@
-import type { AssignmentLookup, FlowEvent, LogLevel, PolledTicket, Settings, Source, SourceSettings, Store } from '@switchboard/core';
-import { defaultRepository, repoOf, ticketRoot } from '@switchboard/core';
+import type { AssignmentLookup, PolledTicket, Source } from '@switchboard/domain/contract/source';
+import type { FlowEvent, Store } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { Settings, SourceSettings } from '@switchboard/domain/settings/settings';
+import { defaultRepository, repoOf, ticketRoot } from '@switchboard/domain/git/repo';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { noKind } from './plugins.js';

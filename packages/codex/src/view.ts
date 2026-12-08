@@ -1,5 +1,6 @@
 import { CODEX_TERMINAL } from './sessions/terminal.js';
-import type { Session, ProviderSessionView } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
+import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
 import { threadOf } from './sessions/record.js';
 
 /** The state detail of a `waiting` thread that waits on an approval, which the page's card answers (PRD R107). */

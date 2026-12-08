@@ -1,6 +1,7 @@
 import { MAX_MESSAGE_CHARS } from '@switchboard/shared/routes/route';
-import type { LogLevel, Reservation } from '@switchboard/core';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { Reservation } from '@switchboard/domain/contract/conversation';
+import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@switchboard/domain/providers/sessionWrites';
 /**
  * Typing a message into a held session (architecture.md § Typing a message), from claude-collab's `session.js`: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds

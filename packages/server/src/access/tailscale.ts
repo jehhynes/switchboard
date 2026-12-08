@@ -1,5 +1,5 @@
-import { REMOTE_HOST } from '@switchboard/core';
-import type { Exec } from '@switchboard/core';
+import { REMOTE_HOST } from '@switchboard/domain/settings/settings';
+import type { Exec } from '@switchboard/domain/contract/provider';
 
 /** The Tailscale CLI's usual place on Windows, tried when `tailscale` is not on PATH. */
 const WINDOWS_CLI = 'C:\\Program Files\\Tailscale\\tailscale.exe';

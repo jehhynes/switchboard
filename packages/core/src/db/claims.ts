@@ -1,7 +1,7 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { number, readRow, text } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
-import type { Claim } from '../model.js';
+import type { Claim } from '@switchboard/domain/model';
 
 const CLAIM: Columns<Claim> = {
   ticketId: number,

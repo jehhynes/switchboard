@@ -1,5 +1,6 @@
 import { isRecord, absentOr, checkNodes, isActor, isChecks, nodesOf, ResponseError } from '../response.js';
-import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source, Ticket, TicketBlocker } from '@switchboard/core';
+import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
+import type { Ticket, TicketBlocker } from '@switchboard/domain/model';
 import { clip } from '@switchboard/shared/clip';
 import type { GithubConfig } from '../config.js';
 import { inAssignedStatus } from '../config.js';

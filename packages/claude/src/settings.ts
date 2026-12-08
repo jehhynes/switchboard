@@ -1,5 +1,5 @@
 import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
-import type { ProviderValues } from '@switchboard/core';
+import type { ProviderValues } from '@switchboard/domain/contract/provider';
 
 /** Claude Code's `--permission-mode` choices. */
 export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'] as const;

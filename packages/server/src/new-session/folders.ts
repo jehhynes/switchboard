@@ -2,7 +2,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { sessionFolderKey, isSessionFolder } from '@switchboard/core';
+import { sessionFolderKey, isSessionFolder } from '@switchboard/domain/conversation/conversation';
 import { SKIPPED } from '../files/filePicker.js';
 import { folderRefusal } from '../sessions/sessionStarts.js';
 

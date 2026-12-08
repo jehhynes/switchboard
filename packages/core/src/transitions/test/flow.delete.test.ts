@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adhocLabel } from '../../list/group.js';
+import { adhocLabel } from '../../../../domain/src/list/group.js';
 import { Harness, MINUTE, issue, settings } from './flowHarness.js';
 
 /** A started dev:question task session for ticket 1, running in its background process. */

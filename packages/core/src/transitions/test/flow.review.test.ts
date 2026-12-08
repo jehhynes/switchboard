@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupOf } from '../../list/group.js';
-import { usedSlots } from '../starts.js';
+import { groupOf } from '../../../../domain/src/list/group.js';
+import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../startsStore.js';
 import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 

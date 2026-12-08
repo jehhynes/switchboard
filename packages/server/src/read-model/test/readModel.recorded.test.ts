@@ -1,8 +1,12 @@
-import type { Playbook, Session, Settings, Store as StoreType, Ticket, WorkItem } from '@switchboard/core';
+import type { Playbook } from '@switchboard/domain/settings/playbook';
+import type { Session, Ticket, WorkItem } from '@switchboard/domain/model';
+import type { Settings } from '@switchboard/domain/settings/settings';
+import type { Store as StoreType } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { parsePlaybooks, parseSettings } from '@switchboard/core';
+import { parsePlaybooks } from '@switchboard/domain/settings/playbook';
+import { parseSettings } from '@switchboard/domain/settings/settings';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { pageHeader, pageList, readModel } from '../readModel.js';
 import { DoneSearch } from '../doneSearch.js';

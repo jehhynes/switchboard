@@ -1,4 +1,4 @@
-import { conversationRules as rules } from '@switchboard/core';
+import { conversationRules as rules } from '@switchboard/domain/conversation/conversationRules';
 import { CLAUDE_INSTRUCTIONS } from './instructions.js';
 
 /** The conversation rules with Claude's lines, for a Code Mode session whose artifact folder is `artifactsDir`. */

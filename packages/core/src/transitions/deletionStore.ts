@@ -1,10 +1,10 @@
-import { UNSNOOZED } from './domain.js';
-import { deleteWorkItem } from './deletion.js';
-import type { DeleteEvent, DeleteRecords } from './deletion.js';
-import type { CommandFact } from './commandHistory.js';
-import type { FactLog } from './historyLine.js';
-import type { Session } from '../model.js';
-import type { StopTarget } from '../contract/provider.js';
+import { UNSNOOZED } from '@switchboard/domain/transitions/domain';
+import { deleteWorkItem } from '@switchboard/domain/transitions/deletion';
+import type { DeleteEvent, DeleteRecords } from '@switchboard/domain/transitions/deletion';
+import type { CommandFact } from '@switchboard/domain/transitions/commandHistory';
+import type { FactLog } from '@switchboard/domain/transitions/historyLine';
+import type { Session } from '@switchboard/domain/model';
+import type { StopTarget } from '@switchboard/domain/contract/provider';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 

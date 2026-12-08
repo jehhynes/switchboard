@@ -1,6 +1,6 @@
-import { builtInSource } from '@switchboard/core/builtInSources';
+import { builtInSource } from '@switchboard/domain/sources/builtInSources';
 import type { EditorConfig, Json } from '@switchboard/shared/routes/settingsRoutes';
-import { ADHOC_SOURCE_KEYS, SOURCE_FIELDS } from '@switchboard/core/settingsSections';
+import { ADHOC_SOURCE_KEYS, SOURCE_FIELDS } from '@switchboard/domain/settings/sections';
 import { type Field, type Section, declaredAt, declaredField, getAt, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { type NavEntry, type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';

@@ -1,4 +1,4 @@
-import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { startBackground } from './background.js';
 import { githubHandlers } from './github/background.js';

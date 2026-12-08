@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { FlowAction, FlowEvent, FlowResult, LogLevel, Playbook, ProviderKind, ReportTool, SessionState, Settings, StopFailure, StopSession, Store } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, Store } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { Playbook } from '@switchboard/domain/settings/playbook';
+import type { ProviderKind, StopFailure } from '@switchboard/domain/contract/provider';
+import type { ReportTool } from '@switchboard/domain/reports/reports';
+import type { SessionState } from '@switchboard/domain/model';
+import type { Settings } from '@switchboard/domain/settings/settings';
+import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
 import type { Registry } from '@switchboard/shared/registry';
-import { handle, providerValues, QUESTION_CARD, recordRefusal, sessionViewOf } from '@switchboard/core';
+import { handle, recordRefusal } from '@switchboard/core';
+import { providerValues, sessionViewOf } from '@switchboard/domain/providers/provider';
+import { QUESTION_CARD } from '@switchboard/domain/list/group';
 import type { Activity, Track } from '../activity.js';
 import { questionIndex } from '../conversation/questions.js';
 import { ENDING, ENDS } from '../sessions/lanes.js';

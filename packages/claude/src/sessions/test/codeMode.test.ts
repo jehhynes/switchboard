@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PERMISSION_PROMPT, START_PROMPT } from '../../view.js';
-import type { Session, StartAction } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
+import type { StartAction } from '@switchboard/domain/contract/provider';
 import { HolderError } from '@switchboard/holder';
 import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@switchboard/holder';
 import {

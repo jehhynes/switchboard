@@ -1,4 +1,5 @@
-import type { ContextResult, PolledTicket, PollResult, Source, SourcePluginContext, Ticket } from '@switchboard/core';
+import type { ContextResult, PolledTicket, PollResult, Source, SourcePluginContext } from '@switchboard/domain/contract/source';
+import type { Ticket } from '@switchboard/domain/model';
 import type { ZohoConfig } from './config.js';
 import type { DeskGet, DeskResult } from './desk.js';
 import { clip, stripHtml } from './text.js';

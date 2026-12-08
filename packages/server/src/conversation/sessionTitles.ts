@@ -1,6 +1,6 @@
 // The name each CLI gives a session (architecture.md § Web page, Earlier sessions), read by its provider's title reader.
-import type { TitleReader } from '@switchboard/core';
-import type { Session } from '@switchboard/core';
+import type { TitleReader } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
 
 export interface SessionTitlesDeps {
   /** Each provider's title reader, by the provider's ID; a session of a provider without one has no name. */

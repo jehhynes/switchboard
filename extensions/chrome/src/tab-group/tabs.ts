@@ -1,4 +1,4 @@
-import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
 
 const LOOPBACK_PAGE = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
 

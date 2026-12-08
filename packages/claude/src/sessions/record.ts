@@ -1,4 +1,4 @@
-import type { ProviderRecord, Session } from '@switchboard/core';
+import type { ProviderRecord, Session } from '@switchboard/domain/model';
 
 /** Claude's record of a session it holds in the terminal holder (PRD R93): whether it runs in Code Mode, as `sessions.codeMode` said at its start; its resumes keep it. */
 export interface HeldRecord {

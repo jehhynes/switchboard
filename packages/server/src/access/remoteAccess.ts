@@ -1,4 +1,5 @@
-import type { Exec, LogLevel } from '@switchboard/core';
+import type { Exec } from '@switchboard/domain/contract/provider';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { RemoteAccess } from './pageAccess.js';
 import { tailscaleIdentity } from './tailscale.js';
 

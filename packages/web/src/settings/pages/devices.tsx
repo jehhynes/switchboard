@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator';
 import type { DeviceView, Pairing } from '@switchboard/shared/routes/deviceRoutes';
-import { WEB_FIELDS } from '@switchboard/core/settingsSections';
+import { WEB_FIELDS } from '@switchboard/domain/settings/sections';
 import { timeAt } from '@switchboard/shared/time';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';

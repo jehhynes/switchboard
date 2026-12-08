@@ -1,18 +1,17 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import {
-  BUILT_IN_SOURCES,
-  parsePlaybook,
-  parsePlaybooks,
-  parseSettings,
-  TEMPLATE_VARIABLES,
-  templateError,
-  TRIAGE_VARIABLES,
-} from '@switchboard/core';
+import { BUILT_IN_SOURCES } from '@switchboard/domain/sources/builtInSources';
+import { parsePlaybook, parsePlaybooks } from '@switchboard/domain/settings/playbook';
+import { parseSettings } from '@switchboard/domain/settings/settings';
+import { TEMPLATE_VARIABLES, templateError, TRIAGE_VARIABLES } from '@switchboard/domain/settings/template';
 import type { Issue } from '@switchboard/shared/settings/issue';
 import type { Json } from '@switchboard/shared/routes/settingsRoutes';
-import type { Playbook, PlaybookError, Provider, ProviderDeclarations, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
+import type { Playbook, PlaybookError } from '@switchboard/domain/settings/playbook';
+import type { Provider } from '@switchboard/domain/model';
+import type { ProviderDeclarations } from '@switchboard/domain/contract/provider';
+import type { Settings, SourceSettings } from '@switchboard/domain/settings/settings';
+import type { SourceIdentity } from '@switchboard/domain/contract/source';
 import type { Result } from '@switchboard/shared/routes/schema';
 import { noKind, parseOptions, pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';

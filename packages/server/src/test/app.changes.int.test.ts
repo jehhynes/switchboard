@@ -2,7 +2,7 @@ import { BUILT_IN_PROVIDERS } from './providers.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/shared/routes/changeRoutes';
 import type { ChangesList } from '@switchboard/shared/routes/changeRoutes';
-import type { CodeHost, StackPull } from '@switchboard/core';
+import type { CodeHost, StackPull } from '@switchboard/domain/contract/codeHost';
 import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
 import { createServerApp } from '../root.js';
 import { isolateGit, makeRepo, removeRepos } from '../changes/test/gitFixture.js';

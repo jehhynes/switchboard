@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { groupOf, holdsSlot, markOf } from '../../list/group.js';
+import { groupOf, holdsSlot, markOf } from '../../../../domain/src/list/group.js';
 import { MARK_TITLES } from '@switchboard/shared/list/marks';
 import { PERMISSION_PROMPT, START_PROMPT } from '../../../../claude/src/view.js';
 import { Harness, issue, settings } from './flowHarness.js';
-import { sessionViewOf } from '../../providers/provider.js';
-import { PROVIDERS } from '../../providers/test/providers.js';
+import { sessionViewOf } from '../../../../domain/src/providers/provider.js';
+import { PROVIDERS } from '../../../../domain/src/providers/test/providers.js';
 
 /** A dev:question task session for ticket `key`, started and waiting on a question in the terminal holder. */
 function waiting(h: Harness, key = '1'): { item: number; session: string } {

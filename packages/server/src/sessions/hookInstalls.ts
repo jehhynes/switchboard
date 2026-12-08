@@ -1,6 +1,8 @@
-import type { Exec, ProviderKind, Settings } from '@switchboard/core';
+import type { Exec, ProviderKind } from '@switchboard/domain/contract/provider';
+import type { Settings } from '@switchboard/domain/settings/settings';
 import type { Registry } from '@switchboard/shared/registry';
-import { executableDirOnPath, providerValues } from '@switchboard/core';
+import { executableDirOnPath } from '@switchboard/core';
+import { providerValues } from '@switchboard/domain/providers/provider';
 import type { Track } from '../activity.js';
 
 /** How long `<sessions.nodePath> --version` may take. */

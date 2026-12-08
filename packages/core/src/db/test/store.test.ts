@@ -7,7 +7,7 @@ import { ownersSql, storeOwners } from './owners.js';
 import { Store } from '../store.js';
 import { RECORDED_SCHEMA } from './recordedSchema.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
-import type { SessionKind, SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
+import type { SessionKind, SessionOutcome, SessionState, WorkItemStatus } from '../../../../domain/src/model.js';
 import { migrated } from './migrated.js';
 
 describe('Store', () => {

@@ -1,15 +1,15 @@
-import { awaitsRecheck } from '../list/group.js';
-import type { ApprovalState, Session, WorkItem } from '../model.js';
-import type { StopReason, StopTarget } from '../contract/provider.js';
+import { awaitsRecheck } from '@switchboard/domain/list/group';
+import type { ApprovalState, Session, WorkItem } from '@switchboard/domain/model';
+import type { StopReason, StopTarget } from '@switchboard/domain/contract/provider';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import { keptWhenDone, returnsToApproval } from './approval.js';
-import { statusChangePatch } from './domain.js';
-import type { StatusPatch } from './domain.js';
-import { TURN_ENDED } from './observation.js';
-import { waitsOnLimit } from './limit.js';
-import { stopSession } from './sessionStop.js';
-import type { StopSession } from './sessionStop.js';
+import { keptWhenDone, returnsToApproval } from '@switchboard/domain/transitions/approval';
+import { statusChangePatch } from '@switchboard/domain/transitions/domain';
+import type { StatusPatch } from '@switchboard/domain/transitions/domain';
+import { TURN_ENDED } from '@switchboard/domain/transitions/observation';
+import { waitsOnLimit } from '@switchboard/domain/transitions/limit';
+import { stopSession } from '@switchboard/domain/transitions/sessionStop';
+import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
 
 // A work item's status changes and the held-session ends they cause. Each area that settles a work item calls these after its own writes
 // (target-architecture.md § 4.2).

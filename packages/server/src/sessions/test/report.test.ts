@@ -1,5 +1,5 @@
-import { reportTools, reportUsage } from '@switchboard/core';
-import type { ReportTool } from '@switchboard/core';
+import { reportTools, reportUsage } from '@switchboard/domain/reports/reports';
+import type { ReportTool } from '@switchboard/domain/reports/reports';
 import { describe, expect, it } from 'vitest';
 import { parseReport } from '@switchboard/shared/routes/controlRoutes';
 import { historyView } from '../../read-model/history.js';

@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { HolderAccess, HolderLookup } from '@switchboard/holder';
-import type { Session } from '@switchboard/core';
+import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@switchboard/holder';
+import type { Session } from '@switchboard/domain/model';
 import { HolderError } from '@switchboard/holder';
-import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { CodexTerminals, NO_FIRST_TURN, controlSocket, noCodexTerminal } from '../console.js';
 import { threadRecord } from '../record.js';
 

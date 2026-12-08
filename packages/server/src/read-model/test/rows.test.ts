@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
-import { PERMISSION_PROMPT as CODEX_APPROVAL } from '@switchboard/codex';
-import { groupOf } from '@switchboard/core/group';
-import { SETUP_AT_LIMIT } from '@switchboard/core/limit';
+import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@switchboard/claude';
+import { PERMISSION_PROMPT as CODEX_APPROVAL, threadRecord } from '@switchboard/codex';
+import { groupOf } from '@switchboard/domain/list/group';
+import { SETUP_AT_LIMIT } from '@switchboard/domain/transitions/limit';
 import {
   clockOf,
   listGroups,
@@ -30,8 +30,6 @@ import type { ActionRow } from '../../work-item-actions/workActions.js';
 import { item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
-import { heldRecord } from '@switchboard/claude';
-import { threadRecord } from '@switchboard/codex';
 
 describe('ad hoc key', () => {
   it('shows the folder name before the stored sequence', () => {

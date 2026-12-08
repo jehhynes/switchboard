@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { IdentityChange } from '../../contract/provider.js';
+import type { IdentityChange } from '../../../../domain/src/contract/provider.js';
 import { MESSAGES } from '../flow.js';
 import { Harness, issue } from './flowHarness.js';
-import { heldRecord } from '../../providers/test/providers.js';
+import { heldRecord } from '../../../../domain/src/providers/test/providers.js';
 
 const NEXT = { nativeSessionId: '9e8d7c6b-0000-4000-8000-000000000002', shortId: '9e8d7c6b' };
 

@@ -1,6 +1,12 @@
-import type { FlowAction, FlowEvent, ActedOn, LogLevel, ProviderDeclaration, ProviderKind, Settings } from '@switchboard/core';
+import type { FlowAction, FlowEvent } from '@switchboard/core';
+import type { ActedOn } from '@switchboard/domain/transitions/triage';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { ProviderDeclaration, ProviderKind } from '@switchboard/domain/contract/provider';
+import type { Settings } from '@switchboard/domain/settings/settings';
 import type { Registry } from '@switchboard/shared/registry';
-import { nothingNew, providerValues, triageModel } from '@switchboard/core';
+import { nothingNew } from '@switchboard/domain/transitions/triage';
+import { providerValues } from '@switchboard/domain/providers/provider';
+import { triageModel } from '@switchboard/domain/providers/classifier';
 import type { SourcesService } from '../sources/service.js';
 
 /** What running a triage reaches. */

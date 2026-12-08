@@ -1,4 +1,4 @@
-import type { PullStack, StackPull, StackResult } from '@switchboard/core';
+import type { PullStack, StackPull, StackResult } from '@switchboard/domain/contract/codeHost';
 import type { PullState } from '@switchboard/shared/routes/changeRoutes';
 import { isRecord, nodesOf, ResponseError } from '../response.js';
 import type { Gh } from '../gh.js';

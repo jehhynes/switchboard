@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { playbookChoices } from '../../settings/playbook.js';
+import { playbookChoices } from '../../../../domain/src/settings/playbook.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 
 const OTHER = { 'dev:other': { description: 'Work out what the ticket needs', reports: ['playbook'], template: '/sb-route {{ticket.sourceKey}}' } };

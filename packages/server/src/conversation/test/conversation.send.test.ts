@@ -2,8 +2,12 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, Store } from '@switchboard/core';
-import type { ConversationMessage, Session as StoredSession, ConversationAdapter, ConversationChanged } from '@switchboard/core';
+import { backgroundDetail } from '@switchboard/domain/list/group';
+import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
+import { Store } from '@switchboard/core';
+import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
+import type { Session as StoredSession } from '@switchboard/domain/model';
+import type { ConversationAdapter, ConversationChanged } from '@switchboard/domain/contract/conversation';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
 import { HolderError } from '@switchboard/holder';
 import { ConversationService, sessionView, typedText } from '../conversation.js';

@@ -2,8 +2,10 @@
  * The list's search of work done before its Done list (PRD R63): the page filters the rows it has, and asks the server only when the operator widens
  * the searched range past them.
  */
-import type { Link, ProviderDeclarations, Store, Ticket } from '@switchboard/core';
-import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { Link, Ticket } from '@switchboard/domain/model';
+import type { ProviderDeclarations } from '@switchboard/domain/contract/provider';
+import type { Store } from '@switchboard/core';
+import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
 import type { WorkActions } from '../work-item-actions/workActions.js';
 import { pageRow, searchText } from './readModel.js';
 import type { PageRow } from './readModel.js';

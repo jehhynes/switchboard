@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { sessionViewOf } from '@switchboard/core';
-import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
+import { sessionViewOf } from '@switchboard/domain/providers/provider';
+import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@switchboard/claude';
 import { HolderClient } from '@switchboard/holder';
 import { Host } from '@switchboard/holder/host';
 import { Activity } from '../../activity.js';
@@ -13,8 +13,7 @@ import { claudeService } from '../../test/claudeService.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { NOW, session } from '../../test/viewFixtures.js';
-import type { Session as StoredSession } from '@switchboard/core';
-import { heldRecord } from '@switchboard/claude';
+import type { Session as StoredSession } from '@switchboard/domain/model';
 import { PagePrompts } from '../terminalPrompts.js';
 
 useTempDir();

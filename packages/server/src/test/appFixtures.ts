@@ -5,7 +5,7 @@ import { delimiter, join, resolve } from 'node:path';
 import { claude, heldRecord } from '@switchboard/claude';
 import type { Exec } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';
-import type { SessionRunner } from '@switchboard/core';
+import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import type { Contributions } from '../contributions.js';
 import { Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

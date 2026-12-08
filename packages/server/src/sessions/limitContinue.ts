@@ -1,5 +1,7 @@
-import { givesUp, waitsOnLimit } from '@switchboard/core';
-import type { FlowEvent, Observations, Session, SessionLimit, Store } from '@switchboard/core';
+import { givesUp, waitsOnLimit } from '@switchboard/domain/transitions/limit';
+import type { FlowEvent, Store } from '@switchboard/core';
+import type { Observations } from '@switchboard/domain/contract/provider';
+import type { Session, SessionLimit } from '@switchboard/domain/model';
 
 const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.';
 

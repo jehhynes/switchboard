@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { registry } from '@switchboard/shared/registry';
-import type { ClassifyInput, FlowAction, FlowEvent, ProviderDeclaration, ProviderKind, Settings, Source, Ticket } from '@switchboard/core';
+import type { ClassifyInput, ProviderDeclaration, ProviderKind } from '@switchboard/domain/contract/provider';
+import type { FlowAction, FlowEvent } from '@switchboard/core';
+import type { Settings } from '@switchboard/domain/settings/settings';
+import type { Source } from '@switchboard/domain/contract/source';
+import type { Ticket } from '@switchboard/domain/model';
 import { TriageRunner } from '../triageRunner.js';
 
 const T0 = Date.UTC(2026, 10, 18, 9, 30);

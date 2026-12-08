@@ -1,13 +1,15 @@
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import { answers, serverBundlePath, serverLogPath, lockAddress, logLine, reportTools, reportUsage, SchemaVersionRefused, switchboardFolderOf, usageLine } from '@switchboard/core';
+import { answers, serverBundlePath, serverLogPath, lockAddress, logLine, SchemaVersionRefused, switchboardFolderOf } from '@switchboard/core';
+import { reportTools, reportUsage, usageLine } from '@switchboard/domain/reports/reports';
 import { claude } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';
 import { githubCodeHost, githubPlugin } from '@switchboard/github';
 import { zohoPlugin } from '@switchboard/zoho';
-import type { SourcePlugin, LogLevel } from '@switchboard/core';
+import type { SourcePlugin } from '@switchboard/domain/contract/source';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import type { Contributions } from '@switchboard/server';
-import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';

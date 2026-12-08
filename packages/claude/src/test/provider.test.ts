@@ -2,8 +2,9 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { fieldDefaults } from '@switchboard/core';
-import type { ClassifyInput, Exec, ProviderValues, Session } from '@switchboard/core';
+import { fieldDefaults } from '@switchboard/domain/settings/settings';
+import type { ClassifyInput, Exec, ProviderValues } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
 import { CLAUDE, claudeLaunch, claudeModelChoices, claudeProvider, claudeReconcile, claudeStopTarget } from '../provider.js';
 import { CLAUDE_SETTINGS } from '../settings.js';
 import type { ClaudeRunnerPorts } from '../provider.js';

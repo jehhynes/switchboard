@@ -1,4 +1,4 @@
-import { linkKindRegistry, webLink } from '@switchboard/core/linkKinds';
+import { linkKindRegistry, webLink } from '@switchboard/domain/links/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { describe, expect, it } from 'vitest';
 import { answerLink, linkOpener, linkRequest, MAX_LINK, openLink, placedKinds, tabKind } from '../tabs.js';

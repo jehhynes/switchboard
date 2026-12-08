@@ -1,7 +1,12 @@
 import { existsSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
-import type { FlowEvent, LogLevel, ProviderKind, Reconciled, Session, SessionQueries, StartResult, StartSession, StopFailure, StopSession, StopTarget } from '@switchboard/core';
+import type { FlowEvent, SessionQueries } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { ProviderKind, Reconciled, StartResult, StopFailure, StopTarget } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
+import type { StartSession } from '@switchboard/domain/transitions/sessionStart';
+import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
 import type { Registry } from '@switchboard/shared/registry';
 import type { LaneOperation, SessionLanes } from './lanes.js';
 

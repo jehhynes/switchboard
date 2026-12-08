@@ -1,4 +1,4 @@
-import { SESSIONS_FIELDS, WEB_FIELDS } from '@switchboard/core/settingsSections';
+import { SESSIONS_FIELDS, WEB_FIELDS } from '@switchboard/domain/settings/sections';
 import { type Section, declaredAt, providerFields } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { fixedPage } from '../settingsPage.js';

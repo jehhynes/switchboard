@@ -1,13 +1,13 @@
 import type { WorkQueries } from '../db/work.js';
-import type { Ticket, WorkItem, Provider } from '../model.js';
-import type { Applied } from './domain.js';
-import { itemProvider } from './starts.js';
+import type { Ticket, WorkItem, Provider } from '@switchboard/domain/model';
+import type { Applied } from '@switchboard/domain/transitions/domain';
+import { itemProvider } from '@switchboard/domain/transitions/starts';
 import { startSession } from './startsStore.js';
 import type { StartContext, StartStore } from './startsStore.js';
 import { markDone, queue, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
-import { itemSession, markedDone, reopen, retry, start } from './workItemCommands.js';
-import type { WorkItemCommandEvent } from './workItemCommands.js';
+import { itemSession, markedDone, reopen, retry, start } from '@switchboard/domain/transitions/workItemCommands';
+import type { WorkItemCommandEvent } from '@switchboard/domain/transitions/workItemCommands';
 
 /** What the operator's commands on a work item read and write. */
 export interface CommandStore extends StartStore {

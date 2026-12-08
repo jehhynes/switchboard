@@ -2,7 +2,8 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { Session, Store } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
+import type { Store } from '@switchboard/core';
 import { ConversationLog } from '../conversationLog.js';
 import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug } from '@switchboard/claude';
 import type { ClaudeConversationDeps } from '@switchboard/claude';

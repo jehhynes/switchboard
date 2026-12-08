@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultRepository, repoOf, repoRoots, ticketRoot } from '../repo.js';
+import { defaultRepository, repoOf, repoRoots, ticketRoot } from '../../../../domain/src/git/repo.js';
 import { defaultRepositoryIdentity, settings } from '../../transitions/test/flowHarness.js';
 
 function withGithub(repoRoot: string) {

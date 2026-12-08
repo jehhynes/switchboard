@@ -1,5 +1,6 @@
 import { CLAUDE_TERMINAL } from './sessions/terminal.js';
-import type { Session, ProviderSessionView, WaitKind } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
+import type { ProviderSessionView, WaitKind } from '@switchboard/domain/contract/provider';
 import { heldOf } from './sessions/record.js';
 
 /** The state detail of a `waiting` session that waits on a prompt before it starts, such as approving the project's MCP servers (PRD R41). */

@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import { onPath } from '@switchboard/core';
-import type { Exec, ProviderDeclaration, ProviderValues, Reconciled, Session, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/core';
+import type { Exec, ProviderDeclaration, ProviderValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
 import type { ModelChoice } from '@switchboard/shared/routes/newSessionRoutes';
 import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';

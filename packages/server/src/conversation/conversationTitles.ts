@@ -1,4 +1,5 @@
-import { builtInSource, NEW_SESSION_TITLE } from '@switchboard/core';
+import { builtInSource } from '@switchboard/domain/sources/builtInSources';
+import { NEW_SESSION_TITLE } from '@switchboard/domain/transitions/adhoc';
 import type { FlowEvent, FlowResult, WorkQueries } from '@switchboard/core';
 
 /**

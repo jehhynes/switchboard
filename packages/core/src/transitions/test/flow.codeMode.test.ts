@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { itemProvider } from '../starts.js';
-import { launchOptions } from '../sessionStart.js';
+import { itemProvider } from '../../../../domain/src/transitions/starts.js';
+import { launchOptions } from '../../../../domain/src/transitions/sessionStart.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
-import { providerSettings, STUB_PROVIDERS } from '../../providers/test/providers.js';
-import { heldRecord, threadRecord } from '../../providers/test/providers.js';
+import { providerSettings, STUB_PROVIDERS, heldRecord, threadRecord } from '../../../../domain/src/providers/test/providers.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);

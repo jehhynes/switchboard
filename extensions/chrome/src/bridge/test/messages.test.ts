@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { startBackground } from '../../background.js';
 import { startExternal } from '../../external.js';

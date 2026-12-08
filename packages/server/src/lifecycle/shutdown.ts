@@ -1,4 +1,4 @@
-import type { LogLevel } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import { STOP_WORK_MS } from './serve.js';
 
 export interface CloseWhenQuietDeps {

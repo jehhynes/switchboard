@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { sessionViewOf } from '@switchboard/core';
-import { AppServerError, CodexConversationAdapter } from '@switchboard/codex';
+import { sessionViewOf } from '@switchboard/domain/providers/provider';
+import { AppServerError, CodexConversationAdapter, threadRecord } from '@switchboard/codex';
 import type { AppServer, AppServerRunner, Json } from '@switchboard/codex';
-import { SUPERSEDED } from '@switchboard/core';
-import type { Reservation } from '@switchboard/core';
+import { SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
+import type { Reservation } from '@switchboard/domain/contract/conversation';
 import { Activity } from '../../activity.js';
 import { sessionView } from '../conversation.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -13,7 +13,6 @@ import { item, session, snapshot } from '../../test/viewFixtures.js';
 import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
-import { threadRecord } from '@switchboard/codex';
 import { hubOf } from './conversationFixtures.js';
 
 const recorded = JSON.parse(readFileSync(new URL('../../../../codex/src/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };

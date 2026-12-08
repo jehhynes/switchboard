@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { ownPrompt } from '../../list/group.js';
+import { ownPrompt } from '../../../../domain/src/list/group.js';
 import { Harness, issue } from './flowHarness.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {

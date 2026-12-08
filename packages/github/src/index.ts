@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import type { SourcePlugin } from '@switchboard/core';
+import type { SourcePlugin } from '@switchboard/domain/contract/source';
 import { describeGithub, GITHUB_SETTINGS } from './config.js';
 import type { GithubConfig } from './config.js';
 import { spawnGh } from './gh.js';

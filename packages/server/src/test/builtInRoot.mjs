@@ -2,7 +2,7 @@
 // names this file as the snapshot worker script, which, run as the worker, gives the worker the same contributions.
 import { claude } from '@switchboard/claude';
 import { codex } from '@switchboard/codex';
-import { linkKindRegistry } from '@switchboard/core/linkKinds';
+import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { BUILT_IN_ACTIONS, isSnapshotWorker, runSnapshotWorker, workActionRegistry } from '@switchboard/server';
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { nothingNew } from '../triage.js';
-import { failedAtTriage } from '../../list/group.js';
+import { nothingNew } from '../../../../domain/src/transitions/triage.js';
+import { failedAtTriage } from '../../../../domain/src/list/group.js';
 import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, QUESTION_REPORTS, FINISHING_REPORTS, only } from './flowFixtures.js';
-import { heldRecord } from '../../providers/test/providers.js';
+import { heldRecord } from '../../../../domain/src/providers/test/providers.js';
 
 describe('assigned-state transitions', () => {
   it('gives every assigned ticket a work item on the first poll and triages up to the concurrency limit', () => {

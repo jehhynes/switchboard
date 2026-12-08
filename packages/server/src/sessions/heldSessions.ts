@@ -1,5 +1,10 @@
-import type { LogLevel, Session, SessionOps, SessionTerminal, Store, Reservation } from '@switchboard/core';
-import { SESSION_ENDED, NotWritten } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { Session } from '@switchboard/domain/model';
+import type { SessionOps, SessionTerminal } from '@switchboard/domain/contract/provider';
+import type { Store } from '@switchboard/core';
+import type { Reservation } from '@switchboard/domain/contract/conversation';
+import { SESSION_ENDED } from '@switchboard/domain/providers/provider';
+import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
 import { existsSync } from 'node:fs';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';

@@ -1,10 +1,10 @@
-import { conversationTitle, newSession, nextAdhocKey, prompt } from './adhoc.js';
-import type { AdhocChanges, AdhocInsert, ConversationTitleEvent, NewSessionEvent, PromptEvent } from './adhoc.js';
-import { sessionName } from './sessionStart.js';
-import type { CommandFact } from './commandHistory.js';
-import type { Applied, SourceCommands } from './domain.js';
+import { conversationTitle, newSession, nextAdhocKey, prompt } from '@switchboard/domain/transitions/adhoc';
+import type { AdhocChanges, AdhocInsert, ConversationTitleEvent, NewSessionEvent, PromptEvent } from '@switchboard/domain/transitions/adhoc';
+import { sessionName } from '@switchboard/domain/transitions/sessionStart';
+import type { CommandFact } from '@switchboard/domain/transitions/commandHistory';
+import type { Applied, SourceCommands } from '@switchboard/domain/transitions/domain';
 import type { WorkQueries } from '../db/work.js';
-import type { Ticket, WorkItem, Provider } from '../model.js';
+import type { Ticket, WorkItem, Provider } from '@switchboard/domain/model';
 
 /** What the ad-hoc source's transitions read and write. */
 export interface AdhocStore {

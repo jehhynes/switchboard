@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import type { CodeHost, StackQuery, StackResult } from '@switchboard/core';
+import type { CodeHost, StackQuery, StackResult } from '@switchboard/domain/contract/codeHost';
 import { GithubCodeHost } from '@switchboard/github';
 import type { Gh, GhResult } from '@switchboard/github';
 import { beforeAll, describe, expect, it, vi } from 'vitest';

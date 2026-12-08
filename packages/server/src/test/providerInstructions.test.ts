@@ -4,9 +4,10 @@ import { CLAUDE_INSTRUCTIONS, claudeProvider } from '@switchboard/claude';
 import type { ClaudeReportPorts, ClaudeRunnerPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, MarkerWatchPorts } from '@switchboard/claude';
 import { codexProvider } from '@switchboard/codex';
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts, CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
-import { conversationRules } from '@switchboard/core';
-import { reportTools, sessionContract } from '@switchboard/core';
-import type { Exec, ProviderInstructions } from '@switchboard/core';
+import { conversationRules } from '@switchboard/domain/conversation/conversationRules';
+import { reportTools } from '@switchboard/domain/reports/reports';
+import { sessionContract } from '@switchboard/domain/settings/template';
+import type { Exec, ProviderInstructions } from '@switchboard/domain/contract/provider';
 
 const fixture = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8')) as T;
 
@@ -29,7 +30,7 @@ describe("the providers' instructions", () => {
   });
 
   it('give the conversation rules the server wrote before they moved into the providers, byte for byte', () => {
-    const rules = fixture<{ provider: string; dir: string; rules: string }[]>('core/src/conversation/test/fixtures/rules.json');
+    const rules = fixture<{ provider: string; dir: string; rules: string }[]>('domain/src/conversation/test/fixtures/rules.json');
 
     expect(rules.map((one) => one.provider)).toEqual(['claude', 'claude', 'codex', 'codex']);
 

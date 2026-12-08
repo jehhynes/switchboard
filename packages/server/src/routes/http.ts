@@ -1,4 +1,4 @@
-import type { LogLevel } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';

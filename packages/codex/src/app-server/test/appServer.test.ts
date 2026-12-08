@@ -3,7 +3,8 @@ import { AppServer, AppServerError, object, writeSocket } from '../appServer.js'
 import type WebSocket from 'ws';
 import type { Json } from '../appServer.js';
 import { AppServerRunner, permissionOptions, threadState } from '../appServerRunner.js';
-import type { Session, StartAction } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
+import type { StartAction } from '@switchboard/domain/contract/provider';
 import { PERMISSION_PROMPT } from '../../view.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

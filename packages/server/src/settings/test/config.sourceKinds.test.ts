@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Issue } from '@switchboard/shared/settings/issue';
-import type { SourcePlugin } from '@switchboard/core';
+import type { SourcePlugin } from '@switchboard/domain/contract/source';
 import { checkErrors, loadConfig } from '../config.js';
 import { PluginRegistry } from '../../sources/plugins.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';

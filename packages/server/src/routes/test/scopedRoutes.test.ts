@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Session as StoredSession } from '@switchboard/core';
+import type { Session as StoredSession } from '@switchboard/domain/model';
 import { heldRecord } from '@switchboard/claude';
 import { PAGE_COMMAND_PATH, READ_MS } from '@switchboard/shared/routes/route';
 import type { Route } from '@switchboard/shared/routes/route';

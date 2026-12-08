@@ -1,13 +1,14 @@
 import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
 import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
-import type { Provider, LinkView } from '@switchboard/core';
+import type { Provider } from '@switchboard/domain/model';
+import type { LinkView } from '@switchboard/domain/contract/linkKind';
 import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
-import { stateStale } from '@switchboard/core';
-import { markOf, turnOf } from '@switchboard/core/group';
+import { stateStale } from '@switchboard/domain/conversation/conversation';
+import { markOf, turnOf } from '@switchboard/domain/list/group';
 import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/shared/list/marks';
 import type { Mark } from '@switchboard/shared/list/marks';
 import { wakeText } from '@switchboard/shared/list/snooze';
-import { linkKey, linkView, type LinkKinds } from '@switchboard/core/linkKinds';
+import { linkKey, linkView, type LinkKinds } from '@switchboard/domain/links/linkKinds';
 import { heldTexts } from '../sessions/held.js';
 import { offersOn } from '../work-item-actions/workActions.js';
 import type { ActionRow, WorkActions } from '../work-item-actions/workActions.js';

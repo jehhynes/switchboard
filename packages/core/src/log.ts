@@ -1,6 +1,6 @@
 import { appendFileSync, renameSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
-import type { LogLevel, RepeatedWarnings } from './contract/log.js';
+import type { LogLevel, RepeatedWarnings } from '@switchboard/domain/contract/log';
 
 export const LOG_LEVELS: readonly LogLevel[] = ['error', 'warn', 'info', 'debug'];
 

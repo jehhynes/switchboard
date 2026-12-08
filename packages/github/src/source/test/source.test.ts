@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Anchor, Ticket, TicketBlocker } from '@switchboard/core';
+import type { Anchor } from '@switchboard/domain/contract/source';
+import type { Ticket, TicketBlocker } from '@switchboard/domain/model';
 import { describe, expect, it, vi } from 'vitest';
 import { parseGithubConfig } from '../../config.js';
 import type { GithubConfig } from '../../config.js';

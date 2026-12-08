@@ -2,7 +2,7 @@ import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import type { PolledTicket } from '@switchboard/core';
+import type { PolledTicket } from '@switchboard/domain/contract/source';
 import { createServerApp } from '../../root.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/readModel.js';

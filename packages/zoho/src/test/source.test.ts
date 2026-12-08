@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Ticket } from '@switchboard/core';
-import { linkKindRegistry, linksIn } from '@switchboard/core/linkKinds';
+import type { Ticket } from '@switchboard/domain/model';
+import { linkKindRegistry, linksIn } from '@switchboard/domain/links/linkKinds';
 import { githubLinkKinds } from '@switchboard/github/links';
 import { describe, expect, it, vi } from 'vitest';
 import { parseZohoConfig } from '../config.js';

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { sessionViewOf } from '@switchboard/core';
-import type { Session, ProviderSessionView } from '@switchboard/core';
+import { sessionViewOf } from '@switchboard/domain/providers/provider';
+import type { Session } from '@switchboard/domain/model';
+import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
 import { CODEX_TERMINAL, NOT_THREAD, threadRecord } from '@switchboard/codex';
 import { CLAUDE_TERMINAL, NOT_HELD, heldRecord } from '@switchboard/claude';
 import { PageConsole } from '../console.js';

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { groupOf, holdsSlot, markOf, QUESTION_CARD, waitsOnQuestion } from '../../list/group.js';
-import { sessionViewOf } from '../../providers/provider.js';
-import { PROVIDERS } from '../../providers/test/providers.js';
+import { groupOf, holdsSlot, markOf, QUESTION_CARD, waitsOnQuestion } from '../../../../domain/src/list/group.js';
+import { sessionViewOf } from '../../../../domain/src/providers/provider.js';
+import { PROVIDERS, heldRecord, threadRecord } from '../../../../domain/src/providers/test/providers.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
-import { heldRecord, threadRecord } from '../../providers/test/providers.js';
 
 /** Starts the action's session as a Code Mode session held in the terminal holder (PRD R93). */
 function held(h: Harness, action: FlowAction | undefined): string {

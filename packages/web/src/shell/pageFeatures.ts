@@ -1,6 +1,6 @@
 // The page's slices and features (architecture.md § Web page, State), built in the order their subscriptions need, each given the others'
 // selectors and commands it uses, with the page's tab kinds registered in strip order and each work item's tabs put back as it opens.
-import type { LinkKinds } from '@switchboard/core/linkKinds';
+import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
 import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
 import { h } from 'preact';
 import { connectionSlice } from '../connection/connectionSlice.js';

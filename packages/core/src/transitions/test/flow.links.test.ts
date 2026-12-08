@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { importanceRank } from '../../model.js';
+import { importanceRank } from '../../../../domain/src/model.js';
 import { Harness, issue, playbooks } from './flowHarness.js';
 
 describe('link reports (PRD R52)', () => {

@@ -1,4 +1,4 @@
-import { TRIAGE_FIELDS } from '@switchboard/core/settingsSections';
+import { TRIAGE_FIELDS } from '@switchboard/domain/settings/sections';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
 

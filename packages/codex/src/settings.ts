@@ -1,5 +1,5 @@
 import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
-import type { ProviderValues } from '@switchboard/core';
+import type { ProviderValues } from '@switchboard/domain/contract/provider';
 
 /** The modes a background Codex session can finish in; the others need a person to approve each action (mechanics M31). */
 export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermissions'] as const;

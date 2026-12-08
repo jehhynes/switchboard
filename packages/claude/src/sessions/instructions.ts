@@ -1,4 +1,4 @@
-import type { ProviderInstructions } from '@switchboard/core';
+import type { ProviderInstructions } from '@switchboard/domain/contract/provider';
 
 /** What a Claude session is told: it asks the operator in a reply, which the conversation view draws as a card (PRD R103). */
 export const CLAUDE_INSTRUCTIONS: ProviderInstructions = {

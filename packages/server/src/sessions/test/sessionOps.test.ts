@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registry } from '@switchboard/shared/registry';
-import type { ProviderKind, Session } from '@switchboard/core';
+import type { ProviderKind } from '@switchboard/domain/contract/provider';
+import type { Session } from '@switchboard/domain/model';
 import { sessionResumes } from '../sessionOps.js';
 
 const roots: string[] = [];

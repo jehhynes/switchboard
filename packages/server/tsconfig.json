@@ -11,7 +11,7 @@
     "src/**/*.ts"
   ],
   "exclude": ["src/**/test/**"],
-  "references": [{ "path": "../shared" }, 
+  "references": [{ "path": "../domain" }, { "path": "../shared" }, 
     {
       "path": "../core"
     },

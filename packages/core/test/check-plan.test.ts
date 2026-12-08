@@ -89,18 +89,18 @@ describe('checkPlan in this repository', () => {
     expect(plan.affected.has('@switchboard/core')).toBe(true);
   });
 
-  it('checks every workspace that depends on core when a core file is staged, and not shared, which core depends on', () => {
+  it('checks every workspace that depends on core when a core file is staged, and not shared or the sources, which do not', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(workspaces.map((w) => w.name).filter((name) => name !== '@switchboard/shared').sort());
+    expect([...plan.affected].sort()).toEqual(['@switchboard/chrome', '@switchboard/claude', '@switchboard/codex', '@switchboard/core', '@switchboard/domain', '@switchboard/firefox', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app', '@switchboard/web']);
   });
 
   it('leaves out workspaces that do not depend on the holder when a holder file is staged', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/holder/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/codex', '@switchboard/core', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app']);
+    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/codex', '@switchboard/core', '@switchboard/domain', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app']);
   });
 
   it('refuses an unknown workspace', () => {

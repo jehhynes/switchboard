@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowEvent } from '../flow.js';
-import type { ScheduleSettings } from '../../settings/settings.js';
+import type { ScheduleSettings } from '../../../../domain/src/settings/settings.js';
 import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
 
 // What prompts, New session and schedules write to the store: tickets, work items, sessions, each event's detail, fact, refusal and

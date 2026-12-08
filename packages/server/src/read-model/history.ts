@@ -1,14 +1,19 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@switchboard/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter
 // (target-architecture.md § 4.3), and each change it recorded is worded by `changeLines`.
-import type { Change, ConversationState, HistoryCategory, HistoryEvent, HistoryFact, HistoryLine, PlainField, Session, ProviderSessionView, TicketHistory, WaitKind, WorkItemStatus } from '@switchboard/core';
-import { factLine } from '@switchboard/core/facts';
-import { builtInSource } from '@switchboard/core/builtInSources';
-import { adhocLabel } from '@switchboard/core/group';
+import type { Change, HistoryEvent, PlainField, TicketHistory } from '@switchboard/core';
+import type { ConversationState } from '@switchboard/domain/conversation/conversation';
+import type { HistoryCategory, HistoryLine } from '@switchboard/domain/transitions/historyLine';
+import type { HistoryFact } from '@switchboard/domain/transitions/facts';
+import type { Session, WorkItemStatus } from '@switchboard/domain/model';
+import type { ProviderSessionView, WaitKind } from '@switchboard/domain/contract/provider';
+import { factLine } from '@switchboard/domain/transitions/facts';
+import { builtInSource } from '@switchboard/domain/sources/builtInSources';
+import { adhocLabel } from '@switchboard/domain/list/group';
 import { DONE_WORDS } from '@switchboard/shared/list/marks';
-import { reportTools } from '@switchboard/core/reports';
+import { reportTools } from '@switchboard/domain/reports/reports';
 import type { Registry } from '@switchboard/shared/registry';
-import type { ReportTool } from '@switchboard/core/reports';
+import type { ReportTool } from '@switchboard/domain/reports/reports';
 import { timeAt } from '@switchboard/shared/time';
 import { shownKey } from './rows.js';
 import type { KeyLabels } from './rows.js';

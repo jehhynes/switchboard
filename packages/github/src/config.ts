@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import type { Field } from '@switchboard/shared/settings/field';
-import type { SourceIdentity, SourceOptionsParse, SourceSettingsSchema } from '@switchboard/core';
+import type { SourceIdentity, SourceOptionsParse, SourceSettingsSchema } from '@switchboard/domain/contract/source';
 
 export interface GithubConfig {
   ghPath: string;

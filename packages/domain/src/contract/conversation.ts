@@ -1,7 +1,7 @@
 import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from '../conversation/conversation.js';
 import type { ArtifactTag } from '@switchboard/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
-import type { ContextView, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
+import type { ContextView, NativeRequest, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
 import type { LogLevel } from './log.js';
 
 /** The lines of a reply read from one API message, which Claude Code writes one per content block. */
@@ -84,17 +84,6 @@ export interface SendGuard {
 export interface ResolveGuard {
   check(): string | null;
   reserve(): Promise<Reservation>;
-}
-
-/** A question or approval a provider asks through its own protocol, answered on the page. */
-export interface NativeRequest {
-  shape: 'request';
-  id: string;
-  title: string;
-  kind: 'question' | 'permission' | 'unsupported';
-  questions: Array<{ id: string; question: string; options: string[]; secret?: boolean }>;
-  /** An approval's decisions, each with the label its button shows; `answer` names one by `id`. */
-  decisions: Array<{ id: string; label: string }>;
 }
 
 export type ConversationChanged = (sessionId: string, change: ConversationChange) => void;

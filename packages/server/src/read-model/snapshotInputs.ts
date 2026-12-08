@@ -1,5 +1,5 @@
-import { providerDescriptor } from '@switchboard/core';
-import type { ProviderKind } from '@switchboard/core';
+import { providerDescriptor } from '@switchboard/domain/providers/provider';
+import type { ProviderKind } from '@switchboard/domain/contract/provider';
 import type { Registry } from '@switchboard/shared/registry';
 import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { Config } from '../settings/config.js';

@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { markOf } from '../../list/group.js';
-import { sessionViewOf } from '../../providers/provider.js';
-import { PROVIDERS } from '../../providers/test/providers.js';
-import { BACKOFF_MS, CLI_MARGIN_MS, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, waitsOnLimit } from '../limit.js';
-import type { LimitReading } from '../../model.js';
-import { queueWaits } from '../starts.js';
+import { markOf } from '../../../../domain/src/list/group.js';
+import { sessionViewOf } from '../../../../domain/src/providers/provider.js';
+import { PROVIDERS, heldRecord } from '../../../../domain/src/providers/test/providers.js';
+import { BACKOFF_MS, CLI_MARGIN_MS, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, waitsOnLimit } from '../../../../domain/src/transitions/limit.js';
+import type { LimitReading } from '../../../../domain/src/model.js';
+import { queueWaits } from '../../../../domain/src/transitions/starts.js';
 import { queueRecords, queuedItem } from '../startsStore.js';
 import { Harness, HOUR, issue, MINUTE, T0 } from './flowHarness.js';
-import { heldRecord } from '../../providers/test/providers.js';
 
 const RESET = T0 + 2 * HOUR;
 const USAGE: LimitReading = { kind: 'usage', window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)" };

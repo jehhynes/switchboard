@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { registry } from '@switchboard/shared/registry';
-import { reportTools } from '@switchboard/core';
-import type { FlowEvent, PolledTicket, ProviderKind, Session, SessionOps, Ticket, WorkItem } from '@switchboard/core';
+import { reportTools } from '@switchboard/domain/reports/reports';
+import type { FlowEvent } from '@switchboard/core';
+import type { PolledTicket } from '@switchboard/domain/contract/source';
+import type { ProviderKind, SessionOps } from '@switchboard/domain/contract/provider';
+import type { Session, Ticket, WorkItem } from '@switchboard/domain/model';
 import { REPORT_CHECK_MS } from '../../sources/service.js';
 import { RECHECK_MS, ReportService } from '../reportService.js';
 import type { ReportServiceDeps } from '../reportService.js';

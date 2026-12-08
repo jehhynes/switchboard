@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from '../../test/providers.js';
-import { adhocIdentity, Store } from '@switchboard/core';
+import { adhocIdentity } from '@switchboard/domain/sources/builtInSources';
+import { Store } from '@switchboard/core';
 import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';

@@ -1,4 +1,4 @@
-import type { Session, Ticket, Triage } from '@switchboard/core';
+import type { Session, Ticket, Triage } from '@switchboard/domain/model';
 import { describe, expect, it } from 'vitest';
 import { boardTicketsOf } from '../boardTickets.js';
 import type { PoolView, Snapshot, WorkItemView } from '../../read-model/snapshot.js';

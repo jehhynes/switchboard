@@ -1,4 +1,4 @@
-import type { LogLevel } from '@switchboard/core';
+import type { LogLevel } from '@switchboard/domain/contract/log';
 import { realInsideSync } from '../files/realPath.js';
 import { readdirSync, readFileSync, realpathSync, statSync, watch } from 'node:fs';
 import type { Dirent, FSWatcher } from 'node:fs';

@@ -1,8 +1,8 @@
-import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool, worktreeFound } from './assignment.js';
-import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, RetriagePoolEvent, WorktreeFoundEvent } from './assignment.js';
-import type { AssignmentFact } from './assignmentHistory.js';
-import type { FactLog } from './historyLine.js';
-import type { Playbook } from '../settings/playbook.js';
+import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool, worktreeFound } from '@switchboard/domain/transitions/assignment';
+import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, RetriagePoolEvent, WorktreeFoundEvent } from '@switchboard/domain/transitions/assignment';
+import type { AssignmentFact } from '@switchboard/domain/transitions/assignmentHistory';
+import type { FactLog } from '@switchboard/domain/transitions/historyLine';
+import type { Playbook } from '@switchboard/domain/settings/playbook';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import { markDone } from './statusStore.js';

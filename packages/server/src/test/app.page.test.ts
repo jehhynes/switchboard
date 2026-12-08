@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import type { Exec } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
-import type { SessionRunner } from '@switchboard/core';
+import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';

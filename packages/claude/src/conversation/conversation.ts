@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { ConversationMessage, TranscriptCheckpoint, LogLevel, ConversationChange, ConversationStore, SessionLog, Via } from '@switchboard/core';
+import type { ConversationMessage, TranscriptCheckpoint } from '@switchboard/domain/conversation/conversation';
+import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { ConversationChange, ConversationStore, SessionLog, Via } from '@switchboard/domain/contract/conversation';
 import { parseReply, stripAside } from '@switchboard/shared/conversation/replyTags';
 import { stripMessageTags } from '@switchboard/shared/conversation/messageTags';
 import { ScreenHold } from './screenHold.js';

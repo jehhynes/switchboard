@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Harness, playbooks, settings } from './flowHarness.js';
 import type { FlowEvent } from '../flow.js';
-import { threadRecord } from '../../providers/test/providers.js';
+import { threadRecord } from '../../../../domain/src/providers/test/providers.js';
 
 describe('session provider choice', () => {
   it.each(['claude', 'codex'] as const)('starts a standalone %s session independently of the default', provider => {

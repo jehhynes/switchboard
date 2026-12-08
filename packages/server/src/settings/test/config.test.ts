@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkSettings, fileVersion, loadConfig, readSettingsFile, saveSettings, sourceIssues } from '../config.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
-import type { SourcePlugin } from '@switchboard/core';
+import type { SourcePlugin } from '@switchboard/domain/contract/source';
 import { tempHome } from '../../test/helpers.js';
 
 let temp: ReturnType<typeof tempHome>;

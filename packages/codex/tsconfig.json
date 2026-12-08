@@ -7,5 +7,5 @@
   },
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/test/**"],
-  "references": [{ "path": "../shared" }, { "path": "../core" }, { "path": "../holder" }]
+  "references": [{ "path": "../domain" }, { "path": "../shared" }, { "path": "../core" }, { "path": "../holder" }]
 }

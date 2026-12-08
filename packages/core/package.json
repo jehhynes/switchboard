@@ -18,61 +18,21 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./group": {
-      "source": "./src/list/group.ts",
-      "types": "./dist/list/group.d.ts",
-      "default": "./dist/list/group.js"
-    },
-    "./facts": {
-      "source": "./src/transitions/facts.ts",
-      "types": "./dist/transitions/facts.d.ts",
-      "default": "./dist/transitions/facts.js"
-    },
-    "./builtInSources": {
-      "source": "./src/sources/builtInSources.ts",
-      "types": "./dist/sources/builtInSources.d.ts",
-      "default": "./dist/sources/builtInSources.js"
-    },
-    "./settings": {
-      "source": "./src/settings/settings.ts",
-      "types": "./dist/settings/settings.d.ts",
-      "default": "./dist/settings/settings.js"
-    },
     "./log": {
       "source": "./src/log.ts",
       "types": "./dist/log.d.ts",
       "default": "./dist/log.js"
     },
-    "./limit": {
-      "source": "./src/transitions/limit.ts",
-      "types": "./dist/transitions/limit.d.ts",
-      "default": "./dist/transitions/limit.js"
-    },
     "./icons": {
       "source": "./src/list/icons.ts",
       "types": "./dist/list/icons.d.ts",
       "default": "./dist/list/icons.js"
-    },
-    "./linkKinds": {
-      "source": "./src/links/linkKinds.ts",
-      "types": "./dist/links/linkKinds.d.ts",
-      "default": "./dist/links/linkKinds.js"
-    },
-    "./reports": {
-      "source": "./src/reports/reports.ts",
-      "types": "./dist/reports/reports.d.ts",
-      "default": "./dist/reports/reports.js"
-    },
-    "./settingsSections": {
-      "source": "./src/settings/sections.ts",
-      "types": "./dist/settings/sections.d.ts",
-      "default": "./dist/settings/sections.js"
     }
   },
   "scripts": {
     "build": "tsc -b",
     "watch": "tsc -b -w",
-    "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p tsconfig.domain.json",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
     "test": "vitest run --coverage"
   },
   "switchboard": {
@@ -90,6 +50,7 @@
     "vitest": "^3.2.0"
   },
   "dependencies": {
+    "@switchboard/domain": "*",
     "@switchboard/shared": "*"
   }
 }

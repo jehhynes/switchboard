@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ScheduleSettings } from '../../settings/settings.js';
-import type { SourceCommands } from '../domain.js';
+import type { ScheduleSettings } from '../../../../domain/src/settings/settings.js';
+import type { SourceCommands } from '../../../../domain/src/transitions/domain.js';
 import { ADHOC_COMMANDS } from '../adhocStore.js';
-import type { RunScheduleEvent } from '../schedule.js';
+import type { RunScheduleEvent } from '../../../../domain/src/transitions/schedule.js';
 import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
 
 // Local times, because schedules run at their time where the operator is. Thursday 15 October 2026.

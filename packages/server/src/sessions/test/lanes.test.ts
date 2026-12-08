@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionOperation } from '@switchboard/core';
+import type { SessionOperation } from '@switchboard/domain/contract/provider';
 import { ENDS, SessionLanes } from '../lanes.js';
 import type { OperationKind } from '../lanes.js';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Session as StoredSession } from '@switchboard/core';
+import type { Session as StoredSession } from '@switchboard/domain/model';
 import { RESUME } from '@switchboard/shared/routes/sessionInputRoutes';
 import { heldRecord } from '@switchboard/claude';
 import { PageScopes } from '../../access/pageScopes.js';

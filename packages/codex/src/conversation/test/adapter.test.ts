@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConversationMessage, Session, Store } from '@switchboard/core';
-import type { ConversationSink, DeliveryOutcome } from '@switchboard/core';
+import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
+import type { Session } from '@switchboard/domain/model';
+import type { Store } from '@switchboard/core';
+import type { ConversationSink, DeliveryOutcome } from '@switchboard/domain/contract/conversation';
 import { AppServerError } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';

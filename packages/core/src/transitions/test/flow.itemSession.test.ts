@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { NEEDS_HOOKS } from '../../../../claude/src/provider.js';
 import { Harness, issue, settings } from './flowHarness.js';
-import { heldRecord } from '../../providers/test/providers.js';
-import { threadRecord } from '../../providers/test/providers.js';
+import { heldRecord, threadRecord } from '../../../../domain/src/providers/test/providers.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);

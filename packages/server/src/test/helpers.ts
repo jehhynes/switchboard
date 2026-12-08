@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SessionRunner } from '@switchboard/core';
+import type { SessionRunner } from '@switchboard/domain/contract/provider';
 import type { Activity } from '../activity.js';
 
 /** The built-in providers as the server registers them, with a stub mark. */

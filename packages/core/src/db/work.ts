@@ -1,9 +1,9 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { Approval, ApprovalState, Comment, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
+import type { Approval, ApprovalState, Comment, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '@switchboard/domain/model';
 import type { DoneReason } from '@switchboard/shared/list/marks';
-import type { NewTicket, NewTriage, NewWorkItem } from '../transitions/domain.js';
-import { pathKey } from '../git/repo.js';
-import { ADHOC_SOURCE, SCHEDULE_SOURCE } from '../sources/builtInSources.js';
+import type { NewTicket, NewTriage, NewWorkItem } from '@switchboard/domain/transitions/domain';
+import { pathKey } from '@switchboard/domain/git/repo';
+import { ADHOC_SOURCE, SCHEDULE_SOURCE } from '@switchboard/domain/sources/builtInSources';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import { linkChanges, ticketAdded, ticketChanges, triageAdded, triageChanges, triageDiscarded, workItemAdded, workItemChanges, worktreeChanges } from './changes.js';

@@ -1,4 +1,4 @@
-import type { Via } from '@switchboard/core';
+import type { Via } from '@switchboard/domain/contract/conversation';
 
 /**
  * The transcript's copy of a reply is the one to publish: it has the raw Markdown and is never a screen caught mid-redraw. The screen shows a reply

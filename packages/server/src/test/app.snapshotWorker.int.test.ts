@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '@switchboard/core';
-import type { Session } from '@switchboard/core';
+import type { Session } from '@switchboard/domain/model';
 import { createServerApp } from '../root.js';
 import { windowsDir } from '../access/workspaces.js';
 import { readModel } from '../read-model/readModel.js';

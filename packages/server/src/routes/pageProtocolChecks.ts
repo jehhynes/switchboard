@@ -1,16 +1,15 @@
 /**
- * The views the server sends the web page, checked against the fields the page reads (core's routes/, architecture.md § Conversation API):
+ * The views the server sends the web page, checked against the fields the page reads (shared's routes/, architecture.md § Conversation API):
  * a server view that no longer carries one of them fails the server's build, so the page's types cannot drift from what the server sends.
  */
 
-import type { NativeRequest } from '@switchboard/core';
 import type { ChangeRow as WireChangeRow, ChangesList as WireChangesList, DiffData as WireDiffData, FileData as WireFileData } from '@switchboard/shared/routes/changeRoutes';
 import type { MessageView as WireMessageView, ReplyView as WireReplyView, StateView as WireStateView } from '@switchboard/shared/routes/conversationRoutes';
 import type { ArtifactView as WireArtifactView } from '@switchboard/shared/routes/fileRoutes';
 import type { HistoryCategory as WireHistoryCategory, HistoryEntry as WireHistoryEntry, HistoryLink as WireHistoryLink, HistorySection as WireHistorySection, HistoryView as WireHistoryView } from '@switchboard/shared/routes/historyRoutes';
 import type { InfoNotice as WireInfoNotice, PageGroup as WirePageGroup, PageHeader as WirePageHeader, PageNotice as WirePageNotice, PageRow as WirePageRow, SourceGroup as WireSourceGroup } from '@switchboard/shared/routes/listHeaderRoutes';
 import type { ScopeView as WireScopeView, WorkItemEntry as WireWorkItemEntry } from '@switchboard/shared/routes/selectionRoutes';
-import type { NativeRequest as WireNativeRequest, SessionView as WireSessionView } from '@switchboard/shared/routes/sessionRoutes';
+import type { SessionView as WireSessionView } from '@switchboard/shared/routes/sessionRoutes';
 import type { ArtifactView, MessageView, ReplyView, ScopeView, SessionView, StateView, WorkItemEntry } from '../conversation/conversation.js';
 import type { PageHeader, PageListGroup, PageRow, SourceGroup } from '../read-model/readModel.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';
@@ -22,7 +21,6 @@ type Carries<Sent extends Read, Read> = Sent;
 
 export type PageProtocolChecks = [
   Carries<SessionView, WireSessionView>,
-  Carries<NativeRequest, WireNativeRequest>,
   Carries<WorkItemEntry, WireWorkItemEntry>,
   Carries<ScopeView, WireScopeView>,
   Carries<MessageView, WireMessageView>,
