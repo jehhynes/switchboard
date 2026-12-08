@@ -1,4 +1,3 @@
-import { CLAUDE_TERMINAL } from '@switchboard/claude';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
@@ -16,6 +15,7 @@ import { PAGE_ASSETS } from '../../../dist/index.js';
 import { rendered } from '../../test/rendered.js';
 import { NOTHING, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
+import { TERMINAL } from './terminal.js';
 
 class FakeSource {
   static all: FakeSource[] = [];
@@ -196,7 +196,7 @@ function systemScheme(light: boolean) {
   };
 }
 
-/** Claude Code's dark theme: a sent message's row and text, its grey and amber text, and an ANSI red. */
+/** A CLI's dark theme: a sent message's row and text, its grey and amber text, and an ANSI red. */
 const DARK_DRAWN = '\u001b[48;2;55;55;55m\u001b[38;2;255;255;255mhi\u001b[m \u001b[38;2;153;153;153mgrey \u001b[38:2::255:193:7mamber\u001b[31m red';
 const LIGHT_DRAWN = '\u001b[48;2;240;240;240m\u001b[38;2;0;0;0mhi\u001b[m \u001b[38;2;102;102;102mgrey \u001b[38:2::150:108:30mamber\u001b[31m red';
 
@@ -222,12 +222,12 @@ describe("the console's colours", () => {
     expect(css).toContain(`.console .xterm .xterm-scrollable-element > .scrollbar.vertical { width: ${XTERM_SCROLLBAR_PX}px !important;`);
   });
 
-  it("writes the program's colours as drawn in the dark scheme, and Claude Code's light theme colours in the light one", async () => {
+  it("writes the program's colours as drawn in the dark scheme, and the provider's light theme colours in the light one", async () => {
     systemScheme(true).set(true);
 
     const { term, source } = mounted();
 
-    source().emit('terminal', CLAUDE_TERMINAL);
+    source().emit('terminal', TERMINAL);
     await rendered();
     source().emit('data', { data: DARK_DRAWN });
     await rendered();
@@ -257,7 +257,7 @@ describe("the console's colours", () => {
 
     const { term, source } = mounted();
 
-    source().emit('terminal', CLAUDE_TERMINAL);
+    source().emit('terminal', TERMINAL);
     await rendered();
     source().emit('data', { data: 'a\u001b[48;2;55;' });
     await rendered();
@@ -289,14 +289,14 @@ describe("the console's colours", () => {
     expect(host.querySelector('style')!.textContent!.split('\n')).toHaveLength(257);
     first.emit('data', { data: 'late' });
     await rendered();
-    source().emit('terminal', CLAUDE_TERMINAL);
+    source().emit('terminal', TERMINAL);
     await rendered();
     source().emit('data', { data: DARK_DRAWN });
     await rendered();
     expect(term.written).toEqual([DARK_DRAWN, '\u001bc', LIGHT_DRAWN]);
 
     scheme.set(false);
-    source().emit('terminal', CLAUDE_TERMINAL);
+    source().emit('terminal', TERMINAL);
     await rendered();
     source().emit('data', { data: DARK_DRAWN });
     await rendered();
@@ -324,7 +324,7 @@ describe("the console's colours", () => {
     expect(term.options.theme).toMatchObject({ background: '#F8F8F8' });
     host.querySelector<HTMLButtonElement>('.console-reconnect')!.click();
     await rendered();
-    source().emit('terminal', CLAUDE_TERMINAL);
+    source().emit('terminal', TERMINAL);
     await rendered();
     source().emit('data', { data: DARK_DRAWN });
     await rendered();
