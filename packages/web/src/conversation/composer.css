@@ -174,7 +174,7 @@
   @media (prefers-reduced-motion: reduce) { & .codicon { animation: none; } }
 }
 .mic-glyph { position: relative; display: inline-flex;
-  &.off::after { content: ''; position: absolute; left: 50%; top: -1px; width: 1.5px; height: 18px; margin-left: calc(-1 * var(--sb-space-0_75)); background: currentColor; box-shadow: 0 0 0 1px var(--sb-composer-background); transform: rotate(-45deg); }
+  &.off::after { --sb-mic-slash: 1.5px; content: ''; position: absolute; left: 50%; top: -1px; width: var(--sb-mic-slash); height: 18px; margin-left: calc(var(--sb-mic-slash) / -2); background: currentColor; box-shadow: 0 0 0 1px var(--sb-composer-background); transform: rotate(-45deg); }
 }
 @keyframes mic-pulse { 50% { opacity: 0.45; } }
 /* The starting ring, a 24 px circle round the mic's middle, turns as a spinner (shell.css). */

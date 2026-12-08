@@ -64,9 +64,15 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
   --sb-radius-2: 2px; --sb-radius-3: 3px; --sb-radius-4: 4px; --sb-radius-6: 6px; --sb-radius-8: 8px; --sb-radius-10: 10px; --sb-radius-12: 12px; --sb-radius-14: 14px; --sb-radius-22: 22px;
   --sb-text-10: 10px; --sb-text-11: 11px; --sb-text-12: 12px; --sb-text-13: 13px; --sb-text-14: 14px; --sb-text-16: 16px; --sb-text-20: 20px; --sb-text-24: 24px;
 }
-/* Sizes off the scales, each named for its value until it is folded into a neighbour on the scale, which moves pixels: the one list of them. */
+/* A hairline: the 1 px of a thin border, for a length that matches or makes up for one (a tab's overlap of the strip's bottom border, the
+   padding beside a row's top border or a thicker border, an inner corner). It is not spacing. */
+:root { --sb-hairline: 1px; }
+/* Sizes off the scales, kept on purpose: the one list of them.
+ * - space-1: the 1 px vertical padding of Changes' tree and file toggles, Earlier items, History's key and chips and inline code, the gap in an
+ *   answer's quote, and the strip above the column's tabs. No border pairs with it, and 0 or 2 px would change those boxes' heights.
+ */
 :root {
-  --sb-space-0_75: 0.75px; --sb-space-1: 1px;
+  --sb-space-1: 1px;
 }
 /*
  * The least size of a control a finger presses (WCAG 2.5.5's 44 px), and of a link, a chip or a control in a dense row or table, which keeps

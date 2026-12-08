@@ -1,7 +1,7 @@
 import { PAGE_ASSETS } from '@switchboard/web';
 
-/** The size scales' variables in shell.css (`--sb-space-*`, `--sb-radius-*`, `--sb-text-*`) and the touch sizes (`--sb-target`, `--sb-target-small`), with their values. */
-const SCALE = new Map([...PAGE_ASSETS['page.css']!.body.matchAll(/(--sb-(?:(?:space|radius|text)-\w+|target(?:-small)?)): ([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
+/** The size scales' variables in shell.css (`--sb-space-*`, `--sb-radius-*`, `--sb-text-*`), the hairline (`--sb-hairline`) and the touch sizes (`--sb-target`, `--sb-target-small`), with their values. */
+const SCALE = new Map([...PAGE_ASSETS['page.css']!.body.matchAll(/(--sb-(?:(?:space|radius|text)-\w+|hairline|target(?:-small)?)): ([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
 
 /** The index past the comment or string that starts at `at`, or `at` when none does. */
 function skip(css: string, at: number): number {
@@ -114,7 +114,7 @@ export function flatten(css: string): string {
   }
 }
 
-/** A stylesheet's text flattened, with each use of a size scale's or a touch size's variable written as its value (a touch size only where it has no
+/** A stylesheet's text flattened, with each use of a size scale's, the hairline's or a touch size's variable written as its value (a touch size only where it has no
  * fallback, so inside a touch block), as the tests that read rules read it. */
 export function stylesheet(css: string): string {
   const value = (name: string): string => {
@@ -124,5 +124,5 @@ export function stylesheet(css: string): string {
     return found;
   };
 
-  return flatten(css).replace(/calc\(-1 \* var\((--sb-(?:space|radius|text)-\w+)\)\)/g, (_call, name: string) => `-${value(name)}`).replace(/var\((--sb-(?:(?:space|radius|text)-\w+|target(?:-small)?))\)/g, (_call, name: string) => value(name));
+  return flatten(css).replace(/calc\(-1 \* var\((--sb-(?:(?:space|radius|text)-\w+|hairline))\)\)/g, (_call, name: string) => `-${value(name)}`).replace(/var\((--sb-(?:(?:space|radius|text)-\w+|hairline|target(?:-small)?))\)/g, (_call, name: string) => value(name));
 }

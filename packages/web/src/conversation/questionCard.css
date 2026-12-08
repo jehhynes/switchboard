@@ -49,7 +49,7 @@
   &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
   /* The chosen option's border is a pixel thicker, and its padding a pixel less, so its content stays where it was. */
-  &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--sb-space-10) - var(--sb-space-1)) calc(var(--sb-space-12) - var(--sb-space-1)); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
+  &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--sb-space-10) - var(--sb-hairline)) calc(var(--sb-space-12) - var(--sb-hairline)); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
   &:disabled { cursor: default; opacity: 0.75; }
 }
 /* An option's mark in place of a letter: a circle for one choice, a square for several, filled with the accent once picked. */

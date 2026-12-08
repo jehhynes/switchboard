@@ -120,7 +120,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* A row: three lines, each 18 px tall with 4 px between them, in its 13 px text (its pills' 12 px); a 1 px stripe on its left
    edge, inset so neighbouring stripes stay apart, in its status colour (--sb-status-* in theme.css). Colours: the foreground for
    texts and marks, its muted grey (--sb-row-muted) for the namespace, time, comment and details, and the same colours on the selected row, its muted grey a little lighter there (above). */
-.row { position: relative; display: flex; flex-direction: column; gap: var(--sb-space-4); width: 100%; min-height: 44px; padding: calc(var(--sb-space-6) - var(--sb-space-1)) var(--sb-space-8) var(--sb-space-6) var(--sb-space-12); border: none; border-top: 1px solid var(--sb-border); background: transparent; color: var(--sb-foreground); line-height: normal; text-align: left; cursor: pointer;
+.row { position: relative; display: flex; flex-direction: column; gap: var(--sb-space-4); width: 100%; min-height: 44px; padding: calc(var(--sb-space-6) - var(--sb-hairline)) var(--sb-space-8) var(--sb-space-6) var(--sb-space-12); border: none; border-top: 1px solid var(--sb-border); background: transparent; color: var(--sb-foreground); line-height: normal; text-align: left; cursor: pointer;
   &::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; }
   &.stripe-warning::before { background: var(--sb-status-warning); }
   &.stripe-error::before { background: var(--sb-status-error); }

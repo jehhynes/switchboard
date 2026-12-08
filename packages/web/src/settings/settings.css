@@ -74,9 +74,9 @@
 .settings-card { border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-6); background: var(--sb-raised, transparent);
   & > * + * { border-top: 1px solid var(--sb-border); }
   /* A switch row's highlight at the card's edge takes the card's inner corner: its radius less its border. */
-  & > .settings-row.boolean:first-child > .settings-switch-row { border-radius: calc(var(--sb-radius-6) - var(--sb-space-1)) calc(var(--sb-radius-6) - var(--sb-space-1)) 0 0; }
-  & > .settings-row.boolean:last-child > .settings-switch-row { border-radius: 0 0 calc(var(--sb-radius-6) - var(--sb-space-1)) calc(var(--sb-radius-6) - var(--sb-space-1)); }
-  & > .settings-row.boolean:only-child > .settings-switch-row { border-radius: calc(var(--sb-radius-6) - var(--sb-space-1)); }
+  & > .settings-row.boolean:first-child > .settings-switch-row { border-radius: calc(var(--sb-radius-6) - var(--sb-hairline)) calc(var(--sb-radius-6) - var(--sb-hairline)) 0 0; }
+  & > .settings-row.boolean:last-child > .settings-switch-row { border-radius: 0 0 calc(var(--sb-radius-6) - var(--sb-hairline)) calc(var(--sb-radius-6) - var(--sb-hairline)); }
+  & > .settings-row.boolean:only-child > .settings-switch-row { border-radius: calc(var(--sb-radius-6) - var(--sb-hairline)); }
 }
 .settings-toggle { display: inline-flex; align-items: center; gap: var(--sb-space-6); max-width: 100%; padding: 0; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: var(--sb-target, auto); }
 .settings-toggle-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: normal; color: var(--sb-muted);
