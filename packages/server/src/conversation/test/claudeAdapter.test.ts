@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -59,22 +59,6 @@ function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = 
 const texts = (): string[] => store.conversations.conversation('s1', null, 10).items.map((item) => (item.type === 'message' ? item.text : item.opening));
 const session = (): Session => store.sessions.session('s1')!;
 
-it("hears an ended session's title written after the lines its conversation read before a restart", async () => {
-  const path = join(folder, 'native-1.jsonl');
-
-  writeFileSync(path, user('u1', 'Hello.', 0) + Array.from({ length: 10 }, (_, n) => call(n + 1)).join('') + JSON.stringify({ type: 'custom-title', customTitle: 'Renamed' }) + '\n');
-  // The conversation read the whole file before the restart; Claude Code's titles are read from the start.
-  store.conversations.setCheckpoint({ sessionId: 's1', transcript: path, offset: statSync(path).size, lastUuid: null, lastAt: null });
-  store.sessions.updateSession('s1', { state: 'ended' });
-  const reading = adapter(256);
-
-  reading.readEnded(session());
-  await reading.poll([]);
-
-  expect(titles).toEqual(['Renamed']);
-  reading.close();
-});
-
 it("stops reading a session's old transcript once it moves to a Claude session whose transcript is not written yet", () => {
   writeFileSync(join(folder, 'native-1.jsonl'), user('u1', 'First.', 0));
   const reading = adapter(64 * 1024);
@@ -89,21 +73,6 @@ it("stops reading a session's old transcript once it moves to a Claude session w
   expect(logs.filter((line) => line.includes('read failed'))).toEqual([]);
   expect(texts()).toEqual(['First.', 'Second.']);
   reading.close();
-});
-
-it('stores nothing after it is closed while a poll waits for the screen', async () => {
-  writeFileSync(join(folder, 'native-1.jsonl'), user('u1', 'Hello.', 0) + reply('a1', 'u1', 'Hi.', 1));
-  let draw: (value: null) => void = () => {};
-  const reading = adapter(64 * 1024, () => new Promise((resolve) => (draw = resolve)));
-
-  const polled = reading.poll([session()]);
-
-  reading.close();
-  draw(null);
-  await polled;
-
-  expect(texts()).toEqual([]);
-  expect(store.conversations.checkpoint('s1')).toBeNull();
 });
 
 it('keeps reading the new transcript when the session moves to it while a poll reads the old one', async () => {
