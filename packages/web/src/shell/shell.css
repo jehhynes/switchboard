@@ -63,7 +63,7 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
 :root {
   --sb-space-0_75: 0.75px; --sb-space-1: 1px; --sb-space-3: 3px; --sb-space-5: 5px; --sb-space-9: 9px; --sb-space-11: 11px; --sb-space-13: 13px; --sb-space-15: 15px; --sb-space-18: 18px; --sb-space-22: 22px; --sb-space-26: 26px; --sb-space-28: 28px; --sb-space-30: 30px; --sb-space-34: 34px; --sb-space-40: 40px; --sb-space-60: 60px;
   --sb-radius-5: 5px; --sb-radius-7: 7px; --sb-radius-9: 9px;
-  --sb-text-8: 8px; --sb-text-15: 15px; --sb-text-17: 17px;
+  --sb-text-8: 8px; --sb-text-15: 15px; --sb-text-17: 17px; --sb-text-24: 24px;
 }
 :is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--sb-z-bar-menu); }
 /* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
@@ -79,7 +79,7 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
    is the bottom (its footer's buttons move in from the rounded corners instead, below). */
 :root { --sb-end: env(safe-area-inset-bottom); }
 .main:has(#composer:not([hidden])) { --sb-end: 0px; }
-.codicon { font: normal normal normal 14px/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
+.codicon { font: normal normal normal var(--sb-text-14)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
 /* The texts of a row of an icon and its label (menu rows, the conversation picker, tabs, group heads, pills, Changes' file rows and Files
    button, the list's title, the New session form's provider switch, the Opening… note, the state's head, History's filter chips): each text's box runs from its cap height to its baseline (text-box), so a row that centres its items centres
    the capitals on the icon, as on every text beside it. A line box centres the font's ascent and descent instead, which in Segoe UI sit

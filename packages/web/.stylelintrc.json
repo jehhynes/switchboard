@@ -2,14 +2,20 @@
   "rules": {
     "color-no-hex": true,
     "color-named": "never",
-    "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color"],
+    "function-disallowed-list": [
+      "/^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)$/i"
+    ],
     "declaration-property-value-disallowed-list": {
-      "/^(margin|padding)(-.+)?$|^(row-|column-)?gap$|^border(-.+)?-radius$|^font-size$/": ["/(?<![\\w.-])(\\d*\\.)?\\d*[1-9]\\d*px/"]
+      "/^(margin|padding)(-.+)?$|^(row-|column-)?gap$|^border(-.+)?-radius$|^font(-size)?$/i": [
+        "/(?<![\\w.-])-?(?=[\\d.]*[1-9])[\\d.]+px/i"
+      ]
     }
   },
   "overrides": [
     {
-      "files": ["src/theme.css"],
+      "files": [
+        "src/theme.css"
+      ],
       "rules": {
         "color-no-hex": null,
         "color-named": null,

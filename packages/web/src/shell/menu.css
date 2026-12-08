@@ -7,7 +7,7 @@
   &.flip-y { top: auto; bottom: calc(100% + 2px); }
   /* A menu taller than its room scrolls; a fade with a chevron at each edge it has rows past (`more-above`, `more-below`, set by `markScroll`)
      shows that it does, since a touch screen shows no scroll bar. They stick to the menu's top and bottom edges, over its 4 px padding, and take no presses. */
-  &.more-above::before, &.more-below::after { position: sticky; z-index: 1; display: flex; align-items: center; justify-content: center; grid-column: 1 / -1; height: 28px; font: 16px/1 codicon; color: var(--sb-muted); pointer-events: none; }
+  &.more-above::before, &.more-below::after { position: sticky; z-index: 1; display: flex; align-items: center; justify-content: center; grid-column: 1 / -1; height: 28px; font: var(--sb-text-16)/1 codicon; color: var(--sb-muted); pointer-events: none; }
   &.more-above::before { content: '\eab7'; top: 0; margin: calc(-1 * var(--sb-space-4)) 0 calc(-1 * var(--sb-space-24)); background: linear-gradient(to bottom, var(--glass-fill, var(--sb-raised)) 40%, transparent); }
   &.more-below::after { content: '\eab4'; bottom: 0; margin: calc(-1 * var(--sb-space-24)) 0 calc(-1 * var(--sb-space-4)); background: linear-gradient(to top, var(--glass-fill, var(--sb-raised)) 40%, transparent); }
 }

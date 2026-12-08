@@ -12,7 +12,7 @@
 }
 .server-log-live { display: flex; flex-wrap: wrap; gap: var(--sb-space-8) var(--sb-space-16); align-items: center; justify-content: space-between; flex: none; }
 .server-log-failing { color: var(--sb-warning); }
-.server-log-output { flex: 1; min-height: 60px; margin: 0; padding: var(--sb-space-10); overflow: auto; overscroll-behavior: contain; white-space: pre; font: 12px/1.6 var(--sb-code-font, monospace); background: var(--sb-content); color: var(--sb-code-foreground); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-4);
+.server-log-output { flex: 1; min-height: 60px; margin: 0; padding: var(--sb-space-10); overflow: auto; overscroll-behavior: contain; white-space: pre; font: var(--sb-text-12)/1.6 var(--sb-code-font, monospace); background: var(--sb-content); color: var(--sb-code-foreground); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-4);
   &.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 .server-log-line { min-height: 1.6em;

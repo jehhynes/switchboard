@@ -11,7 +11,7 @@
 .pair-qr { width: 220px; height: 220px; margin-bottom: var(--sb-space-12); }
 .pair-address { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--sb-space-8); max-width: 100%; margin: 0 0 var(--sb-space-12); }
 .pair-url { min-width: 0; padding: var(--sb-space-2) var(--sb-space-6); border-radius: var(--sb-radius-4); overflow-wrap: anywhere; text-align: start; user-select: all; font-family: var(--sb-code-font, monospace); background: var(--sb-code-block); }
-.pair-code { margin: 0 0 var(--sb-space-8); font: 600 24px var(--sb-code-font, monospace); letter-spacing: 2px; user-select: all; }
+.pair-code { margin: 0 0 var(--sb-space-8); font: 600 var(--sb-text-24) var(--sb-code-font, monospace); letter-spacing: 2px; user-select: all; }
 .device-list { list-style: none; margin: 0 0 var(--sb-space-12); padding: 0; }
 .device { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-8); padding: var(--sb-space-6) 0; border-top: 1px solid var(--sb-raised-border, transparent); }
 /* At least 200 px, so a login or host breaks only where it is longer than that; the buttons wrap under it on a phone. */
