@@ -14,7 +14,7 @@
 button.toast-open { border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: var(--sb-target, auto);
   &:hover { color: var(--sb-link-hover); text-decoration: underline; }
 }
-/* Width and height, not their least values, so the touch rule's 44 px least values win on a touch screen. */
+/* Width and height, not their least values, so the least values, --sb-target's 44 px, win on a touch screen. */
 .toast .dismiss { flex: none; align-self: center; justify-content: center; width: 28px; height: 28px; color: inherit; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 @keyframes sb-toast-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

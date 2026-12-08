@@ -275,7 +275,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .row-menu-anchor > .row-menu.flip-y { top: auto; bottom: 0; }
 /* On a touch screen every icon button in the list's header, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
-  .list-header :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center;
+  .list-header :is(button.icon, a.icon, button.actions) { min-width: var(--sb-target); min-height: var(--sb-target); align-items: center; justify-content: center;
     & > .codicon { font-size: var(--sb-text-20); line-height: 1; }
   }
 }

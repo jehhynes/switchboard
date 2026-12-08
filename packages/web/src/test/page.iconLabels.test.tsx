@@ -197,7 +197,7 @@ describe('the tab strips', () => {
   it('gives the close mark a 44 px touch target counted in the tab\'s least width', () => {
     expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  .tab { --sb-tab-close-room: 50px; }\n  .tab-close { margin-right: calc(-1 * var(--sb-tab-pad)); border-radius: 0; }\n}');
     expect(css).toMatch(/\n\.tab-close \{[^}]*width: var\(--sb-target, 20px\); height: var\(--sb-target, 20px\);/);
-    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  :root \{ --sb-target: 44px;/);
+    expect(PAGE_ASSETS['page.css']!.body).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  :root \{ --sb-target: 44px;/);
   });
 
   it('counts link tabs as the strip\'s own children', () => {

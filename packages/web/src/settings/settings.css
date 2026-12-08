@@ -2,7 +2,7 @@
    bar under both; on a phone it takes the whole screen, and the navigation is a list that drills into each page, with Back to it. */
 /* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
-  .settings-head :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center;
+  .settings-head :is(button.icon, a.icon, button.actions) { min-width: var(--sb-target); min-height: var(--sb-target); align-items: center; justify-content: center;
     & > .codicon { font-size: var(--sb-text-20); line-height: 1; }
   }
 }
@@ -185,9 +185,9 @@ textarea.settings-text { resize: vertical;
    2026-11-26), so a namespace's playbooks and the whole navigation stay in view: the box each shows is its whole target, and at least 4 px lies
    between two targets. On a phone the navigation's rows stay 44 px. */
 @media (hover: none), (pointer: coarse) {
-  :where(html:not(.phone)) .settings-nav-entry { min-height: 32px; margin-bottom: var(--sb-space-4); }
-  .settings-table button.link { min-width: 32px; min-height: 32px; text-align: left; }
+  :where(html:not(.phone)) .settings-nav-entry { min-height: var(--sb-target-small); margin-bottom: var(--sb-space-4); }
+  .settings-table button.link { min-width: var(--sb-target-small); min-height: var(--sb-target-small); text-align: left; }
   .settings-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
-  .settings-table .settings-box { min-width: 32px; min-height: 32px; }
+  .settings-table .settings-box { min-width: var(--sb-target-small); min-height: var(--sb-target-small); }
   .settings-table td { padding-top: var(--sb-space-3); padding-bottom: var(--sb-space-3); }
 }

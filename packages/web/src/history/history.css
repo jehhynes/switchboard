@@ -176,7 +176,7 @@ ol.hist-timeline > :last-child::before { bottom: auto; height: 14px; }
 @media (hover: none), (pointer: coarse) {
   .hist-tl-title { flex-basis: 100%; }
   .history-view button.hist-chip, .history-view button.hist-chips-toggle, .history-view button.hist-link, .history-view button.hist-group-toggle, .hist-run > details > summary { box-sizing: border-box; }
-  .history-view button.hist-link { min-width: 32px; min-height: 32px; }
+  .history-view button.hist-link { min-width: var(--sb-target-small); min-height: var(--sb-target-small); }
   .history-view button.hist-state-link { display: inline-flex; align-items: center; box-sizing: border-box; vertical-align: middle; }
   .hist-now-earlier { padding: 0 var(--sb-space-14); }
   .hist-head-links { row-gap: var(--sb-space-4); }

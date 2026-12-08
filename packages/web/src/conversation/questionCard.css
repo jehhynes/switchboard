@@ -157,7 +157,7 @@
 /* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
 :where(html.phone) .question-card.qc { max-width: none; font-size: var(--sb-text-14); }
 @media (hover: none), (pointer: coarse) {
-  .question-link { min-height: 44px; }
+  .question-link { min-height: var(--sb-target); }
   /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centred in the row as one block: wrapping makes
      align-content apply, and the text's zero flex basis keeps it on the mark's line, its first line still beside the mark. */
   .qc-option { min-height: 56px; flex-wrap: wrap; align-content: center; }

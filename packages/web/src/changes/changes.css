@@ -2,7 +2,7 @@
    wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
 /* On a touch screen every icon button in Changes' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
-  .changes-bar :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center;
+  .changes-bar :is(button.icon, a.icon, button.actions) { min-width: var(--sb-target); min-height: var(--sb-target); align-items: center; justify-content: center;
     & > .codicon { font-size: var(--sb-text-20); line-height: 1; }
   }
 }
@@ -247,12 +247,12 @@
    32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target. The FILES and
    COMMITS heads, with the Files shown toggle, stay 44 px, as the tree's other header controls do. */
 @media (hover: none), (pointer: coarse) {
-  .tree-item.section, .tree-item.section > .tree-row { min-height: 44px; }
-  .tree-item:not(.section) { height: 32px; }
-  .tree-item.section .tree-link { min-width: 44px; min-height: 44px; }
+  .tree-item.section, .tree-item.section > .tree-row { min-height: var(--sb-target); }
+  .tree-item:not(.section) { height: var(--sb-target-small); }
+  .tree-item.section .tree-link { min-width: var(--sb-target); min-height: var(--sb-target); }
   /* The options' count sits inside its button's corner, so no part of the button takes a press outside the box it shows. */
   .tree-options-count { top: 3px; right: 3px; }
-  .tree-item:not(.section) :is(.tree-link, .tree-viewed) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 32px; height: 32px; }
+  .tree-item:not(.section) :is(.tree-link, .tree-viewed) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: var(--sb-target-small); height: var(--sb-target-small); }
   .tree-viewed input { width: 20px; height: 20px; }
   /* The search field itself is 44 px tall, as the list's is. */
   .tree-search { padding-top: 0; padding-bottom: 0; }

@@ -46,8 +46,8 @@ button.actions { display: flex; align-items: center; justify-content: center; wi
 }
 /* On a touch screen the header's buttons, inside a menu's anchor or not, and Actions' rows are at least 44 px, its icons' glyphs 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
-  .header :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center;
+  .header :is(button.icon, a.icon, button.actions) { min-width: var(--sb-target); min-height: var(--sb-target); align-items: center; justify-content: center;
     & > .codicon { font-size: var(--sb-text-20); line-height: 1; }
   }
-  .actions-menu .menu-row { min-height: 44px; height: auto; }
+  .actions-menu .menu-row { min-height: var(--sb-target); height: auto; }
 }

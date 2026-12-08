@@ -50,7 +50,7 @@
   & > .tab { --sb-tab-pad: 12px; flex: none; min-width: 0; max-width: none; border-right: none; }
 }
 /* It has no caret, its menu named by aria-haspopup; on a touch screen it is a 44 px target. */
-@media (hover: none), (pointer: coarse) { .tab.tab-more-button { min-width: 44px; justify-content: center; } }
+@media (hover: none), (pointer: coarse) { .tab.tab-more-button { min-width: var(--sb-target); justify-content: center; } }
 .tab.tab-more-button.open { color: var(--sb-foreground); background: var(--sb-tab-surface); }
 /* Under 480 px, as on a phone, the tabs' padding shrinks, so a strip there keeps more of them. */
 @container (max-width: 480px) {
