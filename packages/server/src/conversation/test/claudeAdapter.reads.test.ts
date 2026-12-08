@@ -4,11 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { Session } from '@switchboard/domain/model';
 import type { Store } from '@switchboard/core/db/store';
-import { ClaudeConversationAdapter } from '../adapter.js';
-import type { ClaudeConversationDeps } from '../adapter.js';
-import { ClaudeTranscripts } from '../../transcript/file.js';
-import { projectSlug } from '../../sessions/transcript.js';
-import { heldRecord } from '../../sessions/record.js';
+import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug } from '@switchboard/claude';
+import type { ClaudeConversationDeps } from '@switchboard/claude';
 import { migrated } from '../../test/migrated.js';
 
 let dir: string;
