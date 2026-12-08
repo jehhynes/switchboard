@@ -393,7 +393,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
         expect(items()).toMatchObject([{ type: 'reply', source: 'transcript', opening: text, withdrawn: false }]);
         expect(items()).toHaveLength(1);
-        expect(logs.filter((line) => line.includes('withdrawn'))).toEqual([]);
+        expect(logs.filter((line) => line.includes('removed a reply read from the screen'))).toEqual([]);
       }
     });
 
@@ -450,7 +450,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
       expect(items()).toMatchObject([{ type: 'reply', source: 'transcript', opening: raw, withdrawn: false }]);
       expect(items()).toHaveLength(1);
       expect(changes).toHaveLength(1);
-      expect(logs.filter((line) => line.includes('withdrawn'))).toEqual([]);
+      expect(logs.filter((line) => line.includes('removed a reply read from the screen'))).toEqual([]);
     });
 
     it('replaces its screen copy, whole or cut off before the target, in place with its transcript copy', () => {
@@ -474,7 +474,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
         expect(items()).toMatchObject([{ id, source: 'transcript', opening: raw, withdrawn: false }]);
         expect(items()).toHaveLength(1);
         expect(changes.map((change) => (change.type === 'reply' ? change.reply.id : null))).toEqual([id, id]);
-        expect(logs.filter((line) => line.includes('withdrawn'))).toEqual([]);
+        expect(logs.filter((line) => line.includes('removed a reply read from the screen'))).toEqual([]);
       }
     });
   });
@@ -497,7 +497,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
       expect(items()).toMatchObject([{ type: 'reply', source: 'transcript', opening: raw, withdrawn: false }]);
       expect(items()).toHaveLength(1);
       expect(changes).toHaveLength(1);
-      expect(logs.filter((line) => line.includes('withdrawn'))).toEqual([]);
+      expect(logs.filter((line) => line.includes('removed a reply read from the screen'))).toEqual([]);
     });
 
     it('replaces its published screen copy in place with its transcript copy', () => {
@@ -518,7 +518,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
       expect(items()).toMatchObject([{ id, source: 'transcript', opening: raw, withdrawn: false }]);
       expect(items()).toHaveLength(1);
       expect(changes.map((change) => (change.type === 'reply' ? change.reply.id : null))).toEqual([id, id]);
-      expect(logs.filter((line) => line.includes('withdrawn'))).toEqual([]);
+      expect(logs.filter((line) => line.includes('removed a reply read from the screen'))).toEqual([]);
     });
 
     it('publishes no screen copy read after its transcript copy', () => {
@@ -571,7 +571,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
         expect(items()).toMatchObject([{ type: 'reply', source: 'transcript', opening: raw, withdrawn: false }]);
         expect(items()).toHaveLength(1);
         expect(changes).toHaveLength(1);
-        expect(logs.filter((line) => line.includes('withdrawn'))).toEqual([]);
+        expect(logs.filter((line) => line.includes('removed a reply read from the screen'))).toEqual([]);
       });
 
       it(`replaces its published screen copy in place with its transcript copy (${name})`, () => {
@@ -592,7 +592,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
         expect(items()).toMatchObject([{ id, source: 'transcript', opening: raw, withdrawn: false }]);
         expect(items()).toHaveLength(1);
         expect(changes.map((change) => (change.type === 'reply' ? change.reply.id : null))).toEqual([id, id]);
-        expect(logs.filter((line) => line.includes('withdrawn'))).toEqual([]);
+        expect(logs.filter((line) => line.includes('removed a reply read from the screen'))).toEqual([]);
       });
 
       it(`publishes no screen copy read after its transcript copy (${name})`, () => {
