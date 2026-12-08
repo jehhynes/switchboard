@@ -57,6 +57,7 @@ export * from './transitions/limit.js';
 export * from './log.js';
 export * from './registry.js';
 export * from './reports/reports.js';
+export * from './reports/reportArgs.js';
 export * from './transitions/facts.js';
 export * from './transitions/historyLine.js';
 export * from './routes/schema.js';

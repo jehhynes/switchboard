@@ -2,8 +2,8 @@
 // CLI call with the bearer token from server.json, each declared once with its input and answer. Only `/server` answers without the token.
 import type { ServerIdentity } from '../folders/serverRecord.js';
 import type { Registry } from '../registry.js';
-import { reportInput, reportTools } from '../reports/reports.js';
-import type { ReportTool } from '../reports/reports.js';
+import { reportInput } from '../reports/reportArgs.js';
+import type { ReportCommand } from '../reports/reportArgs.js';
 import type { ControlRoute } from './route.js';
 import { arrayOf, absentOr, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
@@ -156,7 +156,7 @@ export const HOLDER_RESTART_CONTROL: ControlRoute<{ detail: string }, { started:
 };
 
 /** A report body names a session, a report the server takes at `/report`, and that report's arguments (PRD R23). */
-export function parseReport(body: unknown, tools: Registry<ReportTool> = reportTools()): ReportBody | null {
+export function parseReport(body: unknown, tools: Registry<ReportCommand>): ReportBody | null {
   const entry = isObject(body) ? tools.get(String(body['kind'])) : undefined;
 
   if (!isObject(body) || typeof body['sessionId'] !== 'string' || entry === undefined || entry.offer === 'skill') {
@@ -172,7 +172,7 @@ export function parseReport(body: unknown, tools: Registry<ReportTool> = reportT
 export type SessionReport = { report: ReportBody; environment: CallerEnvironment };
 
 /** A session's report (PRD R23) by the reports `tools` holds; 409 with the flow's refusal. */
-export function reportRoute(tools: Registry<ReportTool>): ControlRoute<SessionReport, { recorded: true }, 'POST'> {
+export function reportRoute(tools: Registry<ReportCommand>): ControlRoute<SessionReport, { recorded: true }, 'POST'> {
   return {
     method: 'POST',
     path: '/report',
@@ -193,7 +193,7 @@ export function reportRoute(tools: Registry<ReportTool>): ControlRoute<SessionRe
 /** A report a skill runs through its own route, such as `/claim` (PRD R85): its arguments, the session, and the caller's variables. */
 export type SkillReport = Record<string, unknown> & { sessionId: string; environment: CallerEnvironment };
 
-function skillReport(tools: Registry<ReportTool>, kind: string, expected: string): Schema<SkillReport> {
+function skillReport(tools: Registry<ReportCommand>, kind: string, expected: string): Schema<SkillReport> {
   return {
     parse: (body) => {
       const environment = environmentSchema.parse(isObject(body) ? body['environment'] : undefined);
@@ -210,7 +210,7 @@ function skillReport(tools: Registry<ReportTool>, kind: string, expected: string
 }
 
 /** The claim report (PRD R85): the assignment the session claimed, released with `releaseKey`; 409 with the refusal. */
-export function claimRoute(tools: Registry<ReportTool>): ControlRoute<SkillReport, { assignmentKey: string | null }, 'POST'> {
+export function claimRoute(tools: Registry<ReportCommand>): ControlRoute<SkillReport, { assignmentKey: string | null }, 'POST'> {
   return {
     method: 'POST',
     path: '/claim',

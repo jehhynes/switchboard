@@ -3,7 +3,7 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, TEST_PLUGINS } from './sourcePlu
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
-import { Store } from '@switchboard/core';
+import { reportTools, Store } from '@switchboard/core';
 import type { Issue, SessionRunner } from '@switchboard/core';
 import { GithubCodeHost } from '@switchboard/github';
 import { describe, expect, it, vi } from 'vitest';
@@ -90,7 +90,7 @@ describe('parseReport and reportBody', () => {
 
   it('refuses a task report, which the server no longer takes (PRD R68, withdrawn)', () => {
     expect(reportBody(['task', 's1', '--prompt', 'Fix CartTests', '--repo', 'D:/git/widgets', '--title', 'Flaky tests'])).toBeNull();
-    expect(parseReport({ sessionId: 's1', kind: 'task', prompt: 'Fix it' })).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'task', prompt: 'Fix it' }, reportTools())).toBeNull();
   });
 
   it('refuses a ticket report, which the server no longer takes (PRD R83, withdrawn)', () => {
@@ -103,30 +103,30 @@ describe('parseReport and reportBody', () => {
     expect(reportBody(['question', 's1', '--text', ' '])).toBeNull();
     expect(reportBody(['question', 's1', '--option', 'Oak'])).toBeNull();
 
-    expect(parseReport({ sessionId: 's1', kind: 'question', text: ' Which? ', options: [' Oak '] })).toEqual({ sessionId: 's1', kind: 'question', text: 'Which?' });
+    expect(parseReport({ sessionId: 's1', kind: 'question', text: ' Which? ', options: [' Oak '] }, reportTools())).toEqual({ sessionId: 's1', kind: 'question', text: 'Which?' });
 
     for (const text of ['', ' ', 3]) {
-      expect(parseReport({ sessionId: 's1', kind: 'question', text })).toBeNull();
+      expect(parseReport({ sessionId: 's1', kind: 'question', text }, reportTools())).toBeNull();
     }
   });
 
   it('validates report and action bodies', () => {
-    expect(parseReport({ sessionId: 's1', kind: 'stage', stage: 'x' })).toEqual({ sessionId: 's1', kind: 'stage', stage: 'x' });
-    expect(parseReport({ sessionId: 's1', kind: 'done' })).toEqual({ sessionId: 's1', kind: 'done' });
-    expect(parseReport({ sessionId: 's1', kind: 'playbook', playbook: 'dev:review-pr' })).toEqual({ sessionId: 's1', kind: 'playbook', playbook: 'dev:review-pr' });
-    expect(parseReport({ sessionId: 's1', kind: 'playbook', playbook: '' })).toBeNull();
-    expect(parseReport({ sessionId: 's1', kind: 'stage', stage: '' })).toBeNull();
-    expect(parseReport({ sessionId: 's1', kind: 'done', summary: 'ignored' })).toEqual({ sessionId: 's1', kind: 'done' });
-    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: '/publish' })).toEqual({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: null, report: null });
-    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: '/publish', report: 'D:\\wt\\review.md' })).toMatchObject({ report: 'D:\\wt\\review.md' });
-    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 2 })).toBeNull();
-    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: '/publish', report: 'wt/review.md' })).toBeNull();
-    expect(parseReport({ sessionId: 's1', kind: 'blocked', reason: 'Stuck.' })).toBeNull();
-    expect(parseReport({ sessionId: 's1', kind: 'link', label: ' PR ', target: 'https://github.com/o/r/pull/1' })).toEqual({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://github.com/o/r/pull/1' });
+    expect(parseReport({ sessionId: 's1', kind: 'stage', stage: 'x' }, reportTools())).toEqual({ sessionId: 's1', kind: 'stage', stage: 'x' });
+    expect(parseReport({ sessionId: 's1', kind: 'done' }, reportTools())).toEqual({ sessionId: 's1', kind: 'done' });
+    expect(parseReport({ sessionId: 's1', kind: 'playbook', playbook: 'dev:review-pr' }, reportTools())).toEqual({ sessionId: 's1', kind: 'playbook', playbook: 'dev:review-pr' });
+    expect(parseReport({ sessionId: 's1', kind: 'playbook', playbook: '' }, reportTools())).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'stage', stage: '' }, reportTools())).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'done', summary: 'ignored' }, reportTools())).toEqual({ sessionId: 's1', kind: 'done' });
+    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: '/publish' }, reportTools())).toEqual({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: null, report: null });
+    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: '/publish', report: 'D:\\wt\\review.md' }, reportTools())).toMatchObject({ report: 'D:\\wt\\review.md' });
+    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 2 }, reportTools())).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: '/publish', report: 'wt/review.md' }, reportTools())).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'blocked', reason: 'Stuck.' }, reportTools())).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'link', label: ' PR ', target: 'https://github.com/o/r/pull/1' }, reportTools())).toEqual({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://github.com/o/r/pull/1' });
     for (const target of ['D:\\cases\\case.md', '/cases/case.md', 'cases/case.md', 'javascript:alert(1)', 'vscode://x', 'https://', 3]) {
-      expect(parseReport({ sessionId: 's1', kind: 'link', label: 'x', target })).toBeNull();
+      expect(parseReport({ sessionId: 's1', kind: 'link', label: 'x', target }, reportTools())).toBeNull();
     }
-    expect(parseReport({ sessionId: 's1', kind: 'link', label: ' ', target: 'https://x' })).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'link', label: ' ', target: 'https://x' }, reportTools())).toBeNull();
     expect(parseAction({ type: 'snooze', ticketId: 1, until: null })).toEqual({ type: 'snooze', ticketId: 1, until: null });
     expect(parseAction({ type: 'snooze', ticketId: 1, until: 1_800_000_000_000 })).toEqual({ type: 'snooze', ticketId: 1, until: 1_800_000_000_000 });
     expect(parseAction({ type: 'snooze', ticketId: 1 })).toBeNull();
@@ -142,8 +142,8 @@ describe('parseReport and reportBody', () => {
     // Ready for review is no longer ordered by hand (PRD R73).
     expect(parseAction({ type: 'move', workItemId: 2, after: null } as never)).toBeNull();
     expect(parseAction({ type: 'reset-position', workItemId: 2 } as never)).toBeNull();
-    expect(parseReport({ kind: 'stage', stage: 'x' })).toBeNull();
-    expect(parseReport('text')).toBeNull();
+    expect(parseReport({ kind: 'stage', stage: 'x' }, reportTools())).toBeNull();
+    expect(parseReport('text', reportTools())).toBeNull();
     expect(parseAction({ type: 'approve', workItemId: 1 })).toEqual({ type: 'approve', workItemId: 1 });
     expect(parseAction({ type: 'start', workItemId: 1 })).toEqual({ type: 'start', workItemId: 1 });
     expect(parseAction({ type: 'start', workItemId: 1, guidance: 'Be brief.' })).toEqual({ type: 'start', workItemId: 1, guidance: 'Be brief.' });

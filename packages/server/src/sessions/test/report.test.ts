@@ -30,11 +30,11 @@ function withAcme() {
 
 describe('the built-in report tools', () => {
   it('take the report forms the server and the CLI took before the registry', () => {
-    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: ' ' })).toMatchObject({ prompt: ' ' });
-    expect(parseReport({ sessionId: 's1', kind: 'worktree', path: 'wt/1' })).toEqual({ sessionId: 's1', kind: 'worktree', path: 'wt/1' });
+    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: ' ' }, reportTools())).toMatchObject({ prompt: ' ' });
+    expect(parseReport({ sessionId: 's1', kind: 'worktree', path: 'wt/1' }, reportTools())).toEqual({ sessionId: 's1', kind: 'worktree', path: 'wt/1' });
     expect(reportBody(['approval', 's1', '--prompt', '/publish', '--summary'])).toEqual({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: null, report: null });
     expect(reportBody(['approval', 's1', '--prompt', ' '])).toMatchObject({ prompt: ' ' });
-    expect(parseReport({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://example.com/a b' })).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://example.com/a b' }, reportTools())).toBeNull();
   });
 });
 
@@ -50,7 +50,7 @@ describe('a report tool added by registration alone (target-architecture.md § 5
     expect(reportUsage(tools)).toContain('  report acme <sessionId> --note <text>\n');
 
     expect(reportBody(['acme', 's1', '--note', 'Ready'])).toBeNull();
-    expect(parseReport({ sessionId: 's1', kind: 'acme', note: 'Ready' })).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'acme', note: 'Ready' }, reportTools())).toBeNull();
   });
 
   it("is offered in a session's contract, checked, applied and shown in History", async () => {
