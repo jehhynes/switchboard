@@ -836,6 +836,53 @@ describe('the page in use', () => {
     expect(await open(1, true)).toBe('History');
   });
 
+  it("opens Changes as the column's fallback for a work item with History closed and no link, reading its list and keeping no Changes tab for the work item", async () => {
+    window.innerWidth = 1920;
+    localStorage.clear();
+    history.replaceState(null, '', '#w=3');
+    const asked: string[] = [];
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => {
+        asked.push(url);
+        return { status: 200, ok: true, json: async () => serverAnswer(url, init) };
+      }) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false, standalone: () => false,
+    });
+
+    await hello(FakeSource.last!, { groups: [listGroup('progress', [listRow(3)])], scope: { ...scope, workItemId: 3 }, tabs: null }); await flush();
+    expect(root.querySelector('#detail [role="tab"][aria-selected="true"] .tab-label')?.textContent).toBe('Changes');
+    expect(root.querySelector('#detail .diff-pane')).not.toBeNull();
+    expect(asked.filter((url) => new URL(url, 'http://page').pathname === '/v1/conversation/changes').length).toBeGreaterThan(0);
+    // Opened as no choice of the operator's: the work item's kept tabs do not open Changes again.
+    window.dispatchEvent(new Event('pagehide'));
+    expect(JSON.parse(localStorage.getItem('switchboard.tabs') ?? '{}').w3?.parts?.repository?.changes).toBe(false);
+    page.close();
+  });
+
+  it("opens the work item's link in the column in place of Changes, opened as its fallback, once the extension answers after the hello", async () => {
+    window.innerWidth = 1920;
+    localStorage.clear();
+    history.replaceState(null, '', '#');
+    let answer = (): void => {};
+    const answered = new Promise<void>((done) => (answer = done));
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false, standalone: () => false,
+      extensionInstallable: () => true, toExtension: async () => { await answered; return { ok: true }; },
+    });
+    const column = (): string | null | undefined => root.querySelector('#detail [role="tab"][aria-selected="true"] .tab-label')?.textContent;
+
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(3, { url: 'https://github.com/o/r/issues/3' })])], scope: { ...scope, workItemId: 3 }, sessions: [], tabs: null, openOn: 'browser' }); await flush();
+    expect(column()).toBe('Changes');
+    answer();
+    await flush();
+    await flush();
+    expect(column()).toBe('#3');
+    page.close();
+  });
+
   it('keeps History on reload where the column folds when the extension answers after the hello', async () => {
     const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])];
     const reload = async (sessions: unknown[]) => {

@@ -49,7 +49,7 @@ export interface RepositoryOwners {
   /** The work item shown, its folder and scope generation, and its session. */
   session: Pick<SessionSlice, 'scope' | 'session' | 'subscribe'>;
   /** Shows a kind's tab, as the operator's choice, and says which kind's pane the page shows. */
-  tabs: Pick<TabCommands, 'show' | 'showing'>;
+  tabs: Pick<TabCommands, 'show' | 'showing' | 'asFallback'>;
   /** Quote puts lines at the end of the message being written. */
   composer: Pick<ComposerFeature, 'quote'>;
 }
@@ -138,7 +138,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     () => void followItem(),
     () => {
       followItem();
-      changes.openChanges(null);
+      owners.tabs.asFallback(() => changes.openChanges(null));
       fallback = true;
     },
     panePorts,

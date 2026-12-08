@@ -166,6 +166,13 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
         focusAfterDraw(() => strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`));
       }
     },
+    /** Runs `change`, which shows a kind's tab as the column's fallback, keeping whether the operator chose a tab as it was. */
+    asFallback(change: () => void): void {
+      const chosen = choice().chosen;
+
+      change();
+      choice().chosen = chosen;
+    },
     /** Chooses the tab of a kind that opens one of its documents; the page draws once the kind's own state changes. */
     open(kind: TabKind): void {
       choose(kind);

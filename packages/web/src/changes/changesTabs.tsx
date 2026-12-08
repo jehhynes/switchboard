@@ -1,6 +1,7 @@
 // The Changes kind of tab (architecture.md § Web page, Tabs), whose pane the Changes tab's component draws (changesPane.tsx).
 import { changesTab, changesUnviewed } from './changes.js';
 import type { ChangesView } from './changes.js';
+import { useLayoutEffect } from 'preact/hooks';
 import { ChangesPane } from './changesPane.js';
 import type { ChangesSlice } from './changesSlice.js';
 import type { ViewedTicks } from './viewedTicks.js';
@@ -45,7 +46,19 @@ export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: (
       follow();
       return changes.get().open;
     },
-    pane: { Pane: () => <ChangesPane key={changes.repository.get().for ?? ''} changes={changes} ticks={ticks} ports={ports} />, classes: () => ['diff-pane'] },
+    pane: {
+      Pane: () => {
+        const open = changes.get().open;
+
+        // Drawn while not open, it is the column's fallback with nothing to show yet, as while History is closed: it opens, as no choice of the
+        // operator's, and reads its list.
+        useLayoutEffect(() => {
+          if (!open) openAsFallback();
+        }, [open]);
+        return <ChangesPane key={changes.repository.get().for ?? ''} changes={changes} ticks={ticks} ports={ports} />;
+      },
+      classes: () => ['diff-pane'],
+    },
     // The column's fallback, read the first time it shows.
     openAsFallback,
     open: (route) => {

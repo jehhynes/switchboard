@@ -282,17 +282,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     consoles.drop();
 
     if (poolRow === null && scope !== null && pending === null) {
-      // The column's fallback with nothing to show yet, as Changes while History is closed (`sideFallback`), whose list is read the first time
-      // it shows, opens as a fallback (`TabKind.openAsFallback`), as no choice of the operator's.
-      const openAsFallback = choice.side().shows() ? undefined : choice.side().openAsFallback;
-
-      if (side && openAsFallback !== undefined) {
-        const chosen = choice.chosen;
-
-        openAsFallback();
-        choice.chosen = chosen;
-      }
-
       workTabs.remember();
       seen.check();
       cards.drawn();
