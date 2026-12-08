@@ -21,7 +21,7 @@ import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRout
 import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import type { SEEN } from '@switchboard/core/selectionRoutes';
-import type { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import type { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/routeHandler.js';
@@ -31,7 +31,6 @@ import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { artifactFile, artifactMime } from '../files/artifactFiles.js';
-import { findFiles } from '../files/filePicker.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from '../files/localFiles.js';
 import { closeSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -1362,13 +1361,6 @@ export class ConversationService {
     if (changed) {
       this.#external.get(workItemId)?.set(this.deps.store.conversations.externalArtifacts(workItemId));
     }
-  }
-
-  /** `files` (`PICKER_FILES`): the `@` picker's files under the selected conversation's folder (architecture.md § Web page); 403 with none. */
-  async files(key: string, { q }: { q: string }): Promise<ReplyTo<typeof PICKER_FILES>> {
-    const scope = this.deps.pageScopes.scope(key);
-
-    return scope?.cwd == null ? { status: 403, body: { error: 'This page has no conversation folder to list files from.' } } : { status: 200, body: { files: await findFiles(scope.cwd, q) } };
   }
 
   /**

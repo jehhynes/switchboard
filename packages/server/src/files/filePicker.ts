@@ -1,5 +1,8 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PICKER_FILES } from '@switchboard/core/sessionInputRoutes';
+import { handleRoute } from '../routes/routeHandler.js';
+import type { RouteHandler } from '../routes/routeHandler.js';
 
 
 /** A file or folder the composer's picker offers, relative to the session's folder with forward slashes; a folder ends with a slash. */
@@ -65,4 +68,13 @@ export async function findFiles(folder: string, query: string): Promise<PageFile
   };
 
   return found.sort((a, b) => rank(a) - rank(b) || a.path.length - b.path.length || a.path.localeCompare(b.path)).slice(0, PAGE_FILES);
+}
+
+/** `files` (`PICKER_FILES`): the `@` picker's files under the page's selected conversation's folder (architecture.md § Web page); 403 with none. */
+export function pickerFilesRoute(scope: (key: string) => { cwd: string | null } | null): RouteHandler {
+  return handleRoute(PICKER_FILES, async ({ q }, { key }) => {
+    const cwd = scope(key)?.cwd;
+
+    return cwd == null ? { status: 403, body: { error: 'This page has no conversation folder to list files from.' } } : { status: 200, body: { files: await findFiles(cwd, q) } };
+  });
 }

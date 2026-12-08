@@ -82,6 +82,7 @@ import { NOTICE, VIEWED } from '@switchboard/protocol/events';
 import { PageHub } from './page/pageHub.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { PageListStream } from './read-model/pageListStream.js';
+import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
 
 /** How long a session the server keeps stays idle before it is released, unless `--idle-release-ms` sets another limit (PRD R95, R107). */
@@ -530,6 +531,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...conversationRoutes(conversation),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     pageFocusRoute(pageTargets, (key) => scopes.isPage(key)),
+    pickerFilesRoute((key) => scopes.scope(key)),
     ticketHistoryRoute({
       isPage: (key) => scopes.isPage(key),
       history: (ticketId) => store.ticketHistory(ticketId),

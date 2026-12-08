@@ -836,7 +836,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(scopes.scope(page.key)).toBeNull();
   });
 
-  it("serves a page only its selected work item's artifacts and files", async () => {
+  it("serves a page only its selected work item's artifacts", async () => {
     const { service, openPage, store, scopes } = setup();
     const page = openPage();
     const folder = join(dir, 'w3');
@@ -845,15 +845,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     mkdirSync(join(folder, '.wip', 'artifacts', 'w2', 'chat'), { recursive: true });
     writeFileSync(join(folder, '.wip', 'artifacts', 'w3', 'chat', 'plan.md'), '# Plan');
     writeFileSync(join(folder, '.wip', 'artifacts', 'w2', 'chat', 'other.md'), '# Other');
-    writeFileSync(join(folder, 'readme.md'), '');
     store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, providerRecord: heldRecord(true) }) as StoredSession);
 
     expect(service.artifactFile(page.key, 'chat/plan.md')).toBeNull();
-    expect(await service.files(page.key, { q: '' })).toEqual({ status: 403, body: { error: 'This page has no conversation folder to list files from.' } });
     select(scopes, service, page.key, { workItemId: 3 });
     expect(service.artifactFile(page.key, 'chat/plan.md')).toMatchObject({ mime: 'text/markdown; charset=utf-8' });
     expect(service.artifactFile(page.key, 'chat/other.md')).toBeNull();
     expect(service.artifactFile(page.key, '../w2/chat/other.md')).toBeNull();
-    expect(await service.files(page.key, { q: 'readme' })).toEqual({ status: 200, body: { files: [{ path: 'readme.md', dir: false }] } });
   });
 });

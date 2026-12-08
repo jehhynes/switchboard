@@ -1,7 +1,7 @@
 import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SEEN } from '@switchboard/core/selectionRoutes';
-import { ANSWER, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { handleArtifact, handleRoute, handleUpload } from '../routes/routeHandler.js';
@@ -11,7 +11,7 @@ import type { ConversationService } from './conversation.js';
 /**
  * The conversation service's page routes, each for the page that owns the key (architecture.md § Web page): the replies and states its page saw, the conversation's earlier items and the tabs kept for every device; a message or a
  * card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its terminal shows and a key
- * on it, a file the composer attaches, the context meter's details, the slash commands, the @ picker's files, New session in this work item… and
+ * on it, a file the composer attaches, the context meter's details, the slash commands, New session in this work item… and
  * an artifact's file.
  */
 export function conversationRoutes(conversation: ConversationService): RouteHandler[] {
@@ -29,7 +29,6 @@ export function conversationRoutes(conversation: ConversationService): RouteHand
     handleUpload(UPLOAD, async ({ scopeGen, name }, bytes, { key }) => conversation.pageUpload(key, Number(scopeGen), name, bytes)),
     handleRoute(CONTEXT_DETAILS, async (input, { key }) => conversation.contextDetails(key, input)),
     handleRoute(COMMANDS, async (input, { key }) => conversation.commands(key, input)),
-    handleRoute(PICKER_FILES, async (input, { key }) => conversation.files(key, input)),
     handleRoute(PAGE_SESSION, async (input, { key }) => conversation.pageConversation(key, input)),
     handleArtifact(ARTIFACT, (name, { key }) => conversation.artifactFile(key, name)),
   ];

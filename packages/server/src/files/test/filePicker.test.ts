@@ -2,7 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { findFiles } from '../filePicker.js';
+import { PICKER_FILES } from '@switchboard/core/sessionInputRoutes';
+import { declared } from '../../routes/test/declared.js';
+import { findFiles, pickerFilesRoute } from '../filePicker.js';
 
 let dir: string;
 
@@ -30,5 +32,19 @@ describe('findFiles', () => {
       { path: 'src/hello/index.ts', dir: false },
     ]);
     expect(await findFiles(join(dir, 'missing'), '')).toEqual([]);
+  });
+});
+
+describe('the files route', () => {
+  it("lists the files under the page's selected conversation's folder, and refuses a page with none", async () => {
+    writeFileSync(join(dir, 'readme.md'), '');
+
+    const scopes = new Map<string, { cwd: string | null }>([['p1', { cwd: dir }], ['p2', { cwd: null }]]);
+    const route = pickerFilesRoute((key) => scopes.get(key) ?? null);
+    const files = async (key: string, q: string) => declared(PICKER_FILES, await route.answer({ pageKey: key, q }, { key, remote: false }));
+
+    expect(await files('p1', 'readme')).toEqual({ status: 200, body: { files: [{ path: 'readme.md', dir: false }] } });
+    expect(await files('p2', '')).toEqual({ status: 403, body: { error: 'This page has no conversation folder to list files from.' } });
+    expect(await files('forged', '')).toEqual({ status: 403, body: { error: 'This page has no conversation folder to list files from.' } });
   });
 });
