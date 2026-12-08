@@ -73,9 +73,10 @@
 .settings-section-heading { margin: 0 0 var(--sb-space-8); font-size: var(--sb-text-14); font-weight: 600; color: var(--sb-foreground); }
 .settings-card { border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-6); background: var(--sb-raised, transparent);
   & > * + * { border-top: 1px solid var(--sb-border); }
-  & > .settings-row.boolean:first-child > .settings-switch-row { border-radius: var(--sb-radius-5) var(--sb-radius-5) 0 0; }
-  & > .settings-row.boolean:last-child > .settings-switch-row { border-radius: 0 0 var(--sb-radius-5) var(--sb-radius-5); }
-  & > .settings-row.boolean:only-child > .settings-switch-row { border-radius: var(--sb-radius-5); }
+  /* A switch row's highlight at the card's edge takes the card's inner corner: its radius less its border. */
+  & > .settings-row.boolean:first-child > .settings-switch-row { border-radius: calc(var(--sb-radius-6) - var(--sb-space-1)) calc(var(--sb-radius-6) - var(--sb-space-1)) 0 0; }
+  & > .settings-row.boolean:last-child > .settings-switch-row { border-radius: 0 0 calc(var(--sb-radius-6) - var(--sb-space-1)) calc(var(--sb-radius-6) - var(--sb-space-1)); }
+  & > .settings-row.boolean:only-child > .settings-switch-row { border-radius: calc(var(--sb-radius-6) - var(--sb-space-1)); }
 }
 .settings-toggle { display: inline-flex; align-items: center; gap: var(--sb-space-6); max-width: 100%; padding: 0; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: var(--sb-target, auto); }
 .settings-toggle-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: normal; color: var(--sb-muted);
@@ -115,7 +116,7 @@
   }
 }
 /* Off, the track's edge is 60% of the text colour, 3:1 or more on the row in both themes, so an off switch reads as one. */
-.settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--sb-foreground) 60%, transparent); border-radius: var(--sb-radius-9); background: color-mix(in srgb, var(--sb-foreground) 10%, transparent); pointer-events: none; transition: background-color 0.12s;
+.settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--sb-foreground) 60%, transparent); border-radius: var(--sb-radius-10); background: color-mix(in srgb, var(--sb-foreground) 10%, transparent); pointer-events: none; transition: background-color 0.12s;
   &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sb-muted); transition: transform 0.12s; }
 }
 .settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--sb-target, 26px); padding: var(--sb-space-4) var(--sb-space-6); font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: var(--sb-radius-2);

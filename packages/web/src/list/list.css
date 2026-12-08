@@ -50,7 +50,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* The bell (architecture.md § Web page, List header): only while an action notice is there, with their count as an amber badge on the icon's
    top-right corner, inside the button's own box, so the button alone takes presses. */
 .notice-bell { position: relative; }
-.notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--sb-space-4); border-radius: var(--sb-radius-7); font-size: var(--sb-text-10); font-weight: 600; line-height: 14px; text-align: center; color: var(--sb-notice-count-foreground); background: var(--sb-notice-count);
+.notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--sb-space-4); border-radius: var(--sb-radius-8); font-size: var(--sb-text-10); font-weight: 600; line-height: 14px; text-align: center; color: var(--sb-notice-count-foreground); background: var(--sb-notice-count);
   @media (hover: none), (pointer: coarse) { top: 6px; right: 6px; min-width: 16px; height: 16px; border-radius: var(--sb-radius-8); font-size: var(--sb-text-11); line-height: 16px; }
 }
 /* Its dropdown, placed as a menu is (menuPlace.ts): a head with Dismiss all, then each notice with its icon, text, time and action, and ×. */
@@ -104,7 +104,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 /* A group's count: a neutral grey chip, muted at zero; Blocked on you's stands out in the warning text colour, whose 4.5:1 against the
    editor background holds both ways, and Ready for review's, when not zero, in the accent badge (architecture.md § Web page, Groups). */
-.group-count { flex: none; min-width: 18px; padding: 0 var(--sb-space-4); border-radius: var(--sb-radius-9); text-align: center; font-size: var(--sb-text-11); font-weight: 600; line-height: 18px; background: color-mix(in srgb, var(--sb-foreground) 20%, transparent); color: var(--sb-foreground);
+.group-count { flex: none; min-width: 18px; padding: 0 var(--sb-space-4); border-radius: var(--sb-radius-10); text-align: center; font-size: var(--sb-text-11); font-weight: 600; line-height: 18px; background: color-mix(in srgb, var(--sb-foreground) 20%, transparent); color: var(--sb-foreground);
   &.zero { background: color-mix(in srgb, var(--sb-muted) 18%, transparent); color: var(--sb-muted); }
 }
 .group[data-group="blocked"] .group-count { background: var(--sb-warning); color: var(--sb-content); }
@@ -163,7 +163,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   /* Ticket keys, link badges and Returned as pills: 18 px tall with a 14 px icon and 12 px text, outlined with an 18% fill; the key in
      its source kind's declared key colour, a pull request purple, a link the ticket's text names grey, Returned in the
      warning status colour with its text in the warning text colour; a pill that opens a link fills more under the pointer. */
-  & .pill { flex: none; display: inline-flex; position: relative; align-items: center; gap: var(--sb-space-4); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: 1px solid var(--sb-row-muted); border-radius: var(--sb-radius-9); padding: 0 var(--sb-space-6); font-size: var(--sb-text-12); line-height: 16px; background: color-mix(in srgb, var(--sb-foreground) 12%, transparent); color: var(--sb-foreground);
+  & .pill { flex: none; display: inline-flex; position: relative; align-items: center; gap: var(--sb-space-4); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: 1px solid var(--sb-row-muted); border-radius: var(--sb-radius-10); padding: 0 var(--sb-space-6); font-size: var(--sb-text-12); line-height: 16px; background: color-mix(in srgb, var(--sb-foreground) 12%, transparent); color: var(--sb-foreground);
     & .codicon { flex: none; font-size: var(--sb-text-14); }
     & .source-logo { flex: none; width: 14px; height: 14px; }
     & svg.source-logo.wide { width: calc(var(--source-icon-width) * 14 / 16); }

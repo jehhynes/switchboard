@@ -18,7 +18,7 @@
    together on the right. Where both do not fit, the right cluster wraps whole onto its own line, still on the right, so the mic is never drawn
    beside the context meter. */
 .composer-end { display: flex; flex: 0 1 auto; align-items: center; gap: var(--sb-space-6); min-width: 0; max-width: 100%; margin-left: auto; }
-.composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-5); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
+.composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-4); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .composer-tool { color: var(--sb-muted); background: transparent; font: inherit;
   &:hover:not(:disabled) { color: var(--sb-foreground); background: var(--sb-toolbar-hover); }
 }
@@ -163,7 +163,7 @@
 /* The mic button (architecture.md § Dictation), a ghost icon whose glyph is its state: slashed while off, filled in the accent colour and pulsing while it listens, ringed
    by a turning arc while it starts. The slash is cut out of the glyph with the input's background, as a codicon mic-off would be. */
 .composer-mic { display: flex; flex: none; }
-.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-5); cursor: pointer; color: var(--sb-foreground); background: transparent; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
+.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-4); cursor: pointer; color: var(--sb-foreground); background: transparent; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
   &:hover { background: var(--sb-toolbar-hover); }
   &.off { color: var(--sb-muted);
     &:hover { color: var(--sb-foreground); }

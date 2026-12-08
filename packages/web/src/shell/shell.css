@@ -67,7 +67,6 @@ body { color: var(--sb-foreground); background: var(--sb-content); font-family: 
 /* Sizes off the scales, each named for its value until it is folded into a neighbour on the scale, which moves pixels: the one list of them. */
 :root {
   --sb-space-0_75: 0.75px; --sb-space-1: 1px;
-  --sb-radius-5: 5px; --sb-radius-7: 7px; --sb-radius-9: 9px;
   --sb-text-8: 8px; --sb-text-15: 15px; --sb-text-17: 17px; --sb-text-24: 24px;
 }
 /*
