@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
-import { parseQuestions } from '@switchboard/conversation/questions';
+import { parseQuestions } from '@switchboard/core/questions';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';

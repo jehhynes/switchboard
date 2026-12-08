@@ -34,7 +34,6 @@
   "dependencies": {
     "@switchboard/claude": "*",
     "@switchboard/codex": "*",
-    "@switchboard/conversation": "*",
     "@switchboard/core": "*",
     "@switchboard/github": "*",
     "@switchboard/holder": "*",

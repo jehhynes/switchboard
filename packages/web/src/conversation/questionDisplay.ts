@@ -1,4 +1,4 @@
-import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain } from '@switchboard/conversation/questions';
+import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain } from '@switchboard/core/questions';
 import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question } from '@switchboard/core/questionRoutes';
 
 /**

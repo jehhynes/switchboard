@@ -3,7 +3,7 @@
  * a server view that no longer carries one of them fails the server's build, so the page's types cannot drift from what the server sends.
  */
 
-import type { NativeRequest } from '@switchboard/conversation';
+import type { NativeRequest } from '@switchboard/core';
 import type { ChangeRow as WireChangeRow, ChangesList as WireChangesList, DiffData as WireDiffData, FileData as WireFileData } from '@switchboard/core/changeRoutes';
 import type { MessageView as WireMessageView, ReplyView as WireReplyView, StateView as WireStateView } from '@switchboard/core/conversationRoutes';
 import type { ArtifactView as WireArtifactView } from '@switchboard/core/fileRoutes';

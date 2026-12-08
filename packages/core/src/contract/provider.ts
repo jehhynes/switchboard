@@ -1,5 +1,10 @@
-import type { Exec, FlowEvent, LogLevel, PermissionMode, ProviderDeclaration, ProviderKind, ProviderValues, RepeatedLog, Session } from '@switchboard/core';
-import type { ConversationProvider } from './adapter.js';
+import type { Exec } from '../exec.js';
+import type { LogLevel, RepeatedLog } from '../log.js';
+import type { Session } from '../model.js';
+import type { ProviderDeclaration, ProviderKind, ProviderValues } from '../providers/provider.js';
+import type { PermissionMode } from '../settings/settings.js';
+import type { FlowEvent } from '../transitions/flow.js';
+import type { ConversationProvider } from './conversation.js';
 
 /** Reads the name a provider's CLI gives its sessions, from the files the CLI keeps; null while it has named a session nothing. */
 export interface TitleReader {

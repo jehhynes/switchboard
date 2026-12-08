@@ -1,4 +1,4 @@
-import type { SessionOperation } from '@switchboard/conversation';
+import type { SessionOperation } from '@switchboard/core';
 
 /** What a session's end or stop is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
 export const ENDING = 'a session is being ended';

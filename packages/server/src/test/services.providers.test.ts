@@ -8,7 +8,7 @@ import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexConversationAdapte
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONVERSATION_RETENTION, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store } from '@switchboard/core';
-import { NotWritten } from '@switchboard/conversation';
+import { NotWritten } from '@switchboard/core';
 import { markOf } from '@switchboard/core/group';
 import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, StopAction, StopFailure, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

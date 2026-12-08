@@ -3,7 +3,7 @@ import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
 import type { HolderLookup, SessionEntry } from '@switchboard/holder';
 import { HOOKS_REQUIRED } from '../codeMode.js';
 import { HeldResume } from '../heldResume.js';
-import type { ResumeLaunch } from '@switchboard/conversation';
+import type { ResumeLaunch } from '@switchboard/core';
 import type { HeldResumePorts } from '../heldResume.js';
 import { NOT_HELD } from '../../view.js';
 import { heldRecord } from '../record.js';

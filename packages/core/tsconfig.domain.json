@@ -24,6 +24,7 @@
     "src/folders/hookFolders.ts",
     "src/folders/paths.ts",
     "src/folders/serverConfig.ts",
-    "src/list/icons.ts"
+    "src/list/icons.ts",
+    "src/contract/**"
   ]
 }

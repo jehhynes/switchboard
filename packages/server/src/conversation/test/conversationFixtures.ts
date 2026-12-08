@@ -7,7 +7,7 @@ import type { ConversationMessage, Session as StoredSession } from '@switchboard
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
 import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { ConversationAdapter, ConversationChanged, Reservation } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationChanged, Reservation } from '@switchboard/core';
 import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';

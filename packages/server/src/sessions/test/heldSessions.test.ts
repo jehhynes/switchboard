@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HolderClient, HolderError, parseClientMessage, recordPath } from '@switchboard/holder';
 import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/conversation';
+import { NotWritten } from '@switchboard/core';
 import type { Session, SessionOps, SessionTerminal, Ticket, WorkItem } from '@switchboard/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeldSessions, ROSTER_WAIT_MS } from '../heldSessions.js';

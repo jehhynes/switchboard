@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NOT_LATEST, SESSION_ENDED } from '@switchboard/core';
 import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
-import type { SessionLanesPort, SessionOperation } from '@switchboard/conversation';
+import type { SessionLanesPort, SessionOperation } from '@switchboard/core';
 import { isThread } from '../view.js';
 
 /** The ports resuming an ended Codex app-server session uses. */

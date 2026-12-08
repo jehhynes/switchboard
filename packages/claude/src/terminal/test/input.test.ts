@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@switchboard/core';
-import { NotWritten, SUPERSEDED } from '@switchboard/conversation';
+import { NotWritten, SUPERSEDED } from '@switchboard/core';
 import { CLEAR_LINE, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
 import { TranscriptFile, TranscriptLine } from '../../transcript/file.js';
 

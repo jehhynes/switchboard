@@ -1,6 +1,6 @@
 /** Parses a reply's questions and resolves their answers, withdrawals and replacements (PRD R103). */
-import { SLUG } from '@switchboard/core/questionRoutes';
-import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question, QuestionOption, QuestionsView, StoredAnswer } from '@switchboard/core/questionRoutes';
+import { SLUG } from '../routes/questionRoutes.js';
+import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question, QuestionOption, QuestionsView, StoredAnswer } from '../routes/questionRoutes.js';
 
 /** A numbered question, as "1. Which port?", "**2) Scope**" or "- 3. Name?". */
 const QUESTION = /^\s{0,3}(?:[-*+]\s+)?(?:\*\*|__)?(\d{1,2})[.)](?:\*\*|__)?\s+(.*\S)\s*$/;

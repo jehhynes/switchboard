@@ -1,7 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import type { ConversationReply } from '@switchboard/core';
-import { parseReply } from '@switchboard/conversation';
-import type { ArtifactTag, ConversationChange, ConversationSink, ConversationStore, ReplyState, SessionLog, Via } from '@switchboard/conversation';
+import { parseReply } from '@switchboard/core';
+import type { ArtifactTag, ConversationChange, ConversationSink, ConversationStore, ReplyState, SessionLog, Via } from '@switchboard/core';
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
 export interface ConversationDeps {

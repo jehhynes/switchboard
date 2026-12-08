@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CONFIRM_MS, ScreenReader, boxTable, isReplyCell, screenBlocks, unwrap } from '../screenReader.js';
 import type { Cell } from '../screenReader.js';
-import { parseReply } from '@switchboard/conversation';
+import { parseReply } from '@switchboard/core';
 
 const all = (): boolean => true;
 /** A screen recorded from Claude Code's Focus view; each "●" at a line's start counts as a reply's. */

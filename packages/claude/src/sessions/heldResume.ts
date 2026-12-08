@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FlowEvent, Session, SessionRunner } from '@switchboard/core';
-import type { ResumeLaunch, SessionLanesPort, SessionOperation } from '@switchboard/conversation';
+import type { ResumeLaunch, SessionLanesPort, SessionOperation } from '@switchboard/core';
 import { HOOKS_REQUIRED } from './codeMode.js';
 import { NOT_HELD } from '../view.js';
 import type { HolderLookup } from '@switchboard/holder';

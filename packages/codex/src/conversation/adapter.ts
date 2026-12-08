@@ -1,7 +1,7 @@
 import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
 import type { ContextDetails, ContextParts, ContextView, SlashCommand } from '@switchboard/core/sessionRoutes';
-import type { ConversationAdapter, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard } from '@switchboard/conversation';
-import { SUPERSEDED } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationSink, DeliveryOutcome, NativeRequest, ResolveGuard, SendGuard } from '@switchboard/core';
+import { SUPERSEDED } from '@switchboard/core';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';

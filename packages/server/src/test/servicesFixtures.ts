@@ -13,7 +13,7 @@ import type { Contributions } from '../contributions.js';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONVERSATION_RETENTION, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store } from '@switchboard/core';
 import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/conversation';
+import { NotWritten } from '@switchboard/core';
 import { markOf } from '@switchboard/core/group';
 import type { ContextResult, Playbook, PolledTicket, PollResult, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

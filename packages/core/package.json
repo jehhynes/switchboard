@@ -183,6 +183,11 @@
       "types": "./dist/routes/pageEvents.d.ts",
       "default": "./dist/routes/pageEvents.js"
     },
+    "./questions": {
+      "source": "./src/conversation/questions.ts",
+      "types": "./dist/conversation/questions.d.ts",
+      "default": "./dist/conversation/questions.js"
+    },
     "./questionRoutes": {
       "source": "./src/routes/questionRoutes.ts",
       "types": "./dist/routes/questionRoutes.d.ts",

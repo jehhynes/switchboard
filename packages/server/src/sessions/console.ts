@@ -1,6 +1,6 @@
 import type { LogLevel } from '@switchboard/core';
-import { SUPERSEDED } from '@switchboard/conversation';
-import type { Reservation } from '@switchboard/conversation';
+import { SUPERSEDED } from '@switchboard/core';
+import type { Reservation } from '@switchboard/core';
 import { CONSOLE_INPUT } from '@switchboard/core/sessionInputRoutes';
 import type { ConsoleInput } from '@switchboard/core/sessionInputRoutes';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';

@@ -21,7 +21,6 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/conversation": "*",
     "@switchboard/core": "*",
     "@switchboard/holder": "*",
     "@xterm/headless": "6.0.0"

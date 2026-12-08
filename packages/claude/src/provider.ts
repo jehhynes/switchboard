@@ -21,7 +21,7 @@ import type { CodeModeRunnerDeps } from './sessions/codeMode.js';
 import { findTranscript } from './sessions/transcript.js';
 import { readRoster } from './sessions/roster.js';
 import { claudeSettingsPath, installHooks } from './hooks/install.js';
-import type { ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/conversation';
+import type { ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/core';
 import type { HolderLookup } from '@switchboard/holder';
 import { ClaudeTitles } from './conversation/titles.js';
 import { ClaudeTranscripts } from './transcript/file.js';

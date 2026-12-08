@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { heldRecord } from '@switchboard/claude';
 import { Store } from '@switchboard/core';
-import { SUPERSEDED } from '@switchboard/conversation';
+import { SUPERSEDED } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { ROW_ACTION } from '@switchboard/core/workItemActionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';

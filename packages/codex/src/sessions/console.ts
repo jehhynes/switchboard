@@ -3,7 +3,7 @@ import type { LogLevel, Session } from '@switchboard/core';
 import { cliEnvironment, executableDirOnPath, executableFile } from '@switchboard/core';
 import { HolderError } from '@switchboard/holder';
 import type { HolderLookup } from '@switchboard/holder';
-import type { SessionLanesPort, SessionOperation } from '@switchboard/conversation';
+import type { SessionLanesPort, SessionOperation } from '@switchboard/core';
 import { isThread } from '../view.js';
 
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */

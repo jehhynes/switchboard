@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ConversationLog } from '../conversationLog.js';
-import type { ConversationChange } from '@switchboard/conversation';
+import type { ConversationChange } from '@switchboard/core';
 import type { ConversationDeps } from '../conversationLog.js';
 import { storeOwners } from '../../test/owners.js';
 import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, TranscriptFile, UNCONFIRMED } from '@switchboard/claude';

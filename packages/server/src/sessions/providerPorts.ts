@@ -1,7 +1,7 @@
 import type { Exec, FlowEvent, LogLevel, ProviderDeclaration, ProviderKind, Registry, RepeatedLog, Session, Store } from '@switchboard/core';
 import { artifactsDir, launchOptions, providerValues, sessionName } from '@switchboard/core';
-import { conversationRules } from '@switchboard/conversation';
-import type { ProviderContributions, ProviderPorts, ProviderRuntime } from '@switchboard/conversation';
+import { conversationRules } from '@switchboard/core';
+import type { ProviderContributions, ProviderPorts, ProviderRuntime } from '@switchboard/core';
 import type { HolderLookup } from '@switchboard/holder';
 import type { Activity, Track } from '../activity.js';
 import type { RunState } from '../lifecycle/runState.js';

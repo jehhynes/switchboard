@@ -9,7 +9,7 @@ import { PROMPT } from '@switchboard/core/sessionRoutes';
 import type { Send } from '@switchboard/core/conversationRoutes';
 import { ANSWER, PROMPT_KEY } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
-import { cardSteps, currentStep, picked } from '@switchboard/conversation/questions';
+import { cardSteps, currentStep, picked } from '@switchboard/core/questions';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import { clearToast, showToast } from '../shell/toast.js';

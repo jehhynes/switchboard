@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isRewriteLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitRewrite, splitState, startsArtifactLine, stateParts, stripAside } from '../tags.js';
+import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isRewriteLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitRewrite, splitState, startsArtifactLine, stateParts, stripAside } from '../replyTags.js';
 
 describe('screen tag lines', () => {
   it.each([

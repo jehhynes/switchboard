@@ -12,7 +12,6 @@
     "packages/github",
     "packages/zoho",
     "packages/holder",
-    "packages/conversation",
     "packages/claude",
     "packages/codex",
     "packages/web",

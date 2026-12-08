@@ -9,7 +9,7 @@ import { HolderError } from '@switchboard/holder';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { PageHub } from '../../page/pageHub.js';
-import type { ConversationAdapter, ConversationChanged } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationChanged } from '@switchboard/core';
 import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';

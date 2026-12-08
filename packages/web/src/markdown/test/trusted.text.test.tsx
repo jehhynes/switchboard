@@ -11,7 +11,7 @@ import { cardHandlers, listRow, NOTHING, timelineOf, timelineUi } from '../../te
 import { inertControls } from '../../test/html.js';
 import { renderList } from '../../list/list.js';
 import { CardActionsContext, QuestionCard } from '../../conversation/questionCard.js';
-import { questionLedger } from '@switchboard/conversation/questions';
+import { questionLedger } from '@switchboard/core/questions';
 import { renderMarkdown } from '../markdown.js';
 import type { MessageView, ReplyView } from '@switchboard/core/conversationRoutes';
 import type { SessionView } from '@switchboard/core/sessionRoutes';

@@ -47,7 +47,6 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
-    "@switchboard/conversation": "*",
     "@switchboard/core": "*",
     "@switchboard/github": "*"
   }

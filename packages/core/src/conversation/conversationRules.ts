@@ -1,5 +1,7 @@
-import { ARTIFACTS_ENV } from '@switchboard/core';
-import type { ProviderInstructions } from '@switchboard/core';
+import type { ProviderInstructions } from '../providers/provider.js';
+
+/** The environment variable naming a Code Mode session's artifact folder (architecture.md § Artifacts), which the rules name. */
+export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';
 
 /**
  * The conversation rules of a Code Mode session's prompt (architecture.md § Conversation): the tags and the question shape

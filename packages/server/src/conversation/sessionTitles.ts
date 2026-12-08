@@ -1,5 +1,5 @@
 // The name each CLI gives a session (architecture.md § Web page, Earlier sessions), read by its provider's title reader.
-import type { TitleReader } from '@switchboard/conversation';
+import type { TitleReader } from '@switchboard/core';
 import type { Session } from '@switchboard/core';
 
 export interface SessionTitlesDeps {

@@ -21,7 +21,6 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/conversation": "*",
     "@switchboard/core": "*",
     "@switchboard/holder": "*",
     "smol-toml": "1.9.0",

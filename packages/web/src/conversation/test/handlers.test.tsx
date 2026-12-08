@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import type { ComponentChild } from 'preact';
 import { describe, expect, it } from 'vitest';
-import { questionLedger } from '@switchboard/conversation/questions';
+import { questionLedger } from '@switchboard/core/questions';
 import { AnswersBubble } from '../answersBubble.js';
 import { QuestionCard } from '../questionCard.js';
 import { Prompt } from '../timeline.js';

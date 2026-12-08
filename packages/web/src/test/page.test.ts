@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
-import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
+import { parseQuestions, resolveAnswers } from '@switchboard/core/questions';
 import { listGroups } from '../list/listGroups.js';
 import { Store } from '../shell/store.js';
 import { markdownBody } from '../markdown/markdown.js';

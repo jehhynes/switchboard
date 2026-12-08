@@ -1,7 +1,10 @@
-import type { ConversationMessage, LogLevel, Session, Store } from '@switchboard/core';
-import type { ConversationQueries, ConversationReply, ConversationState } from '@switchboard/core';
-import type { ArtifactTag } from './replies/tags.js';
-import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '@switchboard/core/sessionRoutes';
+import type { ConversationMessage, ConversationReply, ConversationState } from '../conversation/conversation.js';
+import type { ArtifactTag } from '../conversation/replyTags.js';
+import type { ConversationQueries } from '../db/conversation.js';
+import type { Store } from '../db/store.js';
+import type { LogLevel } from '../log.js';
+import type { Session } from '../model.js';
+import type { ContextDetails, ContextView, ScreenPrompt, SlashCommand } from '../routes/sessionRoutes.js';
 
 /** The conversation queries the conversation layer makes; the server passes the store's. */
 export type ConversationStore = Pick<
@@ -44,9 +47,6 @@ export type Via = 'screen' | 'transcript';
  * resume. `current()` turns false once a Stop took the lane from it or a later operation started past its deadline, so each write checks it.
  */
 export type Reservation = { current(): boolean; release(): void } | { refused: string };
-
-/** Why nothing more was written for an operation that no longer holds its session's lane. */
-export const SUPERSEDED = 'The session was stopped or changed meanwhile, so nothing more was written to it.';
 
 /** What became of a message the server handed a provider. */
 export type DeliveryOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string } | { delivery: 'uncertain'; error: string };
@@ -120,14 +120,8 @@ export interface SessionLog {
   note(text: string): void;
 }
 
-/** No key is written to a session while a key was typed in an attached terminal this recently. */
-export const TYPING_PAUSE_MS = 1_500;
-
 /** A screen read of a held session from the holder; null when the holder is not connected or does not serve snapshots. */
 export type ReadHeldScreen = (session: string, scrollback: number) => Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null>;
-
-/** Thrown by a write to a held session when the holder refused it, so nothing of it reached the session. */
-export class NotWritten extends Error {}
 
 /** Typing into held sessions (architecture.md § Typing a message): the server's input reservation and the holder's `write`. */
 export interface HeldInput {

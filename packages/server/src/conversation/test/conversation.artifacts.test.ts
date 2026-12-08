@@ -10,7 +10,7 @@ import { HolderClient } from '@switchboard/holder';
 import { Host } from '@switchboard/holder/host';
 import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { ConversationAdapter, ConversationChanged, TitleReader } from '@switchboard/conversation';
+import type { ConversationAdapter, ConversationChanged, TitleReader } from '@switchboard/core';
 import type { InputOutcome } from '@switchboard/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
