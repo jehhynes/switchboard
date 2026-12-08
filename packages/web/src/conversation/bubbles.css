@@ -27,17 +27,19 @@
 
 /* Above a message that answered a question card: a quoted line per question answered, which goes to the card. Each line keeps to one line, the
    question giving way before the answer. */
-.answer-ref { display: flex; flex-direction: column; gap: var(--sb-space-1); box-sizing: border-box; max-width: 100%; margin: 0 0 var(--sb-space-4) auto; padding: var(--sb-space-2) var(--sb-space-8); border: none; border-left: 2px solid var(--sb-border); border-radius: var(--sb-radius-2); background: transparent; color: var(--sb-muted); font: inherit; font-size: 0.85em; text-align: left; cursor: pointer; }
-.answer-ref:hover, .answer-ref:focus-visible { color: var(--sb-foreground); background: var(--sb-toolbar-hover); outline: none; }
+.answer-ref { display: flex; flex-direction: column; gap: var(--sb-space-1); box-sizing: border-box; max-width: 100%; margin: 0 0 var(--sb-space-4) auto; padding: var(--sb-space-2) var(--sb-space-8); border: none; border-left: 2px solid var(--sb-border); border-radius: var(--sb-radius-2); background: transparent; color: var(--sb-muted); font: inherit; font-size: 0.85em; text-align: left; cursor: pointer;
+  &:hover, &:focus-visible { color: var(--sb-foreground); background: var(--sb-toolbar-hover); outline: none; }
+}
 .answer-ref-line { display: flex; gap: var(--sb-space-4); min-width: 0; white-space: nowrap; }
 .answer-ref-mark { flex: none; }
 .answer-ref-question { flex: 0 1 auto; min-width: 2em; overflow: hidden; text-overflow: ellipsis; }
 .answer-ref-answer { flex: 0 1000 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 
 /* A card's link to the message that answered it, at the end of its footer. */
-.question-link { display: inline-flex; align-items: center; gap: var(--sb-space-4); max-width: 60%; padding: var(--sb-space-2) var(--sb-space-6); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-link); font: inherit; font-size: 0.85em; cursor: pointer; }
-.question-link:hover, .question-link:focus-visible { text-decoration: underline; outline: none; background: var(--sb-toolbar-hover); }
-.question-link > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.question-link { display: inline-flex; align-items: center; gap: var(--sb-space-4); max-width: 60%; padding: var(--sb-space-2) var(--sb-space-6); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-link); font: inherit; font-size: 0.85em; cursor: pointer;
+  &:hover, &:focus-visible { text-decoration: underline; outline: none; background: var(--sb-toolbar-hover); }
+  & > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 
 /* A card superseded by a later reply can no longer be answered, and is dimmed. */
 .question-card.superseded { opacity: 0.6; }

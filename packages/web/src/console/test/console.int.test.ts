@@ -13,6 +13,7 @@ import { html } from '../../test/html.js';
 import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
 import { PAGE_ASSETS } from '../../../dist/index.js';
 import { rendered } from '../../test/rendered.js';
+import { flatten } from '../../test/css.js';
 import { NOTHING, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { TERMINAL } from './terminal.js';
@@ -210,7 +211,7 @@ describe("the console's colours", () => {
     systemScheme(false).set(false);
 
     const { host, term } = mounted();
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = flatten(PAGE_ASSETS['page.css']!.body);
 
     expect(term.created.theme).toMatchObject({ background: '#181818', cursorAccent: '#181818', foreground: '#CCCCCC', red: '#CD3131', white: '#E5E5E5', brightBlue: '#777777' });
     expect(term.created.minimumContrastRatio).toBe(1);
@@ -859,7 +860,7 @@ describe("the console's keys bar", () => {
   });
 
   it('is shown only on a touch screen while the console types, with 44 px keys, scrolling sideways, over the keyboard', () => {
-    const css = PAGE_ASSETS['page.css']!.body;
+    const css = flatten(PAGE_ASSETS['page.css']!.body);
 
     expect(css).toMatch(/\.console-keys \{ display: none;[^}]*overflow-x: auto;/);
     expect(css).toContain('@media (pointer: coarse) {\n  .console.typing { padding-bottom: max(var(--sb-keys-lift, 0px), env(keyboard-inset-height, 0px)); }\n  .console.typing > .console-keys { display: flex; }\n}');

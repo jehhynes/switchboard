@@ -2,8 +2,9 @@
    bar under both; on a phone it takes the whole screen, and the navigation is a list that drills into each page, with Back to it. */
 /* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
-  .settings-head :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
-  .settings-head :is(button.icon, a.icon, button.actions) > .codicon { font-size: var(--sb-text-20); line-height: 1; }
+  .settings-head :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center;
+    & > .codicon { font-size: var(--sb-text-20); line-height: 1; }
+  }
 }
 /* Settings › Devices (architecture.md § Remote access): the devices, then the QR code on its own light square and the code large enough to type from. */
 .pair { display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -22,8 +23,9 @@
 .settings { box-sizing: border-box; display: flex; flex-direction: column; width: min(var(--sb-dialog-wide), 100%); height: min(80vh, 100%); overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-8); box-shadow: 0 8px 32px var(--sb-shadow); background: var(--sb-content); color: var(--sb-foreground); }
 .settings-head { flex: none; display: flex; align-items: center; gap: var(--sb-space-4); min-height: 35px; padding: 0 var(--sb-space-4) 0 var(--sb-space-12); border-bottom: 1px solid var(--sb-border); background: var(--sb-chrome); }
 .settings-title { flex: 1; margin: 0; font-size: var(--sb-text-13); font-weight: 600; }
-.settings-head button.icon { display: inline-flex; align-items: center; justify-content: center; min-width: var(--sb-target, 26px); height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-muted); cursor: pointer; min-height: var(--sb-target, auto); }
-.settings-head button.icon:hover { background: var(--sb-toolbar-hover); }
+.settings-head button.icon { display: inline-flex; align-items: center; justify-content: center; min-width: var(--sb-target, 26px); height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-muted); cursor: pointer; min-height: var(--sb-target, auto);
+  &:hover { background: var(--sb-toolbar-hover); }
+}
 .settings-back { display: none !important; }
 .settings-body { flex: 1; min-height: 0; display: flex; }
 .settings-nav { flex: none; width: 220px; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-8); border-right: 1px solid var(--sb-border); background: var(--sb-chrome); }
@@ -35,9 +37,10 @@
 .settings-nav-twisty { flex: none; margin-left: calc(-1 * var(--sb-space-4)); color: var(--sb-muted); }
 .settings-nav-count { flex: none; font-size: var(--sb-text-11); color: var(--sb-muted); }
 .settings-nav-entry[aria-expanded="true"] > :is(.settings-nav-count, .settings-group-mark) { display: none; }
-.settings-nav-entry { display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; width: 100%; min-height: 26px; padding: var(--sb-space-3) var(--sb-space-8); border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; text-align: left; cursor: pointer; }
-.settings-nav-entry:hover { background: var(--sb-hover); }
-.settings-nav-entry.current { background: var(--sb-selection-inactive); color: var(--sb-selection-foreground, inherit); }
+.settings-nav-entry { display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; width: 100%; min-height: 26px; padding: var(--sb-space-3) var(--sb-space-8); border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; text-align: left; cursor: pointer;
+  &:hover { background: var(--sb-hover); }
+  &.current { background: var(--sb-selection-inactive); color: var(--sb-selection-foreground, inherit); }
+}
 .settings-nav-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-nav-note { color: var(--sb-muted); }
 .settings-dirty { color: var(--sb-foreground); }
@@ -45,15 +48,17 @@
 .settings-nav-entry .settings-drill { display: none; margin-left: auto; color: var(--sb-muted); }
 .settings-page { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-18) var(--sb-space-24) var(--sb-space-32); }
 .settings-page-head { display: flex; align-items: flex-start; gap: var(--sb-space-8); margin-bottom: var(--sb-space-4); }
-.settings-page-title { flex: 1; min-width: 0; }
-.settings-page-title h2 { margin: 0; font-size: var(--sb-text-20); font-weight: 600; overflow-wrap: anywhere; }
+.settings-page-title { flex: 1; min-width: 0;
+  & h2 { margin: 0; font-size: var(--sb-text-20); font-weight: 600; overflow-wrap: anywhere; }
+}
 .settings-lede { margin: var(--sb-space-4) 0 0; color: var(--sb-muted); }
 .settings-help.settings-file { overflow-wrap: anywhere; }
 .settings-buttons { flex: none; display: flex; gap: var(--sb-space-6); }
 /* A page's removal: one verb, Remove, in the error colour, after the settings it removes. */
 .settings-page-end { display: flex; gap: var(--sb-space-6); margin-top: var(--sb-space-24); }
-.dialog-button.secondary.danger { border-color: currentColor; background: transparent; color: var(--sb-error); }
-.dialog-button.secondary.danger:hover { background: color-mix(in srgb, var(--sb-error) 12%, transparent); }
+.dialog-button.secondary.danger { border-color: currentColor; background: transparent; color: var(--sb-error);
+  &:hover { background: color-mix(in srgb, var(--sb-error) 12%, transparent); }
+}
 .settings-note { margin: var(--sb-space-4) 0; color: var(--sb-warning); }
 .settings-error, .settings-field-error { margin: var(--sb-space-4) 0; color: var(--sb-error); }
 .settings-field-error { display: block; margin: 0; }
@@ -63,14 +68,17 @@
 /* Three levels: the page's title, a section's heading over its card, and a setting's label with its help under it (architecture.md § Settings). */
 .settings-section { margin-top: var(--sb-space-22); }
 .settings-section-heading { margin: 0 0 var(--sb-space-8); font-size: var(--sb-text-14); font-weight: 600; color: var(--sb-foreground); }
-.settings-card { border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-6); background: var(--sb-raised, transparent); }
-.settings-card > * + * { border-top: 1px solid var(--sb-border); }
+.settings-card { border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-6); background: var(--sb-raised, transparent);
+  & > * + * { border-top: 1px solid var(--sb-border); }
+}
 .settings-toggle { display: inline-flex; align-items: center; gap: var(--sb-space-6); max-width: 100%; padding: 0; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: var(--sb-target, auto); }
-.settings-toggle-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: normal; color: var(--sb-muted); }
-.settings-toggle-summary::before { content: "· "; }
+.settings-toggle-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: normal; color: var(--sb-muted);
+  &::before { content: "· "; }
+}
 /* A row: the label and help on the left, the control on the right; a list or a prompt takes the row's width under its label. */
-.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sb-space-6) var(--sb-space-16); padding: var(--sb-space-9) var(--sb-space-14); }
-.settings-row.list, .settings-row.prompt { grid-template-columns: minmax(0, 1fr); }
+.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sb-space-6) var(--sb-space-16); padding: var(--sb-space-9) var(--sb-space-14);
+  &.list, &.prompt { grid-template-columns: minmax(0, 1fr); }
+}
 .settings-row-errors { grid-column: 1 / -1; }
 .settings-caption { display: flex; flex-direction: column; gap: var(--sb-space-2); min-width: 0; overflow-wrap: anywhere; font-size: var(--sb-text-13); }
 .settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sb-space-3); min-width: 0; }
@@ -80,52 +88,61 @@
    least 44 px tall on a touch screen (operator decision 2026-11-27). Its checkbox is drawn as a track and a knob; the input itself is clipped to
    nothing, so no box but the row's takes presses. */
 .settings-row.boolean { display: block; padding: 0; }
-.settings-switch-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sb-space-6) var(--sb-space-16); padding: var(--sb-space-9) var(--sb-space-14); cursor: pointer; min-height: var(--sb-target, auto); }
-.settings-switch-row:hover { background: var(--sb-hover); }
-.settings-switch-row:active { background: var(--sb-selection); color: var(--sb-selection-foreground, inherit); }
-.settings-switch-row:active .settings-help { color: inherit; }
-.settings-switch-row:has(input:focus-visible) { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
-.settings-switch-row:has(input:disabled) { cursor: default; background: transparent; }
+.settings-switch-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sb-space-6) var(--sb-space-16); padding: var(--sb-space-9) var(--sb-space-14); cursor: pointer; min-height: var(--sb-target, auto);
+  &:hover { background: var(--sb-hover); }
+  &:active { background: var(--sb-selection); color: var(--sb-selection-foreground, inherit); }
+  &:active .settings-help { color: inherit; }
+  &:has(input:focus-visible) { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
+  &:has(input:disabled) { cursor: default; background: transparent; }
+}
 .settings-card > .settings-row.boolean:first-child > .settings-switch-row { border-radius: var(--sb-radius-5) var(--sb-radius-5) 0 0; }
 .settings-card > .settings-row.boolean:last-child > .settings-switch-row { border-radius: 0 0 var(--sb-radius-5) var(--sb-radius-5); }
 .settings-card > .settings-row.boolean:only-child > .settings-switch-row { border-radius: var(--sb-radius-5); }
 .settings-row.boolean > .settings-row-errors { padding: 0 var(--sb-space-14) var(--sb-space-9); }
 .settings-help { display: block; }
-.settings-switch { position: relative; flex: none; display: inline-flex; }
-.settings-switch input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; clip-path: inset(50%); pointer-events: none; }
+.settings-switch { position: relative; flex: none; display: inline-flex;
+  & input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; clip-path: inset(50%); pointer-events: none; }
+}
 /* Off, the track's edge is 60% of the text colour, 3:1 or more on the row in both themes, so an off switch reads as one. */
-.settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--sb-foreground) 60%, transparent); border-radius: var(--sb-radius-9); background: color-mix(in srgb, var(--sb-foreground) 10%, transparent); pointer-events: none; transition: background-color 0.12s; }
-.settings-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sb-muted); transition: transform 0.12s; }
-.settings-switch input:checked + .settings-switch-track { border-color: var(--sb-button); background: var(--sb-button); }
-.settings-switch input:checked + .settings-switch-track::after { transform: translateX(16px); background: var(--sb-button-foreground); }
+.settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--sb-foreground) 60%, transparent); border-radius: var(--sb-radius-9); background: color-mix(in srgb, var(--sb-foreground) 10%, transparent); pointer-events: none; transition: background-color 0.12s;
+  &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sb-muted); transition: transform 0.12s; }
+}
+.settings-switch input:checked + .settings-switch-track { border-color: var(--sb-button); background: var(--sb-button);
+  &::after { transform: translateX(16px); background: var(--sb-button-foreground); }
+}
 .settings-text { box-sizing: border-box; width: 240px; max-width: 100%; min-height: var(--sb-target, 26px); padding: var(--sb-space-3) var(--sb-space-6); font: inherit; color: var(--sb-foreground); background: var(--sb-input); border: 1px solid var(--sb-input-border, transparent); border-radius: var(--sb-radius-2); }
 .settings-text:focus, .settings-select:focus { outline: 1px solid var(--sb-focus); outline-offset: -1px; }
 /* A number field fits "Default: " and its value; its unit follows it. */
 .settings-text.numeric { width: calc(13ch + 14px); }
 textarea.settings-text { width: 100%; max-width: none; }
-textarea.settings-text { resize: vertical; }
-textarea.settings-text.prompt { font-family: var(--sb-code-font, monospace); }
+textarea.settings-text { resize: vertical;
+  &.prompt { font-family: var(--sb-code-font, monospace); }
+}
 .settings-select { width: 240px; max-width: 100%; }
-.settings-name { display: flex; align-items: center; gap: var(--sb-space-4); width: 100%; max-width: 400px; }
-.settings-name .settings-namespace { flex: none; width: 160px; }
+.settings-name { display: flex; align-items: center; gap: var(--sb-space-4); width: 100%; max-width: 400px;
+  & .settings-namespace { flex: none; width: 160px; }
+}
 .settings-table-scroll { overflow-x: auto; max-width: 100%; }
-.settings-table { border-collapse: collapse; }
-.settings-table th { padding: var(--sb-space-4) var(--sb-space-5); font-weight: normal; color: var(--sb-muted); text-align: center; white-space: nowrap; }
-.settings-table th.settings-table-group { font-weight: 600; color: var(--sb-foreground); border-bottom: 1px solid var(--sb-border); }
-.settings-table .settings-table-name { text-align: left; padding-right: var(--sb-space-16); white-space: nowrap; }
-.settings-table tbody tr:first-child td { border-top: 1px solid var(--sb-border); }
-.settings-table td { padding: var(--sb-space-4) var(--sb-space-5); text-align: center; }
-.settings-table td.settings-table-name { display: flex; align-items: center; gap: var(--sb-space-6); }
-.settings button.link { padding: 0; border: none; background: transparent; font: inherit; color: var(--sb-link); cursor: pointer; }
-.settings button.link:hover { text-decoration: underline; }
+.settings-table { border-collapse: collapse;
+  & th { padding: var(--sb-space-4) var(--sb-space-5); font-weight: normal; color: var(--sb-muted); text-align: center; white-space: nowrap; }
+  & th.settings-table-group { font-weight: 600; color: var(--sb-foreground); border-bottom: 1px solid var(--sb-border); }
+  & .settings-table-name { text-align: left; padding-right: var(--sb-space-16); white-space: nowrap; }
+  & tbody tr:first-child td { border-top: 1px solid var(--sb-border); }
+  & td { padding: var(--sb-space-4) var(--sb-space-5); text-align: center; }
+  & td.settings-table-name { display: flex; align-items: center; gap: var(--sb-space-6); }
+}
+.settings button.link { padding: 0; border: none; background: transparent; font: inherit; color: var(--sb-link); cursor: pointer;
+  &:hover { text-decoration: underline; }
+}
 .settings-label { font-size: var(--sb-text-13); }
 .settings-required { margin-left: var(--sb-space-6); padding: 0 var(--sb-space-5); border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-3); font-size: var(--sb-text-11); color: var(--sb-muted); }
 .settings-with-unit { display: inline-flex; align-items: center; gap: var(--sb-space-6); }
 .settings-unit { min-width: 2.2em; color: var(--sb-muted); }
 /* The Devices page's paired devices and Pair a device (architecture.md § Remote access). */
-.settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sb-space-6); padding: var(--sb-space-9) var(--sb-space-14); }
-.settings-devices .device-list { align-self: stretch; margin-bottom: var(--sb-space-4); }
-.settings-devices .pair { align-self: stretch; margin-top: var(--sb-space-8); }
+.settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sb-space-6); padding: var(--sb-space-9) var(--sb-space-14);
+  & .device-list { align-self: stretch; margin-bottom: var(--sb-space-4); }
+  & .pair { align-self: stretch; margin-top: var(--sb-space-8); }
+}
 .settings-bar { flex: none; display: flex; align-items: center; gap: var(--sb-space-12); min-height: 52px; box-sizing: border-box; padding: var(--sb-space-8) var(--sb-space-16); border-top: 1px solid var(--sb-border); background: var(--sb-chrome); }
 .settings-bar-text { flex: 1; min-width: 0; max-height: 25vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sb-space-4); }
 .settings-status { color: var(--sb-muted); }
@@ -147,9 +164,10 @@ textarea.settings-text.prompt { font-family: var(--sb-code-font, monospace); }
 :where(html.phone) .settings-nav { padding: var(--sb-space-12); }
 :where(html.phone) .settings-nav-heading { margin: 0 0 var(--sb-space-6) var(--sb-space-8); }
 :where(html.phone) .settings-nav-category + .settings-nav-category { margin-top: var(--sb-space-20); }
-:where(html.phone) .settings-nav-list { overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-8); background: var(--sb-raised, transparent); }
-:where(html.phone) .settings-nav-list > .settings-nav-entry { padding: 0 var(--sb-space-14); border-radius: 0; font-size: var(--sb-text-15); }
-:where(html.phone) .settings-nav-list > .settings-nav-entry + .settings-nav-entry { border-top: 1px solid var(--sb-border); }
+:where(html.phone) .settings-nav-list { overflow: hidden; border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-8); background: var(--sb-raised, transparent);
+  & > .settings-nav-entry { padding: 0 var(--sb-space-14); border-radius: 0; font-size: var(--sb-text-15); }
+  & > .settings-nav-entry + .settings-nav-entry { border-top: 1px solid var(--sb-border); }
+}
 :where(html.phone) .settings-nav-message { display: block; }
 :where(html.phone) .settings-nav-entry { min-height: 44px; }
 /* On a phone a switch or a number stays on its label's row, and a select or a text field goes under it at the row's width. */

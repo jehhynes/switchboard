@@ -13,35 +13,41 @@
 /* On a phone the conversation's header is one row as tall as its 44 px targets, with no padding above or below them. */
 :where(html.phone) .header { padding-top: 0; padding-bottom: 0; }
 /* The selected work item's row actions (architecture.md § Web page): the row's main control as a small button and the rest under an ellipsis. */
-.header > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--sb-space-4); height: 26px; padding: 0 var(--sb-space-8); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
-.header > button.row-main:hover { background: var(--sb-button-hover); }
-.header > button.row-main:disabled { opacity: 0.5; cursor: default; }
+.header > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--sb-space-4); height: 26px; padding: 0 var(--sb-space-8); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
+  &:hover { background: var(--sb-button-hover); }
+  &:disabled { opacity: 0.5; cursor: default; }
+}
 /* On a phone the main control is its icon alone, a 44 px target beside Actions, its label its tooltip and accessible name, so the title keeps the
    rest of the header (the operator's decision, 2026-11-25). */
-:where(html.phone) .header > button.row-main { position: relative; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; }
-:where(html.phone) .header > button.row-main > .row-main-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:where(html.phone) .header > button.row-main { position: relative; justify-content: center; min-width: 44px; min-height: 44px; padding: 0;
+  & > .row-main-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .actions-anchor { flex: none; }
-button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--sb-muted); padding: 0; border-radius: var(--sb-radius-4); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
-button.actions:hover { background: var(--sb-toolbar-hover); }
+button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--sb-muted); padding: 0; border-radius: var(--sb-radius-4); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
+  &:hover { background: var(--sb-toolbar-hover); }
+}
 /* Session state icons (architecture.md § Conversation view): one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
    muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/shared/src/list/marks.ts). */
-.codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; font-size: var(--sb-text-13); line-height: 1; color: var(--sb-muted); }
-.codicon.state-icon.tone-attention { color: var(--sb-warning); }
-.codicon.state-icon.tone-error { color: var(--sb-error); }
+.codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; font-size: var(--sb-text-13); line-height: 1; color: var(--sb-muted);
+  &.tone-attention { color: var(--sb-warning); }
+  &.tone-error { color: var(--sb-error); }
+}
 /* Back to the work items, only on a phone, where the list and the conversation are separate views (architecture.md § Web page). */
 /* .header > raises it over button.icon's display. */
 .back-toggle { flex: none; }
 :where(html:not(.phone)) .header > .back-toggle { display: none; }
 /* A phone on its side: the header and the tab strip share one bar, the header's title taking what the tabs leave. */
 @media (orientation: landscape) and (max-height: 500px) {
-  :where(html.phone) #head { display: flex; align-items: stretch; }
-  :where(html.phone) #head > :not(.tabs) { flex: 1 1 0; min-width: 0; }
-  /* The strip is a size container, so it has no width of its own to start from; it gets half the bar. */
-  :where(html.phone) #head > .tabs { flex: 1 1 0; min-width: 0; }
+  :where(html.phone) #head { display: flex; align-items: stretch;
+    & > :not(.tabs) { flex: 1 1 0; min-width: 0; }
+    /* The strip is a size container, so it has no width of its own to start from; it gets half the bar. */
+    & > .tabs { flex: 1 1 0; min-width: 0; }
+  }
 }
 /* On a touch screen the header's buttons, inside a menu's anchor or not, and Actions' rows are at least 44 px, its icons' glyphs 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
-  .header :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
-  .header :is(button.icon, a.icon, button.actions) > .codicon { font-size: var(--sb-text-20); line-height: 1; }
+  .header :is(button.icon, a.icon, button.actions) { min-width: 44px; min-height: 44px; align-items: center; justify-content: center;
+    & > .codicon { font-size: var(--sb-text-20); line-height: 1; }
+  }
   .actions-menu .menu-row { min-height: 44px; height: auto; }
 }

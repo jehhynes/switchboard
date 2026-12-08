@@ -1,20 +1,22 @@
 /* Markdown as the page draws it (markdown.ts): in the timeline and in Markdown documents (`md-doc`), with GitHub's extensions. */
 /* Long words, links and paths wrap anywhere; code blocks and tables scroll inside their own box, and media keeps to the width, so nothing widens
    the page. */
-.body { overflow-wrap: anywhere; }
-.body p { margin: 0.1em 0 0.2em; }
-.body ul, .body ol { margin: 1em 0; padding-inline-start: 2em; }
-/* Every link in Markdown, a web page's, a file's or a place's in the text, is the theme's link colour, visited or not, always underlined, with the
-   focus ring on keyboard focus. */
-.body a, .body a:visited { color: var(--sb-link); text-decoration: underline; }
-.body a:hover { color: var(--sb-link-hover); }
-.body a:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: 1px; border-radius: var(--sb-radius-2); }
-.body a.path-link { cursor: default; }
+.body { overflow-wrap: anywhere;
+  & p { margin: 0.1em 0 0.2em; }
+  & ul, & ol { margin: 1em 0; padding-inline-start: 2em; }
+  /* Every link in Markdown, a web page's, a file's or a place's in the text, is the theme's link colour, visited or not, always underlined, with the
+     focus ring on keyboard focus. */
+  & a, & a:visited { color: var(--sb-link); text-decoration: underline; }
+  & a:hover { color: var(--sb-link-hover); }
+  & a:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: 1px; border-radius: var(--sb-radius-2); }
+  & a.path-link { cursor: default; }
+}
 /* A local file link opens in a file tab (architecture.md § Web page); a paired device's page gets only files in the session's working folder. */
 #root .body a.path-link[data-action="local-file"] { cursor: pointer; }
 .body code { font-family: var(--sb-code-font); font-size: 0.9em; color: var(--sb-inline-code); background: var(--sb-inline-code-background); border-radius: var(--sb-radius-3); padding: var(--sb-space-2) var(--sb-space-4); }
-.body pre { margin: var(--sb-space-8) 0; padding: var(--sb-space-8); border-radius: var(--sb-radius-4); overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; background: var(--sb-code-block); }
-.body pre code { background: none; padding: 0; color: inherit; }
+.body pre { margin: var(--sb-space-8) 0; padding: var(--sb-space-8); border-radius: var(--sb-radius-4); overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; background: var(--sb-code-block);
+  & code { background: none; padding: 0; color: inherit; }
+}
 /* Code in a link takes the link's colour, on a lighter ground so it keeps its contrast. */
 .body a code { color: inherit; background: color-mix(in srgb, var(--sb-inline-code-background) 50%, transparent); }
 .body pre.mermaid { text-align: center; }
@@ -30,18 +32,19 @@
 .copy { display: inline-flex; padding: var(--sb-space-3); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-muted); cursor: pointer; opacity: 0; }
 .code-block > .copy { position: absolute; top: 4px; right: 4px; background: var(--sb-content); min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
 .code-block:hover > .copy, .reply:hover .meta .copy, .copy:focus-visible { opacity: 1; }
-.body.md-doc { font-size: var(--sb-text-15); line-height: 1.55; }
-.body.md-doc p, .body.md-doc ul, .body.md-doc ol { margin: 1em 0; }
-.body.md-doc ul, .body.md-doc ol { padding-inline-start: var(--sb-space-40); }
-.body.md-doc h1, .body.md-doc h2, .body.md-doc h3 { line-height: 1.25; margin: 1.4em 0 0.5em; }
-.body.md-doc code { font-family: ui-monospace, Consolas, monospace; font-size: var(--sb-text-13); color: inherit; background: var(--sb-border); padding: var(--sb-space-1) var(--sb-space-4); border-radius: var(--sb-radius-4); }
-.body.md-doc pre { margin: 1em 0; padding: var(--sb-space-10); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-6); overflow-x: auto; background: var(--sb-content); }
-.body.md-doc pre code { background: none; padding: 0; }
-.body.md-doc pre.mermaid { text-align: center; }
-.body.md-doc table { border-collapse: collapse; margin: 0 0 var(--sb-space-12); font-size: var(--sb-text-14); display: block; overflow-x: auto; }
-.body.md-doc th, .body.md-doc td { border: 1px solid var(--sb-border); padding: var(--sb-space-5) var(--sb-space-9); text-align: left; vertical-align: top; }
-.body.md-doc th { background: var(--sb-content); }
-.body.md-doc blockquote { margin: 0 0 var(--sb-space-12); padding: var(--sb-space-2) var(--sb-space-14); border-left: 3px solid var(--sb-border); background: none; color: var(--sb-muted); }
+.body.md-doc { font-size: var(--sb-text-15); line-height: 1.55;
+  & p, & ul, & ol { margin: 1em 0; }
+  & ul, & ol { padding-inline-start: var(--sb-space-40); }
+  & h1, & h2, & h3 { line-height: 1.25; margin: 1.4em 0 0.5em; }
+  & code { font-family: ui-monospace, Consolas, monospace; font-size: var(--sb-text-13); color: inherit; background: var(--sb-border); padding: var(--sb-space-1) var(--sb-space-4); border-radius: var(--sb-radius-4); }
+  & pre { margin: 1em 0; padding: var(--sb-space-10); border: 1px solid var(--sb-border); border-radius: var(--sb-radius-6); overflow-x: auto; background: var(--sb-content); }
+  & pre code { background: none; padding: 0; }
+  & pre.mermaid { text-align: center; }
+  & table { border-collapse: collapse; margin: 0 0 var(--sb-space-12); font-size: var(--sb-text-14); display: block; overflow-x: auto; }
+  & th, & td { border: 1px solid var(--sb-border); padding: var(--sb-space-5) var(--sb-space-9); text-align: left; vertical-align: top; }
+  & th { background: var(--sb-content); }
+  & blockquote { margin: 0 0 var(--sb-space-12); padding: var(--sb-space-2) var(--sb-space-14); border-left: 3px solid var(--sb-border); background: none; color: var(--sb-muted); }
+}
 /* Markdown bullets: a disc at the root, then a circle, then a square, in every Markdown surface, whatever list
    (such as the conversation's timeline) the Markdown sits in, which would otherwise make its root a browser's second level. */
 .body ul { list-style-type: disc; }
@@ -50,8 +53,9 @@
 /* GitHub-flavoured Markdown (markdown.ts): task lists, collapsible sections, keys, footnotes, diff blocks and alerts, drawn as GitHub does. */
 .body li.task-list-item { list-style-type: none; }
 .body .task-list-item-checkbox { margin: 0 0.2em 0.25em -1.4em; vertical-align: middle; }
-.body details:not(.fold) { margin: 0.5em 0; }
-.body details:not(.fold) > summary { cursor: pointer; }
+.body details:not(.fold) { margin: 0.5em 0;
+  & > summary { cursor: pointer; }
+}
 .body kbd { display: inline-block; padding: var(--sb-space-2) var(--sb-space-5); font: 0.8em/1 var(--sb-code-font, ui-monospace, Consolas, monospace); vertical-align: middle; color: var(--sb-kbd, inherit); background: var(--sb-code-block); border: 1px solid var(--sb-border); border-bottom-color: var(--sb-border); border-radius: var(--sb-radius-4); box-shadow: inset 0 -1px 0 var(--sb-border); }
 .body sub, .body sup { line-height: 0; }
 .body a.anchor-link { cursor: pointer; }
@@ -60,10 +64,11 @@
 .body code.language-diff .diff-add { color: var(--sb-alert-tip); }
 .body code.language-diff .diff-del { color: var(--sb-alert-caution); }
 .body code.language-diff .diff-hunk { color: var(--sb-link); }
-.body blockquote.markdown-alert { margin: 0 0 1em; padding: var(--sb-space-8) var(--sb-space-16); border-left: 0.25em solid var(--sb-alert); background: none; color: inherit; }
-.body blockquote.markdown-alert > :first-child { margin-top: 0; }
-.body blockquote.markdown-alert > :last-child { margin-bottom: 0; }
-.body blockquote.markdown-alert > .markdown-alert-title { display: flex; align-items: center; gap: var(--sb-space-8); margin: 0 0 var(--sb-space-4); color: var(--sb-alert); font-weight: 500; line-height: 1; }
+.body blockquote.markdown-alert { margin: 0 0 1em; padding: var(--sb-space-8) var(--sb-space-16); border-left: 0.25em solid var(--sb-alert); background: none; color: inherit;
+  & > :first-child { margin-top: 0; }
+  & > :last-child { margin-bottom: 0; }
+  & > .markdown-alert-title { display: flex; align-items: center; gap: var(--sb-space-8); margin: 0 0 var(--sb-space-4); color: var(--sb-alert); font-weight: 500; line-height: 1; }
+}
 .markdown-alert-note { --sb-alert: var(--sb-alert-note); }
 .markdown-alert-tip { --sb-alert: var(--sb-alert-tip); }
 .markdown-alert-important { --sb-alert: var(--sb-alert-important); }
@@ -73,9 +78,10 @@
   /* On a touch screen a code block's copy button always shows, beside the code rather than over its first lines; the code scrolls in its own
      box left of it. */
   .code-block > .copy { opacity: 1; align-items: center; justify-content: center; }
-  .code-block { display: flex; align-items: flex-start; gap: var(--sb-space-4); }
-  .code-block > pre { flex: 1 1 auto; min-width: 0; }
-  .code-block > .copy { position: static; flex: none; order: 1; margin-top: var(--sb-space-8); background: transparent; }
+  .code-block { display: flex; align-items: flex-start; gap: var(--sb-space-4);
+    & > pre { flex: 1 1 auto; min-width: 0; }
+    & > .copy { position: static; flex: none; order: 1; margin-top: var(--sb-space-8); background: transparent; }
+  }
   .md-doc .code-block > .copy { margin-top: 1em; }
 }
 /* In a conversation under 600 px wide, a shallower list indent. */

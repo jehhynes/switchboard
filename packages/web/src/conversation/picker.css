@@ -8,16 +8,18 @@
 }
 /* A whole number of pixels tall, which its label's text-box alone does not make it, so the dropdown under it and each of its rows start on a whole
    pixel and Chrome does not snap their icons half a pixel off their centre. */
-button.picker { flex: 1 1 auto; min-width: 0; min-height: var(--sb-target, 32px); box-sizing: border-box; overflow: hidden; display: flex; align-items: center; gap: var(--sb-space-6); border: none; color: inherit; padding: var(--sb-space-2) var(--sb-space-6); cursor: pointer; text-align: left; font-weight: 500; }
-button.picker .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The button's text: the work item's title, then the session's name on a smaller muted line, each cut with an ellipsis; both lines fit the
-   button's 32 px, so the header keeps its height. */
-button.picker > .picker-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 15px; }
-button.picker .picker-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.picker .picker-session { font-size: var(--sb-text-11); line-height: 13px; font-weight: normal; color: var(--sb-muted); }
-button.picker > :is(.codicon, .provider, .count) { flex: none; }
-button.picker { background: var(--sb-picker-background); border-radius: var(--sb-radius-6); }
-button.picker:hover, button.picker[aria-expanded="true"] { background: var(--sb-picker-hover); }
+button.picker { flex: 1 1 auto; min-width: 0; min-height: var(--sb-target, 32px); box-sizing: border-box; overflow: hidden; display: flex; align-items: center; gap: var(--sb-space-6); border: none; color: inherit; padding: var(--sb-space-2) var(--sb-space-6); cursor: pointer; text-align: left; font-weight: 500;
+  & .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The button's text: the work item's title, then the session's name on a smaller muted line, each cut with an ellipsis; both lines fit the
+     button's 32 px, so the header keeps its height. */
+  & > .picker-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 15px; }
+  & .picker-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .picker-session { font-size: var(--sb-text-11); line-height: 13px; font-weight: normal; color: var(--sb-muted); }
+  & > :is(.codicon, .provider, .count) { flex: none; }
+}
+button.picker { background: var(--sb-picker-background); border-radius: var(--sb-radius-6);
+  &:hover, &[aria-expanded="true"] { background: var(--sb-picker-hover); }
+}
 .conversation-menu .menu-row:hover, .conversation-menu .menu-row:focus { background: var(--sb-hover); color: inherit; }
 .conversation-row[aria-checked="true"], .conversation-row[aria-checked="true"]:hover, .conversation-row[aria-checked="true"]:focus { background: var(--sb-picker-selected); color: var(--sb-selection-foreground, inherit); }
 /* A conversation's row: its state codicon stands in the gutter, and the selected one is marked by a highlight, not a check mark. */

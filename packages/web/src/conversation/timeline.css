@@ -1,10 +1,11 @@
 /* The conversation's timeline (timeline.tsx): messages, replies, the day and state lines, Still open, a session's pending request and a
    terminal prompt. */
 /* The conversation is as wide as the width set on its sash (--chat-width), 940 px by default, less the pane's padding. */
-.timeline { list-style: none; margin: 0 auto; padding: 0; max-width: calc(var(--chat-width, 940px) - 40px); }
-.timeline > li { --pad-top: 8px; position: relative; padding-top: var(--pad-top); padding-bottom: var(--sb-space-8); }
-.timeline > li:first-child { --pad-top: 0px; }
-.timeline > li.message { padding-bottom: var(--sb-space-4); }
+.timeline { list-style: none; margin: 0 auto; padding: 0; max-width: calc(var(--chat-width, 940px) - 40px);
+  & > li { --pad-top: 8px; position: relative; padding-top: var(--pad-top); padding-bottom: var(--sb-space-8); }
+  & > li:first-child { --pad-top: 0px; }
+  & > li.message { padding-bottom: var(--sb-space-4); }
+}
 .stamp { white-space: nowrap; cursor: default; }
 /* The one line under a message or a reply: its marks from the text's left edge, the copy button first on a reply, its time at the right end. */
 .meta { display: flex; align-items: center; gap: var(--sb-space-8); min-height: 16px; margin-top: var(--sb-space-4); color: var(--sb-muted); font-size: 0.85em; line-height: 16px; }
@@ -12,31 +13,38 @@
 .meta .stamp { flex: none; margin-left: auto; }
 .meta .codicon { font-size: var(--sb-text-12); }
 .meta .voice-mark, .meta .delivery { display: inline-flex; flex: none; align-items: center; gap: var(--sb-space-4); white-space: nowrap; cursor: default; }
-.meta .copy { flex: none; width: 14px; height: 16px; padding: 0; margin: 0; }
-.meta .copy .codicon { font-size: var(--sb-text-14); }
+.meta .copy { flex: none; width: 14px; height: 16px; padding: 0; margin: 0;
+  & .codicon { font-size: var(--sb-text-14); }
+}
 .timeline > li.reply:has(> .meta) { padding-bottom: 0; }
 .delivery.uncertain { color: var(--sb-warning); }
-.meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
-.meta .resend:hover { text-decoration: underline; }
-.day { display: flex; align-items: center; gap: var(--sb-space-10); color: var(--sb-muted); font-size: 0.9em; }
-.day::before, .day::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
-.message { display: flex; flex-direction: column; align-items: flex-end; }
-.message .bubble { display: flex; flex-direction: column; align-items: flex-end; max-width: 85%; }
-.message .bubble > .meta { align-self: stretch; }
-.message .meta-marks { justify-content: flex-end; }
-.message .box { max-width: 100%; margin: 0; border-radius: var(--sb-radius-12) var(--sb-radius-12) var(--sb-radius-4) var(--sb-radius-12); background: var(--sb-message-bubble); padding: var(--sb-space-6) var(--sb-space-12); white-space: pre-wrap; overflow-wrap: anywhere; }
-.message .box.command { font-family: var(--sb-code-font); }
-.message.provisional .box { opacity: 0.7; }
+.meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
+  &:hover { text-decoration: underline; }
+}
+.day { display: flex; align-items: center; gap: var(--sb-space-10); color: var(--sb-muted); font-size: 0.9em;
+  &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
+}
+.message { display: flex; flex-direction: column; align-items: flex-end;
+  & .bubble { display: flex; flex-direction: column; align-items: flex-end; max-width: 85%; }
+  & .bubble > .meta { align-self: stretch; }
+  & .meta-marks { justify-content: flex-end; }
+  & .box { max-width: 100%; margin: 0; border-radius: var(--sb-radius-12) var(--sb-radius-12) var(--sb-radius-4) var(--sb-radius-12); background: var(--sb-message-bubble); padding: var(--sb-space-6) var(--sb-space-12); white-space: pre-wrap; overflow-wrap: anywhere; }
+  & .box.command { font-family: var(--sb-code-font); }
+  &.provisional .box { opacity: 0.7; }
+}
 /* --sb-indent: a reply's text and the Still open section's cards start this far in from the timeline's left edge. */
-.reply { --sb-indent: 30px; padding-left: var(--sb-indent); }
-.reply .dot { position: absolute; left: 9px; top: calc(var(--pad-top) + 7px + var(--dot-shift, 0px)); width: 7px; height: 7px; border-radius: 50%; background: var(--sb-muted); }
-.reply.aside { color: var(--sb-muted); font-size: 0.92em; }
+.reply { --sb-indent: 30px; padding-left: var(--sb-indent);
+  & .dot { position: absolute; left: 9px; top: calc(var(--pad-top) + 7px + var(--dot-shift, 0px)); width: 7px; height: 7px; border-radius: 50%; background: var(--sb-muted); }
+  &.aside { color: var(--sb-muted); font-size: 0.92em; }
+}
 .note { text-align: center; color: var(--sb-muted); font-size: 0.92em; }
-.working { display: flex; align-items: center; gap: var(--sb-space-6); padding-left: var(--sb-space-3); font-weight: 500; }
-.working .codicon { color: var(--sb-progress); font-size: var(--sb-text-16); }
+.working { display: flex; align-items: center; gap: var(--sb-space-6); padding-left: var(--sb-space-3); font-weight: 500;
+  & .codicon { color: var(--sb-progress); font-size: var(--sb-text-16); }
+}
 /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it opens it. */
-.reply.folded > .body { cursor: pointer; border-radius: var(--sb-radius-4); }
-.reply.folded > .body:has(.reply-fade:focus-visible) { outline: 1px solid var(--sb-focus); outline-offset: 2px; }
+.reply.folded > .body { cursor: pointer; border-radius: var(--sb-radius-4);
+  &:has(.reply-fade:focus-visible) { outline: 1px solid var(--sb-focus); outline-offset: 2px; }
+}
 @media (hover: hover) {
   /* The highlight reaches a little past the text without moving it. */
   .reply.folded > .body:hover { background: var(--sb-hover); box-shadow: 0 0 0 4px var(--sb-hover); }
@@ -61,19 +69,22 @@
 .still-open { --sb-indent: 30px; box-sizing: border-box; max-width: calc(var(--chat-width, 940px) - 40px); margin: 0 auto var(--sb-space-12); padding: 0 0 var(--sb-space-12) var(--sb-indent); border-bottom: 1px solid var(--sb-raised-border); }
 .still-open-title { margin: 0; font-size: 0.9em; font-weight: 600; }
 .still-open-note { margin: var(--sb-space-2) 0 0; color: var(--sb-muted); font-size: 0.85em; }
-.working { display: flex; align-items: center; gap: var(--sb-space-6); flex-wrap: wrap; }
-.working.waiting .codicon { color: var(--sb-warning); }
-.working.waiting .working-label { font-weight: 500; }
+.working { display: flex; align-items: center; gap: var(--sb-space-6); flex-wrap: wrap;
+  &.waiting .codicon { color: var(--sb-warning); }
+  &.waiting .working-label { font-weight: 500; }
+}
 .working-detail { color: var(--sb-muted); font-size: 0.92em; }
 /* Background work after the turn ended: a quieter line than Thinking. */
 .working.background { color: var(--sb-muted); font-weight: normal; }
 /* A session's pending question or approval. */
 .request { margin: var(--sb-space-8) auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: var(--sb-space-8); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-8); background: var(--sb-input); }
-.request-title { display: flex; align-items: center; gap: var(--sb-space-6); font-weight: 500; margin-bottom: var(--sb-space-8); }
-.request-title .codicon { color: var(--sb-warning); }
+.request-title { display: flex; align-items: center; gap: var(--sb-space-6); font-weight: 500; margin-bottom: var(--sb-space-8);
+  & .codicon { color: var(--sb-warning); }
+}
 .request-actions { display: flex; gap: var(--sb-space-8); flex-wrap: wrap; }
-.request-button { padding: var(--sb-space-4) var(--sb-space-12); border: 1px solid var(--sb-button-border); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer; }
-.request-button:hover { background: var(--sb-button-secondary-hover); }
+.request-button { padding: var(--sb-space-4) var(--sb-space-12); border: 1px solid var(--sb-button-border); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer;
+  &:hover { background: var(--sb-button-secondary-hover); }
+}
 .timeline > li.artifact { padding-left: var(--sb-space-30); list-style: none; }
 /* A conversation under 600 px wide, on a phone or in a narrow column, gives its text the width: 8 px at its sides, a 20 px gutter for the
    replies' dots, a shallower list indent, and our messages' bubbles that stop 24 px short of the left side. A wider one keeps the room messaging
@@ -90,11 +101,12 @@
 /* A prompt a session waits on in its terminal (architecture.md § Web page): the screen's lines as the terminal draws them, then a button per option. */
 .prompt-screen { margin: var(--sb-space-6) 0 var(--sb-space-8); padding: var(--sb-space-8) var(--sb-space-10); max-height: 40vh; overflow: auto; border-radius: var(--sb-radius-4); background: var(--sb-terminal-background); color: var(--sb-terminal-foreground); font-family: var(--sb-code-font, monospace); font-size: var(--sb-text-12); line-height: 1.35; white-space: pre; }
 .prompt-options { display: flex; flex-direction: column; gap: var(--sb-space-4); }
-.prompt-option { display: flex; align-items: center; gap: var(--sb-space-6); min-height: var(--sb-target, 28px); padding: var(--sb-space-4) var(--sb-space-10); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); background: var(--sb-input); color: var(--sb-foreground); text-align: left; cursor: pointer; }
-.prompt-option:hover { background: var(--sb-hover); }
-.prompt-option.current { border-color: var(--sb-focus); }
-.prompt-option.secondary { display: inline-flex; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); }
-.prompt-option:disabled { opacity: 0.5; cursor: default; }
+.prompt-option { display: flex; align-items: center; gap: var(--sb-space-6); min-height: var(--sb-target, 28px); padding: var(--sb-space-4) var(--sb-space-10); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); background: var(--sb-input); color: var(--sb-foreground); text-align: left; cursor: pointer;
+  &:hover { background: var(--sb-hover); }
+  &.current { border-color: var(--sb-focus); }
+  &.secondary { display: inline-flex; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); }
+  &:disabled { opacity: 0.5; cursor: default; }
+}
 .prompt-card .question-footer { flex-wrap: wrap; gap: var(--sb-space-6); }
 .prompt-note { color: var(--sb-muted); font-size: var(--sb-text-12); }
 @media (hover: none), (pointer: coarse) {

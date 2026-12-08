@@ -12,84 +12,98 @@
 .qc-progress { overflow: hidden; color: var(--qc-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .qc-dots { display: inline-flex; gap: var(--sb-space-4); }
 /* A step dot is a 22 by 4 px bar centred in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, below). */
-.qc-dot { position: relative; flex: none; width: var(--sb-target, 22px); height: var(--sb-target, 24px); padding: 0; border: none; background: transparent; cursor: pointer; }
-.qc-dot::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: var(--sb-radius-2); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--sb-foreground) 25%, transparent); }
-.qc-dot.qc-filled::before { background: color-mix(in srgb, var(--qc-accent) 55%, transparent); }
-.qc-dot.qc-current::before { background: var(--qc-accent); }
-.qc-dot:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: -1px; }
+.qc-dot { position: relative; flex: none; width: var(--sb-target, 22px); height: var(--sb-target, 24px); padding: 0; border: none; background: transparent; cursor: pointer;
+  &::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: var(--sb-radius-2); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--sb-foreground) 25%, transparent); }
+  &.qc-filled::before { background: color-mix(in srgb, var(--qc-accent) 55%, transparent); }
+  &.qc-current::before { background: var(--qc-accent); }
+  &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: -1px; }
+}
 .qc-menu-anchor { position: relative; flex: none; margin-left: auto; }
-.qc-menu-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-muted); cursor: pointer; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto); }
-.qc-menu-button:hover, .qc-menu-button:focus-visible { outline: none; background: var(--sb-toolbar-hover); color: var(--sb-foreground); }
-.qc-menu { position: absolute; z-index: 3; top: 100%; right: 0; margin-top: var(--sb-space-4); padding: var(--sb-space-4); border: 1px solid var(--sb-menu-border, var(--qc-border)); border-radius: var(--sb-radius-6); background: var(--sb-raised); box-shadow: 0 2px 8px var(--sb-shadow); white-space: nowrap; }
-/* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
-.qc-menu.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--sb-space-4); }
-.qc-menu button { display: block; width: 100%; padding: var(--sb-space-4) var(--sb-space-10); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; min-height: var(--sb-target, auto); }
-.qc-menu button:hover, .qc-menu button:focus-visible { outline: none; background: var(--sb-menu-selection); color: var(--sb-foreground); }
+.qc-menu-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-muted); cursor: pointer; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto);
+  &:hover, &:focus-visible { outline: none; background: var(--sb-toolbar-hover); color: var(--sb-foreground); }
+}
+.qc-menu { position: absolute; z-index: 3; top: 100%; right: 0; margin-top: var(--sb-space-4); padding: var(--sb-space-4); border: 1px solid var(--sb-menu-border, var(--qc-border)); border-radius: var(--sb-radius-6); background: var(--sb-raised); box-shadow: 0 2px 8px var(--sb-shadow); white-space: nowrap;
+  /* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
+  &.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--sb-space-4); }
+  & button { display: block; width: 100%; padding: var(--sb-space-4) var(--sb-space-10); border: none; border-radius: var(--sb-radius-4); background: transparent; color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; min-height: var(--sb-target, auto); }
+  & button:hover, & button:focus-visible { outline: none; background: var(--sb-menu-selection); color: var(--sb-foreground); }
+}
 /* The topic is a label, not a link: the description colour at full strength, 4.5:1 or more on the card in both themes. */
 .qc-topic { color: var(--sb-muted); font-size: 0.85em; font-weight: 600; }
 .qc-question { font-size: 1.08em; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .qc-context { color: var(--sb-muted); line-height: 1.5; overflow-wrap: anywhere; }
 .qc-question p { margin: 0; }
 /* A context's and a description's paragraphs and lists (renderCardText): no outer margins, a small gap between blocks, lists indented for the card's width. */
-:is(.qc-context, .qc-desc) :is(p, ul, ol) { margin: 0; }
-:is(.qc-context, .qc-desc) :is(p, ul, ol) + :is(p, ul, ol) { margin-top: var(--sb-space-4); }
+:is(.qc-context, .qc-desc) :is(p, ul, ol) { margin: 0;
+  & + :is(p, ul, ol) { margin-top: var(--sb-space-4); }
+}
 :is(.qc-context, .qc-desc) :is(ul, ol) { padding-left: 1.4em; }
 :is(.qc-context, .qc-desc) li + li, :is(.qc-context, .qc-desc) li > :is(ul, ol) { margin-top: var(--sb-space-2); }
 :is(.qc-context, .qc-desc) li > p { margin: 0; }
 .qc-options { display: flex; flex-direction: column; gap: var(--sb-space-6); }
-.qc-option { display: flex; align-items: flex-start; gap: var(--sb-space-12); box-sizing: border-box; width: 100%; margin: 0; padding: var(--sb-space-10) var(--sb-space-12); border: 1px solid var(--qc-border); border-radius: var(--sb-radius-6); background: color-mix(in srgb, var(--sb-content, transparent) 60%, transparent); color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
-.qc-option:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); }
-.qc-option:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
-.qc-option.qc-selected { border: 2px solid var(--qc-accent); padding: var(--sb-space-9) var(--sb-space-11); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
-.qc-option:disabled { cursor: default; opacity: 0.75; }
+.qc-option { display: flex; align-items: flex-start; gap: var(--sb-space-12); box-sizing: border-box; width: 100%; margin: 0; padding: var(--sb-space-10) var(--sb-space-12); border: 1px solid var(--qc-border); border-radius: var(--sb-radius-6); background: color-mix(in srgb, var(--sb-content, transparent) 60%, transparent); color: var(--sb-foreground); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+  &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); }
+  &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
+  &.qc-selected { border: 2px solid var(--qc-accent); padding: var(--sb-space-9) var(--sb-space-11); background: color-mix(in srgb, var(--qc-accent) 14%, transparent); }
+  &:disabled { cursor: default; opacity: 0.75; }
+}
 /* An option's mark in place of a letter: a circle for one choice, a square for several, filled with the accent once picked. */
 .qc-mark { position: relative; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: var(--sb-space-2); border: 1.5px solid color-mix(in srgb, var(--sb-foreground) 45%, transparent); background: transparent; }
 .qc-mark-radio { border-radius: 50%; }
 .qc-mark-checkbox { border-radius: var(--sb-radius-3); }
 .qc-selected .qc-mark { border-color: var(--qc-accent); }
 .qc-selected .qc-mark-radio { box-shadow: inset 0 0 0 3px var(--sb-content); background: var(--qc-accent); }
-.qc-selected .qc-mark-checkbox { background: var(--qc-accent); }
-.qc-selected .qc-mark-checkbox::after { content: ''; position: absolute; left: 4px; top: 0.5px; width: 4px; height: 8px; border: solid var(--sb-button-foreground); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.qc-selected .qc-mark-checkbox { background: var(--qc-accent);
+  &::after { content: ''; position: absolute; left: 4px; top: 0.5px; width: 4px; height: 8px; border: solid var(--sb-button-foreground); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+}
 .qc-hint { color: var(--qc-muted); font-size: 0.85em; }
 .qc-option-body { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: var(--sb-space-8); row-gap: var(--sb-space-2); min-width: 0; }
-.qc-label { font-weight: 600; overflow-wrap: anywhere; }
-.qc-label p { margin: 0; display: inline; }
+.qc-label { font-weight: 600; overflow-wrap: anywhere;
+  & p { margin: 0; display: inline; }
+}
 .qc-recommended { padding: 0 var(--sb-space-6); border-radius: var(--sb-radius-8); background: color-mix(in srgb, var(--sb-success) 22%, transparent); color: color-mix(in srgb, var(--sb-success) 70%, var(--sb-foreground)); font-size: 0.78em; font-weight: 500; }
 .qc-desc { flex-basis: 100%; color: var(--sb-muted); font-size: 0.9em; line-height: 1.45; overflow-wrap: anywhere; }
 .qc-comment-box { display: flex; flex-direction: column; gap: var(--sb-space-4); }
 .qc-comment-label { color: var(--qc-muted); font-size: 0.85em; }
-.qc-comment { box-sizing: border-box; width: 100%; min-height: 48px; padding: var(--sb-space-8) var(--sb-space-10); border: 1px solid var(--qc-border); border-radius: var(--sb-radius-6); outline: none; background: var(--sb-input); color: var(--sb-foreground); font: inherit; resize: vertical; }
-.qc-comment:focus { border-color: var(--qc-accent); }
-.qc-comment::placeholder { color: var(--sb-placeholder); }
+.qc-comment { box-sizing: border-box; width: 100%; min-height: 48px; padding: var(--sb-space-8) var(--sb-space-10); border: 1px solid var(--qc-border); border-radius: var(--sb-radius-6); outline: none; background: var(--sb-input); color: var(--sb-foreground); font: inherit; resize: vertical;
+  &:focus { border-color: var(--qc-accent); }
+  &::placeholder { color: var(--sb-placeholder); }
+}
 .qc-later, .qc-note { margin: 0; color: var(--sb-muted); font-size: 0.85em; }
 .qc-footer { display: flex; align-items: center; gap: var(--sb-space-8); }
 .qc-error { flex: 1; min-width: 0; color: var(--sb-error); font-size: 0.9em; overflow-wrap: anywhere; }
-.qc-primary { margin-left: auto; padding: var(--sb-space-5) var(--sb-space-14); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto); }
-.qc-primary:hover:not(:disabled) { background: var(--sb-button-hover); }
-.qc-secondary { padding: var(--sb-space-5) var(--sb-space-14); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto); }
-.qc-secondary:hover:not(:disabled) { background: var(--sb-button-secondary-hover); }
+.qc-primary { margin-left: auto; padding: var(--sb-space-5) var(--sb-space-14); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto);
+  &:hover:not(:disabled) { background: var(--sb-button-hover); }
+}
+.qc-secondary { padding: var(--sb-space-5) var(--sb-space-14); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--sb-target, auto);
+  &:hover:not(:disabled) { background: var(--sb-button-secondary-hover); }
+}
 /* A disabled button loses the accent border too, so the first question's Back looks as disabled as Next before a pick. */
 .qc-primary:disabled, .qc-secondary:disabled { opacity: 0.5; border-color: transparent; cursor: default; }
 .qc-error + .qc-primary { margin-left: 0; }
-.qc-link { padding: 0; border: none; background: transparent; color: var(--sb-link, var(--qc-accent)); font: inherit; cursor: pointer; }
-.qc-link:hover, .qc-link:focus-visible { outline: none; text-decoration: underline; }
+.qc-link { padding: 0; border: none; background: transparent; color: var(--sb-link, var(--qc-accent)); font: inherit; cursor: pointer;
+  &:hover, &:focus-visible { outline: none; text-decoration: underline; }
+}
 .qc-settled { display: flex; flex-direction: column; gap: var(--sb-space-6); margin: var(--sb-space-2) 0 0; padding: 0; font-size: 0.92em; list-style: none; }
 .qc-open-card .qc-settled, .question-card.qc:not(.qc-settled-card) .qc-settled { padding-top: var(--sb-space-10); border-top: 1px solid var(--qc-border); }
 .qc-row { display: flex; align-items: flex-start; gap: var(--sb-space-8); line-height: 1.5; }
 /* A row's state as a codicon, shown only when a card's questions differ in state: check answered, close withdrawn, dash dismissed. */
-.qc-state { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 1.5em; color: var(--qc-muted); }
-.qc-state .codicon { font-size: var(--sb-text-14); }
+.qc-state { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 1.5em; color: var(--qc-muted);
+  & .codicon { font-size: var(--sb-text-14); }
+}
 .qc-answered .qc-state { color: var(--sb-success); }
 .qc-row-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.qc-row-question { color: var(--qc-muted); }
-.qc-row-question p { display: inline; margin: 0; }
+.qc-row-question { color: var(--qc-muted);
+  & p { display: inline; margin: 0; }
+}
 .qc-struck { text-decoration: line-through; }
 .qc-row-detail { display: block; color: var(--qc-muted); }
 /* An answered row is one line where it fits: "Short question: Choice". */
 .qc-answered .qc-row-detail { display: inline; color: var(--sb-foreground); font-weight: 600; }
 /* The link between a card and its answer, at the right of the card's header and of the Answers bubble's, alike in both. */
-.qc-cross-link { flex: none; margin-left: auto; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; }
-.qc-cross-link:hover, .qc-cross-link:focus-visible { outline: none; text-decoration: underline; }
+.qc-cross-link { flex: none; margin-left: auto; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer;
+  &:hover, &:focus-visible { outline: none; text-decoration: underline; }
+}
 
 /* The Answers bubble: an answer message, its tag hidden, a line per question, "Short question: Choice". Its box matches the card's corners,
    padding and border, without the tail corner of our other messages. */
@@ -115,27 +129,31 @@
 .question-block { display: flex; flex-direction: column; gap: var(--sb-space-8); }
 .question-text { font-weight: 500; }
 .question-options { display: flex; flex-direction: column; gap: var(--sb-space-2); }
-.question-option { display: flex; align-items: flex-start; gap: var(--sb-space-10); padding: var(--sb-space-4); border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; font-size: 0.9em; text-align: left; cursor: pointer; min-height: var(--sb-target, auto); }
-.question-option:hover:not(:disabled) { background: var(--sb-toolbar-hover); }
-.question-option:disabled { cursor: default; }
-.question-option.dimmed { opacity: 0.6; }
-.question-mark { display: flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 16px; height: 16px; margin-top: var(--sb-space-2); margin-top: calc((1lh - var(--sb-space-16)) / 2); border: 1.5px solid color-mix(in srgb, var(--sb-muted) 60%, transparent); background: var(--sb-checkbox, transparent); }
-.question-mark.radio { border-radius: 50%; }
-.question-mark.checked { border-color: var(--sb-button); }
-.question-mark.checkbox.checked { background: var(--sb-button); color: var(--sb-button-foreground); }
+.question-option { display: flex; align-items: flex-start; gap: var(--sb-space-10); padding: var(--sb-space-4); border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; font-size: 0.9em; text-align: left; cursor: pointer; min-height: var(--sb-target, auto);
+  &:hover:not(:disabled) { background: var(--sb-toolbar-hover); }
+  &:disabled { cursor: default; }
+  &.dimmed { opacity: 0.6; }
+}
+.question-mark { display: flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 16px; height: 16px; margin-top: var(--sb-space-2); margin-top: calc((1lh - var(--sb-space-16)) / 2); border: 1.5px solid color-mix(in srgb, var(--sb-muted) 60%, transparent); background: var(--sb-checkbox, transparent);
+  &.radio { border-radius: 50%; }
+  &.checked { border-color: var(--sb-button); }
+  &.checkbox.checked { background: var(--sb-button); color: var(--sb-button-foreground); }
+}
 .radio-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sb-button); }
 .question-letter { opacity: 0.6; }
 /* The letter and its period in a column of their own, so a wrapped line starts under the option's text, and the mark centred on the first line
    (1lh; 2 px where lh is unknown). */
 .question-option .question-letter { flex: none; min-width: 1.4em; }
 .question-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.question-other { margin-top: var(--sb-space-6); padding: var(--sb-space-6) var(--sb-space-8); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); outline: none; background: var(--sb-content); color: inherit; font: inherit; font-size: 0.9em; }
-.question-other:focus { border-color: var(--sb-border); }
+.question-other { margin-top: var(--sb-space-6); padding: var(--sb-space-6) var(--sb-space-8); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); outline: none; background: var(--sb-content); color: inherit; font: inherit; font-size: 0.9em;
+  &:focus { border-color: var(--sb-border); }
+}
 .question-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--sb-space-8); }
 .question-error { flex: 1; color: var(--sb-error); font-size: 0.9em; }
 .question-state { color: var(--sb-muted); font-size: 0.85em; }
-.question-submit { padding: var(--sb-space-4) var(--sb-space-12); border: none; border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); font-weight: 500; cursor: pointer; min-height: var(--sb-target, auto); }
-.question-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.question-submit { padding: var(--sb-space-4) var(--sb-space-12); border: none; border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); font-weight: 500; cursor: pointer; min-height: var(--sb-target, auto);
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+}
 /* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
 :where(html.phone) .question-card.qc { max-width: none; font-size: var(--sb-text-14); }
 @media (hover: none), (pointer: coarse) {

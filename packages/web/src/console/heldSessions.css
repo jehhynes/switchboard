@@ -5,8 +5,9 @@
 .held-row, .held-confirm { min-width: 0; padding: var(--sb-space-12) var(--sb-space-14); border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-6); background: var(--sb-raised, transparent); }
 .held-confirm .dialog-title { margin: 0 0 var(--sb-space-8); padding: 0; }
 .held-confirm { margin-bottom: var(--sb-space-12); }
-.held-row dl { margin: 0 0 var(--sb-space-12); }
-.held-row dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--sb-space-8); margin: var(--sb-space-4) 0; }
+.held-row dl { margin: 0 0 var(--sb-space-12);
+  & > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--sb-space-8); margin: var(--sb-space-4) 0; }
+}
 .held-row dt { color: var(--sb-muted); }
 .held-row dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
 .held-row .dialog-buttons { flex-wrap: wrap; }

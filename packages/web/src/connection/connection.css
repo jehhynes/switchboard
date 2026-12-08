@@ -1,9 +1,10 @@
 /* The connection (architecture.md § Web page, Connection; connectionView.tsx): the dot in the heads, the offline banner over the list and the
    conversation, the dimmed content it explains, the screen in the page's place, and the Update ready chip. */
-.conn-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin: 0 var(--sb-space-8) 0 var(--sb-space-4); border-radius: 50%; align-self: center; }
-.conn-dot.live { background: var(--sb-success); }
-.conn-dot.waiting { background: var(--sb-warning); }
-.conn-dot.off { background: var(--sb-muted); }
+.conn-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin: 0 var(--sb-space-8) 0 var(--sb-space-4); border-radius: 50%; align-self: center;
+  &.live { background: var(--sb-success); }
+  &.waiting { background: var(--sb-warning); }
+  &.off { background: var(--sb-muted); }
+}
 .header > .conn-dot { margin-left: var(--sb-space-2); }
 .conn-banner-host:empty { display: none; }
 .conn-banner { display: flex; align-items: center; gap: var(--sb-space-8); padding: var(--sb-space-6) var(--sb-space-12); font-size: var(--sb-text-12); color: var(--sb-warning); background: color-mix(in srgb, var(--sb-warning) 14%, var(--sb-content)); border-bottom: 1px solid var(--sb-border, transparent); }
@@ -20,14 +21,17 @@
 .conn-screen h2 { margin: var(--sb-space-14) 0 var(--sb-space-6); font-size: var(--sb-text-17); font-weight: 600; }
 .conn-screen p { margin: 0 0 var(--sb-space-14); color: var(--sb-muted); }
 .conn-primary { display: inline-block; padding: var(--sb-space-6) var(--sb-space-14); }
-.conn-screen-start { margin-top: var(--sb-space-14); }
-.conn-screen-start a { color: var(--sb-link); }
+.conn-screen-start { margin-top: var(--sb-space-14);
+  & a { color: var(--sb-link); }
+}
 /* Update ready: a card above the composer with an icon, a line saying what Reload does and Reload as the primary button, in the accent
    colour so it is noticed on a wide desktop page; within the viewport on a phone. */
-.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--sb-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: var(--sb-space-12); width: max-content; max-width: calc(100vw - 24px); padding: var(--sb-space-10) var(--sb-space-10) var(--sb-space-10) var(--sb-space-14); border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: var(--sb-radius-8); background: var(--sb-raised); color: var(--sb-foreground); font-size: var(--sb-text-14); line-height: 1.4; box-shadow: 0 6px 20px var(--sb-shadow); }
-.conn-update .codicon.conn-update-icon { flex: none; font-size: var(--sb-text-20); color: var(--sb-focus); }
-.conn-update-text { display: flex; flex-direction: column; min-width: 0; }
-.conn-update-text strong { font-weight: 600; }
-.conn-update-text span { color: var(--sb-muted); font-size: var(--sb-text-13); }
+.conn-update { box-sizing: border-box; position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: var(--sb-z-update); transform: translateX(-50%); display: flex; align-items: center; gap: var(--sb-space-12); width: max-content; max-width: calc(100vw - 24px); padding: var(--sb-space-10) var(--sb-space-10) var(--sb-space-10) var(--sb-space-14); border: 1px solid var(--sb-focus); border-left-width: 4px; border-radius: var(--sb-radius-8); background: var(--sb-raised); color: var(--sb-foreground); font-size: var(--sb-text-14); line-height: 1.4; box-shadow: 0 6px 20px var(--sb-shadow);
+  & .codicon.conn-update-icon { flex: none; font-size: var(--sb-text-20); color: var(--sb-focus); }
+}
+.conn-update-text { display: flex; flex-direction: column; min-width: 0;
+  & strong { font-weight: 600; }
+  & span { color: var(--sb-muted); font-size: var(--sb-text-13); }
+}
 .conn-update button.conn-reload { flex: none; height: 28px; padding: 0 var(--sb-space-16); border-radius: var(--sb-radius-4); font-weight: 600; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto); }
 .conn-primary { padding: var(--sb-space-6) var(--sb-space-14); }

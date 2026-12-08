@@ -1,5 +1,6 @@
 /* The conversation pane with no work item open: its line and the next work item waiting on you, centred in the pane. */
-.empty-pane { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sb-space-12); min-height: 100%; padding: var(--sb-space-24); text-align: center; }
-.empty-pane > .empty { margin: 0; font-size: var(--sb-text-14); }
+.empty-pane { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sb-space-12); min-height: 100%; padding: var(--sb-space-24); text-align: center;
+  & > .empty { margin: 0; font-size: var(--sb-text-14); }
+}
 .empty-pane-next { max-width: min(420px, 100%); }
 .empty-pane-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

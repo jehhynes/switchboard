@@ -130,11 +130,13 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--sb-focus); outl
    invisible until hovered, dragged or focused, then a 4 px line in the sash colour over the edge, taking no width of its own, the page's
    whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
    Artifacts column. */
-.sash { display: none; flex: none; position: relative; z-index: var(--sb-z-sash); width: 4px; margin: 0 calc(-1 * var(--sb-space-2)); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s; }
-.sash:hover, .sash.dragging, .sash:focus-visible { background: var(--sb-focus); outline: none; }
-.sash.dragging { transition: none; }
-#root.resizing { cursor: col-resize; user-select: none; }
-#root.resizing iframe { pointer-events: none; }
+.sash { display: none; flex: none; position: relative; z-index: var(--sb-z-sash); width: 4px; margin: 0 calc(-1 * var(--sb-space-2)); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s;
+  &:hover, &.dragging, &:focus-visible { background: var(--sb-focus); outline: none; }
+  &.dragging { transition: none; }
+}
+#root.resizing { cursor: col-resize; user-select: none;
+  & iframe { pointer-events: none; }
+}
 :where(html:not(.phone)) .side-sash { display: block; }
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
 button.icon:hover, a.icon:hover { background: var(--sb-toolbar-hover); }
@@ -146,11 +148,12 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting { background: var(--glass-fill); } }
 /* --sb-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
 /* --sb-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
-.scroll { --sb-scroll-pad: 20px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-20) var(--sb-scroll-pad) calc(var(--sb-space-16) + var(--sb-end) + var(--sb-update-space, 0px)); touch-action: pan-y pinch-zoom; }
-/* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
-   so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
-   everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. */
-.scroll :hover { --sb-touch-target: 1; }
+.scroll { --sb-scroll-pad: 20px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-20) var(--sb-scroll-pad) calc(var(--sb-space-16) + var(--sb-end) + var(--sb-update-space, 0px)); touch-action: pan-y pinch-zoom;
+  /* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
+     so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
+     everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. */
+  & :hover { --sb-touch-target: 1; }
+}
 /* What a pane host shows, in a box of its own that moves with it between hosts (panes.tsx); the box itself takes no part in the layout. */
 .pane-box { display: contents; }
 /* A narrow screen gives the conversation its width: less padding round the panes' content. */
@@ -183,12 +186,15 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 /* The column's tab strip starts at the column's top, with no band above, and its tabs keep their own height. One pixel of the strip above
    them keeps the chosen tab's top edge off the window's top edge, which the window's frame can cover. */
 :where(html:not(.phone)) .detail-head { flex: none; display: flex; align-items: flex-start; padding-top: var(--sb-space-1); border-bottom: 1px solid var(--sb-border); }
-:where(html:not(.phone)) .detail-head { background: var(--sb-tab-strip); }
-:where(html:not(.phone)) .detail-head .tabs { flex: 1; min-width: 0; border-bottom: none; }
+:where(html:not(.phone)) .detail-head { background: var(--sb-tab-strip);
+  & .tabs { flex: 1; min-width: 0; border-bottom: none; }
+}
 /* The unread mark's 7 px dot (architecture.md § Unread): on a conversation the operator is not looking at and on the button while any has one,
    and on a tab or status while it is unread. In forced colours it takes the system's text colour, which the browser keeps there. */
-.unread-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sb-badge); }
-@media (forced-colors: active) { .unread-dot { background: CanvasText; } }
+.unread-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sb-badge);
+  @media (forced-colors: active) { background: CanvasText; }
+}
 /* A file's type icon (fileIcons.tsx): its Seti character at 150% of the text, centred in a 16-pixel box, as VS Code's Explorer and tabs draw it. */
-.file-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
-.file-icon::before { font-family: seti; font-size: 150%; font-style: normal; font-weight: normal; line-height: 1; -webkit-font-smoothing: antialiased; }
+.file-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
+  &::before { font-family: seti; font-size: 150%; font-style: normal; font-weight: normal; line-height: 1; -webkit-font-smoothing: antialiased; }
+}

@@ -13,9 +13,10 @@
    Every tab has the same padding, --sb-tab-pad, at its sides, and a tab of two buttons (an artifact's, a link's, History, a file's) reaches its
    open button and close mark into it, so the tabs grow from the same width. A label is cut at --sb-tab-label-max. */
 .tabs { --sb-tab-label-max: 100px; --sb-tab-label-least: 44px; }
-.tab { --sb-tab-pad: 14px; --sb-tab-close-room: 32px; box-sizing: border-box; flex: 1 1 0; min-width: calc(2 * var(--sb-tab-pad) + 23px + var(--sb-tab-label-least)); max-width: max-content; position: relative; display: flex; align-items: center; gap: var(--sb-space-6); overflow: hidden; height: 35px; margin-bottom: calc(-1 * var(--sb-space-1)); padding: 0 var(--sb-tab-pad); border: none; border-top: 1px solid transparent; border-right: 1px solid var(--sb-tab-divider); border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-strip); color: var(--sb-muted); font-size: var(--sb-text-13); cursor: pointer; white-space: nowrap; min-height: var(--sb-target, auto); }
-.tab:hover { color: var(--sb-foreground); background: var(--sb-tab-surface); }
-.tab.selected { color: var(--sb-foreground); background: var(--sb-tab-surface); border-top-color: var(--sb-tab-accent); border-bottom-color: var(--sb-tab-surface); }
+.tab { --sb-tab-pad: 14px; --sb-tab-close-room: 32px; box-sizing: border-box; flex: 1 1 0; min-width: calc(2 * var(--sb-tab-pad) + 23px + var(--sb-tab-label-least)); max-width: max-content; position: relative; display: flex; align-items: center; gap: var(--sb-space-6); overflow: hidden; height: 35px; margin-bottom: calc(-1 * var(--sb-space-1)); padding: 0 var(--sb-tab-pad); border: none; border-top: 1px solid transparent; border-right: 1px solid var(--sb-tab-divider); border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-strip); color: var(--sb-muted); font-size: var(--sb-text-13); cursor: pointer; white-space: nowrap; min-height: var(--sb-target, auto);
+  &:hover { color: var(--sb-foreground); background: var(--sb-tab-surface); }
+  &.selected { color: var(--sb-foreground); background: var(--sb-tab-surface); border-top-color: var(--sb-tab-accent); border-bottom-color: var(--sb-tab-surface); }
+}
 .main { --sb-tab-surface: var(--sb-chat-background); }
 .detail { --sb-tab-surface: var(--sb-content); }
 .main, .detail { --sb-tab-strip: light-dark(color-mix(in srgb, var(--sb-tab-surface), var(--sb-shade) 3.5%), color-mix(in srgb, var(--sb-tab-surface), var(--sb-shade) 25%)); }
@@ -35,8 +36,9 @@
    where its label or close mark sits. */
 .tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 calc(-1 * var(--sb-space-4)) 0 calc(-1 * var(--sb-space-9)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }
 .tab:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }
-.tab-close { display: flex; flex: none; align-items: center; margin-right: calc(var(--sb-space-6) - var(--sb-tab-pad)); justify-content: center; width: var(--sb-target, 20px); height: var(--sb-target, 20px); padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; cursor: pointer; }
-.tab-close:hover { background: color-mix(in srgb, var(--sb-foreground) 15%, transparent); }
+.tab-close { display: flex; flex: none; align-items: center; margin-right: calc(var(--sb-space-6) - var(--sb-tab-pad)); justify-content: center; width: var(--sb-target, 20px); height: var(--sb-target, 20px); padding: 0; border: none; border-radius: var(--sb-radius-4); background: transparent; color: inherit; cursor: pointer;
+  &:hover { background: color-mix(in srgb, var(--sb-foreground) 15%, transparent); }
+}
 /* On a touch screen a close mark is a 44 px target, its glyph as before, reaching to the tab's end. */
 @media (hover: none), (pointer: coarse) {
   .tab { --sb-tab-close-room: 50px; }
@@ -44,8 +46,9 @@
 }
 /* More, its icon alone, at the strip's end after its tabs, while some tabs do not fit or some artifacts are closed, opening a menu of them. It and
    the maximize button have no border of their own, so the last tab's border is the only line between them, whether or not they touch. */
-.tab-more { position: relative; display: flex; flex: none; margin-left: auto; }
-.tab-more > .tab { --sb-tab-pad: 12px; flex: none; min-width: 0; max-width: none; border-right: none; }
+.tab-more { position: relative; display: flex; flex: none; margin-left: auto;
+  & > .tab { --sb-tab-pad: 12px; flex: none; min-width: 0; max-width: none; border-right: none; }
+}
 /* It has no caret, its menu named by aria-haspopup; on a touch screen it is a 44 px target. */
 @media (hover: none), (pointer: coarse) { .tab.tab-more-button { min-width: 44px; justify-content: center; } }
 .tab.tab-more-button.open { color: var(--sb-foreground); background: var(--sb-tab-surface); }
@@ -56,13 +59,14 @@
 }
 /* The More menu's rows share its columns, so each row's age lines up under the one above: the title takes the room left and is cut first. The
    menu may reach past its strip, up to 480 px and the viewport's width. */
-.tab-menu { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; max-width: min(480px, calc(100vw - 16px)); }
-.tab-menu .menu-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 0; }
-.tab-menu .menu-separator { grid-column: 1 / -1; }
-/* A title cut with an ellipsis, then the unread dot of an unread row, as a conversation's row has it. */
-.tab-menu .title { display: flex; align-items: center; gap: var(--sb-space-6); padding-block: 0; }
-.tab-menu .title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tab-menu .menu-gutter { margin-right: var(--sb-space-6); }
+.tab-menu { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; max-width: min(480px, calc(100vw - 16px));
+  & .menu-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 0; }
+  & .menu-separator { grid-column: 1 / -1; }
+  /* A title cut with an ellipsis, then the unread dot of an unread row, as a conversation's row has it. */
+  & .title { display: flex; align-items: center; gap: var(--sb-space-6); padding-block: 0; }
+  & .title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  & .menu-gutter { margin-right: var(--sb-space-6); }
+}
 .tab.panel-max { flex: none; min-width: var(--sb-target, 0); max-width: none; justify-content: center; margin-left: auto; padding: 0 var(--sb-space-10); border-right: none; cursor: pointer; }
 /* At the strip's end; after More, which already sits there, it needs no push of its own. */
 .tab-more + .tab.panel-max { margin-left: 0; }
