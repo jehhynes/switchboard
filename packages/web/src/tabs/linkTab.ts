@@ -2,7 +2,8 @@
 // link tabs, and a work item's link tabs as the operator left them.
 import type { PageRow } from '@switchboard/core/listHeaderRoutes';
 import { frameUrl as sharedFrameUrl } from '@switchboard/core/embedding';
-import { knownLinkView, type LinkContext, type LinkKinds } from '@switchboard/core/linkKinds';
+import { knownLinkView, type LinkKinds } from '@switchboard/core/linkKinds';
+import type { LinkContext } from '@switchboard/core';
 
 /** Whether a website frame may load `url` beside this page ({@link sharedFrameUrl}). */
 export function frameUrl(url: string): boolean {

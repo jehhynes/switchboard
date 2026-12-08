@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { approvalLine, approve, keptWhenDone, returnsToApproval } from '../approval.js';
 import type { FlowAction } from '../flow.js';
 import type { WorkItemStatus } from '../../model.js';
-import type { PolledTicket } from '../../sources/source.js';
+import type { PolledTicket } from '../../contract/source.js';
 import { HOUR, Harness, T0, issue, playbooks } from './flowHarness.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {

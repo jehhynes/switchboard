@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import type { PolledTicket } from '../../sources/source.js';
+import type { PolledTicket } from '../../contract/source.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {

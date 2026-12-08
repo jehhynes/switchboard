@@ -1,4 +1,4 @@
-import type { LinkKind, LinkKindEntry } from '@switchboard/core/linkKinds';
+import type { LinkKind, LinkKindEntry } from '@switchboard/core';
 
 // Browser-safe: the page and the extension bundle this entry, so it imports only types.
 

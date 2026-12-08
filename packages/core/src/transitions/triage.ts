@@ -3,7 +3,7 @@ import { focusUrl } from './focus.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Claim, Immediacy, Link, Severity, Ticket, Triage, WorkItem } from '../model.js';
 import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
-import type { Anchor, SourceLink } from '../sources/source.js';
+import type { Anchor, SourceLink } from '../contract/source.js';
 import { triagePrompt } from '../settings/template.js';
 import type { PlaybookChoice } from '../settings/template.js';
 

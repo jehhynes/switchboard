@@ -4,7 +4,7 @@ import type { DepartingItem, KnownTicket, PickRecords, PollEvent } from '../assi
 import { assignmentLine } from '../assignmentHistory.js';
 import type { AssignmentFact } from '../assignmentHistory.js';
 import type { Playbook } from '../../settings/playbook.js';
-import type { PolledTicket, PollResult } from '../../sources/source.js';
+import type { PolledTicket, PollResult } from '../../contract/source.js';
 import { UNSNOOZED } from '../domain.js';
 
 // The transitions run on records built here: no store, no settings, no harness.

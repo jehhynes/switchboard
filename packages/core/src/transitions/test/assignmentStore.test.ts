@@ -6,7 +6,7 @@ import type { AssignmentStore } from '../assignmentStore.js';
 import type { StatusContext } from '../statusStore.js';
 import type { StopSession } from '../sessionStop.js';
 import type { Session, Ticket, WorkItem } from '../../model.js';
-import type { PolledTicket } from '../../sources/source.js';
+import type { PolledTicket } from '../../contract/source.js';
 import { Store } from '../../db/store.js';
 import type { TriageFact } from '../triage.js';
 import type { TriageStore } from '../triageStore.js';

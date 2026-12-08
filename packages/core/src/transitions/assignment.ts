@@ -5,7 +5,7 @@ import { playbookRefusal } from '../settings/playbook.js';
 import type { DoneCheck, Session, Ticket, Triage, WorkItem, Worktree } from '../model.js';
 import { UNSNOOZED } from './domain.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
-import type { PolledTicket } from '../sources/source.js';
+import type { PolledTicket } from '../contract/source.js';
 
 /**
  * Assignment and the pool: what a source's poll changes, and the operator's pick of a pool ticket (PRD R7, R10, R47, R48, R85, R88). Each

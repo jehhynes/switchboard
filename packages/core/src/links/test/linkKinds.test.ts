@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPullRequest, knownLinkView, linkKey, linkKindRegistry, linksIn, linkView, webLink } from '../linkKinds.js';
-import type { LinkContext, LinkKind } from '../linkKinds.js';
+import type { LinkContext, LinkKind } from '../../contract/linkKind.js';
 
 const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => ({ key: `${repo}#${number}`, defaultRepository: false }) };
 const GITHUB_LINKS = ['https://github.com/acme/app/pull/7', 'https://github.com/acme/app/issues/12'];

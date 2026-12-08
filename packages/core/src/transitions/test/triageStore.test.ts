@@ -4,7 +4,7 @@ import type { AssignmentFact } from '../assignmentHistory.js';
 import { applyPoll } from '../assignmentStore.js';
 import type { AssignmentStore } from '../assignmentStore.js';
 import type { Session, Ticket, WorkItem } from '../../model.js';
-import type { PolledTicket } from '../../sources/source.js';
+import type { PolledTicket } from '../../contract/source.js';
 import { Store } from '../../db/store.js';
 import { NOTHING_NEW } from '../triage.js';
 import type { TriageFact } from '../triage.js';

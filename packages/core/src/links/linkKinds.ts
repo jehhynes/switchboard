@@ -1,38 +1,9 @@
 import { registry } from '../registry.js';
 import type { Registry } from '../registry.js';
-import type { SourceLink } from '../sources/source.js';
+import type { LinkContext, LinkKind, LinkKindEntry, LinkView } from '../contract/linkKind.js';
+import type { SourceLink } from '../contract/source.js';
 
 // Browser-safe: imports only types and browser-safe modules.
-
-/** What a link's view needs from the row that shows it. */
-export interface LinkContext {
-  /** The name the link was reported or found with. */
-  label: string;
-  /** Item `number` of repository `repo` (`owner/name`, lowercase) as rows name it (PRD R27), and whether a source's label stands for the repository. */
-  repoKey(repo: string, number: string): { key: string; defaultRepository: boolean };
-}
-
-/** How a row shows a link (PRD R52). */
-export interface LinkView {
-  /** What the page styles the pill as. */
-  kind: 'pr' | 'issue' | 'url';
-  /** Names the link in the row's menu and search, such as `PR #63` or `gh 18941`. */
-  rowLabel: string;
-  /** The pill's text on line 2, after its glyph. */
-  badge: string;
-  /** The pill's and link tab's codicon glyph. */
-  glyph: string;
-  /** The link tab's label, such as `#63`. */
-  tabLabel: string;
-  /** The pill's and link tab icon's colour in the dark and light themes; null for the page's plain pill and icon. */
-  color: { dark: string; light: string } | null;
-}
-
-export interface LinkKind {
-  /** The URL's canonical form, which identifies the link, and its name when nothing reported one; null when the URL is not this kind's. */
-  match(url: string): { key: string; name: string } | null;
-  view(url: string, context: LinkContext): LinkView;
-}
 
 const LINK_GLYPH = '\u{eb15}';
 
@@ -41,12 +12,6 @@ export const webLink: LinkKind = {
   match: (url) => ({ key: url, name: url }),
   view: (_url, context) => ({ kind: 'url', rowLabel: context.label, badge: context.label, glyph: LINK_GLYPH, tabLabel: context.label, color: null }),
 };
-
-/** A link kind as its module lists it: the ID it is registered under, which the extension keeps for each grouped tab, and the kind. */
-export interface LinkKindEntry {
-  id: string;
-  kind: LinkKind;
-}
 
 /** The link kinds a URL is tried against, in order; a URL none matches is a {@link webLink}. Each composition root builds its own. */
 export type LinkKinds = Registry<LinkKind>;
