@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_UPLOAD_BYTES } from '@switchboard/core/sessionInputRoutes';
+import type { Session } from '@switchboard/core';
+import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { EARLIER_SESSION, refusal } from '../access/pageScopes.js';
+import type { PageScopes } from '../access/pageScopes.js';
+import { handleUpload } from '../routes/routeHandler.js';
+import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 
 /**
  * Where the files a web page attaches are written, so a message can mention them (architecture.md § Web page). Outside Windows the temporary
@@ -117,4 +122,57 @@ export function writeUpload(name: string, bytes: Uint8Array, now: number, dir = 
   // A new file only: never one already there.
   writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 });
   return { path, image: image !== null };
+}
+
+export interface PageUploadDeps {
+  scopes: Pick<PageScopes, 'isPage' | 'scope'>;
+  session(id: string): Session | null;
+  /** Why the session takes no message from the page now; null while it takes one. */
+  refusesMessages(session: Session): string | null;
+  now(): number;
+  /** The folder the files a page attaches are written to; `UPLOAD_DIR` by default. */
+  dir?: string;
+}
+
+/**
+ * A file the page's composer attaches (architecture.md § Web page), written for a mention in its next message: only for a page key whose
+ * selected conversation's current session can take a message, at the `scopeGen` the page showed. `{path, image}`, or why not.
+ */
+export function pageUpload(deps: PageUploadDeps, key: string, scopeGen: number, name: string, bytes: Uint8Array): ReplyTo<typeof UPLOAD> {
+  const known = deps.scopes.isPage(key);
+  const scope = known ? deps.scopes.scope(key) : null;
+  const refused = refusal({ known, scope }, scopeGen, null);
+
+  if (refused !== null) {
+    return refused;
+  }
+
+  const session = scope!.sessionId === null ? null : deps.session(scope!.sessionId);
+
+  if (session === null) {
+    return { status: 409, body: { error: 'No session has started yet.' } };
+  }
+
+  if (scope!.earlier === true) {
+    return { status: 409, body: { error: EARLIER_SESSION } };
+  }
+
+  const refusesMessages = deps.refusesMessages(session);
+
+  if (refusesMessages !== null) {
+    return { status: 409, body: { error: refusesMessages } };
+  }
+
+  try {
+    const written = writeUpload(name, bytes, deps.now(), deps.dir);
+
+    return 'error' in written ? { status: 400, body: written } : { status: 200, body: written };
+  } catch (error) {
+    return { status: 500, body: { error: `${name === '' ? 'The file' : name} was not saved: ${(error as Error).message}` } };
+  }
+}
+
+/** The `upload` route, for the page that owns the key. */
+export function pageUploadRoute(deps: PageUploadDeps): RouteHandler {
+  return handleUpload(UPLOAD, async ({ scopeGen, name }, bytes, { key }) => pageUpload(deps, key, Number(scopeGen), name, bytes));
 }

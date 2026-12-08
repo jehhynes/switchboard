@@ -19,7 +19,7 @@ import type { PAGE_SESSION, ItemSession } from '@switchboard/core/newSessionRout
 import type { Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { CONVERSATION_HISTORY } from '@switchboard/protocol/viewRoutes';
 import type { SEEN } from '@switchboard/core/selectionRoutes';
-import type { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import type { ANSWER, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/routeHandler.js';
@@ -34,7 +34,6 @@ import { closeSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
 import { realInsideSync, realPathSync, under } from '../files/realPath.js';
-import { writeUpload } from './uploads.js';
 import { providerChoiceError } from '../new-session/newSession.js';
 import { EARLIER_SESSION, NOT_IN_SESSION, outOfScope, pageClosed, refusal } from '../access/pageScopes.js';
 import type { PageScope, PageScopes } from '../access/pageScopes.js';
@@ -315,8 +314,6 @@ export interface ConversationServiceDeps {
    * § Web page): why not, or null.
    */
   resumeSession?(sessionId: string): Promise<string | null>;
-  /** The folder the files a page attaches are written to; `UPLOAD_DIR` by default. */
-  uploads?: string;
   /** The Switchboard folder, whose files an artifact tag never makes artifacts, since it holds the server's keys and sign-ins. */
   switchboardFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
@@ -564,6 +561,13 @@ export class ConversationService {
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter?.requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
+  }
+
+  /** Why the session takes no message from the page now, as its composer shows it; null while it takes one. */
+  refusesMessages(session: Session): string | null {
+    const view = this.#view(session);
+
+    return view.conversation === 'full' ? null : (view.reason ?? SESSION_ENDED);
   }
 
   /** `answer` (`ANSWER`): answers a native request the page's current session waits on; 409 for one no longer pending, with the reason. */
@@ -1020,43 +1024,6 @@ export class ConversationService {
     }
   }
 
-  /**
-   * A file the page's composer attaches (architecture.md § Web page), written for a mention in its next message: only for a page key whose
-   * selected conversation's current session can take a message, at the `scopeGen` the page showed. `{path, image}`, or why not.
-   */
-  pageUpload(key: string, scopeGen: number, name: string, bytes: Uint8Array): ReplyTo<typeof UPLOAD> {
-    const scope = this.deps.pageScopes.isPage(key) ? this.deps.pageScopes.scope(key) : null;
-    const refused = refusal({ known: this.deps.pageScopes.isPage(key), scope }, scopeGen, null);
-
-    if (refused !== null) {
-      return refused;
-    }
-
-    const session = scope!.sessionId === null ? null : this.deps.store.sessions.session(scope!.sessionId);
-
-    if (session === null) {
-      return { status: 409, body: { error: 'No session has started yet.' } };
-    }
-
-    if (scope!.earlier === true) {
-      return { status: 409, body: { error: EARLIER_SESSION } };
-    }
-
-    const view = this.#view(session);
-
-    if (view.conversation !== 'full') {
-      return { status: 409, body: { error: view.reason ?? SESSION_ENDED } };
-    }
-
-    try {
-      const written = writeUpload(name, bytes, this.deps.now(), this.deps.uploads);
-
-      return 'error' in written ? { status: 400, body: written } : { status: 200, body: written };
-    } catch (error) {
-      return { status: 500, body: { error: `${name === '' ? 'The file' : name} was not saved: ${(error as Error).message}` } };
-    }
-  }
-
   /** Sends each page its selected work item's entry when it changes without changing the selection. */
   workItemChanged(): void {
     for (const key of this.deps.hub.keys()) {
@@ -1391,10 +1358,10 @@ export class ConversationService {
       return this.#outside(pageKey);
     }
 
-    const view = this.#view(session);
+    const refusesMessages = this.refusesMessages(session);
 
-    if (view.conversation !== 'full') {
-      return { status: 409, body: { error: view.reason ?? SESSION_ENDED } };
+    if (refusesMessages !== null) {
+      return { status: 409, body: { error: refusesMessages } };
     }
 
     if ((session.launchId ?? null) !== launch) {
@@ -1441,10 +1408,10 @@ export class ConversationService {
       return SESSION_ENDED;
     }
 
-    const view = this.#view(session);
+    const refusesMessages = this.refusesMessages(session);
 
-    if (view.conversation !== 'full') {
-      return view.reason ?? SESSION_ENDED;
+    if (refusesMessages !== null) {
+      return refusesMessages;
     }
 
     const cannotType = session.state === 'ended' ? null : (this.#adapter(session)?.cannotSend(session) ?? null);

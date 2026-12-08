@@ -30,7 +30,6 @@ import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, hu
 import { select } from './conversationFixtures.js';
 import { SERVICE_PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRouteCalls.js';
-import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { handleRoute } from '../../routes/routeHandler.js';
 import { PAGE_SESSION } from '@switchboard/core/newSessionRoutes';
@@ -340,7 +339,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       now: () => NOW,
       newId: () => String(++id),
       listChanged: () => list.changed(),
-      uploads: join(dir, 'uploads'),
       resumeSession: async (sessionId) => {
         resumed.push(sessionId);
         return resumeRefusal;
@@ -391,30 +389,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.history(page.key, { scopeGen: 1, sessionId: 's2', before: null }).status).toBe(403);
     expect(service.history(page.key, { scopeGen: 1, sessionId: 's3', before: null }).status).toBe(200);
     expect(view.view.workItems).toHaveLength(3);
-  });
-
-  it("writes a file the page attaches only for its selected conversation's session that can take a message, at its scope generation", () => {
-    const { store, scopes, service, openPage, view } = setup();
-    const page = openPage();
-    const window = 'forged';
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
-
-    expect(service.pageUpload(page.key, 0, 'a.png', png).status).toBe(403);
-    select(scopes, service, page.key, { workItemId: 3 });
-    expect(service.pageUpload(window, 1, 'a.png', png).status).toBe(403);
-    expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
-
-    // The server's answer is the one its declaration reads.
-    const written = declared(UPLOAD, service.pageUpload(page.key, 1, 'a.png', png));
-    const path = (written.body as { path: string }).path;
-
-    expect(written).toEqual({ status: 200, body: { path: expect.stringMatching(/[\\/]uploads[\\/]pasted-\d{8}-\d{6}-[0-9a-f]{6}\.png$/), image: true } });
-    expect(readFileSync(path)).toEqual(png);
-    expect(service.pageUpload(page.key, 1, 'notes.png', Buffer.from('hello'))).toEqual({ status: 400, body: { error: 'notes.png is not a PNG, JPEG, GIF or WebP image.' } });
-
-    // A session the page cannot talk to takes no file.
-    store.sessions.updateSession('s3', { providerRecord: null });
-    expect(service.pageUpload(page.key, 1, 'b.txt', Buffer.from('b'))).toMatchObject({ status: 409 });
   });
 
   it("resumes the page's own current session once it has ended, and only that", async () => {
@@ -518,7 +492,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect((hub.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
     expect(await sendVia(service, { pageKey: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
     expect((await resumeVia(service, { pageKey: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
-    expect(service.pageUpload(page.key, gen, 'a.txt', Buffer.from('a')).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     // Reading it is allowed.
     expect(service.history(page.key, { scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
 

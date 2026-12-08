@@ -25,6 +25,7 @@ import { ConversationService } from './conversation/conversation.js';
 import { conversationRoutes } from './conversation/conversationRoutes.js';
 import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
+import { pageUploadRoute } from './conversation/uploads.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
 import { FlowRunner } from './flow/flowRunner.js';
 import type { Git } from './git/command.js';
@@ -549,6 +550,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     ...conversationRoutes(conversation),
     ...questionRoutes(questions),
+    pageUploadRoute({ scopes, session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     pageFocusRoute(pageTargets, (key) => scopes.isPage(key)),
     pickerFilesRoute((key) => scopes.scope(key)),

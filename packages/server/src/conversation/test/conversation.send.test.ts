@@ -594,4 +594,16 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(store.conversations.message('m-first')?.delivery).toBe('sent');
   });
 
+  it('says why a session takes no message from the page, as send refuses it, and nothing for one that takes one', async () => {
+    const { service, store, open, body } = setupSend();
+    const mine = open(2);
+
+    expect(service.refusesMessages(store.sessions.session('s2')!)).toBeNull();
+    // A session its provider does not hold takes no message.
+    store.sessions.updateSession('s2', { providerRecord: null });
+    const why = service.refusesMessages(store.sessions.session('s2')!);
+
+    expect(why).not.toBeNull();
+    expect(await sendVia(service, body(mine.key))).toEqual({ status: 409, body: { error: why } });
+  });
 });
