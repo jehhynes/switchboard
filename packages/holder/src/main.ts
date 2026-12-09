@@ -10,7 +10,7 @@ import { loadNodePty } from './nodePty.js';
 import { MemorySampler, killTree } from './processes.js';
 import { PROTOCOL } from './protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from './record.js';
-import { writeRecord } from './writeRecord.js';
+import { removeRecord, writeRecord } from './writeRecord.js';
 
 /** How long the holder stays up while it holds no live session. */
 const IDLE_EXIT_MS = 10 * 60_000;
@@ -75,17 +75,6 @@ async function recordAnswers(switchboardFolder: string): Promise<boolean> {
   }
 }
 
-/** Removes the record only while it is this process's, so a successor's record stays. */
-function removeRecord(switchboardFolder: string): void {
-  try {
-    if (parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8'))?.pid === process.pid) {
-      rmSync(recordPath(switchboardFolder), { force: true });
-    }
-  } catch {
-    // No record to remove.
-  }
-}
-
 async function main(): Promise<void> {
   const switchboardFolder = option('switchboard-folder');
 
@@ -127,7 +116,7 @@ async function main(): Promise<void> {
     log(`Exiting: ${reason}`);
     sampler.stop();
     await host?.endAll();
-    removeRecord(switchboardFolder);
+    await removeRecord(switchboardFolder, process.pid).catch((error: unknown) => log(`The holder record could not be removed: ${error instanceof Error ? error.message : String(error)}`, 'warn'));
     await host?.close();
     lock.close();
     process.exit(0);
