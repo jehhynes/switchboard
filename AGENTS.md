@@ -55,6 +55,7 @@ Read the document that covers the decision:
 
 - Invoke the `update-docs` skill ([.claude/skills/update-docs/SKILL.md](.claude/skills/update-docs/SKILL.md)) to create, revise or retire a document under `docs/`, or to decide whether a change needs a documentation update; it owns what each document holds and leaves out.
 - Re-verify the version-fragile mechanisms in mechanics.md after upgrading Claude Code or the Codex CLI.
+- Re-run the two tests in [frame.test.tsx](packages/web/src/shell/test/frame.test.tsx) that pin Preact's scheduling, the same-frame redraw and `useAfterDraw`, after upgrading Preact.
 
 ## Verification
 
