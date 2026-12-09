@@ -11,8 +11,8 @@ import { PROVIDER_SETTINGS } from './providerSettings.js';
 import { SOURCE_FIELDS, config, issue } from './settingsConfig.js';
 
 /**
- * The server's issues for settings.json files, with the field and page each one's message was placed on, or the playbook it was shown on, when the
- * page placed errors by their text; the server's tests check that it gives these issues for these files.
+ * The server's issues for settings.json files, with the field and page each one's message is placed on, or the playbook it is shown on; the
+ * server's tests check that it gives these issues for these files.
  */
 const PLACEMENT = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/settingsPlacement.json'), 'utf8')) as Array<{
   name: string;
