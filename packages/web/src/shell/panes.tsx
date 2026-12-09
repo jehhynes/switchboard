@@ -51,14 +51,20 @@ function giveClasses(given: HostClasses, host: HTMLElement, classes: readonly st
   given.set(host, classes);
 }
 
-/** One pane in its box, which the host it shows in holds; another host takes the box as it is. A pane put in a host starts at the host's top. */
-function PaneBox({ host, shown, given, refused }: { host: HTMLElement; shown: PaneShown; given: HostClasses; refused: Map<string, number> }): VNode {
+/**
+ * One pane in its box, which the host it shows in holds; another host takes the box as it is. A pane put in a host starts at the host's top.
+ * `boxes` holds the boxes of the panes shown.
+ */
+function PaneBox({ host, shown, given, refused, boxes }: { host: HTMLElement; shown: PaneShown; given: HostClasses; refused: Map<string, number>; boxes: Set<HTMLElement> }): VNode {
   const box = useMemo(() => {
     const element = document.createElement('div');
 
     element.className = 'pane-box';
+    boxes.add(element);
     return element;
   }, []);
+
+  useLayoutEffect(() => () => void boxes.delete(box), []);
   const placed = useMemo(() => listeners<[]>(), []);
   const place = useMemo<PanePlace>(
     () => ({
@@ -78,12 +84,24 @@ function PaneBox({ host, shown, given, refused }: { host: HTMLElement; shown: Pa
     giveClasses(given, host, shown.classes);
 
     if (box.parentElement !== host) {
-      // Moved from another host, which takes the box out of the page for a moment: the browser brings what scrolls in it to its top and lets
-      // its focus go, so both come back, as an engine such as the diff viewer places itself only once.
+      // Moved from another host. A browser without `moveBefore` takes the box out of the page for a moment: it loads a frame in it again, as an
+      // HTML artifact's, brings what scrolls in it to its top and lets its focus go, so the places and the focus come back, as an engine such as
+      // the diff viewer places itself only once.
       const moved = box.parentElement === null ? [] : [...box.querySelectorAll<HTMLElement>('*')].filter((node) => node.scrollTop !== 0 || node.scrollLeft !== 0).map((node) => [node, node.scrollTop, node.scrollLeft] as const);
       const focused = box.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+      const into = host as HTMLElement & { moveBefore?(node: Node, child: Node | null): void };
 
-      host.replaceChildren(box);
+      // The box of a pane that ended goes; another pane's box shown still moves to its own host after this one, out of the page for no moment.
+      for (const node of [...host.childNodes]) {
+        if (!(node instanceof HTMLElement && boxes.has(node))) node.remove();
+      }
+
+      if (into.moveBefore !== undefined && box.isConnected && host.isConnected) {
+        into.moveBefore(box, null);
+      } else {
+        host.append(box);
+      }
+
       host.scrollTop = 0;
 
       for (const [node, top, left] of moved) {
@@ -115,6 +133,7 @@ function Put({ put }: { put: () => void }): null {
 export function Panes({ hosts }: { hosts: ReadonlyArray<readonly [HTMLElement, PaneShown | null]> }): VNode {
   const given = useMemo<HostClasses>(() => new WeakMap(), []);
   const refused = useMemo(() => new Map<string, number>(), []);
+  const boxes = useMemo(() => new Set<HTMLElement>(), []);
 
   useLayoutEffect(() => {
     for (const [host, shown] of hosts) {
@@ -125,7 +144,7 @@ export function Panes({ hosts }: { hosts: ReadonlyArray<readonly [HTMLElement, P
     }
   });
 
-  return <>{hosts.map(([host, shown]) => (shown === null ? null : <PaneBox key={shown.id} host={host} shown={shown} given={given} refused={refused} />))}</>;
+  return <>{hosts.map(([host, shown]) => (shown === null ? null : <PaneBox key={shown.id} host={host} shown={shown} given={given} refused={refused} boxes={boxes} />))}</>;
 }
 
 /**
