@@ -17,7 +17,7 @@ const until = async (check: () => boolean): Promise<void> => {
   }
 };
 
-describe('server.log rotation when a server starts (architecture.md § Server log)', () => {
+describe('server.log rotation when a server starts (architecture.md § Web page, Server log lines)', () => {
   it('rotates a full server.log to server.log.1 before server.js start appends the new server to it', async () => {
     home = mkdtempSync(join(tmpdir(), 'volant-start-'));
     mkdirSync(volantFolderOf(home), { recursive: true });

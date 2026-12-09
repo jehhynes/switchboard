@@ -52,7 +52,7 @@ describe('repeated warnings', () => {
   });
 });
 
-describe('log rotation (architecture.md § Server log)', () => {
+describe('log rotation (architecture.md § Web page, Server log lines)', () => {
   let dir: string;
   afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 

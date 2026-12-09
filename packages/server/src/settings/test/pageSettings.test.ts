@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSettings } from '@volant/domain/settings/settings';
 import { DEFAULT_SETTINGS } from '../../test/providers.js';
-import { PageHub } from '../../page/pageHub.js';
+import { PageEvents } from '../../page/pageEvents.js';
 import { PageSettings } from '../pageSettings.js';
 
 function setup() {
   const pages = new Set(['p1', 'p2']);
-  const hub = new PageHub({ isPage: (key) => pages.has(key), now: () => 0 });
+  const pageEvents = new PageEvents({ isPage: (key) => pages.has(key), now: () => 0 });
   let web: WebSettings = { ...DEFAULT_SETTINGS.web, foldReplyDetails: true, messageTimes: false, iframeBrowser: true };
-  const settings = new PageSettings(hub, () => web);
+  const settings = new PageSettings(pageEvents, () => web);
   const open = (key: string) => {
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-    hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
     return frames;
   };
 

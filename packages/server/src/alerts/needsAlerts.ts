@@ -1,7 +1,7 @@
 import type { AlertSurface } from '@volant/domain/settings/sections';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { NEEDS } from '@volant/shared/routes/pageEvents';
-import type { PageHub } from '../page/pageHub.js';
+import type { PageEvents } from '../page/pageEvents.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { listsWorkItem } from '../read-model/rowTarget.js';
 import { needsMessage, needsReason, newlyNeeding } from './needs.js';
@@ -11,8 +11,8 @@ import type { SystemNotifier } from './systemAlerts.js';
 export interface NeedsAlertsDeps {
   /** The page that raises needs-you alerts for the surface, if one does. */
   pages: Pick<PageTargets, 'alerting'>;
-  /** The page's streams, which carry a page its needs-you messages as `needs`. */
-  hub: Pick<PageHub, 'notify'>;
+  /** The page's events, which carry a page its needs-you messages as `needs`. */
+  pageEvents: Pick<PageEvents, 'notify'>;
   /** Whether a connected page holds the key; another key is sent no message. */
   isPage(key: string): boolean;
   notifier: SystemNotifier;
@@ -51,7 +51,7 @@ export class NeedsAlerts {
     if (page !== null) {
       // `needs {items, sound}`: the page shows each message and plays the needs-you sound when `sound` is set.
       if (this.deps.isPage(page)) {
-        this.deps.hub.notify(page, NEEDS, { items: needing.map(({ workItemId, message }) => ({ workItemId, message })), sound });
+        this.deps.pageEvents.notify(page, NEEDS, { items: needing.map(({ workItemId, message }) => ({ workItemId, message })), sound });
       }
     } else {
       void this.deps.pageUrl().then(

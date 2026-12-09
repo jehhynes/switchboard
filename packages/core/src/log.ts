@@ -8,7 +8,7 @@ export const LOG_LEVELS: readonly LogLevel[] = ['error', 'warn', 'info', 'debug'
 export type Log = (line: string, level?: LogLevel) => void;
 
 /**
- * Repeated warnings (architecture.md § Server log): the first is logged in full; repeats are counted, and at most one line an hour says how many
+ * Repeated warnings (architecture.md § Web page, Server log lines): the first is logged in full; repeats are counted, and at most one line an hour says how many
  * came since; `recovered` logs one info line once the warning stops.
  */
 export class RepeatedLog implements RepeatedWarnings {
@@ -52,7 +52,7 @@ export const LOG_ROTATE_BYTES = 10 * 1024 * 1024;
 
 /**
  * Renames a log at or over `maxBytes` to `<path>.1`, replacing the previous one, before a process that appends to it starts (architecture.md
- * § Server log). A process still writing to it, such as the server handing over, goes on writing to `<path>.1`. A failed rename is appended to the
+ * § Web page, Server log lines). A process still writing to it, such as the server handing over, goes on writing to `<path>.1`. A failed rename is appended to the
  * log as a warning and tried again at the next start.
  */
 export function rotateLog(path: string, maxBytes = LOG_ROTATE_BYTES, at = new Date()): 'rotated' | 'kept' | 'failed' {

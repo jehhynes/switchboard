@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PageHub } from '../../page/pageHub.js';
+import { PageEvents } from '../../page/pageEvents.js';
 import { PageListStream } from '../pageListStream.js';
 import type { PageHeader, PageListGroup } from '../readModel.js';
 
@@ -8,27 +8,27 @@ const GROUPS = [{ key: 'progress', title: 'In progress', glyph: '', empty: null,
 
 function setup() {
   const pages = new Set(['p1', 'p2']);
-  const hub = new PageHub({ isPage: (key) => pages.has(key), now: () => 0 });
+  const pageEvents = new PageEvents({ isPage: (key) => pages.has(key), now: () => 0 });
   let header = HEADER;
   let groups = GROUPS;
-  const list = new PageListStream(hub, { list: () => groups, header: () => header, isPage: (key) => pages.has(key) });
+  const list = new PageListStream(pageEvents, { list: () => groups, header: () => header, isPage: (key) => pages.has(key) });
   const open = (key: string) => {
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-    hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
     return frames;
   };
 
-  return { hub, list, open, pages, setHeader: (next: PageHeader) => void (header = next), setGroups: (next: PageListGroup[]) => void (groups = next) };
+  return { pageEvents, list, open, pages, setHeader: (next: PageHeader) => void (header = next), setGroups: (next: PageListGroup[]) => void (groups = next) };
 }
 
 describe('PageListStream', () => {
   it("puts the list and its header in a page's hello, and nothing in another key's", () => {
-    const { hub, open } = setup();
+    const { pageEvents, open } = setup();
 
     expect(open('p1')[0]).toMatchObject({ type: 'hello', groups: GROUPS, header: HEADER });
-    expect(hub.hello('forged')).not.toHaveProperty('groups');
-    expect(hub.hello('forged')).not.toHaveProperty('header');
+    expect(pageEvents.hello('forged')).not.toHaveProperty('groups');
+    expect(pageEvents.hello('forged')).not.toHaveProperty('header');
   });
 
   it("sends each page its list when the list or only its header changed, and nothing when neither did", () => {

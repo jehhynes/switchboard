@@ -338,19 +338,43 @@ export function sessionResumed(session: Session | null, event: Extract<Observati
   return [{ type: 'session', sessionId: session.id, patch: { state: 'idle', stateAt: now, stateDetail: null, endedAt: null, released: false, releasing: false, launchId: event.launchId, lastTree: null } }];
 }
 
-/** A limit read after the turn end's state: kept like one the state carried, and a run the turn end settled runs again (architecture.md § Rate limits). */
+/**
+ * A limit read after the turn end's state is kept like one the state carried, and what that turn end settled without it returns to what it would
+ * have left (architecture.md § Rate limits): a run runs again, holding its approval when the turn end returned it to that approval, a setup that
+ * queued its task stays in setup, and a setup whose session has ended since without a worktree is blocked at the limit instead of failed. A session
+ * that is not its open work item's latest, as a setup whose task started, keeps no limit, since nothing continues it.
+ */
 export function limitFound(session: Session | null, item: WorkItem | null, reading: LimitReading, now: number): SessionStep[] {
-  if (session === null || !TURN_ENDED.includes(session.state)) {
+  if (session === null || item === null || (!TURN_ENDED.includes(session.state) && session.state !== 'ended')) {
     return [];
   }
 
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { rateLimit: limitFor(reading, session.rateLimit, session.launchId ?? null, now) } }];
 
-  if (session.rateLimit != null || item === null || item.statusAt < session.stateAt) {
+  if (session.state === 'ended') {
+    const failed = session.kind === 'setup' && session.rateLimit == null && item.status === 'failed' && item.error === SETUP_WITHOUT_WORKTREE && item.statusAt === session.endedAt;
+
+    return failed ? [...steps, block(item, SETUP_AT_LIMIT)] : [];
+  }
+
+  // Only a status the turn end itself wrote, at the session's state time, is one it settled without the limit.
+  if (session.rateLimit != null || item.statusAt !== session.stateAt) {
     return steps;
   }
 
-  return session.kind === 'task' && (item.status === 'finished' || item.status === 'blocked') ? [...steps, status(item, { status: 'running', error: null })] : steps;
+  if (session.kind === 'setup') {
+    return item.status === 'queued' && session.outcome === 'done' ? [...steps, { type: 'session', sessionId: session.id, patch: { outcome: null } }, status(item, { status: 'setup', error: null, queuedAt: null })] : steps;
+  }
+
+  if (session.kind !== 'task' || session.outcome !== null) {
+    return steps;
+  }
+
+  if (item.status === 'awaiting-approval') {
+    return [...steps, status(item, { status: 'running', error: null }, 'pending')];
+  }
+
+  return item.status === 'finished' || item.status === 'blocked' ? [...steps, status(item, { status: 'running', error: null })] : steps;
 }
 
 /** The server typed the continue text, or could not: the next attempt waits by the backoff in case no turn starts (architecture.md § Rate limits). */

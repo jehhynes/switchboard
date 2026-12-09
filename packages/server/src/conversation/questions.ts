@@ -14,7 +14,7 @@ import type { Hello } from '@volant/shared/routes/pageEvents';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { pageClosed } from '../access/pageScopes.js';
 import type { PageScopes, SessionScope } from '../access/pageScopes.js';
-import type { HelloPart, PageHub } from '../page/pageHub.js';
+import type { HelloPart, PageEvents } from '../page/pageEvents.js';
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
@@ -127,7 +127,7 @@ export interface QuestionsDeps {
   operations: Operations;
   transaction(run: () => void): void;
   pageScopes: Pick<PageScopes, 'isPage' | 'scope' | 'showing'>;
-  hub: Pick<PageHub, 'isOpen' | 'changedKeys' | 'notify' | 'remember'>;
+  pageEvents: Pick<PageEvents, 'isOpen' | 'changedKeys' | 'notify' | 'remember'>;
   /** A session as its provider shows it. */
   providerView(session: Session): ProviderSessionView;
   /** Whether the server follows the session's turns now (`ProviderKind.followsTurns`). */
@@ -233,7 +233,7 @@ export class Questions implements HelloPart, ConversationQuestions {
 
     const view = this.view(scope.sessionId);
 
-    this.deps.hub.remember(key, 'questions', view);
+    this.deps.pageEvents.remember(key, 'questions', view);
     return { questions: view };
   }
 
@@ -320,7 +320,7 @@ export class Questions implements HelloPart, ConversationQuestions {
       this.deps.listChanged?.();
     }
 
-    const keys = this.deps.pageScopes.showing(sessionId).filter((key) => this.deps.hub.isOpen(key));
+    const keys = this.deps.pageScopes.showing(sessionId).filter((key) => this.deps.pageEvents.isOpen(key));
 
     if (keys.length === 0) {
       return;
@@ -328,8 +328,8 @@ export class Questions implements HelloPart, ConversationQuestions {
 
     const view = this.view(sessionId);
 
-    for (const key of this.deps.hub.changedKeys(keys, 'questions', view)) {
-      this.deps.hub.notify(key, QUESTIONS, { questions: view });
+    for (const key of this.deps.pageEvents.changedKeys(keys, 'questions', view)) {
+      this.deps.pageEvents.notify(key, QUESTIONS, { questions: view });
     }
   }
 

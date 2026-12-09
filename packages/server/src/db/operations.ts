@@ -12,7 +12,7 @@ export interface Operation {
 
 /**
  * Commands that created something, by sign-in, command and operation ID (architecture.md § Data model), so a command repeated after a lost
- * answer, a reconnect or a server restart creates nothing more. Written in the transaction that created it; see architecture.md § Store for logging.
+ * answer, a reconnect or a server restart creates nothing more. Written in the transaction that created it; see architecture.md § Standalone sessions, Repeated requests.
  */
 export class OperationQueries {
   readonly #find: StatementSync;

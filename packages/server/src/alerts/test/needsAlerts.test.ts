@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PageHub } from '../../page/pageHub.js';
+import { PageEvents } from '../../page/pageEvents.js';
 import { item, snapshot } from '../../test/viewFixtures.js';
 import { NeedsAlerts } from '../needsAlerts.js';
 import { PageTargets } from '../pageTargets.js';
@@ -7,15 +7,15 @@ import type { SystemNotifier } from '../systemAlerts.js';
 
 function setup() {
   const pages = new Set(['p1', 'p2']);
-  const hub = new PageHub({ isPage: (key) => pages.has(key), now: () => 0 });
+  const pageEvents = new PageEvents({ isPage: (key) => pages.has(key), now: () => 0 });
   const targets = new PageTargets();
   const notified: unknown[] = [];
   const notifier: SystemNotifier = { notify: (alerts, sound) => void notified.push({ alerts, sound }) } as SystemNotifier;
-  const alerts = new NeedsAlerts({ pages: targets, hub, isPage: (key) => pages.has(key), notifier, settings: () => ({ surface: 'web', needsYouSound: true }), pageUrl: async () => 'http://127.0.0.1:1/page/', log: () => {} });
+  const alerts = new NeedsAlerts({ pages: targets, pageEvents, isPage: (key) => pages.has(key), notifier, settings: () => ({ surface: 'web', needsYouSound: true }), pageUrl: async () => 'http://127.0.0.1:1/page/', log: () => {} });
   const open = (key: string) => {
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-    hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
     return frames;
   };
 

@@ -1,9 +1,10 @@
 import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseHolderRecord, recordPath } from '../record.js';
-import { writeRecord } from '../writeRecord.js';
+import { removeRecord, writeRecord } from '../writeRecord.js';
 
 const folders: string[] = [];
 
@@ -62,5 +63,71 @@ describe('writeRecord', () => {
     expect(parseHolderRecord(readFileSync(recordPath(folder), 'utf8'))?.pid).toBe(1);
     expect(readdirSync(folder)).toEqual(['holder.json']);
     expect(existsSync(recordPath(folder))).toBe(true);
+  });
+});
+
+/**
+ * Another process holding the record open for reading without sharing deletion, as .NET's File.OpenRead does; Node cannot open a file so, since
+ * libuv always shares deletion, which is why the server's own reads never refuse it.
+ */
+async function readerRefusingDelete(path: string): Promise<{ close: () => Promise<void> }> {
+  const child = spawn('pwsh', ['-NoProfile', '-NonInteractive', '-Command', `$f = [IO.File]::Open($env:RECORD, 'Open', 'Read', 'Read'); 'open'; [Console]::In.ReadLine()`], { env: { ...process.env, RECORD: path }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+
+  await new Promise((resolve, reject) => {
+    child.stdout.once('data', resolve);
+    child.once('exit', () => reject(new Error('The reader exited before it opened the record.')));
+  });
+
+  let open = true;
+
+  return {
+    close: async () => {
+      if (open) {
+        open = false;
+        child.stdin.end('\n');
+        await exited;
+      }
+    },
+  };
+}
+
+describe('removeRecord', () => {
+  it.skipIf(process.platform !== 'win32')('removes the record once a reader that does not share deletion closes it', async () => {
+    const folder = volantFolderWithRecord();
+    const reader = await readerRefusingDelete(recordPath(folder));
+
+    try {
+      await removeRecord(folder, 1, { sleep: reader.close });
+    } finally {
+      await reader.close();
+    }
+
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it.skipIf(process.platform !== 'win32')('gives up when such a reader holds the record open past the retry time, leaving the record', async () => {
+    const folder = volantFolderWithRecord();
+    const reader = await readerRefusingDelete(recordPath(folder));
+    let now = 0;
+
+    try {
+      await expect(removeRecord(folder, 1, { now: () => now, sleep: async (ms) => void (now += ms) })).rejects.toMatchObject({ code: 'EPERM' });
+    } finally {
+      await reader.close();
+    }
+
+    expect(readdirSync(folder)).toEqual(['holder.json']);
+  });
+
+  it("keeps another holder's record, and finds nothing to remove when there is no record", async () => {
+    const folder = volantFolderWithRecord();
+
+    await removeRecord(folder, 2);
+    expect(parseHolderRecord(readFileSync(recordPath(folder), 'utf8'))?.pid).toBe(1);
+
+    await removeRecord(folder, 1);
+    expect(readdirSync(folder)).toEqual([]);
+    await expect(removeRecord(folder, 1)).resolves.toBeUndefined();
   });
 });

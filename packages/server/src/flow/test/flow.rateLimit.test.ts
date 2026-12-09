@@ -143,6 +143,85 @@ describe('a held session at a limit', () => {
     expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ resetsAt: RESET + MINUTE });
   });
 
+  it('returns a run its turn end gave back to its approval to running, holding the approval, when the limit is read after the turn end', () => {
+    const h = new Harness();
+    const id = heldTask(h);
+
+    h.report(id, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    expect(h.item(1).status).toBe('awaiting-approval');
+
+    h.now += 1000;
+    h.act({ type: 'limit-found', sessionId: id, limit: USAGE });
+    expect(h.item(1)).toMatchObject({ status: 'running', error: null });
+    expect(h.approval(1)).toMatchObject({ state: 'pending' });
+  });
+
+  it('keeps in setup a setup whose turn end queued its task when the limit is read after the turn end, and finishes it at its next turn end', () => {
+    const h = new Harness();
+    const setup = heldSetup(h);
+
+    h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
+    h.act({ type: 'snooze', ticketId: 1, until: null });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null });
+    expect(h.status(1)).toBe('queued');
+
+    h.now += 1000;
+    expect(h.act({ type: 'limit-found', sessionId: setup, limit: USAGE })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'setup', error: null, queuedAt: null });
+    expect(h.store.sessions.session(setup)).toMatchObject({ outcome: null, rateLimit: { resetsAt: RESET } });
+    expect(mark(h, 1)).toBe('limited');
+
+    h.act({ type: 'state-observed', sessionId: setup, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null });
+    expect(h.status(1)).toBe('queued');
+  });
+
+  it('keeps no limit for a setup whose turn end started its task, so the setup session can still be released', () => {
+    const h = new Harness();
+    const setup = heldSetup(h);
+
+    h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
+    h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null });
+    expect(h.store.sessions.sessionsFor(1).map((session) => session.kind)).toEqual(['setup', 'task']);
+
+    h.now += 1000;
+    h.act({ type: 'limit-found', sessionId: setup, limit: USAGE });
+    expect(h.store.sessions.session(setup)!.rateLimit ?? null).toBeNull();
+    expect(h.status(1)).toBe('running');
+  });
+
+  it('blocks rather than fails a setup whose session ended without a worktree before its limit was read', () => {
+    const h = new Harness();
+    const [triage] = h.poll(issue('15619'));
+    const id = h.started(h.triaged(triage, 'dev:develop')[0]);
+
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    h.act({ type: 'roster', sessions: [] });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
+
+    h.now += 1000;
+    h.act({ type: 'limit-found', sessionId: id, limit: USAGE });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.setupAtLimit });
+  });
+
+  it('does not run again a work item blocked after its turn end, as when the server gave up on the limit', () => {
+    const h = new Harness();
+    const id = heldTask(h);
+
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
+    h.now += 1000;
+    h.act({ type: 'limit-skipped', sessionId: id, reason: 'input' });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
+
+    // A Codex rate-limit update gives the failed turn's limit a new reset.
+    h.now += 1000;
+    h.act({ type: 'limit-found', sessionId: id, limit: { ...USAGE, resetsAt: RESET + HOUR } });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
+  });
+
   it('ignores a limit read for a session in a turn', () => {
     const h = new Harness();
     const id = heldTask(h);

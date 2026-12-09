@@ -23,7 +23,7 @@ import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { declared } from '../../routes/test/declared.js';
 import type { ReplyTo } from '../../routes/routeHandler.js';
 import type { ConversationService } from '../conversation.js';
-import { PageHub } from '../../page/pageHub.js';
+import { PageEvents } from '../../page/pageEvents.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { questionIndex } from '../questions.js';
 import type { QuestionsDeps } from '../questions.js';
@@ -79,9 +79,9 @@ export function stored(store: Store, view: ReturnType<typeof world>): void {
 }
 
 
-/** The page's streams over these pages, as the server makes them. */
-export function hubOf(scopes: PageScopes, now: () => number = () => NOW): PageHub {
-  return new PageHub({ isPage: (key) => scopes.isPage(key), now });
+/** The page's events over these pages, as the server makes them. */
+export function pageEventsOf(scopes: PageScopes, now: () => number = () => NOW): PageEvents {
+  return new PageEvents({ isPage: (key) => scopes.isPage(key), now });
 }
 
 /** `select` as the server answers it (`selectWorkItem`), telling the service the page's scope changed, with a 200 answer held to its declaration. */
@@ -169,7 +169,7 @@ export class FakeHeld {
 export const settled = (check: () => void) => vi.waitFor(check, { timeout: 15_000 });
 
 /**
- * A service and its questions over world's work items, typing through `held`; with `list`, the page's list stream on its hub too, registered first and told of
+ * A service and its questions over world's work items, typing through `held`; with `list`, the page's list stream on its `PageEvents` too, registered first and told of
  * changes, as the server wires them.
  */
 export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }: Partial<ClaudeServiceDeps & Pick<QuestionsDeps, 'questionsSettled'>> = {}, list?: () => PageListGroup[]) {
@@ -182,15 +182,15 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   let id = 0;
   let hooks = true;
   const activity = new Activity();
-  /** A service with its own hub, as a new server makes them. */
-  const make = (hub = hubOf(scopes, () => held.clock)) => {
-    const stream = list === undefined ? null : new PageListStream(hub, { list, header: () => ({ notices: [], sources: [], repoRoots: [], schedules: [], providers: [] }), isPage: (key) => scopes.isPage(key) });
+  /** A service with its own `PageEvents`, as a new server makes them. */
+  const make = (pageEvents = pageEventsOf(scopes, () => held.clock)) => {
+    const stream = list === undefined ? null : new PageListStream(pageEvents, { list, header: () => ({ notices: [], sources: [], repoRoots: [], schedules: [], providers: [] }), isPage: (key) => scopes.isPage(key) });
 
     const deps: ClaudeServiceDeps = { providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
       pageScopes: scopes,
-      hub,
+      pageEvents,
       projectsDir: projects,
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
@@ -210,9 +210,9 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
     };
     const questions = declaredQuestions(questionsOf({ ...deps, ...(questionsSettled === undefined ? {} : { questionsSettled }) }));
 
-    return { hub, questions, service: declaredAnswers(claudeService({ ...deps, questions })) };
+    return { pageEvents, questions, service: declaredAnswers(claudeService({ ...deps, questions })) };
   };
-  const { hub, service, questions } = make();
+  const { pageEvents, service, questions } = make();
 
   stored(store, view);
   store.sessions.updateSession('s2', { launchId: 'launch-1' });
@@ -225,13 +225,13 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
     const key = pageOn(scopes, view.view, workItemId);
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-    hub.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
     return { key, frames };
   };
   const body = (key: string, patch: Record<string, unknown> = {}) => ({ pageKey: key, scopeGen: 1, opId: 'op-1', sessionId: 's2', launch: 'launch-1', text: 'Fix the build', ...patch });
 
-  return { store, view, service, questions, hub, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
+  return { store, view, service, questions, pageEvents, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
 }
 
 /** `run` for the page's work item once the router's scope check passes, or null when it refuses. */

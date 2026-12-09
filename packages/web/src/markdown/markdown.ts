@@ -617,7 +617,7 @@ export function renderInline(text: string): Markup {
 }
 
 /**
- * The Markdown a question card draws in a question's context and an option's description (architecture.md § Question cards): paragraphs,
+ * The Markdown a question card draws in a question's context and an option's description (architecture.md § Conversation view, Question cards): paragraphs,
  * lists, hard line breaks, emphasis, strikethrough, code spans and links. Anything else, such as a heading, a table, a picture or raw HTML,
  * stays text.
  */

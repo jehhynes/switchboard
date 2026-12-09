@@ -12,7 +12,7 @@ import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@volant/claud
 import { HolderError } from '@volant/holder';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
 import type { ConversationServiceDeps } from '../conversation.js';
-import type { PageHub } from '../../page/pageHub.js';
+import type { PageEvents } from '../../page/pageEvents.js';
 import type { InputOutcome } from '@volant/claude';
 import { readModel, pageList } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
@@ -243,7 +243,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('sends the primary response to windows when a reply is added', async () => {
-    const { service, hub, open } = setupSend();
+    const { service, pageEvents, open } = setupSend();
     const mine = open(2);
     const theirs = open(3);
 
@@ -251,22 +251,22 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await service.poll();
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { primaryResponse: 'Done.' } });
     // An event goes to the one window named.
-    hub.notify(mine.key, SETTINGS, { settings: { foldReplyDetails: true } });
+    pageEvents.notify(mine.key, SETTINGS, { settings: { foldReplyDetails: true } });
     expect(mine.frames.at(-1)).toMatchObject({ type: 'settings' });
     expect(theirs.frames.some((frame) => frame.type === 'settings') || theirs.frames.some((frame) => JSON.stringify(frame).includes('Done.'))).toBe(false);
   });
 
   it("emits each event in the form the page stream's declarations decode", async () => {
-    const { service, hub, store, body, scopes, view } = setupSend();
+    const { service, pageEvents, store, body, scopes, view } = setupSend();
     const key = pageOn(scopes, view.view, 2);
     const frames: Array<{ name: string; data: string }> = [];
 
-    hub.open(key, (frame) => frames.push({ name: /^event: (.*)$/m.exec(frame)![1]!, data: /^data: (.*)$/m.exec(frame)![1]! }));
+    pageEvents.open(key, (frame) => frames.push({ name: /^event: (.*)$/m.exec(frame)![1]!, data: /^data: (.*)$/m.exec(frame)![1]! }));
     await sendVia(service, body(key));
     await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } })}\n`);
     await service.poll();
-    hub.notify(key, SETTINGS, { settings: { foldReplyDetails: true } });
+    pageEvents.notify(key, SETTINGS, { settings: { foldReplyDetails: true } });
 
     const decoded = frames.map((frame) => decodePageEvent(frame.name, frame.data));
 
@@ -448,9 +448,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     store.conversations.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'voice', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1' });
     held.box = '[voice] half typed';
 
-    const { service, hub } = make();
+    const { service, pageEvents } = make();
 
-    hub.open(pageOn(scopes, view.view, 2), () => undefined);
+    pageEvents.open(pageOn(scopes, view.view, 2), () => undefined);
     await settled(() => expect(store.conversations.message('m-spoken')).toBeNull());
     service.stop();
     // The box held exactly what was typed, so it was cleared.
@@ -461,10 +461,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   it('settles messages a stopped server left open once a window shows their session: never typed again, cleared only in their launch, and given back to its composer', async () => {
     const { store, make, held, logs, scopes, view, activity } = setupSend();
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null };
-    const stream = ({ hub }: { hub: PageHub }) => {
+    const stream = ({ pageEvents }: { pageEvents: PageEvents }) => {
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-      hub.open(pageOn(scopes, view.view, 2), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+      pageEvents.open(pageOn(scopes, view.view, 2), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
       return frames;
     };
@@ -526,7 +526,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     const fourth = make();
     const shortFrames: Array<{ type: string; [field: string]: unknown }> = [];
-    const short = fourth.hub.open(pageOn(scopes, view.view, 2), (frame) => shortFrames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    const short = fourth.pageEvents.open(pageOn(scopes, view.view, 2), (frame) => shortFrames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
     short!.close();
     await settled(() => expect(store.conversations.message('m-closed')).toBeNull());
@@ -555,9 +555,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     // The box wraps the joined text, so it holds exactly what was typed.
     held.box = 'first half second half';
 
-    const { service, hub } = make();
+    const { service, pageEvents } = make();
 
-    hub.open(pageOn(scopes, view.view, 2), () => undefined);
+    pageEvents.open(pageOn(scopes, view.view, 2), () => undefined);
     await settled(() => expect([store.conversations.message('m-first'), store.conversations.message('m-second')]).toEqual([null, null]));
     service.stop();
     expect(held.writes).toEqual(['\u0015']);
@@ -587,9 +587,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     store.conversations.addMessage({ ...typed, id: 'm-first', text: 'first', opId: 'op-a' });
     store.conversations.addMessage({ ...typed, id: 'm-second', text: 'second', opId: 'op-b' });
 
-    const { service, hub } = make();
+    const { service, pageEvents } = make();
 
-    hub.open(pageOn(scopes, view.view, 2), () => undefined);
+    pageEvents.open(pageOn(scopes, view.view, 2), () => undefined);
     await settled(() => expect(store.conversations.message('m-second')).toBeNull());
     service.stop();
     expect(resolved).toEqual([['m-first', 'first'], ['m-second', 'second']]);

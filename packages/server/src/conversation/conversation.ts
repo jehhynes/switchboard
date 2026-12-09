@@ -21,7 +21,7 @@ import { ConversationLog } from './conversationLog.js';
 import type { ConversationDeps } from './conversationLog.js';
 import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
 import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
-import type { PageHub, Send } from '../page/pageHub.js';
+import type { PageEvents, Send } from '../page/pageEvents.js';
 import type { ConversationHistoryRequest, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import type { Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
 import type { RequestAnswer, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
@@ -286,8 +286,8 @@ export interface ConversationServiceDeps {
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
   activity: Activity;
   pageScopes: Pick<PageScopes, 'isPage' | 'listing' | 'scope' | 'showing'>;
-  /** The page's streams, which the service registers its `hello` part with and sends its events through. */
-  hub: Pick<PageHub, 'changed' | 'forget' | 'hello' | 'isOpen' | 'keys' | 'notify' | 'pages' | 'register' | 'remember' | 'shows'>;
+  /** The page's events, which the service registers its `hello` part with and sends its events through. */
+  pageEvents: Pick<PageEvents, 'changed' | 'forget' | 'hello' | 'isOpen' | 'keys' | 'notify' | 'pages' | 'register' | 'remember' | 'shows'>;
   questions: ConversationQuestions;
   /** Each provider's reader of the names its CLI gives sessions, by the provider's ID (architecture.md § Web page, Earlier sessions). */
   titles: ReadonlyMap<string, TitleReader>;
@@ -344,7 +344,7 @@ export class ConversationService {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
     }
 
-    deps.hub.register({ read: (key) => this.#readShown(key), hello: (key) => this.#hello(key), opened: (key, send) => this.#opened(key, send), closed: () => this.#followArtifacts() });
+    deps.pageEvents.register({ read: (key) => this.#readShown(key), hello: (key) => this.#hello(key), opened: (key, send) => this.#opened(key, send), closed: () => this.#followArtifacts() });
   }
 
   /**
@@ -460,7 +460,7 @@ export class ConversationService {
    */
   #titlesChanged(): void {
     if (this.#closed) return;
-    for (const key of this.deps.hub.pages()) {
+    for (const key of this.deps.pageEvents.pages()) {
       const id = this.deps.pageScopes.scope(key)?.workItemId;
       if (id != null) for (const session of this.deps.sessions.sessionsFor(id)) this.#titles.title(session);
     }
@@ -487,12 +487,12 @@ export class ConversationService {
     if (this.#closed) return;
     let changed = false;
     const read = new Map<string, unknown>();
-    for (const key of this.deps.hub.keys()) {
+    for (const key of this.deps.pageEvents.keys()) {
       const id = this.deps.pageScopes.scope(key)?.sessionId;
       const session = id == null ? null : this.deps.sessions.session(id);
       if (session === null) continue;
       if (!read.has(session.id)) read.set(session.id, this.#adapter(session)?.context?.(session) ?? null);
-      if (!this.deps.hub.shows(key, 'context', read.get(session.id))) changed = true;
+      if (!this.deps.pageEvents.shows(key, 'context', read.get(session.id))) changed = true;
     }
     if (changed) this.#sendSessions();
   }
@@ -590,9 +590,9 @@ export class ConversationService {
 
     for (const key of keys) {
       if (item.type === 'message') {
-        this.deps.hub.notify(key, MESSAGE, { message: item, ...extra });
+        this.deps.pageEvents.notify(key, MESSAGE, { message: item, ...extra });
       } else {
-        this.deps.hub.notify(key, REPLY, { reply: item });
+        this.deps.pageEvents.notify(key, REPLY, { reply: item });
       }
     }
 
@@ -611,8 +611,8 @@ export class ConversationService {
 
     if (session !== null && this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
       for (const key of this.deps.pageScopes.listing(session.workItemId)) {
-        if (this.deps.hub.changed(key, `unread ${session.workItemId}`, count)) {
-          this.deps.hub.notify(key, UNREAD, { workItemId: session.workItemId, count });
+        if (this.deps.pageEvents.changed(key, `unread ${session.workItemId}`, count)) {
+          this.deps.pageEvents.notify(key, UNREAD, { workItemId: session.workItemId, count });
         }
       }
     }
@@ -769,7 +769,7 @@ export class ConversationService {
 
   /** Sends each page its selected work item's entry when it changes without changing the selection. */
   workItemChanged(): void {
-    for (const key of this.deps.hub.keys()) {
+    for (const key of this.deps.pageEvents.keys()) {
       const scope = this.deps.pageScopes.scope(key);
 
       if (scope === null) {
@@ -778,8 +778,8 @@ export class ConversationService {
 
       const workItem = this.entry(scope.workItemId);
 
-      if (this.deps.hub.changed(key, 'workItem', workItem)) {
-        this.deps.hub.notify(key, WORK_ITEM, { workItem });
+      if (this.deps.pageEvents.changed(key, 'workItem', workItem)) {
+        this.deps.pageEvents.notify(key, WORK_ITEM, { workItem });
       }
     }
 
@@ -828,8 +828,8 @@ export class ConversationService {
   #hello(key: string): Partial<Hello> {
     const scope = this.deps.pageScopes.scope(key);
     if (scope === null) {
-      this.deps.hub.forget(key, 'state');
-      this.deps.hub.forget(key, 'workItem');
+      this.deps.pageEvents.forget(key, 'state');
+      this.deps.pageEvents.forget(key, 'workItem');
       return { scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [] };
     }
 
@@ -837,21 +837,21 @@ export class ConversationService {
     const page = scope.sessionId === null ? { items: [], more: false } : this.deps.conversations.conversation(scope.sessionId, null, PAGE_ITEMS, false);
     const state = this.state(scope);
 
-    this.deps.hub.remember(key, 'state', state);
+    this.deps.pageEvents.remember(key, 'state', state);
 
     const unread = scope.sessionId === null ? 0 : this.deps.conversations.unreadCount(scope.sessionId);
     const view = this.scopeView(scope)!;
 
-    this.deps.hub.remember(key, 'workItem', view.workItem);
+    this.deps.pageEvents.remember(key, 'workItem', view.workItem);
 
     if (view.workItem !== null) {
-      this.deps.hub.remember(key, `unread ${view.workItem.workItemId}`, view.workItem.unread);
+      this.deps.pageEvents.remember(key, `unread ${view.workItem.workItemId}`, view.workItem.unread);
     }
 
     const folder = this.#artifactFolder(scope, key);
     const session = current === null ? null : this.#shownView(scope, current);
 
-    this.deps.hub.remember(key, 'context', session?.context ?? null);
+    this.deps.pageEvents.remember(key, 'context', session?.context ?? null);
 
     return {
       scope: view,
@@ -882,7 +882,7 @@ export class ConversationService {
     const wanted = new Map<number, string>();
     const paged = new Set<number>();
 
-    for (const key of new Set([...this.deps.hub.keys(), ...(opening === undefined ? [] : [opening])])) {
+    for (const key of new Set([...this.deps.pageEvents.keys(), ...(opening === undefined ? [] : [opening])])) {
       const scope = this.deps.pageScopes.scope(key);
 
       if (scope?.cwd != null && scope.workItemId !== null) {
@@ -940,9 +940,9 @@ export class ConversationService {
 
   /** Sends an external artifact's change to the pages that show its work item. */
   #externalChanged(workItemId: number, change: { artifact: Artifact } | { path: string; removed: true }): void {
-    for (const key of this.deps.hub.keys()) {
+    for (const key of this.deps.pageEvents.keys()) {
       if (this.deps.pageScopes.isPage(key) && this.deps.pageScopes.scope(key)?.workItemId === workItemId) {
-        this.deps.hub.notify(key, ARTIFACT, artifactChange(change));
+        this.deps.pageEvents.notify(key, ARTIFACT, artifactChange(change));
       }
     }
   }
@@ -953,11 +953,11 @@ export class ConversationService {
       return;
     }
 
-    for (const key of this.deps.hub.keys()) {
+    for (const key of this.deps.pageEvents.keys()) {
       const scope = this.deps.pageScopes.scope(key);
 
       if (scope?.workItemId === workItemId && scope.cwd !== null && artifactsDir(scope.cwd, workItemId) === dir) {
-        this.deps.hub.notify(key, ARTIFACT, artifactChange(change));
+        this.deps.pageEvents.notify(key, ARTIFACT, artifactChange(change));
       }
     }
   }
@@ -980,14 +980,14 @@ export class ConversationService {
     for (const key of keys) {
       const scope = this.deps.pageScopes.scope(key);
 
-      if (scope === null || !this.deps.hub.isOpen(key)) {
+      if (scope === null || !this.deps.pageEvents.isOpen(key)) {
         continue;
       }
 
       const state = this.state(scope);
 
-      if (this.deps.hub.changed(key, 'state', state)) {
-        this.deps.hub.notify(key, STATE, { state });
+      if (this.deps.pageEvents.changed(key, 'state', state)) {
+        this.deps.pageEvents.notify(key, STATE, { state });
       }
     }
   }
@@ -1005,8 +1005,8 @@ export class ConversationService {
   /** Tells each window whose work item or current session changed, which then starts from empty with a fresh `hello`. */
   scopesChanged(keys: string[]): void {
     for (const key of keys) {
-      this.deps.hub.notify(key, SCOPE, { scope: this.scopeView(this.deps.pageScopes.scope(key)) });
-      this.deps.hub.notify(key, HELLO, this.deps.hub.hello(key));
+      this.deps.pageEvents.notify(key, SCOPE, { scope: this.scopeView(this.deps.pageScopes.scope(key)) });
+      this.deps.pageEvents.notify(key, HELLO, this.deps.pageEvents.hello(key));
     }
 
     if (keys.length > 0) {
@@ -1024,7 +1024,7 @@ export class ConversationService {
     this.#sendSessions();
 
     // A state reported with `report stage`, or a turn or session that ended, which makes the state shown old.
-    this.#stateChanged(this.deps.hub.keys());
+    this.#stateChanged(this.deps.pageEvents.keys());
     this.workItemChanged();
   }
 
@@ -1041,7 +1041,7 @@ export class ConversationService {
 
   /** Sends each window its current session when its view differs from the one it was last sent. */
   #sendSessions(): void {
-    for (const key of this.deps.hub.keys()) {
+    for (const key of this.deps.pageEvents.keys()) {
       const scope = this.deps.pageScopes.scope(key);
       const session = scope?.sessionId == null ? null : this.deps.sessions.session(scope.sessionId);
 
@@ -1051,10 +1051,10 @@ export class ConversationService {
 
       const view = this.#shownView(scope!, session);
 
-      this.deps.hub.remember(key, 'context', view.context ?? null);
+      this.deps.pageEvents.remember(key, 'context', view.context ?? null);
 
-      if (this.deps.hub.changed(key, 'session', view)) {
-        this.deps.hub.notify(key, SESSION, { session: view });
+      if (this.deps.pageEvents.changed(key, 'session', view)) {
+        this.deps.pageEvents.notify(key, SESSION, { session: view });
       }
     }
   }
@@ -1302,7 +1302,7 @@ export class ConversationService {
       this.#sendSessions();
 
       // A window that closed while the message was settled gets it when a window shows the session again.
-      if (giveBack && this.deps.pageScopes.showing(message.sessionId).every((key) => !this.deps.hub.isOpen(key))) {
+      if (giveBack && this.deps.pageScopes.showing(message.sessionId).every((key) => !this.deps.pageEvents.isOpen(key))) {
         this.#toGiveBack.set(message.sessionId, [...(this.#toGiveBack.get(message.sessionId) ?? []), gone]);
       }
 

@@ -97,7 +97,7 @@ import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { workItemActionRoutes } from './work-item-actions/rowCommands.js';
 import { NOTICE, VIEWED } from '@volant/shared/routes/pageEvents';
-import { PageHub } from './page/pageHub.js';
+import { PageEvents } from './page/pageEvents.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { PageListStream } from './read-model/pageListStream.js';
@@ -418,9 +418,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
   const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) } });
   // The bell's notices' first times and dismissals, and the one-time notices (architecture.md § Web page, List header).
-  // The page's streams, which every feature publishes through (architecture.md § Web page).
-  const hub = new PageHub({ isPage: (key) => scopes.isPage(key), now });
-  const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => hub.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => hub.notify(key, NOTICE, { notice }) });
+  // The page's events, which every feature sends through (architecture.md § Web page).
+  const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now });
+  const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => pageEvents.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => pageEvents.notify(key, NOTICE, { notice }) });
   const builder = new SnapshotBuilder({
     inputs: () => services.snapshotInputs(),
     inThread: (inputs) => {
@@ -440,7 +440,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     log,
   });
-  const alerts = new NeedsAlerts({ pages: pageTargets, hub, isPage: (key) => scopes.isPage(key), notifier: options.notifier ?? systemNotifier(log), settings: () => settings().alerts, pageUrl: () => address.url(), log });
+  const alerts = new NeedsAlerts({ pages: pageTargets, pageEvents, isPage: (key) => scopes.isPage(key), notifier: options.notifier ?? systemNotifier(log), settings: () => settings().alerts, pageUrl: () => address.url(), log });
   // The ignored folders the Changes tree's Explore shows, and the file view reads (architecture.md § Web page, Changes).
   const explorer: ExplorerDeps = {
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), explorerFolders: (root) => store.pageState.explorerFolders(root), addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at) },
@@ -450,7 +450,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const pageChanges = new PageChanges({
     folders: (scope) => explorerFolders(explorer, scope),
     viewed: { list: (workItemId, range) => store.pageState.viewedFiles(workItemId, range), set: (workItemId, range, path, hash) => store.pageState.setViewedFile(workItemId, path, hash, now(), range) },
-    viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => hub.notify(key, VIEWED, { workItemId, ...payload })),
+    viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => pageEvents.notify(key, VIEWED, { workItemId, ...payload })),
   });
   const pageStack = new PageStack({ codeHosts, pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId), workItemAt: (path) => store.work.workItemAtWorktree(path) });
   const pageTree = new PageTree({ folders: (scope) => explorerFolders(explorer, scope) });
@@ -477,7 +477,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     operations: store.operations,
     transaction: (run) => store.transaction(run),
     pageScopes: scopes,
-    hub,
+    pageEvents,
     providerView: (session) => sessionViewOf(registered.all(), session),
     tracked: (session) => followsTurns(registered, session),
     actor: (key) => scopes.signInOf(key),
@@ -486,7 +486,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
   });
-  const listStream = new PageListStream(hub, {
+  const listStream = new PageListStream(pageEvents, {
     list: listNow,
     header: () => pageHeader(views().model, notices.header(views().model.notices)),
     isPage: (key) => scopes.isPage(key),
@@ -504,7 +504,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     sessions: store.sessions,
     work: store.work,
     pageScopes: scopes,
-    hub,
+    pageEvents,
     questions,
     volantFolder,
     artifactTagged: (cwd, real) => {
@@ -525,9 +525,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     messageAdded: titles.messageAdded,
     log,
   });
-  hub.register(questions);
-  const tabChoice = new TabChoice(hub, scopes, store.pageState);
-  const pageSettings = new PageSettings(hub, () => settings().web);
+  pageEvents.register(questions);
+  const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
+  const pageSettings = new PageSettings(pageEvents, () => settings().web);
 
   config.onReload((next) => {
     remote.read(next.settings.web);
@@ -595,7 +595,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     routes,
     activity,
-    ...pageApp({ access: store.access, now, remote, address, scopes, pageTargets, notices, hub, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+    ...pageApp({ access: store.access, now, remote, address, scopes, pageTargets, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), now }),
     busy: () => store.sessions.activeSessions().length > 0,

@@ -1,5 +1,5 @@
 import { LIST } from '@volant/shared/routes/pageEvents';
-import type { PageHub } from '../page/pageHub.js';
+import type { PageEvents } from '../page/pageEvents.js';
 import type { PageHeader, PageListGroup } from './readModel.js';
 
 export interface PageListStreamDeps {
@@ -17,15 +17,15 @@ export interface PageListStreamDeps {
  */
 export class PageListStream {
   constructor(
-    private readonly hub: Pick<PageHub, 'register' | 'remember' | 'pages' | 'changedKeys' | 'notify'>,
+    private readonly pageEvents: Pick<PageEvents, 'register' | 'remember' | 'pages' | 'changedKeys' | 'notify'>,
     private readonly deps: PageListStreamDeps,
   ) {
-    hub.register({ hello: (key) => (deps.isPage(key) ? this.#hello(key) : {}) });
+    pageEvents.register({ hello: (key) => (deps.isPage(key) ? this.#hello(key) : {}) });
   }
 
   /** Sends each page its list when it or its header changed. */
   changed(): void {
-    const pages = this.hub.pages();
+    const pages = this.pageEvents.pages();
 
     if (pages.length === 0) {
       return;
@@ -33,15 +33,15 @@ export class PageListStream {
 
     const event = this.#event();
 
-    for (const key of this.hub.changedKeys(pages, 'list', event)) {
-      this.hub.notify(key, LIST, event);
+    for (const key of this.pageEvents.changedKeys(pages, 'list', event)) {
+      this.pageEvents.notify(key, LIST, event);
     }
   }
 
   #hello(key: string): { groups: PageListGroup[]; header: PageHeader } {
     const event = this.#event();
 
-    this.hub.remember(key, 'list', event);
+    this.pageEvents.remember(key, 'list', event);
     return event;
   }
 

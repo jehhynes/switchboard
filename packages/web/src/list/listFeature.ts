@@ -223,7 +223,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       const key = rowKey(entry.row);
       listFocus = key;
       const hidden = !search.filtered(listed.get().groups).groups.some((group) => group.rows.some((row) => rowKey(row) === key));
-      if (hidden) search.clearAll();
+      if (hidden) search.clear();
       // Its group and band open.
       groups.show(entry.group.key, entry.row.band);
       void selecting.select(entry.row.workItemId);
