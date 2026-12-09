@@ -111,8 +111,9 @@ describe('removeRecord', () => {
     const reader = await readerRefusingDelete(recordPath(folder));
     let now = 0;
 
+    // Each wait passes any retry time: on Node 26 each refused removal itself takes about 100 ms, which the fake clock does not count.
     try {
-      await expect(removeRecord(folder, 1, { now: () => now, sleep: async (ms) => void (now += ms) })).rejects.toMatchObject({ code: 'EPERM' });
+      await expect(removeRecord(folder, 1, { now: () => now, sleep: async () => void (now += 60_000) })).rejects.toMatchObject({ code: 'EPERM' });
     } finally {
       await reader.close();
     }

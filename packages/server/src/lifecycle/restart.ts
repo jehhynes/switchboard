@@ -277,7 +277,7 @@ export function reportReady(channel: Pick<NodeJS.Process, 'send' | 'connected' |
   if (channel.send !== undefined) {
     channel.send(READY_MESSAGE, () => {
       if (channel.connected) {
-        channel.disconnect();
+        channel.disconnect?.();
       }
     });
   }

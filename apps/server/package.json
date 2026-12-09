@@ -23,7 +23,7 @@
     "@volant/shared": "*"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.0.0",
     "@volant/chrome": "*",
     "esbuild": "^0.28.2",
     "mermaid": "^12.3.0",

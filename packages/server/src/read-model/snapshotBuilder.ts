@@ -232,7 +232,7 @@ export class SnapshotBuilder {
       this.#worker = new Worker(worker.script, { workerData: worker.data });
       this.#worker.unref();
       this.#worker.on('message', (reply: SnapshotReply) => this.#reply(reply));
-      this.#worker.on('error', (error) => this.#fail(error));
+      this.#worker.on('error', (error) => this.#fail(error as Error));
       this.#worker.on('exit', (code) => {
         if (!this.#closed) {
           this.#fail(new Error(`it exited with code ${code}`));

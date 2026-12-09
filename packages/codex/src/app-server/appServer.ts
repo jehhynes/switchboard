@@ -139,8 +139,9 @@ async function connectDaemon(deps: AppServerDeps, receive: (message: Json) => vo
   });
   const proxy = spawn(deps.codexPath(), ['app-server', 'proxy'], { env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   const socket = new WebSocket('ws://localhost', {
-    // proxy forwards the control socket, including the WebSocket handshake and framing.
-    createConnection: () => Duplex.from({ readable: proxy.stdout, writable: proxy.stdin }) as never,
+    // proxy forwards the control socket, including the WebSocket handshake and framing. Node accepts a { readable, writable } pair, which
+    // @types/node's Duplex.from omits.
+    createConnection: () => Duplex.from({ readable: proxy.stdout, writable: proxy.stdin } as never) as never,
     handshakeTimeout: 10_000,
     maxPayload: 64 * 1024 * 1024,
   });
