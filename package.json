@@ -5,7 +5,7 @@
   "license": "MIT",
   "description": "Local software factory: triages assigned tickets into playbooks and runs them in Claude Code sessions.",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=26"
   },
   "workspaces": [
     "packages/shared",
@@ -38,5 +38,9 @@
   "devDependencies": {
     "typescript": "^5.9.0",
     "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "node-pty@1.2.0-beta.18": true
   }
 }
