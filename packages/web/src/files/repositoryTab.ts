@@ -1,4 +1,4 @@
-// What the Changes and Files tabs keep and do alike (PRD R129; architecture.md § Web page, Files): each holds, in its own slice, its tree's
+// What the Changes and Files tabs keep and do alike (PRD R129; architecture.md § Web page, Files tab): each holds, in its own slice, its tree's
 // choices over the reads both share, the tree's flyout, the file its file view shows and the lines selected; these plain functions give a tab
 // the commands over them, run by its owner on its own slice.
 import { read as readRoute } from '../connection/call.js';
