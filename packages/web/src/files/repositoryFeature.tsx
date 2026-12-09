@@ -102,8 +102,9 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const ticks = viewedTicks({
     repository: repo,
     changes,
-    scopeGen: () => session.scope()?.scopeGen ?? -1,
-    markViewed: (tick) => call(ports.post, MARK_VIEWED, { opId: ports.newOp(), ...tick }),
+    scope: () => ({ pageKey: connection.key(), scopeGen: session.scope()?.scopeGen ?? -1 }),
+    // With the page key the tick was clicked under, not the one the page has when a queued tick goes.
+    markViewed: ({ pageKey, ...tick }) => call((name, body, options) => ports.post(name, { ...body, pageKey }, options), MARK_VIEWED, { opId: ports.newOp(), ...tick }),
     workItemId: () => session.scope()?.workItemId ?? null,
   });
   const files = filesSlice(store, {

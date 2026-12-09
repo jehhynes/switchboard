@@ -16,10 +16,16 @@ export interface ViewedTicksDeps {
   changes: Pick<ChangesSlice, 'get' | 'tickCollapse' | 'setCollapsed' | 'remoteTick' | 'refresh'>;
   /** The work item the page shows, which a `viewed` event must name. */
   workItemId(): number | null;
-  /** The scope generation the page shows, which a tick is posted at. */
-  scopeGen(): number;
-  /** Ticks a file viewed, or clears its tick, for the conversation at `scopeGen`. */
-  markViewed(tick: Omit<ViewedTick, 'opId'>): Promise<Called<{ path: string; hash: string; viewed: boolean }>>;
+  /** The page key and scope generation the page shows, which a tick is posted with. */
+  scope(): TickScope;
+  /** Ticks a file viewed, or clears its tick, for the conversation the page key showed at `scopeGen`. */
+  markViewed(tick: Omit<ViewedTick, 'opId'> & { pageKey: string | null }): Promise<Called<{ path: string; hash: string; viewed: boolean }>>;
+}
+
+/** The page key and scope generation a tick was clicked under; a new stream's key numbers its scope generations anew. */
+interface TickScope {
+  pageKey: string | null;
+  scopeGen: number;
 }
 
 /** The Viewed ticks of the Changes tab's files and of the tree's uncommitted files. */
@@ -28,38 +34,38 @@ export function viewedTicks(deps: ViewedTicksDeps) {
   /**
    * The ticks being posted, by the server's tick they set: the work item's, the file's content and, for a list to a commit, its range; every
    * list to disk shares one tick, so the tree's tick and a diff's of the same file post one after the other. Each holds the last click's
-   * choice and the scope generation it was clicked in.
+   * choice and the page key and scope generation it was clicked under.
    */
-  const ticking = new Map<string, { viewed: boolean; scopeGen: number }>();
+  const ticking = new Map<string, { viewed: boolean } & TickScope>();
 
   /**
-   * Posts a file's tick, one post at a time per server tick, the last click's choice sent at the scope generation it was clicked in once the
-   * post on its way answers, so the server ends where the page shows; `range` is the range the row was shown in, kept for every post, even after
-   * another range is chosen meanwhile. A refusal shows the tick as it was, says why and reads again (`refused`), unless a click in a later
-   * scope generation is still to post.
+   * Posts a file's tick, one post at a time per server tick, the last click's choice sent with the page key and scope generation it was clicked
+   * under once the post on its way answers, so the server ends where the page shows; `range` is the range the row was shown in, kept for every
+   * post, even after another range is chosen meanwhile. A refusal shows the tick as it was, says why and reads again (`refused`), unless a click
+   * under a later key or scope generation is still to post.
    */
   const post = async (path: string, hash: string, range: ChangeRange, want: boolean, refused: (sent: boolean, error: string) => void): Promise<void> => {
-    const scopeGen = deps.scopeGen();
+    const { pageKey, scopeGen } = deps.scope();
     const id = `${repository.get().for ?? ''} ${range.to === 'worktree' ? 'worktree' : `${range.from}..${range.to}`} ${hash} ${path}`;
     const running = ticking.get(id);
 
     if (running !== undefined) {
-      running.viewed = want;
-      running.scopeGen = scopeGen;
+      Object.assign(running, { viewed: want, pageKey, scopeGen });
       return;
     }
 
-    const tick = { viewed: want, scopeGen };
+    const tick = { viewed: want, pageKey, scopeGen };
+    const sameScope = (sent: TickScope): boolean => tick.pageKey === sent.pageKey && tick.scopeGen === sent.scopeGen;
 
     ticking.set(id, tick);
 
     try {
-      for (let sent: { viewed: boolean; scopeGen: number } | null = null; sent === null || tick.viewed !== sent.viewed || tick.scopeGen !== sent.scopeGen; ) {
+      for (let sent: typeof tick | null = null; sent === null || tick.viewed !== sent.viewed || !sameScope(sent); ) {
         sent = { ...tick };
 
-        const answer = await deps.markViewed({ scopeGen: sent.scopeGen, path, hash, viewed: sent.viewed, from: range.from, to: range.to });
+        const answer = await deps.markViewed({ pageKey: sent.pageKey, scopeGen: sent.scopeGen, path, hash, viewed: sent.viewed, from: range.from, to: range.to });
 
-        if ('failed' in answer && tick.scopeGen === sent.scopeGen) {
+        if ('failed' in answer && sameScope(sent)) {
           refused(sent.viewed, String(answer.failed.body['error'] ?? `Switchboard could not load this (status ${answer.failed.status}). Try again.`));
           return;
         }
