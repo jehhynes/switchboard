@@ -1,8 +1,4 @@
-import MarkdownIt from 'markdown-it';
-import type StateBlock from 'markdown-it/lib/rules_block/state_block.mjs';
-import type StateCore from 'markdown-it/lib/rules_core/state_core.mjs';
-import type StateInline from 'markdown-it/lib/rules_inline/state_inline.mjs';
-import type Token from 'markdown-it/lib/token.mjs';
+import MarkdownIt, { type StateBlock, type StateCore, type StateInline, type Token } from 'markdown-it';
 import { full as emoji } from 'markdown-it-emoji';
 import footnote from 'markdown-it-footnote';
 import { KEPT_CHARS, KEPT_ENTRIES, KEPT_LONGEST, textCache } from './lru.js';
@@ -13,6 +9,11 @@ import { KEPT_CHARS, KEPT_ENTRIES, KEPT_LONGEST, textCache } from './lru.js';
  * rules of their own, only without attributes, and drawn by this file. Tables, code spans and fences as GitHub draws them.
  */
 const markdown = new MarkdownIt({ html: false, linkify: true, breaks: false });
+
+// As markdown-it 14 did: a link without a scheme (`www.example.com`, `example.com/a`), and a web address with a user name, are links.
+const LINKIFY = { fuzzyLink: true, urlAuth: true };
+
+markdown.linkify.set(LINKIFY);
 
 /** Which link targets open in the browser: web pages; a path or a `file:` URI opens in the page's file tab, and any other scheme shows as text. */
 export function webLink(url: string): boolean {
@@ -495,7 +496,7 @@ function finish(state: StateCore): void {
       const list = tokens[back]!;
 
       if ((list.type === 'bullet_list_open' || list.type === 'ordered_list_open') && list.level === item.level - 1) {
-        if (!(list.attrGet('class') ?? '').split(' ').includes('contains-task-list')) {
+        if (!String(list.attrGet('class') ?? '').split(' ').includes('contains-task-list')) {
           list.attrJoin('class', 'contains-task-list');
         }
 
@@ -624,6 +625,7 @@ export function renderInline(text: string): Markup {
 const cardMarkdown = new MarkdownIt('zero', { html: false, linkify: true, breaks: false }).enable(['list', 'newline', 'escape', 'entity', 'backticks', 'emphasis', 'strikethrough', 'link', 'autolink', 'linkify']);
 
 cardMarkdown.validateLink = markdown.validateLink;
+cardMarkdown.linkify.set(LINKIFY);
 
 /** A card's context or description as markup, its links as `renderMarkdown` draws them. */
 export function renderCardText(text: string): Markup {

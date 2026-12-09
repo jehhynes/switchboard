@@ -227,6 +227,8 @@ describe('GitHub-flavoured Markdown', () => {
     expect(renderInline('~~gone~~ ~5 min')).toBe('<s>gone</s> ~5 min');
     expect(renderInline('see https://a.example/x and www.example.com')).toBe('see <a href="https://a.example/x" target="_blank" rel="noopener noreferrer">https://a.example/x</a> and <a href="http://www.example.com" target="_blank" rel="noopener noreferrer">www.example.com</a>');
     expect(renderInline('mail me@example.com')).toBe('mail <a href="mailto:me@example.com">me@example.com</a>');
+    expect(renderInline('docs at example.com/a')).toBe('docs at <a href="http://example.com/a" target="_blank" rel="noopener noreferrer">example.com/a</a>');
+    expect(renderInline('at https://me:key@example.com/x')).toBe('at <a href="https://me:key@example.com/x" target="_blank" rel="noopener noreferrer">https://me:key@example.com/x</a>');
     expect(renderMarkdown('one  \ntwo\\\nthree\nfour')).toBe('<p>one<br>\ntwo<br>\nthree\nfour</p>\n');
   });
 
@@ -336,6 +338,10 @@ describe("a question card's Markdown (renderCardText)", () => {
     expect(host.querySelector('a[href="https://example.com/docs"]')?.getAttribute('target')).toBe('_blank');
     expect(host.querySelector('a[href="https://example.com/docs"]')?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(host.querySelector('a.path-link')?.getAttribute('data-target')).toBe('D:/x/plan.md');
+  });
+
+  it('links a web address without a scheme or with a user name, as replies do', () => {
+    expect([...card('See www.example.com, example.com/a and https://me:key@example.com/x.').querySelectorAll('a')].map((one) => one.getAttribute('href'))).toEqual(['http://www.example.com', 'http://example.com/a', 'https://me:key@example.com/x']);
   });
 
   it('joins a hard-wrapped paragraph and breaks a line at a backslash, as replies do', () => {
