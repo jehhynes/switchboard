@@ -1,6 +1,7 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PICKER_FILES } from '@volant/shared/routes/sessionInputRoutes';
+import { readInScope } from '../access/pageScopes.js';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 
@@ -81,10 +82,10 @@ export function pickerFilesRoute(): RouteHandler {
         return none;
       }
 
-      const files = await findFiles(scope.cwd, q);
-
       // The page may have moved to another work item or session, or its work item to another folder, while the folder was walked.
-      return scope.recheck(true) ?? { status: 200, body: { files } };
+      const listed = await readInScope(scope, (now) => findFiles(now.cwd!, q), { session: true });
+
+      return 'value' in listed ? { status: 200, body: { files: listed.value } } : listed;
     },
     { refused: () => none },
   );

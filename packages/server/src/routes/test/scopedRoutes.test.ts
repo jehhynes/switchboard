@@ -265,7 +265,7 @@ describe('a read that answers after an await', () => {
     expect(raw!.route).toBe(LOCAL_FILE_RAW);
   });
 
-  it.each(scopeMoves)('lists the picker’s files only while the scope held: %s while it walked the folder', async (_name, move) => {
+  it.each(scopeMoves)('lists the picker’s files in the scope the page shows now: %s while it walked the folder', async (name, move) => {
     const dir = mkdtempSync(join(tmpdir(), 'scoped-picker-'));
 
     try {
@@ -281,7 +281,10 @@ describe('a read that answers after an await', () => {
       const answer = pickerFilesRoute().answer({ q: '' }, { key: t.page, remote: false, scopes: t.scopes });
 
       move?.(t, join(dir, 'second'));
-      expect(await answer).toEqual(move === null ? { status: 200, body: { files: [{ path: 'a.txt', dir: false }] } } : changed);
+      // A new session or folder of the same work item walks the folder once more, in the scope now.
+      const listed = name === 'its folder changed' ? 'b.txt' : 'a.txt';
+
+      expect(await answer).toEqual(name === 'it opened another work item' ? changed : { status: 200, body: { files: [{ path: listed, dir: false }] } });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
