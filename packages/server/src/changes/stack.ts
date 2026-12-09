@@ -8,6 +8,7 @@ import { BASE_REFS, etagOf, noFolder } from './changes.js';
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit } from '../git/command.js';
 import type { Git } from '../git/command.js';
+import { readInScope } from '../access/pageScopes.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 
 /**
@@ -496,12 +497,13 @@ export class PageStack {
       return unread;
     }
 
-    const answer = await this.#read(scope, refresh === '1');
-    const moved = scope.recheck();
+    const read = await readInScope(scope, (now) => this.#read(now, refresh === '1'));
 
-    if (moved !== null) {
-      return moved;
+    if (!('value' in read)) {
+      return read;
     }
+
+    const answer = read.value;
 
     if ('error' in answer) {
       return { status: 409, body: answer };
@@ -514,7 +516,7 @@ export class PageStack {
 
       return workItem === null ? link : { ...link, workItem };
     });
-    const body = { scopeGen: scope.scopeGen, ...answer.view, links };
+    const body = { scopeGen: read.scope.scopeGen, ...answer.view, links };
 
     return { status: 200, body, etag: etagOf(body) };
   }

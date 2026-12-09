@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import type { CodeHost, StackQuery, StackResult } from '@switchboard/domain/contract/codeHost';
 import { GithubCodeHost } from '@switchboard/github';
 import type { Gh, GhResult } from '@switchboard/github';
@@ -699,5 +699,28 @@ describe('PageStack caching and refusals', gitTimeout, () => {
 
     move({ scopeGen: 2, workItemId: 8 });
     expect(await reading).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+  });
+
+  it("reads the first session's folder when the work item's first session started in another folder during the read", async () => {
+    const checkout = stackRepo();
+    const worktree = stackRepo();
+    /** The folders git ran in, in order. */
+    const folders = new Set<string>();
+
+    worktree.git('checkout', '-q', '-b', 'moved-here');
+
+    const { stack, move } = page(checkout.root, {
+      git: (args, cwd, options) => {
+        if (folders.size === 0) {
+          move({ cwd: worktree.root, folder: worktree.root, scopeGen: 2, sessionId: 's1' });
+        }
+
+        folders.add(resolve(cwd));
+        return nodeGit(args, cwd, options);
+      },
+    });
+
+    expect(declared(STACK, await stack.stack('p'))).toMatchObject({ status: 200, body: { scopeGen: 2, branch: 'moved-here' } });
+    expect([...folders]).toEqual([resolve(checkout.root), resolve(worktree.root)]);
   });
 });

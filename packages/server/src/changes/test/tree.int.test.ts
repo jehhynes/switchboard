@@ -87,6 +87,38 @@ describe('PageTree.tree', gitTimeout, () => {
 
     expect(await tree.tree('p')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
   });
+
+  it("lists the first session's folder when the work item's first session started in another folder while git listed, and refuses one that moved again", async () => {
+    const checkout = repo();
+    const worktree = makeRepo({ 'only.md': 'one\n' });
+    const listed: string[] = [];
+    /** The folders the page moves to, one at each listing. */
+    const moves = [worktree.root];
+    const { tree, move } = page(checkout.root, {
+      git: async (args, cwd) => {
+        if (args[0] === 'ls-files') {
+          listed.push(cwd);
+
+          const next = moves.shift();
+
+          if (next !== undefined) {
+            move({ cwd: next, folder: next, scopeGen: listed.length + 1, sessionId: 's1' });
+          }
+        }
+
+        return nodeGit(args, cwd);
+      },
+    });
+
+    expect(declared(TREE, await tree.tree('p'))).toMatchObject({ status: 200, body: { scopeGen: 2, paths: ['only.md'] } });
+    expect(listed).toEqual([checkout.root, worktree.root]);
+
+    listed.length = 0;
+    move({ cwd: checkout.root, folder: checkout.root });
+    moves.push(worktree.root, checkout.root);
+    expect(await tree.tree('p')).toMatchObject({ status: 409, body: { code: 'scope-changed' } });
+    expect(listed).toEqual([checkout.root, worktree.root]);
+  });
 });
 
 /** A repository whose git ignores .wip, out, dist, node_modules and *.log, with something in each. */
@@ -157,6 +189,17 @@ describe('PageTree.tree, ignored entries', gitTimeout, () => {
     const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2, workItemId: 8 }), ['.wip']) });
 
     expect(await tree.tree('p', 'dist')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
+  });
+
+  it("lists the folder in the first session's folder when the work item's first session started in another folder while it read", async () => {
+    const checkout = repo();
+    const worktree = ignoring();
+    let reads = 0;
+    // The checkout has no .wip, so the first read's answer would be 404.
+    const { tree, move } = page(checkout.root, { folders: async () => (++reads === 1 && move({ cwd: worktree.root, folder: worktree.root, scopeGen: 2, sessionId: 's1' }), ['.wip']) });
+
+    expect(declared(TREE, await tree.tree('p', '.wip'))).toMatchObject({ status: 200, body: { scopeGen: 2, dir: '.wip', ignored: ['.wip/artifacts/', '.wip/notes.md'] } });
+    expect(reads).toBe(2);
   });
 });
 
@@ -308,6 +351,24 @@ describe('PageTree.search', gitTimeout, () => {
 
     expect(await search(tree, 'alpha')).toMatchObject({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect((await tree.search('other', new URLSearchParams({ q: 'a', gen: '1' }))).status).toBe(403);
+  });
+
+  it("searches the first session's folder when the work item's first session started in another folder while git searched", async () => {
+    const checkout = repo();
+    const worktree = makeRepo({ 'only.md': 'alpha here\n' });
+    const searched: string[] = [];
+    const { tree, move } = page(checkout.root, {
+      spawnGit: (command, args, options) => {
+        if (searched.push(String(options.cwd)) === 1) {
+          move({ cwd: worktree.root, folder: worktree.root, scopeGen: 2, sessionId: 's1' });
+        }
+
+        return spawn(command, args, options);
+      },
+    });
+
+    expect(declared(SEARCH, await search(tree, 'alpha'))).toMatchObject({ status: 200, body: { scopeGen: 2, files: [{ path: 'only.md', matches: [{ line: 1 }] }] } });
+    expect(searched).toEqual([checkout.root, worktree.root]);
   });
 
   it("leaves a newer search's record when an older search's git ends", async () => {

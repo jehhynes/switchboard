@@ -148,6 +148,43 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
   return { ...scope, sessionId, recheck, follow };
 }
 
+/**
+ * Runs a read that names no scope generation for the scope the router checked, and once more in the page's scope now when that scope moved
+ * while it read but the page still shows the same work item in a folder, as when the work item's first session starts in its worktree. The
+ * recheck's refusal (`recheck(session)`) when the scope moved to another work item or no folder, or moved again during the second read. `drop`
+ * releases a value that is not answered.
+ */
+export async function readInScope<T>(scope: WorkItemScope, read: (scope: WorkItemScope) => Promise<T>, { session = false, drop }: { session?: boolean; drop?: (value: T) => void } = {}): Promise<{ scope: WorkItemScope; value: T } | ScopeRefusal> {
+  const first = await read(scope);
+  const moved = scope.recheck(session);
+
+  if (moved === null) {
+    return { scope, value: first };
+  }
+
+  drop?.(first);
+
+  const now = scope.follow();
+
+  if (!('recheck' in now)) {
+    return now;
+  }
+
+  if (now.cwd === null) {
+    return moved;
+  }
+
+  const again = await read(now);
+  const still = now.recheck(session);
+
+  if (still !== null) {
+    drop?.(again);
+    return still;
+  }
+
+  return { scope: now, value: again };
+}
+
 /** What a web page may see: its selected work item and session (architecture.md § Window scope). */
 export interface PageScope {
   /** The web page, bound to the work item it selected (architecture.md § Web page). */

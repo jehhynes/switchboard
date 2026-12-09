@@ -112,6 +112,47 @@ describe('PageChanges', gitTimeout, () => {
     expect(await changes.changes('p1')).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
     expect(read).toEqual([checkout.root, worktree.root]);
   });
+
+  it("answers a diff, a file and a picture's bytes from the first session's folder when the work item's first session started in another folder while git read", async () => {
+    const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
+    const checkout = busyRepo();
+    const worktree = makeRepo({ 'only.md': 'one\n', 'shot.png': PNG });
+    const page = { folder: checkout.root, generation: 1, moved: false };
+    const read: string[] = [];
+    const git: Git = (args, cwd, options) => {
+      if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') {
+        read.push(cwd);
+
+        if (!page.moved) {
+          page.moved = true;
+          page.folder = worktree.root;
+          page.generation++;
+        }
+      }
+
+      return nodeGit(args, cwd, options);
+    };
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(page.folder, page.generation), git });
+    // Each read starts in the checkout, which has neither file, and the session starts in its worktree while git reads.
+    const fromCheckout = <T>(reading: () => Promise<T>): Promise<T> => {
+      Object.assign(page, { folder: checkout.root, moved: false });
+      read.length = 0;
+      return reading();
+    };
+
+    worktree.write('only.md', 'two\n');
+    expect(declared(DIFF, await fromCheckout(() => changes.diff('p1', 'only.md')))).toMatchObject({ status: 200, body: { path: 'only.md', old: 'one\n', new: 'two\n' } });
+    expect(read).toEqual([checkout.root, worktree.root]);
+    expect(declared(FILE, await fromCheckout(() => changes.file('p1', 'only.md', 'disk')))).toMatchObject({ status: 200, body: { contents: 'two\n' } });
+    expect(read).toEqual([checkout.root, worktree.root]);
+    expect(declared(FILE, await fromCheckout(() => changes.file('p1', 'only.md', 'base')))).toMatchObject({ status: 200, body: { contents: 'one\n' } });
+    expect(read).toEqual([checkout.root, worktree.root]);
+
+    const raw = await fromCheckout(() => changes.fileRaw('p1', 'shot.png', 'disk'));
+
+    expect(raw.file !== undefined && 'bytes' in raw.file ? raw.file.bytes : null).toEqual(PNG);
+    expect(read).toEqual([checkout.root, worktree.root]);
+  });
 });
 
 describe('PageChanges reuses the list read', gitTimeout, () => {

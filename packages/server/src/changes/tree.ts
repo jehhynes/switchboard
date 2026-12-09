@@ -3,6 +3,7 @@ import { entryInside, etagOf, fields, ignoredByGit, noFolder, relativePath } fro
 import type { RouteReply } from '../routes/routeHandler.js';
 import { nodeGit, startGit } from '../git/command.js';
 import type { Git, SpawnGit } from '../git/command.js';
+import { readInScope } from '../access/pageScopes.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 import { SEARCH_EXPECTED, TREE_EXPECTED } from '@switchboard/shared/routes/changeRoutes';
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
@@ -132,18 +133,19 @@ export class PageTree {
 
   async #top(scope: WorkItemScope): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     const git = this.deps.git ?? nodeGit;
-    const [listed, status, folders] = await Promise.all([
-      git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], scope.cwd!),
-      git(['status', '--porcelain=v1', '-z', '--ignored=matching', '--untracked-files=normal'], scope.cwd!),
-      this.#folders(scope),
-    ]);
+    const read = await readInScope(scope, (now) =>
+      Promise.all([
+        git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], now.cwd!),
+        git(['status', '--porcelain=v1', '-z', '--ignored=matching', '--untracked-files=normal'], now.cwd!),
+        this.#folders(now),
+      ]),
+    );
 
-    const moved = scope.recheck();
-
-    if (moved !== null) {
-      return moved;
+    if (!('value' in read)) {
+      return read;
     }
 
+    const [listed, status, folders] = read.value;
     const failed = listed.code !== 0 ? listed : status.code !== 0 ? status : null;
 
     if (failed !== null) {
@@ -152,35 +154,39 @@ export class PageTree {
 
     const all = [...new Set(listed.stdout.toString('utf8').split('\0').filter((path) => path !== '' && !hiddenPath(path)))].sort();
     const ignored = ignoredOf(status.stdout).filter((path) => !hiddenPath(path) && shownIgnored(folders, path)).sort();
-    const body = { scopeGen: scope.scopeGen, paths: all.slice(0, MAX_TREE_PATHS), ignored: ignored.slice(0, MAX_TREE_PATHS), more: all.length > MAX_TREE_PATHS || ignored.length > MAX_TREE_PATHS };
+    const body = { scopeGen: read.scope.scopeGen, paths: all.slice(0, MAX_TREE_PATHS), ignored: ignored.slice(0, MAX_TREE_PATHS), more: all.length > MAX_TREE_PATHS || ignored.length > MAX_TREE_PATHS };
 
     return { status: 200, body, etag: etagOf(body) };
   }
 
   async #folder(scope: WorkItemScope, dir: string): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     const git = this.deps.git ?? nodeGit;
-    const folders = await this.#folders(scope);
-    const real = shownIgnored(folders, `${dir}/`) ? await entryInside(scope.cwd!, dir, 'folder') : null;
-    const found = real !== null && (await ignoredByGit(scope.cwd!, `${dir}/`, git));
-    let entries: string[] | Error = [];
+    const read = await readInScope(scope, async (now): Promise<{ found: boolean; entries: string[] | Error }> => {
+      const folders = await this.#folders(now);
+      const real = shownIgnored(folders, `${dir}/`) ? await entryInside(now.cwd!, dir, 'folder') : null;
 
-    if (found) {
+      if (real === null || !(await ignoredByGit(now.cwd!, `${dir}/`, git))) {
+        return { found: false, entries: [] };
+      }
+
       try {
-        entries = (await readdir(real, { withFileTypes: true }))
+        const entries = (await readdir(real, { withFileTypes: true }))
           .filter((entry) => (entry.isFile() || entry.isDirectory()) && !HIDDEN_NAMES.has(entry.name.toLowerCase()))
           .map((entry) => `${dir}/${entry.name}${entry.isDirectory() ? '/' : ''}`)
           .filter((entry) => shownIgnored(folders, entry))
           .sort();
+
+        return { found: true, entries };
       } catch (error) {
-        entries = error as Error;
+        return { found: true, entries: error as Error };
       }
+    });
+
+    if (!('value' in read)) {
+      return read;
     }
 
-    const moved = scope.recheck();
-
-    if (moved !== null) {
-      return moved;
-    }
+    const { found, entries } = read.value;
 
     if (!found) {
       return { status: 404, body: { error: `${dir} is not an ignored folder Explore shows in this worktree.` } };
@@ -190,7 +196,7 @@ export class PageTree {
       return { status: 409, body: { error: `Could not read ${dir}: ${entries.message}` } };
     }
 
-    const body = { scopeGen: scope.scopeGen, dir, paths: [], ignored: entries.slice(0, MAX_TREE_PATHS), more: entries.length > MAX_TREE_PATHS };
+    const body = { scopeGen: read.scope.scopeGen, dir, paths: [], ignored: entries.slice(0, MAX_TREE_PATHS), more: entries.length > MAX_TREE_PATHS };
 
     return { status: 200, body, etag: etagOf(body) };
   }
@@ -223,124 +229,136 @@ export class PageTree {
       return { status: 409, body: { error: 'A newer search replaced this one.', gen: running.gen } };
     }
 
-    running?.stop?.();
-
-    const own = { gen, stop: null as (() => void) | null };
-
-    this.#searches.set(key, own);
-
     const pattern = globPattern(glob);
     const args = ['grep', '-z', '-n', '-I', '--untracked', '--exclude-standard', '--no-color', flag('regex') === '1' ? '-E' : '-F', ...(flag('case') === '1' ? [] : ['-i']), ...(flag('word') === '1' ? ['-w'] : []), '-e', q, '--'];
-    const result = await new Promise<{ files: SearchFile[]; more: boolean; error?: string; stopped?: true }>((resolve) => {
-      const child = startGit(args, scope.cwd!, {}, this.deps.spawnGit);
-      const files: SearchFile[] = [];
-      let lines = 0;
-      let bytes = 0;
-      let rest = '';
-      let stderr = '';
-      let more = false;
-      let stopped = false;
-      let settled = false;
-      const settle = (value: { files: SearchFile[]; more: boolean; error?: string; stopped?: true }) => {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          resolve(value);
-        }
-      };
-      // A stopped search answers at once, as nodeGit does, without waiting for a process git started to release the output.
-      const stop = (why: 'limit' | 'stopped') => {
-        more ||= why === 'limit';
-        stopped ||= why === 'stopped';
-        settle(stopped ? { files, more, stopped: true } : { files, more });
-        child.kill();
-        child.stdout?.destroy();
-        child.stderr?.destroy();
-      };
-      const timer = setTimeout(() => stop('limit'), SEARCH_TIMEOUT_MS);
+    /** Runs git grep in `cwd` as the key's newest search, stopping the one running; answers stopped at once when a newer search has started. */
+    const grep = async (cwd: string): Promise<{ files: SearchFile[]; more: boolean; error?: string; stopped?: true }> => {
+      const current = this.#searches.get(key);
 
-      own.stop = () => stop('stopped');
+      if (current !== undefined && gen < current.gen) {
+        return { files: [], more: false, stopped: true };
+      }
 
-      const take = (line: string) => {
-        const [path = '', number = '', ...text] = line.split('\0');
+      current?.stop?.();
 
-        if (path === '' || (pattern !== null && !pattern.test(path))) {
-          return;
-        }
+      const own = { gen, stop: null as (() => void) | null };
 
-        let file = files.at(-1);
+      this.#searches.set(key, own);
 
-        if (file?.path !== path) {
-          if (files.length >= SEARCH_MAX_FILES) {
-            stop('limit');
+      const result = await new Promise<{ files: SearchFile[]; more: boolean; error?: string; stopped?: true }>((resolve) => {
+        const child = startGit(args, cwd, {}, this.deps.spawnGit);
+        const files: SearchFile[] = [];
+        let lines = 0;
+        let bytes = 0;
+        let rest = '';
+        let stderr = '';
+        let more = false;
+        let stopped = false;
+        let settled = false;
+        const settle = (value: { files: SearchFile[]; more: boolean; error?: string; stopped?: true }) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(value);
+          }
+        };
+        // A stopped search answers at once, as nodeGit does, without waiting for a process git started to release the output.
+        const stop = (why: 'limit' | 'stopped') => {
+          more ||= why === 'limit';
+          stopped ||= why === 'stopped';
+          settle(stopped ? { files, more, stopped: true } : { files, more });
+          child.kill();
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+        };
+        const timer = setTimeout(() => stop('limit'), SEARCH_TIMEOUT_MS);
+
+        own.stop = () => stop('stopped');
+
+        const take = (line: string) => {
+          const [path = '', number = '', ...text] = line.split('\0');
+
+          if (path === '' || (pattern !== null && !pattern.test(path))) {
             return;
           }
 
-          file = { path, matches: [] };
-          files.push(file);
-        }
+          let file = files.at(-1);
 
-        file.matches.push({ line: Number(number), text: text.join('\0').slice(0, LINE_MAX_CHARS) });
+          if (file?.path !== path) {
+            if (files.length >= SEARCH_MAX_FILES) {
+              stop('limit');
+              return;
+            }
 
-        if (++lines >= SEARCH_MAX_LINES) {
-          stop('limit');
-        }
-      };
-
-      child.stdout!.setEncoding('utf8');
-      child.stdout!.on('data', (chunk: string) => {
-        if (more || stopped) {
-          return;
-        }
-
-        bytes += Buffer.byteLength(chunk);
-        rest += chunk;
-
-        const parts = rest.split('\n');
-
-        rest = parts.pop()!;
-
-        for (const line of parts) {
-          if (!more) {
-            take(line);
+            file = { path, matches: [] };
+            files.push(file);
           }
-        }
 
-        if (bytes >= SEARCH_MAX_BYTES) {
-          stop('limit');
-        }
+          file.matches.push({ line: Number(number), text: text.join('\0').slice(0, LINE_MAX_CHARS) });
+
+          if (++lines >= SEARCH_MAX_LINES) {
+            stop('limit');
+          }
+        };
+
+        child.stdout!.setEncoding('utf8');
+        child.stdout!.on('data', (chunk: string) => {
+          if (more || stopped) {
+            return;
+          }
+
+          bytes += Buffer.byteLength(chunk);
+          rest += chunk;
+
+          const parts = rest.split('\n');
+
+          rest = parts.pop()!;
+
+          for (const line of parts) {
+            if (!more) {
+              take(line);
+            }
+          }
+
+          if (bytes >= SEARCH_MAX_BYTES) {
+            stop('limit');
+          }
+        });
+        child.stderr!.on('data', (chunk: Buffer) => (stderr = (stderr + chunk.toString('utf8')).slice(0, 2000)));
+        child.on('error', (error) => settle({ files, more, error: error.message }));
+        child.on('close', (code) => {
+          if (!more && !stopped && rest !== '') {
+            take(rest);
+          }
+
+          settle(stopped ? { files, more, stopped: true } : code === 0 || code === 1 || more ? { files, more } : { files, more, error: stderr.trim() || `git grep exited with code ${String(code)}.` });
+        });
       });
-      child.stderr!.on('data', (chunk: Buffer) => (stderr = (stderr + chunk.toString('utf8')).slice(0, 2000)));
-      child.on('error', (error) => settle({ files, more, error: error.message }));
-      child.on('close', (code) => {
-        if (!more && !stopped && rest !== '') {
-          take(rest);
-        }
 
-        settle(stopped ? { files, more, stopped: true } : code === 0 || code === 1 || more ? { files, more } : { files, more, error: stderr.trim() || `git grep exited with code ${String(code)}.` });
-      });
-    });
+      // Only the newest search for the key clears its record.
+      if (this.#searches.get(key) === own) {
+        own.stop = null;
+      }
 
-    // Only the newest search for the key clears its record.
-    if (this.#searches.get(key) === own) {
-      own.stop = null;
+      return result;
+    };
+    const searched = await readInScope(scope, (now) => grep(now.cwd!));
+
+    if (!('value' in searched)) {
+      return searched;
     }
+
+    const result = searched.value;
 
     if (result.stopped === true) {
       return { status: 409, body: { error: 'A newer search replaced this one.' } };
-    }
-
-    const moved = scope.recheck();
-
-    if (moved !== null) {
-      return moved;
     }
 
     if (result.error !== undefined) {
       return { status: 400, body: { error: result.error.replace(/^fatal: /, '') } };
     }
 
-    const body = { scopeGen: scope.scopeGen, gen, files: result.files, more: result.more };
+    const body = { scopeGen: searched.scope.scopeGen, gen, files: result.files, more: result.more };
 
     return { status: 200, body, etag: etagOf(body) };
   }

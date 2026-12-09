@@ -9,6 +9,7 @@ import { openFile } from '../files/openFile.js';
 import { realInside } from '../files/realPath.js';
 import { nodeGit } from '../git/command.js';
 import type { Git, GitResult } from '../git/command.js';
+import { readInScope } from '../access/pageScopes.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/routeHandler.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@switchboard/shared/routes/changeRoutes';
@@ -1079,39 +1080,19 @@ export class PageChanges {
       return RANGE_REFUSED;
     }
 
-    let scope = shown;
-    const unread = noFolder(scope);
+    const unread = noFolder(shown);
 
     if (unread !== null) {
       return unread;
     }
 
-    let read = await this.#readList(scope, range);
+    const listed = await readInScope(shown, (now) => this.#readList(now, range));
 
-    // The work item's first session started in another folder, such as its worktree, while git read: the list is read again there, once.
-    const moved = scope.recheck();
-
-    if (moved !== null) {
-      const now = scope.follow();
-
-      if (!('recheck' in now)) {
-        return now;
-      }
-
-      // A work item whose folder went while git read is refused as one that moved.
-      if (noFolder(now) !== null) {
-        return moved;
-      }
-
-      scope = now;
-      read = await this.#readList(scope, range);
-
-      const again = scope.recheck();
-
-      if (again !== null) {
-        return again;
-      }
+    if (!('value' in listed)) {
+      return listed;
     }
+
+    const { scope, value: read } = listed;
 
     if ('error' in read) {
       return { status: 409, body: read };
@@ -1146,30 +1127,32 @@ export class PageChanges {
     }
 
     // A kept read's binary row, known binary only from the list, and a row whose patch is now empty are answered by a fresh read.
-    const { read, value: diff } = await this.#fromRead(
-      scope,
-      range,
-      async (changes, kept) => {
-        if (kept && changes.view.rows.find((row) => row.path === path)?.binary === true) {
-          return null;
-        }
+    const answered = await readInScope(scope, (now) =>
+      this.#fromRead(
+        now,
+        range,
+        async (changes, kept) => {
+          if (kept && changes.view.rows.find((row) => row.path === path)?.binary === true) {
+            return null;
+          }
 
-        const view = await readDiff(changes, path, this.deps.git, sides !== '0', ws === 'ignore');
+          const view = await readDiff(changes, path, this.deps.git, sides !== '0', ws === 'ignore');
 
-        return kept && view !== null && view.patch === null && !view.binary && view.tooLarge === null ? null : view;
-      },
-      (changes) => {
-        const row = changes.sides.get(path);
+          return kept && view !== null && view.patch === null && !view.binary && view.tooLarge === null ? null : view;
+        },
+        (changes) => {
+          const row = changes.sides.get(path);
 
-        return row === undefined ? [] : [...new Set([row.original?.path, row.modified?.path].filter((one): one is string => one !== undefined))];
-      },
+          return row === undefined ? [] : [...new Set([row.original?.path, row.modified?.path].filter((one): one is string => one !== undefined))];
+        },
+      ),
     );
 
-    const moved = scope.recheck();
-
-    if (moved !== null) {
-      return moved;
+    if (!('value' in answered)) {
+      return answered;
     }
+
+    const { read, value: diff } = answered.value;
 
     if ('error' in read) {
       return { status: 409, body: read };
@@ -1202,14 +1185,17 @@ export class PageChanges {
 
     // A file on disk is read without the change list, so reading it again while it shows costs one listing and one read.
     if (side === 'disk' && range.to === 'worktree') {
-      const root = await topOf(scope.cwd!, this.deps.git ?? nodeGit);
-      const view = 'error' in root ? null : await readDiskFile(root.root, path, this.deps.git, await this.#folders(scope));
+      const answered = await readInScope(scope, async (now) => {
+        const root = await topOf(now.cwd!, this.deps.git ?? nodeGit);
 
-      const moved = scope.recheck();
+        return { root, view: 'error' in root ? null : await readDiskFile(root.root, path, this.deps.git, await this.#folders(now)) };
+      });
 
-      if (moved !== null) {
-        return moved;
+      if (!('value' in answered)) {
+        return answered;
       }
+
+      const { root, view } = answered.value;
 
       if ('error' in root) {
         return { status: 409, body: root };
@@ -1219,22 +1205,24 @@ export class PageChanges {
     }
 
     // The base side is a row's: its paths are checked as a diff's are.
-    const { read, value: view } = await this.#fromRead(
-      scope,
-      range,
-      async (changes) => readFileView(changes, path, side, this.deps.git, await this.#folders(scope)),
-      (changes) => {
-        const row = side === 'base' ? [...changes.sides.values()].find((one) => one.original?.path === path) : undefined;
+    const answered = await readInScope(scope, (now) =>
+      this.#fromRead(
+        now,
+        range,
+        async (changes) => readFileView(changes, path, side, this.deps.git, await this.#folders(now)),
+        (changes) => {
+          const row = side === 'base' ? [...changes.sides.values()].find((one) => one.original?.path === path) : undefined;
 
-        return row === undefined ? [] : [...new Set([row.original?.path, row.modified?.path].filter((one): one is string => one !== undefined))];
-      },
+          return row === undefined ? [] : [...new Set([row.original?.path, row.modified?.path].filter((one): one is string => one !== undefined))];
+        },
+      ),
     );
 
-    const moved = scope.recheck();
-
-    if (moved !== null) {
-      return moved;
+    if (!('value' in answered)) {
+      return answered;
     }
+
+    const { read, value: view } = answered.value;
 
     if ('error' in read) {
       return { status: 409, body: read };
@@ -1265,27 +1253,27 @@ export class PageChanges {
     }
 
     const git = this.deps.git ?? nodeGit;
-    let raw: { mime: string; bytes: Buffer } | null;
+    const answered = await readInScope(scope, async (now): Promise<{ mime: string; bytes: Buffer } | null> => {
+      if (side === 'disk' && range.to === 'worktree') {
+        const root = await topOf(now.cwd!, git);
 
-    if (side === 'disk' && range.to === 'worktree') {
-      const root = await topOf(scope.cwd!, git);
+        return 'error' in root ? null : readRaw(root.root, { path, ref: null }, git, await this.#folders(now));
+      }
 
-      raw = 'error' in root ? null : await readRaw(root.root, { path, ref: null }, git, await this.#folders(scope));
-    } else {
-      const { read, value } = await this.#fromRead(scope, range, async (changes) => {
+      const { read, value } = await this.#fromRead(now, range, async (changes) => {
         const at = sideOf(changes, path, side);
 
         return at === null || at === 'disk' ? null : readRaw(changes.root, at, git);
       });
 
-      raw = 'error' in read ? null : value;
+      return 'error' in read ? null : value;
+    });
+
+    if (!('value' in answered)) {
+      return answered;
     }
 
-    const moved = scope.recheck();
-
-    if (moved !== null) {
-      return moved;
-    }
+    const raw = answered.value;
 
     return raw === null ? { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } } : { status: 200, body: null, file: raw };
   }
