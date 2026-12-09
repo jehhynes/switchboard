@@ -25,7 +25,7 @@ describe('the list header (architecture.md § Web page)', () => {
 
     expect(title?.textContent).toBe('Volant Code');
     expect(title?.querySelector('img.list-title-icon')?.getAttribute('src')).toBe('icons/icon-16.png');
-    // The pixel-fitted drawing for each density: 16 px at 1x, 32 at 2x, 48 at 3x.
+    // The drawing made for each density: 16 px at 1x, 32 at 2x, 48 at 3x.
     expect(title?.querySelector('img.list-title-icon')?.getAttribute('srcset')).toBe('icons/icon-32.png 2x, icons/icon-48.png 3x');
     expect(title?.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(buttons.map((one) => one.getAttribute('aria-label'))).toEqual(['gh', 'Zoho Desk', 'jira']);
