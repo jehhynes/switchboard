@@ -1,4 +1,4 @@
-/* The conversation's bubbles and text sizes (architecture.md § Conversation view, Timeline, Reply bodies). */
+/* The conversation's bubbles and text sizes. */
 :root {
   /* Our messages, on the right: a 15% tint of --vc-message-blue (theme.css). */
   --vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) 15%, transparent);

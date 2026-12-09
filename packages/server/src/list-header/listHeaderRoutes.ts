@@ -21,13 +21,13 @@ export interface ListHeaderRoutesDeps {
   windows: string;
   /** The list read whole, grouped as the page draws it. */
   pageList(): PageListGroup[];
-  /** A source was turned on or off: every page's Settings reads the file again (PRD R54). */
+  /** A source was turned on or off: every page's Settings reads the file again. */
   sourcesChanged(): void;
   /** A notice was dismissed: every page's list reads again. */
   noticesChanged(): void;
 }
 
-/** The list header's commands (architecture.md § Web page, List header): a source turned on or off, a poll now, a notice dismissed, the search further back and the list read whole. */
+/** The list header's commands: a source turned on or off, a poll now, a notice dismissed, the search further back and the list read whole. */
 export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
   return [
     handleRoute(SOURCE_SET, async ({ name, enabled }) => {
@@ -49,7 +49,7 @@ export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
 
       return doneOr(why);
     }),
-    // The list's search further back (PRD R63); a row whose work item is gone meanwhile is left out.
+    // The list's search further back; a row whose work item is gone meanwhile is left out.
     handleRoute(DONE_SEARCH, async ({ text, since }) => ({ status: 200, body: deps.doneSearch.search(deps.store, deps.views().snapshot, deps.snapshotInputs(), text, since, deps.windows) })),
     handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: deps.pageList() } })),
   ];

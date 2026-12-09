@@ -80,7 +80,7 @@ export { idleText } from './held.js';
 export { killTree as killProcessTree } from '@volant/holder';
 
 /**
- * Whether a holder is from an older build (architecture.md § Terminal holder): its build is not the installed one, `installed`, null when none is
+ * Whether a holder is from an older build: its build is not the installed one, `installed`, null when none is
  * installed, or it speaks another protocol. A build ID is a hash of the holder's own bundle, so it changes only when the
  * holder's code changes.
  */
@@ -117,7 +117,7 @@ export function heldTable(held: readonly HeldSession[], now: number): string {
 }
 
 /**
- * `server.js holder list`, `server.js holder stop <id>` and `server.js holder stop --all [--yes]` (architecture.md § Visibility of held sessions): through
+ * `server.js holder list`, `server.js holder stop <id>` and `server.js holder stop --all [--yes]`: through
  * the server when it answers, else through the holder, with the work item key and agent session ID its labels give. Exit codes: 0 done, 1 usage,
  * 2 neither the server nor the holder answered (stop), 3 refused or not found.
  */

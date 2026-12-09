@@ -187,7 +187,7 @@ describe('the page', () => {
     tablet.page.close();
   });
 
-  it("leaves the document's scroll on Back to the page, not the browser's history (mechanics.md M177)", () => {
+  it("leaves the document's scroll on Back to the page, not the browser's history", () => {
     history.scrollRestoration = 'auto';
     start();
     expect(history.scrollRestoration).toBe('manual');

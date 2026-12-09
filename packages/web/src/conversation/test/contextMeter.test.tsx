@@ -14,7 +14,7 @@ const noActions = (): ContextMeterActions => ({ toggle: vi.fn(), details: vi.fn(
 const renderContextMeter = (view: ContextView | null, menu?: ContextMenuState, compact?: boolean, details?: ContextDetailsState, now?: number): string =>
   html(<ContextMeter view={view} {...(menu === undefined ? {} : { menu })} {...(compact === undefined ? {} : { compact })} {...(details === undefined ? {} : { details })} {...(now === undefined ? {} : { now })} actions={noActions()} />);
 
-/** A Claude Sonnet 4.6 session's context: a 200k window that compacts by itself at 167k (mechanics M105). */
+/** A Claude Sonnet 4.6 session's context: a 200k window that compacts by itself at 167k. */
 const sonnet = (used: number): ContextView => ({ used, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' });
 /** A context with a window and no auto-compact threshold, as Codex reports. */
 const windowOnly = (used: number, window: number | null): ContextView => ({ used, window, compactAt: null, model: null });

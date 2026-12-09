@@ -1,4 +1,4 @@
-/** What a `codex exec --json` run's stdout log says so far (mechanics M31). */
+/** What a `codex exec --json` run's stdout log says so far. */
 export interface RunLog {
   threadId: string | null;
   /** How the turn ended, or null while it runs or when the process died first. */
@@ -58,7 +58,7 @@ export function parseRunLog(text: string): RunLog {
   return log;
 }
 
-/** The last non-empty line of a run's stderr, which holds Codex's refusal, such as the repository check (mechanics M31). */
+/** The last non-empty line of a run's stderr, which holds Codex's refusal, such as the repository check. */
 export function lastErrorLine(stderr: string): string | null {
   const lines = stderr
     .split(/\r?\n/)

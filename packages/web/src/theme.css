@@ -1,5 +1,5 @@
 /*
- * The page's theme variables, one per concept under the page's own names (architecture.md § Web page): copies of VS Code's 2026 Dark and
+ * The page's theme variables, one per concept under the page's own names: copies of VS Code's 2026 Dark and
  * 2026 Light theme colours, its default themes since 1.148, each beside the VS Code colours it takes (one variable where several colours of one
  * concept have one value), read from VS Code's theme-defaults 2026-dark.json and 2026-light.json and, for the colours those leave out, the
  * themes they include: dark_modern.json and dark_vs.json, and light_modern.json, light_plus.json and light_vs.json; the colours all of those

@@ -1,6 +1,6 @@
 import type { ProviderInstructions } from '@volant/domain/contract/provider';
 
-/** What a Claude session is told: it asks the operator in a reply, which the conversation view draws as a card (PRD R103). */
+/** What a Claude session is told: it asks the operator in a reply, which the conversation view draws as a card. */
 export const CLAUDE_INSTRUCTIONS: ProviderInstructions = {
   questionReport: false,
   ask: "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.",

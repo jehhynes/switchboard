@@ -11,7 +11,7 @@ const ROSTER_TIMEOUT_MS = 15_000;
 
 export type RosterResult = { entries: RosterEntry[] } | { error: string };
 
-/** `claude agents --json`, which confirms a held process's new session ID after `/clear`, `/branch` or `/resume` (mechanics M67). */
+/** `claude agents --json`, which confirms a held process's new session ID after `/clear`, `/branch` or `/resume`. */
 export async function readRoster(claudePath: string, exec: Exec): Promise<RosterResult> {
   const result = await exec(claudePath, ['agents', '--json'], { timeoutMs: ROSTER_TIMEOUT_MS, env: claudeEnvironment(claudePath) });
 

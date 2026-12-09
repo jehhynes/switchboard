@@ -1,4 +1,4 @@
-// History's state (architecture.md § Web page, History), in slices that change apart, which only this module writes: the work item whose History
+// History's state, in slices that change apart, which only this module writes: the work item whose History
 // is open on this device, the ticket whose History shows, that History as last read from the server, and the operator's settings for each
 // ticket while the page is open. The page draws itself after it opens or closes History, as after a stream event or a choice of tab, and after
 // it shows another ticket, which it does as it draws; it draws again on each change of the read, when a read answers, and of the settings, which

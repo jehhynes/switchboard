@@ -45,7 +45,7 @@ function pool(change: Partial<PickRecords> = {}): PickRecords {
   return { ticket: { id: 4, source: 'acme', pool: true }, open: false, triages: [{ id: 20, playbook: 'support:case', endedAt: NOW - 10 }], playbooks: PLAYBOOKS, ...change };
 }
 
-describe('poll (PRD R7, R47, R88)', () => {
+describe('poll', () => {
   it('inserts a new ticket with the poll time as its arrival time, and names it arrived only when assigned', () => {
     const { changes } = poll({ tickets: [] }, pollOf([listed('1', 'assigned', { number: '1' }), listed('2', 'pool', { enteredAt: NOW - 50 })]), NOW);
 
@@ -115,7 +115,7 @@ describe('poll (PRD R7, R47, R88)', () => {
     expect(changes.tickets[0]).toMatchObject({ patch: { arrivedAt: NOW - 1000 } });
   });
 
-  it('takes only a complete poll: a failed one carries no tickets, so it is not an event the transition takes (PRD R88)', () => {
+  it('takes only a complete poll: a failed one carries no tickets, so it is not an event the transition takes', () => {
     const failed: PollResult = { error: 'The search failed.' };
 
     // @ts-expect-error A failed poll has no ticket list.
@@ -125,7 +125,7 @@ describe('poll (PRD R7, R47, R88)', () => {
   });
 });
 
-describe('claims in a poll (PRD R85)', () => {
+describe('claims in a poll', () => {
   const claim = known(5, 'neither', { claimKey: 'k1' });
 
   it('releases an assignment the poll read as unassigned or reassigned, and a ticket assigned again returns as an arrival', () => {
@@ -164,7 +164,7 @@ describe('claims in a poll (PRD R85)', () => {
   });
 });
 
-describe('arrival (PRD R7, R48)', () => {
+describe('arrival', () => {
   it('creates a triaging work item for a ticket with no open one, as for a ticket assigned again after its work item is done', () => {
     expect(arrival({ ticket: { id: 3, claimKey: null }, open: [] }, NOW)).toEqual({
       insert: expect.objectContaining({ ticketId: 3, status: 'triaging', playbook: null, createdAt: NOW, statusAt: NOW, runStartedAt: NOW, queuedAt: null, unassignedAt: null }),
@@ -177,12 +177,12 @@ describe('arrival (PRD R7, R48)', () => {
     expect(arrival({ ticket: { id: 3, claimKey: null }, open: [{ id: 8, unassignedAt: null }] }, NOW)).toEqual({ insert: null, resumed: [] });
   });
 
-  it("creates nothing for a ticket another session's claim holds (PRD R85)", () => {
+  it("creates nothing for a ticket another session's claim holds", () => {
     expect(arrival({ ticket: { id: 3, claimKey: 'k1' }, open: [] }, NOW)).toEqual({ insert: null, resumed: [] });
   });
 });
 
-describe('departure (PRD R10)', () => {
+describe('departure', () => {
   const ended = { kind: 'task', state: 'ended', outcome: null, outcomeDetail: null } as const;
   const running = { kind: 'task', state: 'running', outcome: null, outcomeDetail: null } as const;
 
@@ -213,7 +213,7 @@ describe('departure (PRD R10)', () => {
   });
 });
 
-describe('pool triages (PRD R47)', () => {
+describe('pool triages', () => {
   const triages = [
     { id: 1, endedAt: NOW - 5 },
     { id: 2, endedAt: null },
@@ -230,7 +230,7 @@ describe('pool triages (PRD R47)', () => {
   });
 });
 
-describe('pick (PRD R48)', () => {
+describe('pick', () => {
   it('queues a work item with the pool triage playbook and the trimmed guidance, taking over every pool triage', () => {
     const triages = [
       { id: 20, playbook: null, endedAt: NOW - 20 },
@@ -246,7 +246,7 @@ describe('pick (PRD R48)', () => {
     });
   });
 
-  it("takes the operator's task playbook of the triage's namespace, and refuses one outside it (PRD R35)", () => {
+  it("takes the operator's task playbook of the triage's namespace, and refuses one outside it", () => {
     expect(pick(pool(), { type: 'pick', ticketId: 4, playbook: 'support:defect' }, NOW)).toMatchObject({ changes: { insert: { playbook: 'support:defect', guidance: null } }, fact: { type: 'picked', playbook: 'support:defect', guidance: null } });
     expect(pick(pool(), { type: 'pick', ticketId: 4, playbook: 'dev:develop' }, NOW)).toEqual({ refused: 'dev:develop is not a task playbook in the support namespace.' });
     expect(pick(pool(), { type: 'pick', ticketId: 4, playbook: 'support:triage' }, NOW)).toEqual({ refused: 'support:triage is not a task playbook in the support namespace.' });
@@ -263,7 +263,7 @@ describe('pick (PRD R48)', () => {
   });
 });
 
-describe('History (PRD R59)', () => {
+describe('History', () => {
   // Names a ticket as the test can tell apart, with an ad-hoc ticket's folder.
   const key = (ticket: { source: string; sourceKey: string; repoRoot?: string }) => `${ticket.source}/${ticket.sourceKey}${ticket.repoRoot === undefined ? '' : ` in ${ticket.repoRoot}`}`;
 
@@ -279,7 +279,7 @@ describe('History (PRD R59)', () => {
     expect(assignmentLine({ type: 'pool-retriaged' }, 4, key)).toEqual({ category: 'you', icon: 'filter', text: 'You asked to triage the pool ticket again', tone: 'accent' });
   });
 
-  it('words a released claim on its own ticket only, saying the key it cleared (PRD R85)', () => {
+  it('words a released claim on its own ticket only, saying the key it cleared', () => {
     const fact = { type: 'claim-released', released: [{ ticketId: 5, reason: 'reassigned' }, { ticketId: 6, reason: 'unassigned' }] } as const satisfies AssignmentFact;
 
     expect(assignmentLine(fact, 5, key)).toEqual({ category: 'ticket', icon: 'issues', text: 'Claim released: assigned again', says: ['claimKey'] });
@@ -287,7 +287,7 @@ describe('History (PRD R59)', () => {
     expect(assignmentLine(fact, 7, key)).toBeNull();
   });
 
-  it("words a ticket report by the keys the server names tickets with: a move from its ad-hoc ticket, or a request that moved nothing (PRD R83)", () => {
+  it("words a ticket report by the keys the server names tickets with: a move from its ad-hoc ticket, or a request that moved nothing", () => {
     const report = { type: 'ticket-reported', source: 'github', sourceKey: '77', playbook: 'dev:fix' } as const;
 
     expect(assignmentLine({ ...report, from: { sourceKey: '3', repoRoot: 'D:/git/app' } }, 4, key)).toEqual({ category: 'report', icon: 'issues', text: 'Moved this work from adhoc/3 in D:/git/app to github/77 as dev:fix', says: ['*'] });

@@ -1,4 +1,4 @@
-// The conversation's kind of tab (architecture.md § Web page, Tabs): Chat, first in the conversation's strip, whose pane is the timeline.
+// The conversation's kind of tab: Chat, first in the conversation's strip, whose pane is the timeline.
 import { fixedTab } from '../tabs/strip.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';

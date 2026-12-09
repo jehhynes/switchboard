@@ -1,4 +1,4 @@
-// The tabs each work item showed on this device (architecture.md § Web page, Route and restore): the column's and the conversation pane's tab,
+// The tabs each work item showed on this device: the column's and the conversation pane's tab,
 // and each feature's part under the name the page gives the feature, kept in local storage, so another work item and back, or a reload, brings
 // them back.
 import type { DeviceStorage } from '../shell/deviceStorage.js';

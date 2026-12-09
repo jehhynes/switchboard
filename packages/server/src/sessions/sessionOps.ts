@@ -32,7 +32,7 @@ export function providerRoots(providers: Pick<Registry<Pick<ProviderKind, 'local
 type Providers = Pick<Registry<ProviderKind>, 'get' | 'all'>;
 
 /**
- * Resumes stored sessions through their providers, without a terminal (PRD R95, R107): each answers why not, or null once resumed. A message's
+ * Resumes stored sessions through their providers, without a terminal: each answers why not, or null once resumed. A message's
  * resume finds an ended session when its provider has none; the page's Resume says why the provider cannot reach it, as the session's view does.
  */
 export function sessionResumes(

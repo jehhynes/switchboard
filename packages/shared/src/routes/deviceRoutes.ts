@@ -1,4 +1,4 @@
-// The page's routes for paired devices (architecture.md § Remote access): a pairing link, the signed-in devices and signing one out. Each is
+// The page's routes for paired devices: a pairing link, the signed-in devices and signing one out. Each is
 // local-only, so a paired device cannot pair others or sign this computer out.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';

@@ -14,7 +14,7 @@ export const TEXT_ARTIFACTS: ReadonlySet<string> = new Set(['txt', 'text', 'log'
 /** An artifact's file extension, lower case, without its dot. */
 const extOf = (artifact: ArtifactView): string => (artifact.ext || artifact.path.slice(artifact.path.lastIndexOf('.') + 1)).toLowerCase().replace(/^\./, '');
 /**
- * The renderer an artifact's tab shows it by (architecture.md § Web page): an HTML page or an SVG framed, Markdown drawn, text, data and code as
+ * The renderer an artifact's tab shows it by: an HTML page or an SVG framed, Markdown drawn, text, data and code as
  * code, a PDF in the browser's viewer, pictures, audio and video played; only another kind of file is a download.
  */
 export function artifactKind(artifact: ArtifactView): ViewKind {

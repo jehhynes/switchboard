@@ -1,4 +1,4 @@
-// Which of the list header's dialogs shows over the page (architecture.md § Web page): the `headerDialog` slice. Only this module writes it; each
+// Which of the list header's dialogs shows over the page: the `headerDialog` slice. Only this module writes it; each
 // dialog keeps its own state in its own slice.
 import type { Store } from '../shell/store.js';
 

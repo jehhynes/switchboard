@@ -15,7 +15,7 @@ import { inputs } from './snapshotFixtures.js';
 import { migrated } from '../../test/migrated.js';
 
 // A store holding every kind of record a row shows, read into the page's rows, its header, the bell's notices, the held sessions window, the
-// extension's board cards and the list's search further back (PRD R27, R47, R51, R52, R63, R67, R87, R94). Recorded before the rows were
+// extension's board cards and the list's search further back. Recorded before the rows were
 // built from the store in one batched projection, so each reads the same after.
 
 const T0 = Date.UTC(2026, 10, 19, 17);
@@ -119,7 +119,7 @@ function seeded(): StoreType {
   session(secondItem, 'bbbb2222', { cwd: 'D:/git/app/.worktrees/105', state: 'waiting' });
   item(ticket(106, { title: 'Waits for a slot' }), { status: 'queued', queuedAt: T0 - 30 * 60_000, runStartedAt: null });
 
-  // Returns: two done work items of the playbook it returns, then an unstarted one that counts them (PRD R51).
+  // Returns: two done work items of the playbook it returns, then an unstarted one that counts them.
   const again = ticket(102, { title: 'Badge again' });
   const first = item(again, { status: 'done', playbook: 'dev:old', doneAt: T0 - 20 * DAY, doneReason: 'session', statusAt: T0 - 20 * DAY, createdAt: T0 - 21 * DAY });
 

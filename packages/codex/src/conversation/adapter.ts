@@ -68,7 +68,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   pasteText(text: string): string { return text; }
   context(session: Session): ContextView | null { return this.supports(session) ? (this.#contexts.get(session.id) ?? null) : null; }
   /**
-   * The context meter's details (architecture.md § Context meter): the model and effort of the thread's latest settings, else of its start, the
+   * The context meter's details: the model and effort of the thread's latest settings, else of its start, the
    * latest request's tokens, its last compaction and the plan usage windows; the server adds the session's limit.
    */
   details(session: Session): ProviderContextDetails {
@@ -89,7 +89,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   /**
    * Notes in the conversation a change of the thread's model, approvals, sandbox or collaboration mode away from what Volant Code started it
    * with, as Codex's terminal makes with /model, /permissions or Shift+Tab, and their return; every later turn runs under them, the server's
-   * included (mechanics M108). The instructions and service tier a terminal's first turn sets are not noted: they change neither.
+   * included. The instructions and service tier a terminal's first turn sets are not noted: they change neither.
    */
   #settingsChanged(session: Session, now: ThreadSettings): void {
     const start = this.deps.runner.startSettings(session);
@@ -149,7 +149,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
           }
         }
         // A thread with no turn yet, as one started elsewhere before its first message, cannot be joined or read: its conversation is empty, not
-        // broken, and the next poll tries again until Codex has materialized it (mechanics M108).
+        // broken, and the next poll tries again until Codex has materialized it.
         if (notMaterialized(error)) {
           this.#errors.delete(session.id);
           this.#retryAt.set(session.id, this.deps.now() + 5_000);
@@ -232,7 +232,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       return;
     }
     if (event['method'] === 'thread/tokenUsage/updated') {
-      // The latest request's tokens are what the thread holds now (architecture.md § Context meter).
+      // The latest request's tokens are what the thread holds now.
       const usage = object(params['tokenUsage']);
       const last = object(usage['last']);
       const used = last['totalTokens'];

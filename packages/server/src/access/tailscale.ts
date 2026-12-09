@@ -5,7 +5,7 @@ import type { Exec } from '@volant/domain/contract/provider';
 const WINDOWS_CLI = 'C:\\Program Files\\Tailscale\\tailscale.exe';
 
 /**
- * This machine's Tailscale name and its owner's login from `tailscale status --json` (architecture.md § Remote access): `Self.DNSName` without its
+ * This machine's Tailscale name and its owner's login from `tailscale status --json`: `Self.DNSName` without its
  * final dot, and the `LoginName` of `Self.UserID` in `User`, both lowercased; or why not.
  */
 export async function tailscaleIdentity(exec: Exec, platform: NodeJS.Platform = process.platform): Promise<{ host: string; login: string } | { error: string }> {

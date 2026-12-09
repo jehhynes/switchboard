@@ -95,11 +95,11 @@ export interface FlowContext extends StartConfig {
   view(session: Session): FlowView;
   /** What stops `session`, from its provider (ProviderKind.stopTarget); null for none or an unknown provider. */
   stopTarget(session: Session): StopTarget | null;
-  /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
+  /** Whether the session's conversation holds a question card no message has answered yet; none without it. */
   questionCard?(sessionId: string): boolean;
   /** Whether the server is resuming the ended session now, so Stop ends what the resume starts; none without it. */
   resuming?(sessionId: string): boolean;
-  /** Whether the resume guard last found processes the ended session's last run left (PRD R95), which Stop ends; none without it. */
+  /** Whether the resume guard last found processes the ended session's last run left, which Stop ends; none without it. */
   guarded?(sessionId: string): boolean;
 }
 
@@ -123,7 +123,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       store.recordFact({ type: 'snooze-ended' });
     }
 
-    // The server ticks every minute, so a schedule's run starts within a minute of its time (PRD R82).
+    // The server ticks every minute, so a schedule's run starts within a minute of its time.
     if (event.type === 'tick') {
       applySchedules(store, { schedules: context.settings.schedules, playbooks: context.playbooks }, context.now);
     }

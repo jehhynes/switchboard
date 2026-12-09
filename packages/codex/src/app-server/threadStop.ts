@@ -33,7 +33,7 @@ export interface CodexStopPorts {
 }
 
 /**
- * Stops and releases Codex sessions (PRD R39, R40, R107, R120): an app-server thread, in the session's lane, which the server runs it in, with its
+ * Stops and releases Codex sessions: an app-server thread, in the session's lane, which the server runs it in, with its
  * Console terminal, and a thread idle past the limit.
  */
 export class CodexStop {
@@ -72,7 +72,7 @@ export class CodexStop {
 
   /**
    * Releases each app-server thread whose turn ended, and whose Console terminal was last typed in, the idle limit ago, as the holder's idle end does
-   * for a held Claude session; a message resumes it (PRD R107). The flow keeps a thread waiting on its usage limit.
+   * for a held Claude session; a message resumes it. The flow keeps a thread waiting on its usage limit.
    */
   #releaseIdle(): void {
     const idle = (session: Session): boolean => {

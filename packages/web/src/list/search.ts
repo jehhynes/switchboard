@@ -1,4 +1,4 @@
-// The list's search (PRD R63): the `search` slice, which holds the box, the filter it applied, the searched range and the Done rows the server
+// The list's search: the `search` slice, which holds the box, the filter it applied, the searched range and the Done rows the server
 // found before the Done list, and the commands that change it. Only this module writes the slice; the list reads it through `filtered`.
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { DONE_SEARCH } from '@volant/shared/routes/listHeaderRoutes';
@@ -7,7 +7,7 @@ import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
 import type { ListSlice } from './listSlice.js';
 
-/** The search box searches once it holds this many characters (PRD R63). */
+/** The search box searches once it holds this many characters. */
 export const SEARCH_MINIMUM = 3;
 /** And this long after the last key. */
 export const SEARCH_DELAY_MS = 250;
@@ -58,7 +58,7 @@ export function rangeSince(range: number, now: number): number {
 }
 
 /**
- * The list a search shows (PRD R63): Done's rows, then those the server found before them, and in every group only the rows that match, groups with
+ * The list a search shows: Done's rows, then those the server found before them, and in every group only the rows that match, groups with
  * none left out. Without a search, the list as it is.
  */
 export function filterGroups(groups: readonly PageGroup[], filter: string, older: readonly PageRow[]): PageGroup[] {
@@ -197,7 +197,7 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get'>, post: Pos
         }, SEARCH_DELAY_MS);
       }
     },
-    /** Empties the box and the filter and sets the range back (PRD R63). */
+    /** Empties the box and the filter and sets the range back. */
     clear,
     /** Searches the range at `range` of `RANGES`, kept within them. */
     setRange: (range: number): void => {

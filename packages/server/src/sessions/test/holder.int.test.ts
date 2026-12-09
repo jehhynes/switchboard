@@ -102,7 +102,7 @@ async function startProgram(holder: HolderConnection, session: string): Promise<
   return pid;
 }
 
-describe('HolderLink (architecture.md § Terminal holder)', () => {
+describe('HolderLink', () => {
   it('finds no holder in a Volant Code folder where none runs, and starts none unless asked', async () => {
     const volantFolder = newVolantFolder();
 
@@ -268,7 +268,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
     });
   });
 
-  describe('restart (architecture.md § Restarting the holder)', () => {
+  describe('restart', () => {
     function fakeHolder(build: string, pid: number, live: number): HolderConnection & { shutdowns: number } {
       const entries: SessionEntry[] = Array.from({ length: live }, (_, index) => ({ session: `s${index}`, label: '', pid: 10 + index, cwd: '', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false }));
       const connection = {

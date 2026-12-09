@@ -164,8 +164,8 @@ export async function killTree(
 }
 
 /**
- * Reads each held process tree's memory in the background, because one read of the process table takes over a second on Windows
- * (mechanics M75), and `list` answers from the last read.
+ * Reads each held process tree's memory in the background, because one read of the process table takes over a second on Windows,
+ * and `list` answers from the last read.
  */
 export class MemorySampler {
   #memory = new Map<number, number>();

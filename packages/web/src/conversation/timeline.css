@@ -73,7 +73,7 @@
 .fold > summary { cursor: pointer; color: var(--vc-muted); font-size: 0.92em; }
 .fold .was { color: var(--vc-muted); }
 .earlier-items { display: block; margin: 0 auto var(--vc-space-8); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-10); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: var(--vc-space-1) var(--vc-space-10); cursor: pointer; min-height: var(--vc-target, auto); }
-/* Questions carried past retention, at the top of the conversation with no reply above them, set off from the timeline under them (PRD R103). */
+/* Questions carried past retention, at the top of the conversation with no reply above them, set off from the timeline under them. */
 .still-open { box-sizing: border-box; max-width: calc(var(--chat-width, 940px) - 40px); margin: 0 auto var(--vc-space-12); padding: 0 0 var(--vc-space-12) var(--vc-indent); border-bottom: 1px solid var(--vc-raised-border); }
 .still-open-title { margin: 0; font-size: 0.9em; font-weight: 600; }
 .still-open-note { margin: var(--vc-space-2) 0 0; color: var(--vc-muted); font-size: 0.85em; }
@@ -103,7 +103,7 @@
   .still-open { max-width: calc(var(--chat-width, 940px) - 16px); }
   .message .bubble { max-width: calc(100% - 24px); }
 }
-/* A prompt a session waits on in its terminal (architecture.md § Web page): the screen's lines as the terminal draws them, then a button per option. */
+/* A prompt a session waits on in its terminal: the screen's lines as the terminal draws them, then a button per option. */
 .prompt-screen { margin: var(--vc-space-6) 0 var(--vc-space-8); padding: var(--vc-space-8) var(--vc-space-10); max-height: 40vh; overflow: auto; border-radius: var(--vc-radius-4); background: var(--vc-terminal-background); color: var(--vc-terminal-foreground); font-family: var(--vc-code-font, monospace); font-size: var(--vc-text-12); line-height: 1.35; white-space: pre; }
 .prompt-options { display: flex; flex-direction: column; gap: var(--vc-space-4); }
 .prompt-option { display: flex; align-items: center; gap: var(--vc-space-6); min-height: var(--vc-target, 28px); padding: var(--vc-space-4) var(--vc-space-10); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-4); background: var(--vc-input); color: var(--vc-foreground); text-align: left; cursor: pointer;

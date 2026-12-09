@@ -1,4 +1,4 @@
-// Going to a question card (PRD R103): the chip over the composer while open questions are out of view, held in the questions chip slice, which
+// Going to a question card: the chip over the composer while open questions are out of view, held in the questions chip slice, which
 // only this module writes, and reaching the card a link or a row's waiting questions go to, reading earlier pages of the conversation while the
 // page does not hold its reply, and to the message that answered one.
 import type { ConnectionSlice } from '../connection/connectionSlice.js';

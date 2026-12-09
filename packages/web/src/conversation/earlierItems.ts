@@ -1,4 +1,4 @@
-// Show earlier messages (architecture.md § Web page): reads the page of the conversation's items before the oldest the page holds into the
+// Show earlier messages: reads the page of the conversation's items before the oldest the page holds into the
 // session slice.
 import { CONVERSATION_HISTORY } from '@volant/shared/routes/conversationRoutes';
 import type { Route as Declared } from '@volant/shared/routes/route';

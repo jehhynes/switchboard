@@ -14,7 +14,7 @@ import { Store } from './shell/store.js';
 import { streamEvents } from './shell/streamEvents.js';
 
 /**
- * The web page (architecture.md § Web page): the list of work items on the left; the selected one's conversation, History and artifacts tabs and
+ * The web page: the list of work items on the left; the selected one's conversation, History and artifacts tabs and
  * the composer on the right. Everything it shows comes from its own conversation stream, bound to the work item it selected.
  */
 export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } {

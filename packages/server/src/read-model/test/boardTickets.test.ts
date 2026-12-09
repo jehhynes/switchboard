@@ -60,7 +60,7 @@ describe('boardTicketsOf', () => {
     ]);
   });
 
-  it('shows a ticket as its open work item, otherwise its latest one, with that work item\'s ID (PRD R121)', () => {
+  it('shows a ticket as its open work item, otherwise its latest one, with that work item\'s ID', () => {
     const returning = ticket(1, 'github', issue(1));
     const finished = ticket(2, 'github', issue(2));
     const cards = boardTicketsOf(
@@ -123,7 +123,7 @@ describe('boardTicketsOf', () => {
     ]);
   });
 
-  it("gives a card the link URLs of its work item or pool entry (PRD R69)", () => {
+  it("gives a card the link URLs of its work item or pool entry", () => {
     const linked = ticket(1, 'github', issue(1));
     const pooled = ticket(2, 'zoho', 'https://desk.example.test/2');
     const link = (target: string) => ({ id: 1, ticketId: 0, label: 'PR', target, reportedAt: 0, mentioned: false });

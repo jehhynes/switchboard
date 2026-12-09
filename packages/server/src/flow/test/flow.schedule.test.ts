@@ -30,7 +30,7 @@ function tick(h: Harness, time: number) {
 const ticket = (h: Harness, name = 'cleanup') => h.store.work.findTicket('schedule', name)!;
 const items = (h: Harness, name = 'cleanup') => h.store.work.workItemsForTicket(ticket(h, name).id);
 
-describe('schedules (PRD R82)', () => {
+describe('schedules', () => {
   it('makes a ticket for each schedule, titled by its playbook, and no run for a time before it first saw the schedule', () => {
     const h = harness({ cleanup: WEEKLY, review: { playbook: 'ops:review', repoRoot: 'D:/git/research', every: null, day: null, at: null } });
 

@@ -13,7 +13,7 @@ import { boardItem, isProject } from './board.js';
 import type { ProjectItem, ProjectRef } from './board.js';
 import type { IssueId } from './keys.js';
 
-/** Each issue body, comment and review-thread comment is clipped to this many characters (GC). */
+/** Each issue body, comment and review-thread comment is clipped to this many characters. */
 export const TEXT_LIMIT = 2_000;
 
 const UNEXPECTED = 'GitHub returned an unexpected response.';
@@ -83,7 +83,7 @@ interface Comment {
   author: Actor | null;
 }
 
-/** Each comment's anchor id, which its heading shows, such as `[c3]` (PRD R79). */
+/** Each comment's anchor id, which its heading shows, such as `[c3]`. */
 type CommentIds = Map<Comment, string>;
 
 interface TimelineNode {
@@ -247,7 +247,7 @@ export class GithubSource implements Source {
     }
   }
 
-  /** The key of the issue a branch of `repo` names, such as `63-fix` in `acme/widgets-dashboard` (PRD R25). */
+  /** The key of the issue a branch of `repo` names, such as `63-fix` in `acme/widgets-dashboard`. */
   keyOfBranch(branch: string, repo: string): string | null {
     const number = this.config.branchPattern.exec(branch)?.[1];
 
@@ -256,7 +256,7 @@ export class GithubSource implements Source {
 
   /**
    * The operator's assignment of the issue at an issue URL in any repository: null for another URL, or, unless `anyBoard`, for an issue that
-   * is not on the source's board, so another source can answer (PRD R85).
+   * is not on the source's board, so another source can answer.
    */
   async assignmentAt(target: string, anyBoard = false) {
     const issue = this.issueOfUrl(target);
@@ -280,7 +280,7 @@ export class GithubSource implements Source {
 
   /**
    * Refuses a GitHub pull request link, read in its own repository, unless it closes the issue, matched on repository and number, or, in the
-   * issue's own repository, its branch names it, as the branch of a stacked pull request that does not close the issue does (PRD R52). Other
+   * issue's own repository, its branch names it, as the branch of a stacked pull request that does not close the issue does. Other
    * links are not checked.
    */
   async checkLink(ticket: Ticket, target: string): Promise<LinkCheck> {
@@ -340,7 +340,7 @@ export class GithubSource implements Source {
     return times.length === 0 ? null : Math.max(...times);
   }
 
-  /** The open issues blocking an issue, none while `waitForBlockers` is off (PRD R90); `blockedBy` also lists closed ones (mechanics M56). */
+  /** The open issues blocking an issue, none while `waitForBlockers` is off; `blockedBy` also lists closed ones. */
   private blockers(node: IssueNode): TicketBlocker[] {
     if (!this.config.waitForBlockers) {
       return [];
@@ -358,8 +358,8 @@ export class GithubSource implements Source {
   }
 
   /**
-   * When the operator's current assignment began (GC `assignedSince`): undo the events newest first until none of their logins is
-   * assigned. Null when none is assigned or the events start mid-assignment. A status change does not count (PRD R27).
+   * When the operator's current assignment began: undo the events newest first until none of their logins is
+   * assigned. Null when none is assigned or the events start mid-assignment. A status change does not count.
    */
   private assignedSince(node: IssueNode): number | null {
     const own = new Set(this.config.logins.map((login) => login.toLowerCase()));
@@ -395,7 +395,7 @@ export class GithubSource implements Source {
 
   /**
    * Corrects the search by reading each issue the store holds as assigned that the search drops or lists outside scope, because issue
-   * search can answer with a successful but incomplete result during a GitHub outage, which would end every work item (mechanics M48).
+   * search can answer with a successful but incomplete result during a GitHub outage, which would end every work item.
    */
   private async confirmLeft(tickets: PolledTicket[], current: readonly Ticket[]): Promise<PollResult> {
     for (const ticket of current) {
@@ -413,7 +413,7 @@ export class GithubSource implements Source {
       }
 
       if (read.assigned) {
-        // The search's blockers are current; an issue missing from the search keeps the stored ones, or none while the check is off (PRD R90).
+        // The search's blockers are current; an issue missing from the search keeps the stored ones, or none while the check is off.
         const blockers = this.config.waitForBlockers ? tickets[index]?.blockers : [];
         const entry: PolledTicket = { sourceKey: ticket.sourceKey, ref: ticket.ref, number: String(id.number), repo: ticket.repo, sourceId: null, title: ticket.title, url: ticket.url, assigned: true, pool: false, sortAt: ticket.sortAt, enteredAt: null, ...(blockers === undefined ? {} : { blockers }) };
         tickets.splice(index === -1 ? tickets.length : index, index === -1 ? 0 : 1, entry);
@@ -426,8 +426,8 @@ export class GithubSource implements Source {
   private async readIssues(current: readonly Ticket[]): Promise<PollResult> {
     const { repo: defaultRepository, logins, requireAssignee, includeClosed, project, maxPages } = this.config;
     const assignees = requireAssignee ? logins.map((login) => `assignee:${login}`) : [];
-    // The board, not a repository, scopes the search, so every repository on it is read in one search (mechanics M59). Without `is:open`
-    // the search returns both states (mechanics M60).
+    // The board, not a repository, scopes the search, so every repository on it is read in one search. Without `is:open`
+    // the search returns both states.
     const q = ['is:issue', ...(includeClosed ? [] : ['is:open']), ...assignees, `project:${project.owner}/${project.number}`].join(' ');
     const tickets: PolledTicket[] = [];
     let after: string | null = null;
@@ -547,7 +547,7 @@ export class GithubSource implements Source {
   }
 
   /**
-   * The latest comment, review or pull request head commit in the context by anyone but the operator's logins, bots included (PRD R80). A status
+   * The latest comment, review or pull request head commit in the context by anyone but the operator's logins, bots included. A status
    * or assignment change asks for no action on its own, and the operator's own comments and commits, such as a session's, ask nothing of the operator.
    */
   private activityAt(issue: ContextIssue, pr: PullRequest | null): number | null {
@@ -568,7 +568,7 @@ export class GithubSource implements Source {
   }
 
   /**
-   * Whether a context read has the issue's identity, board status and assignees, which triage reads as its scope (PRD R88), and the lists the
+   * Whether a context read has the issue's identity, board status and assignees, which triage reads as its scope, and the lists the
    * context is built from. Throws for a malformed project item.
    */
   private isContextIssue(issue: unknown): issue is ContextIssue {
@@ -705,7 +705,7 @@ function commentHeading(comment: Comment, roles: Roles, ids: CommentIds): string
 }
 
 /**
- * The operator's submitted reviews and pull request comments, counted in code so triage need not read them from the lists (PRD R1). Bots,
+ * The operator's submitted reviews and pull request comments, counted in code so triage need not read them from the lists. Bots,
  * other people and pending reviews do not count; review-thread replies belong to a review.
  */
 function ownActivityLine(pr: PullRequest, logins: readonly string[]): string {
@@ -723,7 +723,7 @@ function ownActivityLine(pr: PullRequest, logins: readonly string[]): string {
 }
 
 /**
- * The pages and comments triage can choose as the focus (PRD R79): the issue, the pull request in the context, and each comment,
+ * The pages and comments triage can choose as the focus: the issue, the pull request in the context, and each comment,
  * numbered `c1`, `c2`… by creation time across the issue, pull request and review threads, so the lowest is the earliest.
  */
 function anchorsOf(issue: ContextIssue, pr: PullRequest | null): { anchors: Anchor[]; ids: CommentIds } {
@@ -743,7 +743,7 @@ function anchorsOf(issue: ContextIssue, pr: PullRequest | null): { anchors: Anch
   return { anchors, ids };
 }
 
-/** The most recently updated open closing pull request, else the most recently updated one (GC selectPullRequest). */
+/** The most recently updated open closing pull request, else the most recently updated one. */
 function pullRequestOf(nodes: PullRequest[]): PullRequest | null {
   const byRecency = [...nodes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
@@ -753,7 +753,7 @@ function pullRequestOf(nodes: PullRequest[]): PullRequest | null {
 function pullRequestLines(pr: PullRequest, roles: Roles, ids: CommentIds, logins: readonly string[]): string[] {
   const head = pr.commits.nodes[0]?.commit;
   const checks = head?.statusCheckRollup?.state ?? 'none';
-  // The head commit's author and time let triage see a push since earlier work (PRD R80).
+  // The head commit's author and time let triage see a push since earlier work.
   const pushed = head?.committedDate === undefined ? '' : ` Head commit: ${head.author?.user?.login ?? 'ghost'}, ${head.committedDate.slice(0, 16).replace('T', ' ')}.`;
   const lines = [
     `## Pull request #${pr.number}: ${pr.title} [pr]`,

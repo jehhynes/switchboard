@@ -11,7 +11,7 @@ import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/page
 import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice, orphans, posts, answers, root, reloads, start, flush, click, review, hello } from './listHeaderFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
-describe('the list header (architecture.md § Web page)', () => {
+describe('the list header', () => {
   it("draws each source kind's logo, grey while off, with the server's tooltip, and a plug for a kind without a logo", async () => {
     const { page, source } = start();
     const host = root.querySelector<HTMLElement>('.side-head')!;
@@ -468,7 +468,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('[aria-label="Filter log"]')).not.toBeNull();
     await click('#list-dialog .dialog-close');
 
-    // Get the browser extension downloads this computer's copy and says how to load it unpacked (PRD R121).
+    // Get the browser extension downloads this computer's copy and says how to load it unpacked.
     await click('.more-actions');
     await click('.more-menu [data-action="list-extension"]');
     expect(root.querySelector('.more-menu')).toBeNull();
@@ -617,7 +617,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it("reads settings.json again on the server's settings-reloaded event: an untouched page shows the file, and unsaved edits stay under the changed-on-disk warning (PRD R54)", async () => {
+  it("reads settings.json again on the server's settings-reloaded event: an untouched page shows the file, and unsaved edits stay under the changed-on-disk warning", async () => {
     const { page, source } = start();
     const read = (version: string, concurrency: number) => ({
       status: 200,
@@ -660,7 +660,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it("shows the last work item that started needing the operator in the toast, neutral, opens it on a click, and hides it after 10 s off the pointer (PRD R65)", async () => {
+  it("shows the last work item that started needing the operator in the toast, neutral, opens it on a click, and hides it after 10 s off the pointer", async () => {
     vi.useFakeTimers();
     const { source } = start();
 
@@ -729,7 +729,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it('opens Settings at Devices from Pair a device…, which lists the signed-in devices there (architecture.md § Remote access)', async () => {
+  it('opens Settings at Devices from Pair a device…, which lists the signed-in devices there', async () => {
     const { page, source } = start();
     const phone = { id: '0123abcd', label: 'Android · Chrome', host: 'pc.tail.ts.net', login: 'alex@example.com', createdAt: 1, usedAt: 1, current: false };
 
@@ -765,7 +765,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(posts.every((post) => post.url === '/v1/conversation/page-focus')).toBe(true);
   });
 
-  it("asks before the holder notice's Restart and resume, posts the detail it showed, and keeps a refusal in the sheet (architecture.md § Restarting the holder)", async () => {
+  it("asks before the holder notice's Restart and resume, posts the detail it showed, and keeps a refusal in the sheet", async () => {
     const { page, source } = start();
     const confirm = { question: 'Restart held sessions on the installed build?', detail: 'This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
     const older = notice('holder-older:b1', { text: 'The terminal holder that runs held sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm } });
@@ -805,7 +805,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it('lists the holder notice on a paired device without Restart and resume (architecture.md § Remote access)', async () => {
+  it('lists the holder notice on a paired device without Restart and resume', async () => {
     const { page, source } = start(false);
     const older = notice('holder-older:b1', { text: 'The terminal holder that runs held sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart held sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } } });
 
@@ -879,7 +879,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it('opens one New session form from the + button, on the folder used last, the default provider and Default model (PRD R122)', async () => {
+  it('opens one New session form from the + button, on the folder used last, the default provider and Default model', async () => {
     const { page, source } = start();
 
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };

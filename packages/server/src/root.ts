@@ -104,7 +104,7 @@ import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
 
-/** How long a session the server keeps stays idle before it is released, unless `--idle-release-ms` sets another limit (PRD R95, R107). */
+/** How long a session the server keeps stays idle before it is released, unless `--idle-release-ms` sets another limit. */
 const IDLE_MS = 60 * 60_000;
 
 /** What the session services are built from: the store, the settings in force, the OS and the root's contributions. */
@@ -131,7 +131,7 @@ export interface ServiceParts {
   now(): number;
   sleep(ms: number): Promise<void>;
   newSessionId(): string;
-  /** The report tools: the reports the server takes, their checks and transitions (PRD R23). */
+  /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
   log(line: string, level?: LogLevel): void;
   /** How long a session the server keeps stays idle before it is released, shorter than the default for tests and live acceptance (`--idle-release-ms`). */
@@ -161,13 +161,13 @@ export interface Services {
   limits: LimitContinue;
   config: ConfigService;
   minute: MinuteTimer;
-  /** The terminal holder of this Volant Code folder, connected on first use (PRD R94). */
+  /** The terminal holder of this Volant Code folder, connected on first use. */
   holder: HolderLink;
   /** Each session's lane of starts, resumes, stops and releases. */
   lanes: SessionLanes;
   /** Resumes stored sessions through their providers, for a message or the page's Resume. */
   resumes: ReturnType<typeof sessionResumes>;
-  /** Startup reconciliation (PRD R43). */
+  /** Startup reconciliation. */
   startup(): Promise<void>;
   /** Starts the timers and the sources' polls, once the startup's recovery is done. */
   start(): void;
@@ -350,7 +350,7 @@ export interface AppOptions {
 }
 
 /**
- * The composition root (architecture.md § Composition): opens the store and the settings, builds and connects every service, the page's and the
+ * The composition root: opens the store and the settings, builds and connects every service, the page's and the
  * control port's routes and the page port, starts them, and stops and closes them in turn.
  */
 export async function createServerApp(options: AppOptions): Promise<ServerApp & { services: Services; store: Store; activity: Activity; routes: readonly RouteHandler[] }> {
@@ -413,12 +413,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const launch = options.launch ?? launcher();
   const address = new PageAddress(() => settings().web.port);
   const remote = new RemoteAccessReader({ exec, log });
-  // The page that raises needs-you alerts (architecture.md § Web page).
+  // The page that raises needs-you alerts.
   const pageTargets = new PageTargets();
-  // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
+  // Each window sees only its own work item; views are built off the main thread and published whole.
   const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) } });
-  // The bell's notices' first times and dismissals, and the one-time notices (architecture.md § Web page, List header).
-  // The page's events, which every feature sends through (architecture.md § Web page).
+  // The bell's notices' first times and dismissals, and the one-time notices.
+  // The page's events, which every feature sends through.
   const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now });
   const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => pageEvents.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => pageEvents.notify(key, NOTICE, { notice }) });
   const builder = new SnapshotBuilder({
@@ -441,7 +441,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     log,
   });
   const alerts = new NeedsAlerts({ pages: pageTargets, pageEvents, isPage: (key) => scopes.isPage(key), notifier: options.notifier ?? systemNotifier(log), settings: () => settings().alerts, pageUrl: () => address.url(), log });
-  // The ignored folders the Changes tree's Explore shows, and the file view reads (architecture.md § Web page, Changes).
+  // The ignored folders the Changes tree's Explore shows, and the file view reads.
   const explorer: ExplorerDeps = {
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), explorerFolders: (root) => store.pageState.explorerFolders(root), addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at) },
     settings,
@@ -483,7 +483,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     actor: (key) => scopes.signInOf(key),
     now,
     listChanged: () => listStream.changed(),
-    // A dismissal can leave a session waiting on questions with none open (PRD R103).
+    // A dismissal can leave a session waiting on questions with none open.
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
   });
   const listStream = new PageListStream(pageEvents, {
@@ -581,7 +581,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       reports: tools,
     }),
     consoleRoute(pageConsole),
-    // A row command is checked against the state as it is now, not the last build the page was sent (architecture.md § Web page).
+    // A row command is checked against the state as it is now, not the last build the page was sent.
     ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current() }),
     ...changeRoutes(pageChanges, pageStack, pageTree),
@@ -601,7 +601,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     busy: () => store.sessions.activeSessions().length > 0,
     pause: () => activity.pause(),
     // Stops admitting operations, stops the timers and watchers, waits for the running operations, conversation reads among them, and the
-    // read-model worker, then closes the store, so no operation reads or writes it closed (architecture.md § Server lifecycle). The conversation
+    // read-model worker, then closes the store, so no operation reads or writes it closed. The conversation
     // service stops after the operations, so a message being typed meanwhile gets its outcome.
     close: async () => {
       activity.pause();

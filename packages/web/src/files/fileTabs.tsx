@@ -1,4 +1,4 @@
-// The file tabs' kind (architecture.md § Web page, Tabs): a tab per local file a link opened, in the order they were opened (localFiles.tsx).
+// The file tabs' kind: a tab per local file a link opened, in the order they were opened (localFiles.tsx).
 import { FileIcon } from './fileIcons.js';
 import { filePath, LocalTabButton, localTabName } from './localFiles.js';
 import type { LocalFiles, LocalFilesView, LocalTab } from './localFiles.js';

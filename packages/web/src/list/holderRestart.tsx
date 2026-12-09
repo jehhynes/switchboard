@@ -1,4 +1,4 @@
-// Restart held sessions (architecture.md § Restarting the holder), from the holder notice's Restart and resume: the `holderRestart` slice, which
+// Restart held sessions, from the holder notice's Restart and resume: the `holderRestart` slice, which
 // holds whether the restart is on its way and why the server refused it, its commands, and the dialog. Only this module writes the slice.
 import type { NoticeAction, PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';

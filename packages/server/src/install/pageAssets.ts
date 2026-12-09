@@ -40,7 +40,7 @@ function readDiffManifest(dir: string): DiffManifest | null {
 }
 
 /**
- * Installs the diff viewer an extension carries (`<dist>/diff`) in `<Volant Code folder>/web/diff/<build>/` (architecture.md § Web page), whole or not at all:
+ * Installs the diff viewer an extension carries (`<dist>/diff`) in `<Volant Code folder>/web/diff/<build>/`, whole or not at all:
  * copied beside it first and renamed into place, then every other build's folder removed. Answers the build, or null when the dist carries
  * none; throws when it cannot be copied.
  */
@@ -124,7 +124,7 @@ function diffAsset(name: string, volantFolder: string): PageFileAsset | null {
 }
 
 /**
- * A file of the web page (architecture.md § Web page): the page's own files, carried in the server bundle so they always match the server, Mermaid
+ * A file of the web page: the page's own files, carried in the server bundle so they always match the server, Mermaid
  * and the diff viewer's files from the Volant Code folder; null for any other name.
  */
 export function pageAsset(name: string, volantFolder: string): PageFileAsset | null {

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 
 /**
- * The server's git (architecture.md § Web page, Changes): every git command the server runs starts here, read-only, in an explicit folder, with a cleaned
+ * The server's git: every git command the server runs starts here, read-only, in an explicit folder, with a cleaned
  * environment, a deadline and bounded output. Nothing is fetched and no lock is taken.
  */
 

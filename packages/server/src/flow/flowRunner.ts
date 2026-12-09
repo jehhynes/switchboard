@@ -20,16 +20,16 @@ import type { SessionLanes } from '../sessions/lanes.js';
 import type { SessionStarts } from '../sessions/sessionStarts.js';
 import type { TriageRunner } from '../triage/triageRunner.js';
 
-/** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
+/** What each flow action is doing, as a restart onto a new build names it while it waits. */
 const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING };
 
-/** How the flow reads a session's conversation before deciding its turn's end (PRD R103). */
+/** How the flow reads a session's conversation before deciding its turn's end. */
 export interface ConversationReader {
   /** Reads these sessions' conversations now, where that can be done synchronously. */
   read(sessionIds: string[]): void;
   /** Reads a session's conversation that can only be read asynchronously; null when nothing is held back. */
   catchUp(sessionId: string): Promise<void> | null;
-  /** Types the text into the session as the server's own message after its usage limit; why not when it cannot (architecture.md § Rate limits). */
+  /** Types the text into the session as the server's own message after its usage limit; why not when it cannot. */
   continueAfterLimit?(sessionId: string, text: string, guard: () => string | null): string | null;
 }
 
@@ -37,20 +37,20 @@ export interface ConversationReader {
 export interface FlowRunnerDeps {
   store: Store;
   config(): { settings: Settings; playbooks: ReadonlyMap<string, Playbook> };
-  /** The report tools: the reports the server takes, their checks and transitions (PRD R23). */
+  /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
   providers: Pick<Registry<ProviderKind>, 'get' | 'all'>;
-  /** The report command prefix sessions run (architecture.md § Session reports). */
+  /** The report command prefix sessions run. */
   reportCommand(): string;
   triage: Pick<TriageRunner, 'run'>;
   starts: Pick<SessionStarts, 'start'>;
   /** Each session's lane, which a stop or release runs in. */
   lanes: Pick<SessionLanes, 'run' | 'pending' | 'resuming'>;
-  /** Links worktrees setup sessions created without reporting them, before a stop's result decides a setup (PRD R25). */
+  /** Links worktrees setup sessions created without reporting them, before a stop's result decides a setup. */
   findSetupWorktrees(): Promise<void>;
-  /** Clears the leftover pids the resume guard refused a resume for, once a leftover stop succeeded (PRD R95). */
+  /** Clears the leftover pids the resume guard refused a resume for, once a leftover stop succeeded. */
   unguard(sessionId: string): void;
-  /** Whether the resume guard holds leftover pids for the session, which Stop ends (PRD R95). */
+  /** Whether the resume guard holds leftover pids for the session, which Stop ends. */
   guarded(sessionId: string): boolean;
   activity: Pick<Activity, 'whenResumed'>;
   track: Track;
@@ -130,21 +130,21 @@ export class FlowRunner {
     return refused === null && started !== null ? { sessionId: started } : { refused: refused ?? 'The session was not started.' };
   }
 
-  /** Runs a schedule now (PRD R82): the run's work item, or why not. */
+  /** Runs a schedule now: the run's work item, or why not. */
   runSchedule(name: string): { workItemId: number } | { refused: string } {
     const { refused, made } = this.send({ type: 'run-schedule', name });
 
     return refused !== null ? { refused } : made === undefined ? { refused: 'The run was not made.' } : { workItemId: made.workItemId };
   }
 
-  /** Records an event the server refused before the flow saw it, such as a report it could not read (PRD R59). */
+  /** Records an event the server refused before the flow saw it, such as a report it could not read. */
   refuse(event: FlowEvent, message: string): void {
     this.deps.store.transaction(() => recordRefusal(this.deps.store, event, this.deps.now(), message));
     this.deps.changed();
   }
 
   /**
-   * A session's questions were settled outside a turn, as when the operator dismissed the last open one (PRD R103): a session idle waiting on its
+   * A session's questions were settled outside a turn, as when the operator dismissed the last open one: a session idle waiting on its
    * questions with none left open is idle again, through an idle marker, which the flow reads with `questionCard`.
    */
   questionsSettled(sessionId: string): void {
@@ -202,7 +202,7 @@ export class FlowRunner {
 
   /**
    * Holds the turn end of a session whose conversation can only be read asynchronously, as a Codex thread's live reply waits for its history,
-   * until it is read, so the flow sees a question card (PRD R103): an `idle` state, or a roster read's `idle` entry, as after a turn end the
+   * until it is read, so the flow sees a question card: an `idle` state, or a roster read's `idle` entry, as after a turn end the
    * paused server dropped. Each session's turn end applies once its own read ends. Returns the part of the event to apply now, or null. A later
    * state of the session, or a later marker or roster entry with another state, such as its next turn's, drops the held turn end.
    */
@@ -334,7 +334,7 @@ export class FlowRunner {
         return;
       }
     } else if (this.deps.store.sessions.session(action.sessionId) === null) {
-      // Delete removed the session row, so the flow has nowhere to show the failure (PRD R120).
+      // Delete removed the session row, so the flow has nowhere to show the failure.
       this.deps.log(`stop of deleted session ${action.sessionId} (${action.shortId}) failed; it may still be running: ${failure.error}`, 'warn');
     } else {
       this.deps.log(`${action.reason === 'release' ? 'release' : 'stop'} of session ${action.sessionId} (${action.shortId}) failed: ${failure.error}`, 'warn');
@@ -360,7 +360,7 @@ function turnEnds(store: Store, event: FlowEvent): string[] {
 }
 
 /**
- * Whether a session's conversation holds an open question (PRD R103): one a reply asked that no message answered and that was not withdrawn,
+ * Whether a session's conversation holds an open question: one a reply asked that no message answered and that was not withdrawn,
  * replaced or dismissed, read from the store as the views read it (`questionIndex`). A status's questions get no card and never count.
  */
 export function questionCardOpen(store: Store, sessionId: string): boolean {

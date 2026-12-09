@@ -45,8 +45,8 @@ import { threadRecord } from '@volant/codex';
 
 useServicesHome();
 
-describe('Code Mode sessions (PRD R93-R95)', () => {
-  /** A read that cannot tell s1's state but finds it idle past the limit, which tries its deferred end again (PRD R95). */
+describe('Code Mode sessions', () => {
+  /** A read that cannot tell s1's state but finds it idle past the limit, which tries its deferred end again. */
   const idleUnread: SessionRunner['observe'] = async () => ({ sessions: [], idle: ['s1'], unobserved: ['s1'] });
 
   it('finishes the start check when the launch marker never arrives', async () => {
@@ -118,7 +118,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.services.stop();
   });
 
-  it('defers a held turn end until a conversation read only asynchronously is in, and drops it for a newer state (PRD R103)', async () => {
+  it('defers a held turn end until a conversation read only asynchronously is in, and drops it for a newer state', async () => {
     const codeMode = fakeRunner();
     const { services, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode });
 
@@ -153,7 +153,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     services.stop();
   });
 
-  it("settles each held session of a roster read once its own read is in, and drops one whose next turn started meanwhile (PRD R103)", async () => {
+  it("settles each held session of a roster read once its own read is in, and drops one whose next turn started meanwhile", async () => {
     const { services, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
 
     services.flow.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
@@ -226,7 +226,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(logs).toEqual([]);
   });
 
-  it('keeps a question open across more replies than one page and an unrelated message, until it is answered or withdrawn (PRD R103)', () => {
+  it('keeps a question open across more replies than one page and an unrelated message, until it is answered or withdrawn', () => {
     const store = migrated.open();
     sessionOwner(store);
     const reply = (id: string, opening: string, at: number, kind: 'reply' | 'aside' = 'reply') => store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at, kind, answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
@@ -257,7 +257,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     store.close();
   });
 
-  it('keeps an unanswered question past the conversation\'s retention and a restart, until it is answered (PRD R103)', () => {
+  it('keeps an unanswered question past the conversation\'s retention and a restart, until it is answered', () => {
     const file = join(home, 'carry.db');
 
     migrated.write(file);
@@ -308,7 +308,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     store.close();
   });
 
-  it('ends a wait on questions when the operator dismisses the last one outside a turn (PRD R103)', async () => {
+  it('ends a wait on questions when the operator dismisses the last one outside a turn', async () => {
     const codeMode = fakeRunner();
     const { services, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode });
 
@@ -332,7 +332,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     services.stop();
   });
 
-  it('reads the conversation before a held turn ends, so a question card written last keeps its work item waiting on the answer (PRD R103)', async () => {
+  it('reads the conversation before a held turn ends, so a question card written last keeps its work item waiting on the answer', async () => {
     const codeMode = fakeRunner();
     const context = setup(config({ codeMode: true }), () => T0, { codeMode });
     const { services, activity, store } = context;
@@ -377,7 +377,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   });
 
 
-  it("holds a Code Mode turn end until the transcript's turn end is written, so a question card written last keeps its work item running (PRD R103)", async () => {
+  it("holds a Code Mode turn end until the transcript's turn end is written, so a question card written last keeps its work item running", async () => {
     const { services, activity, store, service, session, sleeps, lines, append } = await transcriptSession();
 
     services.flow.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
@@ -401,7 +401,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     service.stop();
   });
 
-  it('applies a Code Mode turn end after about 2 s when the transcript never shows the turn ending (PRD R103)', async () => {
+  it('applies a Code Mode turn end after about 2 s when the transcript never shows the turn ending', async () => {
     const { services, activity, store, service, session, sleeps, lines, append } = await transcriptSession();
 
     services.flow.send({ type: 'state-observed', sessionId: session.id, state: 'idle', detail: null });
@@ -416,7 +416,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     service.stop();
   });
 
-  it('puts off a restart onto a new build while a turn end waits for its conversation read, and restarts once the read ends (PRD R116)', async () => {
+  it('puts off a restart onto a new build while a turn end waits for its conversation read, and restarts once the read ends', async () => {
     const { services, activity, store, service, session, lines, append } = await transcriptSession();
     const logs: string[] = [];
     const calls: string[] = [];
@@ -456,7 +456,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     await service.stop();
   });
 
-  it('settles a turn end the paused server dropped at the next marker scan once the handover fails, so the work item leaves running (PRD R116)', async () => {
+  it('settles a turn end the paused server dropped at the next marker scan once the handover fails, so the work item leaves running', async () => {
     let marker: MarkerReading | null = null;
     const { services, activity, store, service, session, lines, append } = await transcriptSession({ markers: () => new Map(marker === null ? [] : [[session.nativeSessionId!, marker]]) });
     const logs: string[] = [];
@@ -608,7 +608,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     services.stop();
   });
 
-  it('defers an end while input after the turn may be a prompt not yet observed, and ends it only once that input is an idle limit old (PRD R95)', async () => {
+  it('defers an end while input after the turn may be a prompt not yet observed, and ends it only once that input is an idle limit old', async () => {
     let now = T0;
     const codeMode = fakeRunner({ heldActivity: async () => ({ clients: 0, lastInputAt: T0 + 1_000 }) });
     const context = setup(config(), () => now, { codeMode });
@@ -700,7 +700,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.services.stop();
   });
 
-  it('defers an end when a turn began and ended after the read that found the session idle, until the idle limit passes from that turn end (PRD R95)', async () => {
+  it('defers an end when a turn began and ended after the read that found the session idle, until the idle limit passes from that turn end', async () => {
     let now = T0 + CODE_MODE_IDLE_MS;
     let marker = { at: T0, observed: { state: 'idle' as const, detail: null } };
     const codeMode = fakeRunner({ heldActivity: async () => ({ clients: 0, lastInputAt: null }), markers: () => new Map([['s1-native', marker]]) as never });
@@ -726,7 +726,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     context.services.stop();
   });
 
-  it('keeps a session whose end was deferred once a usage limit is found, however long it has been idle (PRD R95, R111)', async () => {
+  it('keeps a session whose end was deferred once a usage limit is found, however long it has been idle', async () => {
     const now = T0 + 2 * CODE_MODE_IDLE_MS;
     const marker = { at: T0, observed: { state: 'idle' as const, detail: null } };
     const codeMode = fakeRunner({ heldActivity: async () => ({ clients: 0, lastInputAt: null }), markers: () => new Map([['s1-native', marker]]) as never });
@@ -784,7 +784,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     services.stop();
   });
 
-  it('tries a deferred end again only at a read that is not stale and finds the session idle past the limit, once the first read tried the ends a stopped server left (PRD R95)', async () => {
+  it('tries a deferred end again only at a read that is not stale and finds the session idle past the limit, once the first read tried the ends a stopped server left', async () => {
     let clients = 1;
     let activityReads = 0;
     const codeMode = fakeRunner({ heldActivity: async () => (activityReads++, { clients, lastInputAt: null }) });
@@ -809,7 +809,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(activityReads).toBe(1);
     expect(codeMode.stops).toEqual([]);
 
-    // A question reported while the read ran makes it stale, so its idle list tries nothing; the read it runs again finds the session busy (PRD R70).
+    // A question reported while the read ran makes it stale, so its idle list tries nothing; the read it runs again finds the session busy.
     codeMode.observe = async (sessions) => {
       store.sessions.updateSession('s2', { question: { id: 'q1', text: 'Which port?' } });
       codeMode.observe = observed([]);

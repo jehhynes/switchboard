@@ -8,14 +8,14 @@ import type { ScheduleSettings } from '../settings/settings.js';
 import { scheduleIdentity } from '../sources/builtInSources.js';
 
 /**
- * Schedules (PRD R82): one ticket per schedule, keyed by its name, and a work item for each run, from its time or Run now. Each transition
- * takes the records it declares and returns the changes the caller writes, and Run now a refusal (architecture.md § Transitions).
+ * Schedules: one ticket per schedule, keyed by its name, and a work item for each run, from its time or Run now. Each transition
+ * takes the records it declares and returns the changes the caller writes, and Run now a refusal.
  */
 
-/** Run now: a queued work item for the named schedule (PRD R82). */
+/** Run now: a queued work item for the named schedule. */
 export type RunScheduleEvent = { type: 'run-schedule'; name: string };
 
-/** When the schedule runs, in words, such as `every week on fri at 12:00` or `by hand`; History shows its changes (PRD R82). */
+/** When the schedule runs, in words, such as `every week on fri at 12:00` or `by hand`; History shows its changes. */
 export function scheduleText(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at'>): string {
   const { every, day, at } = schedule;
 
@@ -35,7 +35,7 @@ function monthDue(year: number, month: number, day: number, minutes: number): Da
   return new Date(year, month, Math.min(day, last), 0, minutes);
 }
 
-/** The latest time at or before `now` the schedule came due, in local time; null for one that runs only by hand (PRD R82). */
+/** The latest time at or before `now` the schedule came due, in local time; null for one that runs only by hand. */
 export function latestDue(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at'>, now: number): number | null {
   const { every, day, at } = schedule;
 
@@ -89,7 +89,7 @@ export function scheduleTicket(ticket: ScheduleTicket | null, playbook: Schedule
   return { id: ticket.id, patch: ticket.title !== title || ticket.repoRoot !== schedule.repoRoot ? { title, repoRoot: schedule.repoRoot } : null };
 }
 
-/** A run of a schedule: its ticket's arrival time, from which the in-queue time counts (PRD R27), and its work item, which the write links to the ticket. */
+/** A run of a schedule: its ticket's arrival time, from which the in-queue time counts, and its work item, which the write links to the ticket. */
 export interface RunChanges {
   arrivedAt: number;
   item: Omit<NewWorkItem, 'ticketId'>;
@@ -101,7 +101,7 @@ function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: bool
   const status: WorkItemStatus = error !== null ? 'failed' : start || (playbook?.kind === 'task' && playbook.autoStart) ? 'queued' : 'unstarted';
 
   return {
-    // The in-queue time counts from the run's start, not the schedule's first one (PRD R27).
+    // The in-queue time counts from the run's start, not the schedule's first one.
     arrivedAt: now,
     item: {
       playbook: schedule.playbook,
@@ -131,7 +131,7 @@ export interface RunNowRecords {
   playbook: SchedulePlaybook;
 }
 
-/** Run now: a queued run, refused for a schedule settings.json does not name or one with an open work item (PRD R82). */
+/** Run now: a queued run, refused for a schedule settings.json does not name or one with an open work item. */
 export function runNow({ schedule, open, playbook }: RunNowRecords, event: RunScheduleEvent, now: number): Outcome<RunChanges, CommandFact> {
   if (schedule === null) {
     return { refused: `settings.json has no schedule named ${event.name}.` };
@@ -144,7 +144,7 @@ export function runNow({ schedule, open, playbook }: RunNowRecords, event: RunSc
   return { changes: run(playbook, schedule, true, now), fact: { type: 'schedule-run' } };
 }
 
-/** The schedules whose state the store keeps but settings.json no longer names, which the server forgets and records as removed (PRD R82). */
+/** The schedules whose state the store keeps but settings.json no longer names, which the server forgets and records as removed. */
 export function removedSchedules(states: readonly Pick<ScheduleState, 'name'>[], configured: Readonly<Record<string, ScheduleSettings>>): string[] {
   return states.filter(({ name }) => configured[name] === undefined).map(({ name }) => name);
 }
@@ -169,7 +169,7 @@ export interface ScheduleCheck {
 }
 
 /**
- * PRD R82: keeps the schedule's ticket, and gives a schedule that came due since its last check a run, unless it has an open one. The state
+ * keeps the schedule's ticket, and gives a schedule that came due since its last check a run, unless it has an open one. The state
  * holds when it was last checked and its `scheduleText` then, so a time that passed while the server was stopped runs once at the next tick, and
  * a schedule changed or added again starts from now instead of catching up.
  */

@@ -28,7 +28,7 @@ const RECORDS: ReportRecords = {
 };
 const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
 
-describe('the report tools (architecture.md § Session reports)', () => {
+describe('the report tools', () => {
   it('give every contract the server wrote before the registry, byte for byte', () => {
     const contracts = fixture<{ provider: 'claude' | 'codex'; reports: string[]; contract: string }[]>('contracts.json');
 
@@ -51,7 +51,7 @@ describe('the report tools (architecture.md § Session reports)', () => {
     expect(playbookOptions(tools).map((option) => option.kind)).toEqual(['done', 'approval', 'worktree', 'playbook']);
   });
 
-  it('set a stage as the latest session state, and change nothing for a blank stage or a superseded session (PRD R45, R98)', () => {
+  it('set a stage as the latest session state, and change nothing for a blank stage or a superseded session', () => {
     expect(transition('stage')(RECORDS, { stage: ' Fixing tests ' }, 1000)).toEqual({
       changes: { state: { id: 'stage-s1-1000', sessionId: 's1', workItemId: 3, replyId: null, at: 1000, headline: 'Fixing tests', body: null } },
     });
@@ -59,14 +59,14 @@ describe('the report tools (architecture.md § Session reports)', () => {
     expect(transition('stage')(SUPERSEDED, { stage: 'Fixing tests' }, 1000)).toEqual({ changes: {} });
   });
 
-  it("link a worktree and a link to the session's ticket, also from a superseded session (PRD R21, R52)", () => {
+  it("link a worktree and a link to the session's ticket, also from a superseded session", () => {
     expect(transition('worktree')(SUPERSEDED, { path: 'D:/wt/1', branch: 'fix-1' }, 1000)).toEqual({ changes: { worktree: { ticketId: 7, path: 'D:/wt/1', branch: 'fix-1', linkedBy: 'report' } } });
     expect(transition('link')(SUPERSEDED, { label: 'PR', target: 'https://example.com/pull/2' }, 1000)).toEqual({
       changes: { link: { ticketId: 7, label: 'PR', target: 'https://example.com/pull/2', reportedAt: 1000, mentioned: false } },
     });
   });
 
-  it("hand the work item to a task playbook in its namespace, refuse any other, and change nothing for a superseded or setup session (PRD R23)", () => {
+  it("hand the work item to a task playbook in its namespace, refuse any other, and change nothing for a superseded or setup session", () => {
     expect(transition('playbook')(RECORDS, { playbook: 'dev:review-pr' }, 1000)).toEqual({ changes: { playbook: { workItemId: 3, playbook: 'dev:review-pr' } } });
     expect(transition('playbook')(RECORDS, { playbook: 'ops:deploy' }, 1000)).toEqual({ refused: 'ops:deploy is not a task playbook in the dev namespace.' });
     expect(transition('playbook')(RECORDS, { playbook: 'dev:triage' }, 1000)).toEqual({ refused: 'dev:triage is not a task playbook in the dev namespace.' });
@@ -75,7 +75,7 @@ describe('the report tools (architecture.md § Session reports)', () => {
     expect(transition('playbook')({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, { playbook: 'ops:deploy' }, 1000)).toEqual({ changes: {} });
   });
 
-  it("word an earlier server's task report as the follow-up it queued, on the reporting ticket and on the follow-up's own, and take no new one (PRD R68, withdrawn)", () => {
+  it("word an earlier server's task report as the follow-up it queued, on the reporting ticket and on the follow-up's own, and take no new one", () => {
     const report = { kind: 'task', title: 'Fix the flaky test', childTicketId: 9, childRef: '#4', childTitle: 'Fix the flaky test' };
 
     expect(reportLine(tools.get('task'), report, 7)).toEqual({ category: 'report', icon: 'tasklist', text: 'Queued a follow-up: Fix the flaky test', detail: 'Ad-hoc #4' });
@@ -87,7 +87,7 @@ describe('the report tools (architecture.md § Session reports)', () => {
     expect(reportLine(undefined, { kind: 'constructor' }, 7)).toEqual({ category: 'report', icon: 'comment', text: 'Reported constructor' });
   });
 
-  it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session (PRD R23, R31)", () => {
+  it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session", () => {
     const approval = transition('approval');
     const input = { prompt: '/publish', summary: 'Post the reply', report: 'D:/case/reply.md' };
     const asked = { approval: { workItemId: 3, prompt: '/publish', summary: 'Post the reply', draft: 'D:/case/reply.md', state: 'none', approved: false } };
@@ -104,7 +104,7 @@ describe('the report tools (architecture.md § Session reports)', () => {
     expect(approval({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, input, 1000)).toEqual({ changes: {} });
   });
 
-  it('set the question a running or releasing session waits on, with the fresh ID, and none for a session ended or resumed elsewhere (PRD R70)', () => {
+  it('set the question a running or releasing session waits on, with the fresh ID, and none for a session ended or resumed elsewhere', () => {
     const question = transition('question');
     const session = RECORDS.session;
 
@@ -114,7 +114,7 @@ describe('the report tools (architecture.md § Session reports)', () => {
     expect(question({ ...RECORDS, session: { ...session, state: 'ended' } }, { text: 'Which branch?' }, 1000)).toEqual({ changes: {} });
   });
 
-  it("set a done report's outcome and make its work item done, or start a done check while a fresh read still lists the ticket; a superseded or setup session's report sets only its outcome (PRD R10)", () => {
+  it("set a done report's outcome and make its work item done, or start a done check while a fresh read still lists the ticket; a superseded or setup session's report sets only its outcome", () => {
     const done = transition('done');
 
     expect(done(RECORDS, { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1', done: 3 } });
@@ -134,7 +134,7 @@ describe('the report tools (architecture.md § Session reports)', () => {
 });
 
 describe("loading a report transition's records", () => {
-  it('reads no work item for a question, which declares only a fresh ID, and writes the question with that ID (PRD R70)', () => {
+  it('reads no work item for a question, which declares only a fresh ID, and writes the question with that ID', () => {
     const written: unknown[] = [];
     const unread = () => {
       throw new Error('Not declared.');
@@ -220,7 +220,7 @@ describe('a report tool added by registration alone', () => {
     h.triaged(second, 'dev:finish');
     const session = h.started(h.act({ type: 'start', workItemId: 2 })[0]);
 
-    // A prompt is never kept in History (PRD R59).
+    // A prompt is never kept in History.
     expect(h.report(session, { kind: 'acme', note: 'Ready', prompt: 'Not kept.' } as never).refused).toBeNull();
     expect(h.store.work.linksFor(2)).toMatchObject([{ label: 'Ready', target: 'https://example.com/note' }]);
     expect(h.store.ticketHistory(2)!.events.filter((event) => event.type === 'report')).toEqual([

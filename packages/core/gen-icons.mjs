@@ -1,4 +1,4 @@
-// Writes icons/volant-icons.ttf, Volant Code's extra icon font (architecture.md § Web page, Extra icons), from the SVGs in icons/.
+// Writes icons/volant-icons.ttf, Volant Code's extra icon font, from the SVGs in icons/.
 // Run it after adding or changing an SVG there, once core is built:
 //   npm run build --workspace @volant/core && node packages/core/gen-icons.mjs
 // src/list/test/icons.test.ts fails while the committed font differs from what this writes.

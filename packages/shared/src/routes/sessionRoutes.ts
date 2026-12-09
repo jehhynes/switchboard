@@ -1,4 +1,4 @@
-// The page's reads of the session it shows (architecture.md § Conversation view, § Context meter, § Slash commands): the session's view and
+// The page's reads of the session it shows: the session's view and
 // what it waits on, the prompt its terminal shows, the context meter's details and the slash commands it offers. Each refuses 403 outside the
 // page's scope and 409 for a stale `scopeGen`. The session's input is declared in sessionInputRoutes.ts.
 import { COMMAND_MS, CONTEXT_DETAILS_MS, PAGE_COMMAND_PATH } from './route.js';
@@ -7,7 +7,7 @@ import { arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneO
 import type { Schema } from './schema.js';
 
 /**
- * The context meter's details, which the page asks for on demand (`context-details`, architecture.md § Context meter): the provider's, and the
+ * The context meter's details, which the page asks for on demand (`context-details`): the provider's, and the
  * limit the session is stopped at.
  */
 export interface ContextDetails extends ProviderContextDetails {
@@ -29,13 +29,13 @@ export interface SessionView {
   /** What the session waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal. */
   readonly interactions: readonly Interaction[];
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
-  /** `throttle` for a provider's rate limit rather than a usage limit (architecture.md § Rate limits). */
+  /** `throttle` for a provider's rate limit rather than a usage limit. */
   readonly limit: { readonly until: number; readonly retry: boolean; readonly throttle?: boolean } | null;
-  /** The session's context size, null while the server cannot read it (architecture.md § Context meter). */
+  /** The session's context size, null while the server cannot read it. */
   readonly context: ContextView | null;
   /**
-   * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind
-   * (architecture.md § Conversation view); null otherwise.
+   * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind;
+   * null otherwise.
    */
   readonly background: Readonly<BackgroundCounts> | null;
 }
@@ -143,7 +143,7 @@ export interface SlashCommand {
 }
 
 /**
- * A terminal prompt the provider's `TerminalPrompts` reads from its own screen for the page to display (architecture.md § Web page).
+ * A terminal prompt the provider's `TerminalPrompts` reads from its own screen for the page to display.
  */
 export interface ScreenPrompt {
   /** A hash of the prompt's lines, which a key names, so a key goes only to the prompt the operator saw. */
@@ -159,7 +159,7 @@ export interface ScreenPrompt {
   next: boolean;
 }
 
-/** Background work a session's turn left running: subagents, shell commands and every other kind of task (mechanics M124). */
+/** Background work a session's turn left running: subagents, shell commands and every other kind of task. */
 export interface BackgroundCounts {
   agents: number;
   shells: number;
@@ -167,7 +167,7 @@ export interface BackgroundCounts {
 }
 
 /**
- * A session's context size as the server reads it (architecture.md § Context meter): `used` tokens in its latest request; `window` the model's
+ * A session's context size as the server reads it: `used` tokens in its latest request; `window` the model's
  * context window and `compactAt` the size at which it compacts by itself, each null when not known; `model` the model that answered, null when
  * not known.
  */
@@ -178,7 +178,7 @@ export interface ContextView {
   readonly model: string | null;
 }
 
-/** The latest request's tokens by kind (architecture.md § Context meter); together they make its size. Codex reports no cache write. */
+/** The latest request's tokens by kind; together they make its size. Codex reports no cache write. */
 export interface ContextParts {
   readonly cacheRead: number;
   readonly cacheWrite: number | null;
@@ -197,7 +197,7 @@ export interface UsageWindow {
 }
 
 /**
- * The context meter's details as a provider reads them (architecture.md § Context meter): the model and effort, the latest request's tokens by
+ * The context meter's details as a provider reads them: the model and effort, the latest request's tokens by
  * kind, the last compaction the server knows of and the plan usage windows. `windows` is null when Volant Code does not read plan usage and empty
  * when no usage windows have been reported; `usageNote` is what the details say under Usage limit while neither a window nor the limit shows, in
  * the provider's terms.

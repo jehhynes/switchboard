@@ -16,8 +16,8 @@ import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@
 import type { ViewedTick } from '@volant/shared/routes/changeRoutes';
 
 /**
- * The web page's Changes list (PRD R118, architecture.md § Web page): a worktree's changes from its merge base to disk, read with the git CLI
- * (PRD R57), committed, staged, unstaged, conflicted and untracked, each file once; or the range the page
+ * The web page's Changes list: a worktree's changes from its merge base to disk, read with the git CLI,
+ * committed, staged, unstaged, conflicted and untracked, each file once; or the range the page
  * names: from HEAD, the base or a commit since the base, to disk or to one of those commits.
  */
 
@@ -617,7 +617,7 @@ export const PATCH_MAX_BYTES = 4 * 1024 * 1024;
 /** The most bytes of a patch and both sides together; past it the sides are left out. */
 export const DIFF_MAX_BYTES = 8 * 1024 * 1024;
 
-/** The server's `diff` answer for one change row (architecture.md § Web page). */
+/** The server's `diff` answer for one change row. */
 export interface DiffView {
   path: string;
   from?: string;
@@ -1004,7 +1004,7 @@ async function stillHolds(read: WorktreeChanges, paths: string[], git: Git): Pro
   return status === null || paths.every((path) => read.working.get(pathKey(path)) === status.working.get(pathKey(path)));
 }
 
-/** The page's change routes, scoped by the window scope rule to the page's selected conversation's folder (architecture.md § Web page). */
+/** The page's change routes, scoped by the window scope rule to the page's selected conversation's folder. */
 export class PageChanges {
   constructor(private readonly deps: PageChangesDeps) {}
 
@@ -1014,7 +1014,7 @@ export class PageChanges {
 
   /**
    * Each page's last read of its changes, by page key, with the scope and range it was read for: the list the page shows, which its diff and
-   * file reads use rather than read every change again for each file (mechanics M158). A read on its way is shared.
+   * file reads use rather than read every change again for each file. A read on its way is shared.
    */
   readonly #reads = new Map<string, { scopeGen: number; cwd: string; workItemId: number | null; range: string; read: Promise<WorktreeChanges | { error: string; stale?: true }> }>();
 

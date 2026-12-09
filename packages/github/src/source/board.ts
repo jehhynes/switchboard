@@ -18,7 +18,7 @@ export function isProject(project: unknown): project is ProjectRef | null {
 
 /**
  * The issue's item on the board `onBoard` matches, or undefined when the issue is not on it. Throws when an item lacks its project's number or owner, or the
- * board's item lacks its status, which decide scope (PRD R88). Another project's status is not checked: where its field is not single-select,
+ * board's item lacks its status, which decide scope. Another project's status is not checked: where its field is not single-select,
  * GitHub answers an empty object.
  */
 export function boardItem(projectItems: unknown, onBoard: (project: ProjectRef | null) => boolean): ProjectItem | undefined {

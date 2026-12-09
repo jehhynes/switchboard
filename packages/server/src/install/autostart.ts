@@ -5,7 +5,7 @@ import { supervisorAddress, supervisorOffPath } from '../lifecycle/supervise.js'
 
 /**
  * What the login start and the `volant:` link run: `<runtime> <bundle> start --no-wait --home=<home folder>`. They name no config folder, so `server.js start`
- * reads config.json and `server.js config set` needs no new entries (architecture.md § Config folder).
+ * reads config.json and `server.js config set` needs no new entries.
  */
 export interface StartEntry {
   runtime: string;
@@ -491,7 +491,7 @@ export const AUTOSTART_USAGE = 'Usage: server.js autostart [on | off] [--dry-run
 
 /**
  * `server.js autostart`: shows, turns on or turns off the login-time start and the `volant:` link, which both run `server.js start` for this Volant Code folder with
- * the Node.js that runs this command, and the supervisor, which runs `server.js supervise` (architecture.md § Server lifecycle). `--dry-run` prints the changes and makes none. Exit codes: 0 done, 1
+ * the Node.js that runs this command, and the supervisor, which runs `server.js supervise`. `--dry-run` prints the changes and makes none. Exit codes: 0 done, 1
  * usage or refused, 3 a change failed.
  */
 export async function runAutostart(rest: readonly string[], cli: AutostartCli): Promise<number> {

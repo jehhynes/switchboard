@@ -4,7 +4,7 @@ import footnote from 'markdown-it-footnote';
 import { KEPT_CHARS, KEPT_ENTRIES, KEPT_LONGEST, textCache } from './lru.js';
 
 /**
- * GitHub-flavoured Markdown (architecture.md § Web page, Markdown). Raw HTML stays off, so a reply's text can never inject markup; the few
+ * GitHub-flavoured Markdown. Raw HTML stays off, so a reply's text can never inject markup; the few
  * tags GitHub allows that a document needs (`<details>` and `<summary>`, `<kbd>`, `<sub>`, `<sup>`, `<br>` and the like) are read by
  * rules of their own, only without attributes, and drawn by this file. Tables, code spans and fences as GitHub draws them.
  */
@@ -618,7 +618,7 @@ export function renderInline(text: string): Markup {
 }
 
 /**
- * The Markdown a question card draws in a question's context and an option's description (architecture.md § Conversation view, Question cards): paragraphs,
+ * The Markdown a question card draws in a question's context and an option's description: paragraphs,
  * lists, hard line breaks, emphasis, strikethrough, code spans and links. Anything else, such as a heading, a table, a picture or raw HTML,
  * stays text.
  */

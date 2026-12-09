@@ -1,4 +1,4 @@
-/* The New session form (PRD R122): the folder combo box and its list, the provider switch, Run as and More options, and the folder browser. */
+/* The New session form: the folder combo box and its list, the provider switch, Run as and More options, and the folder browser. */
 .folder-field { position: relative; }
 .folder-combo { display: flex; align-items: stretch;
   & .folder-input { flex: 1; min-width: 0; padding: var(--vc-space-2) var(--vc-space-6); border-top-right-radius: 0; border-bottom-right-radius: 0; }

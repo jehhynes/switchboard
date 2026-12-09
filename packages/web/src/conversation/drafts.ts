@@ -1,4 +1,4 @@
-// The composer's unsent text, kept on this device over a reload (architecture.md § Web page): each work item's draft, whether dictated words
+// The composer's unsent text, kept on this device over a reload: each work item's draft, whether dictated words
 // are in it, and New session in this work item…'s draft. A device that refuses a write keeps the text for this page only.
 import { device } from '../shell/deviceStorage.js';
 

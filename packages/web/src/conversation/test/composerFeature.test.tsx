@@ -493,7 +493,7 @@ describe("the composer's sends", () => {
     close();
   });
 
-  it('sends a draft that holds dictated words as dictated and a typed one as not, and stops dictation on Send (architecture.md § Dictation)', async () => {
+  it('sends a draft that holds dictated words as dictated and a typed one as not, and stops dictation on Send', async () => {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
 
     const { host, box, typeIn, key, sends, pending, composer, page, close } = start();
@@ -704,7 +704,7 @@ describe('the composer list', () => {
     close();
   });
 
-  it('sends a /name recalled or typed again by hand escaped, and the chosen one as a command while the text starts with it (architecture.md § Slash commands)', async () => {
+  it('sends a /name recalled or typed again by hand escaped, and the chosen one as a command while the text starts with it', async () => {
     const { box: input, typeIn, key, sends, pending, close } = start({ items: [message('m1', 1, { text: '/compact' })] }, { hold: /commands/ });
     const choose = async () => {
       typeIn('/co');
@@ -1165,7 +1165,7 @@ describe('attaching files from the composer', () => {
 });
 
 describe("the context meter's menu", () => {
-  it('shows the context meter as one ring in the composer, its numbers in the tooltip, and sends /compact from its menu only after Compact is confirmed (architecture.md § Context meter)', async () => {
+  it('shows the context meter as one ring in the composer, its numbers in the tooltip, and sends /compact from its menu only after Compact is confirmed', async () => {
     const context = { used: 150_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' };
     const { host, box: input, sends, page, composer, close } = start({ session: session({ context }) }, { hold: null });
     const slot = host.querySelector<HTMLElement>('.composer-controls .context-meter')!;
@@ -1205,7 +1205,7 @@ describe("the context meter's menu", () => {
     close();
   });
 
-  it('reads the context details once on Show details, shows them while loading, a refusal with Try again, and drops them when the menu closes (architecture.md § Context meter)', async () => {
+  it('reads the context details once on Show details, shows them while loading, a refusal with Try again, and drops them when the menu closes', async () => {
     const context = { used: 20_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' };
     const { host, calls, pending, page, composer, close } = start({ session: session({ context }) }, { hold: /context-details/ });
     const slot = host.querySelector<HTMLElement>('.context-meter')!;

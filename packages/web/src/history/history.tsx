@@ -1,5 +1,5 @@
-// The web page's History tab (architecture.md § Web page): the ticket's head, the session's state pinned at the head of one timeline, and the
-// ticket's activity with every state a session wrote (PRD R59, R98), from the views the server builds, drawn by the page's own code.
+// The web page's History tab: the ticket's head, the session's state pinned at the head of one timeline, and the
+// ticket's activity with every state a session wrote, from the views the server builds, drawn by the page's own code.
 import type { VNode } from 'preact';
 import type { SourceIcon, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
@@ -127,7 +127,7 @@ export function entryShown(entry: HistoryEntry, ui: HistoryUi): boolean {
 }
 
 /**
- * What the row says the operator must do, for the head's pill (PRD R98 head): a question or permission prompt the session waits on, an approval,
+ * What the row says the operator must do, for the head's pill: a question or permission prompt the session waits on, an approval,
  * or waiting questions; null otherwise, so the pill shows the work item's status and never asserts that the session is working.
  */
 export function needsYou(row: Pick<PageRow, 'mark' | 'questions'> | null): string | null {
@@ -593,7 +593,7 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
 }
 
 /**
- * The pinned state (architecture.md § States), the head of the timeline's rail: Now while current, As of the last turn once its turn ended, Last
+ * The pinned state, the head of the timeline's rail: Now while current, As of the last turn once its turn ended, Last
  * state once its session ended or with none; another session's names it. Its box spans the timeline, its time and dot on the rail. Only it
  * carries `data-unread`, so only it reports seen. With earlier states in its group `section`, Earlier states opens the States dialog at it.
  */
@@ -764,7 +764,7 @@ function Toolbar({ ui, categories }: { ui: HistoryUi; categories: readonly Histo
 }
 
 /**
- * The page's History tab (PRD R59, R98): the head (key, repository, links, the title as the page's `h1`, and one line with the status or
+ * The page's History tab: the head (key, repository, links, the title as the page's `h1`, and one line with the status or
  * waiting-on-you pill, the playbook and the summary), the timeline's toolbar (the filter, Expand all and Collapse all, then the chips under them), then the work items as
  * groups of one timeline, newest first, the open work item's first with the pinned state at the head of its rail. The head shows from what the
  * page holds before History loads, after a failed read and for a row with no ticket History. A folder link opens VS Code only on this computer's

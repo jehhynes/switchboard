@@ -1,4 +1,4 @@
-// The sashes that set the work items' and the conversation's widths (architecture.md § Web page), and the page's columns fitted again to them,
+// The sashes that set the work items' and the conversation's widths, and the page's columns fitted again to them,
 // to the page's width and to the list's pin.
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth } from './layout.js';
 import { device } from './deviceStorage.js';
@@ -67,7 +67,7 @@ export function sashes(root: HTMLElement, hosts: Pick<Frame, 'sideSash' | 'drawe
 }
 
 /**
- * A sash that sets a pane's width (architecture.md § Web page): dragged, or with Left and Right (`SASH_STEP`, four times that with Shift), Home
+ * A sash that sets a pane's width: dragged, or with Left and Right (`SASH_STEP`, four times that with Shift), Home
  * and End while it has the focus; the width goes into a CSS property on the root, kept in local storage under `key` and set before the page
  * is first drawn, so the page does not jump. A double-click returns to the default and forgets it. Several sashes may set one pane's width.
  */

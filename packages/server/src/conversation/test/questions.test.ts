@@ -32,7 +32,7 @@ import type { CardDraft, QuestionsView } from '@volant/shared/routes/questionRou
 useTempDir();
 
 describe('Questions', { timeout: 20_000 }, () => {
-  describe('question cards (PRD R103)', () => {
+  describe('question cards', () => {
     const ASK = 'Two decisions:\n\n1. **Port.** Which port? {#port-choice}\n   - A) 8765 (recommended) — the default.\n   - B) 8799 — free on this machine.\n2. Keep the old route? {#keep-route}\n   - A) Keep it\n   - B) Remove it';
     const ask = (store: Store, id = 'q1', opening = ASK) =>
       store.conversations.addReply({ id, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'reply', answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
@@ -45,7 +45,7 @@ describe('Questions', { timeout: 20_000 }, () => {
     };
     const messageOf = (answer: { body: unknown }) => (answer.body as { message: { id: string; text: string } }).message;
 
-    it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes (PRD R103)", async () => {
+    it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes", async () => {
       let counter: Questions | null = null;
       const item2 = (status = 'running') => ({ status, sessions: [{ id: 's2' }] });
       const context = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waiting(item2()) } as never] }]);
@@ -96,7 +96,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(listed()).toEqual([2, 3, 2, 1, 0]);
     });
 
-    it('counts no waiting questions on a done work item or for a session the page cannot answer, but does for an ended thread a message resumes (PRD R103)', () => {
+    it('counts no waiting questions on a done work item or for a session the page cannot answer, but does for an ended thread a message resumes', () => {
       const { service, questions, store } = setupCards();
       const running = { status: 'running', sessions: [{ id: 's2' }] };
 
@@ -134,7 +134,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       await service.stop();
     });
 
-    it("keeps a session's count while its conversation is unchanged, so a list build reads no ledger again (PRD R103)", () => {
+    it("keeps a session's count while its conversation is unchanged, so a list build reads no ledger again", () => {
       const { service, questions, store } = setupCards();
       const running = { status: 'running', sessions: [{ id: 's2' }] };
 
@@ -154,7 +154,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.waiting(running)).toBe(1);
     });
 
-    it('counts the questions of an answer that becomes unconfirmed as waiting again, until a line confirms it (PRD R103)', async () => {
+    it('counts the questions of an answer that becomes unconfirmed as waiting again, until a line confirms it', async () => {
       const { service, questions, store, open, body } = setupCards();
       const running = { status: 'running', sessions: [{ id: 's2' }] };
       const mine = open(2);
@@ -170,7 +170,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.waiting(running)).toBe(1);
     });
 
-    it("sends every page showing the session each card's questions as they stand, the answers and the place in each card, so two pages show the same card (PRD R103)", async () => {
+    it("sends every page showing the session each card's questions as they stand, the answers and the place in each card, so two pages show the same card", async () => {
       const { service, questions, open, body } = setupCards();
       const pages = [open(2), open(2)] as const;
       const latest = (page: (typeof pages)[number]) => (page.frames.filter((frame) => frame.type === 'questions' || frame.type === 'hello').at(-1) as unknown as { questions: QuestionsView }).questions;
@@ -228,7 +228,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.ledger('s2').questions.get('reply:q2#another-one')?.state).toBe('dismissed');
     });
 
-    it('sends the cards carried past retention as the ledger has them, while a question is open or an answer is being sent (PRD R103)', async () => {
+    it('sends the cards carried past retention as the ledger has them, while a question is open or an answer is being sent', async () => {
       const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
       // The carried cards' questions, as the view's cards have them.

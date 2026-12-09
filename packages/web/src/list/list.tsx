@@ -1,4 +1,4 @@
-// The page's list of work items (architecture.md § Web page).
+// The page's list of work items.
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
@@ -89,7 +89,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const key = rowKey(row);
   // Where a right click opened the row's menu, from the row's corner; undefined for under the row's start.
   const [point, setPoint] = useState<{ x: number; y: number } | undefined>(undefined);
-  // Without the browser pane a pill with a link opens it instead of the row's click (PRD R52).
+  // Without the browser pane a pill with a link opens it instead of the row's click.
   const opens = (which: string): Opens | undefined =>
     pillsOpen
       ? {
@@ -295,7 +295,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
 }
 
 /**
- * The page's list (architecture.md § Web page): the work item groups in their order, each a header with its codicon, title and count that opens or
+ * The page's list: the work item groups in their order, each a header with its codicon, title and count that opens or
  * collapses it, then its rows; a collapsed group still shows the selected row, so the selection is never hidden. While a search `filtering` it,
  * only the groups with rows show, every one open, and the search's end says when none matched. `menuState` is what the rows'
  * menus read of the page (`rowMenuState`). An open group's rows with a band, Done's, sit under their band's heading, a muted label with its count

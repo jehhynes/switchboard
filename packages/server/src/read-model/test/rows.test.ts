@@ -121,7 +121,7 @@ describe('the built-in work item actions', () => {
     ]);
   });
 
-  it('asks for guidance before Start with guidance…, posting the same start action, and keeps Start the main control (PRD R77)', () => {
+  it('asks for guidance before Start with guidance…, posting the same start action, and keeps Start the main control', () => {
     const unstarted = item(7, { status: 'unstarted' });
     const guided = offered(unstarted, 'start-with-guidance');
 
@@ -139,7 +139,7 @@ describe('the built-in work item actions', () => {
     expect(offers(unstarted).filter((offer) => (offer.form?.fields.length ?? 0) > 0).map((offer) => offer.label)).toEqual(['Start with guidance…', 'Snooze…', 'Add comment…']);
   });
 
-  it("offers the playbook in Start with guidance… when there is another to choose, triage's selected (PRD R35)", () => {
+  it("offers the playbook in Start with guidance… when there is another to choose, triage's selected", () => {
     const guided = (entry: WorkItemView | PoolView) => offered(entry, 'start-with-guidance')!.form!.fields.find((field) => field.kind === 'choice');
 
     expect(guided(item(7, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'] }))).toEqual({ kind: 'choice', key: 'choice', sets: 'playbook', label: 'Playbook', value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
@@ -151,7 +151,7 @@ describe('the built-in work item actions', () => {
     expect(sends(rowOf(choosing), 'start-with-guidance', { text: 'Go', choice: 'dev:unknown' })).toBe('Choose one of the offered playbooks.');
   });
 
-  it('offers Start with prompt… in place of Start with guidance… on an ad-hoc work item, with its prompt in the box, as its main control (PRD R77)', () => {
+  it('offers Start with prompt… in place of Start with guidance… on an ad-hoc work item, with its prompt in the box, as its main control', () => {
     const adhoc = item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt' });
 
     expect(offered(adhoc, 'start-with-prompt')).toEqual({
@@ -171,7 +171,7 @@ describe('the built-in work item actions', () => {
     expect(mainOf(triaged)).toBe('Start');
   });
 
-  it('asks for the text before Add comment… and posts it as the comment action (PRD R87)', () => {
+  it('asks for the text before Add comment… and posts it as the comment action', () => {
     expect(offered(item(7, { status: 'done' }), 'comment')).toEqual({
       id: 'comment',
       label: 'Add comment…',
@@ -182,7 +182,7 @@ describe('the built-in work item actions', () => {
     });
   });
 
-  it('asks before Delete, naming the session it stops, and offers no Delete while a session starts (PRD R120)', () => {
+  it('asks before Delete, naming the session it stops, and offers no Delete while a session starts', () => {
     const confirm = (entry: WorkItemView) => offered(entry, 'delete')?.form ?? null;
     const kept = "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.";
     const returns = 'The ticket gets a new work item only when it is assigned to you again.';
@@ -198,7 +198,7 @@ describe('the built-in work item actions', () => {
     expect(confirm(item(7, { sessions: [session({ state: 'ended', provider: 'gemini' })] }))?.detail).toContain("its worktree and gemini's session files stay.");
   });
 
-  it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a prompt before it starts (PRD R41)', () => {
+  it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a prompt before it starts', () => {
     const waiting = item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: START_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
@@ -208,7 +208,7 @@ describe('the built-in work item actions', () => {
     expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ providerRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
   });
 
-  it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a permission prompt (PRD R70)', () => {
+  it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a permission prompt', () => {
     const waiting = item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT })] });
 
     expect(labels(waiting)).toContain('Stop session');
@@ -218,9 +218,9 @@ describe('the built-in work item actions', () => {
     expect(startPromptText(item(7, { sessions: [session({ state: 'waiting', stateDetail: PERMISSION_PROMPT, released: true })] }))).toEqual([]);
   });
 
-  it('offers Stop session until a release stop finishes, Retry on a failed work item and Reopen on a done one (PRD R28)', () => {
+  it('offers Stop session until a release stop finishes, Retry on a failed work item and Reopen on a done one', () => {
 
-    // Volant Code no longer attaches to a session in Claude's background service (PRD R93).
+    // Volant Code no longer attaches to a session in Claude's background service.
     // An ended Claude session resumes in the holder, so a Codex exec run's is the CLI's own resume.
     // Released and not ended: the roster lists it as interactive, as for a terminal or a VS Code tab.
     // Its release stop has not finished, so its background process may still hold it.
@@ -228,7 +228,7 @@ describe('the built-in work item actions', () => {
   });
 });
 
-describe('Codex sessions (PRD R22)', () => {
+describe('Codex sessions', () => {
   const codex = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ provider: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', ...patch });
 
   it('offers no Open in Codex for an exec run waiting on its question, and names Codex in Delete', () => {
@@ -245,7 +245,7 @@ describe('Codex sessions (PRD R22)', () => {
   });
 });
 
-describe('Code Mode sessions (PRD R95)', () => {
+describe('Code Mode sessions', () => {
   const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ providerRecord: heldRecord(true), ...patch });
 
   it('offers no Open in Claude and no main control on a question, a permission prompt and a start prompt', () => {
@@ -257,7 +257,7 @@ describe('Code Mode sessions (PRD R95)', () => {
     }
   });
 
-  it('offers Delete while it starts, saying that Delete stops it, unlike a starting Claude background session (PRD R120)', () => {
+  it('offers Delete while it starts, saying that Delete stops it, unlike a starting Claude background session', () => {
     const starting = item(7, { sessions: [held({ state: 'starting', shortId: null })] });
     const remove = offered(starting, 'delete');
 
@@ -304,14 +304,14 @@ describe('the main action', () => {
 });
 
 describe('clockOf', () => {
-  it('counts Blocked on you from the status or the wait, Ready for review from readyAt, In progress from the run start, and the rest from scope entry, stopping at done (PRD R27)', () => {
+  it('counts Blocked on you from the status or the wait, Ready for review from readyAt, In progress from the run start, and the rest from scope entry, stopping at done', () => {
     const arrived = (patch: Partial<WorkItemView>, arrivedAt: number | null = 5, snoozed = false) =>
       item(1, { createdAt: 1, statusAt: 2, runStartedAt: 3, ...patch, ticket: { ...item(1).ticket, arrivedAt, snoozed } });
 
     expect(clockOf(arrived({ status: 'blocked' }))).toEqual({ since: 2, label: 'Blocked since' });
     expect(clockOf(arrived({ status: 'running', sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
     expect(clockOf(arrived({ status: 'setup', sessions: [session({ kind: 'setup', state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
-    // Open in Claude ended the session but the question still waits from when it was asked (PRD R70).
+    // Open in Claude ended the session but the question still waits from when it was asked.
     expect(clockOf(arrived({ status: 'running', sessions: [session({ state: 'ended', outcome: 'opened', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
     // A blocked item whose session still waits counts from the block.
     expect(clockOf(arrived({ status: 'blocked', sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 2, label: 'Blocked since' });
@@ -401,7 +401,7 @@ describe('the pool actions', () => {
 });
 
 describe('stripeOf', () => {
-  it("stripes failed rows red, blocked or waiting rows yellow and the operator's turn, but not the agent's turn, Snoozed or the other groups (PRD R27)", () => {
+  it("stripes failed rows red, blocked or waiting rows yellow and the operator's turn, but not the agent's turn, Snoozed or the other groups", () => {
     expect(stripeOf(item(1, { status: 'failed' }))).toBe('error');
     expect(stripeOf(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toBeNull();
     expect(stripeOf(item(1, { status: 'failed', triage: triage({ error: null }) }))).toBe('error');
@@ -421,7 +421,7 @@ describe('stripeOf', () => {
 });
 
 describe('listGroups', () => {
-  it('orders Blocked on you by wait, Ready for review by readyAt, and In progress by run start (PRD R27)', () => {
+  it('orders Blocked on you by wait, Ready for review by readyAt, and In progress by run start', () => {
     const groups = listGroups(
       snapshot([
         item(1, { status: 'awaiting-approval', readyAt: NOW - 3000 }),
@@ -515,7 +515,7 @@ describe('errorNotices and setupNotices', () => {
   });
 });
 
-describe('limitTexts (architecture.md § Rate limits)', () => {
+describe('limitTexts', () => {
   const RESET = NOW + 2 * 3_600_000;
   const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: RESET + 180_000 };
   const time = (at: number) => limitTime(at, NOW);
@@ -572,7 +572,7 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     expect(limitTexts(setup, NOW)).toEqual([{ text: `Usage limit · resets ${time(RESET)}`, title: `${limit.message}\nRetry setup after the reset.` }]);
   });
 
-  it('shows a setup blocked at a limit as a wait on the operator, in Blocked on you with a warning stripe, and offers Retry as its main control (PRD R111)', () => {
+  it('shows a setup blocked at a limit as a wait on the operator, in Blocked on you with a warning stripe, and offers Retry as its main control', () => {
     const setup = item(1, { status: 'blocked', error: SETUP_AT_LIMIT, sessions: [session({ kind: 'setup', state: 'ended', released: true, rateLimit: limit })] });
 
     expect(groupOf(setup)).toBe('blocked');

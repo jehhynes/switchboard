@@ -1,4 +1,4 @@
-// The session slice (architecture.md § Web page, State): what the page shows of the work item it selected, from its stream: the scope, its current
+// The session slice: what the page shows of the work item it selected, from its stream: the scope, its current
 // session, the messages and replies the page holds and whether earlier ones remain, the state History pins, the session's unread count and its
 // questions. Only this module writes it.
 import type { ItemView, StateView } from '@volant/shared/routes/conversationRoutes';
@@ -14,10 +14,10 @@ export interface ShownSession {
   readonly session: SessionView | null;
   readonly items: readonly Readonly<ItemView>[];
   readonly more: boolean;
-  /** The state History shows at its top (architecture.md § States). */
+  /** The state History shows at its top. */
   readonly state: StateView | null;
   readonly unread: number;
-  /** The session's questions as the server keeps them (PRD R103): the open count, the oldest open card and the card drafts; null before the server sent them. */
+  /** The session's questions as the server keeps them: the open count, the oldest open card and the card drafts; null before the server sent them. */
   readonly questions: QuestionsView | null;
 }
 

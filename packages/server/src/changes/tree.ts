@@ -9,7 +9,7 @@ import { SEARCH_EXPECTED, TREE_EXPECTED } from '@volant/shared/routes/changeRout
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
 
 /**
- * The Changes tree's whole worktree and its text search (PRD R118, architecture.md § Web page, Changes): the files git lists, tracked or
+ * The Changes tree's whole worktree and its text search: the files git lists, tracked or
  * untracked, and of what it ignores only what is in the folders Explore shows (`explorerFolders`): an ignored folder by itself, its entries read
  * only when it is opened. The search reads only the files git lists, as VS Code's search leaves ignored files out by default.
  */

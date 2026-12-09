@@ -1,4 +1,4 @@
-// A menu (architecture.md § Conversation view, Menus): a button and the menu it opens, in one element. The menu holds whether it is open. It
+// A menu: a button and the menu it opens, in one element. The menu holds whether it is open. It
 // closes on Escape, which gives the focus back to its button, on a press outside it, when the focus moves out of it and when the page's window
 // loses the focus; Up and Down move between its rows that show.
 import type { ComponentChildren } from 'preact';
@@ -24,7 +24,7 @@ export function placeInView(anchor: HTMLElement): void {
 
 /**
  * In the page's tree, after all it draws: opens each open menu under `root` down and to the right of its button, or the other way where the page
- * has no room (`placeMenus`, architecture.md § Conversation view, Menus), after each draw, a resize and a scroll, which moves a menu's anchor; a
+ * has no room (`placeMenus`), after each draw, a resize and a scroll, which moves a menu's anchor; a
  * menu's own scrolling does not, but changes which of its edges have rows past them.
  */
 export function PlaceMenus({ root }: { root: HTMLElement }): null {

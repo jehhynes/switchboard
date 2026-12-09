@@ -23,7 +23,7 @@ import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 // The tickets of Volant Code's built-in sources, prompts (the ad-hoc source) and schedules, as rows, History, VS Code workspace names and
-// rendered prompts show them (PRD R6, R68, R81, R82, R83, R122, R126).
+// rendered prompts show them.
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -32,7 +32,7 @@ const WINDOWS = 'C:/w';
 const DAILY = { playbook: 'ops:cleanup', repoRoot: 'D:/git/app', every: 'day', at: '12:00' };
 const BY_HAND = { playbook: 'ops:review', repoRoot: 'D:/git/app' };
 
-/** Settings as settings.json holds them, with the ad-hoc repo root under `sources.adhoc` (PRD R3). */
+/** Settings as settings.json holds them, with the ad-hoc repo root under `sources.adhoc`. */
 function settingsOf(schedules: Record<string, unknown>): Settings {
   const file = {
     sessions: { concurrency: 2 },
@@ -79,7 +79,7 @@ class Run {
 function recordedRun(): Run {
   const run = new Run();
 
-  // An earlier server's task report, whose parent is then deleted (PRD R68, withdrawn, R120).
+  // An earlier server's task report, whose parent is then deleted.
   run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:fix', immediacy: null, severity: null, model: null });
   run.send({ type: 'start', workItemId: 1 });
@@ -87,12 +87,12 @@ function recordedRun(): Run {
   queueByEarlierServer(run.store, run.now, 's1', { repo: null, title: null }, { followUp: { prompt: 'Fix the flaky test\nIn store.test.ts', title: 'Fix the flaky test', repoRoot: 'D:/git/app' } });
   run.now += MINUTE;
   run.send({ type: 'delete', workItemId: 1 });
-  // A typed prompt that starts at once, moved by an earlier server's ticket report onto a GitHub ticket with a playbook (PRD R6, R83,
-  // withdrawn); it holds the slot.
+  // A typed prompt that starts at once, moved by an earlier server's ticket report onto a GitHub ticket with a playbook;
+  // it holds the slot.
   run.send({ type: 'adhoc', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app', start: true });
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'bbb22222' });
   moveByEarlierServer(run.store, run.now, 's2', { source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge counts twice', url: 'https://example.com/acme/app/issues/77', playbook: 'dev:fix' });
-  // Schedules (PRD R82): first seen, a run that comes due, starts and reports done, a time skipped while that run is open, Run now for each, the
+  // Schedules: first seen, a run that comes due, starts and reports done, a time skipped while that run is open, Run now for each, the
   // second waiting for a free slot, a changed schedule and a removed one.
   run.send({ type: 'tick' });
   run.now = new Date(2026, 9, 7, 12, 0).getTime();
@@ -104,9 +104,9 @@ function recordedRun(): Run {
   run.send({ type: 'run-schedule', name: 'cleanup' });
   run.send({ type: 'session-started', sessionId: 's4', nativeSessionId: 'native-4', shortId: 'ddd44444' });
   run.send({ type: 'run-schedule', name: 'review' });
-  // A standalone session (PRD R122).
+  // A standalone session.
   run.send({ type: 'new-session', repoRoot: 'D:/scratch', prompt: 'Explain the badge' });
-  // Typed prompts that wait for Start, and that wait for a free slot (PRD R6).
+  // Typed prompts that wait for Start, and that wait for a free slot.
   run.send({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/scratch' });
   run.send({ type: 'adhoc', prompt: 'Update the changelog', repoRoot: 'D:/git/app', start: true });
   run.settings = settingsOf({ cleanup: { ...DAILY, at: '13:00' } });

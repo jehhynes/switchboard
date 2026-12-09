@@ -2,7 +2,7 @@ import type { LimitReading, Session, SessionLimit, Provider } from '../model.js'
 
 // Imports only types, so the read model and the browser can bundle it.
 
-/** After a reset Claude Code continues by itself 47 to 93 s later (mechanics M100); the server continues only a session that has not by then. */
+/** After a reset Claude Code continues by itself 47 to 93 s later; the server continues only a session that has not by then. */
 export const CLI_MARGIN_MS = 180_000;
 /** The server continues a session Claude Code does not wait on this long after the reset. */
 export const RESET_MARGIN_MS = 60_000;
@@ -15,7 +15,7 @@ export const MAX_ATTEMPTS = 6;
 /** Or this long after the first attempt was due. */
 export const GIVE_UP_MS = 26 * 3_600_000;
 
-/** Why a setup session that ended at a usage limit blocks its work item, a wait rather than a failure, which Retry runs again (PRD R111). */
+/** Why a setup session that ended at a usage limit blocks its work item, a wait rather than a failure, which Retry runs again. */
 export const SETUP_AT_LIMIT = 'Setup stopped at a usage limit. Retry it after the reset.';
 
 /** The wait after `attempts` attempts with no reset time to wait for. */
@@ -60,7 +60,7 @@ export function givesUp(limit: SessionLimit, now: number): boolean {
   return (limit.attempts >= MAX_ATTEMPTS && now >= limit.nextAt) || now - firstAttemptAt(limit, limit.since) > GIVE_UP_MS;
 }
 
-/** The latest time a live session of the provider stopped at a usage limit holds new starts until, or null when none does (PRD R38). */
+/** The latest time a live session of the provider stopped at a usage limit holds new starts until, or null when none does. */
 export function providerLimitUntil(sessions: readonly Pick<Session, 'provider' | 'state' | 'rateLimit'>[], provider: Provider, now: number): number | null {
   let until: number | null = null;
 

@@ -1,4 +1,4 @@
-// The installed page's service worker (architecture.md § Web page, App shell). It keeps the page's shell for each build: the page, its
+// The installed page's service worker. It keeps the page's shell for each build: the page, its
 // content-hashed script and styles, the icons and the manifest, and nothing else; the API, the event stream and every other file go to the
 // network untouched. A page load answers from the network when the server answers in time, and otherwise from the kept page, whose own screen
 // says when the server cannot be reached; a 502, 503 or 504, as `tailscale serve` answers for a stopped server, counts as no answer.

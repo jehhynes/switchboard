@@ -14,7 +14,7 @@ const ANCHORS: Anchor[] = [
   { id: 'c2', url: `${PR}#discussion_r2`, page: 'pr' },
 ];
 
-describe('focusUrl (PRD R79)', () => {
+describe('focusUrl', () => {
   it('takes the chosen anchor when the playbook names no page', () => {
     expect(focusUrl(ANCHORS, 'c2', null)).toBe(`${PR}#discussion_r2`);
     expect(focusUrl(ANCHORS, 'c1', null)).toBe(`${ISSUE}#issuecomment-1`);
@@ -48,7 +48,7 @@ describe('focusUrl (PRD R79)', () => {
   });
 });
 
-describe('effectiveFocus (PRD R79)', () => {
+describe('effectiveFocus', () => {
   const triage = (patch: Partial<Triage>): Triage => ({ id: 1, ticketId: 1, workItemId: 1, context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null, startedAt: 0, endedAt: null, error: null, ...patch });
 
   it('keeps the latest successful focus through a running or failed triage', () => {
@@ -68,7 +68,7 @@ describe('effectiveFocus (PRD R79)', () => {
   });
 });
 
-describe('triage focus in the flow (PRD R79)', () => {
+describe('triage focus in the flow', () => {
   const PAGED = playbooks(undefined, { 'dev:review-pr': { description: 'Review a pull request', focus: 'pr', template: '/review-pr {{ticket.sourceKey}}' } });
 
   function triageOf(actions: FlowAction[]): Extract<FlowAction, { type: 'triage' }> {

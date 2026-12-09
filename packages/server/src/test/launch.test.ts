@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { browserCommand, codeExecutable, launchEnvironment, launcher } from '../launch.js';
 import { tempHome } from './helpers.js';
 
-describe('launcher (architecture.md § Web page)', () => {
+describe('launcher', () => {
   const homes: Array<{ home: string; remove(): void }> = [];
   /** A work item's window whose workspace file goes in a new temporary folder. */
   const windowIn = (folder = '/w') => {

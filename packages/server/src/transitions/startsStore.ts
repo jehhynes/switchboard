@@ -87,7 +87,7 @@ function startFailed(session: Session): boolean {
 }
 
 /**
- * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot (PRD R38). `fresh`, from New
+ * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot. `fresh`, from New
  * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
  * Returns the session's ID, or null when the work item failed instead.
  */
@@ -111,7 +111,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const worktree = playbook?.requiresWorktree ? store.work.worktreeFor(ticket.id) : null;
   const resolved = ticketRoot(settings, ticket, store.work.reposBySource());
   const repoRoot = 'root' in resolved ? resolved.root : '';
-  // A start after Approve runs the approved prompt, as does every later one until the work item is done (PRD R31).
+  // A start after Approve runs the approved prompt, as does every later one until the work item is done.
   const approval = store.work.approval(item.id);
   const approved = approval?.approved === true;
   const kind: SessionKind = playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
@@ -177,7 +177,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
   // Stored before the start, so a server restarted during it finds the session.
   const launch = context.prepare(provider);
-  // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it (PRD R77).
+  // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it.
   const guided = kind === 'task' && !approved && fresh === null;
   const full = sessionPrompt(prompt, id, guided ? item.guidance : null);
 
@@ -211,7 +211,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     promptless: interactive && prompt === '',
   });
   setStatus(store, now, item.id, { status: kind === 'task' ? 'running' : 'setup', queuedAt: null, error: null });
-  // An older app-server thread leaves its subscription (PRD R39); an older held Code Mode session keeps running (PRD R95).
+  // An older app-server thread leaves its subscription; an older held Code Mode session keeps running.
   endHeldSessions(store, context, item.id);
   context.actions.push({
     type: 'start-session',
@@ -233,7 +233,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
 }
 
 /**
- * Starts queued work items in order while slots are free, skipping a ticket with another session in a turn (PRD R17, R38). A session holds a
+ * Starts queued work items in order while slots are free, skipping a ticket with another session in a turn. A session holds a
  * slot only while its work item runs, so a question, an approval, a block, Done and Snoozed do not stall the queue.
  */
 export function scheduleStarts(store: StartStore & QueueStore, context: StartContext): void {

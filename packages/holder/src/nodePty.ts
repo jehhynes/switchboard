@@ -18,12 +18,12 @@ interface StartingPty {
 /** How long a program has, once node-pty spawned it, to connect its output and get a process ID. */
 export const START_TIMEOUT_MS = 15_000;
 
-/** How long after node-pty reports a Windows exit without its code the code may still come (mechanics M183). */
+/** How long after node-pty reports a Windows exit without its code the code may still come. */
 export const EXIT_CODE_WAIT_MS = 5_000;
 
 /**
  * Pseudo-terminals from node-pty, a native module, which only the holder's entry point loads. node-pty is optional: on a platform where npm
- * could not build it, the holder still starts and each spawn fails with the load error (mechanics M76).
+ * could not build it, the holder still starts and each spawn fails with the load error.
  */
 export async function loadNodePty(): Promise<PtyFactory> {
   let loaded: NodePtyModule | Error;
@@ -43,8 +43,7 @@ export async function loadNodePty(): Promise<PtyFactory> {
 
 /**
  * Spawns through a loaded node-pty and answers once the program has started. node-pty 1.2 starts a Windows program only when its output
- * worker thread is ready, so `pid` is 0 until the output pipe connects, and a program that cannot start ends with an exit instead of a throw
- * (mechanics M169).
+ * worker thread is ready, so `pid` is 0 until the output pipe connects, and a program that cannot start ends with an exit instead of a throw.
  */
 export function ptyFactory(loaded: NodePtyModule | Error, startTimeoutMs = START_TIMEOUT_MS, exitCodeWaitMs = EXIT_CODE_WAIT_MS): PtyFactory {
   return (file, args, options) => {
@@ -109,7 +108,7 @@ export function ptyFactory(loaded: NodePtyModule | Error, startTimeoutMs = START
 
 /**
  * node-pty's Windows terminal reports the exit when its output pipe closes, and takes the code from ConPTY's exit callback, which can come
- * after it under load (mechanics M183): the exit then has no code. This makes such an exit wait for the code, up to `waitMs`, then report
+ * after it under load: the exit then has no code. This makes such an exit wait for the code, up to `waitMs`, then report
  * none (`null`).
  */
 function waitForExitCode(pty: Pty, waitMs: number): void {

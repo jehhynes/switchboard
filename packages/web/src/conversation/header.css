@@ -6,7 +6,7 @@
   & > button.icon { flex: none; }
   /* Every icon button in the header, inside a menu's anchor or not, is 26 px square, as Actions is. */
   & button.icon { justify-content: center; min-width: 26px; height: 26px; }
-  /* The selected work item's row actions (architecture.md § Web page): the row's main control as a small button and the rest under an ellipsis. */
+  /* The selected work item's row actions: the row's main control as a small button and the rest under an ellipsis. */
   & > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--vc-space-4); height: 26px; padding: 0 var(--vc-space-8); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-4); background: var(--vc-button); color: var(--vc-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
     &:hover { background: var(--vc-button-hover); }
     &:disabled { opacity: 0.5; cursor: default; }
@@ -28,13 +28,13 @@
 button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--vc-muted); padding: 0; border-radius: var(--vc-radius-4); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover { background: var(--vc-toolbar-hover); }
 }
-/* Session state icons (architecture.md § Conversation view): one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
+/* Session state icons: one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
    muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/shared/src/list/marks.ts). */
 .codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; font-size: var(--vc-text-13); line-height: 1; color: var(--vc-muted);
   &.tone-attention { color: var(--vc-warning); }
   &.tone-error { color: var(--vc-error); }
 }
-/* Back to the work items, only on a phone, where the list and the conversation are separate views (architecture.md § Web page). */
+/* Back to the work items, only on a phone, where the list and the conversation are separate views. */
 /* .header > raises it over button.icon's display. */
 .back-toggle { flex: none; }
 :where(html:not(.phone)) .header > .back-toggle { display: none; }

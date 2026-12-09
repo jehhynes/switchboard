@@ -247,7 +247,7 @@ describe('triage', () => {
     expect(unset.item(1)).toMatchObject({ status: 'triaging', error: null });
   });
 
-  it('leaves an auto-starting playbook unstarted when the triage found nothing newer than the earlier work item, and logs why (PRD R80)', () => {
+  it('leaves an auto-starting playbook unstarted when the triage found nothing newer than the earlier work item, and logs why', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('1'), issue('2'));
     const succeeded = (triageId: number, stale?: boolean) => h.act({ type: 'triage-succeeded', triageId, context: 'c', playbook: 'support:defect', immediacy: null, severity: null, model: null, ...(stale === undefined ? {} : { stale }) });
@@ -262,14 +262,14 @@ describe('triage', () => {
     expect(h.store.ticketHistory(2)?.events.find((event) => event.type === 'triage-succeeded')?.fact).toMatchObject({ type: 'triaged', stale: false });
   });
 
-  it('finds nothing new only after an earlier work item, when the source reports no later activity (PRD R80)', () => {
+  it('finds nothing new only after an earlier work item, when the source reports no later activity', () => {
     const actedOn = { at: T0, playbook: 'dev:develop' };
 
     expect([null, T0 - 1, T0, T0 + 1, undefined].map((activityAt) => nothingNew(actedOn, activityAt))).toEqual([true, true, true, false, false]);
     expect(nothingNew(null, null)).toBe(false);
   });
 
-  it('keeps the first started task session as the cutoff after an approval starts another (PRD R80)', () => {
+  it('keeps the first started task session as the cutoff after an approval starts another', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
@@ -289,7 +289,7 @@ describe('triage', () => {
 
     expect(again).toMatchObject({ actedOn: { at: T0, playbook: 'dev:question' } });
   });
-  it("gives triage the latest earlier work item's first task session start, or the operator's Mark done without a session, and skips a setup-only one and a task session that failed to start (PRD R80)", () => {
+  it("gives triage the latest earlier work item's first task session start, or the operator's Mark done without a session, and skips a setup-only one and a task session that failed to start", () => {
     const h = new Harness();
     const triageOf = (actions: FlowAction[]) => actions.find((action): action is Extract<FlowAction, { type: 'triage' }> => action.type === 'triage');
     const returned = (at: number) => {
@@ -396,7 +396,7 @@ describe('setup', () => {
     h.report(setup, { kind: 'done' });
     expect(h.status(1)).toBe('setup');
 
-    // The held setup session's turn end starts the task and asks to release the setup session, which its provider ends once idle (PRD R95).
+    // The held setup session's turn end starts the task and asks to release the setup session, which its provider ends once idle.
     const [release, task] = h.act({ type: 'state-observed', sessionId: setup, state: 'idle', detail: null }) as [FlowAction, Extract<FlowAction, { type: 'start-session' }>];
 
     expect(release).toMatchObject({ type: 'stop-session', sessionId: setup, reason: 'release' });

@@ -7,19 +7,19 @@ import { backoff, limitFor, MAX_ATTEMPTS, SETUP_AT_LIMIT, waitsOnLimit } from '.
 import type { SessionObservation } from './sessionHistory.js';
 
 /**
- * Session observations (PRD R39, R41, R93–R95, R107, R111): what a provider observed of its sessions, and the usage limits their turns ended
+ * Session observations: what a provider observed of its sessions, and the usage limits their turns ended
  * at. Each provider translates its own signals into these events; each transition takes the records it declares and returns the steps its store
- * module writes, in order (architecture.md § Transitions).
+ * module writes, in order.
  */
 
 export type ObservationEvent =
   | ProviderEvent
   /**
-   * A read of a provider's sessions: a listed session is alive, an unlisted one has ended (GC M20). `checked` lists the sessions the read looked
+   * A read of a provider's sessions: a listed session is alive, an unlisted one has ended. `checked` lists the sessions the read looked
    * for, so a session whose start completed during the read is not ended; all when absent.
    */
   | { type: 'roster'; sessions: ObservedSession[]; checked?: string[]; identities?: IdentityChange[] }
-  /** The server typed the continue text into a session waiting on its limit, or could not, with why (architecture.md § Rate limits). */
+  /** The server typed the continue text into a session waiting on its limit, or could not, with why. */
   | { type: 'limit-attempt'; sessionId: string; error: string | null }
   /** The server did not continue a session waiting on its limit, because the operator acted in its terminal since. */
   | { type: 'limit-skipped'; sessionId: string; reason: string };
@@ -40,13 +40,13 @@ const UNREAD_LIMIT: LimitReading = { kind: 'usage', window: null, resetsAt: null
 /** A step of the work item a session observation settles, which the flow's status writes apply. */
 export type WorkStep =
   | { type: 'status'; patch: StatusPatch; approval?: 'pending' }
-  /** Done, because its ticket left the operator (PRD R10). */
+  /** Done, because its ticket left the operator. */
   | { type: 'done' }
-  /** Done by its session's report, once a second read of the ticket no longer lists it (PRD R10). */
+  /** Done by its session's report, once a second read of the ticket no longer lists it. */
   | { type: 'reported-done' }
-  /** A run that ended without a report (PRD R23). */
+  /** A run that ended without a report. */
   | { type: 'end-run'; session: Session }
-  /** A setup session's end with its worktree: the task follows (PRD R25). */
+  /** A setup session's end with its worktree: the task follows. */
   | { type: 'finish-setup'; session: Session }
   /** Fields of the work item other than its status, such as the warning a start shows. */
   | { type: 'patch'; patch: Partial<Omit<WorkItem, 'id'>> };
@@ -54,7 +54,7 @@ export type WorkStep =
 /** What a session observation writes, in order. */
 export type SessionStep =
   | { type: 'session'; sessionId: string; patch: Partial<Omit<Session, 'id'>> }
-  /** The end rule of a held session whose turn ended (PRD R39, R95). */
+  /** The end rule of a held session whose turn ended. */
   | { type: 'end-held'; session: Session }
   | { type: 'release'; session: Session }
   | { type: 'end-done-check'; sessionId: string }
@@ -81,19 +81,19 @@ export interface StateRecords {
   session: Session;
   /** What the session waits on, as its provider reads it. */
   waitsOn: ProviderSessionView['waitsOn'];
-  /** The session's work item when the session is its latest and it is not done (PRD R45). */
+  /** The session's work item when the session is its latest and it is not done. */
   item: WorkItem | null;
   approval: Pick<Approval, 'state'> | null;
   doneCheck: DoneCheck | null;
   /** The work item's ticket has a worktree. */
   worktree: boolean;
-  /** Whether the session's conversation holds a question card no message has answered yet (PRD R103), read only when the turn end needs it. */
+  /** Whether the session's conversation holds a question card no message has answered yet, read only when the turn end needs it. */
   questionCard(): boolean;
 }
 
 /**
  * Whether a turn of this held task session that ends now would leave a question card unanswered and would otherwise settle its running work item
- * as finished or blocked (PRD R103). A standalone session, an unassigned ticket, a pending approval and a report decide as before.
+ * as finished or blocked. A standalone session, an unassigned ticket, a pending approval and a report decide as before.
  */
 function asksInCard({ session, item, approval, questionCard }: StateRecords): boolean {
   return session.kind === 'task' && session.outcome === null && item !== null && item.status === 'running' && item.unassignedAt === null && approval?.state !== 'pending' && item.interactive !== true && questionCard();
@@ -105,7 +105,7 @@ function asksInCard({ session, item, approval, questionCard }: StateRecords): bo
  */
 export function observeState(records: StateRecords, state: LiveState, given: string | null, limit: LimitReading | null, now: number): SessionChanges {
   const { session, item, approval } = records;
-  // A turn that ends asking lettered questions no message has answered waits on the operator's answer, not finished or blocked (PRD R103).
+  // A turn that ends asking lettered questions no message has answered waits on the operator's answer, not finished or blocked.
   const detail = state === 'idle' && given === null && asksInCard(records) ? QUESTION_CARD : given;
 
   if (session.state === state && session.stateDetail === detail) {
@@ -123,14 +123,14 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   const current: Session = { ...session, state, stateDetail: detail, ...reopened, ...limited };
   const atLimit = waitsOnLimit(current);
 
-  // A turn's end decides whether the session is still needed (PRD R39, R95). Its provider's release decides when it ends, and whether a new turn
+  // A turn's end decides whether the session is still needed. Its provider's release decides when it ends, and whether a new turn
   // cancels it: a held Claude session's waits until it is idle past the limit again, and a Codex thread's is refused while a turn runs.
   if (TURN_ENDED.includes(state) && !atLimit) {
     steps.push({ type: 'end-held', session: current });
   }
 
   if (item !== null && current.kind === 'setup') {
-    // A setup session stopped at a limit continues after the reset, so its turn end decides nothing (architecture.md § Rate limits).
+    // A setup session stopped at a limit continues after the reset, so its turn end decides nothing.
     if (!atLimit) {
       steps.push(...setupState(records, current, state, resumed));
     }
@@ -149,12 +149,12 @@ export function observeState(records: StateRecords, state: LiveState, given: str
 
   const reopensApproval = returnsToApproval(item, approval);
 
-  // A session stopped at a limit continues after the reset, so its turn end leaves its work item running (architecture.md § Rate limits).
+  // A session stopped at a limit continues after the reset, so its turn end leaves its work item running.
   if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && !atLimit) {
     const cause = state === 'failed' ? `The turn failed: ${detail ?? 'unknown error'}.` : null;
 
-    // A standalone session offers no done report, so a turn that ends leaves it open (architecture.md § Standalone sessions).
-    // A turn that asked in a question card leaves the work item running, waiting on the answer (PRD R103).
+    // A standalone session offers no done report, so a turn that ends leaves it open.
+    // A turn that asked in a question card leaves the work item running, waiting on the answer.
     if (cause === null && (item.interactive === true || detail === QUESTION_CARD)) {
       return { steps, observations };
     }
@@ -171,7 +171,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   } else if (resumed && (item.status === 'blocked' || item.status === 'finished')) {
     steps.push({ type: 'session', sessionId: session.id, patch: { outcome: null, outcomeDetail: null } }, { type: 'end-done-check', sessionId: session.id }, status(item, { status: 'running', error: null }));
   } else if (state === 'running' && detail === null && item.status === 'awaiting-approval' && approval !== null) {
-    // The operator gave the session more work after its approval report; the report waits until the run ends (PRD R34).
+    // The operator gave the session more work after its approval report; the report waits until the run ends.
     // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
     steps.push({ type: 'session', sessionId: session.id, patch: { outcome: null, outcomeDetail: null } }, status(item, { status: 'running', error: null }, 'pending'));
   }
@@ -199,7 +199,7 @@ function setupState({ item, worktree }: StateRecords, session: Session, state: L
 
 /**
  * A state from the provider's fast signal sets the state of a live session only, because a killed process can leave its last signal behind. A
- * session waiting on a prompt before it starts leaves that state only when a read of its sessions lists its process (PRD R41).
+ * session waiting on a prompt before it starts leaves that state only when a read of its sessions lists its process.
  */
 export function stateObserved(records: StateRecords, event: Extract<ObservationEvent, { type: 'state-observed' }>, now: number): SessionChanges {
   const { session } = records;
@@ -211,7 +211,7 @@ export function stateObserved(records: StateRecords, event: Extract<ObservationE
   return observeState(records, event.state, event.detail, event.limit ?? null, now);
 }
 
-/** A listed held session's process tree when it changed, which the resume guard checks (PRD R95). */
+/** A listed held session's process tree when it changed, which the resume guard checks. */
 export function treeChange(session: Session | null, entry: ObservedSession): SessionStep | null {
   if (session === null || entry.tree === undefined || entry.tree.length === 0 || JSON.stringify(session.lastTree ?? null) === JSON.stringify(entry.tree)) {
     return null;
@@ -222,10 +222,10 @@ export function treeChange(session: Session | null, entry: ObservedSession): Ses
 
 /**
  * A held session's ID change, by `/clear`, `/branch` or `/resume` in its terminal, is its own process, so it is followed at once and the session's
- * earlier ID is retired (PRD R93). Null when nothing changes.
+ * earlier ID is retired. Null when nothing changes.
  */
 export function adoptIdentity(session: Session | null, change: IdentityChange): SessionChanges | null {
-  // A held process can resume an ID it left, such as `/resume` back to the ID before a `/clear` (mechanics M73).
+  // A held process can resume an ID it left, such as `/resume` back to the ID before a `/clear`.
   if (session === null || session.state === 'starting' || session.nativeSessionId === null || session.nativeSessionId === change.nativeSessionId) {
     return null;
   }
@@ -237,7 +237,7 @@ export function adoptIdentity(session: Session | null, change: IdentityChange): 
 }
 
 /**
- * A listed session's entry before its state: an ended session found running again under a new launch is held again (PRD R107). Returns the session
+ * A listed session's entry before its state: an ended session found running again under a new launch is held again. Returns the session
  * as its state decides it, or null when its state is not observed.
  */
 export function listedSession(session: Session | null, entry: ObservedSession): { steps: SessionStep[]; session: Session } | null {
@@ -258,7 +258,7 @@ export function listedSession(session: Session | null, entry: ObservedSession): 
   return listed.state === 'starting' ? null : { steps, session: listed };
 }
 
-/** An active session a read of its provider's sessions no longer lists: its process is gone, so a later resume is never released (PRD R39). */
+/** An active session a read of its provider's sessions no longer lists: its process is gone, so a later resume is never released. */
 export function unlisted(session: Session, now: number): SessionChanges {
   return {
     steps: [
@@ -277,7 +277,7 @@ export interface EndRecords {
 }
 
 /**
- * The process the server held for the session is gone (PRD R94). Interrupted work blocks its work item with the cause rather than taking the
+ * The process the server held for the session is gone. Interrupted work blocks its work item with the cause rather than taking the
  * roster's end path, whose `finished` rule would read it as a finished run; a session whose turn had ended leaves its work item as it was. A
  * session the server does not hold ends only through a read of its provider's sessions.
  */
@@ -296,8 +296,8 @@ export function sessionEnded({ session, item, approval }: EndRecords, event: Ext
     },
   ];
 
-  // A session that reported done ends as its process would, so a done report that waits for its second read still settles (PRD R10). So does
-  // one that waited on a question card's answer, whose turn had ended with its work item still running (PRD R103).
+  // A session that reported done ends as its process would, so a done report that waits for its second read still settles. So does
+  // one that waited on a question card's answer, whose turn had ended with its work item still running.
   if (session.outcome === 'done' || waitsOnCard(session)) {
     return [...steps, { type: 'ended', session: { ...session, state: 'ended' } }];
   }
@@ -314,9 +314,9 @@ export function sessionEnded({ session, item, approval }: EndRecords, event: Ext
 }
 
 /**
- * The idle limit ends a session its provider found idle past it (PRD R95, R107): one whose turn ended, or one in any state whose turns it cannot
+ * The idle limit ends a session its provider found idle past it: one whose turn ended, or one in any state whose turns it cannot
  * follow, as while Install hooks is off; never while the session waits on its usage limit, keeping its process, which may be waiting for the reset
- * itself (architecture.md § Rate limits).
+ * itself.
  */
 export function idleRelease(session: Session | null): SessionStep[] {
   if (session === null || session.state === 'starting' || session.state === 'ended' || waitsOnLimit(session)) {
@@ -326,12 +326,12 @@ export function idleRelease(session: Session | null): SessionStep[] {
   return [{ type: 'release', session }];
 }
 
-/** A resume of the ended session is about to start: it stores the launch first (PRD R95). */
+/** A resume of the ended session is about to start: it stores the launch first. */
 export function sessionResuming(session: Session | null, event: Extract<ObservationEvent, { type: 'resuming' }>): SessionStep[] {
   return session === null || session.state !== 'ended' ? [] : [{ type: 'session', sessionId: session.id, patch: { launchId: event.launchId } }];
 }
 
-/** A resume holds the ended session again under a new launch (PRD R95, R107); its outcome and its work item's status stand until a new turn. */
+/** A resume holds the ended session again under a new launch; its outcome and its work item's status stand until a new turn. */
 export function sessionResumed(session: Session | null, event: Extract<ObservationEvent, { type: 'resumed' }>, now: number): SessionStep[] {
   if (session === null || session.state !== 'ended') {
     return [];
@@ -342,7 +342,7 @@ export function sessionResumed(session: Session | null, event: Extract<Observati
 
 /**
  * A limit read after the turn end's state is kept like one the state carried, and what that turn end settled without it returns to what it would
- * have left (architecture.md § Rate limits): a run runs again, holding its approval when the turn end returned it to that approval, a setup that
+ * have left: a run runs again, holding its approval when the turn end returned it to that approval, a setup that
  * queued its task stays in setup, and a setup whose session has ended since without a worktree is blocked at the limit instead of failed. A session
  * that is not its open work item's latest, as a setup whose task started, keeps no limit, since nothing continues it.
  */
@@ -379,7 +379,7 @@ export function limitFound(session: Session | null, item: WorkItem | null, readi
   return item.status === 'finished' || item.status === 'blocked' ? [...steps, status(item, { status: 'running', error: null })] : steps;
 }
 
-/** The server typed the continue text, or could not: the next attempt waits by the backoff in case no turn starts (architecture.md § Rate limits). */
+/** The server typed the continue text, or could not: the next attempt waits by the backoff in case no turn starts. */
 export function limitAttempted(session: Session | null, now: number): SessionStep[] {
   const limit = session?.rateLimit;
 

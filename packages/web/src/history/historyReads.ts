@@ -1,4 +1,4 @@
-// History's reads of the server (architecture.md § Web page, History): while the History tab shows, the ticket's History is read at once, every
+// History's reads of the server: while the History tab shows, the ticket's History is read at once, every
 // `HISTORY_REFRESH_MS` and soon after a change that moves its timeline; hidden, nothing is read and an answer on its way is dropped.
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { call } from '../connection/call.js';

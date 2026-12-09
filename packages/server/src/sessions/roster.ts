@@ -45,7 +45,7 @@ function stillAsked(check: () => boolean, now: Session | null, asked: Session): 
   return check() && now !== null && (now.launchId ?? null) === (asked.launchId ?? null) && !(now.state === 'ended' && asked.state !== 'ended');
 }
 
-/** Reads the providers' rosters and hook markers into the flow, one read at a time (PRD R43, R94, R95). */
+/** Reads the providers' rosters and hook markers into the flow, one read at a time. */
 export class Roster {
   /** The read in flight; reads run one at a time, so an older result never overwrites a newer one. */
   private reading: Promise<void> | null = null;
@@ -128,7 +128,7 @@ export class Roster {
     return read;
   }
 
-  /** Links a worktree a setup session created without reporting it, before its end decides the setup (PRD R25). */
+  /** Links a worktree a setup session created without reporting it, before its end decides the setup. */
   async findSetupWorktrees(): Promise<void> {
     const { sessions, work } = this.deps;
     const names = new Set(
@@ -151,7 +151,7 @@ export class Roster {
     if (retried !== null) await retried;
     if (this.deps.stopped()) return;
 
-    // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95); one whose
+    // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one; one whose
     // late start a stop ran for is left to that stop and start (SessionLanes.readCheck).
     const started = store.startedSessions();
     const checks = new Map(started.map((session) => [session.id, lanes.readCheck(session.id)]));
@@ -167,12 +167,12 @@ export class Roster {
     const observed: ObservedSession[] = [];
     const identities: IdentityChange[] = [];
     const checked: string[] = [];
-    // Sessions of a terminal holder that is gone, and held sessions past the idle limit (PRD R94, R95).
+    // Sessions of a terminal holder that is gone, and held sessions past the idle limit.
     const lost: string[] = [];
     const idle: string[] = [];
     const idleSince: Record<string, number> = {};
-    // A question reported while the reads ran makes their result stale for that session, which the next read decides (PRD R70). A held session
-    // resumed, or being resumed, meanwhile is left to the next timed read and its markers (PRD R95). Checked once all providers' reads are done,
+    // A question reported while the reads ran makes their result stale for that session, which the next read decides. A held session
+    // resumed, or being resumed, meanwhile is left to the next timed read and its markers. Checked once all providers' reads are done,
     // since the event applies them together.
     const marks = (session: Session | null) => session?.question?.id ?? '';
     const asked = new Map(sessions.map((session) => [session.id, marks(session)]));
@@ -215,7 +215,7 @@ export class Roster {
 
     const fresh = checked.filter((id) => !stale.has(id));
 
-    // Only a session already ended when the read began can be one a stopped server resumed; its provider holds it again (PRD R95).
+    // Only a session already ended when the read began can be one a stopped server resumed; its provider holds it again.
     const revived = observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId)).flatMap((entry) => store.session(entry.sessionId) ?? []);
 
     // Not awaited, so no report, Stop or resume lands between the checks above and the sends below; a provider holds such a session again as asked.
@@ -232,13 +232,13 @@ export class Roster {
       this.deps.send({ type: 'session-ended', sessionId, cause: MESSAGES.holderStopped });
     }
 
-    // The held sessions' list shows the idle time the limit measures (PRD R95); a stale read keeps the time read before.
+    // The held sessions' list shows the idle time the limit measures; a stale read keeps the time read before.
     this.deps.held.idleRead(idleSince, stale);
 
     for (const sessionId of idle.filter((id) => !stale.has(id))) this.deps.send({ type: 'idle-release', sessionId });
 
     // A deferred release, as while a terminal is attached, is tried again once a read that is not stale finds the session idle past the limit;
-    // one a stopped server left, at the first read (PRD R95).
+    // one a stopped server left, at the first read.
     const due = this.releasesRead ? new Set(idle.filter((id) => !stale.has(id))) : null;
     this.releasesRead = true;
     for (const session of store.activeSessions()) {

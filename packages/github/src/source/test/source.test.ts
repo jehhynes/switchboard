@@ -67,7 +67,7 @@ describe('GithubSource.poll', () => {
     });
   });
 
-  it('with includeClosed, searches open and closed issues (PRD R44, mechanics M60)', async () => {
+  it('with includeClosed, searches open and closed issues', async () => {
     const gh = fakeGh(SINGLE_SELECT, { json: fixture('issues') });
 
     expect(await new GithubSource(config({ includeClosed: true }), gh).poll()).toHaveProperty('tickets');
@@ -104,7 +104,7 @@ describe('GithubSource.poll', () => {
     expect(ISSUES_QUERY).toContain('itemTypes:[ASSIGNED_EVENT, UNASSIGNED_EVENT]');
   });
 
-  it("enters scope when the operator's current assignment began, ignoring status changes, unassigned spells and a second login's assignment (GC assignedSince)", async () => {
+  it("enters scope when the operator's current assignment began, ignoring status changes, unassigned spells and a second login's assignment", async () => {
     type Event = [type: 'AssignedEvent' | 'UnassignedEvent', login: string, createdAt: string];
     const node = (number: number, assignees: string[], events: Event[]) => ({
       ...LISTS,
@@ -175,7 +175,7 @@ describe('GithubSource.poll', () => {
     expect(all).toEqual({ tickets: [listed(1), listed(2), listed(3), listed(4), { ...listed(6), sortAt: null }] });
   });
 
-  it('with waitForBlockers, lists the open issues blocking each issue, by number in the configured repository and by full name in another (PRD R90)', async () => {
+  it('with waitForBlockers, lists the open issues blocking each issue, by number in the configured repository and by full name in another', async () => {
     const blocker = (number: number, state: string, repo: string) => ({ number, title: `Blocker ${number}`, url: `https://github.com/${repo}/issues/${number}`, state, repository: { nameWithOwner: repo } });
     const node = (number: number, blockedBy: unknown) => ({
       ...LISTS,
@@ -248,7 +248,7 @@ describe('GithubSource.poll', () => {
   it("fails the read when the configured project's status field is missing or not single-select, so no issue reads as unassigned", async () => {
     const field = (value: unknown): GhResult => ({ json: { data: { repositoryOwner: { projectV2: { field: value } } } } });
     const missing = 'Project acme/3 has no field named "Status". Set sources.github.project.statusField.';
-    // gh exits 1 with this message when the project has no field of that name (mechanics M17).
+    // gh exits 1 with this message when the project has no field of that name.
     const notFound = 'gh: Could not resolve to a Unions::ProjectV2FieldConfiguration with the name Status';
     const poll = (...answers: GhResult[]) => new GithubSource(config(), fakeGh(...answers)).poll();
 
@@ -267,7 +267,7 @@ describe('GithubSource.poll', () => {
     expect(ISSUES_QUERY).not.toContain('field(name:');
   });
 
-  describe('an assigned ticket the search leaves out or lists outside scope (PRD R88)', () => {
+  describe('an assigned ticket the search leaves out or lists outside scope', () => {
     const search = (...nodes: unknown[]): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } });
     const node = (number: number, status: string | null) => ({
       ...LISTS,
@@ -313,14 +313,14 @@ describe('GithubSource.poll', () => {
       expect(gh).toHaveBeenCalledTimes(8);
     });
 
-    it('with includeClosed, keeps a closed issue that is still assigned (PRD R44)', async () => {
+    it('with includeClosed, keeps a closed issue that is still assigned', async () => {
       const gh = fakeGh(SINGLE_SELECT, search(), issue(4, '🔍 Review', ['work-login'], 'CLOSED'), issue(5, '🆕 New', ['work-login'], 'CLOSED'));
 
       expect(await new GithubSource(config({ includeClosed: true }), gh).poll([stored(4), stored(5)])).toEqual({ tickets: [kept(4)] });
     });
 
     it('replaces a search entry without a status with the stored ticket when the issue is still assigned, and reads no issue the search lists as assigned or the store holds as unassigned', async () => {
-      // The search's blockers stay with the replacement (PRD R90).
+      // The search's blockers stay with the replacement.
       const blocked = { ...node(1, null), blockedBy: { nodes: [{ number: 12, title: 'Blocker 12', url: 'https://github.com/acme/widgets/issues/12', state: 'OPEN', repository: { nameWithOwner: 'acme/widgets' } }] } };
       const gh = fakeGh(SINGLE_SELECT, search(blocked, node(2, '⚒️ Dev'), node(3, '🆕 New'), node(4, null)), issue(1, '⚒️ Dev'), issue(4, '🆕 New'));
       const current = [stored(1), stored(2), stored(3, { assigned: false }), stored(4)];
@@ -357,7 +357,7 @@ describe('GithubSource.poll', () => {
       expect(await poll(withItems([{ ...board, fieldValueByName: null }]))).toEqual({ tickets: [] });
     });
 
-    it('keeps the stored blockers of an issue missing from the search while waitForBlockers is on, and clears them while it is off (PRD R90)', async () => {
+    it('keeps the stored blockers of an issue missing from the search while waitForBlockers is on, and clears them while it is off', async () => {
       const blocker = { url: 'https://github.com/acme/widgets/issues/12', ref: '#12', title: 'Blocker 12' };
       const poll = (waitForBlockers: boolean) => new GithubSource(config({ waitForBlockers }), fakeGh(SINGLE_SELECT, search(), issue(1, '⚒️ Dev'))).poll([stored(1, { blockers: [blocker] })]);
 
@@ -373,7 +373,7 @@ describe('GithubSource.poll', () => {
     });
   });
 
-  it('fails the poll when a search page lacks its page state or an issue lacks the fields that decide scope (PRD R88)', async () => {
+  it('fails the poll when a search page lacks its page state or an issue lacks the fields that decide scope', async () => {
     const item = (project: number, fieldValueByName: unknown) => ({ project: { number: project, owner: { login: 'acme' } }, fieldValueByName });
     const node = (patch: object = {}) => ({ ...LISTS, number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [item(3, { name: '⚒️ Dev' })] }, ...patch });
     const page = (nodes: unknown[], pageInfo: unknown = { hasNextPage: false, endCursor: null }): GhResult => ({ json: { data: { search: { pageInfo, nodes } } } });
@@ -403,7 +403,7 @@ describe('GithubSource.poll', () => {
     });
   });
 
-  it('fails the poll with a cause naming the issue and field when a search issue lacks its title, link or a list, or holds a malformed entry (PRD R88)', async () => {
+  it('fails the poll with a cause naming the issue and field when a search issue lacks its title, link or a list, or holds a malformed entry', async () => {
     const node = (patch: object = {}) => ({ ...LISTS, number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/app' }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] }, ...patch });
     const without = (key: string) => Object.fromEntries(Object.entries(node()).filter(([name]) => name !== key));
     const page = (...nodes: unknown[]): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } });
@@ -499,7 +499,7 @@ describe('GithubSource.context', () => {
     expect(result).toMatchObject({ activityAt: Date.parse('2026-10-02T22:06:55Z') });
   });
 
-  it('tags the issue, the pull request and each comment, numbering comments by time across sections, and returns their anchors (PRD R79)', async () => {
+  it('tags the issue, the pull request and each comment, numbering comments by time across sections, and returns their anchors', async () => {
     const result = (await new GithubSource(config(), fakeGh({ json: fixture('context-with-pr') })).context(ticket('19504'))) as { context: string; anchors: Anchor[] };
     const issueUrl = 'https://github.com/acme/widgets/issues/19504';
     const prUrl = 'https://github.com/acme/widgets/pull/19515';
@@ -596,7 +596,7 @@ describe('GithubSource.context', () => {
     expect(await contextAt('2026-09-07T12:18:00Z', true)).toContain('\n2026-09-07 12:18 someone: status → ⚒️ Dev (no timeline event)\n');
   });
 
-  it("reports the latest comment, review or head commit by anyone but the operator's logins, bots included, and not status or assignment changes (PRD R80)", async () => {
+  it("reports the latest comment, review or head commit by anyone but the operator's logins, bots included, and not status or assignment changes", async () => {
     const at = (minute: number) => `2026-10-14T14:${String(minute).padStart(2, '0')}:00Z`;
     const comment = (login: string, minute: number) => ({ body: 'x', createdAt: at(minute), url: `https://github.com/acme/widgets/issues/7#issuecomment-${minute}`, author: { login } });
     const review = (login: string, minute: number | null) => ({ state: 'COMMENTED', submittedAt: minute === null ? null : at(minute), author: { login } });
@@ -709,7 +709,7 @@ describe('GithubSource.context', () => {
     expect(await new GithubSource(config(), fakeGh({ json: { data: { repository: { issue: { number: 7 } } } } })).context(ticket('7'))).toEqual({ error: 'GitHub returned an unexpected response.' });
   });
 
-  it('fails a context read without the repository, the board status or the assignees, instead of calling the issue missing or its status unknown (PRD R88)', async () => {
+  it('fails a context read without the repository, the board status or the assignees, instead of calling the issue missing or its status unknown', async () => {
     const read = (patch: (issue: Record<string, unknown>) => void): GhResult => {
       const json = fixture('context-without-pr') as { data: { repository: { issue: Record<string, unknown> } } };
       patch(json.data.repository.issue);
@@ -788,12 +788,12 @@ describe('GithubSource.keyOfBranch', () => {
     expect(new GithubSource(config({ branchPattern: /^issue-(\d+)$/ }), fakeGh()).keyOfBranch('issue-12', 'acme/widgets')).toBe('12');
   });
 
-  it("keys a branch in another repository's clone to that repository's issue, so 63-fix there never links issue 63 in the default repository (PRD R25)", () => {
+  it("keys a branch in another repository's clone to that repository's issue, so 63-fix there never links issue 63 in the default repository", () => {
     expect(new GithubSource(config(), fakeGh()).keyOfBranch('63-fix', 'acme/widgets-dashboard')).toBe('acme/widgets-dashboard#63');
   });
 });
 
-describe('GithubSource on the whole board (PRD R44)', () => {
+describe('GithubSource on the whole board', () => {
   it('searches the board without a repository and keys each issue by its repository, from a recorded board', async () => {
     const gh = fakeGh(SINGLE_SELECT, { json: fixture('board') });
     const result = await new GithubSource(config({ assignedStatuses: ['🔍 Review', '🎁 Assigned'] }), gh).poll();

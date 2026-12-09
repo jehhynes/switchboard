@@ -76,7 +76,7 @@ const CLEAR = /^\/clear(?:\s|$)/;
 
 /**
  * How much of a transcript before the point a reader starts at is indexed for `#answered`, and how much of a new transcript's start is checked
- * for copied history. A transcript can grow to hundreds of megabytes, and reading it all would hold up the server (architecture.md § Conversation).
+ * for copied history. A transcript can grow to hundreds of megabytes, and reading it all would hold up the server.
  */
 export const INDEX_TAIL_BYTES = 8 * 1024 * 1024;
 export const COPIED_HEAD_BYTES = 1024 * 1024;
@@ -101,7 +101,7 @@ export interface TranscriptState {
 }
 
 /**
- * One Code Mode session's conversation (architecture.md § Conversation): its messages and replies from its transcript, the authority, with the
+ * One Code Mode session's conversation: its messages and replies from its transcript, the authority, with the
  * screen as an early copy held `TRANSCRIPT_WAIT_MS` for the transcript's, and withdrawn when no transcript copy comes.
  */
 export class SessionConversation {
@@ -278,7 +278,7 @@ export class SessionConversation {
       });
 
       // A message typed into the earlier transcript is never confirmed by an entry of this one, so it keeps its place, unconfirmed if it was
-      // counted as sent; a typed `/clear` is the first line of the file it starts (mechanics M88), so it waits for that line.
+      // counted as sent; a typed `/clear` is the first line of the file it starts, so it waits for that line.
       for (const message of this.deps.store.typedAwaitingTranscript(this.sessionId)) {
         // One still being typed goes to whichever transcript is current, so its paste time still places it.
         if (message.delivery !== 'open' && (copied || !CLEAR.test(message.text.trim()))) {
@@ -545,7 +545,7 @@ export class SessionConversation {
 
     // A message goes escaped, and a slash command chosen from the composer's list as it is.
     const exact = awaiting.filter((message) => pasteText(message.text) === text.trim() || pasteText(message.text, true) === text.trim());
-    // An image path pasted on a line of its own is an image in the line's text (mechanics M159). The line does not name the images, so messages
+    // An image path pasted on a line of its own is an image in the line's text. The line does not name the images, so messages
     // with its words and other images cannot be told apart, and none of them is taken.
     const pictured = awaiting.filter((message) => !exact.includes(message) && imagePasted(text, pasteText(message.text)));
     const images = new Set(pictured.map((message) => imageLines(pasteText(message.text)).join('\n')));
@@ -572,7 +572,7 @@ export class SessionConversation {
   /**
    * Claude Code delivers the operator's queued messages in the order they were queued, so a terminal message added before `before` (an `ord`,
    * the order its queue line was read in) that is still waiting when a message queued after it is received never will be: an earlier run exited
-   * with it queued, or it went to another agent (mechanics M118).
+   * with it queued, or it went to another agent.
    */
   #withdrawPassed(before: number, except?: string): void {
     for (const message of this.deps.store.provisionalMessages(this.sessionId)) {

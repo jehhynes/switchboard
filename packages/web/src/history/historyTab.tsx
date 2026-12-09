@@ -1,4 +1,4 @@
-// The History kind of tab (architecture.md § Web page, Tabs): open only once asked for (historyFeature.ts), with a close mark.
+// The History kind of tab: open only once asked for (historyFeature.ts), with a close mark.
 import { fixedAttr, MenuRow, UnreadDot } from '../tabs/strip.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';

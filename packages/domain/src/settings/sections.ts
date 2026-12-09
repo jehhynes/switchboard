@@ -1,9 +1,9 @@
-// The settings.json sections the server owns (PRD R54): one declaration of each key, which the server's parse and the web page's Settings
+// The settings.json sections the server owns: one declaration of each key, which the server's parse and the web page's Settings
 // both read. Sources' and providers' own keys come from their declarations (`SourcePlugin.settings.fields`, `ProviderSettings.fields`).
 import type { Field } from '@volant/shared/settings/field';
 
 /**
- * Which surface raises needs-you alerts (PRD R65), so one event alerts once: `auto` the installed web page while one is open, else a system
+ * Which surface raises needs-you alerts, so one event alerts once: `auto` the installed web page while one is open, else a system
  * notification; `web` any open web page, the installed one first, else a system notification; `system` a system notification.
  */
 export const ALERT_SURFACES = ['auto', 'web', 'system'] as const;
@@ -86,7 +86,7 @@ export const WEB_FIELDS: readonly Field[] = [
 ];
 
 /**
- * The keys every source has (PRD R3), in the order they are checked; each source kind declares the rest. `kind` names a loaded source kind, `triagePlaybook` a triage playbook
+ * The keys every source has, in the order they are checked; each source kind declares the rest. `kind` names a loaded source kind, `triagePlaybook` a triage playbook
  * and `namespace` a playbook namespace, which Settings offers as choices.
  */
 export const SOURCE_FIELDS: readonly Field[] = [
@@ -104,11 +104,11 @@ export const SOURCE_FIELDS: readonly Field[] = [
   },
 ];
 
-/** The keys `sources.adhoc` offers: it holds only the ad-hoc source's folder (PRD R3). */
+/** The keys `sources.adhoc` offers: it holds only the ad-hoc source's folder. */
 export const ADHOC_SOURCE_KEYS: readonly string[] = ['repoRoot'];
 
 /**
- * A schedule's keys (PRD R82). `day` is a weekday for a weekly schedule and a day of the month for a monthly one, so it is declared in both
+ * A schedule's keys. `day` is a weekday for a weekly schedule and a day of the month for a monthly one, so it is declared in both
  * forms; `playbook` names a task playbook, which Settings offers as choices.
  */
 export const SCHEDULE_FIELDS: readonly Field[] = [

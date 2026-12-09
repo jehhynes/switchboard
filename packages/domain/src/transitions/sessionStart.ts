@@ -19,14 +19,14 @@ export type StartSession = {
 
 /** A session's start as its provider reported it (ProviderKind.start, reconcile). */
 export type StartEvent =
-  /** `startPrompt`: the state detail of a session waiting on a prompt before it starts, in its provider's words (PRD R41); `launchId`: its process's launch (PRD R93). */
+  /** `startPrompt`: the state detail of a session waiting on a prompt before it starts, in its provider's words; `launchId`: its process's launch. */
   | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: string; launchId?: string }
   | { type: 'session-start-failed'; sessionId: string; message: string }
-  /** A start a restarted server cannot settle yet, with why, which its work item shows until it settles (PRD R43). */
+  /** A start a restarted server cannot settle yet, with why, which its work item shows until it settles. */
   | { type: 'session-start-pending'; sessionId: string; message: string }
   /**
    * A start this server ran that it could not confirm, as one its provider answered unconfirmed or one past its deadline, with why, which its work
-   * item shows as its error until the roster reads settle it (PRD R43).
+   * item shows as its error until the roster reads settle it.
    */
   | { type: 'session-start-unconfirmed'; sessionId: string; message: string };
 
@@ -44,14 +44,14 @@ export function sessionStarted(session: Session, item: WorkItem, event: Extract<
     return [];
   }
 
-  // A session started with no prompt waits for the operator's first message (mechanics M87).
+  // A session started with no prompt waits for the operator's first message.
   const state = event.startPrompt !== undefined ? { state: 'waiting' as const, stateDetail: event.startPrompt } : { state: session.promptless === true ? ('idle' as const) : ('running' as const), stateDetail: null };
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { nativeSessionId: event.nativeSessionId, shortId: event.shortId, ...state, stateAt: now, ...(event.launchId === undefined ? {} : { launchId: event.launchId }) } }];
 
   if (session.stateDetail !== null && item.warning === session.stateDetail) steps.push(patch(item, { warning: null }));
   if (item.error !== null) steps.push(patch(item, { error: null }));
 
-  // The started task session's prompt holds the guidance (PRD R77).
+  // The started task session's prompt holds the guidance.
   return session.kind === 'task' && item.guidance !== null ? [...steps, patch(item, { guidance: null })] : steps;
 }
 
@@ -72,8 +72,8 @@ export function startUnconfirmed(session: Session, item: WorkItem, message: stri
 }
 
 /**
- * The start failed (PRD R41). One that failed before its provider confirmed it, under a launch its provider chose, has no session to resume, so the IDs
- * chosen for it go (PRD R93); Retry starts a new session. `item` is the session's latest work item.
+ * The start failed. One that failed before its provider confirmed it, under a launch its provider chose, has no session to resume, so the IDs
+ * chosen for it go; Retry starts a new session. `item` is the session's latest work item.
  */
 export function startFailed(session: Session, item: WorkItem | null, cause: string, now: number): SessionStep[] {
   const unused = session.shortId === null && session.launchId != null ? { nativeSessionId: null, launchId: null } : {};
@@ -93,7 +93,7 @@ export function startFailed(session: Session, item: WorkItem | null, cause: stri
 }
 
 /**
- * The reports a session's prompt offers (PRD R23). A playbook's task session gets stage, link and the playbook's own; a setup or approved
+ * The reports a session's prompt offers. A playbook's task session gets stage, link and the playbook's own; a setup or approved
  * session finishes with done, and an ad-hoc prompt has no playbook to narrow them.
  */
 export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: TaskPlaybook | null, questionReport: boolean): string[] {
@@ -114,7 +114,7 @@ export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, a
   return tools.all().filter(([report, entry]) => offered(report, entry.offer)).map(([report]) => report);
 }
 
-/** The reports a playbook could list that a setup or approved session gets (PRD R23). */
+/** The reports a playbook could list that a setup or approved session gets. */
 const SETUP_REPORTS: ReadonlySet<string> = new Set(['worktree', 'done']);
 
 /**

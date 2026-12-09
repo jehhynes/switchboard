@@ -4,7 +4,7 @@ import { posix, win32 } from 'node:path';
 import { writeWorkspaceFile } from './access/workspaces.js';
 import type { CodeWindow } from './access/workspaces.js';
 
-/** What the server starts on this computer for the web page (architecture.md § Web page); each throws when it cannot start. */
+/** What the server starts on this computer for the web page; each throws when it cannot start. */
 export interface Launcher {
   /** Opens an http or https URL in the default browser. */
   openUrl(url: string): void;
@@ -89,7 +89,7 @@ export function codeExecutable(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
 
 /** The launcher that starts real programs; `run` replaces how in tests. */
 export function launcher(run: Start = start, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, exists: (path: string) => boolean = existsSync): Launcher {
-  // What each window's workspace file holds, so it is written only when it changed (PRD R71).
+  // What each window's workspace file holds, so it is written only when it changed.
   const written = new Map<string, string>();
 
   return {

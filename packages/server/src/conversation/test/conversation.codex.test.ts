@@ -98,7 +98,7 @@ describe('Codex conversation adapter and shared service',()=>{
   });
   it('reads a thread before its first user message as an empty conversation, never as unavailable, and shows its messages once Codex has them',async()=>{
     const p=setup();
-    // A thread started elsewhere cannot be resumed before its first turn (mechanics M108).
+    // A thread started elsewhere cannot be resumed before its first turn.
     p.runner.follow.mockRejectedValueOnce(new AppServerError('thread/resume failed: no rollout found for thread id thread-1',true));
     await p.service.poll();
     expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toBeNull();
@@ -154,7 +154,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(ordered.map(i=>i.type)).toEqual(['message','reply']);
     expect(p.store.conversations.latestReplies('s1',10)[0]?.answers).toBe(ordered[0]!.id);
   });
-  it('holds back a turn end while a thread is not followed or live items wait, and catches up on request (PRD R103)',async()=>{
+  it('holds back a turn end while a thread is not followed or live items wait, and catches up on request',async()=>{
     const p=setup();
     const s1=()=>p.store.sessions.session('s1')!;
     expect(p.adapter().pending(s1())).toBe(true);
@@ -306,7 +306,7 @@ describe('Codex conversation adapter and shared service',()=>{
     await vi.waitFor(()=>expect(p.store.conversations.message(id)).toBeNull());
     expect(p.runner.send).toHaveBeenCalledTimes(1);
   });
-  it('sends the window its thread\'s context size from Codex\'s token usage, and nothing to another window (architecture.md § Context meter)',async()=>{
+  it('sends the window its thread\'s context size from Codex\'s token usage, and nothing to another window',async()=>{
     const p=setup();await p.service.poll();
     expect(p.frames[0]).toMatchObject({type:'hello',sessions:[{id:'s1',context:null}]});
     p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-1',turnId:'t1',tokenUsage:{total:{inputTokens:900_000,cachedInputTokens:0,outputTokens:1,reasoningOutputTokens:0,totalTokens:900_001},last:{inputTokens:60_000,cachedInputTokens:50_000,outputTokens:2_000,reasoningOutputTokens:500,totalTokens:62_000},modelContextWindow:258_400}}});
@@ -321,7 +321,7 @@ describe('Codex conversation adapter and shared service',()=>{
   });
 });
 
-describe('Codex context details (architecture.md § Context meter)',()=>{
+describe('Codex context details',()=>{
   it('answers the model and effort of the latest settings, else the start, the last request by kind, the last compaction, the usage windows and the limit',async()=>{
     const p=setup();await p.service.poll();
     const body={pageKey:p.key,scopeGen:p.body.scopeGen,opId:'o1',sessionId:'s1'};
@@ -351,7 +351,7 @@ describe('Codex context details (architecture.md § Context meter)',()=>{
   });
 });
 
-describe("Codex settings changed outside Volant Code (mechanics M108)",()=>{
+describe("Codex settings changed outside Volant Code",()=>{
   const update=(patch:Json={}):Json=>({method:'thread/settings/updated',params:{threadId:'thread-1',threadSettings:{model:'gpt-a',approvalPolicy:'never',approvalsReviewer:'user',sandboxPolicy:{type:'dangerFullAccess'},collaborationMode:{mode:'default',settings:{developer_instructions:'# Collaboration Mode: Default'}},serviceTier:'default',...patch}}});
   const notes=(p:ReturnType<typeof setup>)=>p.store.conversations.latestReplies('s1',50).filter(r=>r.kind==='note').map(r=>r.opening).reverse();
 

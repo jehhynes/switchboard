@@ -64,7 +64,7 @@ describe('searchWords and monthBand', () => {
   });
 });
 
-describe('DoneSearch (PRD R63)', () => {
+describe('DoneSearch', () => {
   it('finds only Done rows before the Done list and from the time asked, newest first, in month bands', () => {
     const start = doneSince(T0);
 

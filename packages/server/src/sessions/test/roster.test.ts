@@ -42,7 +42,7 @@ function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => 
 
 const observed = (sessions: Session[]): Observations => ({ sessions: sessions.map((one) => ({ sessionId: one.id, state: 'idle' as const, detail: null })), lost: [], idle: [], idleSince: {}, identities: [], unobserved: [] });
 
-describe('the session roster (PRD R43, R70)', () => {
+describe('the session roster', () => {
   it('asks no provider about a session whose late start a Stop ran for, so no read revives or ends it before that start and Stop are done', async () => {
     // s1 ended by the Stop while its start is still awaited; the provider would find its late turn running.
     const stored = new Map([['s1', session('s1', { state: 'ended' })], ['s2', session('s2')]]);
@@ -95,7 +95,7 @@ describe('the session roster (PRD R43, R70)', () => {
     });
 
     // An earlier read holds the provider; the roster read waits behind it while a Stop and its cleanup end s1, Delete removes s2 and s3 is
-    // resumed under another launch. s5 was ended already and is still read, as one a stopped server may have resumed (PRD R95).
+    // resumed under another launch. s5 was ended already and is still read, as one a stopped server may have resumed.
     const first = r.read.observe('acme', [stored.get('s4')!]);
     const read = r.read.read();
 

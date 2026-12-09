@@ -26,7 +26,7 @@ describe('parseGithubConfig', () => {
     });
   });
 
-  it('reads the default repository and labels in lowercase, and refuses a label key or value it cannot use (PRD R27, R44)', () => {
+  it('reads the default repository and labels in lowercase, and refuses a label key or value it cannot use', () => {
     expect(parseGithubConfig({ ...VALID, repo: 'Acme/Widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } })).toMatchObject({ value: { repo: 'acme/widgets', labels: { 'acme/widgets-dashboard': 'dash' } } });
     expect(parseGithubConfig({ ...VALID, labels: ['dash'] })).toEqual({ value: null, issues: [{ path: 'labels', text: 'must map owner/name to a label.' }] });
     expect(parseGithubConfig({ ...VALID, labels: { dashboard: 'dash' } })).toEqual({ value: null, issues: [{ path: 'labels.dashboard', text: 'must name a repository as owner/name.' }] });

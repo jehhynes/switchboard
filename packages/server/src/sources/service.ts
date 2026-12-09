@@ -11,9 +11,9 @@ import { listWorktrees } from '../git/worktrees.js';
 import type { Git } from '../git/command.js';
 import { pollResult } from './poll.js';
 
-/** How many failed polls in a row show a source's error (architecture.md § Web page, List header). */
+/** How many failed polls in a row show a source's error. */
 export const POLL_FAILURES_SHOWN = 2;
-/** How long a done, link or claim report waits for the source read that checks it (PRD R10, R52, R85). */
+/** How long a done, link or claim report waits for the source read that checks it. */
 export const REPORT_CHECK_MS = 6_000;
 /** The flow events a source read ends in. */
 export type SourceEvent = Extract<FlowEvent, { type: 'poll' | 'poll-failed' | 'worktree-found' }>;
@@ -42,14 +42,14 @@ export interface SourcesDeps {
 
 /**
  * The sources the operator turned on, built from settings: polls each on its interval, one read at a time per source, drops a read that ends after
- * its source was turned off or rebuilt, leaves out an issue another source stores (PRD R44), and links worktrees by branch after a poll (PRD R25).
+ * its source was turned off or rebuilt, leaves out an issue another source stores, and links worktrees by branch after a poll.
  */
 export class SourcesService {
   private sources = new Map<string, Source>();
   private errors: Record<string, string> = {};
   /** Each source's failed polls in a row; its error shows from `POLL_FAILURES_SHOWN`. */
   private failures: Record<string, number> = {};
-  /** The issues a source left out because another source owns them (PRD R44), each logged once, as `<source> <url>`. */
+  /** The issues a source left out because another source owns them, each logged once, as `<source> <url>`. */
   private readonly ownersLogged = new Set<string>();
   /** The read in flight per source; reads run one at a time, so their results apply in order. */
   private readonly reads = new Map<string, Promise<void>>();
@@ -109,12 +109,12 @@ export class SourcesService {
     return null;
   }
 
-  /** The sources the operator turned on in the list's header (PRD R3). */
+  /** The sources the operator turned on in the list's header. */
   enabled(): Set<string> {
     return this.deps.store.enabledSources();
   }
 
-  /** Reads an assignment and applies it before the next read of that source, refusing a changed source (PRD R85). */
+  /** Reads an assignment and applies it before the next read of that source, refusing a changed source. */
   async withAssignment<T>(url: string, apply: (name: string, lookup: Exclude<AssignmentLookup, { error: string }>) => T): Promise<{ value: T } | { error: string }> {
     const { sources, owner, refusal } = this.byOwner(url);
     if (refusal !== null) return { error: refusal };
@@ -194,7 +194,7 @@ export class SourcesService {
   }
 
   /**
-   * The enabled sources, the one that already stores a ticket at `url` first, so an issue on two boards stays with it (PRD R44, R85), or
+   * The enabled sources, the one that already stores a ticket at `url` first, so an issue on two boards stays with it, or
    * why none may answer: the owner is configured but off, and another source would store the issue a second time.
    */
   private byOwner(url: string): { sources: [string, Source][]; owner: string | undefined; refusal: string | null } {
@@ -208,7 +208,7 @@ export class SourcesService {
     };
   }
 
-  /** Links worktrees by branch name in the root of each repository with open tickets in the source; a source without `keyOfBranch` has none (PRD R25). */
+  /** Links worktrees by branch name in the root of each repository with open tickets in the source; a source without `keyOfBranch` has none. */
   async findWorktrees(name: string): Promise<void> {
     const source = this.sources.get(name);
 
@@ -259,7 +259,7 @@ export class SourcesService {
     if (settingsError === null) {
       this.deps.store.keepSourceStates(Object.keys(settings.sources));
 
-      // Tickets stored before tickets recorded their repository are the default repository's, which the file cannot change from now on (PRD R44).
+      // Tickets stored before tickets recorded their repository are the default repository's, which the file cannot change from now on.
       for (const [name, source] of Object.entries(settings.sources)) {
         const sourceRepository = defaultRepository(source);
 
@@ -360,7 +360,7 @@ export class SourcesService {
       return null;
     }
 
-    // An issue on two boards belongs to the source that stored it first (PRD R44). Checked after the last await, so another source's poll
+    // An issue on two boards belongs to the source that stored it first. Checked after the last await, so another source's poll
     // cannot store the issue between this check and this poll's event. It is logged once per issue, not shown, since nothing needs doing.
     tickets = tickets.filter((entry) => {
       const owner = entry.url === '' ? null : store.work.ticketByUrl(entry.url);

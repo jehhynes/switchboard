@@ -1,10 +1,10 @@
-// Which files' diffs the Changes tab reads and holds (architecture.md § Web page, Diffs): the files on screen and the next three, three
+// Which files' diffs the Changes tab reads and holds: the files on screen and the next three, three
 // reads at a time, nothing before the view has a size, and at most DIFF_BUDGET characters of patch and side text cached, the furthest from the
 // view given up first.
 
 /** The most diff reads on their way at once. */
 export const MAX_IN_FLIGHT = 3;
-/** How many rows past the last on screen, and before the first, are read ahead: three rather than one cut the time placeholders showed while scrolling at 6,000 px/s (mechanics M158). */
+/** How many rows past the last on screen, and before the first, are read ahead: three rather than one cut the time placeholders showed while scrolling at 6,000 px/s. */
 export const READ_AHEAD = 3;
 export const READ_BEHIND = 0;
 /** The most characters of patch and side text the page holds for the Changes tab, about 24 MB. */

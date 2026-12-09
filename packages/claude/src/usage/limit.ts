@@ -1,7 +1,7 @@
 import type { LimitReading } from '@volant/domain/model';
 import type { TranscriptFile } from '../transcript/file.js';
 
-/** How much of a transcript's end is read for the current turn's limit lines (mechanics M100). */
+/** How much of a transcript's end is read for the current turn's limit lines. */
 const TAIL_BYTES = 512 * 1024;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -44,7 +44,7 @@ function fromWallClock(year: number, month: number, day: number, hour: number, m
 
 /**
  * The reset time in Claude Code's limit text, such as `resets 1:20pm (America/New_York)` or `resets Nov 24, 4am (America/New_York)`, as epoch
- * milliseconds: the next such time after `now` less a minute, since the text has no date when the reset is today (mechanics M100). Null without one.
+ * milliseconds: the next such time after `now` less a minute, since the text has no date when the reset is today. Null without one.
  */
 export function resetFromText(text: string, now: number): number | null {
   const match = /resets (?:([A-Z][a-z]{2}) (\d{1,2}), )?(\d{1,2})(?::(\d{2}))?\s?(am|pm) \(([^)]+)\)/i.exec(text);
@@ -142,7 +142,7 @@ function startsTurn(line: Line): boolean {
   return typeof origin === 'string' ? origin !== 'system' : line['isMeta'] !== true;
 }
 
-/** The limit a usage-limit or throttle line names, from its fields, else its text (mechanics M100). */
+/** The limit a usage-limit or throttle line names, from its fields, else its text. */
 function limitLine(line: Line, now: number): LimitReading | null {
   if (line['isApiErrorMessage'] !== true || line['error'] !== 'rate_limit' || line['isSidechain'] === true) {
     return null;
@@ -160,7 +160,7 @@ function limitLine(line: Line, now: number): LimitReading | null {
 }
 
 /**
- * The limit the transcript's current turn ended at, or null (mechanics M100): a refused request's line, or the grace allowance's note before a turn
+ * The limit the transcript's current turn ended at, or null: a refused request's line, or the grace allowance's note before a turn
  * that ended normally, with `cli` when Claude Code then wrote its own wait. A continue Claude Code already sent starts a new turn.
  */
 export function limitFromTranscript(lines: Line[], now: number): LimitReading | null {

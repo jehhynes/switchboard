@@ -24,7 +24,7 @@ export interface TriageSettings {
 
 /** Fields every source has. The source plugin validates its own keys in `options`. */
 export interface SourceSettings {
-  /** The plugin, such as `github`; the source's name when not set, so one plugin can read several sources (PRD R3). */
+  /** The plugin, such as `github`; the source's name when not set, so one plugin can read several sources. */
   kind: string;
   pollIntervalSeconds: number;
   repoRoot: string;
@@ -39,7 +39,7 @@ export interface SourceSettings {
   identity?: SourceIdentity;
 }
 
-/** A playbook that runs on a calendar or by hand, with no ticket from a source (PRD R82). */
+/** A playbook that runs on a calendar or by hand, with no ticket from a source. */
 export interface ScheduleSettings {
   playbook: string;
   /** The directory its sessions run in. */
@@ -54,7 +54,7 @@ export interface ScheduleSettings {
 
 export interface AlertSettings {
   surface: AlertSurface;
-  /** The web page and system notifications play a short sound when a work item starts needing the operator (architecture.md § Needs-you alerts). */
+  /** The web page and system notifications play a short sound when a work item starts needing the operator. */
   needsYouSound: boolean;
 }
 
@@ -67,14 +67,14 @@ export interface ViewSettings {
   messageTimes: boolean;
 }
 
-/** The web page (architecture.md § Web page). */
+/** The web page. */
 export interface WebSettings {
   /** The port the server serves the page on, read at server start, so an installed page keeps its address; 0 serves it only on the control port. */
   port: number;
   /** Embedded browser experiment; off by default. */
   iframeBrowser: boolean;
   /**
-   * Names the page also answers as when a request comes through a local HTTPS proxy, `tailscale serve` (architecture.md § Remote access), such as
+   * Names the page also answers as when a request comes through a local HTTPS proxy, `tailscale serve`, such as
    * `pc.tailnet.ts.net`; read at server start. Empty by default, so the page answers only on this computer.
    */
   remoteHosts: string[];
@@ -82,7 +82,7 @@ export interface WebSettings {
   remoteLogins: string[];
   /** At server start, adds this machine's Tailscale name to `remoteHosts` and its owner's login to `remoteLogins`, from `tailscale status --json`. */
   tailscale: boolean;
-  /** Every message's line on every page shows its time and its optional marks (PRD R96); off by default. */
+  /** Every message's line on every page shows its time and its optional marks; off by default. */
   messageTimes: boolean;
   /**
    * Fold reply details: show a reply's primary response first, its details folded under it, but the newest reply whole until a newer one
@@ -96,14 +96,14 @@ export const REMOTE_HOST = /^(?=.{1,253}$)(?!\d+(\.\d+)*$)[a-z0-9]([a-z0-9-]{0,6
 
 
 export interface Settings {
-  /** Source plugin modules the server loads, each an absolute path or one starting with `~` (PRD R1). */
+  /** Source plugin modules the server loads, each an absolute path or one starting with `~`. */
   plugins: string[];
   sessions: SessionSettings;
   triage: TriageSettings;
-  /** The configured sources, without the built-in ones (PRD R3). */
+  /** The configured sources, without the built-in ones. */
   sources: Record<string, SourceSettings>;
   /**
-   * `sources.adhoc`, which holds only the ad-hoc source's folder that New session offers, empty when not set (PRD R3, R6).
+   * `sources.adhoc`, which holds only the ad-hoc source's folder that New session offers, empty when not set.
    * `order` counts the configured sources settings.json lists before it, which places that folder among theirs.
    */
   adhoc: { repoRoot: string; order: number };
@@ -337,7 +337,7 @@ class Reader {
 
 /**
  * Parses `settings.json`, with the settings each of `providers` declares under `sessions`. Any error outside `playbooks` rejects the whole
- * file, so the server keeps the last valid settings (PRD R42).
+ * file, so the server keeps the last valid settings.
  */
 export function parseSettings(text: string, providers: ProviderDeclarations): SettingsResult {
   let root: unknown;
@@ -481,7 +481,7 @@ function parseSources(read: Reader, sourcesIn: Json): { sources: Settings['sourc
   let adhoc = { repoRoot: '', order: 0 };
   const common = new Set(SOURCE_FIELDS.map((field) => field.key));
 
-  // `sources.adhoc` is read as a source's settings, so the file is refused as before, but only its repo root is kept (PRD R3).
+  // `sources.adhoc` is read as a source's settings, so the file is refused as before, but only its repo root is kept.
   for (const name of Object.keys(sourcesIn)) {
     const path = `sources.${name}`;
     const sourceIn = read.section(sourcesIn, name, path);
@@ -592,7 +592,7 @@ function parsePlugins(read: Reader, value: unknown): string[] {
   return [...new Set(value as string[])];
 }
 
-/** Why a source's repo root is not a usable pattern: `{name}` and `{owner}` each at most once, and `{owner}` only with `{name}` (PRD R16). */
+/** Why a source's repo root is not a usable pattern: `{name}` and `{owner}` each at most once, and `{owner}` only with `{name}`. */
 function patternError(root: string): string | null {
   const count = (part: string) => root.split(part).length - 1;
 

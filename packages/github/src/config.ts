@@ -4,16 +4,16 @@ import type { SourceIdentity, SourceOptionsParse, SourceSettingsSchema } from '@
 
 export interface GithubConfig {
   ghPath: string;
-  /** The default repository, `owner/name` in lowercase: its issues keep bare keys, such as `18941` (PRD R44). */
+  /** The default repository, `owner/name` in lowercase: its issues keep bare keys, such as `18941`. */
   repo: string;
-  /** Short display names of other repositories on the board, by `owner/name` in lowercase, such as `dash` (PRD R27). */
+  /** Short display names of other repositories on the board, by `owner/name` in lowercase, such as `dash`. */
   labels: Record<string, string>;
   logins: string[];
   /** False puts an issue in the assigned state by its project status alone, whoever is assigned. */
   requireAssignee: boolean;
-  /** True reads each issue's open blockers, so its work waits until they close (PRD R90). */
+  /** True reads each issue's open blockers, so its work waits until they close. */
   waitForBlockers: boolean;
-  /** True puts a closed issue in the assigned state like an open one, for a team that closes issues before merging (PRD R44). */
+  /** True puts a closed issue in the assigned state like an open one, for a team that closes issues before merging. */
   includeClosed: boolean;
   project: { owner: string; number: number; statusField: string };
   /** Empty puts an issue in any status, or none, in the assigned state. */
@@ -59,7 +59,7 @@ export function inAssignedStatus(config: GithubConfig, status: string | undefine
 
 /**
  * The default repository, labels and project board a GitHub source's keys name, read as far as they are valid: an invalid source still keeps
- * its default repository and board from every other source (PRD R3, R44).
+ * its default repository and board from every other source.
  */
 export function describeGithub(options: Record<string, unknown>): SourceIdentity {
   const { repo, labels, project } = options;

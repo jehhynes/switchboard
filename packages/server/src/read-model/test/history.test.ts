@@ -66,7 +66,7 @@ function approvedRun(store?: Store): Run {
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5' });
   run.now += 2 * MINUTE;
   run.send({ type: 'start', workItemId: 1 });
-  // A session an earlier server ran in Claude's background service, whose history these tests read (PRD R93).
+  // A session an earlier server ran in Claude's background service, whose history these tests read.
   run.store.sessions.updateSession('s1', { providerRecord: null, launchId: null });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.now += MINUTE;
@@ -100,7 +100,7 @@ describe('History model', () => {
     expect(texts(entries)).toContain('Released the claim');
     expect(JSON.stringify(entries)).not.toContain('opaque-event-id');
   });
-  it('says a claim ended with the reporting work item, not what ended that work item (PRD R85)', () => {
+  it('says a claim ended with the reporting work item, not what ended that work item', () => {
     const run = new Run();
     run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
     run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
@@ -110,7 +110,7 @@ describe('History model', () => {
     const entries = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries);
     expect(texts(entries)).toEqual(['Claimed the assignment', 'Claim released when the reporting work item ended']);
   });
-  it('words only the ticket entry as the release when the ended claim gives an assigned ticket a work item (PRD R85)', () => {
+  it('words only the ticket entry as the release when the ended claim gives an assigned ticket a work item', () => {
     const run = new Run();
     run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
     run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
@@ -124,7 +124,7 @@ describe('History model', () => {
     expect(sections.find((section) => section.key === 'ticket')!.entries).toContain(ended[0]);
     expect(sections.filter((section) => section.key !== 'ticket').flatMap((section) => texts(section.entries))).not.toContain('Claim released when the reporting work item ended');
   });
-  it('says when a schedule came due and when its open run kept it from making another (PRD R82)', () => {
+  it('says when a schedule came due and when its open run kept it from making another', () => {
     const store = migrated.open();
     const settings: Settings = { ...SETTINGS, schedules: { cleanup: { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day', day: null, at: 10 * 60 } } };
     const tick = (now: number) => store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', prepare: () => claudeLaunch(providerValues(settings.sessions, CLAUDE_SETTINGS), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, providerSettings: () => CLAUDE_SETTINGS, providerRefusal: () => null, interactiveRefusal: () => null, instructions: () => CLAUDE_INSTRUCTIONS }));
@@ -140,7 +140,7 @@ describe('History model', () => {
     expect(texts(view.sections.at(-1)!.entries)).toEqual(['Volant Code first saw the ticket, assigned to you', `The schedule came due at ${timeText(T0 + 25 * 60 * MINUTE)}; it made no work item, because one is still open`]);
   });
 
-  it('says when a schedule changed, was removed from settings.json and came back (PRD R82)', () => {
+  it('says when a schedule changed, was removed from settings.json and came back', () => {
     const store = migrated.open();
     const cleanup = { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day' as const, day: null, at: 10 * 60 };
     const tick = (now: number, schedules: Settings['schedules']) => {
@@ -166,7 +166,7 @@ describe('History model', () => {
     ]);
   });
 
-  it("shows an ad-hoc work item's prompt, the edited one after Start with prompt…, and no prompt for a playbook's or a new session (PRD R59, R77, R122)", () => {
+  it("shows an ad-hoc work item's prompt, the edited one after Start with prompt…, and no prompt for a playbook's or a new session", () => {
     const run = new Run();
 
     run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
@@ -183,7 +183,7 @@ describe('History model', () => {
     expect(historyView(approvedRun().history(), T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.prompt).toBeNull();
   });
 
-  it('titles an ad-hoc section by how the work item was made (PRD R6, R68, R122)', () => {
+  it('titles an ad-hoc section by how the work item was made', () => {
     const run = new Run();
 
     run.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/git/widgets' });
@@ -193,7 +193,7 @@ describe('History model', () => {
     expect(historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Ad-hoc prompt');
     expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Session');
 
-    // An earlier server's ticket report keeps the section's origin, and its entry hides the ticket's own field changes (PRD R83, withdrawn).
+    // An earlier server's ticket report keeps the section's origin, and its entry hides the ticket's own field changes.
     moveByEarlierServer(run.store, run.now, 's1', { source: 'github', sourceKey: '115', ref: '#115', repo: '', title: 'Snapshot wrapper', url: 'https://github.com/o/r/issues/115', playbook: null });
     const moved = historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!;
 
@@ -208,7 +208,7 @@ describe('History model', () => {
     expect(sections.map((section) => section.title)).toEqual(['No playbook yet', 'Session', 'Ticket']);
   });
 
-  it("names each entry by the ID a held session had then, across its ID change (PRD R93)", () => {
+  it("names each entry by the ID a held session had then, across its ID change", () => {
     const run = new Run();
     const change = { sessionId: 's1', nativeSessionId: '9e8d7c6b-0000', shortId: '9e8d7c6b', state: 'running' as const, detail: null };
 
@@ -237,7 +237,7 @@ describe('History model', () => {
     expect(entries[5]).toMatchObject({ detail: 'Session abc12345 is retired.' });
   });
 
-  it('says a triage waits for Start when nothing is newer than the earlier work item (PRD R80)', () => {
+  it('says a triage waits for Start when nothing is newer than the earlier work item', () => {
     const run = new Run();
 
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
@@ -284,7 +284,7 @@ describe('History model', () => {
     expect(texts(ticket!.entries)).toEqual(['Volant Code first saw the ticket, assigned to you']);
   });
 
-  it('shows a deleted work item only as the delete in the Ticket section (PRD R120)', () => {
+  it('shows a deleted work item only as the delete in the Ticket section', () => {
     const run = approvedRun();
 
     run.send({ type: 'delete', workItemId: 1 });
@@ -295,7 +295,7 @@ describe('History model', () => {
     expect(sections[0]!.entries.at(-1)).toMatchObject({ text: 'You deleted a work item', icon: 'trash', category: 'you', lines: [], refused: null });
   });
 
-  it('keeps a refusal that has nothing else to say, such as a stage report without its headline (PRD R59)', () => {
+  it('keeps a refusal that has nothing else to say, such as a stage report without its headline', () => {
     const run = approvedRun();
 
     // As the report route records a body it could not read for the session it names.
@@ -340,7 +340,7 @@ describe('History model', () => {
     expect(sessionOpen(ended, { ...HISTORY_PROVIDERS.view(ended), held: true, noMessages: 'Not now.' })).toMatchObject({ type: 'open', sessionId: ended.nativeSessionId });
   });
 
-  it('says a Code Mode session started in Code Mode, and shows it by its Volant Code session ID in every state (PRD R59, R95)', () => {
+  it('says a Code Mode session started in Code Mode, and shows it by its Volant Code session ID in every state', () => {
     const run = new Run();
 
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
@@ -556,7 +556,7 @@ describe('History model', () => {
     expect(entries[1]!.links).toEqual([]);
   });
 
-  it('names a permission prompt in words, not by its state detail (PRD R70)', () => {
+  it('names a permission prompt in words, not by its state detail', () => {
     const run = approvedRun();
 
     run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: PERMISSION_PROMPT });
@@ -608,7 +608,7 @@ describe('History model', () => {
     expect(entries.every((entry, index) => index === 0 || entries[index - 1]!.at <= entry.at)).toBe(true);
   });
 
-  it('words an event by the fact its transition recorded (architecture.md § Store)', () => {
+  it('words an event by the fact its transition recorded', () => {
     const base = approvedRun().history();
     const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
     const entry = (event: HistoryEvent) => historyView({ ...base, events: [event] }, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;

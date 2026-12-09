@@ -1,4 +1,4 @@
-// The Changes tab's Viewed ticks (PRD R118, architecture.md § Web page, Diffs): ticking a file viewed or clearing its tick, from a diff, the Go
+// The Changes tab's Viewed ticks: ticking a file viewed or clearing its tick, from a diff, the Go
 // to menu, the v key or the tree, posted to the server one post at a time per file; another device's ticks from the `viewed` event; and the
 // file collapsing for its tick and expanding when the tick goes. The ticks show in the repository slice and the collapses in the `changes`
 // slice, through their owners' commands.

@@ -7,7 +7,7 @@ import { timeAt } from '@volant/shared/time';
 // The facts a session's start, stop, usage limit and observed state record and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.
 
-/** A usage limit as History keeps it: its reset, and whether the session's CLI waits for it itself (architecture.md § Rate limits). */
+/** A usage limit as History keeps it: its reset, and whether the session's CLI waits for it itself. */
 export interface LimitFact {
   resetsAt: number | null;
   cli: boolean;
@@ -18,24 +18,24 @@ export function limitFact(reading: LimitReading): LimitFact {
   return { resetsAt: reading.resetsAt, cli: reading.cli };
 }
 
-/** What a session's start, stop or usage limit records in History (PRD R59). */
+/** What a session's start, stop or usage limit records in History. */
 export type SessionFact =
   | { type: 'session-started' }
   | { type: 'session-start-failed'; message: string }
-  /** `message`: why the server could not confirm the start, which the work item shows as its error (PRD R43). */
+  /** `message`: why the server could not confirm the start, which the work item shows as its error. */
   | { type: 'session-start-unconfirmed'; message: string }
-  /** `release`: Volant Code ended the session after its turn (PRD R95); `operator`: the operator's stop (PRD R34). */
+  /** `release`: Volant Code ended the session after its turn; `operator`: the operator's stop. */
   | { type: 'stopped'; reason: 'operator' | 'release' }
   | { type: 'stop-failed'; reason: 'operator' | 'release'; message: string }
   | { type: 'held-resumed' }
   | { type: 'limit-found'; limit: LimitFact }
-  /** `error`: why the server could not type the continue text; null when it did (PRD R111). */
+  /** `error`: why the server could not type the continue text; null when it did. */
   | { type: 'limit-attempted'; attempt: number; error: string | null }
   | { type: 'limit-skipped' };
 
 /**
  * What a marker or roster read changed in one session of the work item `workItemId`: its state, before and after, with its detail, such as what
- * a waiting session waits on, only when that changed (PRD R41, R70); or its copy, which a new ID replaced (PRD R93).
+ * a waiting session waits on, only when that changed; or its copy, which a new ID replaced.
  */
 export type SessionObservation =
   | { sessionId: string; workItemId: number; state: [SessionState, SessionState]; detail?: [string | null, string | null] }
@@ -44,7 +44,7 @@ export type SessionObservation =
 
 /**
  * The sessions a hook marker or a roster read changed, in the order it changed them. `limit`: the usage limit a marker's turn ended at; a
- * marker's failed `rate_limit` turn with none is a limit with no reset time, as the flow reads it (architecture.md § Rate limits).
+ * marker's failed `rate_limit` turn with none is a limit with no reset time, as the flow reads it.
  */
 export interface ObservedFact {
   type: 'observed';
@@ -74,7 +74,7 @@ export interface ObservedSessions {
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** A usage limit's reset, and `continues`, who continues the session when its CLI waits for it itself, worded against `now` (architecture.md § Rate limits). */
+/** A usage limit's reset, and `continues`, who continues the session when its CLI waits for it itself, worded against `now`. */
 export function limitText(limit: Partial<LimitFact>, continues: string | null, now: number): string {
   const reset = typeof limit.resetsAt === 'number' ? `Resets ${timeAt(limit.resetsAt, now)}` : 'No reset time given';
 
@@ -131,7 +131,7 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
     return null;
   }
 
-  // The session continues under a new ID, as a held process does after `/clear` (PRD R93); the state it took shows as a line.
+  // The session continues under a new ID, as a held process does after `/clear`; the state it took shows as a line.
   if ('retired' in seen) {
     return { category: 'session', icon: 'repo-forked', text: `The session continues as ${seen.shortId}`, detail: `Session ${seen.retired} is retired.`, says: ['nativeSessionId', 'shortId'] };
   }
@@ -142,7 +142,7 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
   const said = seen.detail?.[1] ?? null;
   const says = ['state', 'stateDetail'];
 
-  // A waiting session's detail names what it waits on, not text to show (PRD R41, R70).
+  // A waiting session's detail names what it waits on, not text to show.
   const waits = state === 'waiting' ? sessions.waitsOn(seen.sessionId, said) : null;
 
   if (waits === 'start-prompt') {
@@ -153,7 +153,7 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
     return { category: 'session', icon: 'shield', text: `${name} is waiting on a permission prompt`, detail: null, says };
   }
 
-  // A turn that ended at a usage or rate limit waits for its reset, so it is a warning, not a failure (architecture.md § Rate limits).
+  // A turn that ended at a usage or rate limit waits for its reset, so it is a warning, not a failure.
   if (fact.from === 'marker' && (fact.limit !== null || (state === 'failed' && said === 'rate_limit'))) {
     return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitText(fact.limit ?? {}, sessions.continues(seen.sessionId), now), tone: 'warning', says };
   }

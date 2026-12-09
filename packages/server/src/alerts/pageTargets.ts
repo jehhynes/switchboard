@@ -4,7 +4,7 @@ import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 
 /**
- * The open web pages that raise needs-you alerts (PRD R65): whether each runs as the installed app and may show notifications, and when it
+ * The open web pages that raise needs-you alerts: whether each runs as the installed app and may show notifications, and when it
  * last opened or gained focus, so one page, the one used last, acts for the server.
  */
 export class PageTargets {
@@ -71,7 +71,7 @@ export class PageTargets {
 
 /**
  * `page-focus {pageKey, focused, notify?}`: a page's focus and visibility, and whether the browser lets it show notifications, for needs-you
- * alerts (architecture.md § Web page).
+ * alerts.
  */
 export function pageFocusRoute(targets: Pick<PageTargets, 'pageFocus'>): RouteHandler {
   return handleRoute(PAGE_FOCUS, async ({ focused, notify }, { key }) => {

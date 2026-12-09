@@ -25,7 +25,7 @@ export interface PagePromptsDeps {
 }
 
 /**
- * The prompt a session's terminal shows, as the page reads and answers it (architecture.md § Web page): read from the screen, and answered one key
+ * The prompt a session's terminal shows, as the page reads and answers it: read from the screen, and answered one key
  * at a time under the session's input reservation, each key only while the screen is the one checked for it.
  */
 export class PagePrompts {

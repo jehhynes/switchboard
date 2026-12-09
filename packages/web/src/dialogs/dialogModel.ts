@@ -33,7 +33,7 @@ export function firstSnoozeDay(choices: readonly SnoozeChoice[]): string | null 
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 }
 
-/** A snooze date's wake time: that day at the time of day the timed choices wake at, which is when a day starts (PRD R49). */
+/** A snooze date's wake time: that day at the time of day the timed choices wake at, which is when a day starts. */
 export function snoozeDateUntil(date: string, choices: readonly SnoozeChoice[]): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   const timed = choices.find((choice) => choice.until !== null);

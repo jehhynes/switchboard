@@ -230,7 +230,7 @@ function parseThread(result: DeskResult, id: Id): Thread {
   return body as Thread;
 }
 
-/** A ticket's detail for its context, with the status and assignee that triage reads as its scope (PRD R88) and its custom fields. */
+/** A ticket's detail for its context, with the status and assignee that triage reads as its scope and its custom fields. */
 function parseDetail(result: DeskResult, id: Id): Detail {
   const body = json(result);
 
@@ -253,14 +253,14 @@ export class ZohoSource implements Source {
     private readonly get: DeskGet,
     private readonly now: () => number = Date.now,
     readonly name = 'zoho',
-    /** Finds the links in the ticket's thread (PRD R61); the server passes the link kinds it knows. */
+    /** Finds the links in the ticket's thread; the server passes the link kinds it knows. */
     private readonly findLinks: SourcePluginContext['findLinks'] = () => [],
   ) {}
 
   /**
-   * Reads the Open tickets in scope, filtered by the search (mechanics M46): yours are assigned, unclaimed ones are the pool (PRD R46, R47).
+   * Reads the Open tickets in scope, filtered by the search: yours are assigned, unclaimed ones are the pool.
    * A current ticket this search omits is read on its own and kept while it is still Open and in scope. A failed team read, and a search or
-   * read without the fields that decide scope, fails the poll (PRD R88).
+   * read without the fields that decide scope, fails the poll.
    */
   async poll(current: readonly Ticket[] = []): Promise<PollResult> {
     try {
@@ -365,7 +365,7 @@ export class ZohoSource implements Source {
     return ticket.status === 'Open' && this.inScope(ticket) ? ticket : null;
   }
 
-  /** The ticket when it has the fields that decide scope (PRD R88): its ID, its assignee and its scope field, the last two null when unset. */
+  /** The ticket when it has the fields that decide scope: its ID, its assignee and its scope field, the last two null when unset. */
   private scoped(value: unknown): SearchTicket {
     const field = this.config.scopeField;
     const scope = isRecord(value) && isRecord(value.cf) ? value.cf[field] : undefined;
@@ -408,7 +408,7 @@ export class ZohoSource implements Source {
   }
 
   /**
-   * When the ticket last entered scope (PRD R27): the later of its last change of the scope field to the scope value and its last change to
+   * When the ticket last entered scope: the later of its last change of the scope field to the scope value and its last change to
    * its current Open status, such as back from a deferral. A history that ends without either gives its creation; one longer than 1,000
    * events gives null, so Volant Code keeps the time it has.
    */

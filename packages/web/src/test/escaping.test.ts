@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // The page's code (`src/**/*.ts` and `*.tsx`) builds no HTML strings outside the Markdown renderer, so JSX escapes every text and attribute it
-// draws (architecture.md § Web page); the renderer's `Markup` is the one trusted markup.
+// draws; the renderer's `Markup` is the one trusted markup.
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RULES: Array<[string, RegExp]> = [
   ['sets innerHTML', /\binnerHTML\b/],

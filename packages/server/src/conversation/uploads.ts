@@ -10,7 +10,7 @@ import { handleUpload } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 
 /**
- * Where the files a web page attaches are written, so a message can mention them (architecture.md § Web page). Outside Windows the temporary
+ * Where the files a web page attaches are written, so a message can mention them. Outside Windows the temporary
  * folder is shared by every user, so the folder name carries the user ID.
  */
 export const UPLOAD_DIR = join(tmpdir(), process.platform === 'win32' || process.getuid === undefined ? 'volant-pasted' : `volant-pasted-${process.getuid()}`);
@@ -134,7 +134,7 @@ export interface PageUploadDeps {
 }
 
 /**
- * A file the page's composer attaches (architecture.md § Web page), written for a mention in its next message: only while the page's current
+ * A file the page's composer attaches, written for a mention in its next message: only while the page's current
  * session, which the router checked, can take a message. `{path, image}`, or why not.
  */
 export function pageUpload(deps: PageUploadDeps, scope: SessionScope, name: string, bytes: Uint8Array): ReplyTo<typeof UPLOAD> {

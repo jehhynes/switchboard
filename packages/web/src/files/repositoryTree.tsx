@@ -1,4 +1,4 @@
-// The tree both repository tabs draw (architecture.md § Web page, Changes tree): its head, its search box and its options, and in the Files
+// The tree both repository tabs draw: its head, its search box and its options, and in the Files
 // tab the worktree's files as an explorer and the text search's results; the Changes tab gives its own sections (changesTree.tsx).
 import type { ComponentChildren, VNode } from 'preact';
 import { FileIcon } from './fileIcons.js';

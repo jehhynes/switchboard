@@ -52,7 +52,7 @@ describe('sessions', () => {
     expect(h.item(item).status).toBe('done');
   });
 
-  it('keeps a done report whose ticket is still assigned open until the recheck, which blocks it while the ticket stays assigned (PRD R10)', () => {
+  it('keeps a done report whose ticket is still assigned open until the recheck, which blocks it while the ticket stays assigned', () => {
     const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
@@ -80,7 +80,7 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session', error: null });
   });
 
-  it('finishes an unconfirmed or blocked done report when the ticket leaves while its session is still active (PRD R10)', () => {
+  it('finishes an unconfirmed or blocked done report when the ticket leaves while its session is still active', () => {
     const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
     const a = running(h, '1', 'dev:finish');
     h.report(a.session, { kind: 'done', assigned: true });
@@ -659,7 +659,7 @@ describe('sessions', () => {
     expect(h.approval(item)).toMatchObject({ state: 'none' });
   });
 
-  it('starts the playbook, not the approval, once an approved run marked done during its setup is reopened (PRD R31, R86)', () => {
+  it('starts the playbook, not the approval, once an approved run marked done during its setup is reopened', () => {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:ask': { description: 'Ask first', reports: ['approval', 'playbook'], template: 'Ask {{ticket.sourceKey}}.' } }) });
     const { item, session } = running(h, '1', 'dev:ask');
     h.report(session, { kind: 'playbook', playbook: 'dev:develop' });

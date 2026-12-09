@@ -26,7 +26,7 @@ export interface SnapshotBuilderOptions {
 
 /**
  * Builds the snapshot in a worker thread, one build at a time, so the main thread stays free for conversation events and the store's reads never
- * block it (architecture.md § Server lifecycle). A change during a build asks for one more build after it. A worker that fails is replaced by
+ * block it. A change during a build asks for one more build after it. A worker that fails is replaced by
  * builds on the main thread, logged once. A build on demand can finish while a worker build that began before it still runs: each build takes a
  * generation and publishes only if no later generation has, so an older build never replaces a newer one.
  */

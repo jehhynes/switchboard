@@ -95,7 +95,7 @@ describe('the page in use', () => {
     expect(document.activeElement).toBe(root.querySelector('button.actions'));
     page.close();
   });
-  it('chooses On when a date is picked in Snooze, keeps the dialog on its date box for a date before tomorrow, and sends a later date at 6am (PRD R49)', async () => {
+  it('chooses On when a date is picked in Snooze, keeps the dialog on its date box for a date before tomorrow, and sends a later date at 6am', async () => {
     // Monday 5 October 2026, 9:54.
     const { page, source } = start(undefined, { now: () => new Date(2026, 9, 5, 9, 54).getTime() });
     const actions = [{ id: 'snooze' as const, label: 'Snooze…', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];

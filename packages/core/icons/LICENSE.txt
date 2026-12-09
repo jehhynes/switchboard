@@ -1,4 +1,4 @@
-Volant Code's extra icons (architecture.md § Web page, Extra icons): volant-icons.ttf, which gen-icons.mjs builds from
+Volant Code's extra icons: volant-icons.ttf, which gen-icons.mjs builds from
 the SVGs in this folder.
 
 f700-hourglass.svg is hourglass_16_regular.svg from Fluent UI System Icons (https://github.com/microsoft/fluentui-system-icons),

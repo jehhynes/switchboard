@@ -1,4 +1,4 @@
-// The Changes tab's diffs (PRD R118, architecture.md § Web page, Diffs): every changed file's diff in one scrolling view, drawn by the
+// The Changes tab's diffs: every changed file's diff in one scrolling view, drawn by the
 // diff viewer the page loads on first use. This component alone holds the viewer: it mounts it on its own host, gives it the rows, collapses,
 // layout and diffs the `changes` slice (changesSlice.ts) holds, draws each file's header controls into it, goes to files and changes by key,
 // and disposes it when the view leaves the page or the list's range changes.

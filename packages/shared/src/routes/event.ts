@@ -1,4 +1,4 @@
-// An event of the page's stream declared once, which the server emits and the web page decodes (architecture.md § Web page).
+// An event of the page's stream declared once, which the server emits and the web page decodes.
 import type { Result, Schema } from './schema.js';
 
 /** An SSE event: its name and the payload both ends parse by. */

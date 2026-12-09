@@ -15,7 +15,7 @@ import { sessionSlice } from '../../conversation/sessionSlice.js';
 import { h } from 'preact';
 
 const row: PageRow = { workItemId: 1, ticketId: null, title: 'Inbox badge', priority: null, time: null, ticket: 'gh 77', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: { ticketId: 77, key: 'gh 77' } };
-/** An open History reads the server again every 30 seconds (architecture.md § Web page, History). */
+/** An open History reads the server again every 30 seconds. */
 const REFRESH_MS = 30_000;
 /** Soon after a list change or a new pinned state, well within the refresh. */
 const SOON_MS = 5_000;

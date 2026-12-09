@@ -1,4 +1,4 @@
-// The browser extension's routes (architecture.md § Browser extension), each served on the server's extension port under its name and
+// The browser extension's routes, each served on the server's extension port under its name and
 // on the web page's origin under `/v1/browser/`. The extension's service worker calls them; the page does not.
 import { MARK_TITLES } from '../list/marks.js';
 import type { Group, Mark } from '../list/marks.js';
@@ -24,7 +24,7 @@ const access = { localOnly: false, extension: true, scope: 'none' } as const;
 /** A read's query, whose parameters the server ignores. */
 const noInput: Schema<Record<string, never>> = objectOf<Record<string, never>>({});
 
-/** The URLs of the snoozed tickets (PRD R56). */
+/** The URLs of the snoozed tickets. */
 export const SNOOZED: ExtensionRoute<Record<string, never>, { urls: string[] }> = {
   method: 'GET',
   path: `${EXTENSION_PATH}snoozed`,
@@ -45,7 +45,7 @@ const boardTicket = objectOf<BoardTicket>({
   workItemId: nullOr({ parse: (value) => (Number.isSafeInteger(value) ? { value: value as number } : { error: 'Expected a whole number.' }) }),
 });
 
-/** Each polled ticket's card on a GitHub board or table: playbook, group, mark, stripe, links and work item (PRD R67, R69, R121). */
+/** Each polled ticket's card on a GitHub board or table: playbook, group, mark, stripe, links and work item. */
 export const BOARD_TICKETS: ExtensionRoute<Record<string, never>, { cards: BoardTicket[] }> = {
   method: 'GET',
   path: `${EXTENSION_PATH}cards`,
@@ -56,13 +56,13 @@ export const BOARD_TICKETS: ExtensionRoute<Record<string, never>, { cards: Board
 };
 
 export type IframeState = {
-  /** Whether embedded link tabs are on (`web.iframeBrowser`, PRD R125). */
+  /** Whether embedded link tabs are on (`web.iframeBrowser`). */
   enabled: boolean;
   /** The web page's origins on this computer, which the extension embeds and opens; sent on the extension port only. */
   origins?: string[];
 };
 
-/** Whether embedded link tabs are on, and on the extension port the page origins the server vouches for (PRD R69, R125). */
+/** Whether embedded link tabs are on, and on the extension port the page origins the server vouches for. */
 export const IFRAME: ExtensionRoute<Record<string, never>, IframeState> = {
   method: 'GET',
   path: `${EXTENSION_PATH}iframe`,
@@ -73,19 +73,19 @@ export const IFRAME: ExtensionRoute<Record<string, never>, IframeState> = {
   timeoutMs: 5_000,
 };
 
-/** A ticket on the extension port's `GET /cards` (PRD R67). `url` is the ticket's URL as stored. */
+/** A ticket on the extension port's `GET /cards`. `url` is the ticket's URL as stored. */
 export interface BoardTicket {
   url: string;
   /** The playbook the list row shows, `<namespace>:triage` during triage, or null before triage chooses one. */
   playbook: string | null;
   group: Group;
-  /** The row's mark (PRD R27), or null when the row shows none. */
+  /** The row's mark, or null when the row shows none. */
   mark: Mark | null;
   snoozed: boolean;
-  /** The list row's stripe (PRD R27), which colours the pill: null when the row has none. */
+  /** The list row's stripe, which colours the pill: null when the row has none. */
   stripe: 'error' | 'warning' | 'turn' | null;
-  /** The URLs of the ticket's links (PRD R52), so a pull request page finds its ticket (PRD R69). */
+  /** The URLs of the ticket's links, so a pull request page finds its ticket. */
   links: string[];
-  /** The work item the card shows, which the web page opens on another device (PRD R121); null for a pool ticket. */
+  /** The work item the card shows, which the web page opens on another device; null for a pool ticket. */
   workItemId: number | null;
 }

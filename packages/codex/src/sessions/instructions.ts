@@ -1,8 +1,8 @@
 import type { ProviderInstructions } from '@volant/domain/contract/provider';
 
 /**
- * What a Codex session is told. A background Codex run cannot wait on the operator mid-turn, so it reports its question and ends its turn
- * (mechanics M31); the view can show its request_user_input request.
+ * What a Codex session is told. A background Codex run cannot wait on the operator mid-turn, so it reports its question and ends its turn;
+ * the view can show its request_user_input request.
  */
 export const CODEX_INSTRUCTIONS: ProviderInstructions = {
   questionReport: true,

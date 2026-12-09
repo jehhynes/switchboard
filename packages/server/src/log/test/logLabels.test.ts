@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { labelSessions } from '../logLabels.js';
 
-describe('session labels in log lines (architecture.md § Web page, Server log lines)', () => {
+describe('session labels in log lines', () => {
   const workItems: Record<string, number> = { bfd12580: 123, '6a093470': 7 };
   const workItemOf = (id: string): number | null => workItems[id] ?? null;
 

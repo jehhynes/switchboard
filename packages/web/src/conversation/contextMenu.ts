@@ -1,4 +1,4 @@
-// The context meter's menu (architecture.md § Context meter): closed, open, or asking to confirm Compact, which sends /compact as a chosen slash
+// The context meter's menu: closed, open, or asking to confirm Compact, which sends /compact as a chosen slash
 // command to the session the page shows, leaving the box's draft alone; and the details, read once on Show details for the page's scope and
 // session they were asked for, dropped when the menu closes or the page shows another scope. The `contextMenu` slice holds both; only this
 // module writes it.

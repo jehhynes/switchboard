@@ -1,4 +1,4 @@
-// The page's routes for a list row (architecture.md § Web page): the server's row controls on the selected work item or a pool ticket, a drag in
+// The page's routes for a list row: the server's row controls on the selected work item or a pool ticket, a drag in
 // Ready for review, Open in VS Code and a link opened in the default browser. Each refuses 409 with the server's reason.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
@@ -124,7 +124,7 @@ export interface PageAction {
 
 /**
  * A field of an action's form, sent as `key` with the action: the form's main text box, which its question names and Ctrl+Enter sends; a choice;
- * or a wake time, a day from now, a picked date or none (PRD R49). Each kind has its own key, which `row-action` takes (`RowControl`), so a
+ * or a wake time, a day from now, a picked date or none. Each kind has its own key, which `row-action` takes (`RowControl`), so a
  * form holds at most one of each kind.
  */
 export type FormField =

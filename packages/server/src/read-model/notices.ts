@@ -5,11 +5,11 @@ import { isClientTerminal } from '../sessions/held.js';
 import { errorNotices, setupNotices } from './rows.js';
 
 /**
- * The list header's notices (architecture.md § Web page, List header): one list the server sends every page, each notice by a stable ID, with the
+ * The list header's notices: one list the server sends every page, each notice by a stable ID, with the
  * dismissals kept here, so a × applies on every device and outlives a reload; and one-time notices, which go to the pages open as a toast.
  */
 
-/** What a notice's button does; `settings` and `holder-restart` work on this computer's page only (architecture.md § Remote access). */
+/** What a notice's button does; `settings` and `holder-restart` work on this computer's page only. */
 export type NoticeAction =
   | { kind: 'settings' | 'held' | 'poll'; label: string }
   | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
@@ -236,7 +236,7 @@ export function noticeHash(text: string): string {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** The bell's notices and one-time notices the snapshot holds (architecture.md § Web page, List header). */
+/** The bell's notices and one-time notices the snapshot holds. */
 export function noticesOf(snapshot: Snapshot): { notices: Notice[]; info: InfoNotice[] } {
   const holder = holderNotices(snapshot);
 
@@ -244,7 +244,7 @@ export function noticesOf(snapshot: Snapshot): { notices: Notice[]; info: InfoNo
 }
 
 /**
- * The holder's notices (architecture.md § Restarting the holder). The sessions a restart resumes are the live held ones whose session the
+ * The holder's notices. The sessions a restart resumes are the live held ones whose session the
  * store holds active; one that is starting, running or waiting is in a turn, which the restart interrupts, so the confirmation names it. Out
  * of date is dismissed until the next install, since its ID names the installed build; a restart that went well is a one-time notice, and one
  * that failed stays until dismissed or the server restarts.

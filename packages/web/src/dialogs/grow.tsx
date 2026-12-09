@@ -1,4 +1,4 @@
-// Text boxes in dialogs that grow with their text (architecture.md § Web page, Dialogs).
+// Text boxes in dialogs that grow with their text.
 import type { ComponentProps } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 

@@ -9,7 +9,7 @@ function viewSettings(web: WebSettings): ViewSettings {
 
 /**
  * Settings on the page's streams: the view settings in each `hello` and again as `settings` when settings.json reloads, and `settings-reloaded`,
- * which makes a page's Settings read the file again (PRD R54).
+ * which makes a page's Settings read the file again.
  */
 export class PageSettings {
   constructor(

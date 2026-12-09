@@ -1,7 +1,7 @@
 /**
- * The console's colours (architecture.md § Web page): xterm.js's theme read from the page's terminal variables (theme.css), which follow the
+ * The console's colours: xterm.js's theme read from the page's terminal variables (theme.css), which follow the
  * operating system's light or dark setting, and a rewrite using the terminal descriptor’s colour map for a
- * console drawn in light colours (mechanics M106, M126).
+ * console drawn in light colours.
  */
 
 import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes';
@@ -134,7 +134,7 @@ const mix = (one: readonly number[], other: readonly number[], share: number): n
 /**
  * The colour dim text in `colour` takes on `background`: the colour darkened until it has the minimum contrast, then faded towards the background
  * by up to half, as xterm.js fades it, while it keeps `DIM_CONTRAST`. xterm.js fades a named colour or the default by half after its minimum
- * contrast, which left dim text at 1.65:1 on the light background (mechanics M126).
+ * contrast, which left dim text at 1.65:1 on the light background.
  */
 export function dimColor(colour: readonly number[], background: readonly number[]): string {
   let base = [...colour];

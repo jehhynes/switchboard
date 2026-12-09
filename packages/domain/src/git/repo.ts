@@ -35,7 +35,7 @@ function fill(pattern: string, repo: string): string {
 export type RootResult = { root: string } | { error: string };
 
 /**
- * A ticket's repo root (PRD R16, R21): its own `repoRoot` when it has one, as an ad-hoc, schedule or reported ticket does; else its source's
+ * A ticket's repo root: its own `repoRoot` when it has one, as an ad-hoc, schedule or reported ticket does; else its source's
  * `repoRoot` with `{owner}` and `{name}` replaced by the ticket's repository; else, for a root without `{name}`, that root for the default
  * repository only. `stored` lists the repositories with tickets in each source: two repositories, in any sources, that resolve to one root
  * are refused, so neither runs in the other's clone.
@@ -81,7 +81,7 @@ function plainRoot(source: SourceSettings, repo: string): string | null {
 }
 
 /**
- * The repos an ad-hoc prompt can run in (PRD R6), the first being the default: each source's root for its default
+ * The repos an ad-hoc prompt can run in, the first being the default: each source's root for its default
  * repository, then the roots of the other repositories with stored tickets, so a repository stays listed after its work closes, with the ad-hoc
  * repo root where settings.json lists `sources.adhoc`. A pattern is never listed, and a root two repositories share is left out.
  */

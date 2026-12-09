@@ -1,4 +1,4 @@
-// Seen marks (architecture.md § Unread): what the page tells the server the operator sees. While the page is focused and visible, an unread
+// Seen marks: what the page tells the server the operator sees. While the page is focused and visible, an unread
 // reply or state in view for `SEEN_MS` is reported seen (`seen`); the page's focus goes to the server as it changes (`page-focus`), for unread
 // replies and needs-you alerts. Its timer ends with `signal`.
 import { PAGE_FOCUS, SEEN } from '@volant/shared/routes/selectionRoutes';

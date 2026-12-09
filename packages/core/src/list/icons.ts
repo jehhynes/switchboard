@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Volant Code's extra icons (architecture.md § Web page, Extra icons): glyphs Codicons lacks, in a small font of their own beside codicon.ttf.
+ * Volant Code's extra icons: glyphs Codicons lacks, in a small font of their own beside codicon.ttf.
  * Each is an SVG in packages/core/icons named `<code point>-<name>.svg` on a 16 px grid; gen-icons.mjs builds volant-icons.ttf from them.
  * The page and the extensions load the font as a second face of the codicon family, limited to `EXTRA_RANGE`, so a class name
  * (`codicon codicon-vc-<name>`) and a raw character both draw it wherever codicons draw.

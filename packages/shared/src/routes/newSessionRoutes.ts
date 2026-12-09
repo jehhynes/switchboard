@@ -1,5 +1,5 @@
-// The New session form's routes (PRD R122): the providers a session can start in, the folders it can run in, a new session or task, and a
-// schedule run now (PRD R82) (architecture.md § Web page, List header).
+// The New session form's routes: the providers a session can start in, the folders it can run in, a new session or task, and a
+// schedule run now.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, recordOf, stringSchema, textUpTo, trueSchema } from './schema.js';
@@ -90,7 +90,7 @@ export interface NewSessionMade {
 }
 
 /**
- * A standalone session, or with `run` `queue` or `wait` and a first message an ad-hoc task (PRD R6); the work item opens on the page. 400
+ * A standalone session, or with `run` `queue` or `wait` and a first message an ad-hoc task; the work item opens on the page. 400
  * for a folder the page may not use or a provider that is not registered, 409 with the server's refusal. A repeated `opId` of the same sign-in, also
  * after a reconnect or a server restart, answers the first success, and 409 with other fields.
  */

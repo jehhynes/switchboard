@@ -66,7 +66,7 @@ describe('Services', () => {
 
     const pool = services.snapshot().pool;
     expect(pool.map((entry) => [entry.ticket.sourceKey, entry.triage?.playbook])).toEqual([['8', 'dev:develop'], ['9', 'dev:develop']]);
-    // A pool ticket shows the links its triage found before any session runs (PRD R61).
+    // A pool ticket shows the links its triage found before any session runs.
     expect(pool.map((entry) => entry.links.map((link) => link.target))).toEqual([[], ['https://github.com/o/r/issues/90']]);
     expect(services.snapshot().workItems).toEqual([]);
 
@@ -80,14 +80,14 @@ describe('Services', () => {
     expect(contract).toMatch(/^Report to Volant Code with these commands:\n- .* stage s1 /);
     expect(args.at(-1)).toBe('Build 8.');
     expect(store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'running' });
-    // After a compaction, the hook gets the contract the session started with, then the conversation rules (mechanics M30).
+    // After a compaction, the hook gets the contract the session started with, then the conversation rules.
     expect(services.reports.contract(store.sessions.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
     expect(services.reports.contract('not-a-volant-session')).toBeNull();
     expect(services.snapshot().pool.map((entry) => entry.ticket.sourceKey)).toEqual(['9']);
     expect(services.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
   });
 
-  it('runs a schedule now in its repo root, accepts its done report without a source read, and counts no earlier run as a return (PRD R82)', async () => {
+  it('runs a schedule now in its repo root, accepts its done report without a source read, and counts no earlier run as a return', async () => {
     const cfg = config();
     cfg.settings.schedules = { cleanup: { playbook: 'ops:cleanup', repoRoot: 'D:/git/widgets', every: null, day: null, at: null } };
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', reports: ['done'], template: '/cleanup-worktrees' })]);
@@ -112,7 +112,7 @@ describe('Services', () => {
     expect(holder.spawns.map((spawn) => spawn.session)).toEqual(['s1', 's2']);
   });
 
-  it('lists the pool oldest first with each rating, counts the started done work items of a returned ticket with the same playbook or one it is a return of, and hides a disabled source (PRD R50, R51)', async () => {
+  it('lists the pool oldest first with each rating, counts the started done work items of a returned ticket with the same playbook or one it is a return of, and hides a disabled source', async () => {
     const cfg = config();
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('triage:github', { description: 'Triage', kind: 'triage', rates: true, template: 'Classify and rate.' })]);
     const { store, cli, source, services, activity } = setup(cfg);
@@ -171,7 +171,7 @@ describe('Services', () => {
     expect(store.enabledSources()).toEqual(new Set());
   });
 
-  it('gives each work item its current playbook\'s approvalSends (PRD R27)', async () => {
+  it('gives each work item its current playbook\'s approvalSends', async () => {
     const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
@@ -189,7 +189,7 @@ describe('Services', () => {
     expect(services.snapshot().workItems.map((item) => item.approvalSends)).toEqual([false]);
   });
 
-  it('lists the queue waits of a queued work item only (PRD R34)', async () => {
+  it('lists the queue waits of a queued work item only', async () => {
     const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
@@ -201,7 +201,7 @@ describe('Services', () => {
     expect(services.snapshot().workItems[0]!.waits).toMatchObject([{ kind: 'session', sessionId: 's1', ownItem: true, playbook: null }]);
   });
 
-  it("refuses a link report its ticket's source refuses, and logs the refusal in History (PRD R52)", async () => {
+  it("refuses a link report its ticket's source refuses, and logs the refusal in History", async () => {
     const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
@@ -246,7 +246,7 @@ describe('Services', () => {
     );
   });
 
-  it('lists a done work item from the Monday two weeks before this week, and not before (PRD R27)', async () => {
+  it('lists a done work item from the Monday two weeks before this week, and not before', async () => {
     const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
@@ -259,7 +259,7 @@ describe('Services', () => {
     expect(services.snapshot().workItems).toEqual([]);
   });
 
-  it('records a link report and lists the ticket links and earlier work items, with those of playbooks it is a return of, on the work item (PRD R51, R52)', async () => {
+  it('records a link report and lists the ticket links and earlier work items, with those of playbooks it is a return of, on the work item', async () => {
     const { store, source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
@@ -323,7 +323,7 @@ describe('Services', () => {
     expect(services.snapshot().errors.sources).toEqual({ jira: 'Volant Code has no source kind jira.' });
   });
 
-  it('polls a second source of one kind under its own name, with its own tickets and toggle (PRD R3)', async () => {
+  it('polls a second source of one kind under its own name, with its own tickets and toggle', async () => {
     const cfg = config();
     cfg.settings.sources['widgets-dashboard'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/widgets-dashboard' };
     const dashboard = new FakeSource();
@@ -347,7 +347,7 @@ describe('Services', () => {
     expect(services.snapshot().errors.sources).toEqual({});
   });
 
-  it('leaves an issue on two boards with the source that stored it first and logs it once, even after that source is turned off (PRD R44)', async () => {
+  it('leaves an issue on two boards with the source that stored it first and logs it once, even after that source is turned off', async () => {
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
     const personal = new FakeSource();
@@ -371,7 +371,7 @@ describe('Services', () => {
     expect(logs.filter(owned)).toHaveLength(1);
   });
 
-  it('keeps one ticket for an issue two overlapping polls list, whichever stores it first (PRD R44)', async () => {
+  it('keeps one ticket for an issue two overlapping polls list, whichever stores it first', async () => {
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
     const personal = new FakeSource();
@@ -392,7 +392,7 @@ describe('Services', () => {
     expect(logs.filter((line) => line.includes('belongs to'))).toEqual(['github: https://github.com/acme/widgets/issues/63 belongs to personal, so github leaves it out.']);
   });
 
-  it("fails a start in a pattern's folder that holds no clone, naming the repository, and starts one that does (PRD R21)", async () => {
+  it("fails a start in a pattern's folder that holds no clone, naming the repository, and starts one that does", async () => {
     const root = mkdtempSync(join(tmpdir(), 'volant-clone-'));
     const forward = root.split(String.fromCharCode(92)).join('/');
     try {
@@ -417,7 +417,7 @@ describe('Services', () => {
     }
   });
 
-  it("links worktrees in each open repository's resolved root by that repository's branches (PRD R25)", async () => {
+  it("links worktrees in each open repository's resolved root by that repository's branches", async () => {
     const cfg = config();
     cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) };
     const { cli, source, services, activity, store } = setup(cfg);
@@ -432,7 +432,7 @@ describe('Services', () => {
     expect(store.work.worktreeFor(store.work.findTicket('github', 'acme/widgets-dashboard#7')!.id)).toMatchObject({ branch: '7-fix' });
   });
 
-  it('gives rows short keys for other repositories: a label, else a unique name, else owner/name#n (PRD R27)', () => {
+  it('gives rows short keys for other repositories: a label, else a unique name, else owner/name#n', () => {
     const settings = { ...config().settings };
     settings.sources = {
       github: { ...settings.sources['github']!, options: { repo: 'acme/widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } }, identity: describeGithub({ repo: 'acme/widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } }) },

@@ -30,12 +30,12 @@ import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 export interface RowText {
   text: string;
   title: string | null;
-  /** `dim`: a state whose turn or session has ended (architecture.md § States). */
+  /** `dim`: a state whose turn or session has ended. */
   tone: 'warning' | 'error' | 'dim' | null;
 }
 
 /**
- * A row of the held sessions window (PRD R94): the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and
+ * A row of the held sessions window: the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and
  * attached terminals; an orphan is one no session of the store names.
  */
 export interface HeldRow {
@@ -64,14 +64,14 @@ export interface RowLink {
 }
 
 /**
- * A row of the page's list (architecture.md § Web page): its three lines, its mark and its stripe; a work item's with its ID, or a pool ticket's,
+ * A row of the page's list: its three lines, its mark and its stripe; a work item's with its ID, or a pool ticket's,
  * which has no conversation, with its ticket's ID and no work item.
  */
 export interface PageRow {
   workItemId: number | null;
   ticketId: number | null;
   title: string;
-  /** Line 1: the priority dot's tooltip on a priority ticket, or null (PRD R50), and the time in queue, or the done time on a Done row. */
+  /** Line 1: the priority dot's tooltip on a priority ticket, or null, and the time in queue, or the done time on a Done row. */
   priority: string | null;
   time: { text: string; title: string } | null;
   /** The ticket's key, such as `gh 18941`, and its source's plugin, which colours its pill; `url` is the ticket's, empty for an ad-hoc one. */
@@ -86,8 +86,8 @@ export interface PageRow {
   url: string;
   playbook: string;
   /**
-   * Line 2 after the ticket's key: the ticket's links (PRD R52), a link to the ticket itself left out, mentioned ones (PRD R61) last; the Returned
-   * count (PRD R51); and the comment icon with the comments, oldest first, as its tooltip (PRD R87).
+   * Line 2 after the ticket's key: the ticket's links, a link to the ticket itself left out, mentioned ones last; the Returned
+   * count; and the comment icon with the comments, oldest first, as its tooltip.
    */
   links: RowLink[];
   returned: number;
@@ -95,21 +95,21 @@ export interface PageRow {
   /** Line 3: the mark, its codicon glyph and its meaning in words, then waits, wake time, warning and error, the parent, and the stage or approval summary. */
   mark: { kind: Mark; glyph: string; title: string } | null;
   details: RowText[];
-  /** The left stripe's colour (PRD R27): failed, blocked or asking, the operator's turn, or none on the agent's turn. */
+  /** The left stripe's colour: failed, blocked or asking, the operator's turn, or none on the agent's turn. */
   stripe: 'error' | 'warning' | 'turn' | null;
-  /** A Ready for review row on the agent's turn, which the list dims (PRD R27). */
+  /** A Ready for review row on the agent's turn, which the list dims. */
   dim: boolean;
-  /** The work item actions the row offers, in menu order (architecture.md § Web page). */
+  /** The work item actions the row offers, in menu order. */
   actions: PageAction[];
   /** The label of the row's main action, shown as its button; else null. */
   main: string | null;
   /** What the row opens: Open in VS Code, run with `row-command`, and Open report, opened in a file tab. */
   opens: PageOpen[];
-  /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63). */
+  /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch. */
   search: string;
-  /** A Done row's date band, such as `Today`, or an older Done row's month, such as `October 2026` (PRD R27); null in the other groups. */
+  /** A Done row's date band, such as `Today`, or an older Done row's month, such as `October 2026`; null in the other groups. */
   band: string | null;
-  /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator (PRD R103); 0 on a pool ticket's row. */
+  /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator; 0 on a pool ticket's row. */
   questions: number;
   /** The ticket whose History the row's menu opens: its ID and key. */
   history: { ticketId: number; key: string } | null;
@@ -127,7 +127,7 @@ export interface PageListGroup {
 
 /**
  * One header icon: the sources of one kind. The icon is on while any of them is polled. A kind with one source toggles it on click; a kind with
- * several opens a menu with a check box per source (PRD R71).
+ * several opens a menu with a check box per source.
  */
 export interface SourceGroup {
   kind: string;
@@ -140,33 +140,33 @@ export interface SourceGroup {
   sources: { name: string; enabled: boolean }[];
 }
 
-/** What the page's list header shows besides the list (architecture.md § Web page): the bell's notices, the source icons and what More Actions offers. */
+/** What the page's list header shows besides the list: the bell's notices, the source icons and what More Actions offers. */
 export interface PageHeader {
-  /** The bell's notices not dismissed, oldest first (PRD R42, R94; `Notices` in `notices.ts`). */
+  /** The bell's notices not dismissed, oldest first. */
   notices: PageNotice[];
-  /** The configured sources but ad-hoc, by kind in order of first appearance, as the header's icons show them (PRD R3, R71). */
+  /** The configured sources but ad-hoc, by kind in order of first appearance, as the header's icons show them. */
   sources: SourceGroup[];
-  /** The repos an ad-hoc prompt can run in, the first being the default (PRD R6). */
+  /** The repos an ad-hoc prompt can run in, the first being the default. */
   repoRoots: string[];
-  /** The schedules the New session form can run now (PRD R82). */
+  /** The schedules the New session form can run now. */
   schedules: { name: string; playbook: string }[];
-  /** The registered providers, in display order, whose marks the conversation picker draws (PRD R22). */
+  /** The registered providers, in display order, whose marks the conversation picker draws. */
   providers: ProviderDescriptor[];
 }
 
-/** What the server's pages and the extension read of the list, built whole from one snapshot on each change (PRD R27, R71). */
+/** What the server's pages and the extension read of the list, built whole from one snapshot on each change. */
 export interface ReadModel extends Omit<PageHeader, 'notices'> {
   groups: PageListGroup[];
   /**
-   * The bell's notices (architecture.md § Web page, List header): settings, playbook, hook and source errors, what an unconfigured Volant Code
+   * The bell's notices: settings, playbook, hook and source errors, what an unconfigured Volant Code
    * folder lacks, held sessions without a work item, and the terminal holder's.
    */
   notices: Notice[];
   /** One-time notices, which go to the pages as a toast: a holder restart that went well. */
   info: InfoNotice[];
-  /** The snapshot's held sessions, orphans first (PRD R94); absent when the holder holds none. */
+  /** The snapshot's held sessions, orphans first; absent when the holder holds none. */
   held?: HeldRow[];
-  /** The extension's board cards (PRD R67). */
+  /** The extension's board cards. */
   cards: BoardTicket[];
 }
 
@@ -228,7 +228,7 @@ export function actionRowOf(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Sna
   return item !== undefined ? { item, ticket, labels: snapshot.repoKeys.labels } : pool === undefined ? null : { pool, ticket };
 }
 
-/** What the search box matches in a row: the title, key, linked pull requests and issues, playbook, group and branch (PRD R63). */
+/** What the search box matches in a row: the title, key, linked pull requests and issues, playbook, group and branch. */
 export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'status' | 'playbook' | 'taskPrompt' | 'moved' | 'worktree'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>, linkKinds: LinkKinds): string {
   return [entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? (entry.worktree?.branch ?? '') : ''].filter((part) => part !== '').join(' · ');
 }
@@ -314,7 +314,7 @@ function itemLines(item: WorkItemView, now: number, review: boolean, keys: RepoK
   };
 }
 
-/** Line 3 with nothing but the mark names the mark in words, so the icon is never alone (PRD R27). */
+/** Line 3 with nothing but the mark names the mark in words, so the icon is never alone. */
 function orMarkTitle(kind: Mark | null, details: RowText[]): RowText[] {
   return kind !== null && details.length === 0 ? [{ text: MARK_TITLES[kind], title: null, tone: null }] : details;
 }
@@ -337,7 +337,7 @@ function poolLines(entry: PoolView, now: number): RowLines {
 
 /**
  * The ticket's links in the order reported, mentioned ones last, each once by its link kind's canonical key, named by its pull request or issue
- * number when it has one (PRD R52, R61).
+ * number when it has one.
  */
 function linksOf(entry: WorkItemView | PoolView, kinds: LinkKinds, keys: RepoKeys): RowLink[] {
   const seen = new Set<string>([linkKey(kinds, entry.ticket.url)]);
@@ -364,19 +364,19 @@ function clipped(text: string, max: number, tone: RowText['tone'] = null): RowTe
   return { text: shown, title: full, tone };
 }
 
-/** A snoozed row's wake time, unless the snooze is indefinite (PRD R49). */
+/** A snoozed row's wake time, unless the snooze is indefinite. */
 function wake(ticket: { snoozed: boolean; snoozedUntil: number | null }): RowText[] {
   return ticket.snoozed && ticket.snoozedUntil !== null ? [{ text: `Snoozed until ${wakeText(ticket.snoozedUntil)}`, title: null, tone: null }] : [];
 }
 
-/** Line 2's comment icon: each comment under its time, oldest first (PRD R87). */
+/** Line 2's comment icon: each comment under its time, oldest first. */
 function commentOf(item: WorkItemView): PageRow['comment'] {
   return item.comments.length === 0 ? null : { glyph: CONTROL_GLYPHS.comment, title: item.comments.map((comment) => `${wakeText(comment.at)}\n${comment.text}`).join('\n\n') };
 }
 
 /**
- * The approval summary, else the state's headline, each with its age, for line 3 (PRD R27, R58). A state whose turn ended is dimmed; one whose
- * session ended is dimmed, and its tooltip names it the last state (architecture.md § States).
+ * The approval summary, else the state's headline, each with its age, for line 3. A state whose turn ended is dimmed; one whose
+ * session ended is dimmed, and its tooltip names it the last state.
  */
 function progress(item: WorkItemView, now: number): RowText[] {
   const summary = item.status === 'awaiting-approval' ? (item.approval?.summary ?? null) : null;

@@ -1,4 +1,4 @@
-// The connection as the page draws it (architecture.md § Web page, Connection): the banners, the screen in the page's place and the Update ready
+// The connection as the page draws it: the banners, the screen in the page's place and the Update ready
 // card, each in its own host, the room that card takes at the panes' ends, and the root's `stale` and `unreachable` classes.
 import { createPortal } from 'preact';
 import type { ComponentChild } from 'preact';

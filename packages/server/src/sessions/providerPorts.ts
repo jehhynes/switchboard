@@ -19,7 +19,7 @@ import { ENDS } from './lanes.js';
 import type { SessionLanes } from './lanes.js';
 import type { ReportService } from './reportService.js';
 
-/** The providers a session can run in, by ID, in display order (PRD R22). */
+/** The providers a session can run in, by ID, in display order. */
 export type Providers = Registry<ProviderKind & ProviderRuntime>;
 
 /** What the server gives every provider, from which it builds its own ports. */

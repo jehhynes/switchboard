@@ -14,7 +14,7 @@ export interface ClassifyInput extends SharedClassifyInput {
 export { classifierPrompt } from '@volant/domain/providers/classifier';
 export type { ClassifyResult } from '@volant/domain/contract/provider';
 
-/** One-shot triage with no tools, settings, MCP servers or saved transcript (mechanics M3). */
+/** One-shot triage with no tools, settings, MCP servers or saved transcript. */
 export function classifierArgs(input: ClassifyInput): string[] {
   return [
     '-p',

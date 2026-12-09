@@ -1,4 +1,4 @@
-// What the page shows of its connection (architecture.md § Web page, Connection): a dot in the heads, a banner once offline, a screen in the
+// What the page shows of its connection: a dot in the heads, a banner once offline, a screen in the
 // page's place when it never connected or is signed out, and the Update ready card. Nothing changes during the grace period.
 import type { VNode } from 'preact';
 import { timeAt } from '@volant/shared/time';

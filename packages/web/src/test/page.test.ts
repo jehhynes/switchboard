@@ -825,8 +825,8 @@ describe("the list's CSS", () => {
       return found[0]!;
     };
 
-    // How line 2 fits its width, cuts the playbook, drops links whole and hides pill texts under 300 px needs a browser's layout
-    // (testing.md § What only a browser check catches); this checks the sizes and colours.
+    // How line 2 fits its width, cuts the playbook, drops links whole and hides pill texts under 300 px needs a browser's layout;
+    // this checks the sizes and colours.
     // 18 px lines in 13 px text, the first row in a band without the rule's pixel.
     expect(one('.row-head')).toContain('height: 18px');
     expect(one('.row-line')).toContain('height: 18px');

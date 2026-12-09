@@ -1,4 +1,4 @@
-// The Changes tab (PRD R118, architecture.md § Web page): the open conversation's worktree changes from its merge base to disk,
+// The Changes tab: the open conversation's worktree changes from its merge base to disk,
 // every changed file's diff in one scrolling tab at the end of the tab strips, drawn by the diff viewer the page
 // loads on first use, which reads only the files near the view, under a bar with the list's counts, its toggles, a Go to menu to go to a file
 // and a range menu that picks what the list compares: every change since the base, the uncommitted changes, one commit, or two points.

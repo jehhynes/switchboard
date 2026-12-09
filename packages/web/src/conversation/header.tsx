@@ -1,4 +1,4 @@
-// The conversation's header (architecture.md § Web page): the selected work item's session dropdown and the row's actions.
+// The conversation's header: the selected work item's session dropdown and the row's actions.
 import type { ComponentChildren, VNode } from 'preact';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Menu, placeInView } from '../shell/menu.js';
@@ -104,7 +104,7 @@ const offlineTitle = (menu: RowMenuState): string | undefined => (menu.offline ?
 export const hasRowMenu = (row: PageRow): boolean => row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || row.workItemId !== null;
 
 /**
- * A row's menu, as rows of a `menu` list (architecture.md § Web page), grouped: the main control, the work controls, the
+ * A row's menu, as rows of a `menu` list, grouped: the main control, the work controls, the
  * state controls, Add comment…, the order controls, what the row opens (Open in VS Code and Open report, History for a work item's row, Open ticket and its
  * links, more than two of them in an Open link submenu, open while `links.open`), then the controls that ask first; empty when the row offers none. Each item names its
  * row, so a pool ticket's menu in the list runs as the header's does. An item chosen closes the menu (`close`) before it runs.
@@ -186,7 +186,7 @@ export function RowMenu({ row, menuState, close, class: classes, label, focusabl
 }
 
 /**
- * The header's row actions (architecture.md § Web page): the row's main control as a button, then the row's menu (`RowMenu`) under an
+ * The header's row actions: the row's main control as a button, then the row's menu (`RowMenu`) under an
  * ellipsis; nothing when the row offers none. A work item open without a row in the list still has History, so its menu holds that alone. The
  * menu closes when `closeOn` changes, as when another work item shows.
  */
@@ -436,7 +436,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
 }
 
 /**
- * A pool ticket's head, while the page shows its ticket in the Browser pane (PRD R125): its title in the dropdown's place, as it has no
+ * A pool ticket's head, while the page shows its ticket in the Browser pane: its title in the dropdown's place, as it has no
  * conversation, and its row's actions.
  */
 export function renderPoolHead(row: PageRow, dot: DotView | null): VNode {
@@ -464,7 +464,7 @@ function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
 
 /** The session state's codicon and its words. */
 export function stateIcon(state: SessionView['state'] | null | undefined, waitingFor: SessionView['waitingFor'] = null, limit: SessionView['limit'] = null): { icon: string; text: string; tone: IconTone } {
-  // A session waiting for a usage limit to reset (architecture.md § Rate limits).
+  // A session waiting for a usage limit to reset.
   if (limit != null) {
     const when = timeAt(limit.until, Date.now());
 

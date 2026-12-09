@@ -1,13 +1,13 @@
-// The list's group and mark descriptors (PRD R27): what each group and mark is called and how the page and the extension draw it.
+// The list's group and mark descriptors: what each group and mark is called and how the page and the extension draw it.
 
 export type DoneReason = 'session' | 'operator' | 'unassigned';
 
 export const DONE_WORDS: Record<DoneReason, string> = { session: 'Finished by the session', operator: 'Marked done', unassigned: 'No longer yours' };
 
-/** The list's groups (PRD R27): Blocked on you, Ready for review, In progress, Unstarted and Done; Snoozed is the list's own. */
+/** The list's groups: Blocked on you, Ready for review, In progress, Unstarted and Done; Snoozed is the list's own. */
 export type Group = 'blocked' | 'review' | 'progress' | 'unstarted' | 'done';
 
-/** What differs between rows of one group (PRD R27): what the operator must do, the working phase, or how the work ended. */
+/** What differs between rows of one group: what the operator must do, the working phase, or how the work ended. */
 export type Mark = 'question' | 'permission' | 'send' | 'review' | 'finished' | 'blocked' | 'failed' | 'queued' | 'setup' | 'running' | 'limited' | 'idle' | 'triaging' | 'done-session' | 'done-operator' | 'done-unassigned';
 
 /** Each mark in words, for its tooltip. */

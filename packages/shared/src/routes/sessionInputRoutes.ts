@@ -1,4 +1,4 @@
-// The page's input to the session it shows (architecture.md § Web page): an answer to a native request, a resume, a key on the prompt its
+// The page's input to the session it shows: an answer to a native request, a resume, a key on the prompt its
 // terminal shows, the console's stream and keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
 // Send is declared in conversationRoutes.ts, and the prompt, the context details and the commands in sessionRoutes.ts.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
@@ -96,7 +96,7 @@ export const CONSOLE_INPUT: Route<ConsoleInput, { done: true }> = {
 };
 
 /**
- * The console of the page's current session (architecture.md § Web page): its screen and output as server-sent events, `unavailable` with why
+ * The console of the page's current session: its screen and output as server-sent events, `unavailable` with why
  * for a session that is not the page's current one or has no console. A page key of no open page, or of another sign-in, is refused 403 before
  * the stream opens.
  */

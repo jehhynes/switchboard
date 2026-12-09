@@ -1,4 +1,4 @@
-// The web settings slice (architecture.md § Web page, State): the settings the server sends the page in its `hello` and each `settings` event,
+// The web settings slice: the settings the server sends the page in its `hello` and each `settings` event,
 // Fold reply details (`web.foldReplyDetails`), Show message times and notes (`web.messageTimes`) and embedded link tabs (`web.iframeBrowser`).
 // Only this module writes it.
 import type { PageEvent } from '@volant/shared/routes/pageEvents';

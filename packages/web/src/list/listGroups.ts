@@ -1,4 +1,4 @@
-// The list's open groups and bands (architecture.md § Web page, State): which groups the list shows collapsed, kept on this device, and which
+// The list's open groups and bands: which groups the list shows collapsed, kept on this device, and which
 // Done bands the operator opened or closed this page load. Only this module writes it.
 import { device } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';

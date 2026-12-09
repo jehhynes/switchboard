@@ -25,7 +25,7 @@ function reports() {
 
 const copy = (nativeSessionId: string) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
 
-describe("a Claude session's reports (PRD R93)", () => {
+describe("a Claude session's reports", () => {
   it('takes a report from the session itself or a caller naming no copy, without a roster read', () => {
     const { claude, rosterReads } = reports();
 
@@ -44,7 +44,7 @@ describe("a Claude session's reports (PRD R93)", () => {
   });
 });
 
-describe("a Claude session's session-start hook (PRD R23)", () => {
+describe("a Claude session's session-start hook", () => {
   it('gives a held session the contract and the conversation rules after a compaction, and the rules alone after a resume', () => {
     const { claude } = reports();
     const held = session();

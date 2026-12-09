@@ -26,7 +26,7 @@ const running = snapshot([item(1, { status: 'running' })]);
 const blocked = snapshot([item(1, { status: 'blocked' })]);
 
 describe('NeedsAlerts', () => {
-  it('sends the page that raises alerts, and no other page, the work items that started needing the operator with their needs-you message (PRD R65)', async () => {
+  it('sends the page that raises alerts, and no other page, the work items that started needing the operator with their needs-you message', async () => {
     const { targets, alerts, notified, open } = setup();
     const page = open('p1');
     const other = open('p2');

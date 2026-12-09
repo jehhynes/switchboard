@@ -6,7 +6,7 @@ import type { ArgType } from '@volant/shared/reports/reportArgs';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '@volant/domain/reports/reports';
 
-/** The Windows root that Git Bash puts in front of an argument starting with `/` (mechanics M20), or null outside Git Bash. */
+/** The Windows root that Git Bash puts in front of an argument starting with `/`, or null outside Git Bash. */
 export function gitBashRoot(env: NodeJS.ProcessEnv, run: (file: string, args: string[]) => string = runSync): string | null {
   if (env['MSYSTEM'] === undefined) {
     return null;
@@ -48,7 +48,7 @@ function hasFlag(argv: readonly string[], name: string): boolean {
   return argv.some((argument) => argument === `--${name}` || argument.startsWith(`--${name}=`));
 }
 
-/** The body of `report claim <sessionId> <url> [--release <assignment key>]` (PRD R85), or null for bad usage. */
+/** The body of `report claim <sessionId> <url> [--release <assignment key>]`, or null for bad usage. */
 export function claimBody(argv: readonly string[], tools: Registry<ReportTool> = reportTools()): { sessionId: string; url: string; releaseKey: string | null } | null {
   return argv[0] === 'claim' ? (cliBody(tools.get('claim')!, argv, null) as { sessionId: string; url: string; releaseKey: string | null } | null) : null;
 }

@@ -79,7 +79,7 @@ describe('source fields', () => {
   });
 });
 
-describe('Settings sources (architecture.md § Web page)', () => {
+describe('Settings sources', () => {
   let host: HTMLElement;
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
   let answers: Record<string, Answer | ((body: Record<string, unknown>) => Answer)>;

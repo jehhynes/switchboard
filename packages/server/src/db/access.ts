@@ -7,7 +7,7 @@ export interface PageDevice {
   login: string | null;
 }
 
-/** A remembered web page sign-in (architecture.md § Web page): its cookie's SHA-256, when it was made and last used, and its device. */
+/** A remembered web page sign-in: its cookie's SHA-256, when it was made and last used, and its device. */
 export interface PageSession extends PageDevice {
   hash: string;
   createdAt: number;
@@ -43,7 +43,7 @@ export function decodePageSession(row: Record<string, unknown>): PageSession {
   return { hash: text('hash'), createdAt: time('createdAt'), usedAt: time('usedAt'), label: text('label'), host: optionalText('host'), login: optionalText('login') };
 }
 
-/** The web page's sign-ins and their devices (architecture.md § Web page, § Remote access), in the `pageSessions` table. */
+/** The web page's sign-ins and their devices, in the `pageSessions` table. */
 export class AccessQueries {
   readonly #get: StatementSync;
   readonly #list: StatementSync;

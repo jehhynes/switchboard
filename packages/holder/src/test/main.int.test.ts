@@ -203,7 +203,7 @@ describe('built holder', () => {
 
     // The path each kill took is read from the holder's log, not from the time it took, which load stretches. A kill whose pseudo-console
     // wrote no first output within the grace took the fallback and does not count; one that waited out the grace after its close fails the
-    // test. A close at the first output can be lost while the program is still connecting (mechanics M181); its tree kill comes sooner.
+    // test. A close at the first output can be lost while the program is still connecting; its tree kill comes sooner.
     for (let n = 1; counted < 3 && n <= 6; n++) {
       const session = `s${n}`;
       const { pid } = await client.spawn({ session, label: 'item 1', ...nodeProgram('setInterval(() => {}, 1000);') });
@@ -295,7 +295,7 @@ describe('built holder', () => {
     expect(Date.now() - killedAt).toBeGreaterThanOrEqual(1400);
   }, 30_000);
 
-  // node-pty ends a session's output thread only in kill(), which the holder never calls (mechanics M168).
+  // node-pty ends a session's output thread only in kill, which the holder never calls.
   it.skipIf(process.platform !== 'win32')("frees each ended session's output thread on Windows, whether the program exits or is killed", async () => {
     const volantFolder = newVolantFolder();
     const holder = startHolder(volantFolder);
@@ -314,7 +314,7 @@ describe('built holder', () => {
 
     const before = threads();
 
-    // Programs that exit together by themselves, and others the holder ends together (mechanics M169).
+    // Programs that exit together by themselves, and others the holder ends together.
     await Promise.all(['a1', 'a2', 'a3'].map((session) => client.spawn({ session, label: session, ...exiting })));
     await Promise.all(['a1', 'a2', 'a3'].map((session) => ended(session)));
     await Promise.all(['b1', 'b2', 'b3'].map((session) => client.spawn({ session, label: session, ...waiting })));

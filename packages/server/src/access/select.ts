@@ -1,4 +1,4 @@
-// The `select` route: a page shows a work item, or an earlier session of it (architecture.md § Window scope).
+// The `select` route: a page shows a work item, or an earlier session of it.
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import type { Select } from '@volant/shared/routes/selectionRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
@@ -7,9 +7,8 @@ import { GONE_ITEM, pageClosed } from './pageScopes.js';
 import type { PageScopes } from './pageScopes.js';
 
 /**
- * `select` (architecture.md § Window scope): selects a work item on the page, raising its `scopeGen`, and tells `scopesChanged`, which sends the
- * page `scope` and a fresh `hello`. `sessionId` names one of the work item's sessions, an earlier one to show read-only (architecture.md § Web
- * page). 403 for an unknown key or work item, or a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its
+ * `select`: selects a work item on the page, raising its `scopeGen`, and tells `scopesChanged`, which sends the
+ * page `scope` and a fresh `hello`. `sessionId` names one of the work item's sessions, an earlier one to show read-only. 403 for an unknown key or work item, or a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its
  * whole target.
  */
 export function selectWorkItem(scopes: PageScopes, scopesChanged: (keys: string[]) => void, pageKey: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {

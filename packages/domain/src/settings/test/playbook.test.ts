@@ -134,7 +134,7 @@ describe('parsePlaybook', () => {
     ['reports as a comma-separated string', 'dev:x', { description: 'x', reports: 'done, approval', template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['a report that is not a string', 'dev:x', { description: 'x', reports: ['done', 1], template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['an unknown report', 'dev:x', { description: 'x', reports: ['done', 'stage', 'blocked'], template: 'body' }, 'reports can list done, approval, worktree, playbook, not stage, blocked.', 'reports'],
-    ['the withdrawn paste report (PRD R60)', 'dev:x', { description: 'x', reports: ['approval', 'paste'], template: 'body' }, 'reports can list done, approval, worktree, playbook, not paste.', 'reports'],
+    ['the withdrawn paste report', 'dev:x', { description: 'x', reports: ['approval', 'paste'], template: 'body' }, 'reports can list done, approval, worktree, playbook, not paste.', 'reports'],
     ['reports on a triage playbook', 'dev:x', { description: 'x', kind: 'triage', reports: ['done'], template: 'body' }, 'reports applies only to a task playbook.', 'reports'],
     ['a bad rates', 'dev:x', { description: 'x', kind: 'triage', rates: 'yes', template: 'body' }, 'rates must be true or false.', 'rates'],
     ['rates on a task playbook', 'dev:x', { description: 'x', rates: true, template: 'body' }, 'rates applies only to a triage playbook.', 'rates'],

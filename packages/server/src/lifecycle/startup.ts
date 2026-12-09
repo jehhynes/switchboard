@@ -14,7 +14,7 @@ export interface StartupDeps {
   reports: Pick<ReportService, 'recheckDoneReports'>;
 }
 
-/** Startup reconciliation (PRD R43): checks the hooks, retries the triage and identifies the starts a stopped server left, then reads the roster. */
+/** Startup reconciliation: checks the hooks, retries the triage and identifies the starts a stopped server left, then reads the roster. */
 export async function recoverOnStartup({ hooks, work, starts, send, roster, reports }: StartupDeps): Promise<void> {
   await hooks.startup();
 

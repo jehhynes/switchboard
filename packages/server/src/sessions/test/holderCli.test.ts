@@ -95,7 +95,7 @@ describe('held session IDs and labels', () => {
   });
 });
 
-describe('server.js holder (architecture.md § Visibility of held sessions)', () => {
+describe('server.js holder', () => {
   it('prints idle times in minutes and hours', () => {
     expect([idleText(-5), idleText(59_999), idleText(3 * 60_000), idleText(125 * 60_000)]).toEqual(['0m', '0m', '3m', '2h 5m']);
   });

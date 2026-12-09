@@ -76,7 +76,7 @@ describe('claim reports', () => {
     services.stop(); store.close();
   });
 
-  it("rereads a claimed ticket through its own source whatever board it is on, so leaving the board does not fail the poll (PRD R85)", async () => {
+  it("rereads a claimed ticket through its own source whatever board it is on, so leaving the board does not fail the poll", async () => {
     const { services, store, source } = await ready();
     expect(await services.reports.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
     expect(source.assignmentAt).toHaveBeenLastCalledWith(url, false);
@@ -220,7 +220,7 @@ describe('Services', () => {
   });
 
 
-  it("lists worktrees in the default repository's resolved root and offers no pattern as a repo root (PRD R6, R25)", async () => {
+  it("lists worktrees in the default repository's resolved root and offers no pattern as a repo root", async () => {
     const cfg = config();
     cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' } };
     const { store, cli, source, services, activity } = setup(cfg);
@@ -255,7 +255,7 @@ describe('Services', () => {
     expect(cli.calls.find((call) => call[0] === 'git')).toEqual(['git', 'worktree', 'list', '--porcelain']);
     expect(changes).toBeGreaterThan(3);
 
-    // The next poll gets the tickets the store lists as current, so a source can read again one its search omits (mechanics M46).
+    // The next poll gets the tickets the store lists as current, so a source can read again one its search omits.
     source.result = { tickets: [] };
     await services.sources.poll('github');
     await services.sources.poll('github');
@@ -374,7 +374,7 @@ describe('Services', () => {
 
   it("fails a Code Mode start with Claude's message and ends its process", async () => {
     const { store, holder, source, services, activity } = setup(config({ codeMode: true }));
-    // Claude's line when Code Mode cannot start (mechanics M64).
+    // Claude's line when Code Mode cannot start.
     const off = "Code Mode (experimental) isn't available: it needs settings that Claude Code downloads from Anthropic, and this session doesn't download them (DISABLE_TELEMETRY, DO_NOT_TRACK, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC or CLAUDE_CODE_DISABLE_FEATURE_FLAGS turns that off). Starting with the ordinary tools.";
     holder.output = `Claude Code\n${off}\n`;
     source.result = { tickets: [issue('8')] };
@@ -438,7 +438,7 @@ describe('Services', () => {
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed' });
   });
 
-  describe('History of a start it could not confirm (PRD R43, R59)', () => {
+  describe('History of a start it could not confirm', () => {
     /** The ticket's History entries as the page shows them: each one's text, detail and tone. */
     const entries = (store: Store, ticketId: number) =>
       historyView(JSON.parse(JSON.stringify(store.ticketHistory(ticketId))) as TicketHistory, T0, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, detail, tone }) => ({ text, detail, tone })));
@@ -478,7 +478,7 @@ describe('Services', () => {
     });
   });
 
-  it("settles at startup the starts a stopped server left, Claude's and Codex's, each through the runner that started it (PRD R43)", async () => {
+  it("settles at startup the starts a stopped server left, Claude's and Codex's, each through the runner that started it", async () => {
     const reconciled: Record<string, string[]> = {};
     const settles = (runner: string): SessionRunner['reconcile'] => async (sessions) => {
       reconciled[runner] = sessions.map((session) => session.id);
@@ -509,7 +509,7 @@ describe('Services', () => {
     services.stop();
   });
 
-  it('starts work that waits for a free slot at startup, though no source polls and no session runs (PRD R43)', async () => {
+  it('starts work that waits for a free slot at startup, though no source polls and no session runs', async () => {
     const codeMode = fakeRunner();
     const { store, services, activity } = setup(config({ concurrency: 1 }), () => T0, { codeMode });
 
@@ -529,7 +529,7 @@ describe('Services', () => {
     services.stop();
   });
 
-  it('reads at startup no session an earlier server ran with claude --bg or codex exec, so the roster read ends each, and leaves held sessions running (PRD R93, R107)', async () => {
+  it('reads at startup no session an earlier server ran with claude --bg or codex exec, so the roster read ends each, and leaves held sessions running', async () => {
     const codeMode = fakeRunner();
     const codexAppServer = fakeRunner();
     const { store, services, activity } = setup(config({ concurrency: 3 }), () => T0, { codeMode, codexAppServer });
@@ -976,7 +976,7 @@ describe('Services', () => {
     expect(cli.calls.at(-1)).toEqual(['git', 'worktree', 'list', '--porcelain']);
 
     expect(await services.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:/elsewhere' })).toEqual({ refused: 'D:/elsewhere is not a git worktree.' });
-    // The flow never sees this report, so the server logs the refusal itself (PRD R59).
+    // The flow never sees this report, so the server logs the refusal itself.
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId: 's1', fact: { type: 'report', report: { kind: 'worktree', path: 'D:/elsewhere' } }, refused: 'D:/elsewhere is not a git worktree.' });
     // A request the server rejects keeps only the report's kind and short fields, never its prompt.
     services.reports.refuse('s1', { sessionId: 's1', kind: 'approval', prompt: 'secret plan', summary: 'Fix', report: 7 }, 'Expected {…}.');
@@ -998,7 +998,7 @@ describe('Services', () => {
     expect(store.work.workItem(2)?.status).toBe('running');
   });
 
-  it("puts a work item's comments in the snapshot, oldest first (PRD R87)", async () => {
+  it("puts a work item's comments in the snapshot, oldest first", async () => {
     const { source, services, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
@@ -1012,7 +1012,7 @@ describe('Services', () => {
 
 });
 
-describe('follow-up actions of a turn end during a failed restart onto a new build (PRD R116)', () => {
+describe('follow-up actions of a turn end during a failed restart onto a new build', () => {
   it('starts the queued work item a turn end freed a slot for while the server was paused, once the handover fails, and only once', async () => {
     const held = fakeRunner();
     const { services, activity, store } = setup(config({ concurrency: 1 }), () => T0, { codeMode: held });

@@ -48,12 +48,12 @@ describe('classifierArgs', () => {
     expect(classifierArgs({ ...INPUT, rates: true })[4]).toBe(RATED_SCHEMA);
   });
 
-  it("offers the context's anchor ids as the focus, and no focus without them (PRD R79)", () => {
+  it("offers the context's anchor ids as the focus, and no focus without them", () => {
     expect(JSON.parse(classifierArgs({ ...INPUT, focusIds: ['ticket', 'pr', 'c1'] })[4]!).properties.focus).toEqual({ type: 'string', enum: ['ticket', 'pr', 'c1'] });
     expect(JSON.parse(classifierArgs(INPUT)[4]!).properties).not.toHaveProperty('focus');
   });
 
-  it('tells the classifier how to choose the focus only when the context tags anchors (PRD R79)', () => {
+  it('tells the classifier how to choose the focus only when the context tags anchors', () => {
     expect(classifierArgs({ ...INPUT, focusIds: ['ticket', 'c1'] }).at(-3)).toBe(
       'Classify the issue.\n\nChoose one playbook:\n- dev:develop: Build a change\n- dev:question: Answer a question\n\n' +
         "Set focus to the bracketed id, such as c3, of the page or comment the operator should read first to do the chosen playbook's work; when several comments ask for that work, choose the earliest. " +
@@ -73,7 +73,7 @@ describe('parseClassifierOutput', () => {
     });
   });
 
-  it('reads a focus among the ids, and drops one outside them without failing (PRD R79)', () => {
+  it('reads a focus among the ids, and drops one outside them without failing', () => {
     const focused = (focus: unknown) => JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:question', focus } });
 
     expect(parseClassifierOutput(focused('c2'), CHOICES, false, ['ticket', 'c1', 'c2'])).toEqual({ playbook: 'dev:question', immediacy: null, severity: null, focus: 'c2' });

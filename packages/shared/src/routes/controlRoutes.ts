@@ -1,4 +1,4 @@
-// The control port's routes (architecture.md § Server lifecycle), which sessions' report commands, the contract hook, the terminal holder and the
+// The control port's routes, which sessions' report commands, the contract hook, the terminal holder and the
 // CLI call with the bearer token from server.json, each declared once with its input and answer. Only `/server` answers without the token.
 import type { ServerIdentity } from '../folders/serverRecord.js';
 import type { Registry } from '../registry.js';
@@ -15,8 +15,7 @@ import type { HeldView } from './heldRoutes.js';
 export type ReportBody = { sessionId: string; kind: string } & Record<string, unknown>;
 
 /**
- * A terminal the terminal holder lists, joined with the store by its owner data's session when the server reads it (architecture.md § Visibility of
- * held sessions).
+ * A terminal the terminal holder lists, joined with the store by its owner data's session when the server reads it.
  */
 export interface HeldSession {
   /** The ID the holder holds the terminal under. */
@@ -78,7 +77,7 @@ export const SHUTDOWN: ControlRoute<Record<string, never>, { stopping: true }, '
   lifecycle: true,
 };
 
-/** `server.js restart`: restarts the server onto the installed build once it is quiet (architecture.md § Server lifecycle); 409 with why not. */
+/** `server.js restart`: restarts the server onto the installed build once it is quiet; 409 with why not. */
 export const RESTART: ControlRoute<Record<string, never>, { build: string; installed: string; waiting: string | null }, 'POST'> = {
   method: 'POST',
   path: '/restart',
@@ -129,7 +128,7 @@ const heldId = expecting('Expected {id}.', objectOf<{ id: string }>({ id: nonEmp
 /** What `server.js holder list` reads: the held sessions, the connected holder's `welcome`, the installed holder build and Held sessions' rows. */
 export type HolderList = { sessions: HeldSession[]; holder: { protocol: number; build: string; pid: number } | null; installed: string | null; held: HeldView[] };
 
-/** `server.js holder list` (PRD R94): the held sessions, read from the holder again first. */
+/** `server.js holder list`: the held sessions, read from the holder again first. */
 export const HOLDER_LIST: ControlRoute<Record<string, never>, HolderList, 'POST'> = {
   method: 'POST',
   path: '/holder/list',
@@ -143,10 +142,10 @@ export const HOLDER_LIST: ControlRoute<Record<string, never>, HolderList, 'POST'
   access: token,
 };
 
-/** `server.js holder stop` (PRD R94): as Held sessions' `held-stop`. */
+/** `server.js holder stop`: as Held sessions' `held-stop`. */
 export const HOLDER_STOP: ControlRoute<{ id: string }, { stopped: string }, 'POST'> = { method: 'POST', path: '/holder/stop', input: heldId, response: objectOf<{ stopped: string }>({ stopped: stringSchema }), access: token };
 
-/** Restart and resume of a terminal holder from an older build (architecture.md § Restarting the holder), as the page's `page-holder-restart`. */
+/** Restart and resume of a terminal holder from an older build, as the page's `page-holder-restart`. */
 export const HOLDER_RESTART_CONTROL: ControlRoute<{ detail: string }, { started: true }, 'POST'> = {
   method: 'POST',
   path: '/holder/restart',
@@ -155,7 +154,7 @@ export const HOLDER_RESTART_CONTROL: ControlRoute<{ detail: string }, { started:
   access: token,
 };
 
-/** A report body names a session, a report the server takes at `/report`, and that report's arguments (PRD R23). */
+/** A report body names a session, a report the server takes at `/report`, and that report's arguments. */
 export function parseReport(body: unknown, tools: Registry<ReportCommand>): ReportBody | null {
   const entry = isObject(body) ? tools.get(String(body['kind'])) : undefined;
 
@@ -171,7 +170,7 @@ export function parseReport(body: unknown, tools: Registry<ReportCommand>): Repo
 /** A session's report, with the caller's variables. */
 export type SessionReport = { report: ReportBody; environment: CallerEnvironment };
 
-/** A session's report (PRD R23) by the reports `tools` holds; 409 with the flow's refusal. */
+/** A session's report by the reports `tools` holds; 409 with the flow's refusal. */
 export function reportRoute(tools: Registry<ReportCommand>): ControlRoute<SessionReport, { recorded: true }, 'POST'> {
   return {
     method: 'POST',
@@ -190,7 +189,7 @@ export function reportRoute(tools: Registry<ReportCommand>): ControlRoute<Sessio
   };
 }
 
-/** A report a skill runs through its own route, such as `/claim` (PRD R85): its arguments, the session, and the caller's variables. */
+/** A report a skill runs through its own route, such as `/claim`: its arguments, the session, and the caller's variables. */
 export type SkillReport = Record<string, unknown> & { sessionId: string; environment: CallerEnvironment };
 
 function skillReport(tools: Registry<ReportCommand>, kind: string, expected: string): Schema<SkillReport> {
@@ -209,7 +208,7 @@ function skillReport(tools: Registry<ReportCommand>, kind: string, expected: str
   };
 }
 
-/** The claim report (PRD R85): the assignment the session claimed, released with `releaseKey`; 409 with the refusal. */
+/** The claim report: the assignment the session claimed, released with `releaseKey`; 409 with the refusal. */
 export function claimRoute(tools: Registry<ReportCommand>): ControlRoute<SkillReport, { assignmentKey: string | null }, 'POST'> {
   return {
     method: 'POST',

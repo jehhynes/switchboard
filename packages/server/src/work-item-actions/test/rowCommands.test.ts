@@ -12,7 +12,7 @@ import { migrated } from '../../test/migrated.js';
 
 useTempDir();
 
-describe("the web page's row commands in the window scope rule (architecture.md § Web page)", () => {
+describe("the web page's row commands in the window scope rule", () => {
   const stores: Store[] = [];
 
   afterEach(() => {

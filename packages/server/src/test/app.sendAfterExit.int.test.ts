@@ -32,7 +32,7 @@ function parse(frame: string): Frame {
   return { event, data: data === undefined ? {} : (JSON.parse(data) as Record<string, unknown>) };
 }
 
-describe('a message sent after the held process exited, through the page with the snapshot worker (PRD R95, R109)', () => {
+describe('a message sent after the held process exited, through the page with the snapshot worker', () => {
   it('ends the session before the draft comes back, so the page offers Resume at once and never a Send that every resend is refused', async () => {
     writeSettings({ sessions: { installHooks: true }, sources: { adhoc: { repoRoot: temp.home } } });
 

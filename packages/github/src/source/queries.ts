@@ -1,10 +1,10 @@
-/** The configured status field's type; gh exits 1 when the project has no field of that name (mechanics M17). */
+/** The configured status field's type; gh exits 1 when the project has no field of that name. */
 export const FIELD_QUERY = `
 query($owner:String!, $number:Int!, $status:String!){
   repositoryOwner(login:$owner){ ... on ProjectV2Owner{ projectV2(number:$number){ field(name:$status){ __typename } } } }
 }`;
 
-/** Repeated `assignee:` qualifiers are ORed in issue search (GC issues.ts, verified live). `blockedBy` lists closed blockers too (mechanics M56). */
+/** Repeated `assignee:` qualifiers are ORed in issue search. `blockedBy` lists closed blockers too. */
 export const ISSUES_QUERY = `
 query($q:String!, $status:String!, $after:String){
   search(query:$q, type:ISSUE, first:100, after:$after){
@@ -26,7 +26,7 @@ query($q:String!, $status:String!, $after:String){
   }
 }`;
 
-/** Ground Control's card context (GC CARD_CONTEXT_QUERY), with the closing pull requests read in the same request. */
+/** Ground Control's card context, with the closing pull requests read in the same request. */
 export const CONTEXT_QUERY = `
 query($owner:String!, $name:String!, $number:Int!, $status:String!){
   repository(owner:$owner, name:$name){
@@ -59,7 +59,7 @@ query($owner:String!, $name:String!, $number:Int!, $status:String!){
   }
 }`;
 
-/** A pull request's branch and the issues it closes, to check a reported link (PRD R52). */
+/** A pull request's branch and the issues it closes, to check a reported link. */
 export const PULL_REQUEST_QUERY = `
 query($owner:String!, $name:String!, $number:Int!){
   repository(owner:$owner, name:$name){

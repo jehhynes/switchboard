@@ -5,7 +5,7 @@ import type { Dirent, FSWatcher } from 'node:fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 
-/** How the web page opens an artifact (architecture.md § Artifacts): by its file's extension. */
+/** How the web page opens an artifact: by its file's extension. */
 export type ArtifactType = 'markdown' | 'html' | 'image' | 'audio' | 'video' | 'file';
 
 /**
@@ -111,7 +111,7 @@ export interface ArtifactFolderDeps {
 }
 
 /**
- * A work item's artifact folder (architecture.md § Artifacts), watched recursively: each `<owner>/<file>` is an artifact, and a change under
+ * A work item's artifact folder, watched recursively: each `<owner>/<file>` is an artifact, and a change under
  * `<owner>/<stem>/`, the folder of files it uses, is a change to it. A folder that does not exist, or is deleted, is looked for each second.
  */
 export class ArtifactFolder {
@@ -381,7 +381,7 @@ export class ArtifactFolder {
 }
 
 
-/** A file outside the artifact folder that a reply's artifact tag named (architecture.md § Artifacts), as the store keeps it: `path` is its real path. */
+/** A file outside the artifact folder that a reply's artifact tag named, as the store keeps it: `path` is its real path. */
 export interface ExternalEntry {
   id: number;
   path: string;
@@ -413,7 +413,7 @@ export const ARTIFACT_SEGMENT = /^(?!(?:con|prn|aux|nul|com\d|lpt\d|conin\$|cono
 
 /**
  * The real path of a file an external artifact uses: `rest` is a path under the folder the artifact's file is in, the file itself included,
- * as an HTML page's pictures beside it (the operator's decision, architecture.md § Artifacts). Null for a segment that is no
+ * as an HTML page's pictures beside it (the operator's decision). Null for a segment that is no
  * `ARTIFACT_SEGMENT`, so no `..` or dot segment, a link or junction out of that folder, or a `.git` path.
  */
 export function externalFile(entry: ExternalEntry, rest: string): string | null {
@@ -489,7 +489,7 @@ export interface ExternalArtifactsDeps {
 }
 
 /**
- * A work item's external artifacts (architecture.md § Artifacts): the files its sessions' artifact tags named, each listed while it is a file
+ * A work item's external artifacts: the files its sessions' artifact tags named, each listed while it is a file
  * at the real path it was named by, with its type by extension, its kind and title from the tag, else as an artifact of the folder, and its
  * time from the file's. Each file's folder is watched, and every file read again every `pollMs`, so a folder that cannot be watched or
  * comes back still updates.

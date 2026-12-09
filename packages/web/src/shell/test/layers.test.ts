@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { controlOf, modalLayers, pageLayers } from '../layers.js';
 import type { Layers, PageLayers } from '../layers.js';
 
-describe('the modal layers (architecture.md § Web page, Layers)', () => {
+describe('the modal layers', () => {
   let root: HTMLElement;
   let layers: Layers;
   const host = (id: string): HTMLElement => root.querySelector<HTMLElement>(`#${id}`)!;
@@ -187,7 +187,7 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
   });
 });
 
-describe("the page's floating layers (architecture.md § Embedded link tabs)", () => {
+describe("the page's floating layers", () => {
   let root: HTMLElement;
   let layers: PageLayers;
   let drawerShown = false;

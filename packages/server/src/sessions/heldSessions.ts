@@ -30,10 +30,10 @@ export function holderCannotView(stopAll: string): string {
 /** How long a refused write waits for the roster read it starts, which a slow provider's read could otherwise hold for its own deadline. */
 export const ROSTER_WAIT_MS = 5_000;
 
-/** Why a message cannot be typed into a session (architecture.md § Typing a message). */
+/** Why a message cannot be typed into a session. */
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
 
-/** What the web page's console hears from a held session it watches (architecture.md § Web page). */
+/** What the web page's console hears from a held session it watches. */
 export interface HeldViewHandlers {
   onSize(cols: number, rows: number): void;
   onData(data: string): void;
@@ -44,7 +44,7 @@ export interface HeldViewHandlers {
 }
 
 export interface HeldSessionsDeps {
-  /** The terminal holder of this Volant Code folder, connected on first use (PRD R94). */
+  /** The terminal holder of this Volant Code folder, connected on first use. */
   holder: Pick<HolderLink, 'connected' | 'installed' | 'find' | 'record' | 'restart'>;
   volantFolder: string;
   /** Read each time, so a change to `sessions.nodePath` applies to the command the refusals name. */
@@ -72,23 +72,23 @@ export interface HeldSessionsDeps {
 }
 
 /**
- * The terminal holder's terminals as the server sees them (PRD R94): the holder's last list joined with the store by each terminal's owner data,
+ * The terminal holder's terminals as the server sees them: the holder's last list joined with the store by each terminal's owner data,
  * the web page's console and typing into each session's terminal through the holder's connection, the holder's own stops, and the holder's
  * restart onto the installed build.
  */
 export class HeldSessions {
-  /** The holder's last list (PRD R94); a failed read keeps it. */
+  /** The holder's last list; a failed read keeps it. */
   private entries: SessionEntry[] = [];
   /** When each known held session's idle time started, from the last roster read; the holder's own activity for the rest. */
   private idleSince = new Map<string, number>();
   private error: string | null = null;
   /** Orphans logged, so each is logged once. */
   private readonly orphansLogged = new Set<string>();
-  /** The last restart of the terminal holder since the server started (architecture.md § Restarting the holder). */
+  /** The last restart of the terminal holder since the server started. */
   private restarted: HolderRestartState | null = null;
   /** The holder build and installed build the last snapshot showed, so a change of either sends a new one. */
   private shown = '';
-  /** The leftover pids the resume guard last refused a resume for, per ended Code Mode session, until a resume or a leftover stop succeeds (PRD R95). */
+  /** The leftover pids the resume guard last refused a resume for, per ended Code Mode session, until a resume or a leftover stop succeeds. */
   private readonly guards = new Map<string, number[]>();
 
   constructor(private readonly deps: HeldSessionsDeps) {}
@@ -121,7 +121,7 @@ export class HeldSessions {
   }
 
   /**
-   * `POST /holder/restart` (architecture.md § Restarting the holder): restarts a holder from an older build in the background and resumes the
+   * `POST /holder/restart`: restarts a holder from an older build in the background and resumes the
    * sessions it held; the snapshot's `holder.restart` follows it. Why not, or null once it started.
    */
   restart(): string | null {
@@ -227,7 +227,7 @@ export class HeldSessions {
   }
 
   /**
-   * A held session's screen with its attributes, for the conversation layer's screen copy (architecture.md § Conversation), through the
+   * A held session's screen with its attributes, for the conversation layer's screen copy, through the
    * connection the roster reads keep; null without one, or from a holder of another protocol. It never looks for or starts a holder.
    */
   async screen(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null> {
@@ -252,7 +252,7 @@ export class HeldSessions {
   }
 
   /**
-   * Watches a session's terminal for the web page's console (architecture.md § Web page) on a connection of its own, which never resizes it;
+   * Watches a session's terminal for the web page's console on a connection of its own, which never resizes it;
    * rejects with why when the session has none, no holder runs, it is from an older build or it does not hold the terminal. It starts a holder only
    * for a session whose provider starts a Console terminal.
    */
@@ -290,7 +290,7 @@ export class HeldSessions {
     });
   }
 
-  /** Resizes a session's terminal for the web page's console that types into it, without attaching (architecture.md § Web page). */
+  /** Resizes a session's terminal for the web page's console that types into it, without attaching. */
   async size(session: string, cols: number, rows: number): Promise<void> {
     const holder = this.deps.holder.connected();
 
@@ -317,7 +317,7 @@ export class HeldSessions {
   }
 
   /**
-   * Types into a session's terminal through the connection the roster reads keep (architecture.md § Typing a message); `key` marks a key typed
+   * Types into a session's terminal through the connection the roster reads keep; `key` marks a key typed
    * in the web page's console, which counts as a key typed in a terminal. With `ifRev`, a snapshot's revision, the holder refuses the input once
    * the screen has changed since.
    */
@@ -352,7 +352,7 @@ export class HeldSessions {
   }
 
   /**
-   * Reads the holder's list for the held sessions (architecture.md § Visibility of held sessions), whether or not a Code Mode session is active, so
+   * Reads the holder's list for the held sessions, whether or not a Code Mode session is active, so
    * the orphans of a reset store show. Without a holder record it never connects, so a server that never held a session does nothing.
    */
   async read(): Promise<void> {
@@ -423,13 +423,13 @@ export class HeldSessions {
     return [...this.guards];
   }
 
-  /** Whether the resume guard holds the session's pids (PRD R95). */
+  /** Whether the resume guard holds the session's pids. */
   isGuarded(sessionId: string): boolean {
     return this.guarded().some(([id]) => id === sessionId);
   }
 
   /**
-   * An input reservation for what the server writes into a session it holds (architecture.md § Typing a message): the session's lane, entered
+   * An input reservation for what the server writes into a session it holds: the session's lane, entered
    * now, so reservations hold it in the order asked, after the operations admitted before them, such as an end or a resume; then a check that the
    * session is still live under the launch the view showed. Refused with why, when the session ended or was resumed under another launch.
    */
@@ -461,7 +461,7 @@ export class HeldSessions {
     return terminal === null ? undefined : this.entries.find((entry) => entry.session === terminal.id && entry.exitedAt === null);
   }
 
-  /** Takes the idle times a roster read found (PRD R95); a session whose read was stale keeps the time read before. */
+  /** Takes the idle times a roster read found; a session whose read was stale keeps the time read before. */
   idleRead(idleSince: Record<string, number>, stale: ReadonlySet<string>): void {
     this.idleSince = new Map([...[...this.idleSince].filter(([id]) => stale.has(id)), ...Object.entries(idleSince).filter(([id]) => !stale.has(id))]);
   }
@@ -510,7 +510,7 @@ export class HeldSessions {
   }
 
   /**
-   * `POST /holder/stop` (PRD R94): stops the held terminal `id` names, a terminal ID, a Volant Code session ID, an agent session ID, current or
+   * `POST /holder/stop`: stops the held terminal `id` names, a terminal ID, a Volant Code session ID, an agent session ID, current or
    * retired, or its first 8 characters. An active session's own process stops through the flow, as Stop does, so its result reaches the flow
    * before a resume decides; a client terminal, such as a Console terminal, ends without its session, through its provider; an orphan ends in
    * the holder directly.

@@ -1,4 +1,4 @@
-// The documents (architecture.md § Web page, Tabs): the artifact tabs and the file tabs. One owner keeps which are open, each by one identity
+// The documents: the artifact tabs and the file tabs. One owner keeps which are open, each by one identity
 // (`artifact:<path>`, `file:<real path>`), their order, which artifacts are closed on every device and which this device has not shown at their
 // version, and opens, closes and reopens them. Reading and drawing a document stay with its reader (localFiles.tsx, artifactReader.ts).
 // Their state is in their slices: the artifact tabs' (artifactsSlice.ts), the file tabs' (localFiles.tsx), the artifacts' documents
@@ -127,7 +127,7 @@ export function documents(ports: DocumentPorts, owners: DocumentOwners) {
     files.open(path, line, choice);
   };
 
-  // Local file links' tabs (architecture.md § Web page); the server decides what a paired device may read (architecture.md § Remote access).
+  // Local file links' tabs; the server decides what a paired device may read.
   const files: LocalFiles = new LocalFiles(store, ports.requests, views, link, session, tabs, repository, {
     show: () => tabs.open(file),
     openArtifact: (path, choice = true) => openArtifactTab(path, choice),

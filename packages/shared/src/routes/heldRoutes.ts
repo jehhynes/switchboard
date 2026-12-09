@@ -1,4 +1,4 @@
-// The page's routes for held sessions (architecture.md § Visibility of held sessions, § Restarting the holder): the held sessions
+// The page's routes for held sessions: the held sessions
 // listed, one stopped, and Restart and resume. Restarting the holder acts on this computer, so it is local-only.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
@@ -6,7 +6,7 @@ import { arrayOf, booleanSchema, expecting, numberSchema, objectOf, stringSchema
 import type { Schema } from './schema.js';
 
 /**
- * A row of Held sessions (PRD R94): the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and attached
+ * A row of Held sessions: the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and attached
  * terminals; an orphan is one no session of the store names.
  */
 export interface HeldView {

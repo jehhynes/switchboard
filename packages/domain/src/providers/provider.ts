@@ -33,7 +33,7 @@ export function sessionViewOf(providers: ProviderDeclarations, session: Session)
   return { displayId: session.shortId, messageResumes: false, waitsOn: session.state === 'waiting' ? 'question' : null, pending: [], held: false, noMessages: unknown, noConsole: `Volant Code has no provider ${session.provider}, so this session has no console here.` };
 }
 
-/** Why a message or resume cannot reach a session (architecture.md § Typing a message). */
+/** Why a message or resume cannot reach a session. */
 export const SESSION_ENDED = 'The session has ended.';
 /** Why an ended session cannot resume: only its work item's latest session continues the work. */
 export const NOT_LATEST = 'A newer session of this work item started; this one cannot resume.';

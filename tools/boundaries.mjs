@@ -254,7 +254,7 @@ function refusal(from, path, specifier, typeOnlyImport, target) {
 
 /**
  * Whether a test in `from` may import a module, `to`: a links entry anywhere, since links entries are browser-safe declarations and recorded
- * fixtures hold real links; any of a module's code in the server's tests, which build the production root with the built-ins (§ 10.1), and in
+ * fixtures hold real links; any of a module's code in the server's tests, which build the production root with the built-ins, and in
  * domain's, whose provider fixtures take the built-in providers' declarations from their source, as domain cannot depend on the modules
  * that depend on it; and its own code in a module's tests.
  */

@@ -20,5 +20,5 @@ startPage(document.getElementById('root')!, {
   reload: () => location.reload(),
 });
 
-// The installed page's shell (architecture.md § Web page, App shell); a browser without service workers, or a refused one, loads the page from the server each time.
+// The installed page's shell; a browser without service workers, or a refused one, loads the page from the server each time.
 void navigator.serviceWorker?.register('/page/sw.js', { scope: '/page/' }).catch(() => {});

@@ -6,8 +6,8 @@ import { block, restoreApproval } from './observation.js';
 import type { EndRecords, SessionStep } from './observation.js';
 
 /**
- * Stop session (PRD R40, R94, R95) and the result of a stop or release the server ran: each transition takes the records it declares and returns
- * the steps the observation store writes, in order (architecture.md § Transitions).
+ * Stop session and the result of a stop or release the server ran: each transition takes the records it declares and returns
+ * the steps the observation store writes, in order.
  */
 
 /**
@@ -16,12 +16,12 @@ import type { EndRecords, SessionStep } from './observation.js';
  */
 export type StopSession = { type: 'stop-session'; resuming?: true } & StopAction;
 
-/** `sessionId` names a held session of the work item to stop, which may be an older one whose end waits for its terminal (PRD R94). */
+/** `sessionId` names a held session of the work item to stop, which may be an older one whose end waits for its terminal. */
 export type StopEvent = { type: 'stop'; workItemId: number; sessionId?: string };
 
 /**
- * `shortId` is the copy the stop targeted; a result for a copy a new ID retired changes nothing (PRD R93). `leftovers`: the stop ended the
- * processes an ended Code Mode session's last run left (PRD R95). `resuming`: the stop ended a resume of the ended session.
+ * `shortId` is the copy the stop targeted; a result for a copy a new ID retired changes nothing. `leftovers`: the stop ended the
+ * processes an ended Code Mode session's last run left. `resuming`: the stop ended a resume of the ended session.
  */
 export type StopResultEvent =
   | { type: 'stop-succeeded'; sessionId: string; reason: StopReason; shortId?: string | null; leftovers?: true; resuming?: true }
@@ -31,13 +31,13 @@ export const STOPPED = 'Stopped by you.';
 
 /**
  * A session that Stop can end, with what its provider stops it with, null for none or an unknown provider, and whether the server is resuming it
- * now: an ended session being resumed is stopped as an active one, so the resume's process is ended (architecture.md § Session lanes).
+ * now: an ended session being resumed is stopped as an active one, so the resume's process is ended.
  */
 export interface StopCandidate {
   session: Pick<Session, 'id' | 'workItemId' | 'state' | 'provider' | 'shortId' | 'lastTree'>;
   target: StopTarget | null;
   resuming?: boolean;
-  /** The resume guard last found processes its last run left, which the work item offers to stop (PRD R95). */
+  /** The resume guard last found processes its last run left, which the work item offers to stop. */
   guarded?: boolean;
 }
 
@@ -57,8 +57,7 @@ export interface StopRecords {
 
 /**
  * Stop asks the provider to end the work item's active session; the work item settles on the stop's result. An older held session of the work
- * item ends the same way. With no active session, the processes an ended held session's last run left are ended, since they can block its resume
- * (PRD R95).
+ * item ends the same way. With no active session, the processes an ended held session's last run left are ended, since they can block its resume.
  */
 export function stop({ item, latest, named }: StopRecords, event: StopEvent): Outcome<{ stop: StopSession }> {
   if (item === null) {
@@ -94,7 +93,7 @@ function retiredStop(session: Pick<Session, 'shortId'>, shortId: string | null |
 
 /**
  * The session ended. A stop the operator asked for blocks its work item with why, or returns it to the approval it waited on, since a stop is not
- * a decision on the approval (PRD R40); a release, or a stop of a session that already reported done, ends it as its process would, so a finished
+ * a decision on the approval; a release, or a stop of a session that already reported done, ends it as its process would, so a finished
  * setup still starts its task.
  */
 export function stopSucceeded({ session, item, approval }: EndRecords, event: Extract<StopResultEvent, { type: 'stop-succeeded' }>, now: number): Outcome<SessionStep[]> {

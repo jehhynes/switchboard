@@ -922,7 +922,7 @@ describe('the web page routes', () => {
     expect((await download({ ...ts, Cookie: paired })).status).toBe(403);
   });
 
-  it("serves the browser extension's download and routes through the page's origin to a signed-in browser (PRD R121)", async () => {
+  it("serves the browser extension's download and routes through the page's origin to a signed-in browser", async () => {
     const { url, access, iframe } = await serve();
     const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
@@ -1476,8 +1476,7 @@ describe('the web page routes', () => {
     expect(other).toMatch(/^vc_page=/);
     expect((await get('/v1/conversation/local-file?pageKey=page-1&path=notes.md', { Cookie: other })).status).toBe(403);
 
-    // A paired device reads files in the session's working folder through its own page key only, never a folder or a file outside it
-    // (architecture.md § Remote access).
+    // A paired device reads files in the session's working folder through its own page key only, never a folder or a file outside it.
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
 
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };

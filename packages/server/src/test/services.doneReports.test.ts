@@ -40,7 +40,7 @@ import { useServicesHome, T0, config, issue, deferred, setup } from './servicesF
 useServicesHome();
 
 describe('Services', () => {
-  it('leaves a done report open while a fresh read lists the ticket as assigned, and blocks it when the recheck still does, without telling the session (PRD R10)', async () => {
+  it('leaves a done report open while a fresh read lists the ticket as assigned, and blocks it when the recheck still does, without telling the session', async () => {
     const { store, source, services, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
@@ -56,7 +56,7 @@ describe('Services', () => {
     expect(store.work.workItem(1)?.error).toBe('The session reported done, but the ticket is still assigned to you.');
   });
 
-  it('finishes a done report once the recheck lists the ticket unassigned, or fails to read (mechanics M34)', async () => {
+  it('finishes a done report once the recheck lists the ticket unassigned, or fails to read', async () => {
     const { store, source, services, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');

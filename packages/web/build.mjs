@@ -1,4 +1,4 @@
-// Builds the web page (architecture.md § Web page) and writes dist/index.js, which carries each of its files as a string, so the server bundle
+// Builds the web page and writes dist/index.js, which carries each of its files as a string, so the server bundle
 // serves the page that matches it without files of its own on disk.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import esbuild from 'esbuild';
 import { pageAssets } from './assets.mjs';
 
 /**
- * The diff viewer (architecture.md § Web page): ES modules with code splitting in dist/diff, so each grammar and theme is a chunk of its own
+ * The diff viewer: ES modules with code splitting in dist/diff, so each grammar and theme is a chunk of its own
  * that loads only when a file needs it, with `shiki/langs` swapped for the grammars in src/diff/langs.ts, and manifest.json naming the build
  * by a hash of every file's name and content and listing the files, which the extension installs in `<Volant Code folder>/web/diff/<build>/` and the server
  * serves only by those names. Answers the build.
@@ -57,7 +57,7 @@ const bundle = async (entry, define = {}) =>
       minify: true,
       write: false,
       logLevel: 'info',
-      // The page's .tsx parts are Preact components (architecture.md § Web page).
+      // The page's.tsx parts are Preact components.
       jsx: 'automatic',
       jsxImportSource: 'preact',
       define,

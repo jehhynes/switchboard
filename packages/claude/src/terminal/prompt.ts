@@ -6,11 +6,11 @@ import { menuCursor } from './input.js';
 
 const RULE = /^\s*[─━]{10,}/;
 const OPTION = /^\s*(❯\s*)?(\d)\.\s+(.*?)\s*$/;
-/** An option as Claude Code draws it without `TERM`, its cursor ">" (mechanics M121), read only on a screen `menuCursor` takes for a menu. */
+/** An option as Claude Code draws it without `TERM`, its cursor ">", read only on a screen `menuCursor` takes for a menu. */
 const ASCII_OPTION = /^\s*([❯>]\s*)?(\d)\.\s+(.*?)\s*$/;
 const TABS = /^\s*←.*→\s*$/;
 
-/** An unnumbered option under the cursor, as a start prompt draws it: indent, cursor, the label (mechanics M70). */
+/** An unnumbered option under the cursor, as a start prompt draws it: indent, cursor, the label. */
 const CURSOR = /^(\s*)[❯>](\s+)(\S.*?)\s*$/;
 
 /**
@@ -98,7 +98,7 @@ function readMenu(rows: readonly string[]): { prompt: ScreenPrompt; numbered: bo
 }
 
 /**
- * A start prompt, such as folder trust (mechanics M70): the cursor's line and the lines beside it indented to its label, one option each,
+ * A start prompt, such as folder trust: the cursor's line and the lines beside it indented to its label, one option each,
  * above an "Enter to confirm" line.
  */
 function readStartPrompt(lines: readonly string[]): { prompt: ScreenPrompt; numbered: boolean } | null {

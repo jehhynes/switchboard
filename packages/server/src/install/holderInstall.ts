@@ -117,7 +117,7 @@ async function withInstallLock<T>(volantFolder: string, work: () => T, waitMs = 
 
 /**
  * Installs the holder build the extension carries into `<Volant Code folder>/holder/<build>/` and names it current. Each build has its own folder because
- * Windows refuses to replace a native module a running holder has loaded (mechanics M76). A complete installed build is never replaced; an
+ * Windows refuses to replace a native module a running holder has loaded. A complete installed build is never replaced; an
  * incomplete one is moved aside and copied again. Other build folders are removed, except the running holder's and one a server reserved in the last
  * 10 minutes. Returns the build, or the error; a failure affects only Code Mode starts.
  */

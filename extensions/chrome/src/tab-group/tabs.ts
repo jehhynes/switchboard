@@ -178,7 +178,7 @@ export function linkRequest(message: unknown): LinkRequest | null {
 }
 
 /**
- * Answers the web page's link request (architecture.md § Browser extension): only the page of the server this copy reaches is heard, a loopback
+ * Answers the web page's link request: only the page of the server this copy reaches is heard, a loopback
  * page for the server on this computer, or the page's own origin for a copy on another device.
  */
 export async function answerLink(request: LinkRequest, origin: string | undefined, serverOrigin: string | null, open: (url: string, deadline?: number) => Promise<unknown>): Promise<{ links: true } | { opened: true } | { error: string }> {

@@ -28,9 +28,9 @@ export interface AppServerRunnerDeps {
   log?(line: string): void;
   created(id: string, threadId: string): void;
   instructions(action: StartAction): string;
-  /** `limit`: the usage or rate limit a failed turn stopped at (architecture.md § Rate limits). */
+  /** `limit`: the usage or rate limit a failed turn stopped at. */
   state(id: string, state: LiveState, detail: string | null, limit?: LimitReading): void;
-  /** A reset time for a limit read earlier, from a rate-limit update that came after the failed turn (architecture.md § Rate limits). */
+  /** A reset time for a limit read earlier, from a rate-limit update that came after the failed turn. */
   limitFound?(id: string, limit: LimitReading): void;
   now(): number;
 }
@@ -45,7 +45,7 @@ export interface UsageWindow {
 
 /** Persistent threads in Codex's built-in daemon; no hook markers and no process kill per thread. */
 /**
- * Whether Codex refused to read or resume a thread because it has no turn yet (mechanics M108): "thread … is not materialized yet;
+ * Whether Codex refused to read or resume a thread because it has no turn yet: "thread … is not materialized yet;
  * thread/turns/list is unavailable before first user message", or a resume's "no rollout found for thread id …". Such a thread has an empty
  * conversation, not a broken one.
  */
@@ -79,7 +79,7 @@ export class AppServerRunner implements SessionRunner {
   readonly #configuring = new Map<string, Promise<void>>();
   readonly #compactions = new Map<string, string>();
   readonly #seenCompactions = new Map<string, Set<string>>();
-  /** Each rate-limit window as the latest `account/rateLimits/updated` gave it, by limit and window (mechanics M100). */
+  /** Each rate-limit window as the latest `account/rateLimits/updated` gave it, by limit and window. */
   readonly #windows = new Map<string, UsageWindow & { full: boolean }>();
   /** The limit each session's last failed turn stopped at, which a later rate-limit update can give a reset. */
   readonly #limits = new Map<string, LimitReading>();
@@ -264,7 +264,7 @@ export class AppServerRunner implements SessionRunner {
 
   /**
    * Resumes an ended session's thread as `configure` does, then leaves it unjoined, so the conversation's next follow rejoins it and the daemon
-   * replays a question or approval that arrived while the session still read as ended (mechanics M92). `check` runs before each write, as for
+   * replays a question or approval that arrived while the session still read as ended. `check` runs before each write, as for
    * `configure`.
    */
   async resumeThread(session: Session, check?: () => string | null): Promise<void> {
@@ -274,7 +274,7 @@ export class AppServerRunner implements SessionRunner {
 
   /**
    * The start's working folder, permissions, artifact folder and model, for a thread the daemon loads again from disk; a loaded thread keeps its
-   * sandbox (mechanics M95).
+   * sandbox.
    */
   #resumeOptions(session: Session): Json {
     const options = this.deps.resumeOptions?.(session);
@@ -295,7 +295,7 @@ export class AppServerRunner implements SessionRunner {
       const compactionId = this.#compactions.get(id) ?? stored?.compactionId ?? null;
       const delivered = this.#instructions.get(id) ?? { hash: stored?.hash, compactionId: stored?.compactionId ?? null };
       if (delivered.hash === createHash('sha256').update(instructions).digest('hex') && delivered.compactionId === compactionId) return;
-      // resume ignores changed developerInstructions on an already loaded thread (mechanics M92).
+      // resume ignores changed developerInstructions on an already loaded thread.
       await this.deps.appServer.request('thread/inject_items', { threadId: id, items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: instructions }] }] }, check);
       this.#rememberInstructions(session.id, id, instructions, compactionId);
     }).finally(() => { if (this.#configuring.get(id) === work) this.#configuring.delete(id); });
@@ -346,7 +346,7 @@ export class AppServerRunner implements SessionRunner {
 
   /**
    * The settings the session's thread ran with when this server first started or joined it, as the daemon answered; else those its options give,
-   * or null with no `resumeOptions`. A settings change found later is measured against them (mechanics M108).
+   * or null with no `resumeOptions`. A settings change found later is measured against them.
    */
   startSettings(session: Session): ThreadSettings | null {
     const answered = session.nativeSessionId === null ? undefined : this.#started.get(session.nativeSessionId);
@@ -361,7 +361,7 @@ export class AppServerRunner implements SessionRunner {
     if (settings !== null && !this.#started.has(threadId)) this.#started.set(threadId, settings);
   }
 
-  /** Whether the thread has a turn; Codex keeps no rollout of a thread before its first, so no other client can resume it yet (mechanics M108). */
+  /** Whether the thread has a turn; Codex keeps no rollout of a thread before its first, so no other client can resume it yet. */
   async hasTurns(threadId: string): Promise<boolean> {
     try {
       const page = await this.deps.appServer.request('thread/turns/list', { threadId, limit: 1, itemsView: 'notLoaded' });
@@ -372,7 +372,7 @@ export class AppServerRunner implements SessionRunner {
     }
   }
 
-  /** The thread's turns, oldest first; none for a thread Codex has not materialized yet, before its first user message (mechanics M108). */
+  /** The thread's turns, oldest first; none for a thread Codex has not materialized yet, before its first user message. */
   async history(threadId: string): Promise<Json[]> {
     const turns: Json[] = [];
     let cursor: string | undefined;
@@ -435,7 +435,7 @@ export class AppServerRunner implements SessionRunner {
         this.#states.set(session.id, state);
         this.#stateGeneration.set(session.id, this.deps.appServer.generation);
         const replayed = state.state === 'failed' && state.detail === 'rate_limit' ? this.#limits.get(session.id) : undefined;
-        // An ended thread that runs again, as after a client outside Volant Code resumed it, is held again under a new launch (PRD R107).
+        // An ended thread that runs again, as after a client outside Volant Code resumed it, is held again under a new launch.
         observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }), ...(session.state === 'ended' ? { launchId: randomUUID() } : {}) });
         } catch (error) {
           // A new thread whose rollout Codex has not written yet cannot be read: its state is not known yet, not failed.
@@ -550,7 +550,7 @@ export class AppServerRunner implements SessionRunner {
 }
 
 /**
- * The limit a failed turn's error names (mechanics M100): `usageLimitExceeded` a usage limit, `rateLimitExceeded` a throttle, with the reset of a
+ * The limit a failed turn's error names: `usageLimitExceeded` a usage limit, `rateLimitExceeded` a throttle, with the reset of a
  * full rate-limit window when an update gave one. Null for any other error.
  */
 export function turnLimit(error: Json, resetsAt: number | null): LimitReading | null {

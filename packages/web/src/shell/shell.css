@@ -1,4 +1,4 @@
-/* The page's shell (architecture.md § Web page): the frame every feature sits in and the pieces several features share, on the theme's
+/* The page's shell: the frame every feature sits in and the pieces several features share, on the theme's
    variables (theme.css). The build puts this file first. */
 /* The page never scrolls or bounces as a whole: its panes scroll themselves, and nothing is wider than the screen. Nothing outside them moves
    either: each pane, popup and dialog that scrolls sets overscroll-behavior: contain, so no drag reaches the page at its end or with nothing to
@@ -31,9 +31,9 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    at least 90% of the width and reads the colour of one over 10 px tall), paints the status bar in its colour and drops the blur it draws over
    the page's top otherwise. Sticky makes each a stacking context, at --vc-z-bar (below). */
 .header, .list-header, .settings-head { position: sticky; top: 0; z-index: var(--vc-z-bar); }
-/* The list's and the conversation's top bars each sit alone in a .bar-frame, as tall as the bar, so their sticky position has no room to move.
+/* The list's and the conversation's top bars each sit alone in a.bar-frame, as tall as the bar, so their sticky position has no room to move.
    Taps on an iPhone reached the content a line or two below a bar while a notice, the search box or the tabs shared its box, the suspected
-   cause (mechanics.md M176): the page cannot scroll, but iOS can pan its visual viewport inside the layout viewport. */
+   cause: the page cannot scroll, but iOS can pan its visual viewport inside the layout viewport. */
 .bar-frame { flex: none; }
 /*
  * The page's layers, lowest first; a layer's own parts (a list's pinned group headings, a menu inside its bar) stack inside it.
@@ -117,10 +117,10 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    so descenders and accents stay inside a text that clips its overflow and the row lays out as before, at the same pixel positions, which
    keeps Chrome's text snapping at 125% scale from undoing the shift. A browser without text-box draws the texts as before. */
 @supports (text-box: trim-both cap alphabetic) { :where(.menu-row, button.picker, button.picker > .picker-text, .tab, .tab-open, .group-head, .row .pill, .change-row, .changes-goto, .list-header .list-title, .tab-menu .title, .provider-option, .opening-note, .hist-now-head, .hist-chip) > :where(:not(.codicon, .file-icon, .menu-gutter, .unread-dot, .count, .group-count, .picker-text, .tab-open, .tab-close, .provider, .provider-option-mark, .source-logo, .change-counts, svg, img)), :where(.change-counts) > * { text-box: trim-both cap alphabetic; padding-block: calc((1lh - 1cap) / 2); } }
-/* A spinner (a codicon-modifier-spin codicon or the mic's starting ring): its box stands still and clips its paint, and only its ::before turns,
+/* A spinner (a codicon-modifier-spin codicon or the mic's starting ring): its box stands still and clips its paint, and only its::before turns,
    smoothly, on its own compositor layer. Chrome takes a turning layer to overlap everything painted after it up to its nearest clip, and moves
-   that content onto layers of its own, where text loses its subpixel antialiasing and may shift as the layers change (mechanics.md M141);
-   the box's clip ends the overlap at the box, 1 px out, so a turning glyph's antialiased corners are not cut. The turning ::before is a whole 1em square with the glyph centred, so it turns about the glyph's
+   that content onto layers of its own, where text loses its subpixel antialiasing and may shift as the layers change;
+   the box's clip ends the overlap at the box, 1 px out, so a turning glyph's antialiased corners are not cut. The turning::before is a whole 1em square with the glyph centred, so it turns about the glyph's
    centre, and paint containment, not layout containment, keeps the box's baseline.
    A spinner spins under reduced motion too: a still loading glyph reads as a half circle, not as work in progress (the operator's decision). */
 .codicon.codicon-modifier-spin, .mic-ring { animation: none; contain: paint; overflow-clip-margin: 1px; }
@@ -208,7 +208,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 :where(html:not(.phone)) .detail-head { background: var(--vc-tab-strip);
   & .tabs { flex: 1; min-width: 0; border-bottom: none; }
 }
-/* The unread mark's 7 px dot (architecture.md § Unread): on a conversation the operator is not looking at and on the button while any has one,
+/* The unread mark's 7 px dot: on a conversation the operator is not looking at and on the button while any has one,
    and on a tab or status while it is unread. In forced colours it takes the system's text colour, which the browser keeps there. */
 .unread-dot { --vc-unread-dot: 7px; flex: none; display: inline-block; width: var(--vc-unread-dot); height: var(--vc-unread-dot); border-radius: 50%; background: var(--vc-badge);
   @media (forced-colors: active) { background: CanvasText; }

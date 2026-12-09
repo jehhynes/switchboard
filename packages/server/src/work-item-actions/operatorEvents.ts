@@ -2,7 +2,7 @@
 import type { FlowEvent } from '../flow/flow.js';
 import type { RowOperatorEvent } from '../read-model/rows.js';
 
-/** Operator events a page's row controls may post (PRD R27). */
+/** Operator events a page's row controls may post. */
 const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment']);
 
 /** An operator event from a page's row control. The core validates its target and refuses what does not apply; a snooze names its wake time or null. */

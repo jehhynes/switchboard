@@ -28,7 +28,7 @@ function loggedDetail(detail: object | null): string | null {
 /** A triage without its context, which History does not show. */
 export type HistoryTriage = Omit<Triage, 'context'>;
 
-/** Who caused an event (PRD R59). */
+/** Who caused an event. */
 export type Actor = 'operator' | 'session' | 'source' | 'triage' | 'server';
 
 /** A flow event as the activity log records it, before it has an ID. */
@@ -47,19 +47,19 @@ export interface EventRecord {
 export interface HistoryEvent extends Omit<EventRecord, 'triageId'> {
   id: number;
   refused: string | null;
-  /** The fact the event's transition recorded, or `changed` (architecture.md § Store). */
+  /** The fact the event's transition recorded, or `changed`. */
   fact: HistoryFact;
   /** Only the changes to this ticket's rows, one list for each write that made them. */
   changes: Change[][];
 }
 
-/** Everything recorded about a ticket, for History (PRD R59). */
+/** Everything recorded about a ticket, for History. */
 export interface TicketHistory {
   ticket: Ticket;
   /** Newest first, each with its sessions, triages and kept states oldest first; no task prompt. */
   /**
    * `prompted`: the work item has a task prompt, which a session registered under an earlier server lacks; `prompt`: the prompt of an ad-hoc or task work
-   * item, which has no ticket elsewhere to show it (PRD R59).
+   * item, which has no ticket elsewhere to show it.
    */
   workItems: (Omit<WorkItem, 'taskPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; states: ConversationState[] })[];
   /** Pool triages no pick attached to a work item, oldest first. */
@@ -114,11 +114,11 @@ export class Store {
   readonly sessions: SessionQueries;
   /** Code Mode sessions' conversations, states and what belongs to them, written outside the activity log. */
   readonly conversations: ConversationQueries;
-  /** Assignment claims (architecture.md § Store). */
+  /** Assignment claims. */
   readonly claims: ClaimQueries;
-  /** Commands that created work, by sign-in, command and operation ID (architecture.md § Store). */
+  /** Commands that created work, by sign-in, command and operation ID. */
   readonly operations: OperationQueries;
-  /** Each schedule's last check (architecture.md § Store). */
+  /** Each schedule's last check. */
   readonly schedules: ScheduleStateQueries;
   /** The event whose changes are recorded; its ID is null until it is stored, and `writes` counts its recorded writes. */
   #event: (EventRecord & { id: number | null; fact: boolean; writes: number }) | null = null;
@@ -172,7 +172,7 @@ export class Store {
   }
 
   /**
-   * Opens the database for reading only, as the server's snapshot worker does (architecture.md § Server lifecycle); the server's own connection has
+   * Opens the database for reading only, as the server's snapshot worker does; the server's own connection has
    * opened it first, so a schema of another version is refused.
    */
   static openReadOnly(path: string): Store {
@@ -224,7 +224,7 @@ export class Store {
     }
   }
 
-  /** Starts recording changes under `record` (PRD R59). An event is stored on its first recorded change, or at once with `logWithoutChanges`. */
+  /** Starts recording changes under `record`. An event is stored on its first recorded change, or at once with `logWithoutChanges`. */
   beginEvent(record: EventRecord, { logWithoutChanges = false }: { logWithoutChanges?: boolean } = {}): void {
     this.#event = { ...record, id: null, fact: false, writes: 0 };
 
@@ -344,7 +344,7 @@ export class Store {
     return Number(this.#db.prepare(sql).run(values).lastInsertRowid);
   }
 
-  /** Deletes a work item with its triages, sessions, comments and activity, so History does not show it (PRD R10, R120); its children keep no parent. */
+  /** Deletes a work item with its triages, sessions, comments and activity, so History does not show it; its children keep no parent. */
   deleteWorkItem(id: number): void {
     this.#bump(this.work.workItem(id)?.ticketId ?? null);
 
@@ -353,7 +353,7 @@ export class Store {
     // A pick attaches pool triages logged before the work item existed, so their activity is found by triage too.
     this.#deleteActivity('workItemId = :id OR triageId IN (SELECT value FROM json_each(:triageIds))', { id, triageIds });
 
-    // Foreign keys delete the rows the work item owns: its sessions and their conversations, and its page state (architecture.md § Data model).
+    // Foreign keys delete the rows the work item owns: its sessions and their conversations, and its page state.
     this.work.deleteWorkItem(id);
     this.conversations.forgetDeleted();
   }
@@ -374,7 +374,7 @@ export class Store {
     this.#db.prepare('INSERT INTO sourceStates (name, enabled) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET enabled = excluded.enabled').run(name, enabled ? 1 : 0);
   }
 
-  /** Forgets the state of every source not in `names`, so a source removed and added again starts off (PRD R3). */
+  /** Forgets the state of every source not in `names`, so a source removed and added again starts off. */
   keepSourceStates(names: string[]): void {
     this.#db.prepare(`DELETE FROM sourceStates WHERE name NOT IN (SELECT value FROM json_each(?))`).run(JSON.stringify(names));
   }
@@ -394,7 +394,7 @@ export class Store {
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),
       sessions: this.sessions.sessionsFor(item.id),
       triages: triages.filter((triage) => triage.workItemId === item.id),
-      // The states the store keeps, oldest first (architecture.md § States).
+      // The states the store keeps, oldest first.
       states: this.conversations.workItemStates(item.id),
     }));
     const changes = new Map<number, Map<number, Change[]>>();

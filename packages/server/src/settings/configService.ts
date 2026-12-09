@@ -20,7 +20,7 @@ export interface ConfigServiceDeps {
 }
 
 /**
- * The settings and playbooks in force, read from settings.json, which is read again when it changes (PRD R42), with the source plugins it names;
+ * The settings and playbooks in force, read from settings.json, which is read again when it changes, with the source plugins it names;
  * each reload is told to the listeners in the order they were added.
  */
 export class ConfigService {
@@ -106,7 +106,7 @@ export class ConfigService {
 
       const next = configOf(read, this.deps.providers, this.config, this.deps.recorded(), resolved);
 
-      // A rejected file keeps the settings in force, and with them their plugins (PRD R42).
+      // A rejected file keeps the settings in force, and with them their plugins.
       if (next.settingsError === null) {
         this.deps.plugins.current = resolved;
       }

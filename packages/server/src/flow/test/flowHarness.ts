@@ -83,7 +83,7 @@ export class Harness {
   #uuids = 0;
   /** The built-in providers' session parts, which read Install hooks from this harness's settings. */
   readonly #providers = builtInSessions(() => this.settings.sessions.installHooks);
-  /** Sessions whose conversation holds an unanswered question card, as the server reads it (PRD R103). */
+  /** Sessions whose conversation holds an unanswered question card, as the server reads it. */
   readonly questionCards = new Set<string>();
   /** The sessions the server's resume guard holds leftover pids for. */
   readonly guarded = new Set<string>();
@@ -146,7 +146,7 @@ export class Harness {
       throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
     }
 
-    // A held Claude session's ID and launch are chosen before its start (PRD R93).
+    // A held Claude session's ID and launch are chosen before its start.
     this.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: action.nativeSessionId ?? null, shortId, ...(action.launchId === undefined ? {} : { launchId: action.launchId }) });
 
     return action.sessionId;

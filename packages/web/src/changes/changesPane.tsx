@@ -1,4 +1,4 @@
-// The Changes tab's view in its pane (PRD R118, architecture.md § Web page, Diffs): its tree, its bar with the list's counts, toggles and
+// The Changes tab's view in its pane: its tree, its bar with the list's counts, toggles and
 // menus, and the diffs under it (changesDiffs.tsx); it draws the `changes` slice (changesSlice.ts) and its controls run that slice's commands.
 import type { VNode } from 'preact';
 import { useReducer, useRef } from 'preact/hooks';

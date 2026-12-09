@@ -1,4 +1,4 @@
-// The server's ports the composer's modules call through (architecture.md § Web page, Requests).
+// The server's ports the composer's modules call through.
 import type { Route as Declared } from '@volant/shared/routes/route';
 import type { Called } from '../connection/call.js';
 import type { Answer, RequestDeps } from '../connection/request.js';

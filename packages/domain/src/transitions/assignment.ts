@@ -8,12 +8,11 @@ import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { PolledTicket } from '../contract/source.js';
 
 /**
- * Assignment and the pool: what a source's poll changes, and the operator's pick of a pool ticket (PRD R7, R10, R47, R48, R85, R88). Each
- * transition takes the records it declares and the event, and returns a refusal or the changes the caller writes in the event's transaction
- * (architecture.md § Transitions).
+ * Assignment and the pool: what a source's poll changes, and the operator's pick of a pool ticket. Each
+ * transition takes the records it declares and the event, and returns a refusal or the changes the caller writes in the event's transaction.
  */
 
-/** A claim's key as the poll read it again; `key` is null when the ticket is no longer assigned to the operator (PRD R85). */
+/** A claim's key as the poll read it again; `key` is null when the ticket is no longer assigned to the operator. */
 export interface AssignmentRead {
   ticketId: number;
   expectedKey: string;
@@ -21,13 +20,13 @@ export interface AssignmentRead {
 }
 
 /**
- * A complete poll of one source, its confirming reads included (PRD R88). A failed poll is `poll-failed`, which changes nothing, so no
+ * A complete poll of one source, its confirming reads included. A failed poll is `poll-failed`, which changes nothing, so no
  * transition here receives one.
  */
 export type PollEvent = { type: 'poll'; source: string; tickets: PolledTicket[]; assignments?: AssignmentRead[] };
-/** `guidance` is added to the task session's prompt (PRD R77); `playbook` replaces triage's choice (PRD R35). */
+/** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice. */
 export type PickEvent = { type: 'pick'; ticketId: number; guidance?: string | null; playbook?: string | null };
-/** Triage again for a pool ticket whose triage failed or chose wrongly (PRD R47). */
+/** Triage again for a pool ticket whose triage failed or chose wrongly. */
 export type RetriagePoolEvent = { type: 'retriage-pool'; ticketId: number };
 /** A worktree the server found by the source's branch convention for one of its tickets. */
 export type WorktreeFoundEvent = { type: 'worktree-found'; source: string; sourceKey: string; path: string; branch: string };
@@ -48,7 +47,7 @@ export type TicketWrite =
   | { id: number | null; sourceKey: string; patch: Partial<NewTicket>; pool: 'left' | 'entered' | null; assignment: 'arrived' | 'departed' | null };
 
 export interface PollChanges {
-  /** Claims the poll found unassigned or reassigned, to release before writing the tickets (PRD R85). */
+  /** Claims the poll found unassigned or reassigned, to release before writing the tickets. */
   released: { ticketId: number; reason: 'unassigned' | 'reassigned' }[];
   tickets: TicketWrite[];
 }
@@ -70,7 +69,7 @@ export interface ArrivalChanges {
 export type DepartingItem = Pick<WorkItem, 'id' | 'status' | 'unassignedAt'> & {
   /** Its latest session, or null when it never had one. */
   latest: Pick<Session, 'kind' | 'state' | 'outcome'> | null;
-  /** Its latest session's pending done check, or null (PRD R10). */
+  /** Its latest session's pending done check, or null. */
   doneCheck: DoneCheck | null;
   /** A triage of it is running. */
   triaging: boolean;
@@ -90,7 +89,7 @@ export interface PoolRecords {
 }
 
 export interface PickRecords extends PoolRecords {
-  /** The loaded playbooks, which the operator's playbook choice is checked against (PRD R35). */
+  /** The loaded playbooks, which the operator's playbook choice is checked against. */
   playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>;
 }
 
@@ -120,7 +119,7 @@ function newWorkItem(ticketId: number, now: number, fields: Pick<NewWorkItem, 'p
 }
 
 /**
- * The ticket's arrival time: when it entered the source's scope (PRD R53). The source's time wins, because its scope can be wider than the assigned state and
+ * The ticket's arrival time: when it entered the source's scope. The source's time wins, because its scope can be wider than the assigned state and
  * the pool, such as a GitHub issue on another status. Without one, the ticket keeps its time, or takes this poll's when it has none.
  */
 function arrivedAt(known: Pick<KnownTicket, 'arrivedAt'> | null, entry: PolledTicket, now: number): number | null {
@@ -128,7 +127,7 @@ function arrivedAt(known: Pick<KnownTicket, 'arrivedAt'> | null, entry: PolledTi
 }
 
 /**
- * PRD R7, R47, R85, R88: stores what the poll read, and names each ticket that entered or left the assigned state or the pool. A ticket the
+ * stores what the poll read, and names each ticket that entered or left the assigned state or the pool. A ticket the
  * source holds as assigned or in the pool that the poll leaves out has left both, since the source confirmed it before the poll completed.
  */
 export function poll({ tickets }: PollRecords, event: PollEvent, now: number): { changes: PollChanges; fact: Extract<AssignmentFact, { type: 'claim-released' }> | null } {
@@ -175,7 +174,7 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
       continue;
     }
 
-    // A ticket whose claim was released returns to the operator's work (PRD R85).
+    // A ticket whose claim was released returns to the operator's work.
     const returned = known.id !== null && released.some((release) => release.ticketId === known.id);
 
     writes.push({
@@ -199,8 +198,8 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
 }
 
 /**
- * PRD R7, R48: a ticket that entered the assigned state gets a work item, unless it already has an open one, such as a picked pool ticket's,
- * which continues, or another session's claim holds it (PRD R85).
+ * a ticket that entered the assigned state gets a work item, unless it already has an open one, such as a picked pool ticket's,
+ * which continues, or another session's claim holds it.
  */
 export function arrival({ ticket, open }: ArrivalRecords, now: number): ArrivalChanges {
   if (ticket.claimKey != null) {
@@ -208,7 +207,7 @@ export function arrival({ ticket, open }: ArrivalRecords, now: number): ArrivalC
   }
 
   if (open.length > 0) {
-    // Assigned again: the deferred unassignment no longer applies (PRD R10).
+    // Assigned again: the deferred unassignment no longer applies.
     return { insert: null, resumed: open.filter((item) => item.unassignedAt !== null).map((item) => item.id) };
   }
 
@@ -216,7 +215,7 @@ export function arrival({ ticket, open }: ArrivalRecords, now: number): ArrivalC
 }
 
 /**
- * PRD R10: a work item is deleted when it never had a session, done when no session is active or its session reported done, otherwise when
+ * a work item is deleted when it never had a session, done when no session is active or its session reported done, otherwise when
  * the active session reports or ends. A running triage also defers the deletion, so its row keeps holding a `triage.concurrency` slot until
  * the classifier finishes.
  */
@@ -243,7 +242,7 @@ export function departure(items: readonly DepartingItem[]): DepartureChange[] {
 }
 
 /**
- * PRD R47: a ticket that left the pool without a pick loses its ended pool triages, so it is triaged again if it returns. A running one is kept
+ * a ticket that left the pool without a pick loses its ended pool triages, so it is triaged again if it returns. A running one is kept
  * until it ends, so it still counts toward `triage.concurrency` and a work item on the ticket waits for it rather than starting a second. A
  * ticket back in the pool drops a pool triage still running from before it left, so the new entry is triaged afresh.
  */
@@ -259,7 +258,7 @@ function poolRefusal({ ticket, open }: PoolRecords): string | null {
   return open ? 'The ticket already has a work item.' : null;
 }
 
-/** PRD R48: a queued work item with the pool triage's playbook, or the operator's choice (PRD R35); its task session's skill claims the ticket. */
+/** a queued work item with the pool triage's playbook, or the operator's choice; its task session's skill claims the ticket. */
 export function pick(records: PickRecords, event: PickEvent, now: number): Outcome<PickChanges, AssignmentFact> {
   const refused = poolRefusal(records);
 
@@ -292,7 +291,7 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
   };
 }
 
-/** PRD R47: drops the pool ticket's triages, so it is triaged again; refused while one runs. */
+/** drops the pool ticket's triages, so it is triaged again; refused while one runs. */
 export function retriagePool(records: PoolRecords): Outcome<{ deleted: number[] }, AssignmentFact> {
   const refused = poolRefusal(records) ?? (records.triages.some((triage) => triage.endedAt === null) ? 'Triage is already running.' : null);
 

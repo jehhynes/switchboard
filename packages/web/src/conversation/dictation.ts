@@ -1,4 +1,4 @@
-// Dictation with the browser's own speech recognition (architecture.md § Dictation): Chrome, Edge and Safari have it, Firefox does not. What
+// Dictation with the browser's own speech recognition: Chrome, Edge and Safari have it, Firefox does not. What
 // you say goes into the composer's box, where you edit it and press Send; nothing is sent by itself.
 import type { MicState } from './voiceControls.js';
 

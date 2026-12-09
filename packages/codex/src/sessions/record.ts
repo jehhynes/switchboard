@@ -6,7 +6,7 @@ export interface DeliveredInstructions {
   compactionId: string | null;
 }
 
-/** Codex's record of a session it runs as a thread of the server's app-server (PRD R107): the instructions last delivered to it, if any. */
+/** Codex's record of a session it runs as a thread of the server's app-server: the instructions last delivered to it, if any. */
 export interface ThreadRecord {
   instructions: DeliveredInstructions | null;
 }

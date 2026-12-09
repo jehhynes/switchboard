@@ -11,7 +11,7 @@ export interface RemoteSettings {
 }
 
 /**
- * The names and logins the web page is served to through tailscale serve (architecture.md § Remote access), read at start and again when
+ * The names and logins the web page is served to through tailscale serve, read at start and again when
  * web.remoteHosts, web.remoteLogins or web.tailscale changes; with web.tailscale, this machine's Tailscale name and owner join them once
  * `tailscale status` answers. Each change is told to the listener, which ends the open streams it no longer allows.
  */

@@ -1,6 +1,6 @@
 # Codex fixtures
 
-Recorded on 2026-10-10 with Codex CLI 0.160.0 on Windows 11 in a scratch repository (mechanics M31); paths under the user profile are replaced by `C:/Users/operator`.
+Recorded on 2026-10-10 with Codex CLI 0.160.0 on Windows 11 in a scratch repository; paths under the user profile are replaced by `C:/Users/operator`.
 
 | File | What |
 |---|---|

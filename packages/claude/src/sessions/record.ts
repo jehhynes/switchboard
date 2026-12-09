@@ -1,6 +1,6 @@
 import type { ProviderRecord, Session } from '@volant/domain/model';
 
-/** Claude's record of a session it holds in the terminal holder (PRD R93): whether it runs in Code Mode, as `sessions.codeMode` said at its start; its resumes keep it. */
+/** Claude's record of a session it holds in the terminal holder: whether it runs in Code Mode, as `sessions.codeMode` said at its start; its resumes keep it. */
 export interface HeldRecord {
   codeMode: boolean;
 }
@@ -20,7 +20,7 @@ export function heldOf(session: Pick<Session, 'provider' | 'providerRecord'>): H
   return typeof data === 'object' && data !== null && typeof (data as Partial<HeldRecord>).codeMode === 'boolean' ? { codeMode: (data as HeldRecord).codeMode } : null;
 }
 
-/** Whether Volant Code holds the session in the terminal holder (PRD R93, R95). */
+/** Whether Volant Code holds the session in the terminal holder. */
 export function isHeld(session: Pick<Session, 'provider' | 'providerRecord'>): boolean {
   return heldOf(session) !== null;
 }

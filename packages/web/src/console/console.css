@@ -1,4 +1,4 @@
-/* The console (architecture.md § Web page): the held session's terminal, with no bar above it: the focus border shows that it types. It fills its pane and
+/* The console: the held session's terminal, with no bar above it: the focus border shows that it types. It fills its pane and
    nothing round it scrolls: the font fits the screen to the pane, so xterm.js's scrollback is the only scroller. */
 .scroll.console-pane { display: flex; flex-direction: column; padding: 0 0 var(--vc-end); overflow: hidden; background: var(--vc-terminal-background); }
 /* The console takes the page's scheme, as its terminal does (consoleColors.ts), on the terminal's background. */

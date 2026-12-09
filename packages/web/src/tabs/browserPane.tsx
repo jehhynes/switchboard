@@ -1,4 +1,4 @@
-// The Browser pane (architecture.md § Embedded link tabs): the slot the extension's host shows the website frame over, with the ordinary page's
+// The Browser pane: the slot the extension's host shows the website frame over, with the ordinary page's
 // toolbar, or, without the extension, the link offered in a browser tab and the extension's download.
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';

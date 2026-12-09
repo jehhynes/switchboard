@@ -11,7 +11,7 @@ const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Read
 
 /**
  * The server's board tickets (`GET /cards`), or null when the server does not answer by the route's deadline or answers with something else, such
- * as a server older than PRD R67.
+ * as an older server without board cards.
  */
 export async function readBoardTickets(fetchUrl: FetchWithSignal, routes: ServerRoutes = LOCAL_ROUTES): Promise<BoardTicket[] | null> {
   try {
@@ -41,12 +41,12 @@ function pill(doc: Document, ticket: BoardTicket): HTMLElement {
   const namespace = doc.createElement('span');
 
   element.className = PILL;
-  // A link to the ticket's work item in Volant Code, which open.ts follows on a click or Enter (PRD R69).
+  // A link to the ticket's work item in Volant Code, which open.ts follows on a click or Enter.
   element.tabIndex = 0;
   element.setAttribute('role', 'link');
   element.dataset['volantGroup'] = ticket.snoozed ? 'snoozed' : ticket.group;
 
-  // The list row's stripe colour: error, warning or turn (PRD R27, R67).
+  // The list row's stripe colour: error, warning or turn.
   if (ticket.stripe != null) {
     element.dataset['volantTone'] = ticket.stripe;
   }
@@ -136,7 +136,7 @@ function update(pill: Element, wanted: Element): void {
 
 /**
  * Puts a pill after the issue reference in each loaded card's header and each table row's title, with the list row's mark and
- * the playbook Volant Code chose, coloured as the list row's stripe (PRD R67). A pill that matches its ticket is left alone, so a
+ * the playbook Volant Code chose, coloured as the list row's stripe. A pill that matches its ticket is left alone, so a
  * pass that changes nothing makes no mutation, and one whose ticket changed is updated in place.
  */
 export function applyPills(root: ParentNode, tickets: ReadonlyMap<string, BoardTicket>): void {

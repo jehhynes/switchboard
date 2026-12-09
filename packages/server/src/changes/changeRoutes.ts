@@ -6,7 +6,7 @@ import type { PageStack } from './stack.js';
 import type { PageTree } from './tree.js';
 
 /**
- * The Changes and Files tabs' routes, read in the page's shown conversation's worktree (architecture.md § Web page): the changes, a diff and a
+ * The Changes and Files tabs' routes, read in the page's shown conversation's worktree: the changes, a diff and a
  * file, the stacked bases, the tree and its search, and a changed file ticked viewed, or its tick cleared, for every device.
  */
 export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageTree): RouteHandler[] {

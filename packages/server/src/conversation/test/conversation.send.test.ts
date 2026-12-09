@@ -179,7 +179,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     service.stop();
   });
 
-  it("types the server's continue text after a usage limit through the same guarded input, with no window, and refuses a session it cannot type into (architecture.md § Rate limits)", async () => {
+  it("types the server's continue text after a usage limit through the same guarded input, with no window, and refuses a session it cannot type into", async () => {
     const { service, held, store } = setupSend();
 
     expect(service.continueAfterLimit('s2', 'Continue.')).toBeNull();

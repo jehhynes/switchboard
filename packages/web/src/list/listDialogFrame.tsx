@@ -1,4 +1,4 @@
-// The frame of the list header's dialogs (architecture.md § Web page, Dialogs).
+// The frame of the list header's dialogs.
 import type { ComponentChildren } from 'preact';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 

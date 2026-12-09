@@ -1,4 +1,4 @@
-// The end of a search's results (PRD R63), after the list while the search filters it (search.ts).
+// The end of a search's results, after the list while the search filters it (search.ts).
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
 

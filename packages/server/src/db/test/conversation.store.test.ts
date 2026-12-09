@@ -25,7 +25,7 @@ const reply = (id: string, at: number, patch: Partial<ConversationReply> = {}): 
 const noPrimary = { primaryResponse: null } as const;
 
 describe('conversation store', () => {
-  it('keeps the questions a message answered, null for one stored without them, and the dismissed questions until a message tells the session (PRD R103)', () => {
+  it('keeps the questions a message answered, null for one stored without them, and the dismissed questions until a message tells the session', () => {
     const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const answers = [{ replyId: 'r1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' as const }, { replyId: 'r1', slug: 'keep-route', letters: [], other: '', via: 'card' as const, dismissed: true }];
@@ -53,7 +53,7 @@ describe('conversation store', () => {
     expect(store.conversations.dismissals('s1').map((one) => one.reportedIn)).toEqual([null, null, null]);
   });
 
-  it('advances a session\'s conversation revision on each write to its items, dismissals or carried questions, and on no read (PRD R103)', () => {
+  it('advances a session\'s conversation revision on each write to its items, dismissals or carried questions, and on no read', () => {
     const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const revisions: string[] = [];
@@ -87,7 +87,7 @@ describe('conversation store', () => {
     expect(store.conversations.conversationRevision('s1')).toBe(now);
   });
 
-  it('hands the items retention deletes to beforePrune, oldest first, and keeps carried questions until replaced (PRD R103)', () => {
+  it('hands the items retention deletes to beforePrune, oldest first, and keeps carried questions until replaced', () => {
     const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
     const pruned: string[][] = [];

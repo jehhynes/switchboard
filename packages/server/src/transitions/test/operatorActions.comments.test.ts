@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Harness, HOUR, issue, T0 } from '../../flow/test/flowHarness.js';
 
-describe('Comments (PRD R87)', () => {
+describe('Comments', () => {
   it('adds a trimmed comment to an open or done work item and logs its text, oldest first', () => {
     const h = new Harness();
     h.poll(issue('1'));
@@ -30,7 +30,7 @@ describe('Comments (PRD R87)', () => {
     expect(h.store.work.commentsFor(1)).toEqual([]);
   });
 
-  it('deletes the comments with their work item (PRD R120)', () => {
+  it('deletes the comments with their work item', () => {
     const h = new Harness();
     h.poll(issue('1'));
     h.act({ type: 'comment', workItemId: 1, text: 'Note' });

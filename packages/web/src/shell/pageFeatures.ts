@@ -1,4 +1,4 @@
-// The page's slices and features (architecture.md § Web page, State), built in the order their subscriptions need, each given the others'
+// The page's slices and features, built in the order their subscriptions need, each given the others'
 // selectors and commands it uses, with the page's tab kinds registered in strip order and each work item's tabs put back as it opens.
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
@@ -138,7 +138,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   /** Whether History and Artifacts are a column of their own beside the conversation. */
   const wide = (): boolean => shownLayout.wide();
-  // The installed page, as Chrome opens it from its own window (architecture.md § Web page): its stream says it is installed, since
+  // The installed page, as Chrome opens it from its own window: its stream says it is installed, since
   // `alerts.surface: auto` raises needs-you alerts only there, and on this computer it opens a row's web link in the default browser.
   const standalone = (): boolean => deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
@@ -154,7 +154,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const moments = pageMoments();
   // An open file tab, and the Files tab's file on disk, are read again this often while in view, so a file the session changes shows its new version.
   const filePollMs = deps.filePollMs ?? FILE_POLL_MS;
-  // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
+  // File type icons, whose mapping loads the first time a list draws one.
   const dropFileIcons = pageFileIcons(store, (...args) => readFetch(...args));
 
   // Mermaid's diagrams in Markdown output (diagrams.ts), none without Mermaid.
@@ -301,9 +301,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Resume of the ended session shown (resume.ts).
   const resuming = resume(store, { callRoute, session, newOp, toast: toastBox });
 
-  // The list's header: the source icons, search and More Actions (architecture.md § Web page).
+  // The list's header: the source icons, search and More Actions.
   watchPictures(root, signal);
-  // Settings over the whole page (architecture.md § Web page); it reads settings.json again when the page comes back.
+  // Settings over the whole page; it reads settings.json again when the page comes back.
   const settingsHost = shell.settings;
   const settingsPane = settings(settingsHost, {
     post,
@@ -392,7 +392,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', holdViewport(window));
   signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
-  // ---- Interactions (interactions.ts): question cards (PRD R103), a provider's requests and prompts in the terminal ----
+  // ---- Interactions (interactions.ts): question cards, a provider's requests and prompts in the terminal ----
   const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer);
   // What the Chat tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(

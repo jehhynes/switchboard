@@ -1,4 +1,4 @@
-// The New session form (PRD R122), drawn from the `newSession` slice (newSession.ts), with the folder browser over it.
+// The New session form, drawn from the `newSession` slice (newSession.ts), with the folder browser over it.
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { GrowingText } from '../dialogs/grow.js';
@@ -44,7 +44,7 @@ function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; labe
 
 /**
  * The form: Folder, Provider (hidden with one installed), Model, an optional First message, Run as once there is one, and More options' Run a
- * schedule now (PRD R82), which hides the other fields; or the folder browser over it. `local`: whether the page is this computer's.
+ * schedule now, which hides the other fields; or the folder browser over it. `local`: whether the page is this computer's.
  */
 export function NewSessionForm({ session, header, local }: { session: NewSession; header: PageHeader | null; local: boolean }) {
   const form = session.get();

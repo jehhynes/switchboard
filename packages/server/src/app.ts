@@ -34,7 +34,7 @@ export interface PageAppDeps {
 }
 
 /**
- * The page port (architecture.md § Web page): a page's sign-in and its stream's page key, opened and closed with its scope, alert target and
+ * The page port: a page's sign-in and its stream's page key, opened and closed with its scope, alert target and
  * notices; its console; the remote devices let in; and the page's own URL once served.
  */
 export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'conversation' | 'page' | 'attachPageUrl' | 'attachRemote'> {

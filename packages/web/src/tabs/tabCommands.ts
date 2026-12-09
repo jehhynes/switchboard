@@ -1,4 +1,4 @@
-// The tab choice's commands (architecture.md § Web page, State): the tab each pane shows (`TabChoice`, which the page's tab kinds register into
+// The tab choice's commands: the tab each pane shows (`TabChoice`, which the page's tab kinds register into
 // once built), choosing, showing and closing a tab, and the tab kept for the shown work item in the server for every device. Its `savedTabs`
 // slice holds the tabs the server keeps for the shown work item, from its `hello` and each `tabs` event, with this page's choice over them
 // until the server echoes it. Only this module writes it.
@@ -198,7 +198,7 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
     fold: (): void => choice().fold(),
     saveTab,
     /**
-     * Closes a tab with a close mark: History, a link, an artifact or a file (architecture.md § Web page), through its kind. Closing the tab shown
+     * Closes a tab with a close mark: History, a link, an artifact or a file, through its kind. Closing the tab shown
      * shows its neighbour in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
      * a narrow one; closing another changes nothing else. What shows next is no choice of the operator's, so it posts no `page-tabs`; only an
      * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).

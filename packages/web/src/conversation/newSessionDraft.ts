@@ -1,4 +1,4 @@
-// New session in this work item… (architecture.md § Web page): an empty draft in the shown work item whose composer types the new session's first
+// New session in this work item…: an empty draft in the shown work item whose composer types the new session's first
 // message, in a provider chosen from those installed, kept over a reload; nothing starts until that message is sent. The `newDraft` slice holds
 // the draft; only this module writes it, and the page's header and Chat tab read it through `drafting`.
 import { PAGE_SESSION, PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';

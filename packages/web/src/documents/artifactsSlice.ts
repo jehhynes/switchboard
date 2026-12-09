@@ -1,4 +1,4 @@
-// The artifact tabs' state (architecture.md § Web page, Tabs; State): the `artifacts` slice holds the work item's artifacts and their folder from
+// The artifact tabs' state: the `artifacts` slice holds the work item's artifacts and their folder from
 // the page's stream, the artifact whose tab is chosen, this page's closes and reopens on their way to the server, and which artifact versions this
 // device has shown. Only this module writes it; the documents (documents.ts) read it through its selectors and act through its commands.
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';

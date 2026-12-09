@@ -28,21 +28,20 @@ export interface ServerApp {
   windowClosed?(key: string): void;
   /** Opens a page's conversation stream; null for a key no page holds. */
   conversation?(key: string, write: (frame: string) => void): { close(): void } | null;
-  /** The web page's routes (architecture.md § Web page). */
+  /** The web page's routes. */
   page?: PageRoutes;
   /** The web page's fixed port, `web.port` as the server started; 0 for none. */
   pagePort?(): number;
-  /** The browser extension's routes, served on the extension port and the page's origin (architecture.md § Browser extension). */
+  /** The browser extension's routes, served on the extension port and the page's origin. */
   extensionRoutes?: readonly ExtensionRouteHandler[];
   /** Gives the app the way to end the remote page streams that a change of remote access no longer allows. */
   attachRemote?(changed: () => void): void;
-  /** Gives the app the local web page's URL once it is served, which a needs-you system notification opens (PRD R65). */
+  /** Gives the app the local web page's URL once it is served, which a needs-you system notification opens. */
   attachPageUrl?(url: () => Promise<string>): void;
-  /** While true, the server does not exit for lack of clients (PRD R43). */
+  /** While true, the server does not exit for lack of clients. */
   busy(): boolean;
   /**
-   * Stops the app admitting operations until `resume`, and names those still running, for the restart onto a new build (architecture.md § Server
-   * lifecycle).
+   * Stops the app admitting operations until `resume`, and names those still running, for the restart onto a new build.
    */
   pause?(): { busy: readonly string[]; resume(): void };
   /** Stops the app, resolving once no operation uses its store and the store is closed. */
@@ -69,7 +68,7 @@ export interface ServeOptions {
   app?: () => Promise<ServerApp>;
   /** The pid of the server this one takes over from, whose lock it waits for (`--takeover`). */
   takeover?: number;
-  /** Restarts onto the installed bundle when that is another build (architecture.md § Server lifecycle). */
+  /** Restarts onto the installed bundle when that is another build. */
   restart?: RestartOptions;
 }
 

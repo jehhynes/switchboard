@@ -1,5 +1,5 @@
 /**
- * The tags a reply can carry (architecture.md § Conversation), from claude-collab's `screen-reader.js`, `rewrite.js`, `status.js` and `tts.js`. The screen
+ * The tags a reply can carry, from claude-collab's `screen-reader.js`, `rewrite.js`, `status.js` and `tts.js`. The screen
  * draws inline code without its backticks, so the screen reader puts them back (`lineText`), and a quoted tag such as "the `[rewrite]` rule"
  * is never the tag.
  */
@@ -35,7 +35,7 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 /** A line that is only the state tag, kept apart when the screen's wrapped lines are joined. */
 export const isStateLine = (line: string): boolean => STATE_LINE.test(line);
 
-/** A state a reply carries (architecture.md § States): its headline, for the list row, and its Markdown body, or null. */
+/** A state a reply carries: its headline, for the list row, and its Markdown body, or null. */
 export interface ReplyState {
   headline: string;
   body: string | null;
@@ -96,7 +96,7 @@ const DETAILS_LINE = /^ {0,3}\[details\][ \t]*$/i;
 export const isDetailsLine = (line: string): boolean => DETAILS_LINE.test(line);
 
 /**
- * A reply's primary response (architecture.md § Conversation), from claude-collab's `[details]` line: the text before its first `[details]`
+ * A reply's primary response, from claude-collab's `[details]` line: the text before its first `[details]`
  * line outside fenced code, with the rest its details. Only that line splits a reply: with none, the whole reply is primary. Null when nothing
  * comes before it. `text` is the reply without the `[details]` line.
  */
@@ -175,11 +175,11 @@ export interface ParsedReply {
   state: ReplyState | null;
   /** The primary response (`splitPrimary`), shown first, which `opening` holds too, without the `[details]` line. Null for an aside or a reply with none. */
   primaryResponse: string | null;
-  /** The artifact tags, which `opening` and `state` leave out, in order (architecture.md § Artifacts). */
+  /** The artifact tags, which `opening` and `state` leave out, in order. */
   artifacts: ArtifactTag[];
 }
 
-/** An artifact tag's file (architecture.md § Artifacts): its path as written, absolute or relative to the session's folder, and the title and kind it gives, null for none. */
+/** An artifact tag's file: its path as written, absolute or relative to the session's folder, and the title and kind it gives, null for none. */
 export interface ArtifactTag {
   path: string;
   title: string | null;
@@ -258,7 +258,7 @@ function spannedLines(lines: string[], fenced: boolean[]): Set<number> {
 export const folderTag = (path: string): boolean => !((path.split(/[\\/]/).pop() ?? '').lastIndexOf('.') > 0);
 
 /**
- * The artifact tags of a text (architecture.md § Artifacts), in order, and the text without their lines. Only a tag alone on its line outside
+ * The artifact tags of a text, in order, and the text without their lines. Only a tag alone on its line outside
  * code counts, so a reply that quotes the tag inline or in a code block, as when it explains the rule, keeps it as text. A tag that names a
  * folder (`folderTag`) is no artifact: it stays in the text as a link to the folder, which the page opens in the Changes tab's explorer. The
  * rest of the text is kept as written, but for a blank line a removed tag would leave doubled.

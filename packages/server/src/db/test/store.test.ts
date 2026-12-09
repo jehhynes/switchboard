@@ -126,7 +126,7 @@ describe('Store', () => {
     rmSync(path);
   });
 
-  it("records a source's default repository once it has tickets, keeps one already recorded, and gives its bare-key tickets with no repository that repository and their number (PRD R44)", () => {
+  it("records a source's default repository once it has tickets, keeps one already recorded, and gives its bare-key tickets with no repository that repository and their number", () => {
     const path = join(dir, 'repositories.db');
 
     migrated.write(path);
@@ -282,7 +282,7 @@ describe('Store', () => {
     expect(() => store.sessions.updateSession('nope', { released: true })).toThrow('No sessions row with id nope.');
   });
 
-  it('reads a ticket\'s history: work items newest first, each with its sessions and triages, and pool triages, without contexts or prompts (PRD R59)', () => {
+  it('reads a ticket\'s history: work items newest first, each with its sessions and triages, and pool triages, without contexts or prompts', () => {
     const path = join(dir, 'history.db');
 
     migrated.write(path);

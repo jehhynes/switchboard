@@ -81,7 +81,7 @@ const draw = (o: HistoryOpen | null, state: StateView | null = null, head: Parti
 };
 const texts = (root: HTMLElement, selector: string): string[] => [...root.querySelectorAll(selector)].map((one) => one.textContent ?? '');
 
-describe("the page's History (architecture.md § Web page)", () => {
+describe("the page's History", () => {
   it('heads the page with the key, repository, links, the title as its only h1, and one line of status, playbook and summary', () => {
     const root = draw(open());
     const headings = [...root.querySelectorAll('h1, h2, h3')];
@@ -692,7 +692,7 @@ describe("the page's History tab in use", () => {
     await flush();
     expect(kept()['w1']).toMatchObject({ parts: { history: { history: true } }, tab: 'history' });
 
-    // Opened for one work item only: another has none, and the first has it again, the strip on the conversation (PRD R109).
+    // Opened for one work item only: another has none, and the first has it again, the strip on the conversation.
     await openItem(source, 2);
     expect(historyTab()).toBeNull();
     expect(kept()['w2']!.parts).not.toHaveProperty('history');
@@ -912,7 +912,7 @@ describe("the page's History tab in use", () => {
     expect(histories()).toEqual([77, 78]);
     expect(root.querySelector('.hist-chip[data-category="you"]')?.getAttribute('aria-pressed')).toBe('true');
 
-    // Back on the first, the strip opens on the conversation (PRD R109). History chosen, its chips are as the operator set them.
+    // Back on the first, the strip opens on the conversation. History chosen, its chips are as the operator set them.
     await openItem(source, 1);
     expect(historyTab()?.getAttribute('aria-selected')).toBe('false');
     historyTab()!.click();

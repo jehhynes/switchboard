@@ -3,7 +3,7 @@ import type { PageEvents } from '../page/pageEvents.js';
 import type { PageHeader, PageListGroup } from './readModel.js';
 
 export interface PageListStreamDeps {
-  /** The web page's list, in the read model's groups (architecture.md § Web page). */
+  /** The web page's list, in the read model's groups. */
   list(): PageListGroup[];
   /** The list's header: the configured sources and the bell's notices. */
   header(): PageHeader;
@@ -12,7 +12,7 @@ export interface PageListStreamDeps {
 }
 
 /**
- * The page's list on its streams (architecture.md § Web page): the list and its header in each page's `hello`, and again as `list` to each page
+ * The page's list on its streams: the list and its header in each page's `hello`, and again as `list` to each page
  * whose list or header changed since it was last sent.
  */
 export class PageListStream {

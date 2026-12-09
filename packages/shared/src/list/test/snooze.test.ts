@@ -5,7 +5,7 @@ import { daysFrom, nextMonday, snoozeChoices, wakeText } from '../snooze.js';
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute);
 const six = (day: number) => at(day, 6).getTime();
 
-describe('snoozeChoices (PRD R49)', () => {
+describe('snoozeChoices', () => {
   // Monday 5 October 2026, 9:54.
   const monday = at(5, 9, 54);
 

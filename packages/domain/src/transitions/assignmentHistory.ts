@@ -4,17 +4,17 @@ import type { HistoryLine } from './historyLine.js';
 // The facts the assignment transitions (`assignment.ts`) and a session's claim report record, and their History entries, kept
 // apart from the transitions so History's formatters import no settings or flow code.
 
-/** What an assignment transition records in History (PRD R59). */
+/** What an assignment transition records in History. */
 export type AssignmentFact =
-  /** `playbook`: the operator's choice in place of triage's (PRD R35); `guidance`: the operator's guidance (PRD R77). */
+  /** `playbook`: the operator's choice in place of triage's; `guidance`: the operator's guidance. */
   | { type: 'picked'; playbook: string | null; guidance: string | null }
   | { type: 'pool-retriaged' }
-  /** Claims the poll released (PRD R85). */
+  /** Claims the poll released. */
   | { type: 'claim-released'; released: { ticketId: number; reason: 'unassigned' | 'reassigned' }[] }
-  /** A session reported that it claims the ticket's assignment, or released it (PRD R85). */
+  /** A session reported that it claims the ticket's assignment, or released it. */
   | { type: 'claim-reported'; release: boolean }
   /**
-   * A ticket report an earlier server took (PRD R83, withdrawn): the source's ticket and the playbook it names; `from`: the ad-hoc ticket the
+   * A ticket report an earlier server took: the source's ticket and the playbook it names; `from`: the ad-hoc ticket the
    * work moved from, null for a report that moved nothing, such as a retry after a lost reply.
    */
   | { type: 'ticket-reported'; source: string; sourceKey: string; playbook: string | null; from: { sourceKey: string; repoRoot: string } | null };

@@ -8,9 +8,7 @@ import { triagePrompt } from '../settings/template.js';
 import type { PlaybookChoice } from '../contract/provider.js';
 
 /**
- * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted (PRD R18, R34, R47,
- * R79, R80). Each transition takes the records it declares and the event, and returns the changes the caller writes in the event's transaction
- * (architecture.md § Transitions).
+ * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted. Each transition takes the records it declares and the event, and returns the changes the caller writes in the event's transaction.
  */
 
 export const NO_TASK_PLAYBOOKS = 'No task playbooks to choose from.';
@@ -25,10 +23,10 @@ export type TriageSucceededEvent = {
   severity: Severity | null;
   model: string | null;
   links?: SourceLink[];
-  /** The anchor id the classifier chose, resolved against `anchors` and the playbook's page (PRD R79). */
+  /** The anchor id the classifier chose, resolved against `anchors` and the playbook's page. */
   focus?: string | null;
   anchors?: Anchor[];
-  /** `nothingNew` held, so the work item waits for Start whatever the playbook's `autoStart` (PRD R80). */
+  /** `nothingNew` held, so the work item waits for Start whatever the playbook's `autoStart`. */
   stale?: boolean;
 };
 export type TriageFailedEvent = { type: 'triage-failed'; triageId: number; error: string; context: string | null };
@@ -36,7 +34,7 @@ export type TriageFailedEvent = { type: 'triage-failed'; triageId: number; error
 export type TriageCancelledEvent = { type: 'triage-cancelled'; triageId: number };
 export type TriageEvent = TriageSucceededEvent | TriageFailedEvent | TriageCancelledEvent;
 
-/** What a triage's result, failure or cancellation records in History (PRD R59). `triaged` is what the classifier chose, even a playbook the result fails on. */
+/** What a triage's result, failure or cancellation records in History. `triaged` is what the classifier chose, even a playbook the result fails on. */
 export type TriageFact =
   | { type: 'triaged'; playbook: string; immediacy: Immediacy | null; severity: Severity | null; model: string | null; stale: boolean }
   | { type: 'triage-failed'; error: string }
@@ -65,7 +63,7 @@ export function triageLine(fact: TriageFact): HistoryLine {
   }
 }
 
-/** When an earlier work item of the ticket took in its activity, and that work item's playbook (PRD R80). */
+/** When an earlier work item of the ticket took in its activity, and that work item's playbook. */
 export interface ActedOn {
   at: number;
   playbook: string | null;
@@ -86,13 +84,13 @@ export interface TriageAction {
   rates: boolean;
   model: string | null;
   timeoutSeconds: number;
-  /** When the latest earlier work item or a claim acted on the ticket's activity; null for a pool triage or a ticket without one (PRD R80). */
+  /** When the latest earlier work item or a claim acted on the ticket's activity; null for a pool triage or a ticket without one. */
   actedOn: ActedOn | null;
 }
 
 const EMPTY_TRIAGE = { context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null } as const;
 
-/** True when the source reports no activity after the earlier work item took it in, so nothing new asks for an action (PRD R80). */
+/** True when the source reports no activity after the earlier work item took it in, so nothing new asks for an action. */
 export function nothingNew(actedOn: ActedOn | null, activityAt: number | null | undefined): boolean {
   return actedOn !== null && activityAt !== undefined && (activityAt === null || activityAt <= actedOn.at);
 }
@@ -104,9 +102,9 @@ export interface EarlierWork extends Pick<WorkItem, 'id' | 'playbook' | 'doneAt'
 
 
 /**
- * PRD R80: the latest earlier work item of the ticket and when it took in the ticket's activity: the start of its first task session that the
+ * the latest earlier work item of the ticket and when it took in the ticket's activity: the start of its first task session that the
  * runner started, or when the operator marked it done without one. A work item with neither, such as one unassigned during setup, did not act
- * on it. A claim counts as the reporting work item taking in the ticket's activity when it claimed (PRD R85).
+ * on it. A claim counts as the reporting work item taking in the ticket's activity when it claimed.
  */
 export function lastActedOn(itemId: number, items: readonly EarlierWork[], claims: readonly Pick<Claim, 'at' | 'playbook'>[]): ActedOn | null {
   let latest: ActedOn | null = null;
@@ -140,11 +138,11 @@ export interface StartRecords {
   /** `triage.model`, null when unset, and `triage.timeoutSeconds`. */
   model: string | null;
   timeoutSeconds: number;
-  /** When earlier work acted on the ticket's activity, for a work item (PRD R80). */
+  /** When earlier work acted on the ticket's activity, for a work item. */
   actedOn: ActedOn | null;
 }
 
-/** A running attempt and the effect that runs it, or an attempt that failed before it ran, which fails its work item (PRD R34). */
+/** A running attempt and the effect that runs it, or an attempt that failed before it ran, which fails its work item. */
 export type StartChanges = { triage: NewTriage; action: Omit<TriageAction, 'triageId'> } | { triage: NewTriage; failed: string };
 
 /** Triages a work item, or a pool ticket when `item` is null. Choices are the task playbooks of the source's namespace. */
@@ -152,7 +150,7 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
   const { ticket, item, triagePlaybook: name, namespace, playbooks } = records;
   const playbook = playbooks.get(name);
   const prefix = namespace === '' ? '' : `${namespace}:`;
-  // The failed triage row marks a work item failed at triage (PRD R34).
+  // The failed triage row marks a work item failed at triage.
   const fail = (error: string): StartChanges => ({ triage: { ...EMPTY_TRIAGE, ticketId: ticket.id, workItemId: item?.id ?? null, startedAt: now, endedAt: now, error }, failed: error });
 
   if (playbook === undefined || playbook.kind !== 'triage') {
@@ -196,7 +194,7 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
  */
 export type Attempt = (Pick<Triage, 'id' | 'ticketId' | 'workItemId' | 'endedAt'> & { inPool: boolean }) | null;
 
-/** The attempt's work item: whether it still waits on triage, and whether its ticket left during the triage before it had a session (PRD R10). */
+/** The attempt's work item: whether it still waits on triage, and whether its ticket left during the triage before it had a session. */
 export type TriagedItem = Pick<WorkItem, 'id' | 'status' | 'unassignedAt'> & { hadSession: boolean };
 
 export interface FailureRecords {
@@ -208,7 +206,7 @@ export interface FailureRecords {
 export interface ResultRecords extends FailureRecords {
   /** The task playbook the result chose, or null when no task playbook by that name is loaded. */
   playbook: Pick<TaskPlaybook, 'name' | 'autoStart' | 'focus'> | null;
-  /** The ticket's repository and its source's default repository, '' when either is unknown (PRD R44). */
+  /** The ticket's repository and its source's default repository, '' when either is unknown. */
   repo: string;
   defaultRepository: string;
 }
@@ -218,7 +216,7 @@ export type TriagedStatus = { status: 'queued' } | { status: 'unstarted'; error:
 
 /** What the attempt's end does to its work item. */
 export type ItemChange =
-  /** Its ticket left during triage and it never had a session (PRD R10). */
+  /** Its ticket left during triage and it never had a session. */
   | { id: number; delete: true }
   /** `playbook`: triage's choice, which also clears the task prompt and error; null keeps them. */
   | { id: number; playbook: string | null; status: TriagedStatus };
@@ -258,7 +256,7 @@ function itemAfter(item: TriagedItem | null, next: (item: TriagedItem) => ItemCh
 }
 
 /**
- * PRD R15, R44, R79, R80: stores the result and its focus and links. The work item takes the chosen playbook, and queues when the playbook starts
+ * stores the result and its focus and links. The work item takes the chosen playbook, and queues when the playbook starts
  * by itself, nothing new held and the ticket is in its source's default repository; otherwise it waits for Start with the reason.
  */
 export function triageSucceeded(records: ResultRecords, event: TriageSucceededEvent, now: number): EndChanges {
@@ -280,7 +278,7 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
   const attempt = records.attempt!;
   const outside = records.repo === '' || records.defaultRepository === '' || records.repo === records.defaultRepository ? null : `${records.repo} is outside the default repository ${records.defaultRepository}, so it waits for Start.`;
   const status = (): TriagedStatus =>
-    // The row says why the work item waits; Start clears it (PRD R80, R44).
+    // The row says why the work item waits; Start clears it.
     playbook.autoStart && !event.stale && outside === null ? { status: 'queued' } : { status: 'unstarted', error: event.stale ? NOTHING_NEW : outside };
 
   return {
@@ -302,7 +300,7 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
   };
 }
 
-/** PRD R34: the work item fails at triage with the error, so Retry triages it again; a pool ticket shows the error (PRD R47). */
+/** the work item fails at triage with the error, so Retry triages it again; a pool ticket shows the error. */
 export function triageFailed(records: FailureRecords, event: TriageFailedEvent, now: number): EndChanges {
   const fact: TriageFact = { type: 'triage-failed', error: event.error };
   const stale = staleAttempt(records.attempt, fact);
@@ -321,7 +319,7 @@ export function triageFailed(records: FailureRecords, event: TriageFailedEvent, 
 
 /**
  * A cancelled pool triage is removed, so the pool ticket is due again; a work item stays triaging, unless its ticket left during the triage
- * before it had a session (PRD R10).
+ * before it had a session.
  */
 export function triageCancelled({ attempt, item }: { attempt: Attempt; item: Omit<TriagedItem, 'status'> | null }, now: number): EndChanges {
   if (attempt === null || attempt.endedAt !== null) {

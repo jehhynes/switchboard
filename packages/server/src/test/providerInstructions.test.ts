@@ -39,7 +39,7 @@ describe("the providers' instructions", () => {
     }
   });
 
-  it('offer only Codex sessions the question report, because a background Codex run cannot wait on the operator (mechanics M31)', () => {
+  it('offer only Codex sessions the question report, because a background Codex run cannot wait on the operator', () => {
     expect(INSTRUCTIONS['codex']!.questionReport).toBe(true);
     expect(INSTRUCTIONS['claude']!.questionReport).toBe(false);
   });

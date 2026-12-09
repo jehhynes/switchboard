@@ -21,8 +21,7 @@ export interface DeviceRoutesDeps {
 }
 
 /**
- * The page's and `server.js web`'s routes that pair a device, list the signed-in devices and sign them out (architecture.md § Web page, § Remote
- * access); signing a device out ends its open pages.
+ * The page's and `server.js web`'s routes that pair a device, list the signed-in devices and sign them out; signing a device out ends its open pages.
  */
 export function deviceRoutes({ access, remote, signInOf, endSignIn }: DeviceRoutesDeps): RouteHandler[] {
   /** A pairing link for the first remote host, or why not while remote access is off. */
@@ -53,8 +52,7 @@ export function deviceRoutes({ access, remote, signInOf, endSignIn }: DeviceRout
     handleRoute(PAIR, async () => pairing()),
     handleRoute(DEVICES, async (_input, { key }) => devices(signInOf(key))),
     handleRoute(DEVICE_REVOKE, async ({ id }) => revokeDevice(id)),
-    // Signs every browser out of the web page and ends the open pages' streams (architecture.md § Web page); with `id`, that device only
-    // (architecture.md § Remote access).
+    // Signs every browser out of the web page and ends the open pages' streams; with `id`, that device only.
     handleRoute(PAGE_REVOKE, async ({ id }) => {
       if (id !== undefined) {
         return revokeDevice(id);

@@ -1,5 +1,5 @@
 /**
- * The composer's context meter (architecture.md § Context meter), drawn by the web page: a small ring that
+ * The composer's context meter, drawn by the web page: a small ring that
  * fills with the share of the session's context in use, toward its auto-compact threshold, with the numbers in its tooltip and a Compact action
  * in its menu.
  */
@@ -124,7 +124,7 @@ function Row({ name, value, sub = false }: { name: string; value: string; sub?: 
   );
 }
 
-/** The details' rows (architecture.md § Context meter): each row left out when its data is missing. */
+/** The details' rows: each row left out when its data is missing. */
 function DetailsRows({ details, now }: { details: ContextDetails; now: number }) {
   const parts = details.parts;
   const compacted = details.compacted;
@@ -164,7 +164,7 @@ function DetailsRows({ details, now }: { details: ContextDetails; now: number })
 }
 
 /**
- * The context meter (architecture.md § Context meter): an icon button with a ring that fills toward the auto-compact threshold, in the
+ * The context meter: an icon button with a ring that fills toward the auto-compact threshold, in the
  * description colour, the warning colour from `CONTEXT_WARN` and the error colour from `CONTEXT_FULL`, dashed while the size is unknown; its
  * details are its tooltip and accessible name. A click opens its menu: the details, Show details, which asks the server for `ContextDetails`
  * once, and, for a session the composer can talk to (`compact`), Compact, which asks to confirm before `/compact` is sent. Each control names

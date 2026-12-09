@@ -21,7 +21,7 @@ function readText(path: string): string | null {
   }
 }
 
-/** Windows refuses a rename over a file another process has open, as Claude sessions often have settings.json (mechanics M8). */
+/** Windows refuses a rename over a file another process has open, as Claude sessions often have settings.json. */
 const RENAME_ATTEMPTS = 10;
 const RENAME_WAIT_MS = 100;
 
@@ -136,7 +136,7 @@ function readFolder(dir: string): Map<string, Marker> {
       const mtimeMs = Number(stat.mtimeNs / 1_000_000n);
 
       // The hook writes a temporary file and renames it over the marker, which gives the marker a new file ID even when its size and mtime
-      // are the old ones (mechanics M165); an in-place rewrite with the same size and mtime, which the hook never makes, would not be read.
+      // are the old ones; an in-place rewrite with the same size and mtime, which the hook never makes, would not be read.
       if (entry === undefined || entry.mtimeMs !== mtimeMs || entry.size !== stat.size || entry.ino !== stat.ino || entry.readAt - entry.mtimeMs < RECENT_WRITE_MS) {
         const readAt = Date.now();
         // A failed read or parse is not kept, so the next read tries the file again.

@@ -141,7 +141,7 @@ describe('activity log', () => {
     expect(events[3]).toMatchObject({ type: 'worktree-found', actor: 'server', ticketId: 1, fact: { type: 'worktree-found', path: 'D:/wt/1', branch: '1-fix' } });
   });
 
-  it('removes the activity of a work item deleted when its ticket leaves, including its pool triage, and changes the revision (PRD R10)', () => {
+  it('removes the activity of a work item deleted when its ticket leaves, including its pool triage, and changes the revision', () => {
     // No session slot, so the picked work item stays queued without a session.
     const h = new Harness({ settings: settings({ sessions: { concurrency: 0 } }) });
     h.poll({ ...issue('1', false), pool: true });
@@ -219,7 +219,7 @@ describe('History facts', () => {
     const sessionId = running(h);
 
     h.act({ type: 'stop', workItemId: 1 });
-    // The result for an ID the held process left changes nothing (mechanics M73), so it has no event; the next one ends the session.
+    // The result for an ID the held process left changes nothing, so it has no event; the next one ends the session.
     h.act({ type: 'stop-succeeded', sessionId, reason: 'operator', shortId: 'retired' });
     h.act({ type: 'stop-succeeded', sessionId, reason: 'operator' });
     h.send({ type: 'retry', workItemId: 1 });

@@ -40,7 +40,7 @@ export function firefoxManifest(details, build) {
       { matches: ['https://github.com/*'], js: ['content.js'], run_at: 'document_idle' },
     ],
     web_accessible_resources: [{ resources: ['codicon.ttf', 'volant-icons.ttf'], matches: ['https://github.com/*'] }],
-    // Firefox match patterns cannot include a port (mechanics M52).
+    // Firefox match patterns cannot include a port.
     host_permissions: ['http://127.0.0.1/*'],
     browser_specific_settings: {
       gecko: { id: GECKO_ID, strict_min_version: MIN_VERSION, data_collection_permissions: { required: ['none'] } },

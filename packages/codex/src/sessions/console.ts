@@ -26,7 +26,7 @@ export interface CodexTerminalsDeps {
   codexHome: string;
   /** Variables for every Codex process besides `CODEX_HOME`. */
   env: Record<string, string>;
-  /** Whether the thread has a turn, which a terminal needs to join it (mechanics M108). */
+  /** Whether the thread has a turn, which a terminal needs to join it. */
   hasTurns(session: Session): Promise<boolean>;
   /** The session's lane, which a start runs in after the operations admitted before it, such as a Stop, and which a Stop takes from it. */
   lanes: Pick<SessionLanesPort, 'terminal'>;
@@ -55,7 +55,7 @@ export function noCodexTerminal(session: Session): string | null {
 }
 
 /**
- * Codex's own terminal app held in the terminal holder for an app-server session (architecture.md § Codex runner), started the first time a
+ * Codex's own terminal app held in the terminal holder for an app-server session, started the first time a
  * console asks for it and ended with the session: `codex resume --no-alt-screen --remote <control socket> <thread>`, a second client of the
  * thread the server drives, under a terminal ID of its own (`consoleTerminalId`), with the session as its owner and `console` as its role. A start
  * runs in the session's lane; the session's stop ends the terminal in its own place in the lane.

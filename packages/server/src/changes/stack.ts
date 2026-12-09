@@ -12,7 +12,7 @@ import { readInScope } from '../access/pageScopes.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 
 /**
- * The Changes tab's stacked bases (PRD R128, architecture.md § Web page, Changes): the branches the current branch was stacked on, found only
+ * The Changes tab's stacked bases: the branches the current branch was stacked on, found only
  * from what was recorded, in this order: the code host's native stack, the pull request's base, the local reflog, then the remote default branch.
  * Ancestry only measures each recorded link; nothing is fetched.
  */
@@ -83,7 +83,7 @@ export interface PageStackDeps {
   git?: Git;
   /** The registered code hosts; a branch's pull request is read from the first that recognises its link or a remote. */
   codeHosts?: readonly CodeHost[];
-  /** The URL of the work item's verified pull request link (PRD R52), when it has one. */
+  /** The URL of the work item's verified pull request link, when it has one. */
   pullLink?(workItemId: number): string | null;
   /** The work item whose linked worktree is at `path`. */
   workItemAt?(path: string): { id: number; title: string } | null;
@@ -93,7 +93,7 @@ export interface PageStackDeps {
 const out = (result: { stdout: Buffer }) => result.stdout.toString('utf8');
 
 /**
- * The canonical URL of the pull request a work item's ticket links to (PRD R52), as `kinds` tell one: the newest a session reported, else the
+ * The canonical URL of the pull request a work item's ticket links to, as `kinds` tell one: the newest a session reported, else the
  * newest its text mentions.
  */
 export function pullLinkOf(kinds: LinkKinds, store: { workItem(id: number): { ticketId: number } | null; linksFor(ticketId: number): Link[] }, workItemId: number): string | null {

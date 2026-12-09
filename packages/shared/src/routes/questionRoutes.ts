@@ -1,4 +1,4 @@
-// The questions a session's replies ask, as the page shows them on cards (architecture.md § Conversation view, Question cards, PRD R103), and the page's commands on a
+// The questions a session's replies ask, as the page shows them on cards, and the page's commands on a
 // card in its current session: its draft kept and a question dismissed. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen`.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
@@ -175,7 +175,7 @@ const slugSchema: Schema<string> = { parse: (value) => (isSlug(value) ? { value 
 export type CardDraftChange = { scopeGen: number; opId: string; sessionId: string; card: string; draft: CardDraft };
 
 /**
- * Keeps a card's draft in the page's current session (PRD R103): where the operator is in the card and the picks so far, which the server sends
+ * Keeps a card's draft in the page's current session: where the operator is in the card and the picks so far, which the server sends
  * every page showing the session in a `questions` event. 409 for a card no longer in the conversation.
  */
 export const CARD_DRAFT: Route<CardDraftChange, { done: true }> = {
@@ -190,7 +190,7 @@ export const CARD_DRAFT: Route<CardDraftChange, { done: true }> = {
 export type CardDismissal = { scopeGen: number; opId: string; sessionId: string; card: string; slug: string };
 
 /**
- * Dismisses an open question of a card in the page's current session (PRD R103): it stops counting, and the session is told with the next answer
+ * Dismisses an open question of a card in the page's current session: it stops counting, and the session is told with the next answer
  * message. 409 for a card no longer in the conversation, a question not on it, and one no longer open, with why.
  */
 export const CARD_DISMISS: Route<CardDismissal, { done: true }> = {

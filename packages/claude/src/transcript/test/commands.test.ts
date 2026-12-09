@@ -18,7 +18,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** A `skill_listing` attachment line as Claude Code 2.1.329 writes it (mechanics M88). */
+/** A `skill_listing` attachment line as Claude Code 2.1.329 writes it. */
 const listing = (initial: boolean, skills: Array<[string, string]>, extra: Record<string, unknown> = {}): string =>
   JSON.stringify({
     type: 'attachment',

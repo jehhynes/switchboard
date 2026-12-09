@@ -1,4 +1,4 @@
-// The embedded link tabs' kind (architecture.md § Embedded link tabs): a tab per link while the page has them, else the Browser tab, and the
+// The embedded link tabs' kind: a tab per link while the page has them, else the Browser tab, and the
 // Browser pane the extension's frame shows in (iframeBrowser.ts).
 import type { IframeBrowser } from './iframeBrowser.js';
 import type { FrameLink } from './linkTab.js';
@@ -85,7 +85,7 @@ export interface LinksTabInput extends LinksStripInput {
   useful(): boolean;
   /** Whether a work item opens on Browser while it is useful, not only before any choice (`first`): one with no state yet, or with History closed. */
   ahead(): boolean;
-  /** Whether a work item opens on Browser before any choice, in the column and in place of Chat: a useful one with no session yet, whose Chat is empty (PRD R109). */
+  /** Whether a work item opens on Browser before any choice, in the column and in place of Chat: a useful one with no session yet, whose Chat is empty. */
   first(): boolean;
 }
 

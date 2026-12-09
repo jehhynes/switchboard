@@ -21,7 +21,7 @@ export interface ReportRoutesDeps {
 }
 
 /**
- * Sessions' reports, the contract hook and the claim command on the control port (PRD R23, R85), each refused while the server pauses for a
+ * Sessions' reports, the contract hook and the claim command on the control port, each refused while the server pauses for a
  * restart; a report the server cannot read is recorded refused for the session it names.
  */
 export function reportRoutes({ reports, tools, activity, sessions, providers }: ReportRoutesDeps): RouteHandler[] {
@@ -42,7 +42,7 @@ export function reportRoutes({ reports, tools, activity, sessions, providers }: 
     handleRoute(CONTRACT, async ({ nativeSessionId, source = 'compact' }) => {
       const contract = reports.contract(nativeSessionId, source);
 
-      // A Codex client resumed an ended app-server thread (PRD R107).
+      // A Codex client resumed an ended app-server thread.
       if (source === 'resume') {
         const session = sessions.sessionByNativeId(nativeSessionId);
 

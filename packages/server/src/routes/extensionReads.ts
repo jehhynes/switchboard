@@ -16,7 +16,7 @@ export interface ExtensionReadsDeps {
 }
 
 /**
- * What the browser extension reads, on the extension port and through the web page's origin (architecture.md § Browser extension): the snoozed
+ * What the browser extension reads, on the extension port and through the web page's origin: the snoozed
  * tickets' URLs, the board's cards, and whether the page may be framed, with this computer's page origins on the extension port, which the
  * extension checks a frame's page against and opens.
  */

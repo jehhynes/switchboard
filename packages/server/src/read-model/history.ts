@@ -1,6 +1,6 @@
-// The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
-// bundle can import it through `@volant/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter
-// (architecture.md § Store), and each change it recorded is worded by `changeLines`.
+// The History view's model, which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
+// bundle can import it through `@volant/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter,
+// and each change it recorded is worded by `changeLines`.
 import type { Change, PlainField } from '../db/changes.js';
 import type { HistoryEvent, TicketHistory } from '../db/store.js';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
@@ -19,7 +19,7 @@ import { timeAt } from '@volant/shared/time';
 import { shownKey } from './rows.js';
 import type { KeyLabels } from './rows.js';
 
-/** The start of the outcome detail a done report waiting for the second read logged before its done check was a record (PRD R10), and its words. */
+/** The start of the outcome detail a done report waiting for the second read logged before its done check was a record, and its words. */
 const UNCONFIRMED_STORED = 'Waiting to read the ticket again';
 
 /** A session's outcome detail in History's words. */
@@ -27,7 +27,7 @@ export function outcomeText(detail: string): string {
   return detail.startsWith(UNCONFIRMED_STORED) ? `Checking that the ticket left you${detail.slice(UNCONFIRMED_STORED.length)}` : detail;
 }
 
-/** The filter chips of History (PRD R59). */
+/** The filter chips of History. */
 export type Category = HistoryCategory;
 
 export const CATEGORIES: readonly { key: Category; label: string; icon: string }[] = [
@@ -65,7 +65,7 @@ export interface Entry {
   refused: string | null;
   /** Only a session's live state changed; long runs of these collapse. */
   stateChange: boolean;
-  /** For a `state` entry, the state it shows (architecture.md § States): a reply's, or the one a stage report stored; null otherwise. */
+  /** For a `state` entry, the state it shows: a reply's, or the one a stage report stored; null otherwise. */
   stateId: string | null;
   /** A reply state's Markdown body; null for a headline alone and for other entries. */
   body: string | null;
@@ -80,7 +80,7 @@ export interface Section {
   status: string;
   tone: Tone;
   facts: string[];
-  /** The prompt of an ad-hoc or task work item, which no other place shows (PRD R59); null otherwise. */
+  /** The prompt of an ad-hoc or task work item, which no other place shows; null otherwise. */
   prompt: string | null;
   entries: Entry[];
 }
@@ -96,7 +96,7 @@ export interface HistoryView {
   tone: Tone;
   /** The newest work item's playbook; null with none. */
   playbook: string | null;
-  /** The summary line (PRD R59): arrival time, the time it waited on the operator, work items, sessions and their time, a snooze. */
+  /** The summary line: arrival time, the time it waited on the operator, work items, sessions and their time, a snooze. */
   facts: string[];
   links: EntryLink[];
   sections: Section[];
@@ -136,7 +136,7 @@ interface Shown {
   session: boolean;
   /** A session's short ID before and after; null when it did not change. */
   shortId: [unknown, unknown] | null;
-  /** Whether it released a claim because the work item that reported it ended (PRD R85). */
+  /** Whether it released a claim because the work item that reported it ended. */
   claimReleased: boolean;
   /** Its lines, without the fields in `skip`, or `*` for all but a session's start. */
   lines: (skip: ReadonlySet<string>) => string[];
@@ -218,7 +218,7 @@ export interface HistoryProviders {
 
 /**
  * What a click on a session opens: the session in its provider, unless it still runs unreleased, its provider cannot resume it, or it has no
- * native ID yet; then null. A session the terminal holder holds opens in every state, by its Volant Code session ID (PRD R93, R95).
+ * native ID yet; then null. A session the terminal holder holds opens in every state, by its Volant Code session ID.
  */
 export function sessionOpen(session: Session, shown: ProviderSessionView): EntryLink['open'] | null {
   if (shown.console?.session !== undefined) {
@@ -426,7 +426,7 @@ class Builder {
 
   /**
    * The entry for an event's changes to one work item, or to the ticket when `workItemId` is null; null when neither its fact, a change nor a
-   * refusal says anything there, such as an event of a deleted work item that changed nothing on the ticket (PRD R120).
+   * refusal says anything there, such as an event of a deleted work item that changed nothing on the ticket.
    */
   entry(event: HistoryEvent, changes: Shown[], workItemId: number | null): Entry | null {
     this.eventId = event.id;
@@ -457,9 +457,9 @@ class Builder {
     const status = changes.find((change) => change.status !== null)?.status?.[1];
     // Work another work item's or ticket's event caused, such as a session the queue started when one ended, is worded from its own changes.
     const other = event.workItemId !== null ? event.workItemId !== workItemId : event.ticketId !== null && event.ticketId !== this.history.ticket.id;
-    // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release (PRD R85).
+    // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release.
     const ended = workItemId === null && changes.some((change) => change.claimReleased);
-    // A follow-up's ticket words the report that queued it (PRD R68, withdrawn).
+    // A follow-up's ticket words the report that queued it.
     const child = event.fact.type === 'report' ? event.fact.report['childTicketId'] : undefined;
     const foreign = other && child !== this.history.ticket.id && !ended;
     const headline = ended ? this.claimReleasedHeadline(skip) : foreign ? { refused: null } : this.fact(event, event.fact, workItemId, skip);
@@ -619,7 +619,7 @@ function sessionTime(sessions: readonly Session[], now: number): number {
 }
 
 /**
- * The page model of a ticket's History (PRD R59): a header, then a section per work item, newest first, and one for the ticket; `labels` name
+ * The page model of a ticket's History: a header, then a section per work item, newest first, and one for the ticket; `labels` name
  * the sources in its keys.
  */
 export function historyView(history: TicketHistory, now: number, providers: HistoryProviders, labels: KeyLabels, reports: Registry<ReportTool> = reportTools()): HistoryView {
@@ -656,7 +656,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
 
   const waiting = waitingTimes(history, builder, now);
   const sections: Section[] = history.workItems.map((item) => {
-    // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one (PRD R83, withdrawn).
+    // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one.
     const playbook = item.playbook ?? (builtInSource(ticket.source)?.originLabels === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item)] : 'No playbook yet');
     const facts = [`Created ${timeText(item.createdAt, now)}`];
 
@@ -742,7 +742,7 @@ function statusTone(status: WorkItemStatus): Tone {
 }
 
 /**
- * A work item's entries with its states (architecture.md § States). A stage entry names the state its report stored: `stage-<session>-<time>`,
+ * A work item's entries with its states. A stage entry names the state its report stored: `stage-<session>-<time>`,
  * written at the report's own time; a refused report stored none. Each reply state becomes an entry. Oldest first: by time, a state before a log event at the same time, else in
  * the log's and the states' own order, so the page, which draws newest first, puts a log event first.
  */
@@ -789,7 +789,7 @@ function withStates(entries: Entry[], states: readonly ConversationState[], buil
   return ranked.sort((a, b) => a.entry.at - b.entry.at || a.rank - b.rank || a.index - b.index).map(({ entry }) => entry);
 }
 
-/** What History calls each field it words as `name: before → after` (PRD R59). */
+/** What History calls each field it words as `name: before → after`. */
 const FIELD_NAMES: Record<PlainField, string> = {
   ref: 'Reference',
   number: 'Number',
@@ -831,7 +831,7 @@ function fieldLine(field: PlainField, before: unknown, after: unknown): string {
   return `${FIELD_NAMES[field]}: ${value(before)} → ${value(after)}`;
 }
 
-/** A change to the open issues blocking the ticket (PRD R90), or nothing when it has none before or after. */
+/** A change to the open issues blocking the ticket, or nothing when it has none before or after. */
 function blockerLines(before: unknown, after: unknown): string[] {
   const refs = (value: unknown) => (Array.isArray(value) ? value.map((blocker: { ref?: unknown }) => String(blocker.ref)) : []);
   const now = refs(after);

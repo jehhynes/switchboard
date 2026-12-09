@@ -1,4 +1,4 @@
-// The built-in work item actions, each an operator event the flow runs (PRD R27), in the row menu's order.
+// The built-in work item actions, each an operator event the flow runs, in the row menu's order.
 import { activeSession, groupOf, ownPrompt, retries } from '@volant/domain/list/group';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
@@ -14,8 +14,8 @@ type Offered = Omit<ActionOffer, 'main' | 'icon'> & { icon: ControlIcon };
 
 /**
  * The row's main action, which it shows as its button, on a Blocked on you, Ready for review or Unstarted row: Start, or Start with prompt… for
- * an ad-hoc or task work item (PRD R77), Approve, or Retry; a pool ticket's Start once triage chose a playbook, or Triage again after a failed
- * triage (PRD R48). None while the session waits in its terminal, which the operator answers there (PRD R41, R70, R95).
+ * an ad-hoc or task work item, Approve, or Retry; a pool ticket's Start once triage chose a playbook, or Triage again after a failed
+ * triage. None while the session waits in its terminal, which the operator answers there.
  */
 function mainOf(row: ActionRow): string | null {
   if ('pool' in row) {
@@ -105,17 +105,17 @@ const onItem =
   (row: ActionRow): RowOperatorEvent =>
     ({ type, workItemId: itemOf(row)!.id }) as RowOperatorEvent;
 
-/** Start on a work item, or a pool ticket's pick, which starts triage's playbook (PRD R48). */
+/** Start on a work item, or a pool ticket's pick, which starts triage's playbook. */
 const startEvent = (row: ActionRow): RowOperatorEvent => ('item' in row ? { type: 'start', workItemId: row.item.id } : { type: 'pick', ticketId: row.pool.ticket.id });
 
-/** Start with guidance…'s form: guidance that the task session's prompt ends with (PRD R77), and the playbook when there is another to choose (PRD R35). */
+/** Start with guidance…'s form: guidance that the task session's prompt ends with, and the playbook when there is another to choose. */
 function guidance(playbook: string | null, playbooks: string[]): ActionForm {
   const choice: FormField[] = playbook !== null && playbooks.length > 1 ? [{ kind: 'choice', key: 'choice', sets: 'playbook', label: 'Playbook', value: playbook, values: playbooks }] : [];
 
   return form({ question: 'Start with guidance', detail: "Volant Code adds your guidance to the end of the session's prompt.", action: 'Start', fields: [...choice, mainText('guidance')] });
 }
 
-/** Snooze…'s form over the ticket's title: the wake time, which the snoozed row shows (PRD R49). */
+/** Snooze…'s form over the ticket's title: the wake time, which the snoozed row shows. */
 const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Wake on' }] });
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
@@ -127,7 +127,7 @@ const snoozes = (row: ActionRow): boolean => 'pool' in row || row.item.status !=
 /** The built-in work item actions, in the row menu's order within each group. */
 export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   flowAction('start', (row) => (itemOf(row)?.status === 'unstarted' || picks(row) ? { label: 'Start', icon: 'play', group: 'work' } : null), startEvent),
-  // Start, after the page asks for guidance, and for the playbook when there is another (PRD R35, R77).
+  // Start, after the page asks for guidance, and for the playbook when there is another.
   flowAction(
     'start-with-guidance',
     (row) => {
@@ -141,7 +141,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     },
     startEvent,
   ),
-  // Start, after the operator reads and edits the prompt of an ad-hoc or task work item, which later starts keep (PRD R77).
+  // Start, after the operator reads and edits the prompt of an ad-hoc or task work item, which later starts keep.
   flowAction(
     'start-with-prompt',
     (row) => {
@@ -153,7 +153,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     startEvent,
   ),
   flowAction('approve', (row) => (itemOf(row)?.status === 'awaiting-approval' ? { label: 'Approve', icon: 'check', group: 'work' } : null), onItem('approve')),
-  // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them (PRD R95); the page asks first.
+  // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them; the page asks first.
   flowAction(
     'stop',
     (row) => {
@@ -168,7 +168,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     },
     onItem('stop'),
   ),
-  // Retries from the step that failed, or setup that stopped at a usage limit (PRD R34, R111).
+  // Retries from the step that failed, or setup that stopped at a usage limit.
   flowAction(
     'retry',
     (row) => {
@@ -178,16 +178,16 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     },
     onItem('retry'),
   ),
-  // A pool ticket's triage again, after a failed triage (PRD R48).
+  // A pool ticket's triage again, after a failed triage.
   flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: 'Triage again', icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),
   flowAction('mark-done', (row) => (itemOf(row) !== null && itemOf(row)!.status !== 'done' ? { label: 'Mark done', icon: 'pass', group: 'state' } : null), onItem('mark-done')),
   flowAction('reopen', (row) => (itemOf(row)?.status === 'done' && itemOf(row)!.reopenable ? { label: 'Reopen', icon: 'issue-reopened', group: 'state' } : null), onItem('reopen')),
-  // Snooze… asks for the wake time; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first (PRD R49).
+  // Snooze… asks for the wake time; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first.
   flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm(ticketOf(row).title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
   flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
-  // A note on the work item, which its row shows in a tooltip on line 2 (PRD R87).
+  // A note on the work item, which its row shows in a tooltip on line 2.
   flowAction('comment', (row) => (itemOf(row) === null ? null : { label: 'Add comment…', icon: 'comment', group: 'notes', form: form({ question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', fields: [mainText('text')] }) }), onItem('comment')),
-  // A starting session has no short ID to stop yet, except one the server holds, which it ends once its start returns (PRD R120).
+  // A starting session has no short ID to stop yet, except one the server holds, which it ends once its start returns.
   flowAction(
     'delete',
     (row) => {

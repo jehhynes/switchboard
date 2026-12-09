@@ -37,7 +37,7 @@ function writeTicket(store: OperatorActionStore, { ticket }: TicketChanges): voi
   store.updateTicket(ticket.id, ticket.patch);
 }
 
-/** Ends every snooze whose wake time has passed, so the ticket returns to its group on the next event (PRD R49). */
+/** Ends every snooze whose wake time has passed, so the ticket returns to its group on the next event. */
 export function wakeSnoozes(work: Pick<WorkQueries, 'dueSnoozes' | 'updateTicket'>, now: number): void {
   for (const ticket of work.dueSnoozes(now)) {
     work.updateTicket(ticket.id, UNSNOOZED);

@@ -57,7 +57,7 @@ export class MarkerWatch {
     this.#retry = null;
   }
 
-  /** Deletes week-old activity markers of sessions the store does not hold, so the folder the marker reads list stays small (mechanics M165). */
+  /** Deletes week-old activity markers of sessions the store does not hold, so the folder the marker reads list stays small. */
   prune(): void {
     const known = this.ports.nativeSessionIds();
     // File times come from the wall clock, so an injected clock does not apply.

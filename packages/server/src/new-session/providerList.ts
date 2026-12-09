@@ -1,4 +1,4 @@
-// The New session form's provider choice (PRD R122): the providers whose CLI the server finds, and each one's models.
+// The New session form's provider choice: the providers whose CLI the server finds, and each one's models.
 import { providerDescriptor, providerValues } from '@volant/domain/providers/provider';
 import type { ProviderKind } from '@volant/domain/contract/provider';
 import type { Registry } from '@volant/shared/registry';

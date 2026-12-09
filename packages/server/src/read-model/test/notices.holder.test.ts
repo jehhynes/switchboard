@@ -8,7 +8,7 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.volant\\windows';
-describe('readModel holder notice (architecture.md § Restarting the holder)', () => {
+describe('readModel holder notice', () => {
   const held = (session: string, patch: Partial<HeldSession> = {}): HeldSession => ({ terminal: session, session, role: 'agent', label: '', workItemId: 7, key: 'gh 107', nativeSessionId: null, cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false, ...patch });
   const older = { build: 'aaaaaaaaaaaaaaaa', installed: 'bbbbbbbbbbbbbbbb', older: true, restart: null };
 

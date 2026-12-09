@@ -24,7 +24,7 @@ export interface PullStack {
   complete: boolean;
 }
 
-/** A branch's pull request and the native stack it is in (PRD R128). */
+/** A branch's pull request and the native stack it is in. */
 export type StackResult =
   /** The branch's open pull request, with its stack or null when it is in none. */
   | { state: 'found'; pr: StackPull; stack: PullStack | null }
@@ -36,7 +36,7 @@ export type StackResult =
 /** Where a branch's pull request is read: a work item's linked pull request, or the open one of `branch` in `repository` whose head is in `headRepository`. */
 export type StackQuery = { pullRequest: string } | { repository: string; headRepository: string; branch: string };
 
-/** A service that hosts repositories and their pull requests (PRD R128). It reads and never writes. */
+/** A service that hosts repositories and their pull requests. It reads and never writes. */
 export interface CodeHost {
   /** Display name for stack read notices. */
   readonly label: string;

@@ -12,7 +12,7 @@ describe('reply matching', () => {
     expect(keyOf('[rewrite] Yes.')).toBe('Yes');
   });
 
-  it('keys a list by its items without their numbers, which the terminal draws as letters in a nested list (M171)', () => {
+  it('keys a list by its items without their numbers, which the terminal draws as letters in a nested list', () => {
     const raw = '1. Queue:\n   1. phone layout;\n   2. GitHub button;\n      1) deeper.\n2. Done.';
 
     expect(keyOf(raw)).toBe(keyOf('1. Queue:\n   a. phone layout;\n   b. GitHub button;\n      i. deeper.\n2. Done.'));
@@ -22,7 +22,7 @@ describe('reply matching', () => {
     expect(keyOf('Yes. Done.')).not.toBe(keyOf('Done.'));
   });
 
-  it('writes each table as the records Claude Code draws when the table does not fit its terminal (M175)', () => {
+  it('writes each table as the records Claude Code draws when the table does not fit its terminal', () => {
     expect(tableRecords('Intro\n\n| A | B |\n|---|:-:|\n| 1 | x \\| y |\n|  | z |\n\nEnd')).toBe('Intro\n\nA: 1\nB: x \\| y\n\nA: \nB: z\n\nEnd');
     // A cell under an empty column name is drawn alone, and left out when empty too.
     expect(tableRecords('|  | B |\n|---|---|\n| 1 | 2 |\n|  | 3 |')).toBe('1\nB: 2\n\nB: 3');
@@ -39,7 +39,7 @@ describe('reply matching', () => {
     expect(tableRecords('| A |\n|---|\n| 1 |\n\n| B |\n|---|\n| 2 |', (table) => table === 1)).toBe('| A |\n|---|\n| 1 |\n\nB: 2');
   });
 
-  it('keys a reply whose tables the terminal draws some as records and some as boxes, each mix, up to three tables (M175)', () => {
+  it('keys a reply whose tables the terminal draws some as records and some as boxes, each mix, up to three tables', () => {
     const raw = 'Two:\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nand\n\n| C | D |\n|---|---|\n| 3 | 4 |';
 
     // The first as records, the second as a box, which the screen reader reads back as a Markdown table.
@@ -52,7 +52,7 @@ describe('reply matching', () => {
     expect(drawnKeysOf(four)).toEqual([keyOf([1, 2, 3, 4].map((n) => `H${n}: v${n}\nG${n}: w${n}`).join('\n\n'))]);
   });
 
-  it("keys a table's screen copy, drawn as records or as a box, like its transcript copy, and a different table apart (M175)", () => {
+  it("keys a table's screen copy, drawn as records or as a box, like its transcript copy, and a different table apart", () => {
     const fixture = (name: string): string => readFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'tables', name), 'utf8');
     const drawn = (name: string): string => screenBlocks([...fixture(name).trimEnd().split('\n'), '', '> '], () => true)[0]!;
 
@@ -70,7 +70,7 @@ describe('reply matching', () => {
     expect(drawnKeysOf(raw.replace('| 2-4 (no one', '| 2-7 (no one'))).not.toContain(keyOf(drawn('records.txt')));
   });
 
-  it("keys a code block without its fences' language, which the screen does not draw (M175)", () => {
+  it("keys a code block without its fences' language, which the screen does not draw", () => {
     expect(keyOf('Run:\n\n```powershell\nnpm ci\n```\n\nDone.')).toBe(keyOf('Run:\n\nnpm ci\n\nDone.'));
     expect(keyOf('~~~text\nAmine,\n~~~')).toBe('Amine');
     // Only a fence's own line: a word after backticks inside a line, or a line inside code that looks like a fence, still counts.

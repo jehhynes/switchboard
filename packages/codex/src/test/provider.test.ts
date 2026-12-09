@@ -29,7 +29,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('model choices (PRD R122)', () => {
+describe('model choices', () => {
   it("lists Codex's models through every page of model/list, without hidden ones, labelled by their display names", async () => {
     const asked: unknown[] = [];
     const pages: Record<string, unknown> = {
@@ -101,7 +101,7 @@ describe('codexProvider', () => {
   });
 });
 
-describe('a restart (PRD R43, R107)', () => {
+describe('a restart', () => {
   const stored = (id: string, patch: Partial<Session>): Session => ({ id, provider: 'codex', state: 'starting', shortId: null, ...patch }) as Session;
 
   it('settles each start a stopped server left through the thread runner, fails one an earlier server made with codex exec, and asks the runner nothing when no thread is starting', async () => {
@@ -118,7 +118,7 @@ describe('a restart (PRD R43, R107)', () => {
   });
 });
 
-describe("reading Codex sessions (PRD R93)", () => {
+describe("reading Codex sessions", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'running', nativeSessionId: 'thread-1', ...patch }) as Session;
 
   it("reads app-server threads through the thread runner and no session an earlier server ran with codex exec, which is then not listed", async () => {
@@ -141,7 +141,7 @@ describe("reading Codex sessions (PRD R93)", () => {
   });
 });
 
-describe('a new Codex session (PRD R107)', () => {
+describe('a new Codex session', () => {
   it("runs as an app-server thread under a launch chosen before its start", () => {
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
 
@@ -157,7 +157,7 @@ describe('a new Codex session (PRD R107)', () => {
   });
 });
 
-describe('a Codex thread record (PRD R107)', () => {
+describe('a Codex thread record', () => {
   it("reads the instructions a thread was given, and a record of another version or form, or another provider's, as no thread", () => {
     const delivered = { hash: 'hash-1', compactionId: 'compaction-1' };
 
@@ -171,7 +171,7 @@ describe('a Codex thread record (PRD R107)', () => {
   });
 });
 
-describe("a Codex session's operations (PRD R107)", () => {
+describe("a Codex session's operations", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'ended', nativeSessionId: 'thread-1', ...patch }) as Session;
 
   it('offers an app-server thread a resume, and a codex exec run nothing', () => {
@@ -198,7 +198,7 @@ describe("a Codex session's operations (PRD R107)", () => {
   });
 });
 
-describe("a Codex session's session-start hook (PRD R23)", () => {
+describe("a Codex session's session-start hook", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'running', nativeSessionId: 'thread-1', ...patch }) as Session;
   const texts = { contract: (session: Session) => `contract of ${session.id}`, rules: (session: Session) => `rules of ${session.id}` };
   const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions: texts, runners: runners(), titles: { title: () => null } });
@@ -218,7 +218,7 @@ describe("a Codex session's session-start hook (PRD R23)", () => {
   });
 });
 
-describe('stop target (PRD R120)', () => {
+describe('stop target', () => {
   const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'running', shortId: 'thread-1', providerRecord: threadRecord(null), released: false, releasing: false, ...patch }) as Session;
 
   it('stops an app-server thread, one still starting before Codex gave its thread ID included, and one Volant Code is releasing', () => {

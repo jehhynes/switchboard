@@ -5,7 +5,7 @@ import { builtInSource } from '../sources/builtInSources.js';
 import type { Issue } from '@volant/shared/settings/issue';
 import { FOCUS_PAGES, type FocusPage } from '../contract/source.js';
 
-/** The reports a task playbook can offer its session; stage and link are always offered (PRD R23). */
+/** The reports a task playbook can offer its session; stage and link are always offered. */
 export const PLAYBOOK_REPORTS: readonly string[] = playbookOptions(reportTools()).map((option) => option.kind);
 
 /** The fields both kinds have. */
@@ -22,25 +22,25 @@ export interface TaskPlaybook extends PlaybookBase {
   kind: 'task';
   autoStart: boolean;
   requiresWorktree: boolean;
-  /** The agent its sessions run in; null takes `sessions.provider` (PRD R22). */
+  /** The agent its sessions run in; null takes `sessions.provider`. */
   provider: Provider | null;
   /** Null takes the provider's `sessions` setting. */
   permissionMode: PermissionMode | null;
   model: string | null;
   /** Empty by default: the session's turn then ends finished, in Ready for review. */
   reports: string[];
-  /** Approve sends the session's work, such as posting a reply or pushing a branch; the list marks the approval row `send`, else `review` (PRD R27). */
+  /** Approve sends the session's work, such as posting a reply or pushing a branch; the list marks the approval row `send`, else `review`. */
   approvalSends: boolean;
-  /** Playbooks whose work this one's work comes back to, such as `dev:review-pr` for `dev:review-pr-followup`; Returned counts them too (PRD R51). */
+  /** Playbooks whose work this one's work comes back to, such as `dev:review-pr` for `dev:review-pr-followup`; Returned counts them too. */
   returnOf: string[];
-  /** The page its focus must be on; null lets triage choose any page or comment (PRD R79). */
+  /** The page its focus must be on; null lets triage choose any page or comment. */
   focus: FocusPage | null;
 }
 
 /** A source's classifier instructions, never chosen for work. */
 export interface TriagePlaybook extends PlaybookBase {
   kind: 'triage';
-  /** The classifier rates immediacy and severity (PRD R50); without it, triage stores neither. */
+  /** The classifier rates immediacy and severity; without it, triage stores neither. */
   rates: boolean;
 }
 
@@ -239,7 +239,7 @@ export interface PlaybookSet {
 }
 
 /**
- * Parses the `playbooks` object of settings.json, with the providers its entries may name; undefined has none. An invalid entry is left out and reported (PRD R42).
+ * Parses the `playbooks` object of settings.json, with the providers its entries may name; undefined has none. An invalid entry is left out and reported.
  * `parseSettings` rejects a `playbooks` value that is not an object.
  */
 export function parsePlaybooks(value: unknown, providers: ProviderDeclarations, defaultProvider: Provider = providers[0]?.[0] ?? ''): PlaybookSet {
@@ -271,7 +271,7 @@ export function taskPlaybook(playbooks: ReadonlyMap<string, Playbook>, name: str
 
 /**
  * The task playbooks Start with guidance… offers, triage's choice among them: those of the work item's playbook namespace, in settings order. None for
- * a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's (PRD R35).
+ * a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's.
  */
 export function playbookChoices(playbook: string | null, source: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string[] {
   if (playbook === null || builtInSource(source)?.fixedPlaybook === true) {
@@ -288,7 +288,7 @@ function namespaceOf(playbook: string): string {
 }
 
 
-/** Why the operator's `chosen` playbook cannot replace triage's `triaged` one, or null when it can (PRD R35). */
+/** Why the operator's `chosen` playbook cannot replace triage's `triaged` one, or null when it can. */
 export function playbookRefusal(triaged: string | null, source: string, chosen: string | null, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string | null {
   if (chosen === null || chosen === triaged || playbookChoices(triaged, source, playbooks).includes(chosen)) {
     return null;

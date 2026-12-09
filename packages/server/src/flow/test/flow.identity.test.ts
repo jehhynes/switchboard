@@ -24,7 +24,7 @@ function held(h: Harness): { item: number; session: string; native: string; shor
 
 const change = (session: string, patch: Partial<IdentityChange> = {}): IdentityChange => ({ sessionId: session, ...NEXT, state: 'running', detail: null, ...patch });
 
-describe("a held session's ID change (mechanics M73)", () => {
+describe("a held session's ID change", () => {
   it('continues the session under its new ID, retiring the one it replaced', () => {
     const h = new Harness();
     const { item, session, native } = held(h);

@@ -1,4 +1,4 @@
-// How long reading a large transcript backlog holds up the server, generated on disk (mechanics M165): an on-demand check, since it writes 500 MB
+// How long reading a large transcript backlog holds up the server, generated on disk: an on-demand check, since it writes 500 MB
 // and its times depend on the machine.
 import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,7 @@ import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug }
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
 
-/** The longest the server may be held up by one read of the backlog, against the seconds one read of all of it took (mechanics M165). */
+/** The longest the server may be held up by one read of the backlog, against the seconds one read of all of it took. */
 const BLOCK_BOUND_MS = 500;
 const BACKLOG_MB = 500;
 

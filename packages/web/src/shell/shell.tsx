@@ -1,9 +1,9 @@
-// The page's root component (architecture.md § Web page, Drawing): it draws the frame and its hosts. The page's tree fills the regions' hosts
+// The page's root component: it draws the frame and its hosts. The page's tree fills the regions' hosts
 // through portals (pageTree.tsx); the composer, Settings and the toast draw into hosts of their own (island.ts).
 import type { ComponentChild, VNode } from 'preact';
 import { mount, unmount } from './island.js';
 
-/** A view's top bar alone in its box, so its sticky position has no room to move (shell.css, mechanics.md M176). */
+/** A view's top bar alone in its box, so its sticky position has no room to move (shell.css). */
 export function barFrame(bar: VNode): ComponentChild {
   return <div class="bar-frame">{bar}</div>;
 }

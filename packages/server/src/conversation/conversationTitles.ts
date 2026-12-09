@@ -4,7 +4,7 @@ import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { WorkQueries } from '../db/work.js';
 
 /**
- * Titles a standalone conversation (PRD R122): with the name its provider gives it, and until then with a short label from its first message, sent
+ * Titles a standalone conversation: with the name its provider gives it, and until then with a short label from its first message, sent
  * to the flow only while the conversation still has the new session's title.
  */
 export function conversationTitles(work: Pick<WorkQueries, 'workItem' | 'ticket'>, send: (event: FlowEvent) => FlowResult) {

@@ -1,4 +1,4 @@
-// Each session's questions (PRD R103): its ledger, shared by the runtime and the page, and the questions as the page sees and answers them.
+// Each session's questions: its ledger, shared by the runtime and the page, and the questions as the page sees and answers them.
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { ConversationMessage, ConversationReply, MessageAnswer } from '@volant/domain/conversation/conversation';
@@ -137,12 +137,12 @@ export interface QuestionsDeps {
   now(): number;
   /** The list's rows count each work item's open questions. */
   listChanged?(): void;
-  /** A session's questions were settled outside a turn, as by a dismissal, which can end its wait on them (PRD R103). */
+  /** A session's questions were settled outside a turn, as by a dismissal, which can end its wait on them. */
   questionsSettled?(sessionId: string): void;
 }
 
 /**
- * Each session's questions as the page sees and answers them (PRD R103): the cards and open count from its ledger, the card drafts kept for every
+ * Each session's questions as the page sees and answers them: the cards and open count from its ledger, the card drafts kept for every
  * page, dismissals, the questions in a page's `hello` and as `questions` to the pages showing the session, and what a card's Send or a typed
  * message answers.
  */
@@ -175,7 +175,7 @@ export class Questions implements HelloPart, ConversationQuestions {
   }
 
   /**
-   * How many of a work item's questions wait on the operator, for its list row (PRD R103): the open questions of its latest session's cards, the
+   * How many of a work item's questions wait on the operator, for its list row: the open questions of its latest session's cards, the
    * number the conversation's chip shows, while the page can answer them; none on a done work item.
    */
   waiting(item: { status: string; sessions: ReadonlyArray<{ id: string }> }): number {

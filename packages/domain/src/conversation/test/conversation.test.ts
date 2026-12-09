@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sessionFolderKey } from '../conversation.js';
 
-describe('sessionFolderKey (architecture.md § Server lifecycle, Platforms)', () => {
+describe('sessionFolderKey', () => {
   it('compares item files without case, and folder hosts without case only where the file system has none', () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
 

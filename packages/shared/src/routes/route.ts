@@ -1,4 +1,4 @@
-// A server route declared once, which the server's router serves and the web page calls (architecture.md § Web page).
+// A server route declared once, which the server's router serves and the web page calls.
 import type { Schema } from './schema.js';
 
 /**
@@ -23,7 +23,7 @@ export interface Access {
 }
 
 /**
- * What a route acts on (architecture.md § Window scope). `none`: no page key, the page's sign-in being the whole access, as for opening the
+ * What a route acts on. `none`: no page key, the page's sign-in being the whole access, as for opening the
  * page's own stream, or a control or extension route. `page`: a page key this sign-in's open page holds. `work-item`: that page's selected work
  * item, and the session it shows, an earlier one too, when the input names one. `session`: that work item's current session, for writing, as
  * the input names it or else the session the page shows. A `work-item` or `session` route's input may name `workItemId`, `sessionId` and
@@ -31,7 +31,7 @@ export interface Access {
  */
 export type RouteScope = 'none' | 'page' | 'work-item' | 'session';
 
-/** How long the page waits for an answer (architecture.md § Web page, Requests in time): a read, a command, and opening a work item. */
+/** How long the page waits for an answer: a read, a command, and opening a work item. */
 export const READ_MS = 15_000;
 export const COMMAND_MS = 20_000;
 export const NAVIGATION_MS = 10_000;
@@ -110,7 +110,7 @@ export interface FileRoute<I> {
   response: 'file';
   /**
    * Which files go out under the artifacts' sandbox CSP, whose scripts then run with an opaque origin: every file, or only an SVG. A PDF under
-   * it still opens in the browser's viewer (mechanics M180).
+   * it still opens in the browser's viewer.
    */
   sandbox: 'every file' | 'svg';
   access: Access;

@@ -15,7 +15,7 @@ export const LOCAL_TEXT_MAX_BYTES = 4 * 1024 * 1024;
 export const LOCAL_RAW_MAX_BYTES = 32 * 1024 * 1024;
 /** The most entries a folder's listing holds. */
 export const LOCAL_DIR_MAX = 500;
-/** Why a paired device gets no folder and no file outside its session's working folder and work item's checkouts (architecture.md § Remote access). */
+/** Why a paired device gets no folder and no file outside its session's working folder and work item's checkouts. */
 export const LOCAL_FILES_PAIRED_ONLY = 'On a paired device, only files in the session’s working folder and its work item’s worktree and repository open, not folders or files elsewhere.';
 
 const MARKDOWN = new Set(['md', 'markdown']);
@@ -40,7 +40,7 @@ export interface LocalRoots {
  * work item's sessions' working folders and its work item's checkouts (`checkouts`: its ticket's worktree and the repository root it belongs
  * to); and extra roots supplied by their providers. For a paired device (`paired`), only the
  * working folder the current session runs in, or the checkout before its first session, and the work item's checkouts, with no scratchpad and
- * no folder listing (architecture.md § Remote access).
+ * no folder listing.
  */
 export function localRoots<T extends { id: string; cwd: string }>(
   scope: { folder: string | null; cwd: string | null },
@@ -228,7 +228,7 @@ async function unchanged(roots: LocalRoots, real: string, info: BigIntStats): Pr
 
 /**
  * {@link openLocalFile} for a page: a file read that is one of the work item's artifacts, as `artifactAt` names by its real path, carries that
- * artifact's name (architecture.md § Web page). A refused read is never named, so naming one tells a page nothing it may not read.
+ * artifact's name. A refused read is never named, so naming one tells a page nothing it may not read.
  */
 export async function openPageFile(roots: LocalRoots, target: string, artifactAt: (real: string) => string | null): Promise<LocalOpened | null> {
   const opened = await openLocalFile(roots, target);

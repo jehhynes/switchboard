@@ -11,7 +11,7 @@ const sourceLabel = (kind: string, config?: EditorConfig): string => config?.sou
 /** The settings every source has; a change of kind keeps only these, because each plugin rejects another's keys. */
 export const COMMON_SOURCE_KEYS = SOURCE_FIELDS.map((entry) => entry.key);
 
-/** A source's `kind`, or its name when it sets none (PRD R3). */
+/** A source's `kind`, or its name when it sets none. */
 export function sourceKind(settings: Json | undefined | null, name: string): string {
   const kind = getAt(settings ?? undefined, `sources.${name}.kind`);
 

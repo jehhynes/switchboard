@@ -4,7 +4,7 @@ import { timeAt } from '@volant/shared/time';
 // The facts of what the server finds on its own, a snooze's end, a worktree found by its branch and a schedule's change or due run, and their
 // History entries, kept apart from the flow so History's formatters import no settings or flow code.
 
-/** What the server records in History when it finds a change itself (PRD R49, R59, R82). */
+/** What the server records in History when it finds a change itself. */
 export type ServerFact =
   | { type: 'snooze-ended' }
   | { type: 'worktree-found'; path: string; branch: string }

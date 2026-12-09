@@ -7,7 +7,7 @@ import type { ScheduleSettings } from '../../settings/settings.js';
 const at = (month: number, day: number, hour: number, minute = 0) => new Date(2026, month, day, hour, minute).getTime();
 const NINE = 9 * 60;
 
-describe('latestDue (PRD R82)', () => {
+describe('latestDue', () => {
   it('is null for a schedule that runs only by hand', () => {
     expect(latestDue({ every: null, day: null, at: null }, at(9, 15, 12))).toBeNull();
   });
@@ -54,7 +54,7 @@ describe('latestDue (PRD R82)', () => {
 const FRIDAY_NOON: ScheduleSettings = { playbook: 'ops:cleanup', repoRoot: 'D:/git/app', every: 'week', day: 'fri', at: 12 * 60 };
 const CLEANUP = { description: 'Remove finished worktrees', kind: 'task', autoStart: false } as const;
 
-describe("a schedule's ticket (PRD R82)", () => {
+describe("a schedule's ticket", () => {
   it('is made when first seen, titled by the playbook, with the first check as its state', () => {
     expect(scheduleTicket(null, CLEANUP, 'cleanup', FRIDAY_NOON, at(9, 15, 10))).toEqual({
       insert: expect.objectContaining({ source: 'schedule', sourceKey: 'cleanup', ref: 'cleanup', title: 'Remove finished worktrees', url: '', assigned: true, repoRoot: 'D:/git/app', arrivedAt: at(9, 15, 10) }),
@@ -71,7 +71,7 @@ describe("a schedule's ticket (PRD R82)", () => {
   });
 });
 
-describe('Run now (PRD R82)', () => {
+describe('Run now', () => {
   const event = { type: 'run-schedule', name: 'cleanup' } as const;
 
   it('queues a run of a playbook that does not start automatically, from now', () => {
@@ -92,7 +92,7 @@ describe('Run now (PRD R82)', () => {
   });
 });
 
-describe("a tick's schedule check (PRD R82)", () => {
+describe("a tick's schedule check", () => {
   const known = { id: 4, title: 'Remove finished worktrees', repoRoot: 'D:/git/app' };
   const checked = (checkedAt: number, definition = 'every week on fri at 12:00') => ({ name: 'cleanup', definition, checkedAt });
   const check = (records: Partial<ScheduleCheckRecords>, now: number) => checkSchedule({ ticket: known, state: checked(at(9, 16, 11, 59)), open: false, playbook: CLEANUP, ...records }, 'cleanup', FRIDAY_NOON, now);

@@ -4,8 +4,8 @@ import type { Session, Ticket, WorkItem } from '../model.js';
 import type { StopTarget } from '../contract/provider.js';
 
 /**
- * Delete (PRD R120): the work item goes, and foreign keys take what it owns: its triages, sessions, comments, conversations and page
- * state (architecture.md § Data model). The rules for everything else are this transition's.
+ * Delete: the work item goes, and foreign keys take what it owns: its triages, sessions, comments, conversations and page
+ * state. The rules for everything else are this transition's.
  */
 
 export type DeleteEvent = { type: 'delete'; workItemId: number };
@@ -30,7 +30,7 @@ export interface DeleteChanges {
 /**
  * Deletes the work item and stops each of its sessions its provider can still end, a starting one included. A session the server cannot end
  * while it starts, which has no short ID to stop yet, refuses the delete until it has started. A snoozed ticket with no work item left and not in the pool stops being
- * snoozed, or it would stay hidden on GitHub boards (PRD R56) until it left scope.
+ * snoozed, or it would stay hidden on GitHub boards until it left scope.
  */
 export function deleteWorkItem({ item, sessions, ticket }: DeleteRecords, event: DeleteEvent): Outcome<DeleteChanges, CommandFact> {
   if (item === null || ticket === null) {

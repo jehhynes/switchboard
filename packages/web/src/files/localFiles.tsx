@@ -1,4 +1,4 @@
-// Local file links (architecture.md § Web page): a reply's or a status's link to a file on this computer, relative to the session's working
+// Local file links: a reply's or a status's link to a file on this computer, relative to the session's working
 // folder or a file: URI, often with #L<line>, opens in a closable file tab of its own, drawn by the file viewer (fileView.tsx) as an artifact's
 // tab is; a link to a folder opens the Files tab's explorer at that folder instead.
 import { FileIcon } from './fileIcons.js';

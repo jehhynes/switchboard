@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Gh, GhResult } from '../../gh.js';
 import { PULL_NUMBER_STACK_QUERY, PULL_STACK_QUERY, readPullNumberStack, readPullStack } from '../stack.js';
 
-/** Answers recorded from a published three-PR stack read from a second clone (mechanics M163), owner and repository scrubbed. */
+/** Answers recorded from a published three-PR stack read from a second clone, owner and repository scrubbed. */
 function recorded(name: string): GhResult {
   return { json: JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'stack', `${name}.json`), 'utf8')) };
 }

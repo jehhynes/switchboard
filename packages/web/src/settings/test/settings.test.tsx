@@ -31,7 +31,7 @@ const encodes = (svg: SVGElement, text: string): boolean => {
   });
 };
 
-describe('Settings on the web page (architecture.md § Web page)', () => {
+describe('Settings on the web page', () => {
   let host: HTMLElement;
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
   let answers: Record<string, Answer | ((body: Record<string, unknown>) => Answer)>;

@@ -12,7 +12,7 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
   return actions[0] as Extract<FlowAction, { type: T }>;
 }
 
-/** Marks the action's session as a Code Mode session held in the terminal holder, as `sessions.codeMode` does at its start, and starts it (PRD R93). */
+/** Marks the action's session as a Code Mode session held in the terminal holder, as `sessions.codeMode` does at its start, and starts it. */
 function held(h: Harness, action: FlowAction | undefined, launchId = 'launch-1'): string {
   if (action?.type !== 'start-session') {
     throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
@@ -42,7 +42,7 @@ function heldSetup(h: Harness): string {
   return held(h, h.triaged(triage, 'dev:develop')[0]);
 }
 
-describe('sessions.codeMode (PRD R93)', () => {
+describe('sessions.codeMode', () => {
   const adhoc = (h: Harness, prompt = 'Write hello.txt') => only(h.act({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: true }), 'start-session');
 
   it('starts a held Claude session without Code Mode while it is off, with its Claude session ID and launch stored before the start', () => {
@@ -101,7 +101,7 @@ describe('sessions.codeMode (PRD R93)', () => {
   });
 });
 
-describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
+describe('Code Mode sessions in the flow', () => {
   it('records the launch of a started session', () => {
     const h = new Harness();
     const id = heldTask(h);
@@ -174,7 +174,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     expect(h.store.sessions.session(first)).toMatchObject({ state: 'idle', releasing: true, released: false });
   });
 
-  it("asks to release an older held session whose turn ended when a newer session's done report makes the work item done (PRD R10, R39)", () => {
+  it("asks to release an older held session whose turn ended when a newer session's done report makes the work item done", () => {
     const h = new Harness();
     const first = heldTask(h);
 
@@ -395,7 +395,7 @@ describe('Code Mode fixes from the step 8 confirming review', () => {
   });
 });
 
-describe('Code Mode resume and the resume guard (PRD R95)', () => {
+describe('Code Mode resume and the resume guard', () => {
   const TREE = [{ pid: 100, created: '133' }, { pid: 101, created: '134' }];
 
   /** A held task session whose process the holder no longer holds. */

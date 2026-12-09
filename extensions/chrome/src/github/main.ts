@@ -26,7 +26,7 @@ const pills = watchPills(
   (result) => (tickets = boardTicketsByIssue(result ?? [])),
 );
 
-// The web page's origin: this computer's, or the one whose server gave this copy (PRD R121). Read ahead, so a click opens its tab while it still
+// The web page's origin: this computer's, or the one whose server gave this copy. Read ahead, so a click opens its tab while it still
 // counts as the operator's.
 let page: string | null = null;
 const PAGE_READ_MS = 30_000;

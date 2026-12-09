@@ -8,7 +8,7 @@ import type { KeyLabels } from '../read-model/rows.js';
 import type { WorkItemView } from '../read-model/snapshot.js';
 
 /**
- * A work item's VS Code window (PRD R71). `name` names the workspace file and ends the window title, as `vc:<name>`, which tells the
+ * A work item's VS Code window. `name` names the workspace file and ends the window title, as `vc:<name>`, which tells the
  * window apart; `title` is the ticket title, which starts it. The first folder never changes for a name.
  */
 export interface CodeWindow {
@@ -27,7 +27,7 @@ export function windowsDir(home: string): string {
 /**
  * The workspace file's text: the folders, a `window.title` of the ticket title, the active editor and `vc:<name>`, and
  * `extensions.ignoreRecommendations`, because VS Code keeps a dismissed recommendation prompt per workspace, so each new item window would
- * ask again (M50). VS Code reads every `$` in a title as the start of a variable and drops the text up to a later `}`, so the ticket title's
+ * ask again. VS Code reads every `$` in a title as the start of a variable and drops the text up to a later `}`, so the ticket title's
  * `$` becomes a fullwidth `＄`.
  */
 export function workspaceText(window: CodeWindow): string {
@@ -81,7 +81,7 @@ export function windowOf(item: WorkItemView, windows: string, labels: KeyLabels)
   const inWorktree = worktree !== null && samePath(first, worktree);
   // The hash names the first folder, so a window's first folder never changes: another folder, or a moved worktree, gets another window.
   const hash = createHash('sha256').update(normalPath(first)).digest('hex').slice(0, 6);
-  // A ticket an earlier server moved to a source keeps its ad-hoc name, so its open window is still found (PRD R83, withdrawn).
+  // A ticket an earlier server moved to a source keeps its ad-hoc name, so its open window is still found.
   const named = ticketKey(item.ticket.adhocKey === null ? item.ticket : adhocIdentity(item.ticket.adhocKey), labels);
   const key = `${named.replace(' ', '-')}${inWorktree ? '' : `-${folderName(first)}`}-${hash}`;
   const name = key.replace(/[^A-Za-z0-9._-]+/g, '-');

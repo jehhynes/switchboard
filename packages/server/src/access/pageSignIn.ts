@@ -6,8 +6,7 @@ import type { PageAccess, PageOrigin } from './pageAccess.js';
 
 /**
  * `GET /page`: exchanges a page link's one-time token, or on a remote host a pairing code, for the page's sign-in cookie, ends the open pages of
- * the sign-in it replaces and sends the browser on to the page; a remote host with neither is asked for the code (architecture.md § Web page,
- * § Remote access).
+ * the sign-in it replaces and sends the browser on to the page; a remote host with neither is asked for the code.
  */
 export function signInPage(request: IncomingMessage, response: ServerResponse, url: URL, origin: PageOrigin, access: PageAccess, endSignIn: (signIn: string | null) => void): void {
   const remote = origin.host !== null;

@@ -6,11 +6,11 @@ import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
 import { claudeRouting } from '../routing.js';
 
-/** How long a plan usage read may take; one took 1.2 s (mechanics M172). */
+/** How long a plan usage read may take; one took 1.2 s. */
 export const USAGE_TIMEOUT_MS = 30_000;
 
 /**
- * A short-lived Claude Code process that answers one SDK control request, `get_usage`, and ends (mechanics M172): stream-json in and out, no
+ * A short-lived Claude Code process that answers one SDK control request, `get_usage`, and ends: stream-json in and out, no
  * prompt and so no model request, no saved session, no settings files and so no hooks or plugins, no MCP servers and no tools.
  */
 export function usageArgs(): string[] {
@@ -57,7 +57,7 @@ function usageWindow(value: unknown, minutes: number, limit: string | null): Usa
 }
 
 /**
- * The plan usage windows in the `get_usage` answer of a `usageArgs` run's stdout (mechanics M172): the 5-hour and weekly windows and each
+ * The plan usage windows in the `get_usage` answer of a `usageArgs` run's stdout: the 5-hour and weekly windows and each
  * model's weekly window, named by its model; else why not. Reads only `rate_limits`; the answer's account fields are never kept.
  */
 export function parseUsage(stdout: string): { windows: UsageWindow[] } | { error: string } {
@@ -115,7 +115,7 @@ export function parseUsage(stdout: string): { windows: UsageWindow[] } | { error
 }
 
 /**
- * Asks Claude Code for the plan usage once (mechanics M172), in an empty temporary folder it removes after, with the routing variables of the
+ * Asks Claude Code for the plan usage once, in an empty temporary folder it removes after, with the routing variables of the
  * operator's settings as triage gets them. Claude Code makes the network call with its own sign-in.
  */
 export async function readUsage(claudePath: string, settingsPath: string, exec: Exec, timeoutMs = USAGE_TIMEOUT_MS): Promise<{ windows: UsageWindow[] } | { error: string }> {

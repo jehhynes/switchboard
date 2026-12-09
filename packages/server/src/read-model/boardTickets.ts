@@ -4,9 +4,8 @@ import { stripeOf } from './rows.js';
 import type { Snapshot } from './snapshot.js';
 
 /**
- * One entry per ticket URL of a polled source, which the browser extension shows on that ticket's GitHub board card or table row (PRD R67).
- * A ticket shows as its pool entry, otherwise its open work item, otherwise its latest one, as in Snoozed (PRD R49). Links are the ticket's
- * (PRD R52).
+ * One entry per ticket URL of a polled source, which the browser extension shows on that ticket's GitHub board card or table row.
+ * A ticket shows as its pool entry, otherwise its open work item, otherwise its latest one, as in Snoozed. Links are the ticket's.
  */
 export function boardTicketsOf(snapshot: Snapshot): BoardTicket[] {
   const polled = new Set(snapshot.sources);

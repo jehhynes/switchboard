@@ -1,4 +1,4 @@
-// The link tabs' slice (architecture.md § Embedded link tabs): the followed row's link tabs and each work item's as left, what the browser
+// The link tabs' slice: the followed row's link tabs and each work item's as left, what the browser
 // extension answered, the pool ticket shown and what the extension's host asked to show. Only this module writes it.
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
@@ -50,14 +50,14 @@ interface Links {
   readonly extension: Extension;
   /** Whether the extension embedded the link tabs when it last answered, closed a tab or failed to open its host. */
   readonly embedded: boolean;
-  /** Whether this browser's extension answered that it opens the page's links in its Volant Code tab group (architecture.md § Browser extension). */
+  /** Whether this browser's extension answered that it opens the page's links in its Volant Code tab group. */
   readonly tabGroup: boolean;
   /** Whether embedded link tabs were enabled at the page's first `hello`; null before it. A change of the setting since takes a reload. */
   readonly atLoad: boolean | null;
   /** The work item links were last opened in from the conversation or kept tabs, whose Browser tab shows even when its row has no links. */
   readonly linkItem: number | null;
   /**
-   * The pool ticket whose ticket shows in the work item's place (PRD R125), by its row's key, and the work item the server had the page on then;
+   * The pool ticket whose ticket shows in the work item's place, by its row's key, and the work item the server had the page on then;
    * null with none.
    */
   readonly pool: { readonly key: string; readonly over: number | null } | null;

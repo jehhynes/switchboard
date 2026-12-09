@@ -18,7 +18,7 @@ import type { PluginSet } from '../sources/plugins.js';
 
 export interface Config {
   settings: Settings;
-  /** Why settings.json was rejected; the previous settings and playbooks stay in force (PRD R42). */
+  /** Why settings.json was rejected; the previous settings and playbooks stay in force. */
   settingsError: string | null;
   /** The warnings the server logs for the loaded file; none when the file was rejected. */
   settingsWarnings: string[];
@@ -97,7 +97,7 @@ function parseIdentity(value: unknown): { value: SourceIdentity } | null {
 }
 
 /**
- * Errors between sources, which reject the file whole (PRD R42): no source may take another kind's name, a default repository cannot change
+ * Errors between sources, which reject the file whole: no source may take another kind's name, a default repository cannot change
  * under stored tickets, a label names one repository and no source, and no two sources may hold one claim, such as a project board,
  * including a source that is off, because an issue would then belong to both. Also gives the settings with each source's identity, which shared
  * code reads in place of the kind's own keys: the one description checked, so a plugin's later answer cannot differ from it.
@@ -129,7 +129,7 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
     sources[name] = { ...source, identity };
     const defaultRepository = identity.defaultRepository;
 
-    // Bare keys mean the default repository, so it cannot change under stored tickets (PRD R44).
+    // Bare keys mean the default repository, so it cannot change under stored tickets.
     if (recorded[name] !== undefined && defaultRepository !== null && defaultRepository.repository !== recorded[name]) {
       add(`${path}.${defaultRepository.setting}`, `${path}.${defaultRepository.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${defaultRepository.repository}.`);
     }
@@ -200,7 +200,7 @@ export function checkErrors(value: unknown, providers: ProviderDeclarations, ena
 const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((message) => ({ path: 'plugins', message, scope: 'file' }));
 
 /**
- * Every error the server would report for these settings, with the settings `providers` declare: the file's own, which reject it whole (PRD R42), then the keys of each source
+ * Every error the server would report for these settings, with the settings `providers` declare: the file's own, which reject it whole, then the keys of each source
  * in `enabled`, which disable that source, unknown variables in `setupPrompt`, and each playbook's, which leave that playbook out.
  * Unknown template variables are included because the server finds them only when rendering fails, and a schedule's playbook because only a run
  * fails on it.
@@ -239,7 +239,7 @@ export function checkIssues(value: unknown, providers: ProviderDeclarations, ena
 
   const { playbooks: loaded, warnings } = parsePlaybooks(playbooks, providers, parsed.settings.sessions.provider);
 
-  // A run of a playbook that is missing or needs a worktree would fail, because a schedule has no source to set one up (PRD R82).
+  // A run of a playbook that is missing or needs a worktree would fail, because a schedule has no source to set one up.
   for (const [name, schedule] of Object.entries(parsed.settings.schedules)) {
     const playbook = loaded.get(schedule.playbook);
     const path = `schedules.${name}.playbook`;
@@ -378,7 +378,7 @@ export function loadConfig(
 
 /**
  * settings.json's settings and playbooks, with the settings `providers` declare and the source kinds of `plugins`, which were resolved for
- * this same text. A missing file means the defaults and no playbooks; an invalid one keeps `previous`, by default the defaults (PRD R42).
+ * this same text. A missing file means the defaults and no playbooks; an invalid one keeps `previous`, by default the defaults.
  * `recorded` holds the default repository each source's tickets record, which the file may not change.
  */
 export function configOf(

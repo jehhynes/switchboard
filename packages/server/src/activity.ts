@@ -1,4 +1,4 @@
-/** The refusal of an operation asked for while the server is paused for a restart; HTTP clients retry it (architecture.md § Server lifecycle). */
+/** The refusal of an operation asked for while the server is paused for a restart; HTTP clients retry it. */
 export const PAUSED = 'The server is restarting onto a new build; try again in a few seconds.';
 
 /** What `Activity.run` rejects with while paused; a `POST` that fails with it is answered 503, as one the restart holds is. */
@@ -25,8 +25,7 @@ export function tracker(activity: Pick<Activity, 'run'>, log: (line: string, lev
 }
 
 /**
- * The server's running operations, each with why it runs, so the quiet restart (PRD R116) can stop admitting new ones and name what still runs
- * (architecture.md § Server lifecycle).
+ * The server's running operations, each with why it runs, so the quiet restart can stop admitting new ones and name what still runs.
  */
 export class Activity {
   readonly #running = new Map<object, string>();

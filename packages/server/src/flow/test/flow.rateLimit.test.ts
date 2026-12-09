@@ -40,7 +40,7 @@ function heldSetup(h: Harness, key = '15619'): string {
 
 const mark = (h: Harness, id: number) => markOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id).map((session) => ({ ...session, view: sessionViewOf(PROVIDERS, session) })), triage: null, approvalSends: false });
 
-describe('the limit policy (architecture.md § Rate limits)', () => {
+describe('the limit policy', () => {
   it('waits for the reset plus a margin: longer while Claude Code waits itself, and a minute more for a time read from text', () => {
     expect(limitFor(USAGE, null, 'l', T0).nextAt).toBe(RESET + CLI_MARGIN_MS);
     expect(limitFor({ ...USAGE, cli: false }, null, 'l', T0).nextAt).toBe(RESET + RESET_MARGIN_MS);
@@ -372,7 +372,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
   });
 });
 
-describe('the queue during a usage limit (PRD R38)', () => {
+describe('the queue during a usage limit', () => {
   it("holds a queued start in the limited session's provider until the reset", () => {
     const h = new Harness({ settings: { ...new Harness().settings, sessions: { ...new Harness().settings.sessions, concurrency: 5 } } });
     const id = heldTask(h);

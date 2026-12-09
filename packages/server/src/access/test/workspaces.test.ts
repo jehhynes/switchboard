@@ -46,7 +46,7 @@ describe('windowOf', () => {
     expect(windowOf(item(7), W, BUILT_IN_KEY_LABELS)).toBeNull();
   });
 
-  it('keeps the ad-hoc label and item window name of a work item a ticket report moved, and names the ticket by its new key (PRD R83)', () => {
+  it('keeps the ad-hoc label and item window name of a work item a ticket report moved, and names the ticket by its new key', () => {
     const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
     const moved = { ...item(7).ticket, source: 'github', sourceKey: '115', adhocKey: '3' };
     const ended = [session({ state: 'ended', cwd: 'D:/git/widgets' })];

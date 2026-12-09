@@ -307,7 +307,7 @@ describe('ConversationService artifacts', () => {
   });
 });
 
-describe('the web page in the window scope rule (architecture.md § Web page)', () => {
+describe('the web page in the window scope rule', () => {
   function setup() {
     const store = migrated.open();
     const view = world();
@@ -392,7 +392,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(pageEvents.hello(page.key)).toMatchObject({ sessions: [{ title: 'Interactive session abc123' }] });
   });
 
-  it("lists a work item's earlier sessions on the page's dropdown, newest first, and shows one read-only on request (architecture.md § Web page)", async () => {
+  it("lists a work item's earlier sessions on the page's dropdown, newest first, and shows one read-only on request", async () => {
     const { pageEvents, store, scopes, service, openPage, view } = setup();
     const page = openPage();
     const window = 'forged';

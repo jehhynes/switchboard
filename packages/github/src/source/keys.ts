@@ -1,5 +1,5 @@
 /**
- * GitHub ticket keys (PRD R44). An issue in the source's default repository keeps its bare number, such as `18941`, so stored tickets, History,
+ * GitHub ticket keys. An issue in the source's default repository keeps its bare number, such as `18941`, so stored tickets, History,
  * windows and `{{ticket.sourceKey}}` templates keep their meaning; an issue in another repository is `owner/name#63`, in lowercase.
  */
 

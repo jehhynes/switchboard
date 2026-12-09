@@ -1,4 +1,4 @@
-// A row's controls (architecture.md § Web page, State): the form of the control the operator chose, what is entered in it, and whether a control
+// A row's controls: the form of the control the operator chose, what is entered in it, and whether a control
 // runs on the server, which makes the others wait. Only this module writes the slice.
 import type { PageAction, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { Route as Declared } from '@volant/shared/routes/route';

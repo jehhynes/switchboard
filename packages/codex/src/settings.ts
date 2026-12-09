@@ -1,7 +1,7 @@
 import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { ProviderValues } from '@volant/domain/contract/provider';
 
-/** The modes a background Codex session can finish in; the others need a person to approve each action (mechanics M31). */
+/** The modes a background Codex session can finish in; the others need a person to approve each action. */
 export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermissions'] as const;
 
 export type CodexPermissionMode = (typeof CODEX_PERMISSION_MODES)[number];
@@ -10,7 +10,7 @@ export function isCodexPermissionMode(mode: string): mode is CodexPermissionMode
   return (CODEX_PERMISSION_MODES as readonly string[]).includes(mode);
 }
 
-/** Codex's sessions default to its sandbox; gh and git work there only with the operator's own Codex and git settings (mechanics M151). */
+/** Codex's sessions default to its sandbox; gh and git work there only with the operator's own Codex and git settings. */
 const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex’s shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.';
 
 /** Codex's settings in settings.json's `sessions` object: its program path, and its session defaults under `sessions.codex`. */

@@ -75,7 +75,7 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
   return { answer, page, events, created, remembered, shown, roots, store, changed: () => changed };
 }
 
-describe("the New session form's routes (PRD R122)", () => {
+describe("the New session form's routes", () => {
   it("runs More Actions' Run a schedule now, in schedules the header offers only, and opens the run on the page", async () => {
     const { answer, events, shown, page } = setup();
 
@@ -192,7 +192,7 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, path?}.', code: 'invalid-input' } });
   });
 
-  it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", async () => {
+  it("starts New session in this work item…'s session in the work item the page shows, with the draft's first message, once per opId", async () => {
     const made: Array<[number, string, string | undefined]> = [];
     let refuse: string | null = null;
     let signIn: string | null = 'sign-in';

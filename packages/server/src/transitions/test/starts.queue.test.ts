@@ -39,7 +39,7 @@ describe('queueWaits', () => {
     return { h, first };
   }
 
-  /** The start among the actions, which also release the work item's earlier session `first`, now replaced (PRD R39). */
+  /** The start among the actions, which also release the work item's earlier session `first`, now replaced. */
   function startReplacing(actions: FlowAction[], first: string): Extract<FlowAction, { type: 'start-session' }> {
     expect(actions).toHaveLength(2);
     expect(actions).toContainEqual(expect.objectContaining({ type: 'stop-session', sessionId: first, reason: 'release' }));
@@ -131,7 +131,7 @@ describe('queueWaits', () => {
     expect(waitsOf(h, 2)).toEqual([{ kind: 'slot', used: 1, limit: 1 }, { kind: 'snoozed' }]);
   });
 
-  it('holds an automatic start while the ticket has open blockers, and starts it on the poll that sees none (PRD R90)', () => {
+  it('holds an automatic start while the ticket has open blockers, and starts it on the poll that sees none', () => {
     const h = new Harness();
     const blocker = { url: 'https://github.com/acme/widgets/issues/12', ref: '#12', title: 'Issue 12' };
     const [triage] = h.poll({ ...issue('1'), blockers: [blocker] });

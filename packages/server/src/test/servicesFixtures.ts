@@ -55,7 +55,7 @@ import { migrated } from './migrated.js';
 import { claudeService } from './claudeService.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
-/** The variables of a shell in the Claude copy `nativeSessionId`, which the report and register commands send (mechanics M63). */
+/** The variables of a shell in the Claude copy `nativeSessionId`, which the report and register commands send. */
 export const claudeCopy = (nativeSessionId: string) => ({ CLAUDE_CODE_SESSION_ID: nativeSessionId });
 
 export let home: string;
@@ -249,7 +249,7 @@ export class FakeCodex {
   };
 }
 
-/** Writes the marker Claude's hook writes for a held session's process, which carries its launch (PRD R93); `fields` adds or replaces fields. */
+/** Writes the marker Claude's hook writes for a held session's process, which carries its launch; `fields` adds or replaces fields. */
 export function writeMarker(session: { nativeSessionId: string | null; launchId?: string | null }, fields: Record<string, unknown>): void {
   const dir = join(home, '.volant', 'activity');
 
@@ -257,12 +257,12 @@ export function writeMarker(session: { nativeSessionId: string | null; launchId?
   writeFileSync(join(dir, `${session.nativeSessionId}.json`), JSON.stringify({ sessionId: session.nativeSessionId, launch: session.launchId, startSource: null, cwd: null, promptTool: null, backgroundTypes: [], ...fields }));
 }
 
-/** The start of Claude's output in a held terminal with Code Mode on (mechanics M63). */
+/** The start of Claude's output in a held terminal with Code Mode on. */
 export const CODE_MODE_BANNER = `Claude Code\n${CODE_MODE_ON}\n`;
 
 /**
  * The terminal holder with Claude in it, answering as the holder's `Host` does: a fake, since the runner reads its list across calls. A spawn
- * lists the terminal under the ID it gives, and a spawn of Claude's own process (owner role `agent`) starts Claude as observed: the Code Mode line under its banner (mechanics M63) and the SessionStart marker its hook
+ * lists the terminal under the ID it gives, and a spawn of Claude's own process (owner role `agent`) starts Claude as observed: the Code Mode line under its banner and the SessionStart marker its hook
  * writes with the launch (`VOLANT_LAUNCH`). An exited session stays listed, as the holder keeps it until a spawn replaces it.
  */
 export class FakeHolder implements HolderConnection {
@@ -438,7 +438,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
   const sleep = (ms: number): Promise<void> => {
     if (ms === REPORT_CHECK_MS) return late.promise;
     if (ms === RECHECK_MS) return recheck.promise;
-    // Advance the clock the runner's start deadline reads, and yield a macrotask so a loop that never ends still lets the test time out (testing.md).
+    // Advance the clock the runner's start deadline reads, and yield a macrotask so a loop that never ends still lets the test time out.
     slept += ms;
     return new Promise((resolve) => setImmediate(resolve));
   };
@@ -570,12 +570,12 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   return { ...context, service, session, sleeps, lines, append };
 }
 
-/** The page's Resume of the session, through its provider (PRD R95, R107); null for one its provider cannot resume. */
+/** The page's Resume of the session, through its provider; null for one its provider cannot resume. */
 export function resume(context: { services: Services; store: Store }, sessionId: string): Promise<string | null> | null {
   return sessionOpsOf(context.services.providers, context.store.sessions.session(sessionId)!).resume === undefined ? null : context.services.resumes.page(sessionId);
 }
 
-/** A client outside Volant Code resumed the session with this native ID, as a Codex resume hook reports (PRD R107). */
+/** A client outside Volant Code resumed the session with this native ID, as a Codex resume hook reports. */
 export function resumedElsewhere(context: { services: Services; store: Store }, nativeSessionId: string): void {
   const session = context.store.sessions.sessionByNativeId(nativeSessionId);
 

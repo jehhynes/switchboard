@@ -1,4 +1,4 @@
-// The Chat tab (architecture.md § Web page): the cards of questions carried past retention, our messages, the replies with their primary
+// The Chat tab: the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
 import { Component } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
@@ -374,7 +374,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const actions = TimelineActionsContext.use();
   const { now, drafting, open } = state;
 
-  // New session in this work item…'s draft is empty until its first message starts its session (architecture.md § Web page).
+  // New session in this work item…'s draft is empty until its first message starts its session.
   if (drafting) {
     return <p class="empty new-draft">A new session in this work item. It starts when you send its first message; earlier sessions stay in the menu above.</p>;
   }
@@ -390,7 +390,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const shownPrompt = state.prompt !== null && state.prompt.sessionId === state.session.id ? state.prompt : null;
   const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), state.asker, shownPrompt?.prompt != null) ?? backgroundRow(state.session);
   let lastDay: number | null = null;
-  // The newest reply, not an aside or a note, which Fold reply details leaves open until a newer one comes (PRD R96).
+  // The newest reply, not an aside or a note, which Fold reply details leaves open until a newer one comes.
   const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
   const latest = newest?.type === 'reply' ? newest.item.id : null;
   const foldReplyDetails = state.foldReplyDetails;
@@ -522,7 +522,7 @@ export function backgroundRow(session: SessionView | null): VNode | null {
 }
 
 /**
- * A permission prompt, question form or start prompt a session waits on in its terminal, as its screen shows it (architecture.md § Web page),
+ * A permission prompt, question form or start prompt a session waits on in its terminal, as its screen shows it,
  * under its provider's `title`: the prompt's lines, a button per numbered option, which presses its digit, Next (→) on a question form, and
  * Cancel (Esc). Typed answers stay in the terminal, so the note says to answer there only when no option shows.
  */

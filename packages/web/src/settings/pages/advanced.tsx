@@ -14,7 +14,7 @@ function advancedFields(state: EditorState): Section[] {
 
 export const ADVANCED = fixedPage('App', 'advanced', 'Advanced', 'Experiments, the programs Volant Code runs, and where settings.json is.', advancedFields, ['web']);
 
-/** Where settings.json and the config folder are, which the server keeps outside settings.json (architecture.md § Config folder). */
+/** Where settings.json and the config folder are, which the server keeps outside settings.json. */
 export function FileBlock({ state }: { state: EditorState }) {
   return (
     <>

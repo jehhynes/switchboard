@@ -18,7 +18,7 @@ const pollZoho = (h: Harness, ...tickets: PolledTicket[]) => h.act({ type: 'poll
 
 const ZOHO_PLAYBOOKS = playbooks(undefined, { 'support:case': { description: 'A support case', autoStart: true, template: '/process-case {{ticket.ref}}' } });
 
-describe('pool triage (PRD R47, R50)', () => {
+describe('pool triage', () => {
   it('triages a ticket entering the pool, offering only its namespace, stores its rating, and creates no work item', () => {
     const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
     const triage = only(pollZoho(h, zoho('500', 'pool'), zoho('501', 'neither')), 'triage');
@@ -130,7 +130,7 @@ describe('pool triage (PRD R47, R50)', () => {
   });
 });
 
-describe('pick (PRD R48)', () => {
+describe('pick', () => {
   const MANUAL = playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } });
 
   function pooled(h: Harness, key = '500', playbook: string | null = 'support:case'): number {

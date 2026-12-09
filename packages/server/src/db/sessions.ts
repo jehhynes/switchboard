@@ -73,7 +73,7 @@ export function decodeSession(row: StoredRow): Session {
 }
 
 /**
- * Sessions (architecture.md § Store), in the `sessions` table, each row read through `decodeSession`. Their writes record their changes; a
+ * Sessions, in the `sessions` table, each row read through `decodeSession`. Their writes record their changes; a
  * session that leaves its turn also ends its states' turn.
  */
 export class SessionQueries {
@@ -120,7 +120,7 @@ export class SessionQueries {
     }
   }
 
-  /** Updates the given fields and records what changed; throws when no session has the ID. A session that leaves its turn, by a turn end or its end, ends its states' turn (architecture.md § States). */
+  /** Updates the given fields and records what changed; throws when no session has the ID. A session that leaves its turn, by a turn end or its end, ends its states' turn. */
   updateSession(id: string, patch: Partial<Omit<Session, 'id'>>): void {
     updateRow(this.#statements, this.#recorder, 'sessions', SESSION, id, patch, decodeSession, (before, after) => sessionChanges(before, after, this.#ticketId(after.workItemId)));
 
@@ -182,7 +182,7 @@ export class SessionQueries {
     );
   }
 
-  /** The session's pending done check, or null (PRD R10). Kept apart from the session's row, so the activity log and History do not show it. */
+  /** The session's pending done check, or null. Kept apart from the session's row, so the activity log and History do not show it. */
   doneCheck(sessionId: string): DoneCheck | null {
     const row = this.#doneCheck.get(sessionId);
 

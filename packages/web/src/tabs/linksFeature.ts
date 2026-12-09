@@ -1,4 +1,4 @@
-// The link tabs (architecture.md § Embedded link tabs): the work item's embedded link tabs and their Browser pane, a pool ticket's link tabs
+// The link tabs: the work item's embedded link tabs and their Browser pane, a pool ticket's link tabs
 // shown in the work item's place, the bridge to the browser extension (its host's messages, its Volant Code tab group) and the website frame's
 // place under the page's layers. Its state is the link tabs' slice (linksSlice.ts); it reads the page through the owners' selectors and acts
 // through their commands, and the page reaches it through what it returns and draws on the slice's changes.
@@ -93,7 +93,7 @@ export interface LinksOwners {
   workTabs(): { remember(): void };
 }
 
-/** A pool ticket shown in the work item's place (architecture.md § Web page, Row actions): its link tabs alone, with no conversation beside them. */
+/** A pool ticket shown in the work item's place: its link tabs alone, with no conversation beside them. */
 export interface Pool {
   /** The pool ticket's row key while one covers the work item, before the checks `row` makes; null with none. */
   shown(): string | null;
@@ -212,7 +212,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   /** Whether a click on a pool ticket's row shows its ticket: where the extension's host shows this page's link tabs, for a ticket with a web link. */
   const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !ports.phone() && browserTab() && iframe.hosted && iframe.available && frameLinks(ports.linkKinds, row).length > 0;
   /**
-   * The pool ticket whose ticket the page shows in the Browser pane, in the place of a work item's conversation (PRD R125). A pool ticket has no
+   * The pool ticket whose ticket the page shows in the Browser pane, in the place of a work item's conversation. A pool ticket has no
    * work item, so the server is told nothing and keeps the page's work item, which shows again when its row is chosen.
    */
   const poolRow = (): PageRow | null => {

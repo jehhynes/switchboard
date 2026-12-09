@@ -1,6 +1,6 @@
 /**
  * A reply's body as the web page draws it: its primary response at the size of the operator's messages, then its details at the theme's text
- * size (bubbles.css; architecture.md § Conversation view, Reply bodies).
+ * size (bubbles.css).
  */
 import type { ComponentChild } from 'preact';
 

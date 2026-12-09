@@ -60,7 +60,7 @@
     & ul, & ol { padding-inline-start: 1.5em; }
   }
 }
-/* A local file link opens in a file tab (architecture.md § Web page); a paired device's page gets only files in the session's working folder. */
+/* A local file link opens in a file tab; a paired device's page gets only files in the session's working folder. */
 #root .body a.path-link[data-action="local-file"] { cursor: pointer; }
 /* A Markdown picture the page cannot show leaves a note naming it in its place (`picture` in markdown.ts). */
 .picture-missing { display: none; }

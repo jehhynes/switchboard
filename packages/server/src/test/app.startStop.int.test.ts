@@ -109,7 +109,7 @@ async function heldStart(provider: Provider, phase: Phase) {
   return { app, store, workItemId, hold, reached, spawned, stops, live, pressStop, offers };
 }
 
-describe('Stop while a New session start runs, through the page with the snapshot worker (architecture.md § Held Claude sessions, Resume serialization)', () => {
+describe('Stop while a New session start runs, through the page with the snapshot worker', () => {
   describe.each<Provider>(['claude', 'codex'])('%s', (provider) => {
     it.each<Phase>(['pre-spawn', 'spawn'])('ends the session with one Stop pressed once during the start (%s), and kills the process the start spawned', async (phase) => {
       const h = await heldStart(provider, phase);

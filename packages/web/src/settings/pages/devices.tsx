@@ -6,7 +6,7 @@ import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 
-/** The Devices page (architecture.md § Remote access): the paired devices, which Settings draws, then remote access. */
+/** The Devices page: the paired devices, which Settings draws, then remote access. */
 function devicesFields(): Section[] {
   return [
     { heading: 'Paired devices', block: 'devices', fields: [] },
@@ -84,7 +84,7 @@ function PairAddress({ host, copied, copy }: { host: string; copied: boolean | n
 }
 
 /**
- * The Devices page's paired devices (architecture.md § Remote access): each with its name, where it signs in from, when it was last used
+ * The Devices page's paired devices: each with its name, where it signs in from, when it was last used
  * and Sign out; then Pair a device…, which shows a new link's QR code and code.
  */
 export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers }) {

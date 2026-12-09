@@ -1,4 +1,4 @@
-// The Artifacts tab and an open artifact (architecture.md § Web page), in the tab strip or the column right of the conversation; the file viewer
+// The Artifacts tab and an open artifact, in the tab strip or the column right of the conversation; the file viewer
 // (fileView.tsx) draws an open one.
 import type { VNode } from 'preact';
 import type { Markup } from '../markdown/markdown.js';
@@ -30,7 +30,7 @@ export function renderArtifacts(artifacts: readonly ArtifactView[], now: number,
 }
 
 /**
- * An open artifact as the file viewer shows it (architecture.md § Web page, File viewer): a page or an SVG in a frame sandboxed to scripts with
+ * An open artifact as the file viewer shows it: a page or an SVG in a frame sandboxed to scripts with
  * an opaque origin, pictures, recordings and videos in the page, Markdown as the page drew it from its text (`doc`, undefined while it loads),
  * text, data and code in the diff viewer's file mode, and for anything else a note that it cannot be shown. Each version loads its files again
  * (`?v=`). Its path is its real path, an external artifact's `file` or its place in `artifactsDir`, which the head shows by `shown`.

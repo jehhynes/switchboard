@@ -1,4 +1,4 @@
-// What the page hands the diff viewer and gets back (architecture.md § Web page); shared by the page and the viewer's own bundle.
+// What the page hands the diff viewer and gets back; shared by the page and the viewer's own bundle.
 
 import type { DiffData, FileData } from '@volant/shared/routes/changeRoutes';
 

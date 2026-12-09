@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdViewport, NUDGE_GAP_MS, SETTLE_MS, typing } from '../viewportHold.js';
 
-/** A window whose scroll and visual viewport the test moves as iOS does around the keyboard (mechanics.md M155, M177). */
+/** A window whose scroll and visual viewport the test moves as iOS does around the keyboard. */
 const phone = () => {
   const viewport = Object.assign(new EventTarget(), { height: 762, offsetTop: 0, scale: 1 });
   const doc = Object.assign(new EventTarget(), { activeElement: document.body as Element | null, scrollingElement: { scrollTop: 0 }, body: { scrollTop: 0 } });

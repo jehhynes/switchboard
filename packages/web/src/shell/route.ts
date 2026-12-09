@@ -1,4 +1,4 @@
-// Where the page is (architecture.md § Web page, Route and restore): the open work item, its tab and what the tab shows, in the
+// Where the page is: the open work item, its tab and what the tab shows, in the
 // address's hash and in local storage, so a reload, and an installed app the system ended and started again at its start URL with no hash,
 // comes back to it.
 import type { Store } from './store.js';
@@ -38,7 +38,7 @@ export type RoutingSlice = ReturnType<typeof routing>;
 
 /** The phone's list, an address of its own, so a reload after Back to the list shows the list. */
 export const LIST_HASH = '#list';
-/** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list (architecture.md § Web page). */
+/** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list. */
 export const CONVERSATION_ENTRY = 'volantConversation';
 
 /** Whether a history entry's state carries the conversation's mark (`CONVERSATION_ENTRY`). */

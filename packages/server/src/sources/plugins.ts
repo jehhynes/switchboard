@@ -147,7 +147,7 @@ export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = [], initial:
 }
 
 /**
- * Imports the modules the `plugins` setting names (PRD R1). A module is imported once per path, so a changed build loads when the server
+ * Imports the modules the `plugins` setting names. A module is imported once per path, so a changed build loads when the server
  * restarts. `current` is the set of the settings in force.
  */
 export class PluginRegistry {

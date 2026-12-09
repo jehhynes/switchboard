@@ -31,7 +31,7 @@ function resumable(cwd: string) {
   return { resume, providers, stored, sessions: { session: (id: string) => (id === stored.id ? stored : null) } };
 }
 
-describe('resuming a stored session (PRD R95, R107)', () => {
+describe('resuming a stored session', () => {
   it("refuses a resume in a folder deleted or replaced by a file, naming it, before the provider's resume makes anything under it", async () => {
     const root = folder();
     const gone = join(root, 'deleted');

@@ -28,11 +28,11 @@ const runners = (held: object = {}) => ({ held, nodePath: () => 'node' }) as unk
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
 const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, timeoutSeconds: 180, cwd: 'C:/home/.volant' };
 
-describe('model choices (PRD R122)', () => {
+describe('model choices', () => {
   it("offers Claude's aliases, then its configured model and each other model settings.json names, once", () => {
     const choices = claudeModelChoices(settings({ model: 'claude-opus-4-1' }), ['sonnet', 'claude-haiku-4-5', '', ' claude-opus-4-1 ']);
 
-    // Claude Code's aliases and their 1M-context variants, as PRD R122 names them.
+    // Claude Code's aliases and their 1M-context variants.
     expect(choices.map((one) => one.id)).toEqual(['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]', 'claude-opus-4-1', 'claude-haiku-4-5']);
     expect(choices[0]).toEqual({ id: 'opus', label: 'opus' });
   });
@@ -86,7 +86,7 @@ describe('claudeProvider', () => {
   });
 });
 
-describe('a new interactive Claude session (PRD R93)', () => {
+describe('a new interactive Claude session', () => {
   it('is refused while Install hooks is off, as the provider reads it at each check', () => {
     let hooks = false;
     const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
@@ -96,7 +96,7 @@ describe('a new interactive Claude session (PRD R93)', () => {
     expect(provider.interactiveRefusal()).toBeNull();
   });
 
-  it("has its turns followed by the server only while Install hooks is on, as the provider reads it at each check (PRD R95)", () => {
+  it("has its turns followed by the server only while Install hooks is on, as the provider reads it at each check", () => {
     let hooks = false;
     const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
 
@@ -106,7 +106,7 @@ describe('a new interactive Claude session (PRD R93)', () => {
   });
 });
 
-describe('a new Claude session (PRD R93)', () => {
+describe('a new Claude session', () => {
   it('is held in Code Mode with its Claude session ID and launch chosen first, and held without Code Mode when sessions.codeMode is off', () => {
     const ids = (() => { let next = 0; return () => `uuid-${++next}`; })();
     const provider = claudeProvider({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
@@ -117,7 +117,7 @@ describe('a new Claude session (PRD R93)', () => {
   });
 });
 
-describe("a Claude session's operations (PRD R95)", () => {
+describe("a Claude session's operations", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'claude', state: 'ended', nativeSessionId: 'native-1', providerRecord: heldRecord(true), ...patch }) as Session;
 
   /** Ports of a holder that holds `s1` live, with the sessions this test stores; what the operations here do not use throws. */
@@ -177,7 +177,7 @@ describe("a Claude session's operations (PRD R95)", () => {
   });
 });
 
-describe('a restart (PRD R43, R93)', () => {
+describe('a restart', () => {
   const stored = (id: string, patch: Partial<Session>): Session => ({ id, provider: 'claude', state: 'starting', shortId: null, released: false, releasing: false, ...patch }) as Session;
 
   it('settles each start a stopped server left through the Code Mode runner, and holds again an ended one a read found running', async () => {
@@ -198,7 +198,7 @@ describe('a restart (PRD R43, R93)', () => {
   });
 });
 
-describe('stop target (PRD R120)', () => {
+describe('stop target', () => {
   const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'claude', state: 'running', shortId: 'abc12345', released: false, releasing: false, ...patch }) as Session;
 
   it('stops a held session by its short ID, a starting one included, since the holder ends it once its start returns', () => {

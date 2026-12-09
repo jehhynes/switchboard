@@ -1,7 +1,7 @@
-/** The filter chips of History (PRD R59). */
+/** The filter chips of History. */
 export type HistoryCategory = 'state' | 'you' | 'session' | 'report' | 'triage' | 'ticket';
 
-/** The entry History shows for a fact (PRD R59), which the fact's formatter builds beside the transition that writes it. */
+/** The entry History shows for a fact, which the fact's formatter builds beside the transition that writes it. */
 export interface HistoryLine {
   category: HistoryCategory;
   icon: string;

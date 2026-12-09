@@ -24,7 +24,7 @@ export async function observeRunners(reads: ReadonlyArray<{ name: string; runner
 
     repeated.recovered(`roster-${name}`, `sessions: ${name} sessions can be listed again`);
 
-    // Interrupted work ends with the cause, not through the read's end path (PRD R94).
+    // Interrupted work ends with the cause, not through the read's end path.
     if (read.gone === true) {
       all.lost.push(...sessions.filter((session) => session.state !== 'ended').map((session) => session.id));
       all.unobserved.push(...sessions.map((session) => session.id));

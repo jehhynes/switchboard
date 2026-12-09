@@ -4,7 +4,7 @@ import type { Registry } from '@volant/shared/registry';
 import type { Track } from '../activity.js';
 import type { LimitContinue } from '../sessions/limitContinue.js';
 
-/** How often a tick ends snoozes whose wake time has passed (PRD R49). */
+/** How often a tick ends snoozes whose wake time has passed. */
 export const WAKE_MS = 60_000;
 
 export interface MinuteTimerDeps {
@@ -16,7 +16,7 @@ export interface MinuteTimerDeps {
 
 /**
  * The minute timer: ends due snoozes and gives up on limits in the flow, runs the providers' own timed work, then continues sessions whose limit
- * has reset (architecture.md § Rate limits). A settings reload and a source turned on wake it at once.
+ * has reset. A settings reload and a source turned on wake it at once.
  */
 export class MinuteTimer {
   #timer: NodeJS.Timeout | null = null;

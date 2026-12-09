@@ -24,7 +24,7 @@ import { threadRecord } from '@volant/codex';
 
 useTempDir();
 
-describe('standalone sessions on the page (architecture.md § Window scope)', () => {
+describe('standalone sessions on the page', () => {
   function setup(transcriptReadBytes?: number) {
     const store = migrated.open();
     const view = world();
@@ -97,7 +97,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Build regression', origin: 'provider-manual' });
   });
 
-  it('sends the manual title when one read sees a /rename and then an automatic title (R122)', async () => {
+  it('sends the manual title when one read sees a /rename and then an automatic title', async () => {
     const context = setup();
     const id = context.standalone('renamed');
     context.transcript('n-renamed', [JSON.stringify({ type: 'custom-title', customTitle: 'Build regression' }), JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' })]);
@@ -242,7 +242,7 @@ describe('ConversationService', () => {
     return { store, view, scopes, service, pageEvents, transcript, reply, open, logs, held };
   }
 
-  it('sends the questions a reply asks or withdraws with the reply, not once the conversation settles (PRD R103)', async () => {
+  it('sends the questions a reply asks or withdraws with the reply, not once the conversation settles', async () => {
     const { service, transcript, reply, open } = setup();
     const mine = open(2);
     const asked = reply('a1', 'Before I go on:\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2');
@@ -269,7 +269,7 @@ describe('ConversationService', () => {
     expect(withReply).toEqual([[[['port-choice', 'open']]], [[['port-choice', 'withdrawn']]], [[['port-choice', 'withdrawn']]]]);
   });
 
-  it('sends a card that asides carried past retention to the page once the conversation settles (PRD R103)', async () => {
+  it('sends a card that asides carried past retention to the page once the conversation settles', async () => {
     const { service, transcript, reply, open } = setup();
     const mine = open(2);
     const lines = [reply('a0', '1. Port? {#port-choice}\n   - A) 1\n   - B) 2'), ...Array.from({ length: CONVERSATION_RETENTION + 5 }, (_, index) => reply(`b${index}`, `[aside] Step ${index}.`))];
@@ -344,7 +344,7 @@ describe('ConversationService', () => {
     expect(open(2).frames[0]).toMatchObject({ type: 'hello', unread: 1, items: [{ id: one, unread: true }, { id: two, unread: false }, { type: 'message', text: 'Next?' }], state: { unread: false } });
   });
 
-  it('reads a live session\'s transcript at once when the server asks before a turn end, and nothing for an unknown session (PRD R103)', () => {
+  it('reads a live session\'s transcript at once when the server asks before a turn end, and nothing for an unknown session', () => {
     const { service, transcript, reply, store } = setup();
 
     transcript('D:/w12', 'n2', [reply('a1', 'Which one?\n\n- A) This\n- B) That')]);
@@ -462,7 +462,7 @@ describe('ConversationService', () => {
     expect(mine.frames.filter((frame) => frame.type === 'state').at(-1)).toMatchObject({ state: { headline: 'fixing tests', stale: 'session' } });
   });
 
-  describe('a transcript more than one bounded read behind (mechanics M165)', () => {
+  describe('a transcript more than one bounded read behind', () => {
     const replies = (reply: (uuid: string, text: string) => string, count: number, from = 0) => Array.from({ length: count }, (_, n) => reply(`r${from + n}`, `Reply ${from + n}, ${'padding '.repeat(10)}`));
 
     it('reads a backlog past one read to the end before a turn end is decided, so the last question counts', async () => {
@@ -590,7 +590,7 @@ describe('ConversationService', () => {
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
   });
 
-  it("reads and offers nothing of a Claude session Volant Code does not hold, which keeps only what History stored (PRD R93)", async () => {
+  it("reads and offers nothing of a Claude session Volant Code does not hold, which keeps only what History stored", async () => {
     const { service, transcript, reply, open, store } = setup();
 
     store.sessions.updateSession('s2', { providerRecord: null, state: 'ended', endedAt: NOW });
@@ -604,7 +604,7 @@ describe('ConversationService', () => {
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
   });
 
-it("sends a window its session's context size from the transcript, again only when a main-chain request changes it (architecture.md § Context meter)", async () => {
+it("sends a window its session's context size from the transcript, again only when a main-chain request changes it", async () => {
     const { view, service, transcript, open } = setup();
     const usage = (uuid: string, tokens: number, extra: Record<string, unknown> = {}) =>
       JSON.stringify({ type: 'assistant', uuid, timestamp: new Date(NOW).toISOString(), ...extra, message: { model: 'claude-sonnet-4-6', role: 'assistant', content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 2, cache_creation_input_tokens: 1_000, cache_read_input_tokens: tokens, output_tokens: 98 } } });
@@ -692,13 +692,13 @@ describe('sessionView', () => {
     expect(view({ providerRecord: heldRecord(true), state: 'starting', nativeSessionId: null })).toMatchObject({ conversation: 'full', reason: null });
   });
 
-  it('counts the background work a turn left running, from the state detail of its Stop (mechanics M124)', () => {
+  it('counts the background work a turn left running, from the state detail of its Stop', () => {
     expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: backgroundDetail({ agents: 2, shells: 1, other: 0 }) })), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
     expect(sessionView(session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'running', stateDetail: null })), true, true).background).toBeNull();
     expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle', stateDetail: null })), true, true).background).toBeNull();
   });
 
-  it('carries when a held session waiting on its limit resumes: the reset Claude Code waits for, else the next attempt (architecture.md § Rate limits)', () => {
+  it('carries when a held session waiting on its limit resumes: the reset Claude Code waits for, else the next attempt', () => {
     const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: NOW + 3_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 3_780_000 };
 
     expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed', rateLimit: limit })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false });
@@ -710,7 +710,7 @@ describe('sessionView', () => {
   });
 });
 
-describe('the Claude conversation poll (mechanics M165)', () => {
+describe('the Claude conversation poll', () => {
   /** Six busy Code Mode sessions whose screens answer only when the test lets them, with the most screens asked for at once. */
   function busy() {
     const store = migrated.open();

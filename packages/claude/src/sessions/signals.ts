@@ -10,7 +10,7 @@ import { readTranscriptLimit } from '../usage/limit.js';
 import type { ClaudeTranscripts } from '../transcript/file.js';
 import { isHeld } from './record.js';
 
-/** How long after a turn end each marker read still reads the transcript for a limit written after the turn's Stop (mechanics M100). */
+/** How long after a turn end each marker read still reads the transcript for a limit written after the turn's Stop. */
 export const LIMIT_READ_MS = 120_000;
 
 /** The ports reading Claude sessions' state, hook markers, transcript limits and the holder's loss use. */
@@ -37,8 +37,8 @@ export interface ClaudeSignalPorts {
 }
 
 /**
- * Reads Claude's sessions and turns its own signals into flow events: hook markers into states (PRD R93), the transcript's limit line into the
- * limit a turn ended at (architecture.md § Rate limits), and a gone terminal holder into the end of the sessions it held (PRD R94).
+ * Reads Claude's sessions and turns its own signals into flow events: hook markers into states, the transcript's limit line into the
+ * limit a turn ended at, and a gone terminal holder into the end of the sessions it held.
  */
 export class ClaudeSignals {
   /** The marker time last checked per ended session, so each marker an ended session writes reads the roster once. */
@@ -82,7 +82,7 @@ export class ClaudeSignals {
     for (const session of this.ports.active().filter((one) => claude(one) && isHeld(one))) {
       const observed = session.nativeSessionId === null ? null : (markers.get(session.nativeSessionId)?.observed ?? null);
 
-      // A turn that ended waiting on a question card's answer reads idle from its marker until its next turn (PRD R103).
+      // A turn that ended waiting on a question card's answer reads idle from its marker until its next turn.
       const card = observed?.state === 'idle' && observed.detail === null && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
 
       if (observed !== null && !card && session.state !== 'starting' && (observed.state !== session.state || observed.detail !== session.stateDetail)) {
@@ -126,7 +126,7 @@ export class ClaudeSignals {
 
   /**
    * A read's entry that ends a session's turn, with the limit its transcript shows, so a turn end the read decides first is settled with it as a
-   * marker's would be (architecture.md § Rate limits).
+   * marker's would be.
    */
   #withLimit(entry: ObservedSession): ObservedSession {
     const session = this.ports.session(entry.sessionId);
@@ -175,7 +175,7 @@ export class ClaudeSignals {
     return readTranscriptLimit(file, this.ports.now());
   }
 
-  /** A limit line written after a turn end's marker, such as Claude Code's own wait just after its Stop, or a new reset time (mechanics M100). */
+  /** A limit line written after a turn end's marker, such as Claude Code's own wait just after its Stop, or a new reset time. */
   #limitAfterTurn(session: Session): void {
     const reading = this.#transcriptLimit(session, false);
     const known = session.rateLimit;
@@ -186,7 +186,7 @@ export class ClaudeSignals {
   }
 
   /**
-   * No holder holds the lock, so the held sessions the last one held have ended (PRD R94). Found here, before a start replaces it, as well as at a
+   * No holder holds the lock, so the held sessions the last one held have ended. Found here, before a start replaces it, as well as at a
    * roster read; a session still starting is settled by its own start check.
    */
   #holderGone(): void {

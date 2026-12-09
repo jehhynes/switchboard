@@ -6,14 +6,14 @@ import { newSession, nextAdhocKey, prompt } from '../adhoc.js';
 const NOW = 1_000_000_000;
 const OPEN = { key: '4', providerRefusal: null };
 
-describe('the next ad-hoc key (PRD R6)', () => {
+describe('the next ad-hoc key', () => {
   it('follows the highest key in use, a moved ticket\'s included, and starts at 1', () => {
     expect(nextAdhocKey(['2', '9', '3'])).toBe('10');
     expect(nextAdhocKey([])).toBe('1');
   });
 });
 
-describe('a typed prompt (PRD R6)', () => {
+describe('a typed prompt', () => {
   it('makes an ad-hoc ticket under the key, titled by its first line, with a work item that waits for Start', () => {
     const outcome = prompt(OPEN, { type: 'adhoc', prompt: '\n  Rename the badge  \nEverywhere.', repoRoot: 'D:/git/app' }, NOW);
 
@@ -46,7 +46,7 @@ describe('a typed prompt (PRD R6)', () => {
   });
 });
 
-describe('a standalone session (PRD R122)', () => {
+describe('a standalone session', () => {
   it('makes a running interactive work item titled by its first message, which the title origin marks as generated', () => {
     const outcome = newSession(OPEN, { type: 'new-session', repoRoot: 'D:/scratch', model: 'opus', prompt: '  Please explain the inbox badge. It counts twice.' }, NOW);
 

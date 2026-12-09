@@ -30,7 +30,7 @@ export interface View {
   /** The text typed in each field since the page was drawn, so a field shows what was typed, not the value read from it. */
   typing: Map<string, string>;
   ask: Ask | null;
-  /** Devices' paired devices and Pair a device (architecture.md § Remote access). */
+  /** Devices' paired devices and Pair a device. */
   remote: RemoteView;
 }
 

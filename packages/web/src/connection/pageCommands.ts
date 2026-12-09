@@ -1,4 +1,4 @@
-// The page's commands (architecture.md § Web page, Requests): each posts with the page key and an `opId`, and fails at once while the page is
+// The page's commands: each posts with the page key and an `opId`, and fails at once while the page is
 // offline or signed out.
 import type { Route as Declared } from '@volant/shared/routes/route';
 import { call } from './call.js';

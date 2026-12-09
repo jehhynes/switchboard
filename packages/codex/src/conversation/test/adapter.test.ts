@@ -84,7 +84,7 @@ function setup(sessions: Session[] = [thread()]) {
 const userItem = (recorded.user['params'] as Json)['item'] as Json;
 const replyItem = (recorded.reply['params'] as Json)['item'] as Json;
 
-describe("Codex's conversation adapter (architecture.md § Codex runner)", () => {
+describe("Codex's conversation adapter", () => {
   it("serves app-server threads, takes a dictated message's text as written, and offers /compact and the enabled skills after a poll", async () => {
     const c = setup();
 
@@ -238,7 +238,7 @@ describe("Codex's conversation adapter (architecture.md § Codex runner)", () =>
   });
 });
 
-describe("a Codex thread's context (architecture.md § Context meter)", () => {
+describe("a Codex thread's context", () => {
   it('measures the latest request against the window Codex reports, an unknown or empty window as none, and names no compact threshold', () => {
     expect(codexContext(62_000, 258_400)).toEqual({ used: 62_000, window: 258_400, compactAt: null, model: null });
     expect(codexContext(62_000, 0).window).toBeNull();

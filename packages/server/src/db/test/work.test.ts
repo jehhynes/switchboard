@@ -264,7 +264,7 @@ describe('WorkQueries', () => {
     expect(work.defaultRepositories()).toEqual({ acme: 'acme/app' });
   });
 
-  it("finds a schedule's ticket by its name in its own stored source, and lists every ad-hoc key in use (PRD R6, R82, R83)", () => {
+  it("finds a schedule's ticket by its name in its own stored source, and lists every ad-hoc key in use", () => {
     const work = new WorkQueries(db, recorder());
     const schedule = work.insertTicket({ ...NEW_TICKET, source: 'schedule', sourceKey: 'nightly', url: '' });
     const moved = work.insertTicket({ ...NEW_TICKET, source: 'adhoc', sourceKey: '4', url: '' });
@@ -468,7 +468,7 @@ describe('WorkQueries', () => {
     expect(work.workItemsAmong([e, 99, b]).map((item) => item.id)).toEqual([b, e]);
   });
 
-  it('refuses a second work item that is not done on a ticket, written past the transitions, and keeps any number of done ones (PRD R7, R86)', () => {
+  it('refuses a second work item that is not done on a ticket, written past the transitions, and keeps any number of done ones', () => {
     const work = new WorkQueries(db, recorder());
     const ticket = work.insertTicket(NEW_TICKET);
     const other = work.insertTicket({ ...NEW_TICKET, sourceKey: '8' });

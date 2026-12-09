@@ -28,7 +28,7 @@ function records(patch: Partial<StateRecords> = {}): StateRecords {
   return { session: session(), waitsOn: null, item: item(), approval: null, doneCheck: null, worktree: false, questionCard: () => false, ...patch };
 }
 
-describe('a held session whose process is gone (PRD R94)', () => {
+describe('a held session whose process is gone', () => {
   it('ends a session in a turn with the cause and blocks its work item with it', () => {
     const steps = sessionEnded({ session: session(), item: item(), approval: null }, { type: 'session-ended', sessionId: 's1', cause: CAUSE }, NOW);
 
@@ -48,7 +48,7 @@ describe('a held session whose process is gone (PRD R94)', () => {
   });
 });
 
-describe('the idle limit (PRD R95, R107)', () => {
+describe('the idle limit', () => {
   it('releases a held session its provider reports idle past the limit', () => {
     expect(idleRelease(session({ state: 'idle' }))).toEqual([{ type: 'release', session: session({ state: 'idle' }) }]);
     expect(idleRelease(session())).toEqual([{ type: 'release', session: session() }]);
@@ -64,7 +64,7 @@ describe('the idle limit (PRD R95, R107)', () => {
   });
 });
 
-describe('identity changes (PRD R93, mechanics M73)', () => {
+describe('identity changes', () => {
   const change = { sessionId: 's1', nativeSessionId: 'native-2', shortId: 'native-2', state: 'running' as const, detail: null };
 
   it("follows a held process's new ID, retiring the old one, and records the short ID change", () => {
@@ -85,7 +85,7 @@ describe('identity changes (PRD R93, mechanics M73)', () => {
 });
 
 describe('turn ends and new turns of held sessions', () => {
-  it('leaves a pending end to its provider when a new turn starts (PRD R95)', () => {
+  it('leaves a pending end to its provider when a new turn starts', () => {
     expect(observeState(records({ session: session({ state: 'idle', releasing: true }) }), 'running', null, null, NOW).steps).toEqual([
       { type: 'session', sessionId: 's1', patch: { state: 'running', stateAt: NOW, stateDetail: null, endedAt: null, turnAt: NOW } },
     ]);
@@ -99,7 +99,7 @@ describe('turn ends and new turns of held sessions', () => {
   });
 });
 
-describe('a limit found after the turn ended (architecture.md § Rate limits)', () => {
+describe('a limit found after the turn ended', () => {
   it("keeps the limit and runs a held session's settled work item again", () => {
     const ended = session({ state: 'idle', stateAt: NOW - MINUTE });
     const finished = item({ status: 'finished', statusAt: NOW - MINUTE });

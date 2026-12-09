@@ -23,7 +23,7 @@ export interface ThreadResumePorts {
 }
 
 /**
- * Resumes ended Codex app-server sessions (PRD R107), for a message typed to one or a resume in its terminal: joins its thread in the daemon with
+ * Resumes ended Codex app-server sessions, for a message typed to one or a resume in its terminal: joins its thread in the daemon with
  * the start's options and the current instructions, then holds the session again under a new launch. Each resume runs in the session's lane, so
  * a resume asked for while one runs finds the session running.
  */

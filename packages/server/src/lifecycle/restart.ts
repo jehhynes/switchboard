@@ -43,8 +43,8 @@ export interface RestartDeps {
 }
 
 /**
- * Restarts the server onto the installed bundle when that is another build, or when `server.js restart` asks, once the server is quiet
- * (architecture.md § Server lifecycle). `check` runs on a timer.
+ * Restarts the server onto the installed bundle when that is another build, or when `server.js restart` asks, once the server is quiet.
+ * `check` runs on a timer.
  */
 export class ServerRestart {
   /** `server.js restart` asked, so the restart runs whatever build is installed. */
@@ -288,7 +288,7 @@ export function handoverPath(home: string): string {
   return join(volantFolderOf(home), 'server-handover.json');
 }
 
-/** Names the successor before the old server lets go of the lock (architecture.md § Server lifecycle). */
+/** Names the successor before the old server lets go of the lock. */
 export function writeHandover(home: string, pid: number, now: number = Date.now()): void {
   const path = handoverPath(home);
 

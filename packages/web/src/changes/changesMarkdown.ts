@@ -1,4 +1,4 @@
-// A Markdown file in the Changes tab's file view (architecture.md § Web page, Changes): its links and pictures resolve to files of the worktree
+// A Markdown file in the Changes tab's file view: its links and pictures resolve to files of the worktree
 // and are read only through the Changes routes, `file` and `file-raw`; any other target is text that says why, never a local file tab's link.
 import { linkTarget } from '../files/localLinks.js';
 import { markdownBody, renderMarkdown } from '../markdown/markdown.js';

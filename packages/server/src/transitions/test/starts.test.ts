@@ -39,7 +39,7 @@ function records(sessions: LiveSession[], items: QueuedItem[] = [], concurrency 
   return { concurrency, live: sessions, queued: items };
 }
 
-describe('slots (PRD R38)', () => {
+describe('slots', () => {
   it('counts each running or set-up work item’s active session, and starts nothing while every slot is held', () => {
     const full = records([live('s1', 1, 1), live('s2', 2, 2, { status: 'setup' })], [queued(3, 3)]);
 
@@ -69,7 +69,7 @@ describe('slots (PRD R38)', () => {
   });
 });
 
-describe('one turn per ticket (PRD R17)', () => {
+describe('one turn per ticket', () => {
   it('waits for a session of the same ticket that is starting, running or waiting, naming whose it is', () => {
     const sessions = [live('s1', 1, 7, { state: 'starting', playbook: 'dev:review' }), live('s2', 2, 7, { state: 'waiting' }), live('s3', 3, 8)];
     const item = queued(2, 7);
@@ -89,7 +89,7 @@ describe('one turn per ticket (PRD R17)', () => {
   });
 });
 
-describe('snooze (PRD R49)', () => {
+describe('snooze', () => {
   it('holds a snoozed ticket’s queued work item, and starts the next one in the queue instead', () => {
     const items = [queued(1, 1, { snoozed: true, queuedAt: NOW - 10 }), queued(2, 2, { queuedAt: NOW - 5 })];
 
@@ -99,7 +99,7 @@ describe('snooze (PRD R49)', () => {
   });
 });
 
-describe('blockers (PRD R90)', () => {
+describe('blockers', () => {
   it('holds a ticket with an open blocker until the source reads none', () => {
     const blockers = [{ url: 'https://example.com/acme/app/issues/12', ref: '#12', title: 'Schema change' }];
     const item = queued(1, 1, { blockers });
@@ -110,7 +110,7 @@ describe('blockers (PRD R90)', () => {
   });
 });
 
-describe('usage limits (PRD R111)', () => {
+describe('usage limits', () => {
   it("holds a start in the provider whose session waits on a usage limit until the reset, and not one in another provider", () => {
     const limited = [live('s1', 1, 1, { state: 'idle', status: 'blocked', rateLimit: usageLimit(NOW + HOUR) })];
     const same = queued(2, 2);
@@ -138,7 +138,7 @@ describe('nextStart', () => {
     expect(nextStart(records([], [queued(5, 5, { queuedAt: NOW }), queued(4, 4, { queuedAt: NOW }), queued(3, 3, { queuedAt: NOW + 1 })]), NOW)).toBe(4);
   });
 
-  it('skips a ticket whose assignment another session claims, though its row shows no wait (PRD R85)', () => {
+  it('skips a ticket whose assignment another session claims, though its row shows no wait', () => {
     const items = [queued(1, 1, { claimKey: 'acme:1', queuedAt: NOW - 10 }), queued(2, 2)];
 
     expect(queueWaits(records([]), items[0]!, NOW)).toEqual([]);

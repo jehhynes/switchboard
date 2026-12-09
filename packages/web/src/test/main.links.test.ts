@@ -345,7 +345,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("shows a start prompt, such as folder trust, from the screen with a button per option (R41)", async () => {
+  it("shows a start prompt, such as folder trust, from the screen with a button per option", async () => {
     const { page, source } = start();
     const prompt = { id: 'p2', lines: [' Accessing workspace:', ' ❯ No, exit', '   Yes, I trust this folder', ' Enter to confirm · Esc to cancel'], options: [{ key: '1', label: 'No, exit', selected: true }, { key: '2', label: 'Yes, I trust this folder', selected: false }], next: false };
 
@@ -934,7 +934,7 @@ describe('the page in use', () => {
         const order = `${route} ${extensionFirst ? 'extension first' : 'hello first'}`;
 
         expect.soft(await reload(route, [session()], extensionFirst), order).toEqual({ folded: 'conversation', column: 'History' });
-        // One with no session yet opens on its ticket where the column folds (PRD R109); the column keeps the tab this device left it on.
+        // One with no session yet opens on its ticket where the column folds; the column keeps the tab this device left it on.
         expect.soft(await reload(route, [], extensionFirst), order).toEqual({ folded: 'https://github.com/o/r/issues/1', column: 'History' });
       }
     }

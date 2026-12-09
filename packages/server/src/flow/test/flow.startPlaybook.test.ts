@@ -20,7 +20,7 @@ function unstarted(h: Harness): void {
   expect(h.status(1)).toBe('unstarted');
 }
 
-describe('Start with guidance… chooses the playbook (PRD R35)', () => {
+describe('Start with guidance… chooses the playbook', () => {
   it("starts with the chosen playbook in place of triage's, and logs it with the start", () => {
     const h = new Harness();
     unstarted(h);
@@ -46,7 +46,7 @@ describe('Start with guidance… chooses the playbook (PRD R35)', () => {
     expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'start')!.fact).toEqual({ type: 'started', playbook: null, guidance: null, prompt: null });
   });
 
-  it('clears the Nothing is newer reason when it starts with another playbook (PRD R80)', () => {
+  it('clears the Nothing is newer reason when it starts with another playbook', () => {
     const h = new Harness();
     const action = triage(h.poll(issue('1'))[0]);
     h.act({ type: 'triage-succeeded', triageId: action.triageId, context: 'Context 1', playbook: 'dev:question', immediacy: null, severity: null, model: null, stale: true });
@@ -66,7 +66,7 @@ describe('Start with guidance… chooses the playbook (PRD R35)', () => {
     }
   });
 
-  it('starts a pool pick with the chosen playbook, and refuses one outside the namespace (PRD R48)', () => {
+  it('starts a pool pick with the chosen playbook, and refuses one outside the namespace', () => {
     const h = new Harness();
     const action = triage(h.act({ type: 'poll', source: 'github', tickets: [{ ...issue('1', false), pool: true }] })[0]);
     h.act({ type: 'triage-succeeded', triageId: action.triageId, context: 'Context 1', playbook: 'dev:question', immediacy: null, severity: null, model: null });

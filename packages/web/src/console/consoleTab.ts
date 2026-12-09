@@ -1,4 +1,4 @@
-// The Console's kind of tab (architecture.md § Web page, Tabs): last in the strip while the session has a console (console.ts).
+// The Console's kind of tab: last in the strip while the session has a console (console.ts).
 import { fixedTab } from '../tabs/strip.js';
 import { FIT_REST } from '../tabs/tabs.js';
 import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';

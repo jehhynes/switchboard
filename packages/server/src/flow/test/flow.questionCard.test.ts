@@ -6,7 +6,7 @@ import { sessionViewOf } from '../../../../domain/src/providers/provider.js';
 import { PROVIDERS, heldRecord, threadRecord } from '../../../../domain/src/providers/test/providers.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
 
-/** Starts the action's session as a Code Mode session held in the terminal holder (PRD R93). */
+/** Starts the action's session as a Code Mode session held in the terminal holder. */
 function held(h: Harness, action: FlowAction | undefined): string {
   if (action?.type !== 'start-session') {
     throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
@@ -29,12 +29,12 @@ function heldTask(h: Harness, playbook = 'dev:question'): string {
 
 const harness = (sessions: NonNullable<Parameters<typeof settings>[0]>['sessions'] = { codeMode: true }) => new Harness({ settings: settings({ sessions }), playbooks: playbooks(undefined, { 'dev:read': { description: 'Read it', template: 'Read {{ticket.title}}.' } }) });
 
-/** The row's view of the work item, as the list groups and marks it, with each session as its provider shows it (PRD R27). */
+/** The row's view of the work item, as the list groups and marks it, with each session as its provider shows it. */
 function row(h: Harness) {
   return { ...h.item(1), sessions: h.store.sessions.sessionsFor(1).map((session) => ({ ...session, view: sessionViewOf(PROVIDERS, session) })), triage: null, approvalSends: false };
 }
 
-describe('a turn that ends with an unanswered question card (PRD R103)', () => {
+describe('a turn that ends with an unanswered question card', () => {
   it('leaves the work item running with the Answer a question mark in Blocked on you, holding no slot, until the next message runs a turn', () => {
     const h = harness();
     const id = heldTask(h);

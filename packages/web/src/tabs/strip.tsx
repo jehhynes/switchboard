@@ -1,4 +1,4 @@
-// A strip's tabs (architecture.md § Web page, Tabs): each tab and More as the conversation's strip and the side column's draw them, from the
+// A strip's tabs: each tab and More as the conversation's strip and the side column's draw them, from the
 // tabs the kinds give (each kind in its feature's folder).
 import { cloneElement } from 'preact';
 import type { ComponentChildren, VNode } from 'preact';
@@ -10,7 +10,7 @@ import type { MoreRow, PaneContext, StripKind, StripLayout, TabFit, TabView } fr
 
 /**
  * A tab, drawn alike in the strip and in the side column's switch: its codicon and its label, cut but never hidden (tabs.css), its name also its
- * tooltip and accessible name; with the unread dot ([Unread](architecture.md § Unread)) on its icon's corner while `unread`.
+ * tooltip and accessible name; with the unread dot ([Unread]) on its icon's corner while `unread`.
  */
 export function TabButton({ selected, label, icon, unread = false, attrs, onClick }: { selected: boolean; label: string; icon: string; unread?: boolean; attrs: Record<string, string>; onClick?: () => void }) {
   return (
@@ -22,7 +22,7 @@ export function TabButton({ selected, label, icon, unread = false, attrs, onClic
   );
 }
 
-/** The unread mark's dot (architecture.md § Unread), named for a screen reader and on hover. */
+/** The unread mark's dot, named for a screen reader and on hover. */
 export function UnreadDot({ label = 'Unread' }: { label?: string }) {
   return <span class="unread-dot" role="img" title={label} aria-label={label}></span>;
 }

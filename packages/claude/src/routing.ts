@@ -10,7 +10,7 @@ const ROUTING_NAMES = new Set([
 ]);
 
 /**
- * The routing variables in the `env` of Claude's user settings, which a run with `--setting-sources ""` does not read (mechanics M3).
+ * The routing variables in the `env` of Claude's user settings, which a run with `--setting-sources ""` does not read.
  * A missing file has none; an unreadable one is an error, because a run without them would bypass the operator's endpoint.
  */
 export function claudeRouting(settingsPath: string): { env: Record<string, string> } | { error: string } {

@@ -10,7 +10,7 @@ function withGithub(repoRoot: string) {
 
 const ticket = (repo: string, repoRoot = '') => ({ source: 'github', repo, repoRoot });
 
-describe('ticketRoot (PRD R16, R21)', () => {
+describe('ticketRoot', () => {
   it("takes the ticket's own root first, as an ad-hoc or reported ticket has", () => {
     expect(ticketRoot(withGithub('D:/git/{name}'), ticket('acme/widgets-dashboard', 'D:/scratch'))).toEqual({ root: 'D:/scratch' });
   });
@@ -61,7 +61,7 @@ describe('ticketRoot (PRD R16, R21)', () => {
   });
 });
 
-describe('repoRoots (PRD R6, R68)', () => {
+describe('repoRoots', () => {
   it("lists each default repository's root and the roots of stored repositories, never a pattern, once each", () => {
     const value = withGithub('D:/git/{name}');
 
@@ -74,7 +74,7 @@ describe('repoRoots (PRD R6, R68)', () => {
     expect(repoRoots(withGithub('D:/git/widgets'), { github: ['acme/widgets-dashboard'] })).toEqual(['D:/git/widgets', 'D:/git/support']);
   });
 
-  it("lists the ad-hoc repo root where settings.json lists sources.adhoc among the sources, once (PRD R3, R6)", () => {
+  it("lists the ad-hoc repo root where settings.json lists sources.adhoc among the sources, once", () => {
     const value = withGithub('D:/git/{name}');
     const stored = { github: ['acme/widgets-dashboard'] };
 

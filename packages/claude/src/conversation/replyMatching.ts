@@ -2,12 +2,12 @@ import { splitRewrite } from '@volant/shared/conversation/replyTags';
 
 /**
  * An ordered list item's number at the start of its line. Claude Code numbers a list nested in another "a.", "b.", … and one nested deeper "i.",
- * "ii.", …, whatever the Markdown's numbers (mechanics M171), so no list number counts toward a key.
+ * "ii.", …, whatever the Markdown's numbers, so no list number counts toward a key.
  */
 const LIST_NUMBER = /^[ \t]*\d{1,9}[.)](?=[ \t])|^[ \t]+(?:[a-z]{1,2}|[ivxlcdm]{1,8})[.)](?=[ \t])/gm;
 
 /**
- * The text without its code fences' lines, which the screen does not draw, so a fence's language does not count (mechanics M175). A line inside
+ * The text without its code fences' lines, which the screen does not draw, so a fence's language does not count. A line inside
  * code that looks like a fence is code and stays.
  */
 function withoutFences(text: string): string {
@@ -125,7 +125,7 @@ function tableCells(line: string): string[] {
 }
 
 /**
- * The text with each Markdown table outside code written as Claude Code draws a table too wide for its terminal (mechanics M175): each row a
+ * The text with each Markdown table outside code written as Claude Code draws a table too wide for its terminal: each row a
  * record of "Column: cell" lines, an empty cell under an empty column left out, and a table with no rows as its column names alone. `drawn` says
  * which tables, by their index, to write so; the others stay as they are.
  */
@@ -194,8 +194,8 @@ export function tableRecords(text: string, drawn: (table: number) => boolean = (
 const MIXED_TABLES = 3;
 
 /**
- * The keys a transcript copy's screen copy has when the terminal draws its links with their targets (mechanics M130), some or all of its tables
- * as records (M175), or both; its own key left out. The terminal picks a table's drawing by its width, so each mix counts, up to `MIXED_TABLES`
+ * The keys a transcript copy's screen copy has when the terminal draws its links with their targets, some or all of its tables
+ * as records, or both; its own key left out. The terminal picks a table's drawing by its width, so each mix counts, up to `MIXED_TABLES`
  * tables.
  */
 export function drawnKeysOf(text: string): string[] {

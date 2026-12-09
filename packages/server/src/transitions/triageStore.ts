@@ -19,7 +19,7 @@ export interface TriageStore extends FactLog<TriageFact> {
   work: Pick<WorkQueries, 'ticket' | 'triage' | 'workItem' | 'workItemsForTicket' | 'insertTriage' | 'updateTriage' | 'deleteTriage' | 'addLink' | 'updateWorkItem' | 'setApprovalState'>;
   sessions: Pick<SessionQueries, 'sessionsFor'>;
   claims: Pick<ClaimQueries, 'forTicket'>;
-  /** Deletes a work item with its triages, sessions and activity, so History does not show it (PRD R10). */
+  /** Deletes a work item with its triages, sessions and activity, so History does not show it. */
   deleteWorkItem(id: number): void;
 }
 
@@ -30,7 +30,7 @@ export interface TriageConfig {
   triage: Pick<Settings['triage'], 'model' | 'timeoutSeconds'>;
 }
 
-/** Starts an attempt and returns the effect that runs it, or fails the work item and returns null when the attempt cannot run (PRD R34). */
+/** Starts an attempt and returns the effect that runs it, or fails the work item and returns null when the attempt cannot run. */
 export function applyTriageStart(store: TriageStore, config: TriageConfig, ticket: Ticket, item: WorkItem | null, now: number): TriageAction | null {
   const source = config.sources[ticket.source];
   const changes = startTriage(
@@ -177,7 +177,7 @@ export interface TriageQueueStore extends TriageStore {
   work: TriageStore['work'] & Pick<WorkQueries, 'runningTriages' | 'workItemsWithStatus' | 'poolTickets' | 'poolTriages'>;
 }
 
-/** Triages work items, then pool tickets that have no triage yet, up to `triage.concurrency` at once (PRD R47); adds each attempt's effect to `actions`. */
+/** Triages work items, then pool tickets that have no triage yet, up to `triage.concurrency` at once; adds each attempt's effect to `actions`. */
 export function scheduleTriages(store: TriageQueueStore, config: TriageConfig & { triage: Pick<Settings['triage'], 'concurrency'> }, actions: { push(action: TriageAction): void }, now: number): void {
   const running = store.work.runningTriages();
   const busy = new Set(running.map((triage) => triage.workItemId));

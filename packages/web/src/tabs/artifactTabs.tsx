@@ -1,4 +1,4 @@
-// The artifacts' kind of tab (architecture.md § Web page, Tabs): a tab per artifact not closed, newest first, and More's rows for the closed ones.
+// The artifacts' kind of tab: a tab per artifact not closed, newest first, and More's rows for the closed ones.
 import type { VNode } from 'preact';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import { artifactType } from '../files/artifactIcon.js';

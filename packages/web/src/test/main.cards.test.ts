@@ -357,7 +357,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('draws the cards carried past retention in a Still open section at the top, answers them as any card, and the chip goes there (PRD R103)', async () => {
+  it('draws the cards carried past retention in a Still open section at the top, answers them as any card, and the chip goes there', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const scrolled: string[] = [];
     const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;

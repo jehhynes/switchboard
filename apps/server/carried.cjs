@@ -1,4 +1,4 @@
-// The builds server.js install copies into the Volant Code folder (architecture.md § Server lifecycle): the server bundle, the terminal holder with its
+// The builds server.js install copies into the Volant Code folder: the server bundle, the terminal holder with its
 // native module, Mermaid, the web page's diff viewer and the browser extension, listed in release.json. apps/server/build.cjs writes them to
 // apps/server/dist/install for npm run install-local.
 const crypto = require('node:crypto');
@@ -52,7 +52,7 @@ function copyNodePty(holderDir) {
   copyFiles(source, path.join(holderDir, 'node_modules', 'node-pty'), wanted);
 }
 
-/** Names a holder build by a hash of every file's path and content, so any change installs a new folder (architecture.md § Terminal holder). */
+/** Names a holder build by a hash of every file's path and content, so any change installs a new folder. */
 function writeManifest(dir) {
   const files = filesUnder(dir).filter((file) => file !== 'manifest.json');
   const hash = crypto.createHash('sha256');
@@ -136,7 +136,7 @@ function carriedConfigs(outdir, version) {
 
   return [
     { ...common, entryPoints: { server: 'src/main.ts' }, define: { __VOLANT_VERSION__: JSON.stringify(version) }, outdir: out, sourcemap: true, plugins: [release] },
-    // The terminal holder runs on the operator's Node.js because node-pty is a native module (mechanics M76).
+    // The terminal holder runs on the operator's Node.js because node-pty is a native module.
     // node-pty stays outside the bundle: it loads its binaries, a worker script and a console-list agent from its own folder.
     // After each build, watch mode included, the folder gets node-pty and a new manifest, so it can be installed.
     { ...common, entryPoints: { holder: '../../packages/holder/src/main.ts' }, external: ['node-pty'], outdir: holderDir, plugins: [after('holder-files', () => { copyNodePty(holderDir); writeManifest(holderDir); }), release] },

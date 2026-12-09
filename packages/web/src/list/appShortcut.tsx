@@ -25,7 +25,7 @@ export function AppShortcut({ dismiss, prepare = shortcutIcon, save = (url: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  // Chrome keeps a Linux profile directory's dots in its app ID (mechanics M160).
+  // Chrome keeps a Linux profile directory's dots in its app ID.
   const valid = linux ? /^(?!\.\.?$)[A-Za-z0-9_ .-]{1,80}$/.test(profile) : /^[A-Za-z0-9_ -]{1,80}$/.test(profile);
   const download = async (): Promise<void> => {
     setBusy(true); setError(null); setSaved(false);

@@ -1,4 +1,4 @@
-/* The composer (composer.tsx; architecture.md § Conversation view, Composer): its box and footer, attachments, the mic, the @ and / menu, the
+/* The composer (composer.tsx): its box and footer, attachments, the mic, the @ and / menu, the
    questions-waiting chip, and the notes above it. The fill is lifted off the side bar by 7% of the foreground in dark themes,
    halfway between the side bar and the input colour of Dark Modern and level with neither, and takes the input colour in light ones, white on the
    conversation's grey, as 2026 Light's chat input is. */
@@ -25,7 +25,7 @@
 .composer-tool:disabled, .composer .send:disabled { cursor: not-allowed; opacity: 0.4; }
 .composer-tool .codicon, .composer .send .codicon { font-size: var(--vc-text-16); }
 
-/* The context meter (architecture.md § Context meter): a ring in the footer's controls, drawn as Claude Code's context indicator is, its track the
+/* The context meter: a ring in the footer's controls, drawn as Claude Code's context indicator is, its track the
    text colour at 15% and its arc the secondary text colour, the warning colour from 80% of the auto-compact threshold and the error colour from
    95%; an unknown size shows a dashed track. Its menu opens above it on the glass. */
 .context-meter { position: relative; display: flex; flex: none; }
@@ -53,7 +53,7 @@
   }
 }
 /* While the card that can be answered is out of view: how many of its questions wait, 8 px over the composer and any line above it, in the
-   shared glass, taking no room; a click goes to the card (PRD R103). */
+   shared glass, taking no room; a click goes to the card. */
 #composer { position: relative; }
 .question-waiting { position: absolute; z-index: 2; bottom: 100%; margin-bottom: var(--vc-space-8); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--vc-space-6); white-space: nowrap; font: inherit; font-size: var(--vc-text-12); cursor: pointer; border-radius: var(--vc-radius-10); padding: var(--vc-space-4) var(--vc-space-12); min-height: var(--vc-target, auto);
   & .codicon { font-size: var(--vc-text-14); color: var(--vc-warning); }
@@ -160,7 +160,7 @@
   :where(html.phone) .session-note { border-left: none; border-right: none; border-radius: 0; }
   :where(html.phone) .composer-sent { padding: 0 var(--vc-space-12); }
 }
-/* The mic button (architecture.md § Dictation), a ghost icon whose glyph is its state: slashed while off, filled in the accent colour and pulsing while it listens, ringed
+/* The mic button, a ghost icon whose glyph is its state: slashed while off, filled in the accent colour and pulsing while it listens, ringed
    by a turning arc while it starts. The slash is cut out of the glyph with the input's background, as a codicon mic-off would be. */
 .composer-mic { display: flex; flex: none; }
 .composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--vc-radius-4); cursor: pointer; color: var(--vc-foreground); background: transparent; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);

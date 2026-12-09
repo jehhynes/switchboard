@@ -1,4 +1,4 @@
-// The Settings editor's routes (PRD R54): reading, checking and saving settings.json from this computer's web page (architecture.md § Settings).
+// The Settings editor's routes: reading, checking and saving settings.json from this computer's web page.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Field } from '../settings/field.js';
 import type { Issue } from '../settings/issue.js';
@@ -155,10 +155,10 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
 
 /** What a provider adds to settings.json: its settings, and those of them a session of it starts with. */
 export interface ProviderSettings {
-  /** Its settings in settings.json's `sessions` object, keyed from there, checked by their type when the file loads (PRD R22, R54). */
+  /** Its settings in settings.json's `sessions` object, keyed from there, checked by their type when the file loads. */
   fields: readonly Field[];
   /** The permission modes its sessions can run in, which a playbook run in it may name. */
   permissionModes: readonly string[];
-  /** The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override (PRD R22). */
+  /** The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override. */
   launch: { permissionMode: string; model: string };
 }

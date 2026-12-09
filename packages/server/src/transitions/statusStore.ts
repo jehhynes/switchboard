@@ -11,8 +11,7 @@ import { waitsOnLimit } from '@volant/domain/transitions/limit';
 import { stopSession } from '@volant/domain/transitions/sessionStop';
 import type { StopSession } from '@volant/domain/transitions/sessionStop';
 
-// A work item's status changes and the held-session ends they cause. Each area that settles a work item calls these after its own writes
-// (architecture.md § Transitions).
+// A work item's status changes and the held-session ends they cause. Each area that settles a work item calls these after its own writes.
 
 /** What the status writes read and write. */
 export interface StatusStore {
@@ -37,7 +36,7 @@ export const TURN_ENDED_WITHOUT_APPROVAL = 'The session finished its turn withou
 export const SESSION_ENDED_WITHOUT_APPROVAL = 'The session ended without asking for approval.';
 
 /**
- * The status changes the areas share come here, so statusAt, runStartedAt and readyAt stay true (PRD R27). A change of status sets whether a run holds the work
+ * The status changes the areas share come here, so statusAt, runStartedAt and readyAt stay true. A change of status sets whether a run holds the work
  * item's approval or the done work item keeps it (`approval`), so neither outlives the status it was set with.
  */
 export function setStatus(store: StatusWork, now: number, id: number, patch: StatusPatch, approval: ApprovalState = 'none'): void {
@@ -67,12 +66,12 @@ export function restoreApproval(store: StatusWork, now: number, id: number, caus
   setStatus(store, now, id, { status: 'awaiting-approval', error: cause });
 }
 
-/** Whether a run of the work item that ends now, or its stop, returns it to its approval (PRD R34, R40). */
+/** Whether a run of the work item that ends now, or its stop, returns it to its approval. */
 export function returnsToItsApproval(store: { work: Pick<WorkQueries, 'approval'> }, item: WorkItem): boolean {
   return returnsToApproval(item, store.work.approval(item.id));
 }
 
-/** A run that ended without a report: `finished` for review when the prompt offered neither done nor approval, else blocked (PRD R23). */
+/** A run that ended without a report: `finished` for review when the prompt offered neither done nor approval, else blocked. */
 export function endRun(store: StatusWork, now: number, id: number, session: Session, turn: boolean): void {
   if (session.reports.includes('done')) {
     block(store, now, id, turn ? TURN_ENDED_MESSAGE : SESSION_ENDED_MESSAGE);
@@ -83,7 +82,7 @@ export function endRun(store: StatusWork, now: number, id: number, session: Sess
   }
 }
 
-/** Makes the work item done, by its session's report, the operator, or its ticket leaving, and ends its held sessions whose turn has ended (PRD R10). */
+/** Makes the work item done, by its session's report, the operator, or its ticket leaving, and ends its held sessions whose turn has ended. */
 export function markDone(store: StatusStore, context: StatusContext, id: number, reason: 'session' | 'operator' | 'unassigned', warning: string | null): void {
   const current = store.work.workItem(id);
 
@@ -96,7 +95,7 @@ export function markDone(store: StatusStore, context: StatusContext, id: number,
   const latest = store.sessions.sessionsFor(id).at(-1);
   const check = latest === undefined ? null : store.sessions.doneCheck(latest.id);
   // A done report, settled now or awaiting its recheck, covers the publication; any other ending keeps a waiting or approved-but-unstarted
-  // approval for Reopen (PRD R86).
+  // approval for Reopen.
   const reported = reason === 'session' || (latest !== undefined && awaitsRecheck(current, latest, check));
   const kept = keptWhenDone(current, store.work.approval(id), reported);
 
@@ -106,7 +105,7 @@ export function markDone(store: StatusStore, context: StatusContext, id: number,
   }
 
   setStatus(store, context.now, id, { status: 'done', doneAt: context.now, doneReason: reason, warning, queuedAt: null, arrivedAt }, kept ? 'kept' : undefined);
-  // Done ends an approval's approval: a kept one waits for Approve again after Reopen, and one not kept runs no more (PRD R31, R86).
+  // Done ends an approval's approval: a kept one waits for Approve again after Reopen, and one not kept runs no more.
   store.work.setApproved(id, false);
   endHeldSessions(store, context, id);
 }
@@ -117,7 +116,7 @@ export function stopOf(context: Pick<StatusContext, 'stopTarget'>, session: Sess
 }
 
 /**
- * Ends a held session, or releases an app-server thread's subscription, once (PRD R39, R95). The session is `released` only once its runner
+ * Ends a held session, or releases an app-server thread's subscription, once. The session is `released` only once its runner
  * confirms the end, so no observation takes a pending end for an ended session.
  */
 export function release(store: Pick<StatusStore, 'sessions'>, context: StatusContext, session: Session): void {
@@ -130,8 +129,8 @@ export function release(store: Pick<StatusStore, 'sessions'>, context: StatusCon
 }
 
 /**
- * A session whose turn has ended is released when it is a setup session, its work item is done, or a newer session of its work item has started
- * (PRD R39). Its provider decides when the release ends it: a Codex thread at once, a held Claude session once it is idle past the limit (PRD R95).
+ * A session whose turn has ended is released when it is a setup session, its work item is done, or a newer session of its work item has started.
+ * Its provider decides when the release ends it: a Codex thread at once, a held Claude session once it is idle past the limit.
  */
 export function endHeld(store: StatusStore, context: StatusContext, session: Session): void {
   const item = store.work.workItem(session.workItemId);
@@ -140,7 +139,7 @@ export function endHeld(store: StatusStore, context: StatusContext, session: Ses
     return;
   }
 
-  // Nothing continues a limited session of a done work item or one a newer session replaced, so its wait ends (architecture.md § Rate limits).
+  // Nothing continues a limited session of a done work item or one a newer session replaced, so its wait ends.
   if (session.rateLimit != null && (item.status === 'done' || store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id)) {
     store.sessions.updateSession(session.id, { rateLimit: null });
     session = { ...session, rateLimit: null };

@@ -1,4 +1,4 @@
-// Local file links (architecture.md § Web page): reading a link's target and line, the server's routes for a local file, and a local Markdown
+// Local file links: reading a link's target and line, the server's routes for a local file, and a local Markdown
 // file drawn as HTML, its relative links and pictures resolved against its own folder.
 import { LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
 import type { LocalFileView } from '@volant/shared/routes/fileRoutes';
@@ -112,7 +112,7 @@ export function fileTabLink(target: string): LinkAnswer {
 const SERVED = /^(?!(?:con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(?:\.|$))[^./\\:\x00-\x1f](?:[^/\\:\x00-\x1f]*[^/\\:\x00-\x1f. ])?$/i;
 
 /**
- * Where a Markdown artifact's picture or link lies (architecture.md § Artifacts): `name`, for the artifact route, when it is in the artifact
+ * Where a Markdown artifact's picture or link lies: `name`, for the artifact route, when it is in the artifact
  * folder, or, for an external artifact (`@<id>/<file>`), a file under the folder its file is in; otherwise `path`,
  * its absolute path, read as a local file under that route's rules, resolved against the artifact's own folder (`artifactsDir`, or an external
  * artifact's `file`). `target` is decoded once, a `file:` URI too, and has no fragment. Null when the folder is unknown or the target is another scheme.

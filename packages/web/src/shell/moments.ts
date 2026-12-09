@@ -1,4 +1,4 @@
-// The page's moment (architecture.md § Web page, State): the end of a stream event's handling, once every slice it changes is written and the
+// The page's moment: the end of a stream event's handling, once every slice it changes is written and the
 // work item's kept tabs and the route's tab are back, which each feature that acts then subscribes to itself, so the page names no feature to
 // run it. It stays for good: no slice's change marks that point, and a feature that followed each slice instead would act on an event's
 // half-written state, as a list written before its session. A moment holds no value; what a feature reads then is the page's state. The end of

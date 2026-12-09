@@ -1,4 +1,4 @@
-// The list's header (architecture.md § Web page, List header): its title row of source icons, the bell, Search, New session, More actions and the
+// The list's header: its title row of source icons, the bell, Search, New session, More actions and the
 // pin, and the search row under it, with their menus (menu.tsx), each holding whether it is open; the search, the dialogs and the sources are
 // the server's and the slices'.
 import type { ComponentChildren } from 'preact';
@@ -70,7 +70,7 @@ function SourceRow({ name, enabled, turn, children }: { name: string; enabled: b
 }
 
 /**
- * A source kind's header icon (PRD R3, R71): its logo, grey while every source of the kind is off, and the server's tooltip. With one source a
+ * A source kind's header icon: its logo, grey while every source of the kind is off, and the server's tooltip. With one source a
  * click turns it on or off; with several it opens a menu with a check row per source, which stays open so several can change.
  */
 function SourceButton({ group, turn }: { group: SourceGroup; turn(name: string): void }) {
@@ -143,7 +143,7 @@ interface MoreActions {
 }
 
 /**
- * More actions (PRD R71), in groups: Held sessions; Check sources now, Reload page, Show server log and Get the browser extension…; then Pair a
+ * More actions, in groups: Held sessions; Check sources now, Reload page, Show server log and Get the browser extension…; then Pair a
  * device…, which opens Settings at Devices, and Settings…, on this computer's page only. On a phone, where the header has no room for them, the
  * source icons come first as a check row per source.
  */
@@ -202,7 +202,7 @@ export interface ListHeaderProps {
   post: Post;
   /** The page's toast, which shows why the header's action failed. */
   toast: Pick<Toast, 'refuse'>;
-  /** Settings (architecture.md § Web page), which More actions and a notice open. */
+  /** Settings, which More actions and a notice open. */
   settings: Pick<Settings, 'open'>;
 }
 
@@ -269,7 +269,7 @@ export function ListHeader({ list, connection, now, pinned, togglePin, search, d
 
   return (
     <>
-      {/* The bar alone in its box, so its sticky position has no room to move (shell.css, mechanics.md M176). */}
+      {/* The bar alone in its box, so its sticky position has no room to move (shell.css). */}
       <div class="bar-frame">
         <div class="list-header">
           {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}

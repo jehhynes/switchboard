@@ -1,4 +1,4 @@
-// Swipe right to go back on a phone (architecture.md § Web page, The page): a touch that pans right over the conversation drags it off to the
+// Swipe right to go back on a phone: a touch that pans right over the conversation drags it off to the
 // right with the work items' list showing under it, as iOS's own navigation does, and on release either goes back, as the Back button does, or
 // snaps back. iOS can draw its own history gesture from the edge, so the page leaves that touch to the browser when it has earlier history.
 

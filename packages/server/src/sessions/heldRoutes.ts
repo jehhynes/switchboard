@@ -14,8 +14,8 @@ export interface HeldRoutesDeps {
 }
 
 /**
- * Held sessions (PRD R94), for the page's Held sessions dialog and `server.js holder`: listed, one stopped as any Stop does, and Restart and resume
- * of an older holder (architecture.md § Restarting the holder).
+ * Held sessions, for the page's Held sessions dialog and `server.js holder`: listed, one stopped as any Stop does, and Restart and resume
+ * of an older holder.
  */
 export function heldRoutes({ held, buildNow, current }: HeldRoutesDeps): RouteHandler[] {
   /**

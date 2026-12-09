@@ -1,4 +1,4 @@
-// The New session form (PRD R122): the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
+// The New session form: the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
 // it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
 import type { ProviderDescriptor, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
@@ -16,7 +16,7 @@ export const FOLDER_CHECK_MS = 300;
 /** What a form says when the server finds no provider's CLI and gives no reason. */
 export const NO_PROVIDER = 'No provider is installed.';
 
-/** How the form runs a first message (PRD R122): an interactive session now, a task when there is room, or a task that waits for Start. */
+/** How the form runs a first message: an interactive session now, a task when there is room, or a task that waits for Start. */
 export type RunAs = 'now' | 'queue' | 'wait';
 
 /** The Run as choices, in the form's order. */

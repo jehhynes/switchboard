@@ -22,7 +22,7 @@ useServicesHome();
 
 const CHANGED = 'The held sessions changed since you were asked. Press Restart and resume again to see them.';
 
-describe('Restart and resume, through the page with the snapshot worker (architecture.md § Restarting the holder)', () => {
+describe('Restart and resume, through the page with the snapshot worker', () => {
   it('refuses a confirmation that leaves out a turn started after the last worker build, and accepts the one that names it', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: temp.home } } });
 
@@ -89,7 +89,7 @@ describe('Restart and resume, through the page with the snapshot worker (archite
   });
 });
 
-describe('Restart and resume, through the page (architecture.md § Restarting the holder)', () => {
+describe('Restart and resume, through the page', () => {
   it("sends the page a build's one-time notice before its needs-you alert", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: temp.home } } });
 

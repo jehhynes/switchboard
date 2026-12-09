@@ -30,7 +30,7 @@ describe('readModel', () => {
     expect(turnOf({ ...standalone, sessions: [session({ state: 'running', promptless: true })] })).toBe('agent');
   });
 
-  it('names an ad-hoc row by how it was made, and a scheduled row by its playbook (PRD R27, R82)', () => {
+  it('names an ad-hoc row by how it was made, and a scheduled row by its playbook', () => {
     const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
 
     expect(row(item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Fix it', ticket: adhoc, focus: null })).playbook).toBe('ad-hoc');
@@ -52,7 +52,7 @@ describe('readModel', () => {
     }
   });
 
-  it("leaves out the held sessions and their note when the holder holds none (PRD R94)", () => {
+  it("leaves out the held sessions and their note when the holder holds none", () => {
     expect('held' in readModel(snapshot([]), NOW, W, LINK_KINDS, WORK_ACTIONS)).toBe(false);
     expect('heldNote' in readModel(snapshot([]), NOW, W, LINK_KINDS, WORK_ACTIONS)).toBe(false);
   });
@@ -77,7 +77,7 @@ describe('readModel', () => {
     ]);
   });
 
-  it("gives each row its stripe and dimming, and a Ready for review row no Move controls (PRD R27, R73)", () => {
+  it("gives each row its stripe and dimming, and a Ready for review row no Move controls", () => {
     const view = readModel(
       snapshot([
         item(1, { status: 'awaiting-approval', readyAt: NOW - 3000 }),
@@ -150,7 +150,7 @@ describe('readModel', () => {
     expect(row(item(7, { sessions: [session({ state: 'waiting' })], state: workState('checking refunds', NOW - 60_000) })).details).toEqual([{ text: 'Answer a question', title: null, tone: null }]);
   });
 
-  it('marks a permission prompt, says what answers it on line 3 without the state, and has no main action, since the terminal answers it (PRD R70)', () => {
+  it('marks a permission prompt, says what answers it on line 3 without the state, and has no main action, since the terminal answers it', () => {
     const permission = row(item(7, { status: 'running', sessions: [session({ providerRecord: heldRecord(false), state: 'waiting', stateDetail: PERMISSION_PROMPT })], state: workState('checking refunds', NOW - 60_000) }));
 
     expect(permission).toMatchObject({
@@ -161,7 +161,7 @@ describe('readModel', () => {
     expect(permission.main).toBeNull();
   });
 
-  it('marks a held turn that ended on an unanswered question card Answer a question in Blocked on you, without the state or a main control (PRD R103)', () => {
+  it('marks a held turn that ended on an unanswered question card Answer a question in Blocked on you, without the state or a main control', () => {
     const card = row(item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, providerRecord: heldRecord(true) })], state: workState('checking refunds', NOW - 60_000) }));
 
     expect(card).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, stripe: 'warning', details: [{ text: 'Answer a question', title: null, tone: null }] });
@@ -169,11 +169,11 @@ describe('readModel', () => {
     expect(readModel(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, providerRecord: heldRecord(true) })] })]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
   });
 
-  it('says why an unstarted work item waits when nothing is newer than the earlier work item (PRD R80)', () => {
+  it('says why an unstarted work item waits when nothing is newer than the earlier work item', () => {
     expect(row(item(1, { status: 'unstarted', error: MESSAGES.nothingNew })).details).toEqual([{ text: 'Nothing new since the earlier work item', title: null, tone: 'warning' }]);
   });
 
-  it('names the open blockers on line 3 of an open work item or pool row, as a wait reason once queued, and not once done (PRD R90)', () => {
+  it('names the open blockers on line 3 of an open work item or pool row, as a wait reason once queued, and not once done', () => {
     const one = [{ url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'Migrate the schema' }];
     const three = [...one, { url: 'https://github.com/o/r/issues/15', ref: '#15', title: 'Add the API' }, { url: 'https://github.com/o/docs/issues/7', ref: 'o/docs#7', title: 'Docs' }];
     const blocked = (blockers: typeof one) => ({ ...item(1).ticket, blockers });
@@ -258,7 +258,7 @@ describe('readModel', () => {
     expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
   });
 
-  it("shows a snoozed row's wake time on line 3, and nothing for an indefinite snooze (PRD R49)", () => {
+  it("shows a snoozed row's wake time on line 3, and nothing for an indefinite snooze", () => {
     const snoozed = (until: number | null) => row(item(7, { status: 'unstarted', ticket: { ...item(7).ticket, snoozed: true, snoozedUntil: until } }));
     const until = NOW + 86_400_000;
 
@@ -269,7 +269,7 @@ describe('readModel', () => {
     expect(view.groups.find((group) => group.key === 'snoozed')!.rows[0]).toMatchObject({ details: [], comment: null });
   });
 
-  it("gives a work item row with comments line 2's comment icon, each comment under its time in the tooltip, oldest first (PRD R87)", () => {
+  it("gives a work item row with comments line 2's comment icon, each comment under its time in the tooltip, oldest first", () => {
     const comments = [
       { id: 1, workItemId: 7, at: NOW - 3_600_000, text: 'Waiting on Dana.' },
       { id: 2, workItemId: 7, at: NOW, text: 'Dana replied.\nRetry Monday.' },
@@ -279,7 +279,7 @@ describe('readModel', () => {
     expect(row(item(7)).comment).toBeNull();
   });
 
-  it('keeps a work item that failed at triage in Unstarted with its Failed mark, its error and Retry, but no stripe (PRD R27, R34)', () => {
+  it('keeps a work item that failed at triage in Unstarted with its Failed mark, its error and Retry, but no stripe', () => {
     const failed = item(7, { status: 'failed', error: 'Timed out.', playbook: null, triage: triage({ playbook: null, error: 'Timed out.' }) });
 
     expect(readModel(snapshot([failed]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
@@ -325,7 +325,7 @@ describe('readModel', () => {
     expect(view.repoRoots).toEqual(['D:/git/widgets', 'D:/git/support']);
   });
 
-  it("shows another repository's key by its short name and links by their repository (PRD R27)", () => {
+  it("shows another repository's key by its short name and links by their repository", () => {
     const dashboard = item(8, { worktree });
     dashboard.ticket = { ...dashboard.ticket, sourceKey: 'acme/widgets-dashboard#63', repo: 'acme/widgets-dashboard' };
     dashboard.links = [
@@ -343,7 +343,7 @@ describe('readModel', () => {
     expect(shown(keys).search).toContain('dash 63 · gh 5 · alice/tools#6 · dash 7');
   });
 
-  it('groups the sources of one kind under one icon, which is on while any of them is polled (PRD R71)', () => {
+  it('groups the sources of one kind under one icon, which is on while any of them is polled', () => {
     const groups = sourceGroups([
       { name: 'github', kind: 'github', label: 'GitHub', enabled: false },
       { name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false },
@@ -367,7 +367,7 @@ describe('readModel', () => {
     expect(sourceGroups([{ name: 'github', kind: 'github', label: 'github', enabled: false }, { name: 'personal', kind: 'github', label: 'github', enabled: false }])[0]!.enabled).toBe(false);
   });
 
-  it('gives each row its source\'s kind, or the source name for a source no longer configured (PRD R3)', () => {
+  it('gives each row its source\'s kind, or the source name for a source no longer configured', () => {
     const dashboard = item(8);
     dashboard.ticket = { ...dashboard.ticket, source: 'widgets-dashboard' };
     const removed = item(9);
@@ -478,7 +478,7 @@ describe('readModel', () => {
   });
 });
 
-describe('readModel held sessions (PRD R94)', () => {
+describe('readModel held sessions', () => {
   const entry = (patch: Partial<HeldSession> = {}): HeldSession => ({ terminal: 's1', session: 's1', role: 'agent', label: 'dev · gh 107 aaaa1111-native', workItemId: 7, key: 'gh 107', nativeSessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW - 125 * 60_000, memoryBytes: 300 * 1024 * 1024, clients: 1, exitedAt: null, exitCode: null, orphan: false, ...patch });
   const owner = item(7, { sessions: [session({ providerRecord: heldRecord(true), state: 'idle' })] });
 
@@ -526,7 +526,7 @@ describe('CONTROL_GLYPHS', () => {
   });
 });
 
-describe('a row waiting on a usage limit (architecture.md § Rate limits)', () => {
+describe('a row waiting on a usage limit', () => {
   it('stays In progress on the agent\'s turn, with the Rate limited mark and when it resumes on line 3', () => {
     const resetsAt = NOW + 3_600_000;
     const limited = row(item(1, { status: 'running', state: workState('2/5 finding defects', NOW), sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: 'five_hour', resetsAt, exact: true, cli: true, message: 'limit', since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: resetsAt + 180_000 } })] }));

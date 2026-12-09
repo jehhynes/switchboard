@@ -1,4 +1,4 @@
-/* The Changes tab (architecture.md § Web page): its tab first in the strip after Chat, its bar above the diffs, and its Go to menu under the bar, as
+/* The Changes tab: its tab first in the strip after Chat, its bar above the diffs, and its Go to menu under the bar, as
    wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
 /* The bar above the diffs, on the pane's surface: Files, the note, then the toggles. */
 /* A size container, for its Files label; a stacking context too, raised so its menu lies over the diffs. */

@@ -17,7 +17,7 @@ function unstarted(h: Harness): void {
 
 const GUIDED = 'Answer Issue 1.\nContext 1\n\nCheck the 2024 thread first.\nKeep it short.';
 
-describe('Start with guidance (PRD R77)', () => {
+describe('Start with guidance', () => {
   it('ends the task prompt with the trimmed guidance, keeps it in taskPrompt and clears it once the session starts', () => {
     const h = new Harness();
     unstarted(h);
@@ -130,7 +130,7 @@ describe('Start with guidance (PRD R77)', () => {
   });
 });
 
-describe('pick with guidance (PRD R48, R77)', () => {
+describe('pick with guidance', () => {
   const zoho = (key: string): PolledTicket => ({ sourceKey: key, ref: `R${key}`, repo: '', sourceId: null, title: `Case ${key}`, url: `https://desk.example.test/${key}`, assigned: false, pool: true, sortAt: null, enteredAt: null });
 
   it("ends the picked work item's task prompt with the guidance", () => {
@@ -146,7 +146,7 @@ describe('pick with guidance (PRD R48, R77)', () => {
     expect(h.store.ticketHistory(1)!.events.find((event) => event.type === 'pick')).toMatchObject({ fact: { type: 'picked', guidance: 'Reply in Spanish.' } });
   });
 
-  it('holds a pick of a pool ticket with an open blocker until a poll sees none (PRD R90)', () => {
+  it('holds a pick of a pool ticket with an open blocker until a poll sees none', () => {
     const h = new Harness({ playbooks: playbooks(undefined, { 'support:case': { description: 'A support case', template: '/process-case {{ticket.ref}}' } }) });
     const blockers = [{ url: 'https://github.com/acme/widgets/issues/12', ref: 'acme/widgets#12', title: 'Issue 12' }];
     const triage = only(h.act({ type: 'poll', source: 'zoho', tickets: [{ ...zoho('500'), blockers }] }), 'triage');

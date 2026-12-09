@@ -75,11 +75,11 @@ export interface SessionView {
   /** What it waits on the operator to answer: its provider's questions and approvals, or a prompt in its terminal while the page can read it. */
   interactions: (NativeRequest | TerminalPrompt)[];
   /**
-   * While the session waits for a usage or rate limit to reset (architecture.md § Rate limits): when it resumes, and `retry` when that is the server's
+   * While the session waits for a usage or rate limit to reset: when it resumes, and `retry` when that is the server's
    * next attempt rather than the reset.
    */
   limit: { until: number; retry: boolean; throttle?: boolean } | null;
-  /** The session's context size (architecture.md § Context meter), null while not known. */
+  /** The session's context size, null while not known. */
   context: ContextView | null;
   /**
    * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind
@@ -92,13 +92,13 @@ export interface SessionView {
 export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch' | 'answers'>;
 /**
  * `provisional`: not in the transcript yet, so placed by when it was first seen (`inTranscript`); `unread`: it counts as unread and the operator
- * has not seen it (architecture.md § Unread).
+ * has not seen it.
  */
 export type ReplyView = { type: 'reply'; provisional: boolean; unread: boolean; primaryResponse: string | null } & Omit<ConversationReply, 'workItemId' | 'transcriptUuid' | 'seenAt' | 'primaryResponse'>;
 export type ItemView = MessageView | ReplyView;
 
 /**
- * The state History shows at its top (architecture.md § States): the scoped session's latest, else its work item's latest from another session or
+ * The state History shows at its top: the scoped session's latest, else its work item's latest from another session or
  * the migration. `stale` is `'turn'` once the turn that wrote it ended and `'session'` once its session ended (`stateStale`).
  */
 export interface StateView {
@@ -108,14 +108,14 @@ export interface StateView {
   headline: string;
   body: string | null;
   stale: 'turn' | 'session' | null;
-  /** A state of the scoped session the operator has not seen (architecture.md § Unread); never another session's. */
+  /** A state of the scoped session the operator has not seen; never another session's. */
   unread: boolean;
   /** The writing session's short ID, as History shows it (a Codex thread ID's last 8 characters), and when it ended; null without one. */
   shortId: string | null;
   endedAt: number | null;
 }
 
-/** An artifact of the window's work item (architecture.md § Artifacts); `path` is `<owner>/<file>` in the window's `artifactsDir`. */
+/** An artifact of the window's work item; `path` is `<owner>/<file>` in the window's `artifactsDir`. */
 export type ArtifactView = Artifact;
 
 /** `state` as the page shows it, with `shown`, its session's provider view, giving the session's short ID. */
@@ -147,7 +147,7 @@ function sessionType(kind: Session['kind'], interactive: boolean): string {
 export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, tracked: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
-  // A message to an ended session may resume it first (PRD R107); an ended session the terminal holder held resumes through the page's Resume.
+  // A message to an ended session may resume it first; an ended session the terminal holder held resumes through the page's Resume.
   const resumable = shown.messageResumes;
   // An ended session its start never gave an ID has nothing to resume, so the page offers no Resume.
   const noMessages = shown.noMessages ?? (session.state === 'ended' && session.nativeSessionId === null ? NEVER_STARTED : null);
@@ -156,7 +156,7 @@ export function sessionView(session: Session, shown: ProviderSessionView, curren
     noMessages !== null
       ? noMessages
       : session.state === 'ended' && !resumable
-        ? // The page's Resume resumes a session the terminal holder held (PRD R109); any other has nothing to resume.
+        ? // The page's Resume resumes a session the terminal holder held; any other has nothing to resume.
           shown.console?.session !== undefined
           ? 'The session has ended. Resume it to send a message.'
           : SESSION_ENDED
@@ -219,7 +219,7 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
   return { ...reply, primaryResponse: primaryResponse ?? null, provisional: !inTranscript(item), unread: seenAt === null && countsUnread(reply) };
 }
 
-/** An earlier session of a page's dropdown entry (architecture.md § Web page), which the page can open read-only. */
+/** An earlier session of a page's dropdown entry, which the page can open read-only. */
 export interface SessionEntry {
   sessionId: string;
   /** Its name as its CLI gives it, else its first message, else its session type. */
@@ -229,7 +229,7 @@ export interface SessionEntry {
   provider?: Provider;
 }
 
-/** The selected work item's entry in the view's dropdown (architecture.md § Window scope): the work item by its current session, and its earlier sessions. */
+/** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */
 export interface WorkItemEntry {
   workItemId: number;
   title: string;
@@ -283,13 +283,13 @@ export interface ConversationServiceDeps {
     Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'externalArtifacts' | 'addExternalArtifact'>;
   sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
-  /** The server's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Server lifecycle). */
+  /** The server's running operations: each typed message runs under it from when it is stored until its outcome. */
   activity: Activity;
   pageScopes: Pick<PageScopes, 'isPage' | 'listing' | 'scope' | 'showing'>;
   /** The page's events, which the service registers its `hello` part with and sends its events through. */
   pageEvents: Pick<PageEvents, 'changed' | 'forget' | 'hello' | 'isOpen' | 'keys' | 'notify' | 'pages' | 'register' | 'remember' | 'shows'>;
   questions: ConversationQuestions;
-  /** Each provider's reader of the names its CLI gives sessions, by the provider's ID (architecture.md § Web page, Earlier sessions). */
+  /** Each provider's reader of the names its CLI gives sessions, by the provider's ID. */
   titles: ReadonlyMap<string, TitleReader>;
   input: HeldInput;
   /** Whether the server follows the session's turns now (`ProviderKind.followsTurns`). */
@@ -300,7 +300,7 @@ export interface ConversationServiceDeps {
   stateAdded?(): void;
   /** A message was added to a work item's conversation, whose first titles a standalone session. */
   messageAdded?(workItemId: number, text: string): void;
-  /** Resumes an ended Codex app-server session before a message typed to it is sent (PRD R107); why not, or null. */
+  /** Resumes an ended Codex app-server session before a message typed to it is sent; why not, or null. */
   resume?(sessionId: string): Promise<string | null>;
   /** Something the page's list shows changed: a work item's entry, which its row shows. */
   listChanged?(): void;
@@ -314,20 +314,20 @@ export interface ConversationServiceDeps {
 }
 
 /**
- * The conversation layer in the server (architecture.md § Conversation): it follows every live session's conversation through its provider's
+ * The conversation layer in the server: it follows every live session's conversation through its provider's
  * adapter, keeps the conversation in the store, and serves each window the conversation of its own work item's current session only.
  */
 export class ConversationService {
   readonly #adapters: ReadonlyMap<string, ConversationAdapter>;
   /** The artifact folder each shown work item's windows follow, by work item. */
   readonly #artifacts = new Map<number, ArtifactFolder>();
-  /** The external artifacts each work item shown on a page follows, by work item (architecture.md § Artifacts). */
+  /** The external artifacts each work item shown on a page follows, by work item. */
   readonly #external = new Map<number, ExternalArtifacts>();
   #timer: NodeJS.Timeout | null = null;
   readonly #polling = new Set<ConversationAdapter>();
   /** The polls running, which `stop` waits for, as they read and write the store after their provider reads. */
   readonly #polls = new Set<Promise<void>>();
-  /** The name each CLI gives a session, which the page's dropdown shows (architecture.md § Web page, Earlier sessions). */
+  /** The name each CLI gives a session, which the page's dropdown shows. */
   readonly #titles: SessionTitles;
   /** `SessionTitles.version` as the page's dropdowns were last sent it. */
   #titlesSent = 0;
@@ -362,8 +362,8 @@ export class ConversationService {
 
   /**
    * A message the stopped server was typing is never typed again: one never pasted is not sent; a pasted one is sent when the transcript has it or
-   * the input box no longer holds it, and not sent when the box still holds it, which is cleared, only in the launch it was typed into
-   * (architecture.md § Typing a message). One not sent goes back to the composer of the windows showing the session, since this server does not
+   * the input box no longer holds it, and not sent when the box still holds it, which is cleared, only in the launch it was typed into.
+   * One not sent goes back to the composer of the windows showing the session, since this server does not
    * know which window sent it.
    */
   #settleLeftOpen(messages: ConversationMessage[]): void {
@@ -481,7 +481,7 @@ export class ConversationService {
 
   /**
    * Sends the windows their sessions again when a shown session's context size differs from the one a window was last sent in its `context`
-   * slot (architecture.md § Context meter).
+   * slot.
    */
   #contextChanged(): void {
     if (this.#closed) return;
@@ -497,7 +497,7 @@ export class ConversationService {
     if (changed) this.#sendSessions();
   }
 
-  /** Reads the conversations of these sessions at once, between polls, so a turn's last reply is in the store when its end is decided (PRD R103). */
+  /** Reads the conversations of these sessions at once, between polls, so a turn's last reply is in the store when its end is decided. */
   readNow(sessionIds: readonly string[]): void {
     if (this.#closed) return;
     for (const id of sessionIds) {
@@ -508,7 +508,7 @@ export class ConversationService {
 
   /**
    * Reads the conversation of a session whose replies may be held back and only read asynchronously, as a Codex thread's before its history is
-   * imported; null when nothing is held back, so its turn's end can be decided now (PRD R103). The read runs as an operation a server restart
+   * imported; null when nothing is held back, so its turn's end can be decided now. The read runs as an operation a server restart
    * waits for, as a poll does; while the server is paused for a restart or stopping it reads nothing, so no read outlives the store.
    */
   catchUp(sessionId: string): Promise<void> | null {
@@ -658,7 +658,7 @@ export class ConversationService {
   }
 
   /**
-   * An artifact's file, or a file an artifact uses, of the page's selected conversation (architecture.md § Web page), resolved by real path
+   * An artifact's file, or a file an artifact uses, of the page's selected conversation, resolved by real path
    * inside its artifact folder; null outside it.
    */
   artifactFile(scope: WorkItemScope, name: string): ArtifactServed | null {
@@ -672,7 +672,7 @@ export class ConversationService {
   }
 
   /**
-   * The name of the page's work item's artifact whose file is `real`, a real path (architecture.md § Web page): a file tagged as an artifact, or
+   * The name of the page's work item's artifact whose file is `real`, a real path: a file tagged as an artifact, or
    * an artifact its artifact folder lists whose real path is `real`, as one that links to another file of the folder; null for any other file.
    */
   pageArtifactAt(scope: WorkItemScope, real: string): string | null {
@@ -701,7 +701,7 @@ export class ConversationService {
   }
 
   /**
-   * A file of an external artifact of the work item, or one it uses, while it is listed (architecture.md § Artifacts): by real path, never in
+   * A file of an external artifact of the work item, or one it uses, while it is listed: by real path, never in
    * a `.git` folder or the Volant Code folder, and at most `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to be the file found, so a
    * file swapped for a link after the check is not served; the caller streams from `fd` and the stream closes it.
    */
@@ -727,7 +727,7 @@ export class ConversationService {
   }
 
   /**
-   * Keeps the files a reply's artifact tags name as its session's work item's external artifacts (architecture.md § Artifacts): by real path, a
+   * Keeps the files a reply's artifact tags name as its session's work item's external artifacts: by real path, a
    * relative path against the session's folder, only an existing file outside any `.git` folder and the Volant Code folder. A tag that names
    * anything else is logged and dropped.
    */
@@ -868,7 +868,7 @@ export class ConversationService {
 
 
   /**
-   * The artifact folder of a window's work item (architecture.md § Artifacts), in the folder of its current session, or of its worktree before
+   * The artifact folder of a window's work item, in the folder of its current session, or of its worktree before
    * the first: watched while a window that shows the work item has a stream, `key` included, which may be opening.
    */
   #artifactFolder(scope: PageScope, key?: string): ArtifactFolder | null {
@@ -963,7 +963,7 @@ export class ConversationService {
   }
 
   /**
-   * The state of a window's scope (architecture.md § States): its current session's latest, else its work item's latest from another session or
+   * The state of a window's scope: its current session's latest, else its work item's latest from another session or
    * the migration, never unread; else null.
    */
   state(scope: PageScope): StateView | null {
@@ -1060,7 +1060,7 @@ export class ConversationService {
   }
 
   /**
-   * `send` (`SEND`, architecture.md § Typing a message): a message typed in the window's composer to its current session, which the router checked.
+   * `send` (`SEND`): a message typed in the window's composer to its current session, which the router checked.
    * Refused with 409 for a session that cannot take it or one resumed under another launch; the declaration refuses an empty or long text. The message is stored `open` and answered at once; its typing runs in the session's queue, and its delivery arrives as `message`
    * events. A repeated `opId` returns the message it added and types nothing again. `command` types a slash command chosen from the composer's
    * list without the escape that keeps every other message a message; it must be one line that starts with `/name`.
@@ -1121,14 +1121,14 @@ export class ConversationService {
       return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
     }
 
-    // A draft the page dictated into goes as a [voice] message (architecture.md § Dictation); a command never.
+    // A draft the page dictated into goes as a [voice] message; a command never.
     const message = this.#type(session, pageKey, launch, text, { opId, command: command === true, dictated: command !== true && dictated === true });
 
     return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
   }
 
   /**
-   * Types the server's continue text into a session waiting on its usage limit (architecture.md § Rate limits), as a typed message no window sent:
+   * Types the server's continue text into a session waiting on its usage limit, as a typed message no window sent:
    * through the same guarded input, so it waits for an empty input box and is never typed twice. Why not, for a session that cannot take it.
    */
   continueAfterLimit(sessionId: string, text: string, guard: () => string | null = () => null): string | null {
@@ -1157,7 +1157,7 @@ export class ConversationService {
   }
 
   /**
-   * Stores a message `open` and queues its typing in the session's input, with `[voice]` before a dictated one (architecture.md § Dictation).
+   * Stores a message `open` and queues its typing in the session's input, with `[voice]` before a dictated one.
    */
   #type(
     session: Session,
@@ -1218,7 +1218,7 @@ export class ConversationService {
           if (session.state !== 'ended') {
             deliver(session, launch);
           } else {
-            // An ended app-server session resumes under a new launch, which the message is then sent to (PRD R107).
+            // An ended app-server session resumes under a new launch, which the message is then sent to.
             void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
               const resumed = this.deps.sessions.session(sessionId);
 
@@ -1328,7 +1328,7 @@ export class ConversationService {
   readonly #repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
 
   /**
-   * One server log line per typed message with the duration of each step of its input transaction (architecture.md § Typing a message).
+   * One server log line per typed message with the duration of each step of its input transaction.
    */
   #logTiming(id: string, message: ConversationMessage | null, outcome: DeliveryOutcome): void {
     const steps = this.#steps.get(id);
@@ -1353,7 +1353,7 @@ export class ConversationService {
   }
 
   /**
-   * `seen` (architecture.md § Unread): replies and states of the window's current session that its view showed in a focused window for a
+   * `seen`: replies and states of the window's current session that its view showed in a focused window for a
    * second, each marked seen on its own. Refused with 403 for an ID that is not a reply or state of that session, marking none. The windows showing the session get each marked reply and state again
    * and the new unread count. Marking again changes nothing, so a repeated `opId` is safe.
    */
@@ -1387,8 +1387,8 @@ export class ConversationService {
   }
 
   /**
-   * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read once on the page's request
-   * (architecture.md § Context meter), with the limit the session is stopped at; 409 with the reason when they cannot be read.
+   * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read once on the page's request,
+   * with the limit the session is stopped at; 409 with the reason when they cannot be read.
    */
   async contextDetails({ sessionId }: SessionRead): Promise<ReplyTo<typeof CONTEXT_DETAILS>> {
     const session = this.deps.sessions.session(sessionId);
@@ -1408,7 +1408,7 @@ export class ConversationService {
   }
 
   /**
-   * `commands` (`COMMANDS`, architecture.md § Slash commands): the slash commands the window's current session offers, for the composer's list:
+   * `commands` (`COMMANDS`): the slash commands the window's current session offers, for the composer's list:
    * the built-ins, then the skills its transcript lists. It only reads.
    */
   async commands({ sessionId }: SessionRead): Promise<ReplyTo<typeof COMMANDS>> {
@@ -1435,7 +1435,7 @@ export function pastedTogether(messages: readonly ConversationMessage[]): Conver
   return [...groups.values()].map((group) => [...group].sort((a, b) => a.ord - b.ord));
 }
 
-/** The text a message was typed as, with the tags Volant Code put before it (architecture.md § Dictation), as its provider's adapter types it. */
+/** The text a message was typed as, with the tags Volant Code put before it, as its provider's adapter types it. */
 export function typedText(message: ConversationMessage, adapter: Pick<ConversationAdapter, 'pasteText'> | undefined): string {
   return message.origin === 'voice' ? `${messageTags(true)}${adapter?.pasteText(message.text) ?? message.text}` : message.text;
 }
@@ -1453,7 +1453,7 @@ function sessionEntry(session: Session, title: string, shown: ProviderSessionVie
   return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, provider: session.provider };
 }
 
-/** The real path of the file an artifact tag names (architecture.md § Artifacts), or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */
+/** The real path of the file an artifact tag names, or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */
 export function taggedFile(path: string, cwd: string | null, refused: ReadonlyArray<{ dir: string | undefined; why: string }>): { real: string } | { why: string } {
   const wanted = localTarget(path, cwd);
 

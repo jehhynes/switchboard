@@ -52,7 +52,7 @@ export type FetchWithSignal = (url: string, signal: AbortSignal) => Promise<Resp
 
 /** Where the extension reads from the server. */
 export interface ServerRoutes {
-  /** The web page's HTTPS origin on another device (PRD R121), or null for the server on this computer. */
+  /** The web page's HTTPS origin on another device, or null for the server on this computer. */
   origin: string | null;
   snoozed: string;
   cards: string;
@@ -84,7 +84,7 @@ export async function readLocalPage(fetchUrl: FetchWithSignal): Promise<string |
   }
 }
 
-/** The file the server adds to a copy it gives another device, naming its web page's origin (architecture.md § Browser extension). */
+/** The file the server adds to a copy it gives another device, naming its web page's origin. */
 export const REMOTE_FILE = 'remote.json';
 
 /** The server reached through the web page's origin on another device, whose browser routes take the page's sign-in cookie. */
@@ -108,7 +108,7 @@ export async function readRoutes(fetchUrl: (url: string) => Promise<Response>, u
   }
 }
 
-/** The URLs of snoozed tickets, or null when the server does not answer by the route's deadline or answers with something else (PRD R56). */
+/** The URLs of snoozed tickets, or null when the server does not answer by the route's deadline or answers with something else. */
 export async function readSnoozed(fetchUrl: FetchWithSignal, routes: ServerRoutes = LOCAL_ROUTES): Promise<string[] | null> {
   try {
     return await withinDeadline(SNOOZED, async (signal) => {

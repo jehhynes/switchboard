@@ -3,7 +3,7 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Reservation } from '@volant/domain/contract/conversation';
 import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/providers/sessionWrites';
 /**
- * Typing a message into a held session (architecture.md § Typing a message), from claude-collab's `session.js`: one input transaction per
+ * Typing a message into a held session, from claude-collab's `session.js`: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds
  * no draft and no key was typed in a terminal for `TYPING_PAUSE_MS`; takes the server's input reservation; pastes the text as a bracketed paste,
  * waits `PASTE_SETTLE_MS`, and presses Enter as a separate write, retrying Enter alone while the paste sits unsent; and counts the message sent
@@ -28,7 +28,7 @@ export const CONFIRM_SENT_MS = 10_000;
 /**
  * The key that clears the input box: Ctrl+U deletes to the start of the line, and at the start of a line joins it to the line before, so a box of
  * n lines empties in at most 2n - 1 presses, deleting from the end; a long paste shown as "[Pasted text #1 +29 lines]" goes in one. It never
- * submits, interrupts a turn or opens a menu, also on an empty box (mechanics.md M90).
+ * submits, interrupts a turn or opens a menu, also on an empty box.
  */
 export const CLEAR_LINE = '\u0015';
 /** How long the screen gets to redraw after each clearing key. */
@@ -47,7 +47,7 @@ const TRANSCRIPT_TAIL_BYTES = 256 * 1024;
 /**
  * The text as it is pasted: line breaks kept as newlines, other control characters removed, and a backslash before a first character the input
  * box would take as a command (`/` slash command, `!` shell, `#` memory, `&` background), so a message is always a message. A first `@` is
- * a file mention, as anywhere else in the text, and is kept (mechanics M88). A slash command chosen from the composer's list (`command`) keeps
+ * a file mention, as anywhere else in the text, and is kept. A slash command chosen from the composer's list (`command`) keeps
  * its `/`, so it runs.
  */
 export function pasteText(text: string, command = false): string {
@@ -78,7 +78,7 @@ export function menuCursor(lines: readonly string[]): boolean {
 export const screenState = {
   /**
    * A numbered choice or confirmation is open; typed text would answer it. Claude Code's wait for a usage limit's reset says "Esc to cancel" but
-   * takes a message, which re-arms it (mechanics M100), so its lines do not count.
+   * takes a message, which re-arms it, so its lines do not count.
    */
   menu: (text: string): boolean => {
     const shown = text.split('\n').filter((line) => !/continuing automatically/i.test(line)).join('\n');
@@ -88,7 +88,7 @@ export const screenState = {
   /**
    * Text typed but not sent: every line of the input box, from the "❯" line right under a rule to the next rule, read with dim cells (the
    * placeholder, a suggested prompt) blanked, so a draft whose first line is empty still counts. Claude Code draws them dim only with colour on:
-   * under `NO_COLOR` a suggested prompt is plain text, the same cells as a typed draft (mechanics M149).
+   * under `NO_COLOR` a suggested prompt is plain text, the same cells as a typed draft.
    */
   draft: (undimmed: string): string => {
     const lines = undimmed.split('\n');
@@ -191,15 +191,15 @@ export function sentInTranscript(lines: readonly TranscriptLine[], text: string,
       continue;
     }
 
-    // Older than the paste, or undated. Lines dated earlier can follow the message's line, such as a tool result dated when its tool started
-    // (mechanics M178), so the scan goes on through every line it was given.
+    // Older than the paste, or undated. Lines dated earlier can follow the message's line, such as a tool result dated when its tool started,
+    // so the scan goes on through every line it was given.
     if (!(typeof entry.timestamp === 'string' && Date.parse(entry.timestamp) >= since)) {
       continue;
     }
 
     // A slash command is recorded in tags, which read back as `/name args`; image paths pasted on lines of their own as images, only in a
-    // line from the operator, not Claude Code's meta line beside it (mechanics M159). The exact text counts from any line, as the continue text
-    // the server types after a usage limit comes back as a meta line (mechanics M140).
+    // line from the operator, not Claude Code's meta line beside it. The exact text counts from any line, as the continue text
+    // the server types after a usage limit comes back as a meta line.
     const operator = entry.isMeta !== true && (entry.origin === undefined || entry.origin?.kind === 'human');
 
     if (typeof said === 'string' && (unwrapPasted(said).trim() === want || typedText(said) === want || (operator && imagePasted(unwrapPasted(said), want)))) {
@@ -426,7 +426,7 @@ export async function pasteAndSubmit(text: string, io: SubmitIo, options: Submit
  */
 export type InputOutcome = { delivery: 'sent' } | { delivery: 'not-sent'; error: string };
 
-/** When each step of one input transaction happened, in epoch milliseconds, for its timing line (architecture.md § Typing a message). */
+/** When each step of one input transaction happened, in epoch milliseconds, for its timing line. */
 export interface InputSteps {
   /** The message was queued. */
   queuedAt: number;

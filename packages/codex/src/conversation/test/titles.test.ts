@@ -19,7 +19,7 @@ const lines = (...entries: object[]): string => entries.map((entry) => JSON.stri
 const thread = (nativeSessionId: string | null) => ({ nativeSessionId });
 const titles = () => new CodexTitles({ codexHome: join(dir, 'codex') });
 
-describe('the name Codex gives a thread (architecture.md § Web page, Earlier sessions)', () => {
+describe('the name Codex gives a thread', () => {
   it('forgets old names when a larger file replaces the index', () => {
     const names = titles();
 

@@ -12,14 +12,14 @@ function session(patch: Partial<Session> = {}): Session {
   };
 }
 
-describe("a Claude session's view (PRD R93, R95)", () => {
+describe("a Claude session's view", () => {
   it('gives a held session its own process as its console, and takes messages in its terminal, not by resuming', () => {
     expect(claudeView(session())).toEqual({
       displayId: 'native-1', console: { ...CLAUDE_TERMINAL, session: { mode: 'Code Mode' } }, messageResumes: false, waitsOn: null, pending: [], held: true, noMessages: null, noConsole: null,
     });
   });
 
-  it('names Code Mode in its console only for a held session that runs in it (PRD R93)', () => {
+  it('names Code Mode in its console only for a held session that runs in it', () => {
     expect(claudeView(session({ providerRecord: heldRecord(false) })).console?.session).toEqual({ mode: null });
   });
 
@@ -39,7 +39,7 @@ describe("a Claude session's view (PRD R93, R95)", () => {
     }
   });
 
-  it('tells a start prompt and a permission prompt from a question, heads each card, and says what each prompt asks in the mode it runs in (PRD R22, R41, R70)', () => {
+  it('tells a start prompt and a permission prompt from a question, heads each card, and says what each prompt asks in the mode it runs in', () => {
     const waiting = (stateDetail: string | null, patch: Partial<Session> = {}) => claudeView(session({ state: 'waiting', stateDetail, ...patch }));
     const prompt = (title: string, asks: string) => [{ shape: 'terminal-prompt', title, asks }];
 

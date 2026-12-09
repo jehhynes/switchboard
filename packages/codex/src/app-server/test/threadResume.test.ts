@@ -73,7 +73,7 @@ function ports(stored: Session | null, patch: Partial<ThreadResumePorts> = {}) {
   return { ports: all, sessions, events, logs, runner, resuming, tracked, state, before: (operation: Promise<void>) => (lane = operation) };
 }
 
-describe('ThreadResume (PRD R107)', () => {
+describe('ThreadResume', () => {
   it('resumes an ended thread once for resumes made together, and holds it again under a new launch', async () => {
     const h = ports(session());
     const threads = new ThreadResume(h.ports);

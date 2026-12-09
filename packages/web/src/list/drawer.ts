@@ -1,4 +1,4 @@
-// The work items' drawer (architecture.md § Web page): outside the phone's layout, an unpinned list shows over the open work item as an
+// The work items' drawer: outside the phone's layout, an unpinned list shows over the open work item as an
 // auto-hide, by its button, a key, a touch swiping right from the page's left edge or a pointer resting on its sliver, which draws each row's
 // stripe while the drawer is hidden.
 import type { PageLayoutSlice } from '../shell/pageLayout.js';

@@ -26,7 +26,7 @@ export function executableFile(path: string, platform: NodeJS.Platform = process
   return platform === 'win32' && !/\.[A-Za-z0-9]+$/.test(path.split(/[\\/]/).pop() ?? '') ? `${path}.exe` : path;
 }
 
-/** Leaves out VS Code window and build variables, so the CLI and the sessions it starts do not target a VS Code window (GC M26, M49). */
+/** Leaves out VS Code window and build variables, so the CLI and the sessions it starts do not target a VS Code window. */
 export function cliEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {};
 
@@ -60,7 +60,7 @@ export const spawnExec: Exec = (file, args, options) =>
       clearTimeout(timer);
       resolve({ code, stdout, stderr, missing: false, timedOut });
     });
-    // Stdin avoids the Windows 32,767-character command-line limit for long input (GC M31).
+    // Stdin avoids the Windows 32,767-character command-line limit for long input.
     child.stdin.on('error', () => {});
     child.stdin.end(options.stdin ?? '');
   });

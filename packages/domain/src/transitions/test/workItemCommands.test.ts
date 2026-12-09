@@ -12,7 +12,7 @@ const PLAYBOOKS = new Map<string, Pick<Playbook, 'kind' | 'name'>>([
   ['dev:triage', { kind: 'triage', name: 'dev:triage' }],
 ]);
 
-describe('Start (PRD R31, R35, R77)', () => {
+describe('Start', () => {
   const unstarted = { id: 4, status: 'unstarted' as const, playbook: 'dev:develop', taskPrompt: null };
   const START = { type: 'start', workItemId: 4 } as const;
 
@@ -41,7 +41,7 @@ describe('Start (PRD R31, R35, R77)', () => {
   });
 });
 
-describe('Retry and Mark done (PRD R34, R111)', () => {
+describe('Retry and Mark done', () => {
   const RETRY = { type: 'retry', workItemId: 4 } as const;
   const failed = { id: 4, status: 'failed' as const, error: 'Playbook dev:develop is not loaded.', interactive: false };
 
@@ -68,7 +68,7 @@ describe('Retry and Mark done (PRD R34, R111)', () => {
   });
 });
 
-describe('Reopen (PRD R86)', () => {
+describe('Reopen', () => {
   const REOPEN = { type: 'reopen', workItemId: 4 } as const;
   const OPENED = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null };
 
@@ -107,7 +107,7 @@ describe('Reopen (PRD R86)', () => {
   });
 });
 
-describe('New session in this work item… (PRD R17)', () => {
+describe('New session in this work item…', () => {
   const ASK = { type: 'item-session', workItemId: 4, prompt: '  Look at the logs. ' } as const;
   const item = { id: 4, status: 'finished' as const };
 

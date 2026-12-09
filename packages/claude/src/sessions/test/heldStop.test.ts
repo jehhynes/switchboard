@@ -51,7 +51,7 @@ function claude(stored: Session | null, activity: Activity = { clients: 0, lastI
 /** The stop action the flow sends for the stored session, with what Claude's stop target gives. */
 const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ ...claudeStopTarget(stored)!, reason });
 
-describe("Claude's stop (PRD R40, R95, R120)", () => {
+describe("Claude's stop", () => {
   it('ends a held session in the holder and reports the result, a failure included', async () => {
     const held = session();
     const c = claude(held);
@@ -91,7 +91,7 @@ describe("Claude's stop (PRD R40, R95, R120)", () => {
   });
 });
 
-describe("Claude's release (PRD R95)", () => {
+describe("Claude's release", () => {
   it('ends a held session waiting to end once nothing defers it', async () => {
     const releasing = session({ releasing: true });
     const c = claude(releasing);

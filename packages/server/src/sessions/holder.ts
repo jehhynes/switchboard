@@ -28,13 +28,13 @@ export interface HolderConnection {
   close(): void;
 }
 
-/** `gone`: no holder holds the lock, so every session it held has ended (PRD R94). */
+/** `gone`: no holder holds the lock, so every session it held has ended. */
 export type HolderFound = { holder: HolderConnection } | { gone: true } | { error: string };
 
 /** A restart's outcome: the holder of the installed build, the live sessions that kept the old one running, or why it failed. */
 export type HolderRestart = { holder: HolderConnection } | { live: string[] } | { error: string };
 
-/** How long a restart asks again a holder that refused to exit: the holder gives a start 15 seconds (mechanics M169), and a margin. */
+/** How long a restart asks again a holder that refused to exit: the holder gives a start 15 seconds, and a margin. */
 const STARTING_WAIT_MS = 20_000;
 
 export interface HolderLinkDeps {
@@ -75,7 +75,7 @@ function launchDetached(nodePath: string, args: string[], logPath: string): void
 }
 
 /**
- * The server's link to the terminal holder of its Volant Code folder (architecture.md § Terminal holder): one connection, kept while it lasts. `find(true)` starts
+ * The server's link to the terminal holder of its Volant Code folder: one connection, kept while it lasts. `find(true)` starts
  * a holder when none runs, and replaces one of another protocol once it holds no live session.
  */
 export class HolderLink {
@@ -84,7 +84,7 @@ export class HolderLink {
   #answered: HolderRecord | null = null;
   #connecting: Promise<HolderFound> | null = null;
   #starting: Promise<HolderFound> | null = null;
-  /** Told each time a lookup finds no holder holding the lock, before a start replaces it, so the sessions it held end (PRD R94). */
+  /** Told each time a lookup finds no holder holding the lock, before a start replaces it, so the sessions it held end. */
   readonly #gone = new Set<() => void>();
 
   constructor(private readonly deps: HolderLinkDeps) {}
@@ -144,7 +144,7 @@ export class HolderLink {
   }
 
   /**
-   * Ends the holder, once it holds no live session, and starts the installed build (architecture.md § Restarting the holder). A start waits for it,
+   * Ends the holder, once it holds no live session, and starts the installed build. A start waits for it,
    * so no session is spawned in the old holder meanwhile. A holder that does not exit within 10 seconds of `shutdown` has its process tree ended.
    */
   restart(): Promise<HolderRestart> {

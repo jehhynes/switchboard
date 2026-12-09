@@ -17,33 +17,33 @@ import { conversationRules } from './conversationRules.js';
 import { START_PROMPT } from '../view.js';
 import { heldOf } from './record.js';
 
-/** The line Claude prints under its banner when Code Mode is on, the start's positive evidence (mechanics M63). */
+/** The line Claude prints under its banner when Code Mode is on, the start's positive evidence. */
 export const CODE_MODE_ON = 'Code Mode (experimental) is on';
-/** The start of the line Claude prints when it starts without Code Mode, followed by the reason (mechanics M64, M71). */
+/** The start of the line Claude prints when it starts without Code Mode, followed by the reason. */
 export const CODE_MODE_OFF = "Code Mode (experimental) isn't available:";
-/** The direct Anthropic API, which Code Mode requires in place of a gateway (mechanics M64). */
+/** The direct Anthropic API, which Code Mode requires in place of a gateway. */
 export const DIRECT_API = 'https://api.anthropic.com';
 /** How long a start waits for the evidence and its first marker. */
 export const CODE_MODE_START_MS = 60_000;
-/** A live process with no marker of its launch after this long waits on a prompt in its terminal (mechanics M70). */
+/** A live process with no marker of its launch after this long waits on a prompt in its terminal. */
 export const START_PROMPT_MS = 20_000;
-/** A held session with no terminal attached and no input for this long after its turn ended is ended (PRD R95); opening it resumes it at once. */
+/** A held session with no terminal attached and no input for this long after its turn ended is ended; opening it resumes it at once. */
 export const CODE_MODE_IDLE_MS = 60 * 60_000;
 const POLL_MS = 1_000;
 const COLS = 120;
 const ROWS = 40;
 
 export const HOOKS_REQUIRED = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
-/** The credential variables only Code Mode must drop (mechanics M64). */
+/** The credential variables only Code Mode must drop. */
 const CREDENTIALS = /^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY)$/i;
-/** The variable that turns Code Mode on (mechanics M63). */
+/** The variable that turns Code Mode on. */
 const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
 
 /**
- * Removed from the server's environment: VS Code's runtime, Node.js options, credentials (mechanics M64), and the markers a parent Claude session
+ * Removed from the server's environment: VS Code's runtime, Node.js options, credentials, and the markers a parent Claude session
  * leaves, which make a child think it is a subprocess, as claude-collab's list does. Other `CLAUDE_CODE_*` settings pass through.
  * `NO_COLOR` and `FORCE_COLOR` go too: a Claude session's Bash tool sets `NO_COLOR=1`, so a server started from one passes it on, and Claude Code
- * without colour draws its suggested prompt as plain text, which typing then reads as a draft (mechanics M149).
+ * without colour draws its suggested prompt as plain text, which typing then reads as a draft.
  */
 const REMOVED =
   /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_PID|CLAUDE_AGENT_SDK_VERSION|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_SESSION|SESSION_ID|ENTRYPOINT|EXECPATH|SSE_PORT|SESSION_ATTENDED|MESSAGING_\w+|EMIT_STARTUP_TIMING|STARTUP_FAILURE_RESULTS|ENABLE_SDK_FILE_CHECKPOINTING|QUESTION_PREVIEW_FORMAT|ENABLE_TASKS|NO_FLICKER)|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY|NO_COLOR|FORCE_COLOR)$/i;
@@ -52,7 +52,7 @@ const REMOVED =
  * The environment of a Code Mode session's process, from the server's: Code Mode on, the direct API, the launch, the work item's artifact folder
  * (`CLAUDE_ARTIFACTS_DIR`), `TERM` for the holder's xterm, and an absolute `sessions.claudePath`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
  * passes through. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential
- * variables, so it runs as the operator's own `claude` does (mechanics M148).
+ * variables, so it runs as the operator's own `claude` does.
  */
 export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, claudePath: string, artifacts: string, codeMode = true): Record<string, string> {
   const env: Record<string, string> = {};
@@ -87,8 +87,7 @@ The URL links should be relative paths from the root of  the user's workspace.
 This section applies only while a section titled "Focus mode" appears earlier in this prompt; if there is none, ignore this section. That section describes the terminal's Focus view and does not apply here, and neither does guidance above that text between tool calls may not be shown to the user, or that you should close with a recap that stands on its own. In this editor's Focus view, tool calls, tool results, and thinking are collapsed into expandable summary rows, and every text message you write stays visible in order, including text between tool calls, so the user can see it. Brief updates between tool calls are fine. Do not repeat what you already said in your final message; if the tool calls since your last text message did not change what you said, a brief closing note is enough. Still end each turn with a text message, even a short one, rather than ending on a tool call. If you are running as a subagent, ignore this section. Only your final message is returned to your caller, so put everything it needs there.`;
 
 /**
- * Volant Code's own section after the panel's: VS Code's terminal makes a relative path clickable only when it starts with "./" (mechanics
- * M83). Its own heading keeps it out of the Focus view section, which tells the session to ignore that section outside Focus view.
+ * Volant Code's own section after the panel's: VS Code's terminal makes a relative path clickable only when it starts with "./". Its own heading keeps it out of the Focus view section, which tells the session to ignore that section outside Focus view.
  */
 export const LINK_PROMPT = `## Links in this terminal
 Start each relative file link target with "./", as in [filename.ts:42](./src/filename.ts#L42), so VS Code's terminal makes it clickable.`;
@@ -100,9 +99,9 @@ export function codeModePrompt(artifacts: string): string {
 
 /**
  * `--settings` overrides user settings, so a gateway or credential there cannot apply; empty strings remove the credential variables, so the
- * session uses the subscription sign-in (mechanics M64). `viewMode: "focus"` starts the terminal in Focus view and adds the CLI's "Focus mode"
+ * session uses the subscription sign-in. `viewMode: "focus"` starts the terminal in Focus view and adds the CLI's "Focus mode"
  * prompt section, which the panel's Focus view section requires. `tui: "default"` keeps the classic renderer, whose finished output scrolls into
- * the scrollback the screen copy reads, over a user setting of `fullscreen` (architecture.md § Conversation). A held session without Code Mode
+ * the scrollback the screen copy reads, over a user setting of `fullscreen`. A held session without Code Mode
  * keeps the operator's API settings, gateway and credentials included.
  */
 export function codeModeSettings(codeMode = true): string {
@@ -112,9 +111,9 @@ export function codeModeSettings(codeMode = true): string {
 }
 
 /**
- * An interactive `claude` with a known session ID; the prompt is one argument and runs as the first turn (mechanics M63). An empty prompt is left
- * out, so the session waits for the operator's first message (mechanics M87). `codeMode` false starts it without Code Mode, with the operator's
- * own API settings (mechanics M148).
+ * An interactive `claude` with a known session ID; the prompt is one argument and runs as the first turn. An empty prompt is left
+ * out, so the session waits for the operator's first message. `codeMode` false starts it without Code Mode, with the operator's
+ * own API settings.
  */
 export function codeModeStartArgs(
   action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt' | 'cwd' | 'workItemId'>,
@@ -137,9 +136,9 @@ export function codeModeStartArgs(
 }
 
 /**
- * A promptless resume, which reads as idle until the operator types (mechanics M68). Claude resends the start's system prompt until a
- * compaction, which renders it again from this process's flags (mechanics M30), so the resume appends `codeModePrompt`; the contract hook
- * restores the contract after a compaction. `codeMode` false resumes one that ran without Code Mode (mechanics M148).
+ * A promptless resume, which reads as idle until the operator types. Claude resends the start's system prompt until a
+ * compaction, which renders it again from this process's flags, so the resume appends `codeModePrompt`; the contract hook
+ * restores the contract after a compaction. `codeMode` false resumes one that ran without Code Mode.
  */
 export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, model: string | null, artifacts: string, codeMode = true): string[] {
   return [
@@ -202,7 +201,7 @@ export function codeModeEvidence(head: string): { on: true } | { off: string } |
   return on === -1 ? null : { on: true };
 }
 
-/** A dialog Claude shows before the session starts, such as folder trust or the first Code Mode confirmation (mechanics M70). */
+/** A dialog Claude shows before the session starts, such as folder trust or the first Code Mode confirmation. */
 export function showsStartPrompt(screen: string): boolean {
   return /Enter to confirm/.test(screen);
 }
@@ -222,7 +221,7 @@ export interface CodeModeRunnerDeps {
   claudePath(): string;
   /** The Volant Code folder, which holds the activity markers. */
   volantFolder: string;
-  /** Whether hook markers are written (`sessions.installHooks`); held sessions need them (PRD R93). */
+  /** Whether hook markers are written (`sessions.installHooks`); held sessions need them. */
   hooks(): boolean;
   /** The running holder; with `start`, one is started when none runs. */
   holder(start: boolean): Promise<HolderLookup>;
@@ -230,7 +229,7 @@ export interface CodeModeRunnerDeps {
   sleep(ms: number): Promise<void>;
   newId?(): string;
   /**
-   * The roster's live entries, which confirm a held process's new session ID after `/clear`, `/branch` or `/resume` (mechanics M67); without
+   * The roster's live entries, which confirm a held process's new session ID after `/clear`, `/branch` or `/resume`; without
    * it no ID change is followed.
    */
   roster?(): Promise<Array<{ sessionId: string; pid?: number }> | { error: string }>;
@@ -243,7 +242,7 @@ export interface CodeModeRunnerDeps {
   processes?(): Promise<ProcessRow[] | { error: string }>;
   /** Ends a process and its descendants; `killTree` by default. */
   killTree?(pid: number): Promise<{ error: string } | null>;
-  /** Whether Claude keeps a transcript of the session, which a resume needs; a session is resumed whenever this is left out (mechanics M87). */
+  /** Whether Claude keeps a transcript of the session, which a resume needs; a session is resumed whenever this is left out. */
   transcriptExists?(cwd: string, nativeSessionId: string): boolean;
   /** Makes a work item's artifact folder before its session starts; `makeArtifactsDir` by default. */
   makeArtifactsDir?(dir: string): void;
@@ -313,9 +312,9 @@ function ownMarker(markers: ReadonlyMap<string, Marker>, session: Pick<Session, 
 }
 
 /**
- * A marker's state for a held process. A start runs its prompt; a resume, `/clear` or `/branch` waits for input (mechanics M68, M73); a
- * compaction says nothing, because a manual `/compact` ends with no Stop while an automatic one runs mid-turn (mechanics M65). A start with no
- * prompt waits for input too (mechanics M87).
+ * A marker's state for a held process. A start runs its prompt; a resume, `/clear` or `/branch` waits for input; a
+ * compaction says nothing, because a manual `/compact` ends with no Stop while an automatic one runs mid-turn. A start with no
+ * prompt waits for input too.
  */
 export function heldState(marker: Marker, promptless = false): { state: LiveState; detail: string | null } | null {
   if (marker.event !== 'SessionStart') {
@@ -326,9 +325,9 @@ export function heldState(marker: Marker, promptless = false): { state: LiveStat
 }
 
 /**
- * When a held session's idle time starts (PRD R95): its start, its last input, and the time of its marker when that marker is a turn end.
+ * When a held session's idle time starts: its start, its last input, and the time of its marker when that marker is a turn end.
  * Output counts only without such a marker, as with hooks off or after a compaction, because an idle Claude repaints its status line on its
- * own, such as for its update check, often enough that no observed idle session reached the limit (mechanics M161).
+ * own, such as for its update check, often enough that no observed idle session reached the limit.
  */
 export function heldIdleSince(entry: Pick<SessionEntry, 'startedAt' | 'lastInputAt' | 'lastOutputAt'>, marker: Marker | undefined, promptless = false): number {
   const state = marker === undefined ? null : heldState(marker, promptless)?.state;
@@ -337,7 +336,7 @@ export function heldIdleSince(entry: Pick<SessionEntry, 'startedAt' | 'lastInput
   return (state === 'idle' || state === 'failed') && marker?.at !== undefined ? Math.max(since, marker.at) : Math.max(since, entry.lastOutputAt ?? 0);
 }
 
-/** Claude sessions held in the terminal holder, with or without Code Mode (architecture.md § Held Claude sessions). */
+/** Claude sessions held in the terminal holder, with or without Code Mode. */
 export class CodeModeRunner implements SessionRunner {
   constructor(private readonly deps: CodeModeRunnerDeps) {}
 
@@ -377,8 +376,8 @@ export class CodeModeRunner implements SessionRunner {
   /**
    * Resumes an ended session in the holder with a new launch; the session keeps the mode, model and permission mode it started with. A session
    * started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so with `fresh`, its contract
-   * and name, it starts again under its session ID with no prompt (mechanics M87). One whose record says it ran without Code Mode resumes
-   * without it (mechanics M148). A spawn whose answer was lost resumes
+   * and name, it starts again under its session ID with no prompt. One whose record says it ran without Code Mode resumes
+   * without it. A spawn whose answer was lost resumes
    * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
    */
   async resumeHeld(
@@ -440,10 +439,10 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   /**
-   * The start check (architecture.md § Held Claude sessions): Claude's refusal line, or a marker of the launch without the `is on` line, fails
+   * The start check: Claude's refusal line, or a marker of the launch without the `is on` line, fails
    * the start and ends the process; an exit fails it with the screen's last lines; a dialog on screen, or no marker past the start-prompt wait,
    * starts it waiting on that prompt. A session without Code Mode (`codeMode` false) has no line to look for, so its launch's first marker
-   * starts it (mechanics M148).
+   * starts it.
    */
   private async check(holder: HolderAccess, sessionId: string, nativeSessionId: string, launchId: string, startedAt: number, codeMode: boolean): Promise<StartResult> {
     let markedAt: number | null = null;
@@ -538,7 +537,7 @@ export class CodeModeRunner implements SessionRunner {
 
   /**
    * Liveness from the holder's list, state from markers of the current launch; a session the holder no longer holds live has ended. A launch's
-   * SessionStart with source clear, fork or resume under another session ID is the held process changing its ID (mechanics M73), reported as an
+   * SessionStart with source clear, fork or resume under another session ID is the held process changing its ID, reported as an
    * identity change. A Code Mode session started waiting on a prompt is checked for Code Mode when its first marker arrives.
    */
   async observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; identities: IdentityChange[]; gone?: true; idle: string[]; idleSince?: Record<string, number> } | { error: string }> {
@@ -620,7 +619,7 @@ export class CodeModeRunner implements SessionRunner {
       observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), ...tree });
     }
 
-    // The idle limit ends a session after its turn; with hooks off no marker says whether a turn runs, so it ends one in any state (PRD R95). The
+    // The idle limit ends a session after its turn; with hooks off no marker says whether a turn runs, so it ends one in any state. The
     // turn end must be one the flow has applied, since a limit it reads first keeps the session, and one this read moved to a new ID waits for the
     // next read, whose state is the new ID's.
     const tracked = this.deps.hooks();
@@ -632,7 +631,7 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   /**
-   * The candidate the roster lists for the held process, which a nested run with the same launch is not (mechanics M67, M77). No roster, or one
+   * The candidate the roster lists for the held process, which a nested run with the same launch is not. No roster, or one
    * that lists none, follows no change; the next observation asks again.
    */
   private async confirmed(candidates: Marker[], entry: SessionEntry): Promise<Marker | undefined> {
@@ -684,7 +683,7 @@ export class CodeModeRunner implements SessionRunner {
     }
   }
 
-  /** The members of a session's last process tree still running: a pid listed with the same creation time, so a reused pid does not match (PRD R95). */
+  /** The members of a session's last process tree still running: a pid listed with the same creation time, so a reused pid does not match. */
   async leftovers(tree: Array<{ pid: number; created: string }>): Promise<Array<{ pid: number; created: string }> | { error: string }> {
     if (tree.length === 0) {
       return [];
@@ -783,7 +782,7 @@ export class CodeModeRunner implements SessionRunner {
     return failed(null);
   }
 
-  /** A session a stopped server left starting is checked once with the holder; one it no longer holds failed to start (PRD R43). */
+  /** A session a stopped server left starting is checked once with the holder; one it no longer holds failed to start. */
   async reconcile(sessions: Session[]): Promise<Reconciled[]> {
     const found = await this.deps.holder(false);
 

@@ -126,7 +126,7 @@ describe('server entry point', () => {
     expect(await start('report', 'claim', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 2, stderr: `The Volant Code server (pid ${process.pid}) did not answer.\n` });
   });
 
-  it("sends the variables the providers name, such as the Claude copy's CLAUDE_CODE_SESSION_ID, and no others, and prints the server's refusal (PRD R93)", async () => {
+  it("sends the variables the providers name, such as the Claude copy's CLAUDE_CODE_SESSION_ID, and no others, and prints the server's refusal", async () => {
     const bodies: unknown[] = [];
     const httpServer = createServer((req, res) => {
       let text = '';

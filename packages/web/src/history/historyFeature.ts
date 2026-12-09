@@ -1,4 +1,4 @@
-// The History feature (architecture.md § Web page): its tab, its state in its slices (historySlice.ts), the server reads that keep it current
+// The History feature: its tab, its state in its slices (historySlice.ts), the server reads that keep it current
 // while it shows (historyReads.ts), and the States dialog. The page reaches it only through what it returns.
 import { createPortal, h } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';

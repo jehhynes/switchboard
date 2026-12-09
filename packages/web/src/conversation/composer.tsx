@@ -1,4 +1,4 @@
-// The composer (architecture.md § Web page): its Sent line, its box with the `@` and `/` lists, the attached files, the text and the live words,
+// The composer: its Sent line, its box with the `@` and `/` lists, the attached files, the text and the live words,
 // the footer's controls, and the notes above it; each control with its handler.
 import type { ComponentProps, RefObject, VNode } from 'preact';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
@@ -182,7 +182,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
 
   return (
     <ComposerActionsContext.Provider value={actions}>
-      {/* While a card that can be answered is out of view, how many of its questions wait (PRD R103). */}
+      {/* While a card that can be answered is out of view, how many of its questions wait. */}
       <QuestionsChip {...view.chip} />
       <div class="composer-sent" role="status" hidden={!view.sent}>
         <span class="codicon codicon-check" aria-hidden="true"></span>

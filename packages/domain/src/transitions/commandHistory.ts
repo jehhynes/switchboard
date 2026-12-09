@@ -3,9 +3,9 @@ import type { HistoryLine } from './historyLine.js';
 // The facts the operator's commands that the flow still handles record, and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.
 
-/** What an operator command records in History (PRD R59). */
+/** What an operator command records in History. */
 export type CommandFact =
-  /** `playbook`: the operator's choice in place of triage's (PRD R35); `guidance` and `prompt`: what the operator added or edited (PRD R77). */
+  /** `playbook`: the operator's choice in place of triage's; `guidance` and `prompt`: what the operator added or edited. */
   | { type: 'started'; playbook: string | null; guidance: string | null; prompt: string | null }
   | { type: 'retried' }
   | { type: 'marked-done' }

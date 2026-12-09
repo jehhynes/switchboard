@@ -49,7 +49,7 @@ export function appShortcut(origin: string, { browser, profile, installation, ic
 /**
  * A portable GNOME launcher (freedesktop Desktop Entry) for Chrome on Linux. It names `google-chrome` on the receiving computer's PATH and the
  * icon the extension saved there, never a path on the server. Its StartupWMClass is the Wayland app ID Chrome gives the extension's app window,
- * so the window groups under the launcher's icon (mechanics M160).
+ * so the window groups under the launcher's icon.
  */
 export function linuxAppShortcut(origin: string, { profile, icon }: LinuxShortcut): string {
   const page = new URL(origin);

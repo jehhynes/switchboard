@@ -1,4 +1,4 @@
-// Draws a Preact tree into a host element of the page (architecture.md § Web page).
+// Draws a Preact tree into a host element of the page.
 import { Component, render } from 'preact';
 import type { ComponentChild, FunctionComponent } from 'preact';
 

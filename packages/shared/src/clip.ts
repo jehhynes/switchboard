@@ -16,7 +16,7 @@ function nextBoundary(text: string, at: number): number {
   return space !== -1 && space < at + WORD_BOUNDARY_DISTANCE ? space + 1 : at;
 }
 
-/** Keeps both ends of text within `limit` characters, cut at word boundaries, with a marker naming what was left out (GC clip). */
+/** Keeps both ends of text within `limit` characters, cut at word boundaries, with a marker naming what was left out. */
 export function clip(text: string | null, limit: number): string {
   const trimmed = (text ?? '').trim();
 

@@ -1,4 +1,4 @@
-// The embedding wire between the web page and the browser extension's host page (architecture.md § Embedded link tabs): the messages each
+// The embedding wire between the web page and the browser extension's host page: the messages each
 // posts to the other, which URLs a website frame may load, and the limits on what the page reports. Each side validates what it receives.
 import { EXTENSION_PORT } from '../folders/serverRecord.js';
 

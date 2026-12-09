@@ -1,4 +1,4 @@
-// The page's stream (architecture.md § Web page, State): each event it sends, applied to the page's slices in the order the page needs, then
+// The page's stream: each event it sends, applied to the page's slices in the order the page needs, then
 // announced as the `event` moment, once every slice it changes is written and a `hello`'s work item has its kept tabs and its route's tab back.
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@volant/shared/routes/pageEvents';
@@ -139,12 +139,12 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       }
     }
 
-    // settings.json changed on disk: Settings reads it again, keeping unsaved edits under the changed-on-disk warning (PRD R54).
+    // settings.json changed on disk: Settings reads it again, keeping unsaved edits under the changed-on-disk warning.
     if (type === 'settings-reloaded') {
       void settings.reload();
     }
 
-    // The server chose this page to raise needs-you alerts (alerts.surface, PRD R65): the last message in the toast, a
+    // The server chose this page to raise needs-you alerts (alerts.surface): the last message in the toast, a
     // notification per work item, and the chime when nothing else sounds.
     if (data.type === 'needs') {
       const last = data.items.at(-1);
@@ -160,7 +160,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       }
     }
 
-    // A one-time notice, such as a holder restart that went well (architecture.md § Web page, List header): a toast, kept nowhere.
+    // A one-time notice, such as a holder restart that went well: a toast, kept nowhere.
     if (data.type === 'notice') {
       toast.show(data.notice.text, 'info');
     }

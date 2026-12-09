@@ -313,7 +313,7 @@ describe('ad-hoc', () => {
   });
 });
 
-describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
+describe("a ticket's repository and repo root", () => {
   function patterned(): Harness {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
     h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: defaultRepositoryIdentity('acme/widgets') };
@@ -359,7 +359,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repoRoot has no {name}, so acme/widgets-dashboard has no repo root.' });
   });
 
-  it("holds another repository's auto-start work for Start, saying why, and starts it in its own root on Start (PRD R44)", () => {
+  it("holds another repository's auto-start work for Start, saying why, and starts it in its own root on Start", () => {
     const h = patterned();
     const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), ref: 'acme/widgets-dashboard#63', number: '63', repo: 'acme/widgets-dashboard', url: 'https://github.com/acme/widgets-dashboard/issues/63' });
 
@@ -396,7 +396,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
 
 });
 
-describe('task reports (PRD R68, withdrawn)', () => {
+describe('task reports', () => {
   it('refuses a task report and queues no follow-up', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('18941'));
@@ -419,7 +419,7 @@ describe('task reports (PRD R68, withdrawn)', () => {
   });
 });
 
-describe('in-queue times (PRD R27)', () => {
+describe('in-queue times', () => {
   const entered = (key: string, enteredAt: number | null, assigned = true): PolledTicket => ({ ...issue(key, assigned), enteredAt });
 
   it("takes the source's scope entry whenever it has one, even across a status outside the assigned ones", () => {
@@ -516,7 +516,7 @@ describe('in-queue times (PRD R27)', () => {
   });
 });
 
-describe('agents (PRD R22)', () => {
+describe('agents', () => {
   it("runs a Codex playbook's sessions in Codex, with Codex's defaults and contract, and its stops name Codex", () => {
     const h = new Harness({ settings: settings({ sessions: { codex: { permissionMode: 'dontAsk', model: 'gpt-6' } } }), playbooks: playbooks(['triage:github'], { 'dev:codex': { description: 'Build it in Codex', provider: 'codex', template: '/sb-plan {{ticket.sourceKey}}' } }) });
     const [triage] = h.poll(issue('1'));
@@ -561,7 +561,7 @@ describe('agents (PRD R22)', () => {
   });
 });
 
-describe('release in progress (PRD R39)', () => {
+describe('release in progress', () => {
   it('lets the operator stop or delete a held session whose idle end failed', () => {
     const h = new Harness();
     const [first, second] = h.poll(issue('1'), issue('2'));

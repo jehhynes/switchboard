@@ -31,7 +31,7 @@ import type { ClaudeConversationDeps } from './conversation/adapter.js';
 import { claudeUsageOnce, readUsage } from './usage/usage.js';
 import { heldRecord, isHeld } from './sessions/record.js';
 
-/** Claude Code's stable model aliases, which follow each new model version (PRD R122). */
+/** Claude Code's stable model aliases, which follow each new model version. */
 export const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
 
 /** The path of resources/claude-logo.svg in the Claude Code VS Code extension (anthropic.claude-code 2.1.329). */
@@ -55,19 +55,19 @@ export function claudeModelChoices(settings: ProviderValues, named: readonly str
 }
 
 /**
- * Every Claude session is held in the terminal holder, in Code Mode as `sessions.codeMode` says at its start; resumes keep the mode (PRD R93).
+ * Every Claude session is held in the terminal holder, in Code Mode as `sessions.codeMode` says at its start; resumes keep the mode.
  * Its Claude session ID and launch are chosen before the start, so a server restarted during it finds the process in the holder.
  */
 export function claudeLaunch(settings: ProviderValues, newUuid: () => string): SessionLaunch {
   return { nativeSessionId: newUuid(), launchId: newUuid(), providerRecord: heldRecord(claudeSettings(settings).codeMode) };
 }
 
-/** Why an interactive Claude session is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
+/** Why an interactive Claude session is refused while hooks are off: a held session's state comes only from its hook markers. */
 export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
 
 /**
  * What the server can do with a Claude session: each refuses a report from a copy that is not its own, and a held one resumes in the
- * terminal holder (PRD R93, R95), where its Console shows the session's own process; one an earlier server did not hold takes nothing else.
+ * terminal holder, where its Console shows the session's own process; one an earlier server did not hold takes nothing else.
  */
 export function claudeSession(session: Session, held: Pick<HeldResume, 'resume'>, reports: Pick<ClaudeReports, 'authorize'>): SessionOps {
   const authorizeReport = (environment: Readonly<Record<string, string>>) => reports.authorize(session, environment);
@@ -84,7 +84,7 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'resume'>
   };
 }
 
-/** What stops a held Claude session once Delete removes it (PRD R120): its process in the terminal holder in any state, a starting one included. */
+/** What stops a held Claude session once Delete removes it: its process in the terminal holder in any state, a starting one included. */
 export function claudeStopTarget(session: Session): StopTarget | null {
   return session.state === 'ended' || !isHeld(session) ? null : { sessionId: session.id, provider: session.provider, shortId: session.shortId };
 }
@@ -101,8 +101,8 @@ export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'claudePath'
 }
 
 /**
- * Settles the Claude sessions a stopped server left in flight (PRD R43): each starting one through the Code Mode runner, and each ended held one a
- * read found running under its stored launch, as one a stopped server resumed, held again (PRD R95).
+ * Settles the Claude sessions a stopped server left in flight: each starting one through the Code Mode runner, and each ended held one a
+ * read found running under its stored launch, as one a stopped server resumed, held again.
  */
 export async function claudeReconcile(sessions: Session[], runner: Pick<SessionRunner, 'reconcile'>, held: Pick<HeldResume, 'revive'>): Promise<Reconciled[]> {
   for (const session of sessions.filter((one) => one.state === 'ended')) {
@@ -146,7 +146,7 @@ export function claudeProvider(deps: {
     new CodeModeRunner({
       ...holder,
       transcriptExists: (cwd, nativeSessionId) => findTranscript(projects, cwd, nativeSessionId) !== null,
-      // Confirms a held process's new session ID after /clear, /branch or /resume (mechanics M67).
+      // Confirms a held process's new session ID after /clear, /branch or /resume.
       roster: async () => {
         const roster = await readRoster(holder.claudePath(), deps.exec);
 
@@ -188,7 +188,7 @@ export function claudeProvider(deps: {
       }
     },
     interactiveRefusal: () => (holder.hooks() ? null : NEEDS_HOOKS),
-    // Its turns are read from its hooks' markers (PRD R95).
+    // Its turns are read from its hooks' markers.
     followsTurns: () => holder.hooks(),
     instructions: CLAUDE_INSTRUCTIONS,
     restore: (session, source) => reports.restore(session, source),

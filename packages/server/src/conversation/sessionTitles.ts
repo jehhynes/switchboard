@@ -1,4 +1,4 @@
-// The name each CLI gives a session (architecture.md § Web page, Earlier sessions), read by its provider's title reader.
+// The name each CLI gives a session, read by its provider's title reader.
 import type { TitleReader } from '@volant/domain/contract/provider';
 import type { Session } from '@volant/domain/model';
 

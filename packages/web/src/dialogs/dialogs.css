@@ -1,4 +1,4 @@
-/* The dialogs over the page (modalFrame.tsx, dialog.tsx; architecture.md § Web page, Dialogs) and the controls they share. */
+/* The dialogs over the page (modalFrame.tsx, dialog.tsx) and the controls they share. */
 .dialog-select { box-sizing: border-box; width: 100%; min-height: var(--vc-target, 28px); padding: var(--vc-space-2) var(--vc-space-6); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); border-radius: var(--vc-radius-4); }
 .dialog-error { margin: 0 0 var(--vc-space-12); color: var(--vc-error); }
 .dialog-field .dialog-error { margin: 0; }
@@ -9,7 +9,7 @@
     &.keys { display: none; }
   }
 }
-/* The dialogs over the page (modalFrame.tsx, architecture.md § Web page, Dialogs), drawn as Settings is: a card on the editor's background, the
+/* The dialogs over the page (modalFrame.tsx), drawn as Settings is: a card on the editor's background, the
    side bar's title bar and footer, and a body that alone scrolls, so the title and the buttons stay in view. A group of choices is one of
    Settings' cards, rows between hairlines. */
 .dialog-backdrop { position: fixed; inset: 0; z-index: var(--vc-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(var(--vc-space-16), var(--vc-top)) max(var(--vc-space-16), env(safe-area-inset-right)) max(var(--vc-space-16), env(safe-area-inset-bottom)) max(var(--vc-space-16), env(safe-area-inset-left)); background: var(--vc-backdrop); }

@@ -12,7 +12,7 @@ export interface ChangeOwner {
 export type PlainField = 'ref' | 'number' | 'repo' | 'url' | 'repoRoot' | 'source' | 'sourceKey' | 'adhocKey' | 'model' | 'provider' | 'titleOrigin' | 'lastProviderName' | 'reports' | 'focus' | 'branch' | 'linkedBy' | 'mentioned';
 
 /**
- * What an event changed that History shows (PRD R59), recorded by the store's write that made it. A field's change says its value before and
+ * What an event changed that History shows, recorded by the store's write that made it. A field's change says its value before and
  * after; a field that changed alone in the write is null in the change that holds it.
  */
 export type Change = ChangeOwner &
@@ -24,7 +24,7 @@ export type Change = ChangeOwner &
     | { type: 'blockers'; from: TicketBlocker[]; to: TicketBlocker[] }
     /** `snoozed` null when only the snooze's end changed; `until` the new end when it changed, else null. */
     | { type: 'snoozed'; snoozed: boolean | null; until: number | null }
-    /** `released`: the claim was released because the work item that reported it is done or deleted (PRD R85). */
+    /** `released`: the claim was released because the work item that reported it is done or deleted. */
     | { type: 'claim'; key: string | null; released?: true }
     /** History has no words for it. */
     | { type: 'source-id'; sourceId: string | null }
@@ -40,7 +40,7 @@ export type Change = ChangeOwner &
     | { type: 'session-state'; state: [SessionState, SessionState] | null; detail: [string | null, string | null] | null }
     | { type: 'outcome'; outcome: [SessionOutcome | null, SessionOutcome | null] | null; detail: string | null }
     | { type: 'released'; released: boolean }
-    /** A new ID's copy, or the first short ID of a session that started (PRD R93). */
+    /** A new ID's copy, or the first short ID of a session that started. */
     | { type: 'short-id'; from: string | null; to: string | null }
     | { type: 'triage-added'; triageId: number }
     | { type: 'triage-attached'; triageId: number }
@@ -54,7 +54,7 @@ export type Change = ChangeOwner &
     | { type: 'field'; entity: 'ticket' | 'workItem' | 'session' | 'triage' | 'worktree' | 'link'; field: PlainField; from: unknown; to: unknown }
   );
 
-/** Records the changes of the event being handled (PRD R59). */
+/** Records the changes of the event being handled. */
 export interface ChangeRecorder {
   /** Whether an event is being handled, so an update reads the row it changes first. */
   recording(): boolean;

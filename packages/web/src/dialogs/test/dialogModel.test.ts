@@ -3,8 +3,8 @@ import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionR
 import { formDialog, formReady, formSent } from '../dialogModel.js';
 import { mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
 
-describe("a control's form (architecture.md § Web page, Dialogs)", () => {
-  // Monday 5 October 2026, 9:54: Tomorrow wakes on Tuesday at 6am (PRD R49).
+describe("a control's form", () => {
+  // Monday 5 October 2026, 9:54: Tomorrow wakes on Tuesday at 6am.
   const now = new Date(2026, 9, 5, 9, 54).getTime();
   const open = (form: PageForm) => {
     const action: PageAction = { id: 'acme-hold', label: 'Hold…', icon: 'clock', group: 'state', form };

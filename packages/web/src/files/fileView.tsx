@@ -1,4 +1,4 @@
-// The file viewer (architecture.md § Web page, File viewer): the one way the page draws a file, whether a file tab, an artifact's tab or the
+// The file viewer: the one way the page draws a file, whether a file tab, an artifact's tab or the
 // Changes tab shows it. A head names the file by its type's icon, its title and its path, with when it changed and its tools; under it code and
 // text go through the diff viewer's file mode at a line, a new version replacing the text in place so the view keeps where it is scrolled, and
 // Markdown, pictures, PDFs, pages, recordings and videos are drawn by the page. Each caller reads the file and decides what may be read and

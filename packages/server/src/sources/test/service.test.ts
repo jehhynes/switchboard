@@ -217,7 +217,7 @@ describe('SourcesService', () => {
     expect(events.map((event) => event.type === 'poll' && event.tickets.length)).toEqual([1, 0]);
   });
 
-  it('leaves out an issue another source stores, logging it once (PRD R44)', async () => {
+  it('leaves out an issue another source stores, logging it once', async () => {
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
     const personal = new FakeSource();
@@ -235,7 +235,7 @@ describe('SourcesService', () => {
     source.assignmentAt = async () => { throw new Error('must read the owner first'); };
     expect(await service.withAssignment('u/7', () => 'applied')).toEqual({ error: 'The owner is unavailable.' });
 
-    // While the owner is off, no other source may answer for its issue (PRD R85).
+    // While the owner is off, no other source may answer for its issue.
     source.assignmentAt = async () => ({ ticket: { sourceKey: '7', ref: '#7', number: '7', repo: '', title: 'Issue 7', url: 'u/7', open: true }, assignmentKey: null, assigned: false });
     expect(service.setEnabled('personal', false)).toBeNull();
     expect(await service.withAssignment('u/7', () => 'applied')).toEqual({ error: 'u/7 belongs to personal, which is off. Turn it on in the header.' });
@@ -327,7 +327,7 @@ describe('SourcesService', () => {
     expect(service.pollNow()).toBe('jira: Volant Code has no source kind jira.');
   });
 
-  it('links a worktree by branch only for a ticket without one, and none for a source without keyOfBranch (PRD R25)', async () => {
+  it('links a worktree by branch only for a ticket without one, and none for a source without keyOfBranch', async () => {
     const linked = setup();
     const stored = linked.store.work.insertTicket(ticket('github', '7'));
     linked.source.result = { tickets: [issue('7')] };

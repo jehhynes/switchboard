@@ -1,4 +1,4 @@
-// The name Claude Code gives a session (architecture.md § Web page, Earlier sessions), read from its transcript through a cursor the session's
+// The name Claude Code gives a session, read from its transcript through a cursor the session's
 // other reads also feed, so only what was appended since is read and a rename shows on the page's next poll.
 import type { Session } from '@volant/domain/model';
 import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';

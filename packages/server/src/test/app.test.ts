@@ -90,12 +90,12 @@ describe('parseReport and reportBody', () => {
     }
   });
 
-  it('refuses a task report, which the server no longer takes (PRD R68, withdrawn)', () => {
+  it('refuses a task report, which the server no longer takes', () => {
     expect(reportBody(['task', 's1', '--prompt', 'Fix CartTests', '--repo', 'D:/git/widgets', '--title', 'Flaky tests'])).toBeNull();
     expect(parseReport({ sessionId: 's1', kind: 'task', prompt: 'Fix it' }, reportTools())).toBeNull();
   });
 
-  it('refuses a ticket report, which the server no longer takes (PRD R83, withdrawn)', () => {
+  it('refuses a ticket report, which the server no longer takes', () => {
     expect(reportBody(['ticket', 's1', 'https://github.com/o/r/issues/115'])).toBeNull();
     expect(reportBody(['ticket', 's1', 'https://github.com/o/r/issues/115', '--playbook', 'dev:develop'])).toBeNull();
   });
@@ -141,7 +141,7 @@ describe('parseReport and reportBody', () => {
     expect(parseAction({ type: 'run-schedule', name: 'cleanup', workItemId: 3 })).toEqual({ type: 'run-schedule', name: 'cleanup' });
     expect(parseAction({ type: 'run-schedule', name: 3 })).toBeNull();
     expect(parseAction({ type: 'delete', workItemId: 3 })).toEqual({ type: 'delete', workItemId: 3 });
-    // Ready for review is no longer ordered by hand (PRD R73).
+    // Ready for review is no longer ordered by hand.
     expect(parseAction({ type: 'move', workItemId: 2, after: null } as never)).toBeNull();
     expect(parseAction({ type: 'reset-position', workItemId: 2 } as never)).toBeNull();
     expect(parseReport({ kind: 'stage', stage: 'x' }, reportTools())).toBeNull();
@@ -159,7 +159,7 @@ describe('parseReport and reportBody', () => {
     expect(parseAction({ type: 'poll', source: 'github', tickets: [] })).toBeNull();
   });
 
-  it('refuses Open in Claude or Codex, which Volant Code no longer offers (PRD R93), and an answer', () => {
+  it('refuses Open in Claude or Codex, which Volant Code no longer offers, and an answer', () => {
     for (const body of [
       { type: 'answer', workItemId: 3, nativeSessionId: 'native-3', question: 'Which tree?', answer: 'Birch' },
       { type: 'open-question', workItemId: 3, nativeSessionId: 'native-3' },
@@ -225,7 +225,7 @@ describe('session provider metadata', () => {
     expect(ids).not.toContain('claude-in-codex');
   });
 
-  it('offers Claude no model that settings.json names for it but Codex owns (PRD R122)', async () => {
+  it('offers Claude no model that settings.json names for it but Codex owns', async () => {
     const claude = join(temp.home, 'claude.exe');
     writeFileSync(claude, '', { mode: 0o755 });
     writeSettings({
@@ -323,7 +323,7 @@ describe('createServerApp', () => {
     expect(app.busy()).toBe(false);
     expect((app.services.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
 
-    // A report the server cannot read is still recorded refused for the session it names (PRD R59).
+    // A report the server cannot read is still recorded refused for the session it names.
     const store = app.store;
 
     app.services.flow.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
@@ -355,7 +355,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
   });
 
-  it('serves the web page to the remote hosts and logins of its settings, adding Tailscale\'s once it answers, and logs why not (PRD R115)', async () => {
+  it('serves the web page to the remote hosts and logins of its settings, adding Tailscale\'s once it answers, and logs why not', async () => {
     writeSettings({ sessions: { installHooks: false }, web: { remoteHosts: ['extra.example.net'], remoteLogins: ['a@example.com'], tailscale: true } });
 
     const status = JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'pc.tail1.ts.net.', UserID: 7 }, User: { '7': { LoginName: 'Alex@Example.com' } } });
@@ -380,7 +380,7 @@ describe('createServerApp', () => {
     expect(unset).toContain('page: web.remoteHosts is set but web.remoteLogins is empty, so no other device is let in');
   });
 
-  it('reads the remote hosts, logins and web.tailscale again when settings.json changes, and has the server end the remote pages they no longer allow (PRD R115)', async () => {
+  it('reads the remote hosts, logins and web.tailscale again when settings.json changes, and has the server end the remote pages they no longer allow', async () => {
     writeSettings({ sessions: { installHooks: false } });
 
     const status = JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'pc.tail1.ts.net.', UserID: 7 }, User: { '7': { LoginName: 'Alex@Example.com' } } });
@@ -497,7 +497,7 @@ describe('createServerApp', () => {
 
     expect(existsSync(join(temp.home, '.volant', 'window-queue.json'))).toBe(false);
   });
-  it("answers a held session's contract after a compaction, and serves no ticket route (PRD R23, R83)", async () => {
+  it("answers a held session's contract after a compaction, and serves no ticket route", async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
@@ -506,7 +506,7 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: expect.stringContaining('Report to Volant Code with these commands:') } });
 
-    // The ticket report is withdrawn (PRD R83), so no route takes it.
+    // The ticket report is withdrawn, so no route takes it.
     expect(app.routes.find((one) => one.route.path === '/ticket')).toBeUndefined();
   });
 
@@ -587,7 +587,7 @@ describe('createServerApp', () => {
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
     expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
-    // sources.adhoc holds only the ad-hoc repo root, so it is no source to turn on (PRD R3).
+    // sources.adhoc holds only the ad-hoc repo root, so it is no source to turn on.
     expect(await enabled()).toEqual({ zoho: false });
     expect(await toggleSource(app, { name: 'adhoc', kind: 'adhoc', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named adhoc.' } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -650,7 +650,7 @@ describe('createServerApp', () => {
     expect(await check({ sources: { zoho: { enabled: true } } })).toEqual(["sources.zoho.enabled is not a setting; turn a source on and off in the list's header."]);
   });
 
-  it('loads the source plugins settings name, polls a pool source through one, and checks a draft that names another (PRD R1)', async () => {
+  it('loads the source plugins settings name, polls a pool source through one, and checks a draft that names another', async () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });
     const module = (kind: string) =>
@@ -697,7 +697,7 @@ describe('createServerApp', () => {
     expect(((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);
   });
 
-  it("refuses two sources of a plugin that claim one board at check and save, and gives shared code the plugin's default repository and labels (PRD R3, R27, R42)", async () => {
+  it("refuses two sources of a plugin that claim one board at check and save, and gives shared code the plugin's default repository and labels", async () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });
     writeFileSync(
@@ -728,7 +728,7 @@ describe('createServerApp', () => {
     expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual(value);
   });
 
-  it("gives a source plugin the server's link finder, which finds only links of a known kind (PRD R61)", async () => {
+  it("gives a source plugin the server's link finder, which finds only links of a known kind", async () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });
     // The ticket's title carries what the finder found in a text naming an issue twice, a pull request and a help page.

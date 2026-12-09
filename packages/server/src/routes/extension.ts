@@ -1,5 +1,5 @@
 // The browser extension's declared routes (packages/shared/src/routes/extensionRoutes.ts) with their handlers, which the extension port
-// and the web page's origin both serve (architecture.md § Browser extension).
+// and the web page's origin both serve.
 import type { IncomingMessage } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import type { ExtensionRoute } from '@volant/shared/routes/extensionRoutes';

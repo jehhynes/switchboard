@@ -17,7 +17,7 @@ describe('Codex structured inputs',()=>{
   });
 });
 
-describe('whether a thread has a turn (mechanics M108)', () => {
+describe('whether a thread has a turn', () => {
   function runner(answer: (params: Json) => Json) {
     const request = vi.fn(async (_method: string, params: Json) => answer(params));
     const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
@@ -44,7 +44,7 @@ describe('whether a thread has a turn (mechanics M108)', () => {
   });
 });
 
-describe("a thread's start settings (mechanics M108)", () => {
+describe("a thread's start settings", () => {
   it("keeps the daemon's first answer for the thread, not a later resume's, and falls back to the session's options", async () => {
     const answers: Record<string, Json> = {
       'thread/start': { thread: { id: 'thread-1' }, model: 'gpt-a', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: { type: 'dangerFullAccess' } },

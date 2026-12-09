@@ -66,7 +66,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(approval).not.toContain('end your turn; the operator reviews it');
   });
 
-  it('offers a Codex session the question report in place of AskUserQuestion, because its background run cannot wait on the operator (mechanics M31)', () => {
+  it('offers a Codex session the question report in place of AskUserQuestion, because its background run cannot wait on the operator', () => {
     const codex = sessionContract('s-5', 'R', ['stage', 'done', 'question'], CODEX_ASK, TOOLS);
 
     expect(codex).toContain("- R question s-5 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.");
@@ -87,7 +87,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     );
   });
 
-  it('lists nothing for the task report an earlier server offered a session (PRD R68, withdrawn)', () => {
+  it('lists nothing for the task report an earlier server offered a session', () => {
     const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task'], ASK, TOOLS);
 
     expect(contract.split('\n').filter((line) => line.startsWith('- R '))).toEqual([

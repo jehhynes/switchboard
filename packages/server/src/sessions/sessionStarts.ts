@@ -37,8 +37,8 @@ export function folderRefusal(path: string, stat: (path: string) => Stats | unde
 }
 
 /**
- * Starts sessions through their providers (PRD R22, R41), and settles the starts a stopped server left, asking again at each roster read until
- * each settles (PRD R43).
+ * Starts sessions through their providers, and settles the starts a stopped server left, asking again at each roster read until
+ * each settles.
  */
 export class SessionStarts {
   /** Sessions whose start no provider has settled yet, with the reason last logged for each. */
@@ -128,7 +128,7 @@ export class SessionStarts {
 
   /**
    * Runs a start the flow decided in the session's lane, and sends what came of it. A start past its deadline is left unsettled, as one its provider
-   * could not confirm, for the roster reads to settle (PRD R43).
+   * could not confirm, for the roster reads to settle.
    */
   async start(action: StartSession): Promise<void> {
     const failed = (message: string) => this.#failed(action.sessionId, message);
@@ -169,7 +169,7 @@ export class SessionStarts {
       return this.#failed(action.sessionId, missing);
     }
 
-    // Read while the row exists, since Delete during the start removes it (PRD R120).
+    // Read while the row exists, since Delete during the start removes it.
     const target = provider.stopTarget(session);
     // A start that may have run resolves `pending` (ProviderKind.start), so a throw fails the start.
     let result: StartResult;
@@ -206,7 +206,7 @@ export class SessionStarts {
       return;
     }
 
-    // Delete during a start removes the row while the session starts, so it is ended here (PRD R120, R95).
+    // Delete during a start removes the row while the session starts, so it is ended here.
     if (now === null) {
       return await this.#end(provider, target, action, result, 'started after its work item was deleted');
     }
@@ -244,7 +244,7 @@ export class SessionStarts {
     return provider.stop(stop, ended);
   }
 
-  /** A start past its deadline may have run, so it stays starting, unsettled, for the roster reads to ask its provider about (PRD R43). */
+  /** A start past its deadline may have run, so it stays starting, unsettled, for the roster reads to ask its provider about. */
   #late(action: StartSession, deadlineMs: number): void {
     const why = `The start did not finish within ${deadlineMs / 1000} seconds; Volant Code checks it again at each roster read.`;
 

@@ -1,6 +1,6 @@
 // The page's icon fonts load when a glyph first needs them. A font whose request fails, as during an outage, stays failed for good, though
 // `document.fonts.status` says loaded: the browser never asks for it again, so its icons stay missing until a reload. The page loads it again
-// as a face of its own once the connection is back (architecture.md § Web page, App shell; R124).
+// as a face of its own once the connection is back.
 
 /** The descriptors a face is matched by, as `FontFace` gives them. */
 const key = (face: FontFace): string => [face.family.replaceAll('"', ''), face.unicodeRange, face.style, face.weight, face.stretch].join('|');

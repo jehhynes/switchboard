@@ -3,7 +3,7 @@ import { type Field, type Section, declaredAt, getAt, setAt, withCurrent } from 
 import type { EditorState } from '../settingsModel.js';
 import { type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';
 
-/** A schedule's fields (PRD R82); the day and time show only for the period that uses them. */
+/** A schedule's fields; the day and time show only for the period that uses them. */
 function scheduleFields(state: EditorState, name: string): Section[] {
   const path = `schedules.${name}`;
   const value = state.value ?? undefined;

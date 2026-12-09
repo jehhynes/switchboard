@@ -1,9 +1,9 @@
-// Volant Code's built-in sources (PRD R3, R6, R82): the ad-hoc source, whose tickets prompts and New session make, and
+// Volant Code's built-in sources: the ad-hoc source, whose tickets prompts and New session make, and
 // schedules, with one ticket per schedule. Neither polls or is configured under `sources`. Their names are stored as a ticket's source and show in its key, its workspace file's name and `{{ticket.source}}`, so they never change; only this module names them.
 
 /** The ad-hoc source's name. */
 export const ADHOC_SOURCE = 'adhoc';
-/** The schedules' source name; a schedule ticket's key is the schedule's name (PRD R82). */
+/** The schedules' source name; a schedule ticket's key is the schedule's name. */
 export const SCHEDULE_SOURCE = 'schedule';
 
 /** What shared code asks of a built-in source, which declares it rather than shared code testing its name. */
@@ -11,20 +11,20 @@ export interface BuiltInSource {
   name: string;
   /**
    * How settings.json's `sources.<name>` takes it: refused with the reason, or as the ad-hoc repo root alone, a literal folder with no kind,
-   * kept apart from the configured sources (PRD R3).
+   * kept apart from the configured sources.
    */
   sourcesEntry: { refused: string } | 'adhoc-root';
-  /** Whether its tickets are keyed by their folder's name and number, such as `app 3`, rather than by their source and key (PRD R27). */
+  /** Whether its tickets are keyed by their folder's name and number, such as `app 3`, rather than by their source and key. */
   folderKeys: boolean;
-  /** Whether its work items without a playbook are labelled by how they were made: a prompt or a standalone session (PRD R6, R122). */
+  /** Whether its work items without a playbook are labelled by how they were made: a prompt or a standalone session. */
   originLabels: boolean;
-  /** Whether a standalone session's ticket takes its title from the session's conversation (PRD R122). */
+  /** Whether a standalone session's ticket takes its title from the session's conversation. */
   conversationTitles: boolean;
-  /** What Delete says makes the ticket's next work item, or null when nothing does (PRD R120). */
+  /** What Delete says makes the ticket's next work item, or null when nothing does. */
   nextWorkItem: string | null;
-  /** Whether its tickets' work items are runs that settings' schedules make, which repeat by design (PRD R82). */
+  /** Whether its tickets' work items are runs that settings' schedules make, which repeat by design. */
   scheduledRuns: boolean;
-  /** Whether its work items keep the playbook they were made with, so Start offers no other (PRD R35). */
+  /** Whether its work items keep the playbook they were made with, so Start offers no other. */
   fixedPlaybook: boolean;
 }
 
@@ -43,7 +43,7 @@ const BUILT_IN: readonly BuiltInSource[] = [
 ];
 const BY_NAME = new Map(BUILT_IN.map((source) => [source.name, source]));
 
-/** The built-in sources' names, which no configured source or repository label may take (PRD R3, R44). */
+/** The built-in sources' names, which no configured source or repository label may take. */
 export const BUILT_IN_SOURCES: readonly string[] = BUILT_IN.map((source) => source.name);
 
 /** The built-in source named `source`, or null for a configured one. */
@@ -56,7 +56,7 @@ export function adhocIdentity(sourceKey: string, repoRoot = ''): { source: strin
   return { source: ADHOC_SOURCE, sourceKey, repoRoot };
 }
 
-/** The schedule's ticket's source and key (PRD R82). */
+/** The schedule's ticket's source and key. */
 export function scheduleIdentity(name: string): { source: string; sourceKey: string } {
   return { source: SCHEDULE_SOURCE, sourceKey: name };
 }

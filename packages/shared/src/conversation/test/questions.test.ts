@@ -30,7 +30,7 @@ const NEW = [
 
 const SIX_QUESTIONS = Array.from({ length: 6 }, (_, index) => `${index + 1}. Question ${index + 1}? {#question-${index + 1}}\n   - A) x\n   - B) y\n   - C) z\n   - D) w\n   - E) v`).join('\n');
 
-describe('parsing questions (PRD R103)', () => {
+describe('parsing questions', () => {
   it('reads the slug, topic, context, labels, descriptions and the recommendation the rules ask for', () => {
     const [first, second, third] = parseQuestions(NEW);
 
@@ -448,7 +448,7 @@ describe('the question ledger (design § 5.2)', () => {
   });
 });
 
-describe('questions carried past retention (PRD R103)', () => {
+describe('questions carried past retention', () => {
   // Each item at its index, so a dismissal placed after an item and the carried questions line up with the whole conversation.
   const items: LedgerItem[] = [
     reply('r1', NEW),
@@ -542,7 +542,7 @@ describe('questions carried past retention (PRD R103)', () => {
   });
 });
 
-describe('the questions the server sends its pages (PRD R103)', () => {
+describe('the questions the server sends its pages', () => {
   const two = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
   const one = '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue';
   const gone = (state: 'open' | 'answered', sending = false) =>

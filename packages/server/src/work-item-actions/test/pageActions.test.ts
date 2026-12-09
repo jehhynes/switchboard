@@ -56,7 +56,7 @@ describe('pageActions', () => {
     expect(sendsOn(workItem, 'acme-archive', { until: null })).toEqual(none);
   });
 
-  it("asks for Snooze's wake time over the ticket's title, and takes no text (PRD R49)", () => {
+  it("asks for Snooze's wake time over the ticket's title, and takes no text", () => {
     const workItem = item(1, { status: 'unstarted' });
     const snooze = rowOf(workItem).actions.find((one) => one.id === 'snooze')!;
 
@@ -94,7 +94,7 @@ describe('pageActions', () => {
     }
   });
 
-  it("offers Reopen with the state controls, and a Ready for review row its state and notes controls, with no Move controls (PRD R73)", () => {
+  it("offers Reopen with the state controls, and a Ready for review row its state and notes controls, with no Move controls", () => {
     const done = rowOf(item(1, { status: 'done', doneAt: NOW, reopenable: true }));
 
     expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
@@ -123,7 +123,7 @@ describe('pageActions', () => {
     const adhocItem = item(2, { status: 'unstarted', playbook: null, taskPrompt: 'Fix the build', ticket: { ...item(2).ticket, source: 'adhoc', sourceKey: '9', url: '' } });
     const prompted = (rowOf(adhocItem)).actions.find((one) => one.label === 'Start with prompt…')!;
 
-    // An ad-hoc work item's own prompt is in the box, and its Start with prompt… is the row's main action (PRD R77).
+    // An ad-hoc work item's own prompt is in the box, and its Start with prompt… is the row's main action.
     expect(prompted.form?.fields).toEqual([{ kind: 'text', key: 'text', text: 'Fix the build' }]);
     expect(prompted.group).toBe('main');
     expect(sendsOn(adhocItem, 'start-with-prompt', { until: null, text: 'Fix the tests' })).toEqual({ event: { type: 'start', workItemId: 2, prompt: 'Fix the tests' } });

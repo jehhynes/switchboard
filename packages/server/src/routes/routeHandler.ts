@@ -63,7 +63,7 @@ export type DownloadReply = { status: 200; body: null; download: Buffer } | Refu
 
 /** A route handler's answer to `R`. */
 export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : R extends UploadRoute<infer _, infer O> ? RouteReply<O> : R extends ControlRoute<infer _, infer O> ? RouteReply<O> : never;
-/** A declared route with the server's handler for its parsed input (architecture.md § Web page). */
+/** A declared route with the server's handler for its parsed input. */
 export interface RouteHandler<A = Promise<Reply>> {
   route: Route<unknown, unknown> | FileRoute<unknown> | PublicReadRoute<unknown, unknown> | DownloadRoute<unknown> | UploadRoute<unknown, unknown> | ArtifactRoute | ControlRoute<unknown, unknown>;
   /**

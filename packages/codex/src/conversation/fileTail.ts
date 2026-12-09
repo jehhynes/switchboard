@@ -1,4 +1,4 @@
-// Reading what a CLI appended to a file it keeps, as each provider's session names are read (architecture.md § Web page, Earlier sessions).
+// Reading what a CLI appended to a file it keeps, as each provider's session names are read.
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 
 /** The most read from a file at once. */

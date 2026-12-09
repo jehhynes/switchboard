@@ -4,7 +4,7 @@ import type { Snapshot } from './snapshot.js';
 /** A row by its work item, or by its pool ticket. */
 export type RowTarget = { workItemId: number } | { ticketId: number };
 
-/** Whether a row shows the work item; one hidden in Snoozed, where a ticket shows as one row, is shown by its ticket's row (PRD R49). */
+/** Whether a row shows the work item; one hidden in Snoozed, where a ticket shows as one row, is shown by its ticket's row. */
 export function listsWorkItem(snapshot: Snapshot, workItemId: number): boolean {
   const shown = Object.values(listGroups(snapshot)).flat();
   const item = snapshot.workItems.find((candidate) => candidate.id === workItemId);

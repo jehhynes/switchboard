@@ -1,6 +1,5 @@
 /**
- * The line under a message or a reply, drawn by the web page for every message and reply (architecture.md
- * § Conversation view, § Web page): its marks on the left and its time at the right. The copy button and error marks always show; the
+ * The line under a message or a reply, drawn by the web page for every message and reply: its marks on the left and its time at the right. The copy button and error marks always show; the
  * optional marks (a dictated message's) and every item's time show only with Show message details on; without it only the
  * first item after a day's divider shows its time, and the others have it as their tooltip.
  */
@@ -35,7 +34,7 @@ export function MetaLine({ marks, at, shown }: { marks: readonly (VNode | null)[
   );
 }
 
-/** A dictated message's mark, with message details on: the mic glyph and "dictated" (architecture.md § Dictation); null otherwise. */
+/** A dictated message's mark, with message details on: the mic glyph and "dictated"; null otherwise. */
 export function voiceMark(item: { origin: string }, details: boolean): VNode | null {
   if (!details || item.origin !== 'voice') {
     return null;

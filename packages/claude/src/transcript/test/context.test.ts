@@ -120,7 +120,7 @@ describe('claudeModel', () => {
 describe('claudeContext', () => {
   it("puts the auto-compact threshold where Claude Code's panel does: the window less up to 20,000 reserved output and 13,000", () => {
     expect(claudeContext(124_000, 'claude-sonnet-4-6')).toEqual({ used: 124_000, window: 200_000, compactAt: 167_000, model: 'claude-sonnet-4-6' });
-    // Observed: a claude-opus-5-5 session compacted by itself at 966,902 and 969,719 tokens (mechanics M105).
+    // Observed: a claude-opus-5-5 session compacted by itself at 966,902 and 969,719 tokens.
     expect(claudeContext(500_000, 'claude-opus-5-5').compactAt).toBe(967_000);
     expect(claudeContext(10_000, 'claude-3-5-haiku').compactAt).toBe(167_000);
     // A threshold the session compacted at by itself replaces the default only below it.

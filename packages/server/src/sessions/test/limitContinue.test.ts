@@ -44,7 +44,7 @@ function continuing(sessions: Session[], options: { typedAt?: () => Promise<numb
   return { limits: new LimitContinue(ports), stored, item, ticket, typed, sent, logs };
 }
 
-describe('continuing after a usage limit (architecture.md § Rate limits)', () => {
+describe('continuing after a usage limit', () => {
   it("types the continue text into a session whose attempt is due, with a guard that refuses once its limit changes, and reports the attempt and a refusal", async () => {
     const c = continuing([session()], { refused: 'The session is busy.' });
 

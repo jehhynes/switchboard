@@ -23,7 +23,7 @@ describe('the approval transitions, from their records alone', () => {
   const approval = { workItemId: 3, prompt: '/publish', summary: null, draft: null, state: 'none' as const, approved: false };
   const item = { id: 3, status: 'awaiting-approval' as const, readyAt: 500 };
 
-  it('queue the approved prompt on Approve with its History fact, and refuse an unknown, done or not waiting work item (PRD R31)', () => {
+  it('queue the approved prompt on Approve with its History fact, and refuse an unknown, done or not waiting work item', () => {
     expect(approve({ item, approval }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({
       changes: { workItem: { id: 3, patch: { status: 'queued', queuedAt: 1000, error: null, statusAt: 1000 } }, approvalState: 'none', approved: true },
       fact: { type: 'approved' },
@@ -36,7 +36,7 @@ describe('the approval transitions, from their records alone', () => {
     expect(approve({ item, approval: null }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
   });
 
-  it('return a run or a stop to the pending approval, and keep it at Done unless a done report covers it (PRD R34, R40, R86)', () => {
+  it('return a run or a stop to the pending approval, and keep it at Done unless a done report covers it', () => {
     const at = (status: WorkItemStatus) => ({ status });
     const none = { state: 'none', approved: false } as const;
     const pendingApproval = { state: 'pending', approved: false } as const;
@@ -60,7 +60,7 @@ describe('the approval transitions, from their records alone', () => {
   });
 });
 
-describe('approval reports (PRD R23, R31)', () => {
+describe('approval reports', () => {
   it('waits for approval with the prompt, summary and report, and Approve runs that prompt in a new task session', () => {
     const h = new Harness();
     const { item, session } = running(h);
@@ -90,7 +90,7 @@ describe('approval reports (PRD R23, R31)', () => {
   });
 });
 
-describe('a resumed session after an approval report (PRD R34)', () => {
+describe('a resumed session after an approval report', () => {
   const APPROVAL = { prompt: '/publish', summary: 'Ready.', draft: 'D:\\wt\\review.md' };
   // dev:question offers approval and done, so a resumed run can finish either way.
   const harness = () => new Harness({ playbooks: playbooks(undefined, { 'dev:question': { description: 'Answer a question', reports: ['approval', 'done'], template: 'Answer {{ticket.title}}.' } }) });
@@ -122,7 +122,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval', error: null });
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
 
-    // The resumed session stays open idle in VS Code; Approve runs the pending approval prompt without waiting for it to close (PRD R17).
+    // The resumed session stays open idle in VS Code; Approve runs the pending approval prompt without waiting for it to close.
     expect(only(h.act({ type: 'approve', workItemId: item }), 'start-session').prompt).toBe('/publish');
   });
 
@@ -323,7 +323,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
   });
 });
 
-describe('Snoozed (PRD R49)', () => {
+describe('Snoozed', () => {
   const pool = (key: string): PolledTicket => ({ sourceKey: key, ref: `#${key}`, repo: '', sourceId: key, title: key, url: '', assigned: false, pool: true, sortAt: 1, enteredAt: null });
   const snoozedTicket = (patch: { source?: string; sourceKey?: string; pool?: boolean; snoozedUntil?: number | null; title?: string; url?: string } = {}) => ({
     source: 'github',
@@ -424,7 +424,7 @@ describe('Snoozed (PRD R49)', () => {
     expect(only(h.act({ type: 'restore', ticketId: 1 }), 'start-session').kind).toBe('task');
   });
 
-  it('queues the task after setup when a poll saw a blocker meanwhile, and starts it once the blocker closes (PRD R90)', () => {
+  it('queues the task after setup when a poll saw a blocker meanwhile, and starts it once the blocker closes', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('15619'));
     const setup = h.started(only(h.triaged(triage, 'dev:develop'), 'start-session'));
@@ -461,7 +461,7 @@ describe('Snoozed (PRD R49)', () => {
     for (const ticketId of [2, 3, 4]) {
       expect(h.store.work.ticket(ticketId)).toMatchObject({ snoozed: false, snoozedUntil: null });
     }
-    // Item 2's triage is still running, so its deletion waits for the triage to end; item 3 waited for a triage slot (PRD R10).
+    // Item 2's triage is still running, so its deletion waits for the triage to end; item 3 waited for a triage slot.
     expect(h.item(2)).toMatchObject({ status: 'triaging', unassignedAt: T0 });
     expect(h.store.work.workItem(3)).toBeNull();
   });
@@ -478,7 +478,7 @@ describe('Snoozed (PRD R49)', () => {
   });
 });
 
-describe("a work item's earlier sessions (architecture.md § Web page)", () => {
+describe("a work item's earlier sessions", () => {
   it('keeps every session that Approve and Retry replace, oldest first, through Mark done and Reopen, so the page can still list them', () => {
     const h = new Harness();
     const { item, session } = running(h);

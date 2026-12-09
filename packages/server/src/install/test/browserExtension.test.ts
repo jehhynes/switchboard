@@ -16,7 +16,7 @@ function built(): string {
   return dir;
 }
 
-describe('the browser extension download (PRD R121)', () => {
+describe('the browser extension download', () => {
   it('installs the carried build in the Volant Code folder, and nothing from a dist that carries none', () => {
     const web = join(mkdtempSync(join(tmpdir(), 'vc-chrome-volant-')), 'web');
 

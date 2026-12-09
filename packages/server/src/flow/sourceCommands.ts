@@ -12,7 +12,7 @@ type CommandStore = AdhocStore & ScheduleStore;
 type CommandContext = PromptContext & ScheduleContext;
 type CommandEvent = PromptEvent | RunScheduleEvent;
 
-/** The built-in sources' operator commands, which their own modules hold, by their event's type (PRD R6, R82). */
+/** The built-in sources' operator commands, which their own modules hold, by their event's type. */
 const SOURCE_COMMANDS: SourceCommands<CommandEvent, CommandStore, CommandContext, CommandFact> = { ...ADHOC_COMMANDS, ...SCHEDULE_COMMANDS };
 
 /** The built-in source's command `event` is, or null for another event. */

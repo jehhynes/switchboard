@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { importanceRank } from '../../../../domain/src/model.js';
 import { Harness, issue, playbooks } from './flowHarness.js';
 
-describe('link reports (PRD R52)', () => {
+describe('link reports', () => {
   it('stores links on the ticket, replaces the label of a repeated target, and keeps them for a returned ticket', () => {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
     const [triage] = h.poll(issue('1'));
@@ -43,7 +43,7 @@ describe('link reports (PRD R52)', () => {
     expect(h.store.work.linksFor(1)).toMatchObject([{ ticketId: 1, ...pr, mentioned: false }]);
   });
 
-  it('keeps a mentioned link mentioned until a session reports it, and a later triage does not mention it again (PRD R61)', () => {
+  it('keeps a mentioned link mentioned until a session reports it, and a later triage does not mention it again', () => {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
     const [triage] = h.poll(issue('1'));
     const named = { label: 'Issue #5', target: 'https://github.com/o/r/issues/5', mentioned: true };
@@ -78,7 +78,7 @@ describe('link reports (PRD R52)', () => {
   });
 });
 
-describe('importanceRank (PRD R50)', () => {
+describe('importanceRank', () => {
   it('adds the immediacy and severity ranks, and is null unless both are rated', () => {
     expect(importanceRank('URGENT', 'HIGH')).toBe(0);
     expect(importanceRank('BLOCKING', 'MED')).toBe(2);

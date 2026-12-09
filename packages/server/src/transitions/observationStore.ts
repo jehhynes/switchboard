@@ -25,11 +25,11 @@ export interface ObservationStore extends StartStore {
 export interface ObservationContext extends StartContext {
   /** What the session waits on (ProviderSessionView). */
   view(session: Session): FlowView;
-  /** Whether the session's conversation holds a question card no message has answered yet (PRD R103). */
+  /** Whether the session's conversation holds a question card no message has answered yet. */
   questionCard(sessionId: string): boolean;
 }
 
-/** The session's work item when the session is its latest and it is not done (PRD R45). */
+/** The session's work item when the session is its latest and it is not done. */
 export function latest(store: Pick<ObservationStore, 'work' | 'sessions'>, session: Session): WorkItem | null {
   const item = store.work.workItem(session.workItemId)!;
 
@@ -110,7 +110,7 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
       return;
     }
 
-    // A usage limit is a wait, not a failure, so it blocks the work item until the operator retries after the reset (PRD R111).
+    // A usage limit is a wait, not a failure, so it blocks the work item until the operator retries after the reset.
     if (item.unassignedAt === null && store.work.worktreeFor(item.ticketId) === null && session.rateLimit != null) {
       block(store, context.now, item.id, SETUP_AT_LIMIT);
     } else if (item.unassignedAt === null && store.work.worktreeFor(item.ticketId) === null) {
@@ -136,7 +136,7 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
   }
 }
 
-/** A setup session's end with its worktree: the task follows, or the work item is done when its ticket left (PRD R25). */
+/** A setup session's end with its worktree: the task follows, or the work item is done when its ticket left. */
 function finishSetup(store: ObservationStore, context: ObservationContext, item: WorkItem, session: Session): void {
   if (item.unassignedAt !== null) {
     markDone(store, context, item.id, 'unassigned', null);
@@ -145,7 +145,7 @@ function finishSetup(store: ObservationStore, context: ObservationContext, item:
 
   store.sessions.updateSession(session.id, { outcome: 'done' });
 
-  // A snoozed ticket's task waits in the queue until the ticket wakes or is restored (PRD R49), and a blocked one until its blockers close (PRD R90).
+  // A snoozed ticket's task waits in the queue until the ticket wakes or is restored, and a blocked one until its blockers close.
   const ticket = store.work.ticket(item.ticketId)!;
 
   if (ticket.snoozed || ticket.blockers.length > 0) {
@@ -291,7 +291,7 @@ export function applyStart(store: ObservationStore, context: ObservationContext,
   return { fact: null };
 }
 
-/** Each tick gives up on a session whose attempts did not start a turn (architecture.md § Rate limits). */
+/** Each tick gives up on a session whose attempts did not start a turn. */
 export function applyLimitsDue(store: ObservationStore, context: ObservationContext, now: number): void {
   for (const session of store.sessions.activeSessions()) {
     if (waitsOnLimit(session) && givesUp(session.rateLimit!, now)) {
@@ -331,7 +331,7 @@ export function applyStopResult(store: ObservationStore, context: ObservationCon
   return null;
 }
 
-/** Applies the server's second read of a ticket whose session reported done (PRD R10). */
+/** Applies the server's second read of a ticket whose session reported done. */
 export function applyDoneChecked(store: ObservationStore, context: ObservationContext, event: DoneCheckedEvent): void {
   const session = store.sessions.session(event.sessionId);
 

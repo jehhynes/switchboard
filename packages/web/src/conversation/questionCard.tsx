@@ -1,5 +1,5 @@
 /**
- * The question card (PRD R103, architecture.md § Conversation view): one question at a time, with progress dots, the topic, question and
+ * The question card: one question at a time, with progress dots, the topic, question and
  * context, full-width options with their descriptions and no letters, a Comment field, Back and Next or Send; the questions already settled as
  * rows under it. Its controls call the card's actions (`CardActions`). It never scrolls or handles touch itself, so a pan over it scrolls the
  * conversation.

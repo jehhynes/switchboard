@@ -1,4 +1,4 @@
-// The page's requests to its server (architecture.md § Web page, Requests): every one ends within its timeout, so no lock waits on a hung
+// The page's requests to its server: every one ends within its timeout, so no lock waits on a hung
 // connection, and every failure reads as one plain sentence.
 
 

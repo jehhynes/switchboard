@@ -33,7 +33,7 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
     | 'deleteTriage'
   >;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'endDoneCheck'>;
-  /** Deletes a work item with its sessions and activity, so History does not show it (PRD R10). */
+  /** Deletes a work item with its sessions and activity, so History does not show it. */
   deleteWorkItem(id: number): void;
 }
 
@@ -104,7 +104,7 @@ function pollTickets(store: AssignmentStore, event: PollEvent): KnownTicket[] {
   return [...tickets.values()].sort((a, b) => a.id - b.id);
 }
 
-/** Gives a ticket that entered the assigned state a work item, or continues its open one (PRD R7). */
+/** Gives a ticket that entered the assigned state a work item, or continues its open one. */
 export function applyArrival(store: AssignmentStore, ticketId: number, now: number): void {
   const ticket = store.work.ticket(ticketId);
 

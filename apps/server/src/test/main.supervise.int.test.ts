@@ -9,7 +9,7 @@ import { main, home, useTestHome, start, startWith, launch, record, recorded, st
 useTestHome();
 
 describe('server entry point', () => {
-  it('drops NO_COLOR and FORCE_COLOR at startup, so the servers that server.js start, a restart and the supervisor start run without them (mechanics M149)', async () => {
+  it('drops NO_COLOR and FORCE_COLOR at startup, so the servers that server.js start, a restart and the supervisor start run without them', async () => {
     const seen = join(home, 'seen.jsonl');
     const colour = { NO_COLOR: '1', FORCE_COLOR: '0' };
     const lines = (): { argv: string[]; NO_COLOR: string | null; FORCE_COLOR: string | null }[] => (existsSync(seen) ? readFileSync(seen, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);

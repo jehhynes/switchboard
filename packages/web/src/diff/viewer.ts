@@ -1,4 +1,4 @@
-// The diff viewer (PRD R118, architecture.md § Web page), built as its own ES modules (build.mjs) that the page imports the first time a diff
+// The diff viewer, built as its own ES modules (build.mjs) that the page imports the first time a diff
 // or a file shows, so nothing of it slows the page's first load: @pierre/diffs' CodeView over git's patch with both whole sides, so folded
 // unchanged regions expand, highlighted by Shiki in a pool of workers with VS Code's 2026 Dark and 2026 Light colours (themes/, each theme resolved
 // with the themes it includes).
@@ -142,7 +142,7 @@ export function mountDiff(host: HTMLElement, data: DiffData, version: string, mo
   };
 }
 
-/** Draws a whole file read-only into `host`, scrolled to `line` and with it selected (PRD R118's file view). */
+/** Draws a whole file read-only into `host`, scrolled to `line` and with it selected. */
 export function mountFile(host: HTMLElement, data: FileData, version: string, mount: FileMountOptions): FileMount {
   const callbacks = {
     renderHeaderPrefix: () => mount.prefix ?? null,
@@ -332,7 +332,7 @@ let lastVersion = 0;
 const cacheKeys = new WeakMap<DiffData, string>();
 
 /**
- * Draws every row of the Changes list into `host` as one scrolling view (PRD R118, architecture.md § Web page): each row a CodeView item, a
+ * Draws every row of the Changes list into `host` as one scrolling view: each row a CodeView item, a
  * placeholder about its height until the page gives its diff, so the scroll bar covers the whole change from the start and a jump never waits
  * for the rows above. Pierre mounts only the items on screen and keeps the first visible line still when an item above changes height.
  */

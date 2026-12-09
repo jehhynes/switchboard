@@ -50,13 +50,13 @@ describe('checkSettings', () => {
     expect(checkSettings({ sessions: { concurrency: 3 }, sources: { github: GITHUB, zoho: {} } }, BUILT_IN_PROVIDERS, new Set(['github']), undefined, TEST_PLUGINS)).toEqual([]);
   });
 
-  it('checks a second source of one kind by its kind and names it in errors (PRD R3)', () => {
+  it('checks a second source of one kind by its kind and names it in errors', () => {
     expect(checkSettings({ sources: { github: GITHUB, 'widgets-dashboard': { kind: 'github', repo: 'nope' } } }, BUILT_IN_PROVIDERS, new Set(['github', 'widgets-dashboard']), undefined, TEST_PLUGINS)).toEqual([
       'sources.widgets-dashboard.repo must be set to owner/name.',
     ]);
   });
 
-  it('refuses a source named after another kind, including a plugin kind, and two GitHub sources on one board, even when off (PRD R3)', () => {
+  it('refuses a source named after another kind, including a plugin kind, and two GitHub sources on one board, even when off', () => {
     expect(
       checkSettings(
         {
@@ -103,7 +103,7 @@ describe('checkSettings', () => {
     ]);
   });
 
-  it("reports sources.adhoc's unknown template variables, and no source kind or keys for it, even when a toggle was stored for it (PRD R3)", () => {
+  it("reports sources.adhoc's unknown template variables, and no source kind or keys for it, even when a toggle was stored for it", () => {
     expect(checkSettings({ sources: { adhoc: { repoRoot: 'D:/scratch', setupPrompt: '{{x}}', userId: 3 } } }, BUILT_IN_PROVIDERS, new Set(['adhoc']), {}, FORUM_PLUGINS)).toEqual([
       'sources.adhoc.setupPrompt: Unknown template variable: x.',
     ]);
@@ -118,7 +118,7 @@ describe('checkSettings', () => {
     ]);
   });
 
-  it('reports a schedule whose playbook is missing, is a triage playbook, or needs a worktree (PRD R82)', () => {
+  it('reports a schedule whose playbook is missing, is a triage playbook, or needs a worktree', () => {
     const schedule = (playbook: string) => ({ playbook, repoRoot: 'D:/git/widgets', every: 'week', day: 'mon', at: '09:00' });
 
     expect(
@@ -291,7 +291,7 @@ describe('loadConfig', () => {
   });
 });
 
-describe('labels and default repositories between sources (PRD R27, R44)', () => {
+describe('labels and default repositories between sources', () => {
   it('refuses a label that names a source or repeats for another repository', () => {
     expect(
       checkSettings({ sources: { github: { ...GITHUB, labels: { 'o/dash': 'dash', 'o/x': 'personal', 'o/y': 'gh' } }, personal: { kind: 'github', labels: { 'o/other': 'dash', 'O/Dash': 'dash' } } } }, BUILT_IN_PROVIDERS, new Set(), undefined, TEST_PLUGINS),
@@ -363,7 +363,7 @@ describe("a plugin's describe", () => {
 });
 
 describe('loadConfig between sources', () => {
-  it('keeps the last valid settings when two GitHub sources read one board (PRD R42)', () => {
+  it('keeps the last valid settings when two GitHub sources read one board', () => {
     write(settingsFile(), JSON.stringify({ sources: { github: GITHUB } }));
     const valid = loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
     write(settingsFile(), JSON.stringify({ sources: { github: GITHUB, personal: { kind: 'github', project: GITHUB.project } } }));

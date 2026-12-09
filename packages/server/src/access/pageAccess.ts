@@ -7,7 +7,7 @@ import { PAGE_SCRIPT_HASHES } from '@volant/web';
 /** Output queued for a page's console stream beyond this ends the stream, as the holder drops a client that does not read. */
 export const CONSOLE_QUEUE_BYTES = 8 * 1024 * 1024;
 
-/** The cookie a page holds once it exchanged its one-time link (architecture.md § Web page). */
+/** The cookie a page holds once it exchanged its one-time link. */
 export const PAGE_COOKIE = 'vc_page';
 /** How long a page link can be opened. */
 export const PAGE_LINK_MS = 2 * 60_000;
@@ -18,7 +18,7 @@ export const PAGE_SESSIONS_KEPT = 20;
 /** How often a sign-in's latest use is written to the store. */
 const PAGE_SESSION_TOUCH_MS = 60 * 60_000;
 
-/** How long a pairing link and its code can be used (architecture.md § Remote access). */
+/** How long a pairing link and its code can be used. */
 export const PAIR_MS = 5 * 60_000;
 /** Wrong pairing codes after which every code given out is dropped, so a code cannot be guessed. */
 export const PAIR_CODE_TRIES = 10;
@@ -29,14 +29,14 @@ const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export type PageSessions = Pick<AccessQueries, 'pageSession' | 'pageSessions' | 'savePageSession' | 'renamePageSession' | 'deletePageSessions' | 'trimPageSessions'>;
 
 /**
- * The Set-Cookie value that signs a browser in with a cookie value (architecture.md § Web page); `Secure` for a device that reaches the page
+ * The Set-Cookie value that signs a browser in with a cookie value; `Secure` for a device that reaches the page
  * through a remote host, which is always HTTPS.
  */
 export function pageCookie(value: string, secure = false): string {
   return `${PAGE_COOKIE}=${value}; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`;
 }
 
-/** The names the page also answers as through `tailscale serve`, and the Tailscale logins a request through them must carry (architecture.md § Remote access). */
+/** The names the page also answers as through `tailscale serve`, and the Tailscale logins a request through them must carry. */
 export interface RemoteAccess {
   hosts: readonly string[];
   logins: readonly string[];
@@ -60,7 +60,7 @@ function loopbackPeer(address: string | undefined): boolean {
 }
 
 /**
- * Where a page request came from (architecture.md § Remote access), or why it is refused. The server listens on 127.0.0.1 only, so every request
+ * Where a page request came from, or why it is refused. The server listens on 127.0.0.1 only, so every request
  * comes from this computer, a proxy such as `tailscale serve` included. A request with no proxy header is this computer's own and must name
  * `127.0.0.1:<port>` or `localhost:<port>`, against DNS rebinding. One with a proxy header must name an allowed remote host, as HTTPS, not as a
  * Funnel request, and carry an allowed `Tailscale-User-Login`, which `tailscale serve` sets from the device's owner and removes when a client
@@ -120,7 +120,7 @@ export interface PageDeviceView extends PageDevice {
   usedAt: number;
 }
 
-/** A pairing link's parts (architecture.md § Remote access): its URL on the remote host, its code, and when both stop working. */
+/** A pairing link's parts: its URL on the remote host, its code, and when both stop working. */
 export interface PagePairing {
   url: string;
   code: string;
@@ -133,7 +133,7 @@ function hashOf(cookie: string): string {
 }
 
 /**
- * The web page's credential (architecture.md § Web page, § Remote access): a one-time token in a link, which the page exchanges for a cookie it
+ * The web page's credential: a one-time token in a link, which the page exchanges for a cookie it
  * cannot read. Tokens live in the server's memory; a pairing token, for a remote host, also has a short code to type in its place. Each cookie is a
  * remembered sign-in for one device, kept in the store as its hash only with where it was made, so it outlives a server restart until it goes unused
  * for `PAGE_SESSION_MS` or is revoked, and it works only from where it was made: this computer, or the remote host and login it was paired through.
@@ -351,7 +351,7 @@ export const PAIR_SCRIPT = "(()=>{const input=document.querySelector('input[name
 export const PAIR_CSP = `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${createHash('sha256').update(PAIR_SCRIPT).digest('base64')}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
 
 /**
- * What a remote host answers a device that is not signed in (architecture.md § Remote access): a form that sends a pairing code to `/page`, and
+ * What a remote host answers a device that is not signed in: a form that sends a pairing code to `/page`, and
  * after a wrong or expired one, says so.
  */
 export function pairHtml(wrong: boolean): string {

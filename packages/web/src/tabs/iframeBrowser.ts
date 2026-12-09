@@ -24,7 +24,7 @@ export interface BrowserIdentity {
 }
 
 /**
- * Whether this browser can install the Volant Code extension that embedded link tabs need (architecture.md § Embedded link tabs): Chromium on a
+ * Whether this browser can install the Volant Code extension that embedded link tabs need: Chromium on a
  * desktop, as Chrome and Edge on Windows, macOS, Linux and ChromeOS. Safari, Firefox, every iOS and iPadOS browser and Chromium on Android cannot.
  * Read from User-Agent Client Hints where the browser has them (Chromium in a secure context), else from the user agent string; an iPad's Safari
  * names itself a Mac but never Chrome. Chrome on Android in desktop mode, the default on large tablets, names itself desktop Linux in both, so a

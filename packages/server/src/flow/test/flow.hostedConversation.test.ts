@@ -19,7 +19,7 @@ function conversation(h: Harness): string {
   return start.sessionId;
 }
 
-describe('empty standalone sessions (PRD R122)', () => {
+describe('empty standalone sessions', () => {
   it('comes up idle, holds a slot only during a turn, and stays open when a turn or its session ends', () => {
     const h = new Harness({ settings: settings({ sessions: { codeMode: true } }) });
     const sessionId = conversation(h);

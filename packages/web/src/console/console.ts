@@ -1,9 +1,9 @@
 /**
- * The web page's console (architecture.md § Web page): a held session's terminal drawn with xterm.js from the server's console stream. It shows the
+ * The web page's console: a held session's terminal drawn with xterm.js from the server's console stream. It shows the
  * session at the size the program draws, scaling its font down until the screen fits the pane, so a console that only watches never
  * re-wraps the screen or changes the session's size, and xterm.js's own scrollbar is its only scroller. Focusing it makes it type: the keys
  * the operator presses go to the session, and the session takes the console's size, so the program redraws for it; blurring it makes it watch again. Mouse reporting stays
- * off, so a pointer over it never types (mechanics M101), and the terminal's own answers to the program's queries are never sent.
+ * off, so a pointer over it never types, and the terminal's own answers to the program's queries are never sent.
  */
 
 import { dimCss, LightColors, readLightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
@@ -64,7 +64,7 @@ export const CONSOLE_MIN_FONT_PX = 3;
 export { CONSOLE_INPUT_CHARS };
 /** How long the console waits after its pane resizes before it gives the session its new size while it types. */
 export const CONSOLE_RESIZE_MS = 200;
-/** The DEC private modes that make a terminal report the mouse or the focus, which the console never turns on (mechanics M101). */
+/** The DEC private modes that make a terminal report the mouse or the focus, which the console never turns on. */
 export const REPORT_MODES: ReadonlySet<number> = new Set([9, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1015, 1016]);
 /** A mouse report, legacy or SGR, which the console never sends even if a mode slipped through. */
 const MOUSE_REPORT = /^\u001b\[(?:M[\s\S]{3}|<\d+;\d+;\d+[mM])$/;
@@ -169,7 +169,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
     return node;
   };
-  // No bar above the screen: the focus border alone shows that it types (architecture.md § Web page).
+  // No bar above the screen: the focus border alone shows that it types.
   const screen = element('div', 'console-screen', { role: 'group', 'aria-label': 'Session console', title: 'Session console' });
   const foot = element('div', 'console-foot');
   const note = element('p', 'console-note', { role: 'alert' });
@@ -370,7 +370,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   /**
    * Has xterm.js fit its scrollbar and its input textarea to the screen again after a font change. xterm.js 6.0 sizes the scrollbar only when
    * its buffer resizes or scrolls, and places the textarea only when the cursor moves, so a smaller font left the old, taller scrollbar and the
-   * textarea past the screen, where the pane scrolled to show them (mechanics M107). Both are xterm.js's private parts, so this does nothing if
+   * textarea past the screen, where the pane scrolled to show them. Both are xterm.js's private parts, so this does nothing if
    * an upgrade removes them.
    */
   const resync = (): void => {

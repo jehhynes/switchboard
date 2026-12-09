@@ -1,4 +1,4 @@
-// The list (architecture.md § Web page): its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
+// The list: its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
 // drawer it is outside the phone's layout. The page reaches it through what `listFeature` returns.
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
@@ -105,8 +105,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   let listStop: string | null = null;
   const stopId = (one: Element): string => (one.matches('.row') ? `row:${(one as HTMLElement).dataset['row']}` : one.matches('.group-head') ? `group:${(one as HTMLElement).dataset['group']}` : `band:${(one as HTMLElement).dataset['band']}`);
   /**
-   * Makes one row or heading the list's Tab stop, so Tab passes the list in one press plus that row's pills (architecture.md § Web page,
-   * Keyboard): the one the focus was last on, else the selected row, else the first. Moves no focus.
+   * Makes one row or heading the list's Tab stop, so Tab passes the list in one press plus that row's pills: the one the focus was last on, else the selected row, else the first. Moves no focus.
    */
   const setListTabStop = (): void => {
     const stops = [...list.querySelectorAll<HTMLElement>('.row, .group-head, .band-head')];
@@ -313,7 +312,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       listFocus = key;
       void selecting.select(workItemId);
     },
-    // A row's waiting questions open its work item at its oldest open card (PRD R103), within a few seconds of its conversation coming.
+    // A row's waiting questions open its work item at its oldest open card, within a few seconds of its conversation coming.
     questions: (key, workItemId) => {
       listFocus = key;
       cards.forRow(workItemId, selecting.select(workItemId));
@@ -357,7 +356,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
     const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
     const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
-    // A search shows only the rows that match, in every group, open (PRD R63).
+    // A search shows only the rows that match, in every group, open.
     const shown = search.filtered(listed.get().groups);
     const { collapsed, bands } = groups.get();
     const menuState = rowMenuState(rowAction.acting(), dotView(connection.view(), now()));

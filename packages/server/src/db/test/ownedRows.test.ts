@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Store } from '../store.js';
 import { migrated } from './migrated.js';
 
-/** The tables whose rows a work item owns, each with the table its rows go with through a foreign key (architecture.md § Data model). */
+/** The tables whose rows a work item owns, each with the table its rows go with through a foreign key. */
 const OWNED: Record<string, string[]> = {
   triages: ['workItems'],
   sessions: ['workItems'],
@@ -169,7 +169,7 @@ describe('rows a work item owns', () => {
       eventChanges: ['201'],
       events: ['101'],
       externalArtifacts: ['1'],
-      // History counts the delete as a change to the ticket's log (PRD R59).
+      // History counts the delete as a change to the ticket's log.
       historyRevisions: ['1:4'],
       messages: ['m1'],
       pageTabs: ['1'],

@@ -24,7 +24,7 @@ export interface NeedsAlertsDeps {
 }
 
 /**
- * Says when a work item starts needing the operator (PRD R65): one surface, `alerts.surface`, shows each needs-you message, a web page or a
+ * Says when a work item starts needing the operator: one surface, `alerts.surface`, shows each needs-you message, a web page or a
  * system notification, compared build by build.
  */
 export class NeedsAlerts {

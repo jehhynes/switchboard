@@ -23,7 +23,7 @@ export interface TriageRunnerDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** Runs a triage action: reads the ticket's context from its source and has the configured provider classify it (PRD R79, R80). */
+/** Runs a triage action: reads the ticket's context from its source and has the configured provider classify it. */
 export class TriageRunner {
   /** Triage model mismatches already logged since this server started. */
   private readonly warned = new Set<string>();
@@ -135,7 +135,7 @@ function messageOf(error: unknown): string {
 
 /**
  * The source's triage context led by the current UTC time, in the form sources use, so triage can judge how recent each event is, then by
- * the earlier work item's handling, saying when `stale` that nothing is newer (PRD R80).
+ * the earlier work item's handling, saying when `stale` that nothing is newer.
  */
 export function triageText(context: string, now: number, actedOn: ActedOn | null = null, stale = false): string {
   const earlier = actedOn === null ? '' : `Earlier work: ${actedOn.playbook === null ? 'a work item' : `a ${actedOn.playbook} work item`} for this ticket handled the activity up to ${utc(actedOn.at)} UTC, so that activity is background.`;

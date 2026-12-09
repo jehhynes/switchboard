@@ -2,7 +2,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 
-/** The browser extension's folder in `<Volant Code folder>/web/`, which the extension installs from its `dist/chrome` (architecture.md § Browser extension). */
+/** The browser extension's folder in `<Volant Code folder>/web/`, which the extension installs from its `dist/chrome`. */
 export const BROWSER_EXTENSION_DIR = 'chrome';
 
 /** The download's file name, and the folder its files are in, which the operator chooses in Load unpacked. */
@@ -79,7 +79,7 @@ function filesUnder(root: string, dir = ''): string[] {
 }
 
 /**
- * The installed browser extension as a zip of one folder (PRD R121), or null when none is installed. For another device, `origin` is the web
+ * The installed browser extension as a zip of one folder, or null when none is installed. For another device, `origin` is the web
  * page's HTTPS origin: the copy names it in `remote.json`, and its manifest adds a host permission for that name, so the extension reaches the server
  * through the page's origin with the page's sign-in, and lets the page there message it (`externally_connectable`), so the page's links open in
  * its tab group. With no origin the copy is the build as it is, which reaches the server on this computer.

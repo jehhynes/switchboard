@@ -12,7 +12,7 @@ export const BUILT_IN_COMMANDS: readonly SlashCommand[] = [
 ];
 
 /**
- * A session's slash commands (architecture.md § Slash commands): the built-ins, then the skills its transcript's `skill_listing` attachments name,
+ * A session's slash commands: the built-ins, then the skills its transcript's `skill_listing` attachments name,
  * in their order. The transcript is read from its start, through a cursor the session's other reads also feed, and again from its start when
  * the session's transcript file changes or is replaced.
  */

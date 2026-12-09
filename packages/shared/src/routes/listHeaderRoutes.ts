@@ -1,4 +1,4 @@
-// The page's list and its header (architecture.md § Web page, List header): the rows and groups, the header's sources, notices and choices,
+// The page's list and its header: the rows and groups, the header's sources, notices and choices,
 // and the header's routes: the source toggles, Check sources now, the bell's dismissals, the search further back and the list read whole.
 import type { Mark } from '../list/marks.js';
 import type { ProviderDescriptor } from './newSessionRoutes.js';
@@ -47,13 +47,13 @@ export interface PageRow {
   opens: Array<{ label: string; icon: string; file?: string }>;
   /** A Done row's date band, such as `Today`, or an older Done row's month, such as `October 2026`; null in the other groups. */
   band: string | null;
-  /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator (PRD R103); missing or 0 for none. */
+  /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator; missing or 0 for none. */
   questions?: number;
   /** The ticket whose History the row's menu opens: its ID and key; null when the row offers none. */
   history: { ticketId: number; key: string } | null;
 }
 
-/** One group of the page's list, in its order (PRD R27). */
+/** One group of the page's list, in its order. */
 export interface PageGroup {
   readonly key: string;
   readonly title: string;

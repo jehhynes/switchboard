@@ -1,4 +1,4 @@
-// The address and the browser's history (architecture.md § Web page, Route and restore): the address follows what the page shows and this
+// The address and the browser's history: the address follows what the page shows and this
 // device keeps it; the page shows what an address names at the start and on the browser's back and forward; and a phone's Back, its button or
 // a swipe right, goes back to the list.
 import type { SessionSlice } from '../conversation/sessionSlice.js';
@@ -52,7 +52,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
 
   // WebKit scrolls the document back to a history entry's offset on Back, which iOS lets move the page while its visual viewport is shorter
-  // than the page (mechanics.md M177); the page keeps its panes' places itself.
+  // than the page; the page keeps its panes' places itself.
   history.scrollRestoration = 'manual';
 
   if (firstRoute.w !== null && isPhone() && !conversationEntry(history.state)) {

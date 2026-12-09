@@ -1,4 +1,4 @@
-/* A ticket's History tab (architecture.md § Web page), its classes prefixed with hist- so the conversation's rules do not reach it. Its
+/* A ticket's History tab, its classes prefixed with hist- so the conversation's rules do not reach it. Its
    body scrolls in the tab's pane, so the toolbar sticks at its top. One rail runs down the timeline at --hist-rail from the pinned state's dot. */
 .scroll.history-pane { display: flex; flex-direction: column; padding: 0; overflow: hidden; container-type: inline-size; }
 .hist-body { --hist-bg: var(--vc-tab-surface, var(--vc-content)); --hist-time: 56px; --hist-gap: 10px; --hist-rail: 77px; --hist-group-indent: calc(var(--vc-text-16) + var(--vc-space-10)); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-space-24) var(--vc-space-24) calc(var(--vc-space-48) + var(--vc-end));

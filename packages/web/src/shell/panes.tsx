@@ -1,4 +1,4 @@
-// What the conversation's pane host and the column's show (architecture.md § Web page, Tabs): a tab kind's pane, or what the page shows in a pane's
+// What the conversation's pane host and the column's show: a tab kind's pane, or what the page shows in a pane's
 // place, each a component in a box of its own that the host showing it holds, so a change of layout moves the box with every component and
 // engine in it; and each pane's place in its host, where it keeps its scroll place through its own life.
 import { createContext, createPortal } from 'preact';

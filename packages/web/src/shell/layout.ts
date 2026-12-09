@@ -1,4 +1,4 @@
-// Which columns the web page shows at its width (architecture.md § Web page), from what each column needs rather than fixed widths.
+// Which columns the web page shows at its width, from what each column needs rather than fixed widths.
 
 /** Under this width the list and the conversation are separate views, whatever the device (shell.css). */
 export const TABLET_MIN = 768;

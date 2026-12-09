@@ -15,28 +15,28 @@ export interface PolledTicket {
   title: string;
   url: string;
   assigned: boolean;
-  /** Unclaimed in a queue the operator works, so they may pick it (PRD R47). Never true with `assigned`. */
+  /** Unclaimed in a queue the operator works, so they may pick it. Never true with `assigned`. */
   pool: boolean;
-  /** When the customer has waited since, such as Zoho's `customerResponseTime`; it orders the pool (PRD R27). */
+  /** When the customer has waited since, such as Zoho's `customerResponseTime`; it orders the pool. */
   sortAt: number | null;
-  /** When the ticket last entered the source's scope, as the source records it, such as a Zoho ticket's move to its scope value; null when unknown (PRD R27). */
+  /** When the ticket last entered the source's scope, as the source records it, such as a Zoho ticket's move to its scope value; null when unknown. */
   enteredAt: number | null;
-  /** The open issues blocking the ticket (PRD R90); a source that does not read them omits it. */
+  /** The open issues blocking the ticket; a source that does not read them omits it. */
   blockers?: TicketBlocker[];
 }
 
 /** A complete read of the source's tickets, or why the read failed or was incomplete. A failed read changes nothing. */
 export type PollResult = { tickets: PolledTicket[] } | { error: string };
 
-/** A link the source found for the ticket, such as the pull request that closes a GitHub issue (PRD R52). */
+/** A link the source found for the ticket, such as the pull request that closes a GitHub issue. */
 export interface SourceLink {
   label: string;
   target: string;
-  /** Found in the ticket's text rather than tied to the work, as a GitHub issue a Zoho note names is (PRD R61). */
+  /** Found in the ticket's text rather than tied to the work, as a GitHub issue a Zoho note names is. */
   mentioned?: boolean;
 }
 
-/** A page or comment the triage context tags with `id`, such as `[c3]`, which triage can return as the focus (PRD R79). */
+/** A page or comment the triage context tags with `id`, such as `[c3]`, which triage can return as the focus. */
 export interface Anchor {
   /** `ticket`, `pr`, or `c1`, `c2`… in time order. */
   id: string;
@@ -46,19 +46,19 @@ export interface Anchor {
 
 /**
  * A warning does not fail triage; the server logs it. Without `anchors`, the ticket is the only focus. `activityAt` is the time of the latest
- * activity by anyone but the operator that can ask for an action, such as a comment, or null when there is none (PRD R80); a source without it omits it.
+ * activity by anyone but the operator that can ask for an action, such as a comment, or null when there is none; a source without it omits it.
  */
 export type ContextResult = { context: string; links?: SourceLink[]; anchors?: Anchor[]; warning?: string; activityAt?: number | null } | { error: string };
 
-/** A reported link checked against its ticket: refused with the reason, or not (PRD R52); an error leaves it unchecked. */
+/** A reported link checked against its ticket: refused with the reason, or not; an error leaves it unchecked. */
 export type LinkCheck = { refused: string | null } | { error: string };
 
-/** The ticket at a URL a claim report names (PRD R85), its actual operator assignment, or why the read failed. */
+/** The ticket at a URL a claim report names, its actual operator assignment, or why the read failed. */
 export type AssignmentLookup =
   | { ticket: { sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; open: boolean }; assignmentKey: string | null; assigned: boolean }
   | { error: string };
 
-/** A source plugin (PRD R1). It reads and never writes. */
+/** A source plugin. It reads and never writes. */
 export interface Source {
   /** The settings key, such as `github`. */
   readonly name: string;
@@ -67,15 +67,15 @@ export interface Source {
   /** The triage context: the ticket's text, clipped and formatted for the classifier. */
   context(ticket: Ticket): Promise<ContextResult>;
   /**
-   * The ticket key a worktree's branch in `repo`, `owner/name` in lowercase or empty, names by convention, or null (PRD R25). A source
+   * The ticket key a worktree's branch in `repo`, `owner/name` in lowercase or empty, names by convention, or null. A source
    * without it has no worktrees linked by branch name.
    */
   keyOfBranch?(branch: string, repo: string): string | null;
-  /** Checks a link a session reports for the ticket; a source without it accepts every link (PRD R52). */
+  /** Checks a link a session reports for the ticket; a source without it accepts every link. */
   checkLink?(ticket: Ticket, target: string): Promise<LinkCheck>;
   /**
    * Actual operator assignment, independent of status; null for another source's URL, or, unless `anyBoard`, for an issue outside the
-   * source's board (PRD R85). A claimed ticket is read with `anyBoard`, so leaving the board does not fail the poll.
+   * source's board. A claimed ticket is read with `anyBoard`, so leaving the board does not fail the poll.
    */
   assignmentAt?(url: string, anyBoard?: boolean): Promise<AssignmentLookup | null>;
 }
@@ -103,12 +103,12 @@ export interface SourceSettingsSchema<T> {
 export interface SourcePluginContext {
   /** The bash executable that runs the operator's commands, such as Git Bash on Windows. */
   bash: string;
-  /** Each distinct link of a kind the server knows in the texts, in order of first appearance, such as the GitHub issues a ticket's thread names (PRD R61). */
+  /** Each distinct link of a kind the server knows in the texts, in order of first appearance, such as the GitHub issues a ticket's thread names. */
   findLinks(texts: readonly string[]): SourceLink[];
 }
 
 /**
- * A source plugin (PRD R1): a built-in one, or the default export of a module that `plugins` names. The server reads a source's own keys with
+ * A source plugin: a built-in one, or the default export of a module that `plugins` names. The server reads a source's own keys with
  * `settings.parse` and builds a source whose keys are valid with `create`.
  */
 export interface SourcePlugin<T = unknown> {
@@ -136,16 +136,16 @@ export interface SourceRepository {
 
 /** What shared code knows of a source from its own keys. */
 export interface SourceIdentity {
-  /** The repository bare keys mean (PRD R44); null when the source has none. */
+  /** The repository bare keys mean; null when the source has none. */
   defaultRepository: SourceRepository | null;
-  /** Each repository's short name on rows (PRD R27). */
+  /** Each repository's short name on rows. */
   labels: (SourceRepository & { label: string })[];
-  /** What no other source may read, such as a project board, even while either is off (PRD R3). */
+  /** What no other source may read, such as a project board, even while either is off. */
   claims: { name: string; setting: string }[];
 }
 
 /** The pages a task playbook's focus can name. */
 export const FOCUS_PAGES = ['ticket', 'pr'] as const;
 
-/** The page a task playbook's work is done on, which its focus must be on (PRD R79). */
+/** The page a task playbook's work is done on, which its focus must be on. */
 export type FocusPage = (typeof FOCUS_PAGES)[number];

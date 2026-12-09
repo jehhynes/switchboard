@@ -20,7 +20,7 @@ function item(change: Partial<WorkItem> = {}): WorkItem {
   return { id: 4, status: 'running', unassignedAt: null, ...change } as WorkItem;
 }
 
-describe('Stop (PRD R40, R94, R95)', () => {
+describe('Stop', () => {
   const STOP = { type: 'stop', workItemId: 4 } as const;
 
   it("asks the provider to stop the active session by its target, and by the session's IDs when it gives none", () => {
@@ -64,7 +64,7 @@ describe('Stop (PRD R40, R94, R95)', () => {
   });
 });
 
-describe('a stop result (PRD R40, R93, R95)', () => {
+describe('a stop result', () => {
   const SUCCEEDED = { type: 'stop-succeeded', sessionId: 's1', reason: 'operator' } as const;
   const FAILED = { type: 'stop-failed', sessionId: 's1', reason: 'operator', message: 'no such pane' } as const;
   const ENDED = { state: 'ended', released: true, releasing: false, question: null, stateAt: NOW, endedAt: NOW };

@@ -8,7 +8,7 @@ import { timeAt } from '@volant/shared/time';
 const NOW = 1_000_000_000;
 const HOUR = 3_600_000;
 
-describe('snooze and restore (PRD R49)', () => {
+describe('snooze and restore', () => {
   it('snoozes the ticket until a time or indefinitely', () => {
     expect(snooze({ ticket: { id: 7 } }, { type: 'snooze', ticketId: 7, until: NOW + HOUR }, NOW)).toEqual({
       changes: { ticket: { id: 7, patch: { snoozed: true, snoozedUntil: NOW + HOUR } } },
@@ -32,7 +32,7 @@ describe('snooze and restore (PRD R49)', () => {
   });
 });
 
-describe('comment (PRD R87)', () => {
+describe('comment', () => {
   it('adds the trimmed text at the event time', () => {
     expect(comment({ item: { id: 3 } }, { type: 'comment', workItemId: 3, text: '  Waiting on Ada.\nAsk again Monday.\n' }, NOW)).toEqual({
       changes: { comment: { workItemId: 3, at: NOW, text: 'Waiting on Ada.\nAsk again Monday.' } },
@@ -46,7 +46,7 @@ describe('comment (PRD R87)', () => {
   });
 });
 
-describe('History (PRD R59)', () => {
+describe('History', () => {
   it('words a snooze with its end against now, saying the snooze it set', () => {
     expect(operatorActionLine({ type: 'snoozed', until: NOW + HOUR }, NOW)).toEqual({
       category: 'you',
@@ -59,7 +59,7 @@ describe('History (PRD R59)', () => {
     expect(operatorActionLine({ type: 'unsnoozed' }, NOW)).toEqual({ category: 'you', icon: 'bell', text: 'You unsnoozed it', tone: 'accent', says: ['snoozed'] });
   });
 
-  it("words a comment with its text, and the moves in Ready for review an earlier server recorded (PRD R73)", () => {
+  it("words a comment with its text, and the moves in Ready for review an earlier server recorded", () => {
     expect(operatorActionLine({ type: 'commented', text: 'Waiting on Ada.' }, NOW)).toEqual({ category: 'you', icon: 'comment', text: 'You commented', detail: 'Waiting on Ada.', tone: 'accent' });
     expect(operatorActionLine({ type: 'moved' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You moved it in Ready for review', tone: 'accent' });
     expect(operatorActionLine({ type: 'position-reset' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You reset its place in Ready for review', tone: 'accent' });

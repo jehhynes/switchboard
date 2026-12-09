@@ -8,7 +8,7 @@ import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import { stylesheet } from './css.js';
 
-// The page's rules for a phone's screen (architecture.md § Web page), read from the built page.css.
+// The page's rules for a phone's screen, read from the built page.css.
 const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 /** The rules of every block that opens with `at`, joined; each feature's stylesheet has its own. */
 const blocksOf = (at: string): string => {

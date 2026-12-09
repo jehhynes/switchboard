@@ -330,7 +330,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('puts each top bar alone in its own box, with the tabs and the search box outside it, so its sticky position has no room to move (mechanics.md M176)', async () => {
+  it('puts each top bar alone in its own box, with the tabs and the search box outside it, so its sticky position has no room to move', async () => {
     window.innerWidth = 390;
     history.replaceState(null, '', '#w=1');
 

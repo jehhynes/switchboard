@@ -21,13 +21,13 @@ const NOT_TYPED = /^\s*(<local-command-|<bash-(input|stdout|stderr)>|<system-rem
 
 /**
  * The notice Claude Code queues as plain text when the operator stops background agents. Its queue line names no origin and does not say it
- * is a notification (mechanics M118), so the text decides there and in a line from before Claude Code wrote origins; a line from the operator
+ * is a notification, so the text decides there and in a line from before Claude Code wrote origins; a line from the operator
  * with the same words is theirs.
  */
 const AGENTS_STOPPED = /^\s*(Background agent ".*" was stopped by the user\.|\d+ background agents were stopped by the user: )/;
 
 /**
- * What Claude Code queues itself at a usage limit (mechanics M140): `/rate-limit-options` when the limit is reached, which it receives as no user
+ * What Claude Code queues itself at a usage limit: `/rate-limit-options` when the limit is reached, which it receives as no user
  * line, and its continue text when the limit resets or usage comes back before the reset, which it receives as a meta line. Their queue lines name no origin, so the text decides.
  */
 const AT_LIMIT = /^\s*(\/rate-limit-options|Your claude\.ai usage (limit has reset|is available again before the usage-limit reset)\. Continue the task you were working on when the limit was reached; do not repeat work that is already complete\.)\s*$/;
@@ -40,20 +40,20 @@ function fromHuman(origin: unknown): boolean {
   return isObject(origin) && origin['kind'] === 'human';
 }
 
-/** The placeholder Claude Code puts in a message's text for each image it attached (mechanics M159). */
+/** The placeholder Claude Code puts in a message's text for each image it attached. */
 const IMAGE_PLACEHOLDER = /\[Image #\d+\]/g;
 
-/** A pasted line that holds only an image file's path, quoted or not, which Claude Code takes as an image (mechanics M159). */
+/** A pasted line that holds only an image file's path, quoted or not, which Claude Code takes as an image. */
 const IMAGE_PATH_LINE = /^\s*(["']?)(?:[A-Za-z]:[\\/]|[\\/]|~[\\/])[^"'\n]*\.(?:png|jpe?g|gif|webp)\1\s*$/i;
 
-/** The lines of a paste that hold only an image file's path, trimmed, which Claude Code takes as images (mechanics M159). */
+/** The lines of a paste that hold only an image file's path, trimmed, which Claude Code takes as images. */
 export function imageLines(pasted: string): string[] {
   return pasted.split('\n').filter((line) => IMAGE_PATH_LINE.test(line)).map((line) => line.trim());
 }
 
 /**
  * Whether a transcript line's text `said` is the `pasted` text after Claude Code took its image path lines as images: each such line removed
- * and an `[Image #N]` placeholder put in the text for it (mechanics M159). Spacing and the tags Volant Code typed are ignored, since the placeholders go where the paste began, before the tags.
+ * and an `[Image #N]` placeholder put in the text for it. Spacing and the tags Volant Code typed are ignored, since the placeholders go where the paste began, before the tags.
  */
 export function imagePasted(said: string, pasted: string): boolean {
   const placeholders = said.match(IMAGE_PLACEHOLDER)?.length ?? 0;
@@ -86,7 +86,7 @@ function contentText(content: unknown): string | null {
 
 /**
  * The text of a user entry without the tags Claude Code wraps a pasted block in, `<pasted_content id="…">` and its closing tag on lines of their
- * own, as it records a paste of several lines (mechanics M86).
+ * own, as it records a paste of several lines.
  */
 export function unwrapPasted(text: string): string {
   return text.replace(/<pasted_content id="([^"]*)">\n?([\s\S]*?)\n?<\/pasted_content id="\1">/g, '$2');
@@ -94,7 +94,7 @@ export function unwrapPasted(text: string): string {
 
 /**
  * A slash command as the operator typed it, `/name args`, from the tags Claude Code records it with; the text itself otherwise, without the tags
- * Volant Code typed before it, such as `[voice]` (architecture.md § Dictation).
+ * Volant Code typed before it, such as `[voice]`.
  */
 export function typedText(text: string): string {
   const name = /<command-name>([^<]*)<\/command-name>/.exec(text)?.[1];
@@ -202,7 +202,7 @@ const DESCRIPTION_CHARS = 300;
 
 /**
  * The skills a `skill_listing` attachment line names, each with its description from the listing's `- name: description` lines, and whether the
- * listing is the whole list (`isInitial`) or adds to and updates the one before (mechanics M88); null for any other line.
+ * listing is the whole list (`isInitial`) or adds to and updates the one before; null for any other line.
  */
 export function skillListing(line: TranscriptLine): { initial: boolean; skills: SlashCommand[] } | null {
   if (!line.text.includes('"skill_listing"')) {

@@ -2,7 +2,7 @@ import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 
 
 /**
- * The artifacts whose tabs are closed (architecture.md § Web page): each closed at its version, until a newer version opens its tab again.
+ * The artifacts whose tabs are closed: each closed at its version, until a newer version opens its tab again.
  */
 export function closedArtifacts(artifacts: readonly ArtifactView[], closed: ReadonlyArray<{ path: string; updatedAt: number }>): Set<string> {
   const at = new Map(closed.map((one) => [one.path, one.updatedAt]));
@@ -11,7 +11,7 @@ export function closedArtifacts(artifacts: readonly ArtifactView[], closed: Read
 }
 
 /**
- * Which artifact versions this device has shown, kept in local storage under {@link ARTIFACTS_SEEN} (architecture.md § Web page): by work item,
+ * Which artifact versions this device has shown, kept in local storage under {@link ARTIFACTS_SEEN}: by work item,
  * each artifact's path and the `updatedAt` it last showed at. A work item's artifacts the device first saw count as shown, so the dot marks only
  * artifacts written or changed since, by the server's own file times, whatever the device's clock says.
  */

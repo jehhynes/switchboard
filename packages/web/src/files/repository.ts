@@ -1,4 +1,4 @@
-// The repository slice (PRD R129; architecture.md § Web page, Files tab): the conversation's repository, which the Changes and Files tabs share,
+// The repository slice: the conversation's repository, which the Changes and Files tabs share,
 // and the reads that fill it: what the list compares and the list read for it, and what the trees read once for both, the stack, the
 // worktree's files, its ignored folders, the uncommitted changes and the commits read open. It follows the page's work item; another one drops
 // all of it. Only this module writes the slice.

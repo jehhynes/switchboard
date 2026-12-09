@@ -64,7 +64,7 @@ function codex(...stored: Session[]) {
 
 const action = (stored: Session, reason: StopAction['reason'] = 'operator'): StopAction => ({ ...codexStopTarget(stored)!, reason });
 
-describe("Codex's stop (PRD R40, R107, R120)", () => {
+describe("Codex's stop", () => {
   it('leaves the thread, then ends its Console terminal and reports the stop', async () => {
     const live = session();
     const c = codex(live);
@@ -109,7 +109,7 @@ describe("Codex's stop (PRD R40, R107, R120)", () => {
   });
 });
 
-describe("Codex's release on the minute timer (PRD R107)", () => {
+describe("Codex's release on the minute timer", () => {
   it('releases a thread idle past the limit, and not one idle for less, releasing or not a thread', () => {
     const c = codex(session({ id: 'due' }), session({ id: 'recent', stateAt: T0 + 1 }), session({ id: 'releasing', releasing: true }), session({ id: 'running', state: 'running' }), session({ id: 'old', providerRecord: null }));
 

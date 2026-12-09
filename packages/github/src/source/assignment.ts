@@ -92,7 +92,7 @@ export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): P
 
 /**
  * Walks assignment events backwards to the beginning of the current continuous operator assignment. With `onBoard`, an issue that is not on
- * the source's board is null, so another source can answer for it (PRD R85); a claimed ticket is read without it, so leaving the board
+ * the source's board is null, so another source can answer for it; a claimed ticket is read without it, so leaving the board
  * does not fail its source's poll.
  */
 export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, onBoard = false): Promise<AssignmentLookup | null> {

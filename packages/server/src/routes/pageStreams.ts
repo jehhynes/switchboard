@@ -27,8 +27,7 @@ function originOf(origin: PageOrigin): string {
 
 /**
  * The web page's open streams: each page's own stream, which holds its page key, and its consoles, with the sign-in and place each opened from, so
- * a page route names only a key of its caller's own stream, and a sign-out or a change of remote access ends the streams it no longer allows
- * (architecture.md § Remote access).
+ * a page route names only a key of its caller's own stream, and a sign-out or a change of remote access ends the streams it no longer allows.
  */
 export class PageStreams {
   /** The open conversation streams, which the heartbeat reaches and which hold off idle exit. */
@@ -135,7 +134,7 @@ export class PageStreams {
     });
   }
 
-  /** A page's console on a session (architecture.md § Web page), its events written as they come, until it ends or the page closes it. */
+  /** A page's console on a session, its events written as they come, until it ends or the page closes it. */
   openConsole(caller: StreamCaller, { sessionId }: { sessionId: string }, scope: WorkItemScope): void {
     const { request, response } = caller;
     const send = (event: string, data: unknown): boolean => {
@@ -169,7 +168,7 @@ export class PageStreams {
     caller.response.end();
   }
 
-  /** A page's conversation stream (architecture.md § Conversation API); refused for a key no connected page holds. */
+  /** A page's conversation stream; refused for a key no connected page holds. */
   private openConversation({ request, response }: StreamCaller, key: string): void {
     let pending: string[] | null = [];
     const write = (frame: string): void => {

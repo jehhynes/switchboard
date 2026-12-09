@@ -61,7 +61,7 @@ function starts(stored: Session[], providers: Record<string, ReturnType<typeof p
   return { subject, sessions, sent, unconfirmed, logs, errorLines, state, lanes };
 }
 
-describe('SessionStarts.start (PRD R22, R41, R120)', () => {
+describe('SessionStarts.start', () => {
   it('sends what the provider started, with its launch and the prompt it waits on', async () => {
     const acme = provider({ start: vi.fn(async () => ({ shortId: 'short-1', nativeSessionId: 'native-1', launchId: 'launch-1', startPrompt: 'Trust this folder?' })) });
     const { subject, sent } = starts([session('s1')], { acme: acme.kind });
@@ -203,7 +203,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     expect(seen).toEqual([[{ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'short-1' }]]);
   });
 
-  it('leaves a start past its deadline unsettled with why, and applies its late result while no later operation started (PRD R43)', async () => {
+  it('leaves a start past its deadline unsettled with why, and applies its late result while no later operation started', async () => {
     let finish: (result: StartResult) => void = () => {};
     const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
     const { subject, sent, unconfirmed, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ deadlines: { start: 5 } }));
@@ -332,7 +332,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     await vi.waitFor(() => expect(lanes.readCheck('s1')()).toBe(true));
   });
 
-  it('leaves a start that answered unconfirmed to the reads after a Stop that failed, so a read that finds no process fails it (PRD R43)', async () => {
+  it('leaves a start that answered unconfirmed to the reads after a Stop that failed, so a read that finds no process fails it', async () => {
     const acme = provider({
       start: vi.fn(async () => ({ shortId: 'short-1', nativeSessionId: 'native-1', pending: 'The holder did not confirm the start.' })),
       reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'The terminal holder does not hold the session.' }))),
@@ -365,7 +365,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     expect(sent).toEqual([]);
   });
 
-  it('keeps a start its provider could not confirm starting, with why on its work item, and asks the provider again at the next retry (PRD R43)', async () => {
+  it('keeps a start its provider could not confirm starting, with why on its work item, and asks the provider again at the next retry', async () => {
     const acme = provider({
       start: vi.fn(async () => ({ shortId: 'short-1', nativeSessionId: 'native-1', pending: 'The holder did not confirm the start.' })),
       reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, started: { shortId: 'short-1', nativeSessionId: 'native-1' } }))),
@@ -387,7 +387,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
   });
 });
 
-describe('SessionStarts at the server start (PRD R43, R93, R107)', () => {
+describe('SessionStarts at the server start', () => {
   it('settles through each provider only the starts the stopped server left, and sends nothing else', async () => {
     const stored = [session('s1', { state: 'running' }), session('s2'), session('s3', { provider: 'other' })];
     const acme = provider();

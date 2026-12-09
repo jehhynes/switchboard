@@ -1,4 +1,4 @@
-// The artifacts' reader (architecture.md § Web page, File viewer): reads an open artifact's text by the page key, shows it in the file viewer,
+// The artifacts' reader: reads an open artifact's text by the page key, shows it in the file viewer,
 // keeps the latest versions' drawn Markdown, and keeps where its reader left its document.
 import { h } from 'preact';
 import type { ComponentChild } from 'preact';

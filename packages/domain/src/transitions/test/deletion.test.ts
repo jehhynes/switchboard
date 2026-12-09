@@ -17,7 +17,7 @@ function records(change: Partial<DeleteRecords> = {}): DeleteRecords {
   return { item: { id: 4, ticketId: 2 }, sessions: [], ticket: TICKET, ...change };
 }
 
-describe('delete (PRD R120)', () => {
+describe('delete', () => {
   it('stops each session its provider gives a stop target for, a starting one included, with the target as given', () => {
     const starting = target('s3', { data: { runs: 'in the acme daemon' } });
     const outcome = deleteWorkItem(
@@ -43,7 +43,7 @@ describe('delete (PRD R120)', () => {
     expect(deleteWorkItem({ item: null, sessions: [], ticket: null }, DELETE)).toEqual({ refused: 'Unknown work item 4.' });
   });
 
-  it('ends the snooze of a ticket left with no work item outside the pool, and keeps it otherwise (PRD R56)', () => {
+  it('ends the snooze of a ticket left with no work item outside the pool, and keeps it otherwise', () => {
     const unsnooze = (ticket: Partial<typeof TICKET>) => {
       const outcome = deleteWorkItem(records({ ticket: { ...TICKET, snoozed: true, ...ticket } }), DELETE);
 

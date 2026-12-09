@@ -140,7 +140,7 @@ export const IFRAME_WORKER_HOSTS: readonly string[] = ['desk.zoho.com'];
 /**
  * Zoho Desk answers navigations in its scope from its own service worker. That worker's network fetch has no tab (-1), the
  * xmlhttprequest type, and the site's own domain as its top domain when the site navigates its frame, so the frame's rule misses it and the
- * response keeps its X-Frame-Options refusal (mechanics M153). This rule removes only X-Frame-Options and leaves CSP alone, so a
+ * response keeps its X-Frame-Options refusal. This rule removes only X-Frame-Options and leaves CSP alone, so a
  * CSP frame-ancestors refusal served this way still refuses. A worker fetch has no tab, and Chrome takes its top domain from its initiator, so
  * the rule cannot tell this frame from the same site framed elsewhere: while the lease lasts, any page of that exact host its worker serves can
  * be framed by any site, and its other worker fetches lose the header too.

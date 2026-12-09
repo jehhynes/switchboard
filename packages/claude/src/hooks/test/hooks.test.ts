@@ -136,7 +136,7 @@ describe('markerState', () => {
     expect(markerState(marker(patch))).toEqual(expected);
   });
 
-  // Claude notifies `permission_prompt` about 5 seconds after the permission request of a question as well as of a tool call (mechanics M57).
+  // Claude notifies `permission_prompt` about 5 seconds after the permission request of a question as well as of a tool call.
   it("gives a permission_prompt notification the detail of the permission request's tool it carries", () => {
     const notification = (promptTool: string | null) => markerState(marker({ event: 'Notification', notificationType: 'permission_prompt', promptTool }));
 

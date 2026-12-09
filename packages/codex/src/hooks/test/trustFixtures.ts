@@ -2,7 +2,7 @@ export const OURS = new Set(['node "C:/h/codex-hook.mjs"', 'node "C:/h/contract.
 /** The edit for LISTED: Volant Code's untrusted and modified hooks. */
 export const EDIT = { 'C:\\c\\hooks.json:stop:1:0': { trusted_hash: 'sha256:a' }, 'C:\\c\\hooks.json:session_start:1:0': { trusted_hash: 'sha256:c' } };
 
-/** A `hooks/list` result as Codex 0.160 gives it (mechanics M31). */
+/** A `hooks/list` result as Codex 0.160 gives it. */
 export const LISTED = {
   data: [
     {

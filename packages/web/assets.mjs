@@ -1,4 +1,4 @@
-// The web page's files (architecture.md § Web page), which build.mjs writes to dist/index.js and source.mjs gives tests without a build.
+// The web page's files, which build.mjs writes to dist/index.js and source.mjs gives tests without a build.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -41,10 +41,10 @@ export async function pageAssets(bundle, diffBuild) {
     icons: JSON.parse(read(`${BRAND}/pwa/manifest.webmanifest`, 'utf8')).icons.map((icon) => ({ ...icon, src: icon.src.replace(/^\//, '') })),
   };
   const hashOf = (body) => createHash('sha256').update(body).digest('hex').slice(0, 16);
-  /** A shell file's name with its content's hash, as `page-<hash>.js`: the server serves it gzipped for good under that name (architecture.md § Web page). */
+  /** A shell file's name with its content's hash, as `page-<hash>.js`: the server serves it gzipped for good under that name. */
   const hashedName = (name, body) => name.replace(/(\.[a-z]+)$/, `-${hashOf(body)}$1`);
   const ttf = read(join(codicons, 'codicon.ttf'));
-  // Volant Code's extra icons (architecture.md § Web page, Extra icons): their font is a second face of the codicon family, added to codicon.css.
+  // Volant Code's extra icons: their font is a second face of the codicon family, added to codicon.css.
   const extraTtf = read(join(ICONS_DIR, ICON_FONT));
   const shell = { 'codicon.ttf': hashedName('codicon.ttf', ttf), [ICON_FONT]: hashedName(ICON_FONT, extraTtf) };
   const codiconCss = read(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);

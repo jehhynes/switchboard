@@ -29,7 +29,7 @@ export function githubGhPath(sources: Record<string, SourceSettings>, repo: stri
   return 'gh';
 }
 
-/** Reads stacks with the GitHub source’s gh for the repository, else the default gh (PRD R128). */
+/** Reads stacks with the GitHub source’s gh for the repository, else the default gh. */
 export class GithubCodeHost implements CodeHost {
   readonly label = 'GitHub';
   constructor(

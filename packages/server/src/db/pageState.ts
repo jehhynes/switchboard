@@ -58,7 +58,7 @@ export function decodePagePref(row: Record<string, unknown>): string {
 }
 
 /**
- * The web page's state kept for every device (architecture.md § Web page): each work item's tabs and viewed ticks, the page's choices, the
+ * The web page's state kept for every device: each work item's tabs and viewed ticks, the page's choices, the
  * recent folders among them, and the ignored folders Explore learned, in the `pageTabs`, `viewedFiles`, `pagePrefs` and `explorerFolders` tables.
  */
 export class PageStateQueries {
@@ -125,7 +125,7 @@ export class PageStateQueries {
     this.#savePref.run(name, value);
   }
 
-  /** The folders new work was last created in, newest first, which the New session form offers on every page (PRD R122). */
+  /** The folders new work was last created in, newest first, which the New session form offers on every page. */
   recentFolders(): string[] {
     try {
       const kept = JSON.parse(this.pagePref(RECENT_FOLDERS) ?? '[]') as unknown;

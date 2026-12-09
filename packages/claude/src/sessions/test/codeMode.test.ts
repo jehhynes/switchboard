@@ -57,7 +57,7 @@ describe('Code Mode command', () => {
         CLAUDE_CODE_GIT_BASH_PATH: 'C:/git/bin/bash.exe',
         CLAUDE_CODE_MESSAGING_PORT: '9',
         CLAUDE_CODE_NO_FLICKER: '1',
-        // A Claude session's Bash tool sets NO_COLOR, which would draw the suggested prompt as a draft (mechanics M149).
+        // A Claude session's Bash tool sets NO_COLOR, which would draw the suggested prompt as a draft.
         NO_COLOR: '1',
         FORCE_COLOR: '0',
         // The holder's terminal is an xterm, whatever the server's says.
@@ -81,7 +81,7 @@ describe('Code Mode command', () => {
     });
   });
 
-  it('builds a held session without Code Mode with neither Code Mode nor the direct API, even when the server has them, and keeps the credentials (PRD R93)', () => {
+  it('builds a held session without Code Mode with neither Code Mode nor the direct API, even when the server has them, and keeps the credentials', () => {
     const env = codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', NO_COLOR: '1' }, LAUNCH, 'claude', ARTIFACTS, false);
 
     expect(env).toEqual({ PATH: 'C:/bin', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: ARTIFACTS });
@@ -97,7 +97,7 @@ describe('Code Mode command', () => {
   });
 
   it('appends conversation rules that name only the tags the view reads, details, aside, rewrite and status, and set no reply length or shape but the primary response', () => {
-    // The question shape (PRD R103) and where the [details] line goes are the exceptions: a card's usefulness depends on its content, and the
+    // The question shape and where the [details] line goes are the exceptions: a card's usefulness depends on its content, and the
     // view shows the text above the line first.
     const questions = RULES.slice(RULES.indexOf('- Use a question card only'), RULES.indexOf("- Don't ask the operator with AskUserQuestion"));
     const primary = RULES.slice(RULES.indexOf('- Write each reply'), RULES.indexOf('\n', RULES.indexOf('- Write each reply')) + 1);
@@ -120,7 +120,7 @@ describe('Code Mode command', () => {
     expect(PROMPT.endsWith(RULES)).toBe(true);
   });
 
-  it('asks for a card only for a real decision, in the shape the view draws, and in a reply rather than with AskUserQuestion, with why (PRD R103)', () => {
+  it('asks for a card only for a real decision, in the shape the view draws, and in a reply rather than with AskUserQuestion, with why', () => {
     // When a card is worth asking, and when it is not.
     expect(RULES).toContain('Use a question card only for a real decision between known alternatives that blocks or shapes your work.');
     expect(RULES).toContain('Never use one to gather a description or details');
@@ -146,7 +146,7 @@ describe('Code Mode command', () => {
     expect(RULES).toContain(`## Dictated messages\n`);
     expect(RULES.indexOf('## Dictated messages')).toBeLessThan(RULES.indexOf('## Artifacts'));
     expect(RULES).toContain('A message from the operator that starts with `[voice]` was dictated');
-    // Stray speech: talk to someone else or background audio is not acted on, only noted in an aside (PRD R108).
+    // Stray speech: talk to someone else or background audio is not acted on, only noted in an aside.
     expect(RULES).toContain("When a `[voice]` message clearly isn't addressed to you, don't act on it: reply only with a short `[aside]` saying you ignored it.");
     expect(RULES).toContain('Never act on such a message alone when the action would be hard to undo.');
     expect(RULES).not.toMatch(/\[partial\]|<!--heard:|\[spoken\]|\[tone:|read aloud|interrupted your reply/);
@@ -190,7 +190,7 @@ describe('Code Mode command', () => {
     }
   });
 
-  it('overrides the gateway and credentials in --settings, so user settings cannot restore them (mechanics M64), and starts in Focus view in the classic renderer', () => {
+  it('overrides the gateway and credentials in --settings, so user settings cannot restore them, and starts in Focus view in the classic renderer', () => {
     expect(codeModeSettings()).toBe(SETTINGS);
   });
 
@@ -200,7 +200,7 @@ describe('Code Mode command', () => {
     expect(PANEL_PROMPT).toMatch(/^## Code References in Text\n[\s\S]*the user's workspace\.\n\n## Focus view in this editor\nThis section applies only while a section titled "Focus mode"[\s\S]*so put everything it needs there\.$/);
   });
 
-  it('adds a link section after the panel\'s, so relative link targets start with ./ and the terminal makes them clickable (mechanics M83)', () => {
+  it('adds a link section after the panel\'s, so relative link targets start with./ and the terminal makes them clickable', () => {
     expect(PROMPT).toBe(`${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${RULES}`);
     expect(LINK_PROMPT).toMatch(/^## Links in this terminal\nStart each relative file link target with "\.\/", as in \[filename\.ts:42\]\(\.\/src\/filename\.ts#L42\), so VS Code's terminal makes it clickable\.$/);
   });
@@ -210,7 +210,7 @@ describe('Code Mode command', () => {
 
     expect(codeModeStartArgs(action, NATIVE)).toEqual(['--session-id', NATIVE, '--permission-mode', 'auto', '-n', 'Volant Code · #12', '--model', 'haiku', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS, '/fix the bug\nnow']);
     expect(codeModeStartArgs({ ...action, model: null }, NATIVE)).not.toContain('--model');
-    // An empty prompt is left out, so the session waits for the first message (mechanics M87).
+    // An empty prompt is left out, so the session waits for the first message.
     expect(codeModeStartArgs({ ...action, prompt: '' }, NATIVE).at(-1)).toBe(SETTINGS);
   });
 
@@ -226,11 +226,11 @@ describe('Code Mode command', () => {
 });
 
 describe('codeModeEvidence', () => {
-  it('reads the is-on line from a recorded start (mechanics M63)', () => {
+  it('reads the is-on line from a recorded start', () => {
     expect(codeModeEvidence(ON.head)).toEqual({ on: true });
   });
 
-  it("reads Claude's reason from a recorded start without Code Mode, across the line wrap (mechanics M71)", () => {
+  it("reads Claude's reason from a recorded start without Code Mode, across the line wrap", () => {
     expect(codeModeEvidence(OFF.head)).toEqual({
       off: "Code Mode (experimental) isn't available: it needs settings that Claude Code downloads from Anthropic, and this session doesn't download them (DISABLE_TELEMETRY, DO_NOT_TRACK, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC or CLAUDE_CODE_DISABLE_FEATURE_FLAGS turns that off). Starting with the ordinary tools.",
     });
@@ -242,7 +242,7 @@ describe('codeModeEvidence', () => {
     expect(codeModeEvidence(output)).toEqual({ off: refusal });
   });
 
-  it('reads nothing from a dialog before the start, which shows a start prompt (mechanics M70)', () => {
+  it('reads nothing from a dialog before the start, which shows a start prompt', () => {
     expect(codeModeEvidence(TRUST.head)).toBeNull();
     expect(showsStartPrompt(TRUST.text)).toBe(true);
     expect(showsStartPrompt(ON.text)).toBe(false);
@@ -446,7 +446,7 @@ describe('CodeModeRunner.start', () => {
     expect(holder.killed).toEqual(['vc-1']);
   });
 
-  it('starts a session without Code Mode on its launch\'s first marker, with neither Code Mode nor the direct API, and ignores a Code Mode line (mechanics M148)', async () => {
+  it('starts a session without Code Mode on its launch\'s first marker, with neither Code Mode nor the direct API, and ignores a Code Mode line', async () => {
     const regular: StartAction = { ...ACTION, providerRecord: heldRecord(false) };
 
     holder.screens.set('vc-1', { head: 'Claude Code v2.1.330\r\n', text: '' });
@@ -480,7 +480,7 @@ describe('CodeModeRunner.start', () => {
     expect(clock).toBe(21_000);
   });
 
-  it('starts waiting on a prompt at once when a dialog shows, such as folder trust (mechanics M70)', async () => {
+  it('starts waiting on a prompt at once when a dialog shows, such as folder trust', async () => {
     holder.screens.set('vc-1', TRUST);
 
     expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, startPrompt: START_PROMPT });
@@ -499,7 +499,7 @@ describe('CodeModeRunner.start', () => {
     expect(await runner().start(ACTION)).toEqual({ error: 'Claude exited with code 3 before the session started: Claude Code v2.1.327\nError: something broke' });
   });
 
-  it('refuses a start with hooks off, and spawns nothing (PRD R93)', async () => {
+  it('refuses a start with hooks off, and spawns nothing', async () => {
     hooks = false;
 
     expect(await runner().start(ACTION)).toEqual({ error: HOOKS_REQUIRED });
@@ -611,7 +611,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session(), session({ id: 'vc-2' }), session({ id: 'vc-3' })])).toEqual({ sessions: [{ sessionId: 'vc-1', state: 'idle', detail: null }], identities: [], idle: [], idleSince: { 'vc-1': 1_000 } });
   });
 
-  it('keeps the last state when no marker of the launch exists, and reads a promptless resume as idle (mechanics M68)', async () => {
+  it('keeps the last state when no marker of the launch exists, and reads a promptless resume as idle', async () => {
     holder.entries = [entry('vc-1')];
     marker(NATIVE, { event: 'Stop', launch: 'older' });
 
@@ -621,7 +621,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session()])).toMatchObject({ sessions: [{ state: 'idle', detail: null }] });
   });
 
-  it('reads a fresh start as running and leaves the state as it was after a compaction (mechanics M65)', async () => {
+  it('reads a fresh start as running and leaves the state as it was after a compaction', async () => {
     holder.entries = [entry('vc-1')];
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
     expect(await runner().observe([session({ state: 'starting' })])).toMatchObject({ sessions: [{ state: 'running' }] });
@@ -646,7 +646,7 @@ describe('CodeModeRunner.observe', () => {
     expect(holder.killed).toEqual([]);
   });
 
-  it('reports an ID change in the terminal as a fork, but not a nested claude -p run (mechanics M73, M77)', async () => {
+  it('reports an ID change in the terminal as a fork, but not a nested claude -p run', async () => {
     holder.entries = [entry('vc-1')];
     marker('nested', { event: 'Stop', launch: LAUNCH, startSource: null });
 
@@ -702,7 +702,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session()])).toEqual({ error: 'The terminal holder closed the connection.' });
   });
 
-  it('reports a holder that does not answer the list as a failed read, not an end (PRD R94)', async () => {
+  it('reports a holder that does not answer the list as a failed read, not an end', async () => {
     holder.list = () => Promise.reject(new HolderError(UNANSWERED));
 
     expect(await runner().observe([session()])).toEqual({ error: UNANSWERED });
@@ -718,7 +718,7 @@ describe('CodeModeRunner.observe', () => {
     expect(holder.killed).toEqual([]);
   });
 
-  it('names held sessions with no terminal attached and no input or output for the idle limit (PRD R95)', async () => {
+  it('names held sessions with no terminal attached and no input or output for the idle limit', async () => {
     clock = CODE_MODE_IDLE_MS + 1_000;
     holder.entries = [
       { ...entry('vc-1'), lastOutputAt: clock - CODE_MODE_IDLE_MS },
@@ -732,7 +732,7 @@ describe('CodeModeRunner.observe', () => {
     expect(observed).toMatchObject({ idle: ['vc-1'] });
   });
 
-  it('measures a held session idle from its turn-end marker, not the output Claude repaints after it (PRD R95, mechanics M161)', async () => {
+  it('measures a held session idle from its turn-end marker, not the output Claude repaints after it', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 5_000 });
     // The update check's repaint, long after the turn ended.
@@ -741,7 +741,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: ['vc-1'], idleSince: { 'vc-1': 5_000 } });
   });
 
-  it('starts the idle time at a turn end the roster read finds, though the stored state is older (PRD R95)', async () => {
+  it('starts the idle time at a turn end the roster read finds, though the stored state is older', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: clock - 1_000 });
     holder.entries = [entry('vc-1')];
@@ -749,7 +749,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session({ state: 'idle', stateAt: 0 })])).toMatchObject({ idle: [], idleSince: { 'vc-1': clock - 1_000 } });
   });
 
-  it('counts input after the turn end, and a turn end only while it is the latest marker (PRD R95)', async () => {
+  it('counts input after the turn end, and a turn end only while it is the latest marker', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 1_000 });
     holder.entries = [{ ...entry('vc-1'), lastInputAt: clock - 2_000 }];
@@ -763,7 +763,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session({ state: 'failed' })])).toMatchObject({ idle: ['vc-1'] });
   });
 
-  it('counts output when the latest marker is no turn end: a turn running, a compaction or another launch (PRD R95)', async () => {
+  it('counts output when the latest marker is no turn end: a turn running, a compaction or another launch', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     holder.entries = [{ ...entry('vc-1'), lastOutputAt: clock - 1_000 }];
 
@@ -774,7 +774,7 @@ describe('CodeModeRunner.observe', () => {
     }
   });
 
-  it('counts output with hooks off, which leave no markers (PRD R95)', async () => {
+  it('counts output with hooks off, which leave no markers', async () => {
     hooks = false;
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 1_000 });
@@ -783,7 +783,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [] });
   });
 
-  it('names a session idle past the limit only after a turn end the flow applied while hooks are on, and in any state while they are off (PRD R95)', async () => {
+  it('names a session idle past the limit only after a turn end the flow applied while hooks are on, and in any state while they are off', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     holder.entries = [{ ...entry('vc-1'), lastOutputAt: 1_000 }];
     marker(NATIVE, { event: 'PostToolBatch', launch: LAUNCH, at: 1_000 });
@@ -860,7 +860,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   });
 
 
-  it('starts a promptless session that ended before its first message again under its session ID, since it has no transcript to resume (mechanics M87)', async () => {
+  it('starts a promptless session that ended before its first message again under its session ID, since it has no transcript to resume', async () => {
     const fresh = { contract: 'Report with …', name: 'volant · ad-hoc · adhoc 3' };
 
     expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'haiku', 'label', 'l2', fresh)).toEqual({ launchId: 'l2' });
@@ -878,7 +878,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(holder.spawned[3]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
   });
 
-  it('reads a promptless start as idle and a prompted one as running (mechanics M87)', () => {
+  it('reads a promptless start as idle and a prompted one as running', () => {
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH, at: 44 });
 
     expect(runner().markers([session()]).get(NATIVE)?.observed).toEqual({ state: 'running', detail: null });
@@ -985,7 +985,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   });
 });
 
-describe('CodeModeRunner resume support (PRD R95)', () => {
+describe('CodeModeRunner resume support', () => {
   const TREE = [{ pid: 100, created: '133' }, { pid: 101, created: '134' }, { pid: 102, created: '135' }];
   const row = (pid: number, created: string) => ({ pid, ppid: 1, created, memoryBytes: 0 });
 

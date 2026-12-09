@@ -12,9 +12,9 @@ const item = (status: WorkItemStatus, ...states: SessionState[]) => ({
   sessions: states.map((state) => ({ state, outcome: null as SessionOutcome | null, view: view(state) })),
   triage: null as { error: string | null } | null,
 });
-/** A work item whose latest triage failed (PRD R34). */
+/** A work item whose latest triage failed. */
 const triageFailed = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, triage: { error: 'Timed out.' } });
-/** A work item whose latest session Open in Claude stopped (PRD R70). */
+/** A work item whose latest session Open in Claude stopped. */
 const opened = (status: WorkItemStatus) => ({ ...item(status), sessions: [{ state: 'ended' as SessionState, outcome: 'opened' as SessionOutcome | null, view: view('ended') }] });
 const ready = (status: WorkItemStatus, ...states: SessionState[]) => ({ ...item(status, ...states), readyAt: 1000 });
 
@@ -63,7 +63,7 @@ describe('inReview', () => {
 });
 
 describe('groupOf', () => {
-  it('checks Done, then Unstarted, then Ready for review, then Blocked on you, then In progress (PRD R27)', () => {
+  it('checks Done, then Unstarted, then Ready for review, then Blocked on you, then In progress', () => {
     expect(groupOf(item('done', 'waiting'))).toBe('done');
     expect(groupOf(ready('done'))).toBe('done');
     expect(groupOf(item('triaging'))).toBe('unstarted');
@@ -91,7 +91,7 @@ describe('groupOf', () => {
     expect(['setup', 'running'].map((status) => groupOf(item(status as WorkItemStatus, 'ended', 'running')))).toEqual(['progress', 'progress']);
   });
 
-  it('keeps a work item that failed at triage in Unstarted, ready or not, and a failure after triage in Blocked on you (PRD R27)', () => {
+  it('keeps a work item that failed at triage in Unstarted, ready or not, and a failure after triage in Blocked on you', () => {
     expect(failedAtTriage(triageFailed('failed'))).toBe(true);
     expect(failedAtTriage(triageFailed('triaging'))).toBe(false);
     expect(failedAtTriage({ ...item('failed'), triage: { error: null } })).toBe(false);
@@ -103,7 +103,7 @@ describe('groupOf', () => {
   });
 });
 
-describe('a question card waiting on its answer (PRD R103)', () => {
+describe('a question card waiting on its answer', () => {
   const card = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, sessions: [{ state: 'idle' as SessionState, outcome: null, stateDetail: QUESTION_CARD, view: view('idle') }], doneReason: null, approvalSends: false, ticket: { snoozed: false } });
 
   it('marks a running work item Answer a question, the operator\'s turn, in Blocked on you or Ready for review, holding no slot', () => {
@@ -144,7 +144,7 @@ describe('turnOf', () => {
       expect(markOf({ ...conversation, sessions: [{ state, outcome: null, promptless: false, view: view(state) }] })).toBe('running');
     }
   });
-  it("is the operator's in Blocked on you and on work awaiting review, else the agent's, and none outside the active groups (PRD R27)", () => {
+  it("is the operator's in Blocked on you and on work awaiting review, else the agent's, and none outside the active groups", () => {
     expect(turnOf(item('failed'))).toBe('operator');
     expect(turnOf(item('running', 'waiting'))).toBe('operator');
     expect(turnOf(ready('awaiting-approval'))).toBe('operator');
@@ -159,7 +159,7 @@ describe('turnOf', () => {
     expect(turnOf(ready('done'))).toBeNull();
   });
 
-  it('needsYou leaves out a snoozed work item (PRD R64)', () => {
+  it('needsYou leaves out a snoozed work item', () => {
     expect(needsYou({ ...ready('awaiting-approval'), ticket: { snoozed: false } })).toBe(true);
     expect(needsYou({ ...ready('awaiting-approval'), ticket: { snoozed: true } })).toBe(false);
     expect(needsYou({ ...ready('running', 'running'), ticket: { snoozed: false } })).toBe(false);
@@ -169,7 +169,7 @@ describe('turnOf', () => {
 });
 
 describe('holdsSlot', () => {
-  it('holds a slot only while the work item runs and its session is not waiting (PRD R38)', () => {
+  it('holds a slot only while the work item runs and its session is not waiting', () => {
     expect(holdsSlot(item('running', 'running'))).toBe(true);
     expect(holdsSlot(item('setup', 'running'))).toBe(true);
     expect(holdsSlot(item('running', 'waiting'))).toBe(false);
@@ -186,7 +186,7 @@ describe('holdsSlot', () => {
 });
 
 describe('reviewOrder', () => {
-  it('sorts by readyAt, oldest first, then by ID (PRD R27)', () => {
+  it('sorts by readyAt, oldest first, then by ID', () => {
     const rows = [
       { id: 1, readyAt: 300 },
       { id: 2, readyAt: 100 },
@@ -202,10 +202,10 @@ describe('markOf', () => {
   const marked = (status: WorkItemStatus, states: SessionState[] = [], patch: { approvalSends?: boolean; doneReason?: DoneReason | null; readyAt?: number | null } = {}) =>
     markOf({ ...item(status, ...states), approvalSends: false, doneReason: null, ...patch });
 
-  it('gives what the operator must do in Blocked on you, a question first (PRD R27)', () => {
+  it('gives what the operator must do in Blocked on you, a question first', () => {
     expect(marked('awaiting-approval', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
     expect(marked('running', ['ended', 'waiting'])).toBe('question');
-    // The provider's view says a waiting session waits on a permission prompt (PRD R70).
+    // The provider's view says a waiting session waits on a permission prompt.
     expect(markOf({ ...item('running'), sessions: [{ state: 'waiting', outcome: null, view: { waitsOn: 'permission' } }], approvalSends: false, doneReason: null })).toBe('permission');
     expect(markOf({ ...opened('running'), approvalSends: false, doneReason: null })).toBe('question');
     expect(markOf({ ...opened('failed'), approvalSends: false, doneReason: null })).toBe('failed');
@@ -214,7 +214,7 @@ describe('markOf', () => {
     expect(['blocked', 'failed'].map((status) => marked(status as WorkItemStatus, [], { readyAt: 1 }))).toEqual(['blocked', 'failed']);
   });
 
-  it('gives the review to do or the phase in Ready for review (PRD R27)', () => {
+  it('gives the review to do or the phase in Ready for review', () => {
     expect(marked('awaiting-approval', [], { readyAt: 1 })).toBe('review');
     expect(marked('awaiting-approval', [], { approvalSends: true, readyAt: 1 })).toBe('send');
     expect(marked('finished', ['idle'], { readyAt: 1 })).toBe('finished');
@@ -255,10 +255,10 @@ describe('triageLabel', () => {
 });
 
 describe('adhocLabel', () => {
-  it('names an ad-hoc work item by how it was made, including one an earlier server made for a registered session (PRD R6)', () => {
+  it('names an ad-hoc work item by how it was made, including one an earlier server made for a registered session', () => {
     expect(adhocLabel({ prompted: true })).toBe('ad-hoc');
     expect(adhocLabel({ prompted: false })).toBe('registered');
-    // A standalone session (PRD R122), with or without a first message, is not a registered session or an ad-hoc prompt.
+    // A standalone session, with or without a first message, is not a registered session or an ad-hoc prompt.
     expect(adhocLabel({ prompted: false, interactive: true })).toBe('session');
     expect(adhocLabel({ prompted: true, interactive: true })).toBe('session');
   });

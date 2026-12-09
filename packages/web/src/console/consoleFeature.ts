@@ -1,4 +1,4 @@
-// The Console feature (architecture.md § Web page, Console): its tab, and its pane, which mounts the console of the shown session and disposes it
+// The Console feature: its tab, and its pane, which mounts the console of the shown session and disposes it
 // once no pane shows it; a change of layout moves the pane, and the console with it. The page reaches it only through what it returns.
 import { h } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -15,7 +15,7 @@ import type { TabKind } from '../tabs/tabs.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
 import { consoleKind } from './consoleTab.js';
 
-/** What the console's script, `console.js`, offers once loaded (architecture.md § Web page). */
+/** What the console's script, `console.js`, offers once loaded. */
 export interface ConsoleModule {
   mount(host: HTMLElement, options: ConsoleOptions): MountedConsole;
 }

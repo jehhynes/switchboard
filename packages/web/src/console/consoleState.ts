@@ -2,7 +2,7 @@ import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 
 
 /**
- * Why the Console tab shows no console for the session (architecture.md § Web page), or null when the terminal holder may hold it: a session the
+ * Why the Console tab shows no console for the session, or null when the terminal holder may hold it: a session the
  * page cannot talk to runs outside the holder. A Code Mode session and a Codex app-server session have one; the server says why when it cannot open.
  */
 /** Whether the Console tab has a console to show: an active session, not ended, that the terminal holder may hold. */

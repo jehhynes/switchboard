@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { promptInput, promptKeyData, readPrompt, samePrompt, screenRows } from '../prompt.js';
 
-// Screens recorded from Claude Code 2.1.330 in the classic renderer, paths scrubbed (mechanics M102).
+// Screens recorded from Claude Code 2.1.330 in the classic renderer, paths scrubbed.
 const screen = (name: string): string[] => readFileSync(join(import.meta.dirname, 'fixtures', 'prompts', `${name}.txt`), 'utf8').split('\n');
 
 describe('readPrompt', () => {
@@ -35,7 +35,7 @@ describe('readPrompt', () => {
     expect(review.id).not.toBe(form.id);
   });
 
-  it('reads a permission prompt drawn without TERM, its cursor ">", and takes a quoted list for none (mechanics M121)', () => {
+  it('reads a permission prompt drawn without TERM, its cursor ">", and takes a quoted list for none', () => {
     const ascii = screen('permission').map((line) => line.replace('❯', '>'));
     const prompt = readPrompt(ascii)!;
 
@@ -51,7 +51,7 @@ describe('readPrompt', () => {
     expect(readPrompt(['Some text', '  1. a list item in a reply', '  2. another'])).toBeNull();
   });
 
-  it("reads a start prompt's unnumbered options, numbered by position, with the cursor's (mechanics M70)", () => {
+  it("reads a start prompt's unnumbered options, numbered by position, with the cursor's", () => {
     const prompt = readPrompt(screen('trust'))!;
 
     expect(prompt.lines[0]).toBe(' Accessing workspace:');

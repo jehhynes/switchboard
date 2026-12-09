@@ -1,4 +1,4 @@
-// The routes that make new sessions or read folders for them (PRD R122, R82): the New session form's folders, its new session or task, a schedule
+// The routes that make new sessions or read folders for them: the New session form's folders, its new session or task, a schedule
 // run now, and New session in this work item….
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { NewSessionMade } from '@volant/shared/routes/newSessionRoutes';
@@ -27,18 +27,18 @@ export interface NewSessionDeps {
   actor(key: string): string | null;
   now(): number;
   /**
-   * Makes a standalone session (PRD R122), empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
+   * Makes a standalone session, empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
    * runs with the work item in the transaction that makes it.
    */
   newStandalone(folder: string, provider: string, model: string | null, prompt: string | null, made: (workItemId: number) => void): { workItemId: number } | { refused: string };
   /**
-   * Makes an ad-hoc task (PRD R6) with `prompt`, started when a slot is free when `start`, else waiting for Start: its work item, or why not.
+   * Makes an ad-hoc task with `prompt`, started when a slot is free when `start`, else waiting for Start: its work item, or why not.
    * `made` runs with the work item in the transaction that makes it.
    */
   newTask(folder: string, provider: string, model: string | null, prompt: string, start: boolean, made: (workItemId: number) => void): { workItemId: number } | { refused: string };
   /** The names of the schedules the list header offers. */
   schedules(): string[];
-  /** Runs a schedule now (PRD R82): the run's work item, or why not. */
+  /** Runs a schedule now: the run's work item, or why not. */
   runSchedule(name: string): { workItemId: number } | { refused: string };
   /**
    * Starts a new session of the work item with `prompt`, the operator's first message, in `provider` or else its latest session's: the session,
@@ -141,7 +141,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       deps.workItemChanged();
       return { status: 200, body: answer(result.workItemId) };
     }),
-    // `page-session` (architecture.md § Web page): the dropdown's New session in this work item…, sent with the draft's first message. It starts a
+    // `page-session`: the dropdown's New session in this work item…, sent with the draft's first message. It starts a
     // session of the work item the page shows, never one the page names, with `text` as its prompt; the work item's earlier sessions stay listed,
     // read-only, and the page shows the new one. A repeated `opId` of the same sign-in, from the same page reconnected under a new key or after a
     // server restart, answers the first session and starts none while the page shows its work item and sends the same text and provider.

@@ -1,4 +1,4 @@
-// The folder browser over the New session form (PRD R122): the starting places, or a folder's subfolders, from `page-folders`.
+// The folder browser over the New session form: the starting places, or a folder's subfolders, from `page-folders`.
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import type { FolderBrowser as Browser, NewSession } from './newSession.js';

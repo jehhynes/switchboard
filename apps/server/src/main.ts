@@ -30,7 +30,7 @@ const REPORT_TIMEOUT_MS = 10_000;
 /** Longer than the holder's kill, which a held session's stop waits for, 15 seconds. */
 const STOP_TIMEOUT_MS = 30_000;
 
-/** The report tools the `report` command parses (PRD R23). */
+/** The report tools the `report` command parses. */
 const REPORT_TOOLS = reportTools();
 
 /**
@@ -45,7 +45,7 @@ function callerEnvironment(): Record<string, string> {
 
 /**
  * Posts a session command to the running server, and when the server answers 503 because it is handing over to a new build, which it does before
- * handling the command, posts it again to the server that takes over, until `timeoutMs` has passed (architecture.md § Server lifecycle). Null when no
+ * handling the command, posts it again to the server that takes over, until `timeoutMs` has passed. Null when no
  * server answers.
  */
 async function postCommand(home: string, path: string, body: unknown, timeoutMs: number): Promise<Awaited<ReturnType<typeof postToServer>>> {
@@ -94,7 +94,7 @@ function flag(argv: readonly string[], name: string): string | null {
   return match.includes('=') ? match.slice(match.indexOf('=') + 1) : '';
 }
 
-/** Exit codes: 0 recorded, 1 usage, 2 no server, 3 refused (architecture.md § Session reports). */
+/** Exit codes: 0 recorded, 1 usage, 2 no server, 3 refused. */
 async function report(home: string, argv: readonly string[]): Promise<number> {
   if (argv[0] === 'claim') {
     const body = claimBody(argv, REPORT_TOOLS);
@@ -133,7 +133,7 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
   return 0;
 }
 
-/** Lists or stops held sessions (architecture.md § Visibility of held sessions). Exit codes as `runHolder`'s. */
+/** Lists or stops held sessions. Exit codes as `runHolder`'s. */
 function holder(home: string, argv: readonly string[]): Promise<number> {
   return runHolder(argv, {
     post: async (path, body) => {
@@ -163,7 +163,7 @@ function holder(home: string, argv: readonly string[]): Promise<number> {
 
 /**
  * Prints a one-time link to the web page; with `pair`, a pairing link and code for another device; with `devices`, the signed-in devices; with
- * `revoke`, signs every device out, or with an ID that one (architecture.md § Web page, § Remote access). Exit codes: 0 done, 2 no server, 3 refused.
+ * `revoke`, signs every device out, or with an ID that one. Exit codes: 0 done, 2 no server, 3 refused.
  */
 async function web(home: string, rest: readonly string[]): Promise<number> {
   const words = rest.filter((argument) => !argument.startsWith('--'));
@@ -230,7 +230,7 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
 }
 
 /**
- * Installs the release a build folder carries into the Volant Code folder (architecture.md § Server lifecycle): the running server restarts onto the server bundle
+ * Installs the release a build folder carries into the Volant Code folder: the running server restarts onto the server bundle
  * once quiet, and `--wait` waits for that, as `server.js restart` does. Run as `apps/server/dist/install/server.js install` (`npm run install-local`).
  * Exit codes: 0 installed, 1 usage or not a build folder, 3 the release incomplete or not installed, leaving the installed server bundle, or the
  * config folder not imported, 4 with `--wait`, the server not restarted within 60 seconds.
@@ -261,7 +261,7 @@ async function install(home: string, rest: readonly string[], bundle: string | u
 
   process.stdout.write(`${installed.server ? 'Installed' : 'Already installed:'} server build ${build} in ${serverBundlePath(home)}.\n`);
 
-  // The installed server starts on config.json's folder, so import it now (architecture.md § Config folder).
+  // The installed server starts on config.json's folder, so import it now.
   // A running server's folder is what a window or a login entry chose, and its restart onto this build reads config.json.
   const loaded = loadConfigFolder(configDeps(home), null, { running: running?.configDir ?? null });
 
@@ -327,7 +327,7 @@ async function newServer(home: string, token: string): Promise<Awaited<ReturnTyp
 }
 
 /**
- * Restarts the running server onto the installed bundle once it is quiet, and waits for the new server (architecture.md § Server lifecycle). Exit codes: 0
+ * Restarts the running server onto the installed bundle once it is quiet, and waits for the new server. Exit codes: 0
  * restarted, 1 usage, 2 no server, 3 refused, 4 not restarted within 60 seconds.
  */
 async function restart(home: string, rest: readonly string[]): Promise<number> {
@@ -367,8 +367,7 @@ async function restart(home: string, rest: readonly string[]): Promise<number> {
 const START_USAGE = `Usage: server.js start [--config=<dir>] [--no-wait] [${START_FLAGS.filter((name) => name !== 'config').map((name) => `--${name}=<value>`).join('] [')}]\n`;
 
 /**
- * Starts the installed server detached, when none runs for the Volant Code folder, with the runtime that runs this command, and waits for it (architecture.md
- * § Server lifecycle); `--no-wait`, for a login start or a link, returns once it is started. Exit codes: 0 running or started, 1 usage or no
+ * Starts the installed server detached, when none runs for the Volant Code folder, with the runtime that runs this command, and waits for it; `--no-wait`, for a login start or a link, returns once it is started. Exit codes: 0 running or started, 1 usage or no
  * installed server, 4 not started.
  */
 async function start(home: string, rest: readonly string[]): Promise<number> {
@@ -438,7 +437,7 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
   return 4;
 }
 
-/** Runs `server.js autostart` with the real registry or desktop entries (architecture.md § Server lifecycle). */
+/** Runs `server.js autostart` with the real registry or desktop entries. */
 async function autostart(home: string, rest: readonly string[]): Promise<number> {
   return runAutostart(rest, {
     platform: process.platform,
@@ -481,7 +480,7 @@ function configDeps(home: string): { home: string; osHome: string; platform: Nod
   return { home: resolve(home), osHome: homedir(), platform: process.platform, env: process.env };
 }
 
-/** Shows or sets the config folder in config.json (architecture.md § Config folder). Exit codes as `runConfig`'s. */
+/** Shows or sets the config folder in config.json. Exit codes as `runConfig`'s. */
 function config(home: string, rest: readonly string[]): Promise<number> {
   return runConfig(rest, {
     ...configDeps(home),
@@ -496,7 +495,7 @@ const SUPERVISE_USAGE = `Usage: server.js supervise [--config=<dir>] [--grace-ms
 
 /**
  * Runs the supervisor that the autostart task or unit starts: it starts the installed server again, with this runtime and the config folder `--config`
- * names, else the one config.json names (architecture.md § Config folder), when the server has gone without `server.js --stop` (architecture.md § Server lifecycle), passing on the serving flags as `server.js start` does. It logs to the server log. Exit codes: 0 asked to stop or another
+ * names, else the one config.json names, when the server has gone without `server.js --stop`, passing on the serving flags as `server.js start` does. It logs to the server log. Exit codes: 0 asked to stop or another
  * supervisor runs, 1 usage or an Electron runtime.
  */
 async function supervise(home: string, rest: readonly string[]): Promise<number> {
@@ -664,7 +663,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // A successor's bundle has loaded, so the server it takes over from can hand over (architecture.md § Server lifecycle).
+  // A successor's bundle has loaded, so the server it takes over from can hand over.
   if (takeover !== null) {
     reportReady();
   }
@@ -700,7 +699,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // Foreground runs only: a Windows process without a console receives no signals (GC M25).
+  // Foreground runs only: a Windows process without a console receives no signals.
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, () => void result.served.stop(`received ${signal}`).then(() => process.exit(0)));
   }
@@ -717,7 +716,7 @@ function failedStart(error: unknown): string {
   return error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error);
 }
 
-// node:sqlite prints an ExperimentalWarning when the store opens (mechanics M1); it is expected, so keep it out of the log.
+// node:sqlite prints an ExperimentalWarning when the store opens; it is expected, so keep it out of the log.
 const emitWarning = process.emitWarning.bind(process);
 process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
   if (String(warning).includes('SQLite is an experimental feature')) {
@@ -736,13 +735,13 @@ process.on('unhandledRejection', (error) => {
   writeError(logLine(new Date(), 'error', `server: unexpected error in a promise nothing awaited: ${error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error)}`));
 });
 
-// Every server.js command, the supervisor and `start` included, so nothing it starts inherits them (mechanics M149).
+// Every server.js command, the supervisor and `start` included, so nothing it starts inherits them.
 dropColourOverrides(process.env);
 
 // The providers, link kinds and work item actions, for the server and its snapshot worker.
 const CONTRIBUTIONS: Contributions = { providers: [['claude', claude()], ['codex', codex()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
 
-// The server runs its own bundle again as its snapshot worker (architecture.md § Server lifecycle).
+// The server runs its own bundle again as its snapshot worker.
 if (isSnapshotWorker()) {
   runSnapshotWorker(CONTRIBUTIONS);
 } else {

@@ -1,4 +1,4 @@
-// The tabs the server keeps for a work item and every device (architecture.md § Web page, Tabs): the shown tab and the closed artifacts.
+// The tabs the server keeps for a work item and every device: the shown tab and the closed artifacts.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, expecting, integerSchema, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';

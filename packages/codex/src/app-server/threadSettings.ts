@@ -2,7 +2,7 @@ import { object } from './appServer.js';
 import type { Json } from './appServer.js';
 import { permissionOptions } from './appServerRunner.js';
 
-/** The parts of a thread's settings that change how its turns run, as `thread/settings/updated` reports them (mechanics M108). */
+/** The parts of a thread's settings that change how its turns run, as `thread/settings/updated` reports them. */
 export interface ThreadSettings {
   model: string | null;
   /** The reasoning effort: `effort` in the notification, `reasoningEffort` in a start's answer; null when not set. Not compared. */

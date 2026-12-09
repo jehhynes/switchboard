@@ -6,7 +6,7 @@ import type { Columns, StoredRow } from './columns.js';
 import type { SessionQueries } from './sessions.js';
 import type { ConversationStore, ReplyBlock } from '@volant/domain/contract/conversation';
 
-/** A file outside a work item's artifact folder that an artifact tag named (architecture.md § Artifacts): `path` is its real path. */
+/** A file outside a work item's artifact folder that an artifact tag named: `path` is its real path. */
 export interface ExternalArtifact {
   id: number;
   path: string;
@@ -15,7 +15,7 @@ export interface ExternalArtifact {
   at: number;
 }
 
-/** A question the operator dismissed (PRD R103), with the answer message that told the session, or null while none has. */
+/** A question the operator dismissed, with the answer message that told the session, or null while none has. */
 export interface QuestionDismissal {
   replyId: string;
   slug: string;
@@ -189,7 +189,7 @@ function placeOf(item: ConversationItem): number {
 }
 
 /**
- * A Code Mode session's conversation (architecture.md § Conversation), written outside the activity log: its messages and replies, its states,
+ * A Code Mode session's conversation, written outside the activity log: its messages and replies, its states,
  * its transcript reader's checkpoint, its dismissed and carried questions, and its work item's external artifacts, each row read through its
  * decode function.
  */
@@ -262,7 +262,7 @@ export class ConversationQueries implements ConversationStore {
     }
   }
 
-  /** Records that the operator dismissed a question (PRD R103); a second dismissal of it, or one of a session no longer stored, changes nothing. */
+  /** Records that the operator dismissed a question; a second dismissal of it, or one of a session no longer stored, changes nothing. */
   addDismissal(sessionId: string, replyId: string, slug: string, at: number, afterId: string | null = null): void {
     if (!this.#sessionStored(sessionId)) {
       return;
@@ -513,7 +513,7 @@ export class ConversationQueries implements ConversationStore {
 
   /**
    * Adds a state, or updates the one with its ID in place, keeping its place; keeps the newest `CONVERSATION_RETENTION` states of the session.
-   * Only a body marks a state unread (architecture.md § Unread): a new state whose body is not null and differs from the session's latest body,
+   * Only a body marks a state unread: a new state whose body is not null and differs from the session's latest body,
    * or an update that changes its body to another one; any other new state is stored seen, and an update keeps its `seenAt`. A state stored
    * while its session is not in a turn, or written more than `TURN_SLACK_MS` before the session's current turn began, is turn-ended: its turn
    * cannot be established, so it never reads as current. An update keeps `turnEnded`. A new state of a session or work item no longer stored is
@@ -569,13 +569,13 @@ export class ConversationQueries implements ConversationStore {
     return this.#states('SELECT * FROM states WHERE seq IN (SELECT MAX(seq) FROM states WHERE workItemId IN (SELECT value FROM json_each(?)) GROUP BY workItemId)', JSON.stringify(workItemIds));
   }
 
-  /** A work item's kept states, oldest first (architecture.md § States). */
+  /** A work item's kept states, oldest first. */
   workItemStates(workItemId: number): ConversationState[] {
     return this.#states('SELECT * FROM states WHERE workItemId = ? ORDER BY seq', workItemId);
   }
 
   /**
-   * How many items of a session are unread (architecture.md § Unread): its replies that `countsUnread` and that were not seen, and its latest
+   * How many items of a session are unread: its replies that `countsUnread` and that were not seen, and its latest
    * state when it was not seen.
    */
   unreadCount(sessionId: string): number {
@@ -618,7 +618,7 @@ export class ConversationQueries implements ConversationStore {
     return marked;
   }
 
-  /** A work item's external artifacts (architecture.md § Artifacts), in the order they were first named. */
+  /** A work item's external artifacts, in the order they were first named. */
   externalArtifacts(workItemId: number): ExternalArtifact[] {
     return this.#all('SELECT id, path, title, kind, at FROM externalArtifacts WHERE workItemId = ? ORDER BY id', workItemId).map(decodeExternalArtifact);
   }

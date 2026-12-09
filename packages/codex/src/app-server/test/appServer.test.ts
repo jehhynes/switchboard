@@ -138,7 +138,7 @@ describe('Codex app-server runner', () => {
     expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'broken' }] });
   });
 
-  it('reads a usage or rate limit from a failed turn, with the reset of a full window from a rate-limit update (mechanics M100)', async () => {
+  it('reads a usage or rate limit from a failed turn, with the reset of a full window from a rate-limit update', async () => {
     const p = setup(); await p.runner.start(p.action); p.session.state = 'running';
     p.emit({ method: 'account/rateLimits/updated', params: { rateLimits: { limitId: 'codex', primary: { usedPercent: 100, resetsAt: 7_200, windowDurationMins: 300 }, secondary: { usedPercent: 40, resetsAt: 900_000 } } } });
     p.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { status: 'failed', error: { message: "You've hit your usage limit. Try again later.", codexErrorInfo: 'usageLimitExceeded' } } } });

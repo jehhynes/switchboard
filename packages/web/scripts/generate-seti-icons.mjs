@@ -1,4 +1,4 @@
-// Writes src/seti/ from an installed VS Code (architecture.md § Web page): its Seti file icon theme's font, and file-icons.json, a compact copy of
+// Writes src/seti/ from an installed VS Code: its Seti file icon theme's font, and file-icons.json, a compact copy of
 // the theme's mapping and of the languages VS Code's built-in extensions register, so the page picks a file's icon as VS Code does. Run it after a
 // VS Code upgrade with the install's resources/app folder:
 //   node scripts/generate-seti-icons.mjs "%LOCALAPPDATA%/Programs/Microsoft VS Code/<build>/resources/app"

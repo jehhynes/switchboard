@@ -10,7 +10,7 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
   return actions[0] as Extract<FlowAction, { type: T }>;
 }
 
-/** The one start among the actions; any other releases an earlier session of the work item, which the new one replaces (PRD R39). */
+/** The one start among the actions; any other releases an earlier session of the work item, which the new one replaces. */
 function startOf(actions: FlowAction[]): Extract<FlowAction, { type: 'start-session' }> {
   expect(actions.filter((action) => action.type !== 'start-session').map((action) => action.type === 'stop-session' && action.reason)).not.toContain(false);
 
@@ -34,7 +34,7 @@ function developed(h: Harness): { setup: string; task: string } {
   return { setup, task };
 }
 
-describe("New session in this work item… in a work item (architecture.md § Web page)", () => {
+describe("New session in this work item… in a work item", () => {
   it("starts a new task session in the work item's worktree with the first message as its prompt, keeping its earlier sessions and its own prompt", () => {
     const h = new Harness();
     const { setup, task } = developed(h);
@@ -56,7 +56,7 @@ describe("New session in this work item… in a work item (architecture.md § We
     only(h.act({ type: 'new-session', repoRoot: 'D:/scratch', provider: 'codex', prompt: 'Hello' }), 'start-session');
     h.store.sessions.updateSession('s1', { state: 'idle' });
 
-    // The earlier Codex thread leaves its subscription, as before any new session of a work item (PRD R39); it stays listed, read-only.
+    // The earlier Codex thread leaves its subscription, as before any new session of a work item; it stays listed, read-only.
     const [stop, same] = h.act({ type: 'item-session', workItemId: 1, prompt: 'Start over' }) as [Extract<FlowAction, { type: 'stop-session' }>, Extract<FlowAction, { type: 'start-session' }>];
 
     expect(stop).toMatchObject({ type: 'stop-session', sessionId: 's1', provider: 'codex' });

@@ -64,7 +64,7 @@ export function updateRow<T, R>(
   }
 }
 
-/** A done work item as the list's search reads it (PRD R63). */
+/** A done work item as the list's search reads it. */
 export interface DoneSearchEntry {
   id: number;
   playbook: string | null;
@@ -249,10 +249,10 @@ function decodeRepo(row: StoredRow): string {
 }
 
 /**
- * Tickets, work items and what belongs to them (architecture.md § Store), in the `tickets`, `sourceDefaultRepositories`, `workItems`, `triages`,
+ * Tickets, work items and what belongs to them, in the `tickets`, `sourceDefaultRepositories`, `workItems`, `triages`,
  * `worktrees`, `links`, `comments` and `approvals` tables, each row read through its decode function. Writes of tickets, work
  * items, triages, worktrees and links record their changes with the event being handled; comments record none, because the comment
- * event holds their text (PRD R87), nor do approvals, whose report and Approve record them.
+ * event holds their text, nor do approvals, whose report and Approve record them.
  */
 export class WorkQueries {
   readonly #recorder: ChangeRecorder;
@@ -407,7 +407,7 @@ export class WorkQueries {
     updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, patch, decodeTicket, ticketChanges);
   }
 
-  /** Releases the ticket's claim because the work item that reported it is done or deleted (PRD R85). */
+  /** Releases the ticket's claim because the work item that reported it is done or deleted. */
   releaseClaim(id: number): void {
     const released = (before: Ticket, after: Ticket) => ticketChanges(before, after).map((change): Change => (change.type === 'claim' ? { ...change, released: true } : change));
 
@@ -422,7 +422,7 @@ export class WorkQueries {
     return this.#oneTicket(this.#findTicket, source, sourceKey);
   }
 
-  /** The schedule's ticket (PRD R82). */
+  /** The schedule's ticket. */
   scheduleTicket(name: string): Ticket | null {
     return this.findTicket(SCHEDULE_SOURCE, name);
   }
@@ -461,12 +461,12 @@ export class WorkQueries {
     return this.#poolTickets.all().map(decodeTicket);
   }
 
-  /** Every ad-hoc key in use, including those of tickets an earlier server moved to a source (PRD R83, withdrawn). */
+  /** Every ad-hoc key in use, including those of tickets an earlier server moved to a source. */
   adhocKeys(): string[] {
     return this.#adhocKeys.all(ADHOC_SOURCE).map((row) => text.read(row['key'], 'tickets', 'key'));
   }
 
-  /** The repositories each source's tickets record, without the empty default repository (PRD R44). */
+  /** The repositories each source's tickets record, without the empty default repository. */
   reposBySource(): Record<string, string[]> {
     const repos: Record<string, string[]> = {};
 
@@ -479,7 +479,7 @@ export class WorkQueries {
 
   /**
    * The default repository each source's tickets record: the repository of a ticket with a bare key, which only the default repository's issues
-   * have (PRD R44). A source whose tickets record none is absent.
+   * have. A source whose tickets record none is absent.
    */
   defaultRepositories(): Record<string, string> {
     return Object.fromEntries(this.#defaultRepositories.all().map((row) => [text.read(row['source'], 'sourceDefaultRepositories', 'source'), text.read(row['repo'], 'sourceDefaultRepositories', 'repo')]));
@@ -494,7 +494,7 @@ export class WorkQueries {
     this.#fillDefaultRepository.run(source, repo, source);
   }
 
-  /** Each source's repositories with a ticket that is assigned, in the pool or claimed, for worktree linking (PRD R25). */
+  /** Each source's repositories with a ticket that is assigned, in the pool or claimed, for worktree linking. */
   openRepos(source: string): string[] {
     return this.#openRepos.all(source).map(decodeRepo);
   }
@@ -541,7 +541,7 @@ export class WorkQueries {
     return this.#workItems.all(doneSince).map(decodeWorkItem);
   }
 
-  /** The records of `workItemIds` and `ticketIds` the list's rows show, one read per table (architecture.md § Store). */
+  /** The records of `workItemIds` and `ticketIds` the list's rows show, one read per table. */
   listRecords(workItemIds: readonly number[], ticketIds: readonly number[]): ListRecords {
     const among = (table: string, column: string, ids: readonly number[], order = 'id') => this.#statements.among(table, column, ids, order);
 
@@ -557,7 +557,7 @@ export class WorkQueries {
   }
 
   /**
-   * What the list's search matches of each work item done from `since` to before `until` whose ticket is not snoozed, newest first (PRD R63): one
+   * What the list's search matches of each work item done from `since` to before `until` whose ticket is not snoozed, newest first: one
    * read of the few columns its search text needs.
    */
   doneSearchEntries(since: number, until: number): DoneSearchEntry[] {
@@ -641,7 +641,7 @@ export class WorkQueries {
     return this.#linksFor.all(ticketId).map(decodeLink);
   }
 
-  /** Adds the operator's comment; the comment event logs its text, so the row itself is not logged (PRD R87). */
+  /** Adds the operator's comment; the comment event logs its text, so the row itself is not logged. */
   /** The work item's approval, or null when no session reported one. */
   approval(workItemId: number): Approval | null {
     const row = this.#approval.get(workItemId);

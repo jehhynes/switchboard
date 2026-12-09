@@ -1,7 +1,7 @@
-// The server's questions as the page looks them up (PRD R103), shared by the timeline that draws the cards and the interactions that answer them.
+// The server's questions as the page looks them up, shared by the timeline that draws the cards and the interactions that answer them.
 import type { LedgerCard, LedgerQuestion, QuestionsView } from '@volant/shared/routes/questionRoutes';
 
-/** The server's questions as the page looks them up (PRD R103): each card by key, and the questions each message answered, by message ID. */
+/** The server's questions as the page looks them up: each card by key, and the questions each message answered, by message ID. */
 export interface PageQuestions {
   cards: Map<string, LedgerCard>;
   answers: Map<string, LedgerQuestion[]>;

@@ -71,7 +71,7 @@ function reporting(ops: SessionOps = {}) {
 
 const assigned = (yes: boolean): PolledTicket[] => [{ sourceKey: '5', assigned: yes } as PolledTicket];
 
-describe('session reports (PRD R10, R23)', () => {
+describe('session reports', () => {
   it('refuses a report its provider does not authorize for the caller before its check reads git, recording only the fields History keeps', async () => {
     const r = reporting({ authorizeReport: (environment) => (environment['AGENT'] === 'other' ? 'This copy of the session may not report.' : null) });
 

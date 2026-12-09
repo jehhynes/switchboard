@@ -54,7 +54,7 @@ export const until = async (test: () => boolean): Promise<void> => {
 };
 
 
-/** The ticket an earlier server's ticket report moved a session's ad-hoc work item onto (PRD R83, withdrawn). */
+/** The ticket an earlier server's ticket report moved a session's ad-hoc work item onto. */
 interface EarlierMove {
   source: string;
   sourceKey: string;
@@ -68,7 +68,7 @@ interface EarlierMove {
 
 /**
  * Stores what an earlier server's ticket report stored when it moved the session's ad-hoc work item onto a source's ticket in place: the
- * ticket's new identity out of the assigned state, its ad-hoc key, the playbook it named, and the event with its fact (PRD R83, withdrawn).
+ * ticket's new identity out of the assigned state, its ad-hoc key, the playbook it named, and the event with its fact.
  */
 export function moveByEarlierServer(store: Store, at: number, sessionId: string, move: EarlierMove): void {
   const session = store.sessions.session(sessionId)!;
@@ -88,12 +88,12 @@ export function moveByEarlierServer(store: Store, at: number, sessionId: string,
   });
 }
 
-/** What an earlier server's task report did (PRD R68, withdrawn): queued a follow-up, added nothing for a repeat, or was refused. */
+/** What an earlier server's task report did: queued a follow-up, added nothing for a repeat, or was refused. */
 type EarlierTask = { followUp: { prompt: string; title: string; repoRoot: string } } | { repeat: true } | { refused: string };
 
 /**
  * Stores what an earlier server's task report stored: the report on the reporting session's ticket with its kept fields, and for a queued
- * follow-up an unstarted ad-hoc ticket and work item under the next ad-hoc key, which the fact names (PRD R68, withdrawn).
+ * follow-up an unstarted ad-hoc ticket and work item under the next ad-hoc key, which the fact names.
  */
 export function queueByEarlierServer(store: Store, at: number, sessionId: string, kept: { repo: string | null; title: string | null }, outcome: EarlierTask): void {
   const session = store.sessions.session(sessionId)!;

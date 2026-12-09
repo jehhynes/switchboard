@@ -1,5 +1,5 @@
 // The events of the page's conversation stream (`/v1/conversation/events`), each declared once with its payload: the server emits through the
-// declaration and the web page decodes each frame by it (architecture.md § Web page). A field the page defaults when it is left out is optional.
+// declaration and the web page decodes each frame by it. A field the page defaults when it is left out is optional.
 // Each payload's view is declared with its feature's routes.
 import { decodeEvent } from './event.js';
 import type { Decoded, StreamEvent } from './event.js';
@@ -116,7 +116,7 @@ export const QUESTIONS: StreamEvent<'questions', { questions: QuestionsView }> =
 /** The view's settings changed in settings.json. */
 export const SETTINGS: StreamEvent<'settings', { settings?: PageSettings }> = { name: 'settings', payload: objectOf<{ settings?: PageSettings }>({ settings: absentOr(settings) }) };
 
-/** A needs-you message for the page that raises alerts (`alerts.surface`, PRD R65). */
+/** A needs-you message for the page that raises alerts (`alerts.surface`). */
 export interface NeedsItem {
   workItemId: number;
   message: string;

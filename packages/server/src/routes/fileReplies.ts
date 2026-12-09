@@ -87,7 +87,7 @@ export interface PageAsset {
 
 /**
  * Sends a file of the page under the page's own headers: 404 for none. `index.html` carries the server's build, so the page can tell when a
- * restarted server serves another page, and an `ETag` the browser asks with; `framed` lets the browser extension frame the page (PRD R125).
+ * restarted server serves another page, and an `ETag` the browser asks with; `framed` lets the browser extension frame the page.
  */
 export function sendPageAsset(request: IncomingMessage, response: ServerResponse, name: string, asset: PageAsset | null, build: string, framed: boolean): void {
   if (asset === null) {

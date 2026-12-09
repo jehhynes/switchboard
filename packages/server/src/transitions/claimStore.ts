@@ -5,7 +5,7 @@ import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 
 /**
- * A claim report (PRD R85): the session claims the source's ticket with the assignment `key`, or with `release` gives that assignment back;
+ * A claim report: the session claims the source's ticket with the assignment `key`, or with `release` gives that assignment back;
  * `assigned` is whether the source still lists the ticket as assigned.
  */
 export type ClaimEvent = { type: 'claim'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; key: string; release: boolean; assigned: boolean };
@@ -19,7 +19,7 @@ export interface ClaimStore extends AssignmentStore {
 
 /**
  * Claims another ticket for the current session, replacing that ticket's unstarted work items, or
- * releases it, giving the ticket a work item again when the source still assigns it (PRD R85). Returns the refusal, or null; a repeat changes nothing.
+ * releases it, giving the ticket a work item again when the source still assigns it. Returns the refusal, or null; a repeat changes nothing.
  */
 export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number): string | null {
   const session = store.sessions.session(event.sessionId);
@@ -56,7 +56,7 @@ export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number): s
 
 /**
  * Releases each claim whose reporting work item is done or deleted, and gives a still-assigned ticket a work item, so no ticket stays hidden
- * after its reporting work item ends (PRD R85).
+ * after its reporting work item ends.
  */
 export function releaseUnownedClaims(store: ClaimStore, now: number): void {
   for (const ticket of store.work.claimedTickets()) {

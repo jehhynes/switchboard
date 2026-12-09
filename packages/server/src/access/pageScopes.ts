@@ -24,7 +24,7 @@ export function pageClosed(): { status: 403; body: { error: string; code: Refusa
 }
 
 /**
- * The 403 for a request outside a page's scope (architecture.md § Window scope), saying which of the scope rule's facts failed: the key is no
+ * The 403 for a request outside a page's scope, saying which of the scope rule's facts failed: the key is no
  * connected page's (`known` false), the page has no work item open (`scope` null), or the request names something the page does not show.
  */
 function outOfScope(known: boolean, scope: PageScope | null): ScopeRefusal {
@@ -38,7 +38,7 @@ function scopeChanged(): ScopeRefusal {
   return { status: 409, body: { error: CONVERSATION_CHANGED, code: REFUSAL.scopeChanged } };
 }
 
-/** Why the page cannot talk to or change an earlier session of its work item, which it shows read-only (architecture.md § Web page). */
+/** Why the page cannot talk to or change an earlier session of its work item, which it shows read-only. */
 export const EARLIER_SESSION = 'This is an earlier session of the work item, shown read-only.';
 /** Why a `session` route that names no session is refused while the page's work item has none yet (409). */
 const NO_SESSION = 'No session has started yet.';
@@ -81,7 +81,7 @@ export interface ScopeSource {
 }
 
 /**
- * Checks a `work-item` or `session` route against the page's scope (architecture.md § Window scope): 403 for a key no page holds, a page with
+ * Checks a `work-item` or `session` route against the page's scope: 403 for a key no page holds, a page with
  * no work item open, or a work item or session the input names that the page does not show; 409 for a scope generation that is no longer the
  * page's; and for `session`, 409 for an earlier session the page shows read-only or a work item with no session yet.
  */
@@ -185,9 +185,9 @@ export async function readInScope<T>(scope: WorkItemScope, read: (scope: WorkIte
   return { scope: now, value: again };
 }
 
-/** What a web page may see: its selected work item and session (architecture.md § Window scope). */
+/** What a web page may see: its selected work item and session. */
 export interface PageScope {
-  /** The web page, bound to the work item it selected (architecture.md § Web page). */
+  /** The web page, bound to the work item it selected. */
   kind: 'page';
   /** The page key, which every conversation route names. */
   key: string;
@@ -203,7 +203,7 @@ export interface PageScope {
   cwd: string | null;
   /** The session the page shows: the current session, or an earlier session of the work item that the page chose (`earlier`); null before its first. */
   sessionId: string | null;
-  /** The page shows an earlier session of its work item, read-only (architecture.md § Web page); left out for the current session. */
+  /** The page shows an earlier session of its work item, read-only; left out for the current session. */
   earlier?: true;
 }
 
@@ -231,7 +231,7 @@ interface Page {
 }
 
 /**
- * The scope rule (architecture.md § Window scope): each web page's conversation stream gets a page key, bound to nothing until it selects a work
+ * The scope rule: each web page's conversation stream gets a page key, bound to nothing until it selects a work
  * item, and then to that work item. Never kept in the store, so a reload starts unbound.
  */
 export class PageScopes implements ScopeSource {
@@ -241,7 +241,7 @@ export class PageScopes implements ScopeSource {
 
   constructor(private readonly deps: PageScopesDeps) {}
 
-  /** Registers a web page's conversation stream, opened with `signIn`, and returns its page key (architecture.md § Web page). */
+  /** Registers a web page's conversation stream, opened with `signIn`, and returns its page key. */
   openPage(signIn: string | null = null): string {
     const key = this.deps.newKey?.() ?? randomBytes(24).toString('hex');
 
@@ -350,7 +350,7 @@ export class PageScopes implements ScopeSource {
   }
 
   /**
-   * Selects any work item the store knows (architecture.md § Web page), raising the page's `scopeGen`; the scope rule then holds it to that work
+   * Selects any work item the store knows, raising the page's `scopeGen`; the scope rule then holds it to that work
    * item. `sessionId` names one of the work item's sessions, an earlier one to show it read-only or the current one. False for an unknown
    * key, work item or session.
    */

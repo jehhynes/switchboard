@@ -1,4 +1,4 @@
-// Drawing cost: what a stream event draws again (architecture.md § Web page, Drawing; mechanics M167).
+// Drawing cost: what a stream event draws again.
 import MarkdownIt from 'markdown-it';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startPage } from '../main.js';

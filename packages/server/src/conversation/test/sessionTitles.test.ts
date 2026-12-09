@@ -18,7 +18,7 @@ function readers() {
   return { names, asked, readers: new Map([['alpha', reader('alpha')], ['beta', reader('beta')]]) };
 }
 
-describe('the name each CLI gives a session (architecture.md § Web page, Earlier sessions)', () => {
+describe('the name each CLI gives a session', () => {
   it("asks the session's own provider's reader and counts each change of a shown name in version", () => {
     const r = readers();
     const titles = new SessionTitles({ readers: r.readers });

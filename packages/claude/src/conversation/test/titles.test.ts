@@ -27,7 +27,7 @@ function transcript(id: string, text: string): string {
   return path;
 }
 
-describe('the name Claude Code gives a session (architecture.md § Web page, Earlier sessions)', () => {
+describe('the name Claude Code gives a session', () => {
   it('uses the latest custom title when a Claude transcript has custom and AI titles', () => {
     const path = transcript('n1', lines({ type: 'user', message: 'hi' }, { type: 'ai-title', aiTitle: 'First guess' }));
     const names = titles();

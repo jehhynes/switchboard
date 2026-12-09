@@ -17,14 +17,14 @@ import type { ReportBody } from '@volant/shared/routes/controlRoutes';
 import type { SessionStarts } from './sessionStarts.js';
 import { sessionOpsOf } from './sessionOps.js';
 
-/** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds (mechanics M34). */
+/** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds. */
 export const RECHECK_MS = 30_000;
 
 /** What the session reports, the claim command and the contract hook reach. */
 export interface ReportServiceDeps {
   sessions: Pick<SessionQueries, 'session' | 'sessionByNativeId' | 'sessionsFor' | 'doneChecks'>;
   work: Pick<WorkQueries, 'workItem' | 'ticket'>;
-  /** The report tools: the reports the server takes, their checks and transitions (PRD R23). */
+  /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
   providers: Pick<Registry<Pick<ProviderKind, 'instructions' | 'restore' | 'session'>>, 'get'>;
   sources: Pick<SourcesService, 'source' | 'read' | 'withAssignment'>;
@@ -42,7 +42,7 @@ export interface ReportServiceDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** Session reports, the claim command, and the contract a session's hook gets again (PRD R10, R23, R52, R85). */
+/** Session reports, the claim command, and the contract a session's hook gets again. */
 export class ReportService {
   /** Attempt tokens of the done reports with a second read scheduled, so a startup scan and a report do not schedule two. */
   private readonly rechecks = new Set<number>();
@@ -50,7 +50,7 @@ export class ReportService {
   constructor(private readonly deps: ReportServiceDeps) {}
 
   /**
-   * Logs a report the server refused before the flow saw it, such as a bad request or a worktree report naming no git worktree (PRD R59).
+   * Logs a report the server refused before the flow saw it, such as a bad request or a worktree report naming no git worktree.
    * Only the report's kind and its short text fields are kept: never a prompt.
    */
   refuse(sessionId: string, fields: Record<string, unknown>, message: string): void {
@@ -59,7 +59,7 @@ export class ReportService {
     this.deps.refuse({ type: 'report', sessionId, report: kept } as unknown as FlowEvent, message);
   }
 
-  /** The report command prefix sessions run (architecture.md § Session reports). */
+  /** The report command prefix sessions run. */
   reportCommand(): string {
     return `${this.deps.nodePath()} "${this.deps.volantFolder.replaceAll('\\', '/')}/server.js" report`;
   }
@@ -70,7 +70,7 @@ export class ReportService {
   }
 
   /**
-   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its provider says (PRD R23).
+   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its provider says.
    * Null for none, and for an ID no session has.
    */
   contract(nativeSessionId: string, source: 'compact' | 'resume' = 'compact'): string | null {
@@ -147,7 +147,7 @@ export class ReportService {
     return { refused };
   }
 
-  /** Starts the second read of each done report that waits for one, by its pending done check, once per attempt (PRD R10). */
+  /** Starts the second read of each done report that waits for one, by its pending done check, once per attempt. */
   recheckDoneReports(): void {
     const { sessions, work } = this.deps;
 
@@ -182,7 +182,7 @@ export class ReportService {
   }
 
   /**
-   * Whether a fresh read lists a task session's ticket as assigned when it reports done (PRD R10); if so, `recheck` settles the report. False
+   * Whether a fresh read lists a task session's ticket as assigned when it reports done; if so, `recheck` settles the report. False
    * when the read fails or takes longer than REPORT_CHECK_MS, which keeps the reply inside the report CLI's 10-second timeout.
    */
   private async stillAssigned(sessionId: string): Promise<boolean> {
@@ -231,7 +231,7 @@ export class ReportService {
   }
 
   /**
-   * Why the ticket's source refuses a link the session reports, or null (PRD R52). A failed check, or one that takes longer than
+   * Why the ticket's source refuses a link the session reports, or null. A failed check, or one that takes longer than
    * REPORT_CHECK_MS, accepts the link, so a GitHub outage does not block a session.
    */
   private async linkRefusal(sessionId: string, target: string): Promise<string | null> {

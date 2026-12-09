@@ -4,7 +4,7 @@ import type { PlaybookTable } from './pages/playbooks.js';
 import type { EditorState } from './settingsModel.js';
 
 /**
- * A settings page, or a list of pages such as Sources, in the navigation's order (PRD R54). A list's pages are its entries' pages, such as
+ * A settings page, or a list of pages such as Sources, in the navigation's order. A list's pages are its entries' pages, such as
  * `source:<name>`, and its New pages.
  */
 export interface SettingsPage {

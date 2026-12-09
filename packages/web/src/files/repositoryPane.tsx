@@ -1,4 +1,4 @@
-// The view a tab of the repository draws in its pane (PRD R129; architecture.md § Web page, Files tab), the same for the Changes and Files tabs:
+// The view a tab of the repository draws in its pane, the same for the Changes and Files tabs:
 // the tree pinned beside the view or opened as a flyout from the bar, its splitter, the bar, what the tab shows under it, and the file view
 // over that while a file shows, with the tree's keys; a press outside the flyout closes it.
 import type { ComponentChildren, Ref, VNode } from 'preact';

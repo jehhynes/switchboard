@@ -1,4 +1,4 @@
-// The composer's messages on their way to the session (architecture.md § Web page, Requests): each sent once by an opId kept over a reload, and
+// The composer's messages on their way to the session: each sent once by an opId kept over a reload, and
 // each not-sent event matched to the send it refuses, whether that send has answered yet or not.
 import type { MessageView, Send } from '@volant/shared/routes/conversationRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';

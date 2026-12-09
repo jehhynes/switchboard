@@ -1,4 +1,4 @@
-// The conversation's pane (architecture.md § Conversation view): the timeline in the conversation's pane host, which scrolls it. It
+// The conversation's pane: the timeline in the conversation's pane host, which scrolls it. It
 // follows the conversation's end until the operator scrolls away, comes back where the operator left it when another tab or a pool ticket took
 // its place, and, the first time a conversation shows in the page's life, as after a reload, where it was by the item first in view.
 import type { ComponentChild, VNode } from 'preact';

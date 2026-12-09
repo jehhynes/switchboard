@@ -1,11 +1,11 @@
-// The list header's bell (architecture.md § Web page, List header): the server's notices, each with its time, its action and, where the server
+// The list header's bell: the server's notices, each with its time, its action and, where the server
 // allows it, ×.
 import type { NoticeAction, PageHeader, PageNotice } from '@volant/shared/routes/listHeaderRoutes';
 import { timeAgo, timeAt } from '@volant/shared/time';
 import { fullTime } from '../shell/formatTime.js';
 import { Menu } from '../shell/menu.js';
 
-/** The notice actions only this computer's page runs (architecture.md § Remote access); a paired device's page leaves their buttons out. */
+/** The notice actions only this computer's page runs; a paired device's page leaves their buttons out. */
 const LOCAL_ACTIONS: ReadonlySet<NoticeAction['kind']> = new Set(['settings', 'holder-restart']);
 
 /** A notice's action as this page offers it, or null where it offers none. */

@@ -528,7 +528,7 @@ describe('the console', () => {
   });
 });
 
-it("has xterm.js fit its scrollbar and input textarea to the screen after each fit, as a font change alone does not (mechanics M107)", async () => {
+it("has xterm.js fit its scrollbar and input textarea to the screen after each fit, as a font change alone does not", async () => {
   const { term, source, console } = mounted();
   const core = { _viewport: { queueSync: vi.fn() }, _syncTextArea: vi.fn() };
 
@@ -973,7 +973,7 @@ it('scales a screen taller than the pane down until its rows fit, so only xterm.
   });
 
   it('resizes the session once on focus, with no bar above the screen to change its height', async () => {
-    // Each resize makes the program redraw, which can repeat lines in its scrollback (mechanics M104).
+    // Each resize makes the program redraw, which can repeat lines in its scrollback.
     const pane = laidOut({ width: 340, height: 500 });
 
     // The box page.css gives the console and its parts, which typing must leave as it is: only the outline, which takes no room, changes.

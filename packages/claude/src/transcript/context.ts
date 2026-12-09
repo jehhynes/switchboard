@@ -1,7 +1,7 @@
 import type { ContextParts, ContextView } from '@volant/shared/routes/sessionRoutes';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from './file.js';
 
-/** A Claude model's context window and the output it reserves, as Claude Code's model table gives them (mechanics M105). */
+/** A Claude model's context window and the output it reserves, as Claude Code's model table gives them. */
 interface ClaudeModel {
   window: number;
   maxOutput: number;
@@ -87,7 +87,7 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
 const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
 
 /**
- * What a transcript line says about the context (architecture.md § Context meter): the size of the request a main-chain assistant line answered,
+ * What a transcript line says about the context: the size of the request a main-chain assistant line answered,
  * its input with the cache read and written plus its output, as Claude Code's own panel counts it, and its model; for a compaction's boundary
  * line, the size after it, null when it gives none, and for an automatic one, `autoAt`, the size it compacted at; null for any other line. A
  * request also gives its tokens by kind and its effort where the line has one (undocumented); a boundary, when it was written and its trigger.
@@ -139,7 +139,7 @@ export function contextOfLine(line: TranscriptLine): {
 }
 
 /**
- * The context meter's details from a Claude transcript (architecture.md § Context meter), read when the page asks for them: the latest
+ * The context meter's details from a Claude transcript, read when the page asks for them: the latest
  * main-chain request's model, effort and tokens by kind, and the latest compaction, each from the last `CONTEXT_TAIL_BYTES` of the file only,
  * null when not there.
  */
@@ -162,7 +162,7 @@ export function transcriptDetails(file: TranscriptFile | null): { model: string 
 }
 
 /**
- * A Claude session's context size, read from its transcript (architecture.md § Context meter): the latest main-chain request's size, the first
+ * A Claude session's context size, read from its transcript: the latest main-chain request's size, the first
  * time from the last `CONTEXT_TAIL_BYTES` of the file and then from what was appended, so a server restart reads it again without a turn, and the
  * size its latest automatic compaction happened at, the session's own threshold. A new transcript file, after `/clear` or a resume, starts
  * unknown, and so does a replaced one, read again from its tail.

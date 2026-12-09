@@ -1,4 +1,4 @@
-// What the page keeps on this device (architecture.md § Web page): every read and write of local and session storage goes through here. It is
+// What the page keeps on this device: every read and write of local and session storage goes through here. It is
 // best effort: a browser without storage, one that refuses it, or one out of space reads as nothing kept and refuses the write, and never
 // throws to the feature, so a storage failure cannot fail a send, an upload or a draw.
 

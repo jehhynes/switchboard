@@ -33,7 +33,7 @@ describe('Codex app-server sessions', () => {
     expect(h.store.sessions.session('s1')).toMatchObject({state:'ended',released:true});
     h.store.close();
   });
-  it('releases a thread its provider finds idle past the limit, never while it waits on a usage limit (PRD R107, R111)', () => {
+  it('releases a thread its provider finds idle past the limit, never while it waits on a usage limit', () => {
     const h = new Harness({settings:settings({sessions:{provider:'codex',installHooks:false}})}); start(h);
     h.act({type:'state-observed',sessionId:'s1',state:'failed',detail:'rate_limit',limit:{kind:'usage',window:null,resetsAt:h.now+3_600_000,exact:true,cli:false,message:null}});
     expect(h.act({type:'idle-release',sessionId:'s1'})).toEqual([]);

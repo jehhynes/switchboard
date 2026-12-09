@@ -80,7 +80,7 @@ describe('readBoardTickets', () => {
     }
   });
 
-  it("reads a work item's ID, null for a pool ticket (PRD R121), through the page's origin on another device", async () => {
+  it("reads a work item's ID, null for a pool ticket, through the page's origin on another device", async () => {
     const cards = [{ ...needs, workItemId: 7 }, { ...working, workItemId: null }];
     const fetchUrl = vi.fn(reply(200, JSON.stringify({ cards })));
 

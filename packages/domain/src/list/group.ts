@@ -53,11 +53,11 @@ export function backgroundLabel(counts: BackgroundCounts): string {
 
 /**
  * The state detail of an `idle` Code Mode or Codex app-server task session whose turn ended with a question card no message has answered yet,
- * so its work item waits on the operator's answer (PRD R103).
+ * so its work item waits on the operator's answer.
  */
 export const QUESTION_CARD = 'question-card';
 
-/** A session whose turn ended asking lettered questions in a reply or a status that no message has answered yet (PRD R103). */
+/** A session whose turn ended asking lettered questions in a reply or a status that no message has answered yet. */
 export function waitsOnCard(session: { state: Session['state']; stateDetail?: string | null } | null | undefined): boolean {
   return session != null && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
 }
@@ -71,24 +71,24 @@ function idleStandalone(item: Grouped): boolean {
   return item.status === 'running' && (item.interactive || latest?.promptless === true) && (latest?.state === 'idle' || latest?.state === 'ended');
 }
 
-/** The work item failed because its latest triage failed, so Retry triages it again and it waits in Unstarted (PRD R27, R34). */
+/** The work item failed because its latest triage failed, so Retry triages it again and it waits in Unstarted. */
 export function failedAtTriage(item: Pick<WorkItem, 'status'> & { triage: Pick<Triage, 'error'> | null }): boolean {
   return item.status === 'failed' && item.triage?.error != null;
 }
 
-/** Retry applies (PRD R34): the work item failed, or its setup stopped at a usage limit, which blocks it as a wait rather than failing it (PRD R111). */
+/** Retry applies: the work item failed, or its setup stopped at a usage limit, which blocks it as a wait rather than failing it. */
 export function retries(item: Pick<WorkItem, 'status' | 'error'>): boolean {
   return item.status === 'failed' || (item.status === 'blocked' && item.error === SETUP_AT_LIMIT);
 }
 
-/** The latest session while it has not ended; an earlier session left open idle in VS Code is not the work item's (PRD R17). */
+/** The latest session while it has not ended; an earlier session left open idle in VS Code is not the work item's. */
 export function activeSession<S extends Pick<Session, 'state'>>(item: { sessions: S[] }): S | null {
   const latest = item.sessions.at(-1);
 
   return latest !== undefined && latest.state !== 'ended' ? latest : null;
 }
 
-/** A task session's done report whose first read still listed the ticket, on a work item the second read can still settle; `check` is the session's pending done check (PRD R10). */
+/** A task session's done report whose first read still listed the ticket, on a work item the second read can still settle; `check` is the session's pending done check. */
 export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Session, 'kind' | 'outcome'>, check: DoneCheck | null): boolean {
   return check !== null && session.kind === 'task' && session.outcome === 'done' && (item.status === 'running' || item.status === 'awaiting-approval');
 }
@@ -97,8 +97,8 @@ export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Sess
 type Asking = Pick<WorkItem, 'status'> & { sessions: (Pick<Session, 'state' | 'outcome'> & { stateDetail?: string | null })[] };
 
 /**
- * A question waits on the operator: the session waits on it, its turn ended with an unanswered question card (PRD R103), or Open in Claude or
- * Codex stopped it and it has not run since (PRD R70). A queued, triaged or failed work item has moved on from an opened question.
+ * A question waits on the operator: the session waits on it, its turn ended with an unanswered question card, or Open in Claude or
+ * Codex stopped it and it has not run since. A queued, triaged or failed work item has moved on from an opened question.
  */
 export function waitsOnQuestion(item: Asking): boolean {
   const latest = item.sessions.at(-1);
@@ -107,13 +107,13 @@ export function waitsOnQuestion(item: Asking): boolean {
   return latest?.state === 'waiting' || (waitsOnCard(latest) && item.status === 'running') || opened;
 }
 
-/** The work item waits on the operator's answer or fix: it is blocked or failed, or a question waits on the operator (PRD R27). */
+/** The work item waits on the operator's answer or fix: it is blocked or failed, or a question waits on the operator. */
 export function blocksOnYou(item: Asking): boolean {
   return item.status === 'blocked' || item.status === 'failed' || waitsOnQuestion(item);
 }
 
 /**
- * PRD R27 checks Done first, then Unstarted, which includes triage in progress or failed, then Ready for review for a work item that has been
+ * Checks Done first, then Unstarted, which includes triage in progress or failed, then Ready for review for a work item that has been
  * ready, then Blocked on you, then queued starts in Unstarted, then In progress.
  */
 export function groupOf(item: Grouped): Group {
@@ -138,14 +138,14 @@ export function groupOf(item: Grouped): Group {
 }
 
 /**
- * The work item is in Ready for review, which its sessions do not decide (PRD R27): it has been ready, and it is neither done nor waiting in
+ * The work item is in Ready for review, which its sessions do not decide: it has been ready, and it is neither done nor waiting in
  * Unstarted. A ready work item keeps its place while it runs again, waits for a slot, asks a question, blocks or fails.
  */
 export function inReview(item: Pick<WorkItem, 'status' | 'readyAt'> & { triage: Pick<Triage, 'error'> | null }): boolean {
   return item.readyAt !== null && item.status !== 'done' && item.status !== 'unstarted' && item.status !== 'triaging' && !failedAtTriage(item);
 }
 
-/** Whose turn it is (PRD R27): standalone conversations between turns have none; blocked work and review wait on the operator. */
+/** Whose turn it is: standalone conversations between turns have none; blocked work and review wait on the operator. */
 export function turnOf(item: Grouped): 'operator' | 'agent' | null {
   if (idleStandalone(item)) return null;
   switch (groupOf(item)) {
@@ -160,17 +160,17 @@ export function turnOf(item: Grouped): 'operator' | 'agent' | null {
   }
 }
 
-/** An unsnoozed work item waiting on the operator, which the status bar counts and notifies (PRD R64, R65). */
+/** An unsnoozed work item waiting on the operator, which the status bar counts and notifies. */
 export function needsYou(item: Grouped & { ticket: { snoozed: boolean } }): boolean {
   return !item.ticket.snoozed && turnOf(item) === 'operator';
 }
 
-/** A session whose work item is running and not waiting on a question holds a concurrency slot (PRD R38). */
+/** A session whose work item is running and not waiting on a question holds a concurrency slot. */
 export function holdsSlot(item: Asking): boolean {
   return (item.status === 'setup' || item.status === 'running') && !waitsOnQuestion(item);
 }
 
-/** Ready for review's order: by when each work item became ready, oldest first, then by ID (PRD R27). */
+/** Ready for review's order: by when each work item became ready, oldest first, then by ID. */
 export function reviewOrder(a: Pick<WorkItem, 'id' | 'readyAt'>, b: Pick<WorkItem, 'id' | 'readyAt'>): number {
   return (a.readyAt ?? Infinity) - (b.readyAt ?? Infinity) || a.id - b.id;
 }
@@ -224,7 +224,7 @@ export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approval
         return item.approvalSends ? 'send' : 'review';
       }
 
-      // A run whose session waits for a usage limit to reset continues on its own (architecture.md § Rate limits).
+      // A run whose session waits for a usage limit to reset continues on its own.
       if ((item.status === 'running' || item.status === 'setup') && waitsOnLimit(activeSession(item))) {
         return 'limited';
       }
@@ -247,14 +247,14 @@ export function triageLabel(source: string, namespaces: Record<string, string>):
 }
 
 /**
- * The playbook slot of an ad-hoc work item, by how it was made: `session` for a standalone session (PRD R122), `registered` for one with
+ * The playbook slot of an ad-hoc work item, by how it was made: `session` for a standalone session, `registered` for one with
  * no prompt, which only a session registered under an earlier server made, else `ad-hoc`.
  */
 export function adhocLabel(item: { prompted: boolean; interactive?: boolean | undefined }): 'ad-hoc' | 'registered' | 'session' {
   return item.interactive === true ? 'session' : item.prompted ? 'ad-hoc' : 'registered';
 }
 
-/** The prompt a work item without a playbook runs, an ad-hoc one's (PRD R6), which Start with prompt… edits and History shows; else null. */
+/** The prompt a work item without a playbook runs, an ad-hoc one's, which Start with prompt… edits and History shows; else null. */
 export function ownPrompt(item: Pick<WorkItem, 'playbook' | 'taskPrompt'>): string | null {
   return item.playbook === null ? item.taskPrompt : null;
 }

@@ -1,6 +1,6 @@
 /**
  * Closes a node-pty pseudo-terminal without killing its program, so the program sees its terminal go and runs its own cleanup: Claude Code
- * ends its shell commands and logs `SessionEnd` (mechanics M78). node-pty's `kill()` does not do this on Windows: it kills the program first.
+ * ends its shell commands and logs `SessionEnd`. node-pty's `kill` does not do this on Windows: it kills the program first.
  * The Windows close uses node-pty's private agent, checked here because a node-pty upgrade can change it (package.json pins the version).
  * Returns false when this pseudo-terminal offers no close, so the caller ends the process tree instead.
  */
@@ -33,9 +33,9 @@ export function closePseudoTerminal(pty: unknown, platform: NodeJS.Platform = pr
 }
 
 /**
- * Frees what node-pty keeps after a Windows program exits: node-pty 1.1.0 ends its output-pipe Worker thread only in `kill()`, which the holder
+ * Frees what node-pty keeps after a Windows program exits: node-pty 1.1.0 ends its output-pipe Worker thread only in `kill`, which the holder
  * never calls, and never closes the input pipe, so without this each ended session keeps a thread, a pipe handle and, through the Worker's
- * listeners, its pseudo-terminal and screen (mechanics M168). Uses node-pty's private agent, checked as `closePseudoTerminal` checks it.
+ * listeners, its pseudo-terminal and screen. Uses node-pty's private agent, checked as `closePseudoTerminal` checks it.
  * Returns what it freed; nothing on other platforms, where node-pty frees its pseudo-terminal itself.
  */
 export function releasePseudoTerminal(pty: unknown, platform: NodeJS.Platform = process.platform): Array<'worker' | 'input'> {

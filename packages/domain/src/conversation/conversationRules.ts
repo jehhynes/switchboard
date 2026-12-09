@@ -1,13 +1,13 @@
 import type { ProviderInstructions } from '../contract/provider.js';
 
-/** The environment variable naming a Code Mode session's artifact folder (architecture.md § Artifacts), which the rules name. */
+/** The environment variable naming a Code Mode session's artifact folder, which the rules name. */
 export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';
 
 /**
- * The conversation rules of a Code Mode session's prompt (architecture.md § Conversation): the tags and the question shape
+ * The conversation rules of a Code Mode session's prompt: the tags and the question shape
  * the web page's conversation reads, from claude-collab's `instructions/live-collaboration.md`, and the provider's lines on its view and how to ask. They never change how a session writes, its length,
- * format or verbosity (voice-design decision 21), except how it asks the operator a question (PRD R103), the one place the card's usefulness depends on the content, when it writes its state (PRD R98), which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, as claude-collab's replies did, so the view can show the rest first. Each slice of the view adds the rules for what it shows, so a session is never told to write
- * what nothing reads; the contract hook gives a resumed or compacted session the current rules. `lines` are the provider's own, left out for a provider not registered. `artifactsDir` is the session's artifact folder (architecture.md § Artifacts), which its environment
+ * format or verbosity (voice-design decision 21), except how it asks the operator a question, the one place the card's usefulness depends on the content, when it writes its state, which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, as claude-collab's replies did, so the view can show the rest first. Each slice of the view adds the rules for what it shows, so a session is never told to write
+ * what nothing reads; the contract hook gives a resumed or compacted session the current rules. `lines` are the provider's own, left out for a provider not registered. `artifactsDir` is the session's artifact folder, which its environment
  * also names; the artifact rules say only where and how to write an artifact, not when or how much. The dictation section tells it how to read a message the page dictated.
  */
 export function conversationRules(artifactsDir: string, lines: ProviderInstructions['rules'] | undefined): string {
@@ -47,7 +47,7 @@ ${artifactRules(artifactsDir)}`;
 }
 
 /**
- * How to read a dictated message (architecture.md § Dictation), from claude-collab's `instructions/live-collaboration.md`: what `[voice]` means,
+ * How to read a dictated message, from claude-collab's `instructions/live-collaboration.md`: what `[voice]` means,
  * never how to write the reply.
  */
 export const DICTATION_RULES = `## Dictated messages

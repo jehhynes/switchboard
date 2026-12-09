@@ -163,7 +163,7 @@ describe('the page in use', () => {
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
 
     await hello(FakeSource.last!);
-    // The unread reply's dot is its plain bullet: unread replies are marked only on conversations not selected (PRD R100).
+    // The unread reply's dot is its plain bullet: unread replies are marked only on conversations not selected.
     expect(root.querySelector('.reply[data-unread="r1"] .dot')!.getAttribute('title')).toBeNull();
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
@@ -222,7 +222,7 @@ describe('the page in use', () => {
     expect(location.hash).toBe('#w=1&t=history');
     await hello(source);
     expect(root.classList.contains('listing')).toBe(false);
-    // Where the column folds into the conversation's strip, the opening shows the Chat tab (PRD R109), and the address follows it.
+    // Where the column folds into the conversation's strip, the opening shows the Chat tab, and the address follows it.
     expect(root.querySelector<HTMLElement>('#head .tab.selected')?.dataset['tab']).toBe('conversation');
     expect(location.hash).toBe('#w=1');
     if (root.querySelector('#head [data-action="artifact"][data-path="chat/plan.md"]') === null) {
@@ -326,7 +326,7 @@ describe('the page in use', () => {
       await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] });
       await flush();
 
-      // Where the column folds into the conversation's strip, the opening shows Chat (PRD R109) and the route's tab waits for the column.
+      // Where the column folds into the conversation's strip, the opening shows Chat and the route's tab waits for the column.
       if (width < 1000) {
         expect(root.querySelector<HTMLElement>('#head .tabs [role="tab"][aria-selected="true"]')?.dataset['tab']).toBe('conversation');
         expect(location.hash).toBe('#w=1');

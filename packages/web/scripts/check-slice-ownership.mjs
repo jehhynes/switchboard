@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import * as ts from 'typescript/ast';
 import { API, TypeFlags, isUnionType } from 'typescript/sync';
 
-// The page's state rule (store.ts, architecture.md § Web page, State): each slice has one owner, the module that takes its writer from the
+// The page's state rule (store.ts): each slice has one owner, the module that takes its writer from the
 // store, and only that module holds the writer; other features read the slice through the selectors the owner exports, and a slice's
 // value has no writable property, so what a selector returns cannot change it. Only main.ts, which puts the page together, and the slices'
 // owners use the store; any other module may name it only to take it and hand it on to the owners it builds, as an argument or a property of

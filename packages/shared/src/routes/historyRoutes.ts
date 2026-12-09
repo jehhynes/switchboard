@@ -1,4 +1,4 @@
-// A ticket's History (architecture.md § Web page, History, PRD R109): its view as the server builds it and the page's read of it.
+// A ticket's History: its view as the server builds it and the page's read of it.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { arrayOf, expecting, integerSchema, nullOr, numberSchema, objectOf, stringSchema, viewOf } from './schema.js';
@@ -96,7 +96,7 @@ export interface TicketHistory {
   categories: HistoryCategory[];
 }
 
-/** A ticket's History (PRD R109). 409 for a ticket the store does not know. */
+/** A ticket's History. 409 for a ticket the store does not know. */
 export const TICKET_HISTORY: Route<{ ticketId: number }, TicketHistory> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-history`,

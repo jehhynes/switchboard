@@ -1,4 +1,4 @@
-// Versions for the files the page reads (architecture.md § Web page).
+// Versions for the files the page reads.
 
 let reads = 0;
 

@@ -60,7 +60,7 @@ function at(now: number): StatusContext & { actions: StopSession[] } {
   return { now, stopTarget: (one) => ({ sessionId: one.id, provider: one.provider, shortId: one.shortId }), actions: [] };
 }
 
-describe('applyPoll (PRD R7, R10, R85)', () => {
+describe('applyPoll', () => {
   it('writes a ticket the source lists twice as its entries say in order, the second reading the ticket and work item the first wrote', () => {
     const { store, applier } = open();
     const context = at(NOW);
@@ -75,7 +75,7 @@ describe('applyPoll (PRD R7, R10, R85)', () => {
     expect(context.actions).toEqual([]);
   });
 
-  it('makes done, as unassigned and after its ticket is written, only a departing work item with no active session, unassigns one with an active session and deletes one with none (PRD R10)', () => {
+  it('makes done, as unassigned and after its ticket is written, only a departing work item with no active session, unassigns one with an active session and deletes one with none', () => {
     const { store, applier } = open();
 
     applyPoll(applier, pollOf([listed('1', 'assigned'), listed('2', 'assigned'), listed('3', 'assigned')]), at(NOW));
@@ -95,7 +95,7 @@ describe('applyPoll (PRD R7, R10, R85)', () => {
     expect(context.actions).toEqual([]);
   });
 
-  it("releases an older held session whose turn ended once its departing work item is done, and asks for that release's stop (PRD R39)", () => {
+  it("releases an older held session whose turn ended once its departing work item is done, and asks for that release's stop", () => {
     const { store, applier } = open();
 
     applyPoll(applier, pollOf([listed('1', 'assigned')]), at(NOW));
@@ -113,7 +113,7 @@ describe('applyPoll (PRD R7, R10, R85)', () => {
     expect(context.actions).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'claude', shortId: null, reason: 'release' }]);
   });
 
-  it('clears a released claim before the ticket is written, so the returned ticket arrives with a work item (PRD R85)', () => {
+  it('clears a released claim before the ticket is written, so the returned ticket arrives with a work item', () => {
     const { store, applier, facts } = open();
 
     applyPoll(applier, pollOf([listed('1', 'neither')]), at(NOW));

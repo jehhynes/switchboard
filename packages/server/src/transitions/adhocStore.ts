@@ -31,7 +31,7 @@ function writeAdhoc(store: AdhocStore, changes: AdhocChanges): number {
   return item.id;
 }
 
-/** A typed prompt (PRD R6); `providerRefusal` says why the chosen provider cannot take it, or is null. */
+/** A typed prompt; `providerRefusal` says why the chosen provider cannot take it, or is null. */
 export function applyPrompt(store: AdhocStore, event: PromptEvent, providerRefusal: string | null, now: number): Applied<CommandFact> {
   const outcome = prompt({ key: nextKey(store.work), providerRefusal }, event, now);
 
@@ -44,14 +44,14 @@ export interface PromptContext {
   providerRefusal(provider: Provider | undefined): string | null;
 }
 
-/** The ad-hoc source's operator commands the flow applies by their event's type: a typed prompt. The log keeps no prompt (PRD R59). */
+/** The ad-hoc source's operator commands the flow applies by their event's type: a typed prompt. The log keeps no prompt. */
 export const ADHOC_COMMANDS: SourceCommands<PromptEvent, AdhocStore, PromptContext, CommandFact> = {
   adhoc: {
     apply: (store, event, { now, providerRefusal }) => applyPrompt(store, event, providerRefusal(event.provider), now),
   },
 };
 
-/** A standalone session's work item (PRD R122), which the caller starts its session in. */
+/** A standalone session's work item, which the caller starts its session in. */
 export function applyNewSession(store: AdhocStore, event: NewSessionEvent, providerRefusal: string | null, now: number): Applied<never> {
   const outcome = newSession({ key: nextKey(store.work), providerRefusal }, event, now);
 

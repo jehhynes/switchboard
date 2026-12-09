@@ -1,4 +1,4 @@
-// The server log's page route (architecture.md § Web page, Server log): a fixed log's tail, read by the page's sign-in alone, with no page key.
+// The server log's page route: a fixed log's tail, read by the page's sign-in alone, with no page key.
 import { READ_MS } from './route.js';
 import type { Route } from './route.js';
 import { booleanSchema, isObject, numberSchema, objectOf, stringSchema } from './schema.js';

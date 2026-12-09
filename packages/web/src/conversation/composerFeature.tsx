@@ -1,4 +1,4 @@
-// The composer of the shown work item (architecture.md § Web page): what its box holds and what each of its controls does. The `composer`
+// The composer of the shown work item: what its box holds and what each of its controls does. The `composer`
 // slice holds the work item whose draft the box holds, its text, the live words, whether a message is on its way and what was not sent; only
 // this module writes it. It follows the session shown and the connection from their slices, and draws the composer again on each change of
 // them, of its own slice or of its parts' slices. Its parts keep their own work: the kept drafts (drafts.ts), the sends (messageSends.ts), the
@@ -344,7 +344,7 @@ export function composerFeature(
     // The conversation follows the composer's sends to its end.
     set({ sending: true });
 
-    // A draft with dictated words goes as dictated (architecture.md § Dictation).
+    // A draft with dictated words goes as dictated.
     const dictated = from !== null && isDictated(from);
     const answer = await sends.send(from, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, message, command, dictated);
 

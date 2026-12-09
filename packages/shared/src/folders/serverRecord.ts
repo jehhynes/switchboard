@@ -1,6 +1,6 @@
 export const SERVER_NAME = 'volant';
 export const PROTOCOL = 1;
-/** The server's fixed loopback extension port, which the Chrome extension reads (PRD R56). */
+/** The server's fixed loopback extension port, which the Chrome extension reads. */
 export const EXTENSION_PORT = 47615;
 /** The browser extension's key-derived ID, checked by extensions/chrome/src/test/manifest.test.ts. */
 export const BROWSER_EXTENSION_ID = 'hlbibnhgkgnjkbfledhgjblacloneije';
@@ -13,7 +13,7 @@ export interface ServerRecord {
   build: string;
   /** The folder holding settings.json. */
   configDir: string;
-  /** The server's runtime, `process.execPath`: Node.js from `server.js start` (PRD R71). */
+  /** The server's runtime, `process.execPath`: Node.js from `server.js start`. */
   execPath: string;
   port: number;
   token: string;

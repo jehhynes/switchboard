@@ -1,5 +1,5 @@
 import type { ItemView } from '@volant/shared/routes/conversationRoutes';
-// The composer box's input state besides its text (architecture.md § Conversation view, Composer): the slash command chosen from the list,
+// The composer box's input state besides its text: the slash command chosen from the list,
 // the walk through earlier messages and the `@` or `/` list's request still on its way. Every change of the box's text goes through it.
 
 /** Whether `text` is one line that is `chosen` alone or followed by a space, so it still names the command chosen from the list. */

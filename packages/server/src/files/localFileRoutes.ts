@@ -1,4 +1,4 @@
-// The page's local file routes (architecture.md § Web page, Local files): a file's or folder's view, and a picture's, PDF's, recording's or
+// The page's local file routes: a file's or folder's view, and a picture's, PDF's, recording's or
 // video's bytes, read for the page key's selected conversation.
 import { createHash } from 'node:crypto';
 import { LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
@@ -37,8 +37,8 @@ export interface PageLocalFilesDeps {
 
 /**
  * Opens what a link in the page's selected conversation names, inside the conversation's folders: its own, each of its work item's sessions'
- * working folder and scratchpad, and its ticket's worktree and repository root (architecture.md § Web page); for a paired device, only the current
- * session's working folder and those checkouts (architecture.md § Remote access). Open report's draft, which may lie outside them, opens as that one
+ * working folder and scratchpad, and its ticket's worktree and repository root; for a paired device, only the current
+ * session's working folder and those checkouts. Open report's draft, which may lie outside them, opens as that one
  * file, and a file that is one of the work item's artifacts as that artifact.
  */
 export function pageLocalFiles({ store, settings, model, providerRoots, volantFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {

@@ -1,4 +1,4 @@
-// The page's connection to its server (architecture.md § Web page, Connection): one state for every surface, the same on this computer and on a
+// The page's connection to its server: one state for every surface, the same on this computer and on a
 // paired device. The page owns its stream: it closes it on any error and opens a new one with backoff, never leaving it to the browser's own
 // reconnect, so a refused connection and the 502 `tailscale serve` answers for a stopped server behave the same. It never reloads the page.
 

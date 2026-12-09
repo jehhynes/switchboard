@@ -106,7 +106,7 @@ export function busyWith(activity: Activity): readonly string[] {
   return paused.busy;
 }
 
-/** A fake for the Codex app-server runner, whose starts give the session a thread at once, so no test starts a Codex daemon (PRD R107). */
+/** A fake for the Codex app-server runner, whose starts give the session a thread at once, so no test starts a Codex daemon. */
 export function appServerRunner(): SessionRunner {
   return {
     start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),

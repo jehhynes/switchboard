@@ -2,13 +2,13 @@ import type { CodexPermissionMode } from './settings.js';
 
 /**
  * Each mode as config overrides, which both `exec` and `exec resume` take; resume keeps the sandbox but takes the approval
- * policy from the config, so every run passes them (mechanics M31). `auto` is `--approve-for-me`, the workspace-write sandbox
+ * policy from the config, so every run passes them. `auto` is `--approve-for-me`, the workspace-write sandbox
  * with escalations reviewed automatically, plus network access.
  */
 export function modeArgs(mode: CodexPermissionMode): string[] {
   switch (mode) {
     // A workspace-write sandbox blocks network access, which skills need for gh and the like, and a model does not always ask
-    // to escalate a refused call (GC M46, mechanics M31).
+    // to escalate a refused call.
     case 'auto':
       return ['-c', 'approval_policy="on-request"', '-c', 'approvals_reviewer="auto_review"', '-c', 'sandbox_mode="workspace-write"', '-c', 'sandbox_workspace_write.network_access=true'];
     case 'plan':
@@ -27,7 +27,7 @@ export function tomlString(text: string): string {
 
 /**
  * A prompt that starts with a skill invocation, `/<name>`, starts with `$<name>` instead: Codex injects a `$` skill, while it
- * reads a `/` skill only if the model chooses to and its sandbox allows the read (mechanics M31). A path has a second slash.
+ * reads a `/` skill only if the model chooses to and its sandbox allows the read. A path has a second slash.
  */
 export function codexPrompt(prompt: string): string {
   return prompt.replace(/^\/([A-Za-z0-9][\w:-]*)(?=\s|$)/, '$$$1');

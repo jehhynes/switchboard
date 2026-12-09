@@ -8,14 +8,14 @@ import type { SessionFact } from '@volant/domain/transitions/sessionHistory';
 import { editedPrompt, textOf } from '@volant/domain/transitions/workItemCommands';
 
 // How the activity log records each event the flow handles: who caused it, what it names, and the History fact of a transition whose fact is
-// known before it applies or of a refused request (PRD R59).
+// known before it applies or of a refused request.
 
 const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment']);
 
 const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
 
 /**
- * Whether the event is logged even when it changes nothing, because it records a request, a report or an outcome (PRD R59): a stop that ended a
+ * Whether the event is logged even when it changes nothing, because it records a request, a report or an outcome: a stop that ended a
  * resume is one, since the resume left the session ended with the outcome and status an earlier stop may have set already. The rest, such as
  * polls and roster reads, are logged only when they change a row.
  */
@@ -85,7 +85,7 @@ export function factOf(store: Store, event: FlowEvent): HistoryFact | null {
 }
 
 /**
- * The fact of an operator's request or a session's report that was refused, so History words what was asked with the refusal (PRD R59); null
+ * The fact of an operator's request or a session's report that was refused, so History words what was asked with the refusal; null
  * for another event.
  */
 export function requestFact(event: FlowEvent): HistoryFact | null {
@@ -178,7 +178,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
     return session === null ? none : ofItem(session.workItemId, session.id);
   }
 
-  // The ticket's log keeps the delete, because the work item's own log is deleted with it (PRD R120).
+  // The ticket's log keeps the delete, because the work item's own log is deleted with it.
   if (event.type === 'delete') {
     return { ...none, ticketId: store.work.workItem(event.workItemId)?.ticketId ?? null };
   }
@@ -207,7 +207,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
   return none;
 }
 
-/** The event as the activity log records it (PRD R59). */
+/** The event as the activity log records it. */
 export function eventRecord(store: Store, event: FlowEvent, at: number): EventRecord {
   return { at, type: event.type, actor: actorOf(event.type), ...subjectOf(store, event), triageId: 'triageId' in event ? event.triageId : null };
 }

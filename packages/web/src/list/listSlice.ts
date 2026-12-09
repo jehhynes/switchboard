@@ -1,4 +1,4 @@
-// The list slice (architecture.md § Web page, State): the list the server sends the page, its groups of rows and its header, from the stream's
+// The list slice: the list the server sends the page, its groups of rows and its header, from the stream's
 // `hello` and `list` events, and the row selectors other features read. Only this module writes it.
 import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
@@ -14,7 +14,7 @@ export interface Listed {
 }
 
 /**
- * The groups without Open in VS Code, the open with no file, which the server runs with `row-command`, for a paired device's page (PRD R126):
+ * The groups without Open in VS Code, the open with no file, which the server runs with `row-command`, for a paired device's page:
  * VS Code starts on the computer that runs the server, where the operator using the device is not, and a phone or tablet cannot run it.
  */
 function withoutVsCode(groups: readonly PageGroup[]): readonly PageGroup[] {

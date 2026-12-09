@@ -57,7 +57,7 @@ function at(now: number) {
   return { now, stopTarget: () => null, actions: { push: () => expect.unreachable('No session stops.') } };
 }
 
-describe('applyTriageStart and applyTriageEnd (PRD R10, R27, R34)', () => {
+describe('applyTriageStart and applyTriageEnd', () => {
   const config: TriageConfig = { playbooks: playbooks(), sources: settings().sources, triage: settings().triage };
 
   /** A triaging work item on ticket 1 with its triage started. */
@@ -73,7 +73,7 @@ describe('applyTriageStart and applyTriageEnd (PRD R10, R27, R34)', () => {
 
   const failed = (triageId: number) => ({ type: 'triage-failed', triageId, error: 'The classifier timed out.', context: null }) as const;
 
-  it('writes the result and the playbook before the status, which queues the work item when its playbook starts by itself (PRD R15, R27)', () => {
+  it('writes the result and the playbook before the status, which queues the work item when its playbook starts by itself', () => {
     const { store, applier, item, triageId, facts } = triaging();
     const writes: string[] = [];
     const work = new Proxy(store.work, {
@@ -92,7 +92,7 @@ describe('applyTriageStart and applyTriageEnd (PRD R10, R27, R34)', () => {
     expect(facts).toEqual([expect.objectContaining({ type: 'triaged', playbook: 'dev:develop' })]);
   });
 
-  it('leaves a work item whose playbook waits for Start unstarted, and one whose triage found nothing new unstarted with why (PRD R15, R80)', () => {
+  it('leaves a work item whose playbook waits for Start unstarted, and one whose triage found nothing new unstarted with why', () => {
     const waits = triaging();
 
     applyTriageEnd(waits.applier, config, { type: 'triage-succeeded', triageId: waits.triageId, context: '', playbook: 'dev:question', immediacy: null, severity: null, model: null }, NOW + 1);
@@ -117,7 +117,7 @@ describe('applyTriageStart and applyTriageEnd (PRD R10, R27, R34)', () => {
     expect(facts).toEqual([{ type: 'triage-failed', error: 'The classifier timed out.' }]);
   });
 
-  it('deletes a work item whose ticket left during its triage before a session (PRD R10)', () => {
+  it('deletes a work item whose ticket left during its triage before a session', () => {
     const { store, applier, item, triageId } = triaging();
 
     store.work.updateWorkItem(item.id, { unassignedAt: NOW });
@@ -126,7 +126,7 @@ describe('applyTriageStart and applyTriageEnd (PRD R10, R27, R34)', () => {
     expect(store.work.workItem(item.id)).toBeNull();
   });
 
-  it('stores a triage that cannot start and fails its work item with the same error (PRD R34)', () => {
+  it('stores a triage that cannot start and fails its work item with the same error', () => {
     const { store, applier } = open();
 
     applyPoll(applier, pollOf([listed('1', 'assigned')]), at(NOW));

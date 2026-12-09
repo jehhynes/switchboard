@@ -1,4 +1,4 @@
-// The tabs of a strip as one ordered list (architecture.md § Web page), which the conversation's strip and the side column's switch both draw, so
+// The tabs of a strip as one ordered list, which the conversation's strip and the side column's switch both draw, so
 // both show the same tabs in the same order at every width.
 import type { ComponentType, VNode } from 'preact';
 import type { Route } from '../shell/route.js';
@@ -63,7 +63,7 @@ export interface TabPane {
 }
 
 /**
- * A kind of tab with what the page does with it (architecture.md § Web page, Tabs): the page offers an address to each kind in turn, draws the
+ * A kind of tab with what the page does with it: the page offers an address to each kind in turn, draws the
  * pane of the kind shown, and closes a tab and shows its neighbour through the tab's kind.
  */
 export interface TabKind extends StripKind {

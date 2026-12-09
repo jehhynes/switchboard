@@ -4,18 +4,18 @@ import type { Ticket, WorkItem, Provider } from '../model.js';
 import { adhocIdentity, builtInSource } from '../sources/builtInSources.js';
 
 /**
- * The ad-hoc source's work: a typed prompt and a standalone session (PRD R6, R122). Each transition takes the records it declares and the
- * event, and returns a refusal or the changes the caller writes in the event's transaction (architecture.md § Transitions).
+ * The ad-hoc source's work: a typed prompt and a standalone session. Each transition takes the records it declares and the
+ * event, and returns a refusal or the changes the caller writes in the event's transaction.
  */
 
-/** A standalone session's title until its first message titles it (architecture.md § Standalone sessions). */
+/** A standalone session's title until its first message titles it. */
 export const NEW_SESSION_TITLE = 'New session';
 
-/** `start` queues the work item to run now; otherwise it waits `unstarted` for Start (PRD R6). */
+/** `start` queues the work item to run now; otherwise it waits `unstarted` for Start. */
 export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null };
-/** A standalone session (PRD R122), empty or with `prompt` as its first message. */
+/** A standalone session, empty or with `prompt` as its first message. */
 export type NewSessionEvent = { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string };
-/** A title for a standalone session's conversation: its provider's, as `origin` says, or its first message's when absent (architecture.md § Standalone sessions). */
+/** A title for a standalone session's conversation: its provider's, as `origin` says, or its first message's when absent. */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'provider-manual' | 'provider-auto' };
 export type AdhocEvent = PromptEvent | NewSessionEvent;
 
@@ -57,7 +57,7 @@ export interface AdhocInsert {
 
 /**
  * An ad-hoc ticket under `key` and its work item: queued when the operator chose Start automatically, otherwise unstarted, and running for a
- * session that starts or runs now (PRD R6, R122).
+ * session that starts or runs now.
  */
 export function adhocInsert(key: string, adhoc: NewAdhoc, now: number): AdhocInsert {
   const { prompt, title, repoRoot, status, provider, interactive = false } = adhoc;
@@ -109,7 +109,7 @@ function modelSet(model: string | null | undefined): Partial<NewWorkItem> {
   return model != null ? { model: model.trim() } : {};
 }
 
-/** PRD R6: a typed prompt becomes an ad-hoc ticket in the chosen repository, titled by its first line. */
+/** a typed prompt becomes an ad-hoc ticket in the chosen repository, titled by its first line. */
 export function prompt({ key, providerRefusal }: AdhocRecords, event: PromptEvent, now: number): Outcome<AdhocChanges, CommandFact> {
   const title = firstLine(event.prompt);
   const refused =
@@ -125,7 +125,7 @@ export function prompt({ key, providerRefusal }: AdhocRecords, event: PromptEven
 }
 
 /**
- * PRD R122: a standalone session in its own running work item, empty or with its first message, which titles it until the provider names it.
+ * a standalone session in its own running work item, empty or with its first message, which titles it until the provider names it.
  * The caller starts its session.
  */
 export function newSession({ key, providerRefusal }: AdhocRecords, event: NewSessionEvent, now: number): Outcome<AdhocChanges> {

@@ -9,7 +9,7 @@ import { TranscriptFile } from '../../transcript/file.js';
 const NOW = Date.UTC(2026, 10, 20, 17, 34, 30);
 const RESET = Date.UTC(2026, 10, 20, 18, 20);
 
-// Scrubbed from Claude Code 2.1.329 transcripts of 2026-11-20 (mechanics M100).
+// Scrubbed from Claude Code 2.1.329 transcripts of 2026-11-20.
 const prompt = { type: 'user', message: { role: 'user', content: 'Review the PR.' }, origin: { kind: 'human' } };
 const usage = {
   type: 'assistant',
@@ -39,7 +39,7 @@ const toolResult = { type: 'user', message: { role: 'user', content: [{ type: 't
 const reset = { type: 'system', subtype: 'informational', content: 'Usage limit reset · Continuing automatically' };
 const continued = { type: 'user', message: { role: 'user', content: 'Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.' }, isMeta: true, origin: { kind: 'auto-continuation' } };
 
-describe('resetFromText (mechanics M100)', () => {
+describe('resetFromText', () => {
   it('reads a time today in the named zone, with or without minutes', () => {
     expect(resetFromText("You've hit your 5-hour limit · resets 1:20pm (America/New_York)", NOW)).toBe(RESET);
     expect(resetFromText("You've hit your session limit · resets 11pm (America/New_York)", NOW)).toBe(Date.UTC(2026, 10, 21, 4, 0));
@@ -67,7 +67,7 @@ describe('resetFromText (mechanics M100)', () => {
   });
 });
 
-describe('limitFromTranscript (mechanics M100)', () => {
+describe('limitFromTranscript', () => {
   it("reads a refused request's usage limit from its fields, and Claude Code's own wait after it, which says Claude Code continues it", () => {
     expect(limitFromTranscript([prompt, usage], NOW)).toEqual({ kind: 'usage', window: 'five_hour', resetsAt: RESET, exact: true, cli: false, message: usage.message.content[0]!.text });
     expect(limitFromTranscript([prompt, usage, wait], NOW)).toMatchObject({ resetsAt: RESET, exact: true, cli: true });

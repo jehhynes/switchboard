@@ -46,7 +46,7 @@ describe('readSnoozed', () => {
     }
   });
 
-  it('reads the server through the page\'s origin for a copy another computer\'s server gave (PRD R121)', async () => {
+  it('reads the server through the page\'s origin for a copy another computer\'s server gave', async () => {
     const fetchUrl = vi.fn(reply(200, '{"urls":[]}'));
 
     expect(await readSnoozed(fetchUrl, remoteRoutes('https://pc.tail.ts.net'))).toEqual([]);
@@ -78,7 +78,7 @@ describe('readSnoozed', () => {
   });
 });
 
-describe('readLocalPage (PRD R69)', () => {
+describe('readLocalPage', () => {
   it("names this computer's page by the first origin the server's /iframe vouches for", async () => {
     const fetchUrl = vi.fn(reply(200, '{"enabled":false,"origins":["http://127.0.0.1:47616","http://localhost:47616"]}'));
 

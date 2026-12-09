@@ -1,4 +1,4 @@
-// Held sessions (PRD R94), from More actions or a notice's Review: the `held` slice, which holds what the dialog lists and asks, its commands, and
+// Held sessions, from More actions or a notice's Review: the `held` slice, which holds what the dialog lists and asks, its commands, and
 // the dialog. Only this module writes the slice.
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { HeldView } from '@volant/shared/routes/heldRoutes';

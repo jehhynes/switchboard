@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { volantFolderOf } from './paths.js';
 
-/** The server's own settings file, `<home folder>/.volant/config.json`, which names the config folder (architecture.md § Config folder). */
+/** The server's own settings file, `<home folder>/.volant/config.json`, which names the config folder. */
 export function serverConfigPath(home: string): string {
   return join(volantFolderOf(home), 'config.json');
 }

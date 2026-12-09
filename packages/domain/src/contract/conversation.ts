@@ -43,7 +43,7 @@ export type ConversationChange =
   | { type: 'message'; message: ConversationMessage }
   | { type: 'reply'; reply: ConversationReply }
   | { type: 'state'; state: ConversationState }
-  /** A reply's transcript copy names files outside the artifact folder as artifacts (architecture.md § Artifacts); each tag sent once per reply. */
+  /** A reply's transcript copy names files outside the artifact folder as artifacts; each tag sent once per reply. */
   | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] };
 
 /** Where a published copy came from. */
@@ -129,7 +129,7 @@ export interface SessionLog {
 /** A screen read of a held session from the holder; null when the holder is not connected or does not serve snapshots. */
 export type ReadHeldScreen = (session: string, scrollback: number) => Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null>;
 
-/** Typing into held sessions (architecture.md § Typing a message): the server's input reservation and the holder's `write`. */
+/** Typing into held sessions: the server's input reservation and the holder's `write`. */
 export interface HeldInput {
   /** Reserves the session's input for a message (`send`) or an answer to what it waits on (`answer`). */
   reserve(sessionId: string, launch: string | null, kind: 'send' | 'answer'): Promise<Reservation>;
@@ -178,9 +178,9 @@ export interface ConversationAdapter {
   cannotSend(session: Session): string | null;
   close(): void;
   requests?(session: Session): NativeRequest[];
-  /** The session's context size as last read (architecture.md § Context meter), or null while it is not known. */
+  /** The session's context size as last read, or null while it is not known. */
   context?(session: Session): ContextView | null;
-  /** The context meter's details, read when the page asks (architecture.md § Context meter); the server adds the session's limit. */
+  /** The context meter's details, read when the page asks; the server adds the session's limit. */
   details?(session: Session): ProviderContextDetails | Promise<ProviderContextDetails>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
   /** A dictated message's text as the provider types it after the message's tags; the text as written for a provider that does not escape it. */
@@ -218,7 +218,7 @@ export interface ConversationPorts {
   log(line: string, level?: LogLevel): void;
 }
 
-/** A provider's conversation part: the adapter the conversation service asks for its sessions (architecture.md § Conversation). */
+/** A provider's conversation part: the adapter the conversation service asks for its sessions. */
 export interface ConversationProvider {
   conversation(ports: ConversationPorts): ConversationAdapter;
 }

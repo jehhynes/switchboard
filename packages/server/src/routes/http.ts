@@ -35,20 +35,20 @@ export interface HttpServerOptions {
   identity: ServerIdentity;
   onShutdown(): void;
   log?(line: string, level?: LogLevel): void;
-  /** `POST /restart`, from `server.js restart`: restarts the server onto the installed build once it is quiet (architecture.md § Server lifecycle). */
+  /** `POST /restart`, from `server.js restart`: restarts the server onto the installed build once it is quiet. */
   onRestart?(): ReplyTo<typeof RESTART>;
   /**
    * The declared routes: page routes, each answered only once the caller passes its access and owns the page key it names, and control-port
    * routes, each answered only with the server token.
    */
   routes?: readonly RouteHandler[];
-  /** The browser extension's routes, served under `/v1/browser/` with the page's sign-in (architecture.md § Browser extension). */
+  /** The browser extension's routes, served under `/v1/browser/` with the page's sign-in. */
   extensionRoutes?: readonly ExtensionRouteHandler[];
   /** A page's conversation stream closed, so its page key dies. */
   windowClosed?: (key: string) => void;
   /** Opens a page's conversation stream for its page key, writing each SSE frame; null for a key no page holds. */
   conversation?: (key: string, write: (frame: string) => void) => { close(): void } | null;
-  /** The web page (architecture.md § Web page); without it the server serves none. */
+  /** The web page; without it the server serves none. */
   page?: PageRoutes;
   /** The server's build, which `/page/ping` answers, so a page can tell a server that serves another page. */
   build?: string;
@@ -56,10 +56,10 @@ export interface HttpServerOptions {
   now?: () => number;
 }
 
-/** What the web page's routes read (architecture.md § Web page). */
+/** What the web page's routes read. */
 export interface PageRoutes {
   access: PageAccess;
-  /** The remote hosts and logins the page is served to through `tailscale serve` (architecture.md § Remote access); none without it. */
+  /** The remote hosts and logins the page is served to through `tailscale serve`; none without it. */
   remote?(): RemoteAccess;
   /** A file of the page itself, by its name under `/page/`, `index.html` for the page; null for none. */
   asset(name: string): { mime: string; body: Buffer | string; immutable?: boolean; gzip?: Buffer } | null;
@@ -72,15 +72,15 @@ export interface PageRoutes {
   /** The pages' scopes, which a `work-item` or `session` route is checked against before its handler runs. */
   scopes: ScopeSource;
   /**
-   * Opens a page's console on a session it shows, which the router checked (architecture.md § Web page), writing its SSE events with `send` and
+   * Opens a page's console on a session it shows, which the router checked, writing its SSE events with `send` and
    * ending the stream with `end`.
    */
   console?(scope: WorkItemScope & { sessionId: string }, send: (event: string, data: unknown) => boolean, end: () => void): { close(): void };
-  /** What the page's own routes need of the browser extension (architecture.md § Browser extension). */
+  /** What the page's own routes need of the browser extension. */
   browser?: PageBrowser;
 }
 
-/** Whether the page lets the extension frame it, and the extension's download (PRD R121, R125). */
+/** Whether the page lets the extension frame it, and the extension's download. */
 export interface PageBrowser {
   iframeEnabled?(): boolean;
   /** The extension as a zip for a page on `origin`, an HTTPS origin for another device or null for this computer; null when none is installed. */
@@ -94,16 +94,16 @@ export interface HttpServer {
   clients(): number;
   /** When the last event stream closed, or null while one is open. Starts at listen time. */
   emptySince(): number | null;
-  /** Ends the open page and console streams of remote devices whose host or login `PageRoutes.remote` no longer allows (architecture.md § Remote access). */
+  /** Ends the open page and console streams of remote devices whose host or login `PageRoutes.remote` no longer allows. */
   remoteChanged(): void;
   /**
-   * Serves the web page on `port` too, its fixed port (architecture.md § Web page), trying again while the port is taken for up to `waitMs`, as by a
+   * Serves the web page on `port` too, its fixed port, trying again while the port is taken for up to `waitMs`, as by a
    * server that is stopping. Answers null once it listens, or why not; a page link waits for the answer and then names this port, or the server's own.
    */
   listenPage(port: number, waitMs?: number): Promise<string | null>;
   /** Opens no more conversation streams, so nothing reads the app after it closes. */
   stopViews(): void;
-  /** `POST` requests on the server's and the page's ports not yet answered, so the server restarts only between them (architecture.md § Server lifecycle). */
+  /** `POST` requests on the server's and the page's ports not yet answered, so the server restarts only between them. */
   inFlight(): number;
   /** Answers every later `POST` 503 with `reason`, the first one given, while the server hands over to its successor or stops. */
   hold(reason: string): void;
@@ -114,8 +114,7 @@ export interface HttpServer {
 const CONTROL_CONTEXT: RouteContext = { key: '', remote: false };
 
 /**
- * How often each stream hears from the server: a comment, or for a web page's stream a `tick` event, which its watchdog sees (architecture.md
- * § Web page, Connection).
+ * How often each stream hears from the server: a comment, or for a web page's stream a `tick` event, which its watchdog sees.
  */
 const HEARTBEAT_MS = 15_000;
 /** How long the page's fixed port is tried again while taken. */
@@ -195,7 +194,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         : { status: 200, body: null, download };
     }),
     ...deviceRoutes({ access: page.access, remote: remoteOf, signInOf: (key) => streams.signInOf(key), endSignIn: (signIn) => streams.endSignIn(signIn) }),
-    // A one-time link to the web page, which `server.js web` hands out (architecture.md § Web page), on the page's fixed port once it is known
+    // A one-time link to the web page, which `server.js web` hands out, on the page's fixed port once it is known
     // whether the page listens there.
     handleRoute(PAGE_LINK, async () => {
       await pageReady;
@@ -234,7 +233,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
   }
 
-  /** The web page's routes (architecture.md § Web page); false for any other request. */
+  /** The web page's routes; false for any other request. */
   const servePage = (request: IncomingMessage, response: ServerResponse, url: URL): boolean => {
     const path = url.pathname;
     const declared = routes.get(path);
@@ -255,7 +254,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     response.setHeader('X-Content-Type-Options', 'nosniff');
 
     // Another name for this machine, as a DNS rebinding attack uses, never reaches the page, nor a proxied request that does not come from an
-    // allowed remote host and login over HTTPS (architecture.md § Remote access). The port is the one the request came in on.
+    // allowed remote host and login over HTTPS. The port is the one the request came in on.
     const origin = pageOrigin(request.headers, request.socket.remoteAddress, request.socket.localPort ?? 0, remoteOf());
 
     if ('refused' in origin) {
@@ -283,7 +282,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
 
     // An artifact's own files, which its sandboxed frame loads without the cookie, are read by the page key in their path, only from where the
-    // page that holds the key signed in (architecture.md § Remote access).
+    // page that holds the key signed in.
     if (request.method === 'GET' && artifactRoute !== undefined) {
       const [key = '', ...rest] = path.slice(artifactRoute.route.path.length).split('/');
       let name = '';
@@ -329,7 +328,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
 
     // The browser extension's routes through the page's origin, with the page's sign-in, which the extension's requests carry as the browser's
-    // own (architecture.md § Browser extension).
+    // own.
     if (path.startsWith(EXTENSION_PATH)) {
       const handler = extensionRoutes.get(path);
 

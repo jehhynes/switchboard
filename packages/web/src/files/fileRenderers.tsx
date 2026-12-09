@@ -1,4 +1,4 @@
-// The file viewer's renderers (architecture.md § Web page, File viewer): one per kind of file the viewer draws, with the type its head names,
+// The file viewer's renderers: one per kind of file the viewer draws, with the type its head names,
 // its tools and its body. A reader names the renderer for the file it read (`ViewKind`); the viewer asks the renderer and tests no kind.
 import type { VNode } from 'preact';
 import type { Markup } from '../markdown/markdown.js';

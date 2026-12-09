@@ -72,7 +72,7 @@ function menuItem(template: Element, label: string, iconPath: string, run: () =>
 }
 
 /**
- * Keeps Open in Volant Code (PRD R69) after a divider at the bottom of a card's More actions menu or a table row's Row actions menu, for a
+ * Keeps Open in Volant Code after a divider at the bottom of a card's More actions menu or a table row's Row actions menu, for a
  * card whose issue the server lists. A menu that already has it, or rightly has none, is left alone, so a pass that changes nothing makes no
  * mutation. A menu without a plain GitHub item to copy gets none.
  */

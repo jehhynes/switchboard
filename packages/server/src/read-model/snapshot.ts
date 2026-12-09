@@ -7,7 +7,7 @@ import type { Store } from '../db/store.js';
 import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 /**
- * The snapshot every window and the read model are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
+ * The snapshot every window and the read model are built from: a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import { builtInSource } from '@volant/domain/sources/builtInSources';
@@ -36,9 +36,9 @@ export interface SnapshotInputs {
   held: HeldSession[];
   /** The terminal holder's build and restart; null with no holder connected and no restart. */
   holder: HolderState | null;
-  /** The pids the resume guard last found per session (PRD R95). */
+  /** The pids the resume guard last found per session. */
   guarded: Array<[string, number[]]>;
-  /** The ended sessions the server is resuming now, which Stop ends (architecture.md § Session lanes). */
+  /** The ended sessions the server is resuming now, which Stop ends. */
   resuming: string[];
   nodeError: string | null;
   hookErrors: Record<string, string | null>;
@@ -58,30 +58,30 @@ export type ShownSession = Session & { view: ProviderSessionView };
 
 export interface WorkItemView extends WorkItem {
   ticket: Ticket;
-  /** The approval its session reported, or null (PRD R23). */
+  /** The approval its session reported, or null. */
   approval: Approval | null;
-  /** The work item's newest state (architecture.md § States), which line 3 of its row shows; null with none. */
+  /** The work item's newest state, which line 3 of its row shows; null with none. */
   state: ConversationState | null;
   /** The latest triage, which may still be running. */
   triage: Triage | null;
-  /** The URL an item window opens: the latest successful triage's focus, else the ticket's URL (PRD R79). */
+  /** The URL an item window opens: the latest successful triage's focus, else the ticket's URL. */
   focus: string | null;
   sessions: ShownSession[];
   worktree: Worktree | null;
   links: Link[];
-  /** The operator's comments, oldest first (PRD R87). */
+  /** The operator's comments, oldest first. */
   comments: Comment[];
-  /** Earlier started work items for the same ticket with the same playbook or one it is a return of; above 0 the list marks the work item Returned (PRD R51). */
+  /** Earlier started work items for the same ticket with the same playbook or one it is a return of; above 0 the list marks the work item Returned. */
   returned: number;
-  /** The ad-hoc work item an earlier server moved onto this ticket: its first work item, because an ad-hoc ticket has one (PRD R83, withdrawn). */
+  /** The ad-hoc work item an earlier server moved onto this ticket: its first work item, because an ad-hoc ticket has one. */
   moved: boolean;
-  /** The playbook's `approvalSends`: Approve sends the work (PRD R27). */
+  /** The playbook's `approvalSends`: Approve sends the work. */
   approvalSends: boolean;
-  /** What keeps a queued work item from starting; empty for every other status (PRD R34). */
+  /** What keeps a queued work item from starting; empty for every other status. */
   waits: QueueWait[];
-  /** The operator can reopen it (PRD R86). */
+  /** The operator can reopen it. */
   reopenable: boolean;
-  /** The playbooks Start with guidance… offers an `unstarted` work item, its own among them; empty otherwise (PRD R35). */
+  /** The playbooks Start with guidance… offers an `unstarted` work item, its own among them; empty otherwise. */
   playbookChoices: string[];
   /** Each registered provider's label by ID, for the texts that name a provider. */
   providerLabels: Readonly<Record<string, string>>;
@@ -89,35 +89,35 @@ export interface WorkItemView extends WorkItem {
   latestProvider: Provider;
   /** Who continues its latest session after a usage limit that session's CLI waits for itself (`ProviderDeclaration.limitContinues`). */
   limitContinues: string | null;
-  /** The pids that last kept the latest session, an ended Code Mode session, from resuming, which Stop ends (PRD R95); absent otherwise. */
+  /** The pids that last kept the latest session, an ended Code Mode session, from resuming, which Stop ends; absent otherwise. */
   leftovers?: number[];
   /** The server is resuming the latest session, an ended one, which Stop ends; absent otherwise. */
   resuming?: true;
 }
 
-/** A pool ticket the operator may pick, with its pool triage (PRD R47). */
+/** A pool ticket the operator may pick, with its pool triage. */
 export interface PoolView {
   ticket: Ticket;
   triage: Triage | null;
-  /** The URL a click on its row opens (PRD R79). */
+  /** The URL a click on its row opens. */
   focus: string | null;
-  /** The ticket's links, such as a GitHub issue its thread names (PRD R52, R61). */
+  /** The ticket's links, such as a GitHub issue its thread names. */
   links: Link[];
-  /** Started done work items for the ticket with the latest triage's playbook or one it is a return of; above 0 the list marks it Returned (PRD R51). */
+  /** Started done work items for the ticket with the latest triage's playbook or one it is a return of; above 0 the list marks it Returned. */
   returned: number;
-  /** The playbooks Start with guidance… offers, the triage's among them (PRD R35). */
+  /** The playbooks Start with guidance… offers, the triage's among them. */
   playbookChoices: string[];
 }
 
 /** Everything a window and the read model show, sent whole on each change. */
 export interface Snapshot {
   workItems: WorkItemView[];
-  /** Oldest first by the source's sort time; the list orders it with the unstarted work items (PRD R27). */
+  /** Oldest first by the source's sort time; the list orders it with the unstarted work items. */
   pool: PoolView[];
   playbooks: { name: string; description: string }[];
   /** Repos an ad-hoc prompt can run in: each source's repo root, the first being the default. */
   repoRoots: string[];
-  /** The schedules Run now offers, in settings order (PRD R82). */
+  /** The schedules Run now offers, in settings order. */
   schedules: { name: string; playbook: string }[];
   /** Sources being polled. */
   sources: string[];
@@ -130,11 +130,11 @@ export interface Snapshot {
   /** The folder holding settings.json. */
   configDir: string;
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
-  /** How rows shorten other repositories' keys (PRD R27). */
+  /** How rows shorten other repositories' keys. */
   repoKeys: RepoKeys;
-  /** The terminal holder's sessions joined with the store, orphans first (PRD R94); absent when it holds none. */
+  /** The terminal holder's sessions joined with the store, orphans first; absent when it holds none. */
   held?: HeldSession[];
-  /** The terminal holder's build against the installed one, and its last restart (architecture.md § Restarting the holder); absent with no holder connected and no restart. */
+  /** The terminal holder's build against the installed one, and its last restart; absent with no holder connected and no restart. */
   holder?: HolderState;
 }
 
@@ -167,7 +167,7 @@ function shown({ lastTree: _lastTree, providerRecord: _record, ...session }: Ses
 }
 
 /**
- * The views of `items` and the pool entries of `pool` as the snapshot shows them, each record they read loaded once for all of them (PRD R27);
+ * The views of `items` and the pool entries of `pool` as the snapshot shows them, each record they read loaded once for all of them;
  * the list's search further back builds older Done rows with it too.
  */
 export function workItemViews(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations, items: readonly WorkItem[], pool: readonly Ticket[] = []): { views: WorkItemView[]; pool: PoolView[] } {
@@ -196,7 +196,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, providers: P
   };
   // Returned counts earlier work items with the same playbook, or one it is a return of, that started a session.
   const returned = (others: WorkItem[], playbook: string | null, ticket: Ticket) => {
-    // A schedule's runs repeat by design, so they are not returns (PRD R82).
+    // A schedule's runs repeat by design, so they are not returns.
     if (playbook === null || builtInSource(ticket.source)?.scheduledRuns === true) {
       return 0;
     }

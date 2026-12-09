@@ -1,4 +1,4 @@
-// The name Codex gives a thread (architecture.md § Web page, Earlier sessions), read from its `session_index.jsonl` and cached by file size, so only
+// The name Codex gives a thread, read from its `session_index.jsonl` and cached by file size, so only
 // what was appended since is read and a rename shows on the page's next poll.
 import { join } from 'node:path';
 import { jsonObject, readTail } from './fileTail.js';

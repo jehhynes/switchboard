@@ -20,7 +20,7 @@ import { triageLine } from './triage.js';
 import type { TriageFact } from './triage.js';
 
 /**
- * The fact of an event whose changes are its whole record (PRD R59), naming what the event was and what it read: its entry has no headline of its
+ * The fact of an event whose changes are its whole record, naming what the event was and what it read: its entry has no headline of its
  * own, so its first change heads it, as for a poll, a session's end or a work item's next start from the queue.
  */
 export type RecordFact =
@@ -43,7 +43,7 @@ export type RecordFact =
   /** The fact an event is stored with, until its transition ends; one refused without asking for anything keeps it. */
   | { type: 'changed' };
 
-/** A typed fact the server records with every event it stores, which its area's formatter words for History (architecture.md § Store). */
+/** A typed fact the server records with every event it stores, which its area's formatter words for History. */
 export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact | CommandFact | SessionFact | ObservedFact | ServerFact | RecordFact;
 
 

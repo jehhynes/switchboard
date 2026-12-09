@@ -155,7 +155,7 @@ describe('PagePrompts', () => {
     }
   });
 
-  it("shows the page a start prompt, such as folder trust, and answers an unnumbered option with the arrows and Enter (R41)", async () => {
+  it("shows the page a start prompt, such as folder trust, and answers an unnumbered option with the arrows and Enter", async () => {
     const { store, prompts, openPage, held, scopes, select } = setup();
     const page = openPage();
     const trust = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'claude', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');

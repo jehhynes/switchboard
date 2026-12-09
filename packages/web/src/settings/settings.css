@@ -1,6 +1,6 @@
-/* Settings as a dialog over the dimmed page (architecture.md § Web page): the navigation beside the page, and the
+/* Settings as a dialog over the dimmed page: the navigation beside the page, and the
    bar under both; on a phone it takes the whole screen, and the navigation is a list that drills into each page, with Back to it. */
-/* Settings › Devices (architecture.md § Remote access): the devices, then the QR code on its own light square and the code large enough to type from. */
+/* Settings › Devices: the devices, then the QR code on its own light square and the code large enough to type from. */
 .pair { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .pair-qr { width: 220px; height: 220px; margin-bottom: var(--vc-space-12); }
 .pair-address { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--vc-space-8); max-width: 100%; margin: 0 0 var(--vc-space-12); }
@@ -68,7 +68,7 @@
 .settings-field-error { display: block; margin: 0; }
 .settings-message { margin: var(--vc-space-8) 0; }
 .settings-nav-message { display: none; }
-/* Three levels: the page's title, a section's heading over its card, and a setting's label with its help under it (architecture.md § Settings). */
+/* Three levels: the page's title, a section's heading over its card, and a setting's label with its help under it. */
 .settings-section { margin-top: var(--vc-space-24); }
 .settings-section-heading { margin: 0 0 var(--vc-space-8); font-size: var(--vc-text-14); font-weight: 600; color: var(--vc-foreground); }
 .settings-card { border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-6); background: var(--vc-raised, transparent);
@@ -156,7 +156,7 @@ textarea.settings-text { resize: vertical;
 .settings-required { margin-left: var(--vc-space-6); padding: 0 var(--vc-space-4); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-3); font-size: var(--vc-text-11); color: var(--vc-muted); }
 .settings-with-unit { display: inline-flex; align-items: center; gap: var(--vc-space-6); }
 .settings-unit { min-width: 2.2em; color: var(--vc-muted); }
-/* The Devices page's paired devices and Pair a device (architecture.md § Remote access). */
+/* The Devices page's paired devices and Pair a device. */
 .settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space-6); padding: var(--vc-space-8) var(--vc-space-14);
   & .device-list { align-self: stretch; margin-bottom: var(--vc-space-4); }
   & .pair { align-self: stretch; margin-top: var(--vc-space-8); }

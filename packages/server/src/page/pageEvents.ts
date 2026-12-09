@@ -2,7 +2,7 @@ import type { StreamEvent } from '@volant/shared/routes/event';
 import { HELLO } from '@volant/shared/routes/pageEvents';
 import type { Hello } from '@volant/shared/routes/pageEvents';
 
-/** The page stream's version (architecture.md § Conversation API), in each frame and `hello`. */
+/** The page stream's version, in each frame and `hello`. */
 export const PAGE_PROTOCOL = 1;
 
 /** Sends an event on one stream, through its declaration. */
@@ -29,7 +29,7 @@ export interface PageEventsDeps {
 }
 
 /**
- * The page's events (architecture.md § Web page): the open streams by page key, each event sent to a key's streams, what each key was last sent
+ * The page's events: the open streams by page key, each event sent to a key's streams, what each key was last sent
  * so a feature sends only a change, and the `hello` the parts features register assemble. It knows no feature.
  */
 export class PageEvents {

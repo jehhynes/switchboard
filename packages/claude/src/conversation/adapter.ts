@@ -33,10 +33,10 @@ const TURN_END_TRIES = 40;
 const TURN_TAIL_BYTES = 256 * 1024;
 /**
  * How many sessions a poll reads at once: the holder takes 15 ms or more for each busy session's screen, so 30 read one after another took
- * 450 ms or more (mechanics M165).
+ * 450 ms or more.
  */
 const POLL_READS = 4;
-/** Claude Code's titles of a session read since the last read ended (R122), and the title last heard. */
+/** Claude Code's titles of a session read since the last read ended, and the title last heard. */
 interface TitleRead {
   cursor: TranscriptCursor;
   manual: string | null;
@@ -77,7 +77,7 @@ export interface ClaudeConversationDeps {
   /** Waits between screen reads while a message is typed; a timer by default. */
   sleep?(ms: number): Promise<void>;
   newId(): string;
-  /** Asks Claude Code once for the plan usage windows (architecture.md § Context meter); without it no plan usage is read, as in tests. */
+  /** Asks Claude Code once for the plan usage windows; without it no plan usage is read, as in tests. */
   claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
   /** Hears a title Claude Code gave the session. */
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
@@ -123,7 +123,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   pasteText(text: string): string { return pasteText(text); }
   /** Claude Code's input box takes messages pasted together as one text. */
   joinMessages(texts: readonly string[]): string { return joinMessages(texts); }
-  /** Permission prompts, questions and start prompts read from the session's screen (PRD R41). */
+  /** Permission prompts, questions and start prompts read from the session's screen. */
   readonly prompts: TerminalPrompts = {
     read: async (session) => {
       const snapshot = await this.deps.screen(session.id, 0).catch(() => null);
@@ -161,7 +161,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return context.read(this.#transcript(session));
   }
   /**
-   * The context meter's details (architecture.md § Context meter): the model, effort, tokens and last compaction from the end of the session's
+   * The context meter's details: the model, effort, tokens and last compaction from the end of the session's
    * transcript, and the plan usage Claude Code reports when asked once; a failed usage read fails the details with its reason.
    */
   async details(session: Session): Promise<ProviderContextDetails> {
@@ -312,7 +312,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return file;
   }
 
-  /** The session's work item and ticket when Claude Code's titles name its work item (R122), else null. */
+  /** The session's work item and ticket when Claude Code's titles name its work item, else null. */
   #titled(session: Session): { item: WorkItem; ticket: Ticket } | null {
     if (this.deps.providerTitle === undefined) return null;
     const item = this.deps.store.work.workItem(session.workItemId);
@@ -333,7 +333,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     }
   }
 
-  /** Hears the title the lines read since the last read ended give: the latest manual title, else the latest automatic one (R122). */
+  /** Hears the title the lines read since the last read ended give: the latest manual title, else the latest automatic one. */
   #heardTitle(reader: Reader, session: Session): void {
     const title = reader.title;
     if (title === undefined || this.deps.providerTitle === undefined) return;

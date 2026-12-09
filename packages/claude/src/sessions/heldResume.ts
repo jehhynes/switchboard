@@ -18,7 +18,7 @@ export interface HeldResumePorts {
   /** The Code Mode runner, which resumes, checks leftovers and ends held processes. */
   runner: Pick<SessionRunner, 'leftovers' | 'resumeHeld' | 'newLaunchId' | 'stop'>;
   hooks(): boolean;
-  /** Records the leftover pids a resume was refused for, or clears them with null (PRD R95). */
+  /** Records the leftover pids a resume was refused for, or clears them with null. */
   guard(sessionId: string, pids: number[] | null): void;
   /** Reads every session's state again, which ends a session the holder no longer runs. */
   readRoster(): Promise<void>;
@@ -44,7 +44,7 @@ interface Spawning {
 }
 
 /**
- * Resumes held Claude sessions (architecture.md § Held Claude sessions): a resume finds a session the holder still runs live, and refuses while
+ * Resumes held Claude sessions: a resume finds a session the holder still runs live, and refuses while
  * processes of the session's last run still run. The whole resume, its checks included, runs in the session's lane from the request on, so it
  * waits for an end in progress, Stop ends it at any point, and concurrent resumes spawn the session once: a later one finds it live.
  */
@@ -179,7 +179,7 @@ export class HeldResume {
 
   /**
    * An ended Code Mode session the holder lists live was resumed by a server that stopped before it recorded the resume; its launch was stored before
-   * the spawn, so the session is held again under it (PRD R95). A resume in flight decides this itself.
+   * the spawn, so the session is held again under it. A resume in flight decides this itself.
    */
   revive(sessionId: string): void {
     if (!this.ports.lanes.resumeInFlight(sessionId)) {
@@ -235,7 +235,7 @@ export class HeldResume {
           launch.model,
           launch.label,
           launchId,
-          // A session started with no prompt that ended before its first message starts again with its contract (mechanics M87).
+          // A session started with no prompt that ended before its first message starts again with its contract.
           session.promptless === true ? { contract: launch.contract, name: launch.name } : undefined,
         );
 

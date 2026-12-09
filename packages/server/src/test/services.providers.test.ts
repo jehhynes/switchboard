@@ -42,7 +42,7 @@ import { claudeService } from './claudeService.js';
 
 useServicesHome();
 
-describe('focus (PRD R79)', () => {
+describe('focus', () => {
   const ISSUE = 'https://github.com/o/r/issues/7';
   const COMMENT = `${ISSUE}#issuecomment-1`;
   const LATER = `${ISSUE}#issuecomment-2`;
@@ -81,7 +81,7 @@ describe('focus (PRD R79)', () => {
     expect(services.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', focus: COMMENT });
   });
 
-  it("lists the playbook choices of an unstarted work item, and keeps its focus when Start chooses another (PRD R35)", async () => {
+  it("lists the playbook choices of an unstarted work item, and keeps its focus when Start chooses another", async () => {
     const cfg = waiting();
     cfg.playbooks.set('dev:other', { ...cfg.playbooks.get('dev:develop')!, name: 'dev:other' });
     const { cli, source, services, activity } = setup(cfg);
@@ -111,7 +111,7 @@ describe('focus (PRD R79)', () => {
   });
 });
 
-describe('activity since the earlier work item (PRD R80)', () => {
+describe('activity since the earlier work item', () => {
   const NOTE = 'Earlier work: a dev:question work item for this ticket handled the activity up to 2026-10-03 12:00 UTC, so that activity is background.';
 
   /** Marks issue 7's first work item done at T0, then reassigns it an hour later, so work item 2 triages to the auto-starting dev:develop. */
@@ -159,7 +159,7 @@ describe('activity since the earlier work item (PRD R80)', () => {
   });
 });
 
-describe('Codex app-server resume (PRD R107)', () => {
+describe('Codex app-server resume', () => {
   async function stopped(cfg = config({ provider: 'codex' })) {
     // A Codex client the test answers, which no request leaves.
     const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
@@ -173,7 +173,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     return { ...h, started, appServer };
   }
 
-  it("gives a Codex session Codex's question report, contract paragraph and conversation rules (PRD R70)", async () => {
+  it("gives a Codex session Codex's question report, contract paragraph and conversation rules", async () => {
     const h = setup(config({ provider: 'codex' }));
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
@@ -189,7 +189,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     h.services.stop(); h.store.close();
   });
 
-  it("starts a Codex thread with Codex's contract and conversation rules as its developer instructions (PRD R70)", async () => {
+  it("starts a Codex thread with Codex's contract and conversation rules as its developer instructions", async () => {
     const appServer = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const starts: Json[] = [];
     vi.spyOn(appServer, 'request').mockImplementation(async (method, params = {}) => {
@@ -239,7 +239,7 @@ describe('Codex app-server resume (PRD R107)', () => {
       return {};
     });
     expect(await Promise.all([resume(h, 's1'), resume(h, 's1')])).toEqual([null, null]);
-    // The thread resumes in its folder with the plan mode's read-only sandbox and the configured model (mechanics M95).
+    // The thread resumes in its folder with the plan mode's read-only sandbox and the configured model.
     expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId, excludeTurns: true, cwd: 'D:/repo', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only', model: 'gpt-test' })]);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null });
     expect(h.store.sessions.session('s1')!.launchId).not.toBe(h.started.launchId);
@@ -295,7 +295,7 @@ describe('Codex sessions a roster read could not observe', () => {
   });
 });
 
-describe('Codex sessions with a release pending (architecture.md § Codex runner)', () => {
+describe('Codex sessions with a release pending', () => {
   it('keeps a session the roster read finds mid-release when the release is cancelled, and ends it when a release completes', async () => {
     let status = 'idle';
     let gate: Promise<void> | null = null;
@@ -343,7 +343,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
   });
 });
 
-describe('Codex turn ends during a failed restart onto a new build (PRD R116)', () => {
+describe('Codex turn ends during a failed restart onto a new build', () => {
   /**
    * A started Codex app-server session s1 in its first turn, whose conversation the server has not read yet; `during` ends the turn while the server is
    * paused for a restart whose handover then fails, and `turns` is the thread's history as Codex then answers it.
@@ -443,7 +443,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     await h.close();
   });
 
-  it('shows the question card of a turn end the roster read settles after a failed handover, reading the held-back last reply first (PRD R103)', async () => {
+  it('shows the question card of a turn end the roster read settles after a failed handover, reading the held-back last reply first', async () => {
     const question = { type: 'agentMessage', id: 'r1', text: 'Before I go on:\n\n1. Which port?\n   - A) 8765\n   - B) 8799' };
     // The last reply arrives live while the server has not read the thread's history yet, so it is held back until that read.
     const h = await turnEndDuringFailedHandover([{ id: 't1', status: 'completed', items: [prompt, question] }], (deliver) => deliver({ method: 'item/completed', params: { threadId: 's1-thread', turnId: 't1', item: question } }));
@@ -471,7 +471,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
   });
 });
 
-describe("Codex terminals in the holder (architecture.md § Codex runner)", () => {
+describe("Codex terminals in the holder", () => {
   async function codexSession(stop: SessionRunner['stop'] = async () => null) {
     const codexAppServer: SessionRunner = {
       start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
@@ -549,7 +549,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
   });
 });
 
-describe("Codex's Console terminal, a terminal of its own beside its thread (architecture.md § Codex runner)", () => {
+describe("Codex's Console terminal, a terminal of its own beside its thread", () => {
   const INSTALLED = 'cccccccccccccccc';
 
   // The tests above replace the Codex terminals' end; these run the real one.
@@ -642,7 +642,7 @@ describe("Codex's Console terminal, a terminal of its own beside its thread (arc
   });
 });
 
-describe('rate limits (architecture.md § Rate limits)', () => {
+describe('rate limits', () => {
   const RESET = T0 + 2 * 3_600_000;
   const prompt = { type: 'user', message: { role: 'user', content: 'Go.' }, origin: { kind: 'human' } };
   const usage = { type: 'assistant', message: { content: [{ type: 'text', text: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)" }] }, apiError: 'usage_limit_reached', apiErrorParams: { rate_limit_info: { status: 'rejected', resetsAt: RESET / 1000, rateLimitType: 'five_hour' } }, error: 'rate_limit', isApiErrorMessage: true };
@@ -773,7 +773,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     t.services.stop();
   });
 
-  it('releases an idle Codex app-server thread an hour after its turn, but not one waiting on its usage limit (PRD R107)', async () => {
+  it('releases an idle Codex app-server thread an hour after its turn, but not one waiting on its usage limit', async () => {
     let now = T0;
     const codexAppServer = runner();
     const context = setup(config({ provider: 'codex' }), () => now, { codexAppServer });
@@ -942,7 +942,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
   });
 });
 
-describe('stop through a provider registered at run time (PRD R40, R120)', () => {
+describe('stop through a provider registered at run time', () => {
   const session = (provider: string): Session => ({ id: 's9', workItemId: 1, kind: 'task', provider, cwd: 'D:/git/widgets', state: 'running', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'acme-native', shortId: 'acme-7' });
 
   /** A provider no shared code knows, whose stop target carries its own data, which only its own stop reads. */

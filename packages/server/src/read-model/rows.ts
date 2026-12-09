@@ -68,7 +68,7 @@ export type RowOperatorEvent =
   | (Omit<Extract<FlowEvent, { type: 'snooze' }>, 'until'> & { until?: number | null })
   | (Omit<Extract<FlowEvent, { type: 'comment' }>, 'text'> & { text?: string });
 
-/** What Delete asks before it deletes the work item (PRD R120). */
+/** What Delete asks before it deletes the work item. */
 export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKeys): { question: string; detail: string; action: string } {
   const builtIn = builtInSource(item.ticket.source);
   const detail = [
@@ -91,8 +91,8 @@ export function isStoppableSession(session: ShownSession | null): session is Sho
 }
 
 /**
- * A wait the operator answers in the session's terminal, on the page or in its Console tab: a prompt before it starts (PRD R41), a permission
- * prompt (PRD R70), or any wait of a session the server holds (PRD R95).
+ * A wait the operator answers in the session's terminal, on the page or in its Console tab: a prompt before it starts, a permission
+ * prompt, or any wait of a session the server holds.
  */
 export function waitsInTerminal(session: ShownSession | null): boolean {
   return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.held === true && session.state === 'waiting');
@@ -143,7 +143,7 @@ export interface Clock {
 }
 
 /**
- * The row's time, by group (PRD R27): Blocked on you since the work item entered its status or its session began to wait, Ready for review
+ * The row's time, by group: Blocked on you since the work item entered its status or its session began to wait, Ready for review
  * since it became ready, In progress since the run started, and Unstarted, Snoozed and Done since the ticket's arrival time,
  * stopping at done. A Done row shows its done time instead, with this in the tooltip.
  */
@@ -194,12 +194,12 @@ function weekStart(time: number): number {
   return midnight(time, -((new Date(time).getDay() + 6) % 7));
 }
 
-/** The start of Done's list: local midnight on the Monday two weeks before this week's, so Two weeks ago holds a whole week (PRD R27). */
+/** The start of Done's list: local midnight on the Monday two weeks before this week's, so Two weeks ago holds a whole week. */
 export function doneSince(now: number): number {
   return midnight(weekStart(now), -14);
 }
 
-/** Done's date bands: Today, Yesterday, Earlier this week, Last week and Two weeks ago, with weeks starting on Monday (PRD R27). */
+/** Done's date bands: Today, Yesterday, Earlier this week, Last week and Two weeks ago, with weeks starting on Monday. */
 export function doneBand(doneAt: number, now: number): string {
   const today = midnight(now);
   const week = weekStart(now);
@@ -219,7 +219,7 @@ export function doneBand(doneAt: number, now: number): string {
   return doneAt >= midnight(week, -7) ? 'Last week' : 'Two weeks ago';
 }
 
-/** When a Done row was done, in local time: 24-hour `HH:mm` today, else `m/d` (PRD R27). */
+/** When a Done row was done, in local time: 24-hour `HH:mm` today, else `m/d`. */
 export function doneStamp(doneAt: number, now: number): string {
   const date = new Date(doneAt);
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -227,7 +227,7 @@ export function doneStamp(doneAt: number, now: number): string {
   return doneAt >= midnight(now) ? `${pad(date.getHours())}:${pad(date.getMinutes())}` : `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
-/** A Done row's done time, with the done time and scope entry in the tooltip (PRD R27). */
+/** A Done row's done time, with the done time and scope entry in the tooltip. */
 export function doneTime(item: WorkItemView, now: number): { text: string; title: string } {
   const doneAt = item.doneAt ?? item.createdAt;
   const clock = clockOf(item);
@@ -235,7 +235,7 @@ export function doneTime(item: WorkItemView, now: number): { text: string; title
   return { text: doneStamp(doneAt, now), title: `Done ${utcText(doneAt)}; ${clock.label.toLowerCase()} ${utcText(clock.since)}` };
 }
 
-/** A work item row's time: the done time on an unsnoozed Done row, else the time in queue (PRD R27). */
+/** A work item row's time: the done time on an unsnoozed Done row, else the time in queue. */
 export function rowTime(item: WorkItemView, now: number): { text: string; title: string } {
   return groupOf(item) === 'done' && !item.ticket.snoozed ? doneTime(item, now) : queuedTime(clockOf(item), item.doneAt, now)!;
 }
@@ -244,7 +244,7 @@ export type Rating = { immediacy: string | null; severity: string | null } | nul
 
 const RANKS: Record<string, number> = { URGENT: 0, BLOCKING: 1, 'NON-BLOCKING': 2, HIGH: 0, MED: 1, LOW: 2 };
 
-/** Immediacy rank plus severity rank, or null unless both are rated (PRD R50). */
+/** Immediacy rank plus severity rank, or null unless both are rated. */
 export function rankOf(triage: Rating): number | null {
   const immediacy = triage?.immediacy == null ? undefined : RANKS[triage.immediacy];
   const severity = triage?.severity == null ? undefined : RANKS[triage.severity];
@@ -252,12 +252,12 @@ export function rankOf(triage: Rating): number | null {
   return immediacy === undefined || severity === undefined ? null : immediacy + severity;
 }
 
-/** Priority: a customer blocked now, or high severity (PRD R50). */
+/** Priority: a customer blocked now, or high severity. */
 export function isPriority(triage: Rating): boolean {
   return (triage?.immediacy != null && triage.immediacy !== 'NON-BLOCKING') || triage?.severity === 'HIGH';
 }
 
-/** The priority dot's tooltip on a priority ticket, or null (PRD R50). */
+/** The priority dot's tooltip on a priority ticket, or null. */
 export function priorityTitle(triage: Rating): string | null {
   return isPriority(triage) ? `Immediacy: ${triage!.immediacy ?? '?'}   Severity: ${triage!.severity ?? '?'}` : null;
 }
@@ -300,7 +300,7 @@ export interface SourceKeys {
   labels: KeyLabels;
 }
 
-/** How rows name sources and shorten repository keys (PRD R27), from the server's snapshot. */
+/** How rows name sources and shorten repository keys, from the server's snapshot. */
 export interface RepoKeys extends SourceKeys {
   /** Each source's default repository, `owner/name` in lowercase, or empty. */
   defaultRepositories: Record<string, string>;
@@ -309,7 +309,7 @@ export interface RepoKeys extends SourceKeys {
 }
 
 /**
- * An issue's key as rows show it (PRD R27): `<source label> <n>` in the source's default repository (`gh 18941`), `<prefix> <n>` in a repository
+ * An issue's key as rows show it: `<source label> <n>` in the source's default repository (`gh 18941`), `<prefix> <n>` in a repository
  * with a short name (`dash 63`, `widgets-dashboard 63`), else `owner/name#n`. A link names an issue in any source's default repository by that
  * source's label, the source's own first.
  */
@@ -357,7 +357,7 @@ export function shownNumber(ticket: { source: string; sourceKey: string; repoRoo
   return qualified[1] === (keys.defaultRepositories[ticket.source] ?? '') ? qualified[2]! : null;
 }
 
-/** The prompt a session waits on in its terminal before it starts (PRD R41), or a held session's permission prompt there (PRD R70), for line 3. */
+/** The prompt a session waits on in its terminal before it starts, or a held session's permission prompt there, for line 3. */
 export function startPromptText(item: WorkItemView): { text: string; title: string }[] {
   const session = activeSession(item);
   const asks = session?.view.pending.find((one) => one.shape === 'terminal-prompt')?.asks ?? null;
@@ -375,7 +375,7 @@ export function startPromptText(item: WorkItemView): { text: string; title: stri
     : [];
 }
 
-/** Each reason a queued row has not started, with what ends it, for the tooltip (PRD R34). */
+/** Each reason a queued row has not started, with what ends it, for the tooltip. */
 export function waitTexts(item: WorkItemView): { text: string; title: string }[] {
   return item.waits.map((wait) => {
     switch (wait.kind) {
@@ -407,7 +407,7 @@ export function limitTime(at: number, now: number | null, full = false): string 
 }
 
 /**
- * Line 3's limit text for a work item whose latest session stopped at a usage or rate limit (architecture.md § Rate limits): when it resumes, the
+ * Line 3's limit text for a work item whose latest session stopped at a usage or rate limit: when it resumes, the
  * reset its CLI waits for itself, else the server's next attempt; for a session the operator continues, when the limit resets.
  */
 export function limitTexts(item: WorkItemView, now: number): { text: string; title: string }[] {
@@ -441,7 +441,7 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
   return [{ text: `${limitWord(limit)} · ${verb} ${limitTime(limit.nextAt, now)}`, title: [...lines, `Volant Code continues it at ${limitTime(limit.nextAt, now, true)}.`, ...attempts].join('\n') }];
 }
 
-/** The open issues blocking a ticket whose work has not queued, for line 3 of an open work item's or pool ticket's row (PRD R90). */
+/** The open issues blocking a ticket whose work has not queued, for line 3 of an open work item's or pool ticket's row. */
 export function blockerTexts(ticket: { blockers: TicketBlocker[] }, status: string | null): { text: string; title: string }[] {
   const blockers = ticket.blockers;
 
@@ -461,7 +461,7 @@ function blockersTitle(blockers: TicketBlocker[]): string {
 }
 
 /**
- * The left stripe of an unsnoozed row on the operator's turn (PRD R27): `error` when failed, `warning` when blocked or asking a question,
+ * The left stripe of an unsnoozed row on the operator's turn: `error` when failed, `warning` when blocked or asking a question,
  * `turn` when work waits for the operator's review or approval; null on the agent's turn and elsewhere.
  */
 export function stripeOf(item: WorkItemView): 'error' | 'warning' | 'turn' | null {
@@ -476,11 +476,11 @@ export function stripeOf(item: WorkItemView): 'error' | 'warning' | 'turn' | nul
   return 'turn';
 }
 
-/** How long a running session goes without a state before the list colours the state's age (PRD R58). */
+/** How long a running session goes without a state before the list colours the state's age. */
 export const STALE_STATE_MS = 30 * 60_000;
 
 /**
- * When a running work item's session last set a state, or began running if it has set none since: null unless the row is stale (PRD R58). A
+ * When a running work item's session last set a state, or began running if it has set none since: null unless the row is stale. A
  * state from before a new session or a wait does not count against the current run.
  */
 export function staleSince(item: WorkItemView, now: number): number | null {
@@ -497,7 +497,7 @@ export function staleSince(item: WorkItemView, now: number): number | null {
 
 /**
  * Unstarted work items and pool tickets together: by importance rank, an unrated one counting as rank 2, then oldest first
- * by the source's sort time or the work item's creation (PRD R27, R50).
+ * by the source's sort time or the work item's creation.
  */
 export function unstartedOrder(items: WorkItemView[], pool: PoolView[]): (WorkItemView | PoolView)[] {
   const key = (entry: WorkItemView | PoolView) => {
@@ -514,7 +514,7 @@ export function unstartedOrder(items: WorkItemView[], pool: PoolView[]): (WorkIt
   });
 }
 
-/** A snoozed ticket shows as one row: its pool entry, else its open work item, else its latest one (PRD R49). */
+/** A snoozed ticket shows as one row: its pool entry, else its open work item, else its latest one. */
 function snoozedRows(items: WorkItemView[]): WorkItemView[] {
   const rows = new Map<number, WorkItemView>();
 
@@ -548,7 +548,7 @@ export const GROUP_EMPTY: Partial<Record<RowGroup, string>> = {
 };
 
 /**
- * The rows the list shows, by group, each in list order (PRD R27, R49): Blocked on you oldest wait first, Ready for review by the
+ * The rows the list shows, by group, each in list order: Blocked on you oldest wait first, Ready for review by the
  * operator's position or readyAt, In progress oldest run first.
  */
 export function listGroups(snapshot: Snapshot): Record<RowGroup, (WorkItemView | PoolView)[]> & { done: WorkItemView[] } {
@@ -583,7 +583,7 @@ function midnight(time: number, days = 0): number {
 }
 
 /**
- * The settings, playbook, hook and source errors as the bell's notices (PRD R42): none can be dismissed, since each clears once fixed.
+ * The settings, playbook, hook and source errors as the bell's notices: none can be dismissed, since each clears once fixed.
  */
 export function errorNotices(snapshot: Snapshot): Notice[] {
   const settings: NoticeAction = { kind: 'settings', label: 'Open Settings' };
@@ -614,12 +614,12 @@ export function setupNotices(snapshot: Snapshot): Notice[] {
   ];
 }
 
-/** What a link's view needs from the row of `ticket`: the link's label, and repositories' keys as the row names them (PRD R27). */
+/** What a link's view needs from the row of `ticket`: the link's label, and repositories' keys as the row names them. */
 export function linkContext(ticket: { source: string }, keys: RepoKeys, label: string): LinkContext {
   return { label, repoKey: (repo, number) => ({ key: issueKey(ticket.source, repo, number, keys, true), defaultRepository: sourceOfDefaultRepository(ticket.source, repo, keys, true) !== undefined }) };
 }
 
-/** The row's links of one of `kinds`, such as `PR #<n>` and {@link issueKey}, as the row's menu names them (PRD R52). */
+/** The row's links of one of `kinds`, such as `PR #<n>` and {@link issueKey}, as the row's menu names them. */
 export function linkedKeys(entry: WorkItemView | PoolView, kinds: LinkKinds, repoKeys: RepoKeys): string[] {
   const keys = entry.links.flatMap((link) => knownLinkView(kinds, link.target, linkContext(entry.ticket, repoKeys, link.label))?.rowLabel ?? []);
 
@@ -627,7 +627,7 @@ export function linkedKeys(entry: WorkItemView | PoolView, kinds: LinkKinds, rep
   return [...new Set(keys)].filter((key) => key !== shownKey(entry.ticket, repoKeys));
 }
 
-/** What Go to Work Item matches besides the title and branch: the key, linked pull requests and issues, playbook and group (PRD R63). */
+/** What Go to Work Item matches besides the title and branch: the key, linked pull requests and issues, playbook and group. */
 export function searchDescription(entry: WorkItemView | PoolView, group: RowGroup, namespaces: Record<string, string>, kinds: LinkKinds, repoKeys: RepoKeys): string {
   return [shownKey(entry.ticket, repoKeys), ...linkedKeys(entry, kinds, repoKeys), playbookText(entry, namespaces), GROUP_TITLES[group]].filter((part) => part !== '').join(' · ');
 }

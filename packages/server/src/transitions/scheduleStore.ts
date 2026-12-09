@@ -53,7 +53,7 @@ function writeRun(store: ScheduleStore, ticketId: number, run: RunChanges): numb
   return store.work.insertWorkItem({ ticketId, ...run.item }).id;
 }
 
-/** Run now (PRD R82). The schedule's ticket is brought up to date before the open work item check, so a refused run still records it. */
+/** Run now. The schedule's ticket is brought up to date before the open work item check, so a refused run still records it. */
 export function applyRunSchedule(store: ScheduleStore, context: ScheduleContext, event: RunScheduleEvent, now: number): Applied<CommandFact> {
   const schedule = context.schedules[event.name] ?? null;
   const playbook = schedule === null ? null : playbookOf(context, schedule);
@@ -79,7 +79,7 @@ function scheduleEvent(now: number, ticketId: number | null): EventRecord {
 }
 
 /**
- * The server's tick over the schedules (PRD R82): forgets each removed schedule, then checks each configured one, each step an event of its own
+ * The server's tick over the schedules: forgets each removed schedule, then checks each configured one, each step an event of its own
  * with its fact, as the check's records stood before it.
  */
 export function applySchedules(store: ScheduleStore, context: ScheduleContext, now: number): void {

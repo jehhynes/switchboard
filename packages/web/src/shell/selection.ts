@@ -1,4 +1,4 @@
-// The selection slice: opening a work item (architecture.md § Web page, Opening a work item). One operation holds the page's latest choice,
+// The selection slice: opening a work item. One operation holds the page's latest choice,
 // the select request that asks the server for it, and how the choice shows until the server shows it. Only this module writes the slice.
 import type { Store } from './store.js';
 

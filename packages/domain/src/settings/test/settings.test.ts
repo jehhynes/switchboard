@@ -149,7 +149,7 @@ describe('parseSettings', () => {
     });
   });
 
-  it("keeps only the ad-hoc repo root of sources.adhoc, outside the configured sources, and checks its other keys as a source's (PRD R3)", () => {
+  it("keeps only the ad-hoc repo root of sources.adhoc, outside the configured sources, and checks its other keys as a source's", () => {
     const parsed = parseSettings(JSON.stringify({ sources: { github: {}, adhoc: { repoRoot: 'D:/scratch', explorerFolders: ['out'] } } }), PROVIDERS);
 
     expect('settings' in parsed && [Object.keys(parsed.settings.sources), parsed.settings.adhoc]).toEqual([['github'], { repoRoot: 'D:/scratch', order: 1 }]);
@@ -227,7 +227,7 @@ describe('parseSettings', () => {
     expect(nodePath('/usr/bin/nodejs')).toEqual(refused);
   });
 
-  it('takes a source\'s kind from its name unless it sets one, so one plugin can read several sources (PRD R3)', () => {
+  it('takes a source\'s kind from its name unless it sets one, so one plugin can read several sources', () => {
     const result = parseSettings(JSON.stringify({ sources: { github: {}, 'widgets-dashboard': { kind: 'github' } } }), PROVIDERS);
     const sources = 'settings' in result ? result.settings.sources : {};
 
@@ -235,7 +235,7 @@ describe('parseSettings', () => {
     expect(sources['widgets-dashboard']).toMatchObject({ kind: 'github', options: {} });
   });
 
-  it("takes {name} and {owner} in a source's repo root once each, {owner} only with {name}, and neither in ad-hoc's or a schedule's (PRD R16)", () => {
+  it("takes {name} and {owner} in a source's repo root once each, {owner} only with {name}, and neither in ad-hoc's or a schedule's", () => {
     const sources = (repoRoot: string) => parseSettings(JSON.stringify({ sources: { github: { repoRoot } } }), PROVIDERS);
 
     expect(sources('D:/git/{owner}/{name}')).toMatchObject({ settings: { sources: { github: { repoRoot: 'D:/git/{owner}/{name}' } } } });
@@ -266,7 +266,7 @@ describe('parseSettings', () => {
     expect(parseSettings('{"playbooks":{"dev:x":{"reports":"done"}}}', PROVIDERS)).toEqual(parseSettings('{}', PROVIDERS));
   });
 
-  describe('schedules (PRD R82)', () => {
+  describe('schedules', () => {
     const schedules = (entries: Record<string, unknown>) => parseSettings(JSON.stringify({ schedules: entries }), PROVIDERS);
 
     it('reads daily, weekly, monthly and by-hand schedules, with the time in minutes after midnight', () => {

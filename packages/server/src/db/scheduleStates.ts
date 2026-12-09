@@ -16,7 +16,7 @@ function decode(row: StoredRow): ScheduleState {
 }
 
 /**
- * Each configured schedule's last check, in the `scheduleStates` table, keyed by the schedule's name (architecture.md § Store).
+ * Each configured schedule's last check, in the `scheduleStates` table, keyed by the schedule's name.
  */
 export class ScheduleStateQueries {
   readonly #state: StatementSync;

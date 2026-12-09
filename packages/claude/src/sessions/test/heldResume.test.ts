@@ -96,7 +96,7 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
   };
 }
 
-describe('HeldResume resume (PRD R95)', () => {
+describe('HeldResume resume', () => {
   it('takes a live session as it is, without resuming it', async () => {
     const h = ports(session({ state: 'idle' }));
 

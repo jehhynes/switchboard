@@ -36,7 +36,7 @@ describe('pasteText', () => {
     expect(pasteText('/compact now')).toBe('\\/compact now');
     expect(pasteText('!ls')).toBe('\\!ls');
     expect(pasteText('# note')).toBe('\\# note');
-    // A first @ is a file mention, which the escape would lose (mechanics M88).
+    // A first @ is a file mention, which the escape would lose.
     expect(pasteText('@file.ts what is this?')).toBe('@file.ts what is this?');
     expect(pasteText('@"a b.ts" and @c.ts')).toBe('@"a b.ts" and @c.ts');
     expect(pasteText('& run')).toBe('\\& run');
@@ -61,10 +61,10 @@ describe('readInputScreen', () => {
     expect(await readInputScreen({ data: drawn('half a thought'), cols: 40, rows: 6 })).toMatchObject({ menu: false, draft: 'half a thought' });
     expect(await readInputScreen({ data: drawn('', true), cols: 40, rows: 6 })).toMatchObject({ menu: true, draft: '' });
     expect((await readInputScreen({ data: 'Do you trust this folder?\r\nEnter to confirm · Esc to cancel', cols: 40, rows: 6 })).menu).toBe(true);
-    // Claude Code's wait for a usage limit's reset takes a message, though it says Esc cancels it (mechanics M100).
+    // Claude Code's wait for a usage limit's reset takes a message, though it says Esc cancels it.
     const wait = ['● Usage limit reached · continuing automatically at 2:19pm · esc to cancel', '', RULE, '❯ ', RULE, '  ⚠ Usage limit reached · limit resets 2:19pm', '    Continuing automatically at 2:19pm · Esc to cancel'].join('\r\n');
     expect(await readInputScreen({ data: wait, cols: 120, rows: 10 })).toMatchObject({ menu: false, draft: '' });
-    // The box as Claude Code 2.1.328 drew it in the live run of mechanics M86: a rule carrying the session's name, and the mode line below.
+    // The box as Claude Code 2.1.328 drew it in a live run: a rule carrying the session's name, and the mode line below.
     const label = '─'.repeat(20) + ' volant · ad-hoc · adhoc 1 ─';
     const live = (box: string) => ['● ready', '', '✻ Baked for 1s · done 3:32 PM', '', label, `❯ ${box}`, RULE, '  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents'].join('\r\n');
 
@@ -84,7 +84,7 @@ describe('readInputScreen', () => {
     expect((await readInputScreen({ data: ['● Steps:', '> 1. Build', '> 2. Test'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(false);
   });
 
-  it('reads a suggested prompt as an empty box as Claude Code 2.1.331 draws it with colour, and as a draft without it (mechanics M149)', async () => {
+  it('reads a suggested prompt as an empty box as Claude Code 2.1.331 draws it with colour, and as a draft without it', async () => {
     // Captured from a held-style session (node-pty, TERM=xterm-256color): the rules in grey, the box emptied, then the suggestion written dim
     // at the cursor, which goes back to its start.
     const rule = (width: number) => '─'.repeat(width);
@@ -127,12 +127,12 @@ describe('sentInTranscript', () => {
     expect(sentInTranscript(lines, 'missing', T0)).toBe(false);
     expect(sentInTranscript([JSON.stringify({ type: 'user', isSidechain: true, timestamp: new Date(T0).toISOString(), message: { content: 'nested' } })], 'nested', T0)).toBe(false);
     expect(sentInTranscript([JSON.stringify({ type: 'user', timestamp: new Date(T0).toISOString(), message: { content: [{ type: 'text', text: 'blocks' }] } })], 'blocks', T0)).toBe(true);
-    // A paste of several lines, as Claude Code 2.1.328 records it (mechanics M86).
+    // A paste of several lines, as Claude Code 2.1.328 records it.
     expect(sentInTranscript([user('<pasted_content id="914d">\nLine one\nLine two\n\nHow many?\n</pasted_content id="914d">', T0)], 'Line one\nLine two\n\nHow many?', T0)).toBe(true);
   });
 
   it('finds the message past later lines dated before the paste or undated, and still nothing older', () => {
-    // A message queued while a tool runs, then the tool's result, dated when the tool started (mechanics M178).
+    // A message queued while a tool runs, then the tool's result, dated when the tool started.
     const queued = JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: new Date(T0 + 5).toISOString(), content: 'queued one' });
     const result = JSON.stringify({ type: 'user', timestamp: new Date(T0 - 180_000).toISOString(), message: { role: 'user', content: [{ type: 'tool_result', content: 'done' }] } });
     const undated = JSON.stringify({ type: 'user', message: { role: 'user', content: 'no time' } });
@@ -144,14 +144,14 @@ describe('sentInTranscript', () => {
     expect(sentInTranscript(lines, 'no time', T0)).toBe(false);
   });
 
-  it('finds a slash command by the tags Claude Code records it in, with and without arguments (mechanics M88)', () => {
+  it('finds a slash command by the tags Claude Code records it in, with and without arguments', () => {
     expect(sentInTranscript([user('<command-message>hello7</command-message>\n<command-name>/hello7</command-name>', T0)], '/hello7', T0)).toBe(true);
     expect(sentInTranscript([user('<command-name>/compact</command-name>\n<command-message>compact</command-message>\n<command-args>keep the plan</command-args>', T0)], '/compact keep the plan', T0)).toBe(true);
     expect(sentInTranscript([user('<command-name>/compact</command-name>\n<command-args>other</command-args>', T0)], '/compact keep the plan', T0)).toBe(false);
     expect(sentInTranscript([user('<command-name>/hello7</command-name>', T0 - 1)], '/hello7', T0)).toBe(false);
   });
 
-  it("finds a paste whose image path lines Claude Code took as images, from the operator's line only (mechanics M159)", () => {
+  it("finds a paste whose image path lines Claude Code took as images, from the operator's line only", () => {
     const lines = readFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'transcripts', 'image-paste.jsonl'), 'utf8').split('\n');
     const shot = (n: number): string => `"C:\\Users\\Operator\\Pictures\\shot-${n}.png"`;
     const since = Date.parse('2026-11-25T14:18:35.742Z');
@@ -373,7 +373,7 @@ describe('SessionInput', () => {
     });
     const outcomes: InputOutcome[] = [];
 
-    // The result of a tool that started before the paste, written after the message's line (mechanics M178).
+    // The result of a tool that started before the paste, written after the message's line.
     session.after = [JSON.stringify({ type: 'user', timestamp: new Date(T0 - 180_000).toISOString(), message: { role: 'user', content: [{ type: 'tool_result', content: 'done' }] } })];
     await new SessionInput('s1', deps).send('Look into it', (outcome) => outcomes.push(outcome));
 

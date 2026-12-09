@@ -1,4 +1,4 @@
-// Which tab each pane of the shown work item shows (architecture.md § Web page): the conversation's pane and the column's, by the operator's
+// Which tab each pane of the shown work item shows: the conversation's pane and the column's, by the operator's
 // choice, the opening rules and the fallbacks for a kind with nothing to show.
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { Store } from '../shell/store.js';
@@ -153,7 +153,7 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
       put({
         // The column never shows the home kind, which keeps its own pane beside it.
         ...(kept !== null && kept !== home ? { side: kept } : {}),
-        // Where the column folds into the conversation's strip, every opening shows the home kind, or the kind that opens in its place (PRD R109);
+        // Where the column folds into the conversation's strip, every opening shows the home kind, or the kind that opens in its place;
         // the column's tab waits.
         tab: wide() && shown !== null ? shown : folded(),
         by: 'kept',

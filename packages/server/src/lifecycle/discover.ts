@@ -14,7 +14,7 @@ export function readServerRecord(home: string): ServerRecord | null {
 
 /**
  * The recorded server, when it answers with the recorded token and pid within `timeoutMs`. A record can outlive its server, because a
- * forced exit on Windows skips cleanup (GC M25), so the record alone proves nothing.
+ * forced exit on Windows skips cleanup, so the record alone proves nothing.
  */
 export async function findServer(home: string, timeoutMs = 1000): Promise<ServerRecord | null> {
   const record = readServerRecord(home);

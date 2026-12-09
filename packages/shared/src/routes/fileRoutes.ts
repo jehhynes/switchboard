@@ -1,4 +1,4 @@
-// The page's reads of a local file a link names and of the shown work item's artifacts (architecture.md § Web page, Local files and Artifacts).
+// The page's reads of a local file a link names and of the shown work item's artifacts.
 // A local file's input is its query, the target as the link named it; the server's handler checks where it may read.
 import { PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { ArtifactRoute, FileRoute, Route } from './route.js';

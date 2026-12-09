@@ -116,7 +116,7 @@ export interface HolderAccess {
   screen(session: string): Promise<{ head: string; text: string }>;
 }
 
-/** The running holder, as the server finds it; `gone`: no holder holds the lock, so every session it held has ended (PRD R94). */
+/** The running holder, as the server finds it; `gone`: no holder holds the lock, so every session it held has ended. */
 export type HolderLookup = { holder: HolderAccess } | { gone: true } | { error: string };
 
 /** A control connection to the terminal holder. */

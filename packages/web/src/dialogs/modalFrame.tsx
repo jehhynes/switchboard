@@ -1,4 +1,4 @@
-// The frame every dialog over the page is drawn in (architecture.md § Web page, Dialogs): a title bar, a body that scrolls, and a footer of
+// The frame every dialog over the page is drawn in: a title bar, a body that scrolls, and a footer of
 // buttons, over a backdrop that dismisses it.
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';

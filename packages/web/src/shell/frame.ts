@@ -1,4 +1,4 @@
-// The page's frame (architecture.md § Web page, Drawing): the page's tree draws again at most once a frame, however many changes came in it.
+// The page's frame: the page's tree draws again at most once a frame, however many changes came in it.
 import type { Inputs } from 'preact/hooks';
 import { useLayoutEffect } from 'preact/hooks';
 import type { Readable } from './store.js';

@@ -24,7 +24,7 @@ export interface LimitContinuePorts {
 /**
  * Continues each session the server can type into whose limit's next attempt is due, by typing the continue text through the
  * conversation, when it is still its work item's running session under the launch the limit was found in. Input in its terminal since the
- * limit, other than the server's own typing, leaves it to the operator (architecture.md § Rate limits).
+ * limit, other than the server's own typing, leaves it to the operator.
  */
 export class LimitContinue {
   /** Sessions the server is continuing after their limit now, so a tick does not continue one twice. */

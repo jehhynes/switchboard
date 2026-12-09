@@ -94,7 +94,7 @@ describe('screen blocks', () => {
     );
   });
 
-  it('reads a table drawn as a box as a Markdown table, each cell joined across the lines it wraps onto (M175)', () => {
+  it('reads a table drawn as a box as a Markdown table, each cell joined across the lines it wraps onto', () => {
     const lines = readFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'tables', 'box.txt'), 'utf8').trimEnd().split('\n');
     const [block] = screenBlocks([...lines, '', '> '], all);
 

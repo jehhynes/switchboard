@@ -7,8 +7,7 @@ import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 export interface PageResumeDeps {
   session(id: string): Session | null;
   /**
-   * Resumes an ended session, a Code Mode session in the terminal holder and a Codex app-server session as a message does (architecture.md
-   * § Web page): why not, or null.
+   * Resumes an ended session, a Code Mode session in the terminal holder and a Codex app-server session as a message does: why not, or null.
    */
   resume(sessionId: string): Promise<string | null>;
   /** The page's sessions changed, which it is sent again. */
@@ -16,7 +15,7 @@ export interface PageResumeDeps {
 }
 
 /**
- * `resume` (`RESUME`, architecture.md § Web page): resumes the page's selected conversation's current session, which the router checked, when it
+ * `resume` (`RESUME`): resumes the page's selected conversation's current session, which the router checked, when it
  * has ended; 409 for a session that has not ended, and with the resume's refusal.
  */
 export async function pageResume(deps: PageResumeDeps, { sessionId }: SessionScope): Promise<ReplyTo<typeof RESUME>> {

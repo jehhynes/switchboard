@@ -12,7 +12,7 @@ import type { PageEvents } from './pageEvents.js';
 const CLOSED_KEPT = 500;
 
 /**
- * The right column's tabs a page's work item was left on, kept for every device (architecture.md § Web page): in each page's `hello` for its work
+ * The right column's tabs a page's work item was left on, kept for every device: in each page's `hello` for its work
  * item, and as `tabs` to every page showing the work item when one device changes them.
  */
 export class TabChoice {

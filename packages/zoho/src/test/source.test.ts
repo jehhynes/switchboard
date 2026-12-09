@@ -277,7 +277,7 @@ describe('ZohoSource.poll', () => {
     expect(details()).toEqual(['/tickets/1', '/tickets/2', '/tickets/3', '/tickets/4', '/tickets/5', '/tickets/1', '/tickets/1']);
   });
 
-  it('fails the poll when the search answers without its list or with a row that lacks its ID, assignee or scope field, so no ticket leaves (PRD R88)', async () => {
+  it('fails the poll when the search answers without its list or with a row that lacks its ID, assignee or scope field, so no ticket leaves', async () => {
     const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', assigneeId: SELF, cf: { cf_queue: 'Support' } };
     const poll = (answer: DeskResult) => new ZohoSource(CONFIG, desk({ [SEARCH]: answer })).poll();
     const { cf: _cf, ...noCf } = row;
@@ -296,7 +296,7 @@ describe('ZohoSource.poll', () => {
     expect(await poll({ json: { data: [] } })).toEqual({ tickets: [] });
   });
 
-  it('fails the poll when a confirming read answers empty or without the status, assignee or scope field, so the ticket does not leave (PRD R88)', async () => {
+  it('fails the poll when a confirming read answers empty or without the status, assignee or scope field, so the ticket does not leave', async () => {
     const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', status: 'Open', assigneeId: SELF, cf: { cf_queue: 'Support' } };
     const poll = (answer: DeskResult) => new ZohoSource(CONFIG, desk({ [SEARCH]: { json: { data: [] } }, '/tickets/1': answer, '/tickets/1/history?from=1&limit=100': { json: [] } })).poll([{ sourceId: '1' } as Ticket]);
     const { status: _status, ...noStatus } = row;
@@ -414,7 +414,7 @@ describe('ZohoSource.context', () => {
     expect(result).toMatchObject({ links: [] });
   });
 
-  it('links each distinct GitHub issue and pull request in the conversation, including one clipped out of the context (PRD R61)', async () => {
+  it('links each distinct GitHub issue and pull request in the conversation, including one clipped out of the context', async () => {
     const detail = fixture('ticket') as { id: string };
     const threads = fixture('links-threads') as { id: string }[];
     const get = desk({

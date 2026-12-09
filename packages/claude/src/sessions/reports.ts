@@ -2,25 +2,25 @@ import type { Restored } from '@volant/domain/contract/provider';
 import type { Session } from '@volant/domain/model';
 import { isHeld } from './record.js';
 
-/** The variable Claude Code sets in its sessions' shells to the ID of the copy that runs (mechanics M63). */
+/** The variable Claude Code sets in its sessions' shells to the ID of the copy that runs. */
 export const SESSION_VARIABLE = 'CLAUDE_CODE_SESSION_ID';
 
 /** What Claude's report authorization and its session-start hook's instructions read. */
 export interface ClaudeReportPorts {
-  /** Reads every session's state again, which follows a held process's new ID (PRD R93). */
+  /** Reads every session's state again, which follows a held process's new ID. */
   readRoster(): Promise<void>;
   /** The session's report contract and its conversation rules. */
   contract(session: Session): string;
   rules(session: Session): string;
 }
 
-/** Reports and the session-start hook's instructions of held Claude sessions, told apart by the copy that runs (PRD R93). */
+/** Reports and the session-start hook's instructions of held Claude sessions, told apart by the copy that runs. */
 export class ClaudeReports {
   constructor(private readonly ports: ClaudeReportPorts) {}
 
   /**
    * Why a report from the copy `environment` names is refused: a held session follows only its own held process's ID changes, which a roster read
-   * adopts, so a report from another copy starts one and is refused (PRD R93).
+   * adopts, so a report from another copy starts one and is refused.
    */
   authorize(session: Session, environment: Readonly<Record<string, string>>): string | null {
     const copy = environment[SESSION_VARIABLE];

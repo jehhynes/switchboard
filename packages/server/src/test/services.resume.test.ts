@@ -44,8 +44,8 @@ import { BUILT_IN_KEY_LABELS } from './sourcePlugins.js';
 
 useServicesHome();
 
-describe('Code Mode sessions (PRD R93-R95)', () => {
-  describe('resume (PRD R95)', () => {
+describe('Code Mode sessions', () => {
+  describe('resume', () => {
     /** Claude's process of `session`, as its runner spawns it: under the session's ID, which its owner data names. */
     function held(session: string, exited = false): SessionEntry {
       return { session, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role: 'agent' }, starting: false };
@@ -505,7 +505,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.services.stop();
     });
 
-    it('offers Stop on the row while the guard refuses, until a leftover stop or a resume succeeds (PRD R95)', async () => {
+    it('offers Stop on the row while the guard refuses, until a leftover stop or a resume succeeds', async () => {
       let left: Awaited<ReturnType<NonNullable<SessionRunner['leftovers']>>> = [{ pid: 100, created: '1' }];
       const codeMode = resumer({ leftovers: async () => left });
       const context = await holding(codeMode);
@@ -536,7 +536,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.services.stop();
     });
 
-    it('clears the resume guard once its processes have ended, so a Stop that ended the resume is not followed by a leftover Stop (PRD R95)', async () => {
+    it('clears the resume guard once its processes have ended, so a Stop that ended the resume is not followed by a leftover Stop', async () => {
       const spawn = deferred();
       let left: Awaited<ReturnType<NonNullable<SessionRunner['leftovers']>>> = [{ pid: 100, created: '1' }];
       const codeMode = resumer({ leftovers: async () => left });
@@ -853,10 +853,10 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     });
 
     // How the services wires the held sessions to the roster read, the flow, the Code Mode runner and the snapshot; heldSessions.test.ts covers the rest.
-    describe('held sessions (PRD R94)', () => {
+    describe('held sessions', () => {
       const label = (key: string, native: string) => `volant · ad-hoc · ${key} ${native}`;
 
-      it('shows the idle time the roster read measured for a known session, and the holder\'s own activity for an orphan, and reads the list with no active session left (PRD R95)', async () => {
+      it('shows the idle time the roster read measured for a known session, and the holder\'s own activity for an orphan, and reads the list with no active session left', async () => {
         const context = await holding(resumer({ observe: async (sessions) => ({ sessions: sessions.map((one) => ({ sessionId: one.id, state: 'running' as const, detail: null })), idle: [], idleSince: Object.fromEntries(sessions.map((one) => [one.id, T0 + 3])) }) }));
 
         context.entries.splice(0, 1, { ...held('s1'), lastOutputAt: T0 + 9 }, { ...held('gone-1'), lastOutputAt: T0 + 7 });
@@ -874,7 +874,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         context.services.stop();
       });
 
-      describe('restart (architecture.md § Restarting the holder)', () => {
+      describe('restart', () => {
         const INSTALLED = 'cccccccccccccccc';
 
         /** Installs the build `INSTALLED` in the test Volant Code folder, so the connected holder, of build `b`, is from an older build. */

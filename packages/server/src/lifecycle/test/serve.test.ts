@@ -143,7 +143,7 @@ describe('runServer', () => {
     stream?.close();
   });
 
-  it("serves the app's extension routes on the page's origin with the page's sign-in (architecture.md § Browser extension)", async () => {
+  it("serves the app's extension routes on the page's origin with the page's sign-in", async () => {
     const app = pageApp({
       extensionRoutes: [handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: ['https://github.com/o/r/issues/1'] } }))],
     });

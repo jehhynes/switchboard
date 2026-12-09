@@ -1,7 +1,7 @@
 /**
  * The page never scrolls as a whole (shell.css), but iOS scrolls or pans it to keep a focused text field above the keyboard, and sometimes leaves
  * it there after the field loses the focus: the header is drawn off the top, an empty band shows under the composer, and taps land off what
- * is drawn (mechanics.md M155, M177). Whenever no text field has the focus, the page is put back at the top.
+ * is drawn. Whenever no text field has the focus, the page is put back at the top.
  */
 
 /** How long after an event iOS can still be moving the viewport, closing the keyboard or restoring the page: a second look after it. */

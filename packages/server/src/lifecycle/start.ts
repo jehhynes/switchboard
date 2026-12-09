@@ -5,7 +5,7 @@ import { serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
 import { rotateLog } from '@volant/core/log';
 import { spawnEnvironment } from './processEnvironment.js';
 
-/** The serving flags `server.js start` passes on to the server it starts (architecture.md § Server lifecycle). */
+/** The serving flags `server.js start` passes on to the server it starts. */
 export const START_FLAGS = ['config', 'extension-port', 'page-port', 'idle-ms', 'idle-release-ms'] as const;
 
 /** How long `server.js start` waits for the server's record; longer than a window's wait, since a login start shares the disk with everything else. */
@@ -14,7 +14,7 @@ export const START_WAIT_MS = 15_000;
 /**
  * Starts `<runtime> <bundle> <args>` detached and without a window, with VS Code's variables removed and its output appended to `server.log`, so the server
  * outlives the command that started it. With `rotate`, which a caller passes once it found no server holding the lock, a full `server.log` is first
- * rotated (architecture.md § Web page, Server log lines).
+ * rotated.
  */
 export function startDetached(runtime: string, bundle: string, home: string, args: readonly string[], options: { rotate?: boolean } = {}): ChildProcess {
   mkdirSync(volantFolderOf(home), { recursive: true });
@@ -39,7 +39,7 @@ export function startDetached(runtime: string, bundle: string, home: string, arg
 
 /**
  * The server's log writer: its output, which its starter opened on server.log, unless that file was rotated away, as when another start rotated it in
- * the moment before this server took the lock; then the lines go to server.log by path, so the page still sees them (architecture.md § Web page, Server log lines). Checked
+ * the moment before this server took the lock; then the lines go to server.log by path, so the page still sees them. Checked
  * at each line, which costs two stats, so no line goes to the rotated file.
  */
 export function logWriter(path: string, out: (text: string) => void, outFd = 1): (text: string) => void {

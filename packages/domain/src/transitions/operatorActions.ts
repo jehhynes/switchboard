@@ -5,21 +5,21 @@ import type { Comment, Ticket, WorkItem } from '../model.js';
 import { timeAt } from '@volant/shared/time';
 
 /**
- * The operator's own actions on tickets and work items: snooze, restore and comment (PRD R49, R87).
+ * The operator's own actions on tickets and work items: snooze, restore and comment.
  * Each transition takes the records it declares and the event, and returns a refusal or the changes the caller writes in the event's
- * transaction (architecture.md § Transitions).
+ * transaction.
  */
 
-/** Snoozes the ticket until `until`, or indefinitely when null (PRD R49). */
+/** Snoozes the ticket until `until`, or indefinitely when null. */
 export type SnoozeEvent = { type: 'snooze'; ticketId: number; until: number | null };
 export type RestoreEvent = { type: 'restore'; ticketId: number };
-/** Adds the operator's comment to a work item (PRD R87). */
+/** Adds the operator's comment to a work item. */
 export type CommentEvent = { type: 'comment'; workItemId: number; text: string };
 export type OperatorActionEvent = SnoozeEvent | RestoreEvent | CommentEvent;
 
 /**
- * What an operator action records in History (PRD R59). `moved` and `position-reset` are the facts of Ready for review's hand order, which
- * History still shows for the moves an earlier server recorded (PRD R73).
+ * What an operator action records in History. `moved` and `position-reset` are the facts of Ready for review's hand order, which
+ * History still shows for the moves an earlier server recorded.
  */
 export type OperatorActionFact =
   | { type: 'snoozed'; until: number | null }
@@ -64,7 +64,7 @@ function unknownTicket(ticketId: number): { refused: string } {
   return { refused: `Unknown ticket ${ticketId}.` };
 }
 
-/** PRD R49: local only; a snoozed ticket gets no automatic triage or start until `until` passes, or until restored when `until` is null. */
+/** local only; a snoozed ticket gets no automatic triage or start until `until` passes, or until restored when `until` is null. */
 export function snooze({ ticket }: TicketRecords, event: SnoozeEvent, now: number): Outcome<TicketChanges, OperatorActionFact> {
   if (event.until !== null && event.until <= now) {
     return { refused: 'The snooze time has passed.' };
@@ -81,7 +81,7 @@ export function restore({ ticket }: TicketRecords, event: RestoreEvent): Outcome
   return ticket === null ? unknownTicket(event.ticketId) : { changes: { ticket: { id: ticket.id, patch: UNSNOOZED } }, fact: { type: 'unsnoozed' } };
 }
 
-/** PRD R87: local only; any work item, open or done, takes a comment. */
+/** local only; any work item, open or done, takes a comment. */
 export function comment({ item }: { item: Pick<WorkItem, 'id'> | null }, event: CommentEvent, now: number): Outcome<{ comment: Omit<Comment, 'id'> }, OperatorActionFact> {
   if (item === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };

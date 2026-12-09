@@ -514,7 +514,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
   });
 
   describe('a reply with a nested ordered list, which the screen numbers with letters', () => {
-    // Session bfd12580's replies of 2026-11-26, which showed twice until their screen copies were withdrawn (mechanics M171).
+    // Session bfd12580's replies of 2026-11-26, which showed twice until their screen copies were withdrawn.
     const raw = 'Two left:\n- **Queue:**\n  1. phone layout;\n  2. GitHub button.';
     const drawn = ['● Two left:', '  - Queue:', '    a. phone layout;', '    b. GitHub button.'];
 
@@ -585,7 +585,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
   });
 
   describe('a reply with a table, which the screen draws as a box or as records', () => {
-    // Replies of 2026-11-24 and 2026-11-25 that showed twice until their screen copies were withdrawn (mechanics M175); the records one scrubbed.
+    // Replies of 2026-11-24 and 2026-11-25 that showed twice until their screen copies were withdrawn; the records one scrubbed.
     const fixture = (name: string): string => readFileSync(join(fixtures, 'tables', name), 'utf8');
 
     for (const name of ['box', 'records']) {
@@ -746,7 +746,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
   it('leaves out the command and the continue text Claude Code queues itself at a usage limit', () => {
     const { conversation, path, items, changes } = setup();
 
-    // Scrubbed lines of a real transcript (mechanics M140): at the limit Claude Code queues `/rate-limit-options` and receives it as no user
+    // Scrubbed lines of a real transcript: at the limit Claude Code queues `/rate-limit-options` and receives it as no user
     // line; at the reset it queues its continue text and receives it as a meta line. The two limits were days apart and are retimed here.
     copyFileSync(join(fixtures, 'transcripts', 'usage-limit.jsonl'), path);
     conversation.readTranscript(fileOf(path));
@@ -1268,7 +1268,7 @@ describe('a typed message no transcript line confirms', () => {
   const pasted = (at: number): number => Date.parse('2026-11-25T14:18:35.742Z') + at;
   const shots = ['"C:\\Users\\Operator\\Pictures\\shot-1.png"', '"C:\\Users\\Operator\\Pictures\\shot-2.png"', '"C:\\Users\\Operator\\Pictures\\shot-3.png"'];
 
-  it('is confirmed by the line Claude Code wrote after taking its image path lines as images (M159), with no terminal copy', () => {
+  it('is confirmed by the line Claude Code wrote after taking its image path lines as images, with no terminal copy', () => {
     const { store, conversation, path, items } = setup();
 
     store.addMessage({ ...typed, id: 'm-shots', at: pasted(0), text: `make the notices bigger. ${shots[0]}\n${shots[1]}\n${shots[2]}`, opId: 'op1', pastedAt: pasted(0) });

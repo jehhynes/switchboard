@@ -1,4 +1,4 @@
-// The conversation of the session the page shows (architecture.md § Conversation API, § Typing a message): its messages, replies and state,
+// The conversation of the session the page shows: its messages, replies and state,
 // a message or a card's answers sent, and its earlier items read. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen`.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
@@ -92,7 +92,7 @@ const sendFields = objectOf<{ scopeGen: number; opId: string; sessionId: string;
 });
 
 /**
- * Sends a message to the page's current session (PRD R107): stored `open` and answered at once with the message, its delivery arriving as
+ * Sends a message to the page's current session: stored `open` and answered at once with the message, its delivery arriving as
  * `message` events. 400 for an empty or long text, 409 for a session that cannot take it, one launched again, and a card's answer to a question
  * no longer open. A repeated `opId` answers the message it added and types nothing again.
  */

@@ -13,7 +13,7 @@ export interface CloseWhenQuietDeps {
 }
 
 /**
- * Closes the server once its running operations end, waiting `STOP_WORK_MS` at most (architecture.md § Server lifecycle): past that the stop goes
+ * Closes the server once its running operations end, waiting `STOP_WORK_MS` at most: past that the stop goes
  * on, and the store stays open for what still runs and closes once it ends.
  */
 export async function closeWhenQuiet({ quiet, release, closeStore, busy, log }: CloseWhenQuietDeps): Promise<void> {

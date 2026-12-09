@@ -1,4 +1,4 @@
-// Opening a work item, or one session of the shown work item, from the page (architecture.md § Web page, State). Each command sends the comments
+// Opening a work item, or one session of the shown work item, from the page. Each command sends the comments
 // still waiting, then takes its steps while the page still shows what it leaves, its places and tabs kept before the selection slice
 // (selection.ts) takes the choice, and draws.
 import type { WorkItemTabs } from './workItemTabs.js';

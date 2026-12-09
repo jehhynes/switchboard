@@ -2,11 +2,11 @@
 export interface LinkContext {
   /** The name the link was reported or found with. */
   label: string;
-  /** Item `number` of repository `repo` (`owner/name`, lowercase) as rows name it (PRD R27), and whether a source's label stands for the repository. */
+  /** Item `number` of repository `repo` (`owner/name`, lowercase) as rows name it, and whether a source's label stands for the repository. */
   repoKey(repo: string, number: string): { key: string; defaultRepository: boolean };
 }
 
-/** How a row shows a link (PRD R52). */
+/** How a row shows a link. */
 export interface LinkView {
   /** What the page styles the pill as. */
   kind: 'pr' | 'issue' | 'url';

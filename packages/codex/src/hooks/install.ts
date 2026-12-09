@@ -21,7 +21,7 @@ export interface CodexHookDeps {
   serverRunning?: (volantFolder: string) => Promise<boolean>;
 }
 
-/** Writes the contract hook's entry in hooks.json, then has Codex trust it (PRD R23); Claude's hook install writes the script both providers run. */
+/** Writes the contract hook's entry in hooks.json, then has Codex trust it; Claude's hook install writes the script both providers run. */
 export async function installCodexHooks(deps: CodexHookDeps): Promise<string | null> {
   const contractPath = join(deps.volantFolder, 'contract.mjs').replaceAll('\\', '/');
   const hooksPath = join(deps.codexHome, 'hooks.json');

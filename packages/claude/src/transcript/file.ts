@@ -1,11 +1,11 @@
-// Claude's one transcript reader (architecture.md § Reading a session): every part that reads a session's transcript reads it through its
+// Claude's one transcript reader: every part that reads a session's transcript reads it through its
 // `TranscriptFile`, with one rule for a replaced file and one decode per line.
 import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import { findTranscript } from '../sessions/transcript.js';
 
 /**
  * The most one batch reads, unless a single line is longer, so a transcript of hundreds of megabytes is read over several batches rather than
- * into one buffer and one string, which V8 refuses past about 512 MB (mechanics M165).
+ * into one buffer and one string, which V8 refuses past about 512 MB.
  */
 export const READ_BATCH_BYTES = 8 * 1024 * 1024;
 
@@ -16,8 +16,7 @@ export const READ_BATCH_BYTES = 8 * 1024 * 1024;
 export const READ_BATCH_LINES = 100;
 
 /**
- * The longest line read; a longer one is passed over unread, as a string near V8's limit of about 512 MB cannot be held and decoded
- * (mechanics M165).
+ * The longest line read; a longer one is passed over unread, as a string near V8's limit of about 512 MB cannot be held and decoded.
  */
 export const MAX_LINE_BYTES = 256 * 1024 * 1024;
 
@@ -138,7 +137,7 @@ export type CursorScope = TranscriptCursor | readonly TranscriptCursor[] | undef
 
 /**
  * One Claude transcript file, which each consumer reads from its own start through a cursor. The file is replaced when its file ID or first bytes
- * change or it is shorter than read so far (mechanics M165); then every cursor starts again, and a cursor past the file's end does too, as after
+ * change or it is shorter than read so far; then every cursor starts again, and a cursor past the file's end does too, as after
  * a server restart. Reads are bounded batches: `readBatch` reads one, `read` reads to the end, yielding between batches. A batch is bounded in
  * bytes and in lines, and a line longer than `maxLineBytes` is passed over unread.
  */

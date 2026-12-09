@@ -31,7 +31,7 @@ describe('hook writer', () => {
 
   const markerPath = () => join(dir, 'activity', 'abc-123.json');
 
-  it("carries a permission request's tool to the permission_prompt notification that replaces its marker (mechanics M57)", () => {
+  it("carries a permission request's tool to the permission_prompt notification that replaces its marker", () => {
     const written = () => JSON.parse(readFileSync(markerPath(), 'utf8'));
 
     run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'PowerShell' });
@@ -51,7 +51,7 @@ describe('hook writer', () => {
     expect(written().promptTool).toBeNull();
   });
 
-  it("records a Code Mode process's launch, and keeps a clear, fork or resume start source across later events of the session ID (mechanics M73, M77)", () => {
+  it("records a Code Mode process's launch, and keeps a clear, fork or resume start source across later events of the session ID", () => {
     const written = () => JSON.parse(readFileSync(markerPath(), 'utf8'));
     const held = { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' };
 
@@ -114,7 +114,7 @@ describe('hook writer', () => {
     run({ session_id: 'abc-123', hook_event_name: 'Stop', background_tasks: [{}, {}] });
     expect(JSON.parse(readFileSync(markerPath(), 'utf8'))).toMatchObject({ event: 'Stop', backgroundTasks: 2, backgroundTypes: ['unknown', 'unknown'], error: null, errorMessage: null });
 
-    // As Claude Code 2.1.330 lists them (mechanics M124).
+    // As Claude Code 2.1.330 lists them.
     run({ session_id: 'abc-123', hook_event_name: 'Stop', background_tasks: [{ id: 'a1', type: 'subagent', status: 'running', description: 'sleeper', agent_type: 'general-purpose' }, { id: 'b1', type: 'shell', status: 'running', description: 'Sleep', command: 'sleep 25' }] });
     expect(JSON.parse(readFileSync(markerPath(), 'utf8'))).toMatchObject({ event: 'Stop', backgroundTasks: 2, backgroundTypes: ['subagent', 'shell'] });
 
@@ -202,7 +202,7 @@ describe('contract hook', () => {
 
     reply = { status: 200, body: { contract: 'C' } };
     expect(await run({ ...compact, agent_id: 'sub' })).toEqual({ status: 0, stdout: '' });
-    // Codex runs the hook on every SessionStart, having no matcher (mechanics M31).
+    // Codex runs the hook on every SessionStart, having no matcher.
     expect(await run({ ...compact, source: 'startup' })).toEqual({ status: 0, stdout: '' });
     expect(await run({ ...compact, source: 'clear' })).toEqual({ status: 0, stdout: '' });
     expect(await run('not json')).toEqual({ status: 0, stdout: '' });

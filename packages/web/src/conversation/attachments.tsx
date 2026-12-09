@@ -1,4 +1,4 @@
-// Files attached to a message from the composer (architecture.md § Web page): each work item's files in the attachments slice, which only this
+// Files attached to a message from the composer: each work item's files in the attachments slice, which only this
 // module writes, kept over a reload; each one's upload to the server; and their chips above the box.
 import { UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
 import { upload as post } from '../connection/call.js';

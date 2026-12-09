@@ -1,4 +1,4 @@
-// What the page does with a select's answer (architecture.md § Web page, Opening a work item): a refusal says why, under the work item's
+// What the page does with a select's answer: a refusal says why, under the work item's
 // placeholder or in the toast, and a failed open's Try again and Back.
 import type { List } from '../list/listFeature.js';
 import type { RowControlSlice } from '../list/rowControl.js';

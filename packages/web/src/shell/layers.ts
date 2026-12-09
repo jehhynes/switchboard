@@ -1,8 +1,7 @@
-// The page's layers (architecture.md § Web page, Layers): each open dialog (`aria-modal`) is a modal layer over the page. The top layer makes
+// The page's layers: each open dialog (`aria-modal`) is a modal layer over the page. The top layer makes
 // the rest of the page inert, takes the focus when it opens, takes every Escape, and gives the focus back to the control that opened it when it
 // closes. The toast, the connection screen and the live region stay live over it. The page's floating layers, the dialogs, menus, popovers,
-// the toast, Update ready and the list's drawer, are followed for what lies under them, as the extension host's website frame does
-// (architecture.md § Embedded link tabs).
+// the toast, Update ready and the list's drawer, are followed for what lies under them, as the extension host's website frame does.
 import { useLayoutEffect } from 'preact/hooks';
 import type { ListDrawer } from '../list/drawer.js';
 

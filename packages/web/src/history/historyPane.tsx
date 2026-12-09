@@ -1,4 +1,4 @@
-// History's components (architecture.md § Web page, History): the History tab's pane and the States dialog over the page, each drawn as the page
+// History's components: the History tab's pane and the States dialog over the page, each drawn as the page
 // draws, with its controls' actions.
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import { HistoryActionsContext, renderHistory, renderStatesDialog } from './history.js';

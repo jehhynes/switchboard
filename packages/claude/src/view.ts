@@ -3,23 +3,23 @@ import type { Session } from '@volant/domain/model';
 import type { ProviderSessionView, WaitKind } from '@volant/domain/contract/provider';
 import { heldOf } from './sessions/record.js';
 
-/** The state detail of a `waiting` session that waits on a prompt before it starts, such as approving the project's MCP servers (PRD R41). */
+/** The state detail of a `waiting` session that waits on a prompt before it starts, such as approving the project's MCP servers. */
 export const START_PROMPT = 'start-prompt';
 
-/** The state detail of a `waiting` session that waits on a permission prompt for a tool call, not on a question (PRD R70). */
+/** The state detail of a `waiting` session that waits on a permission prompt for a tool call, not on a question. */
 export const PERMISSION_PROMPT = 'permission-prompt';
 
 /** Why a Claude session an earlier server ran outside the terminal holder takes no messages and has no console. */
 export const NOT_HELD = 'Volant Code did not hold this session in its terminal holder, so it cannot reach it.';
 
 /**
- * A Claude session as the server shows it. Every session Volant Code starts is held in the terminal holder (PRD R93, R95), where the page's
+ * A Claude session as the server shows it. Every session Volant Code starts is held in the terminal holder, where the page's
  * Console shows it; one an earlier server did not hold shows in History and takes nothing here.
  */
 export function claudeView(session: Session): ProviderSessionView {
   const record = heldOf(session);
   const held = record !== null;
-  // A held session runs without Code Mode when sessions.codeMode was off at its start (PRD R93).
+  // A held session runs without Code Mode when sessions.codeMode was off at its start.
   const mode = record?.codeMode === true ? 'Code Mode' : null;
   const waitsOn = waitOf(session);
 
@@ -43,7 +43,7 @@ function waitOf(session: Session): WaitKind | null {
   return session.stateDetail === START_PROMPT ? 'start-prompt' : session.stateDetail === PERMISSION_PROMPT ? 'permission' : 'question';
 }
 
-/** What a prompt in its terminal asks, naming the session's mode, which the row does not show (PRD R22). */
+/** What a prompt in its terminal asks, naming the session's mode, which the row does not show. */
 function asks(waitsOn: WaitKind, mode: string | null): string {
   switch (waitsOn) {
     case 'start-prompt':

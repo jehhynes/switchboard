@@ -1,4 +1,4 @@
-// The Files tab (PRD R128, architecture.md § Web page, Files tab): the worktree's files as an explorer, modelled on VS Code's, with its text search,
+// The Files tab: the worktree's files as an explorer, modelled on VS Code's, with its text search,
 // beside the file chosen, shown as it is on disk and read again while it shows, so a file the session changes shows its new version. It owns
 // the `files` slice; the tab's component draws it and its controls run the commands below.
 import type { VNode } from 'preact';

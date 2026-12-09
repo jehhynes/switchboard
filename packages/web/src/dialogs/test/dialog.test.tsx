@@ -15,7 +15,7 @@ import { heldSessions } from '../../console/heldSessions.js';
 import { restartHolder } from '../../list/holderRestart.js';
 import { Store } from '../../shell/store.js';
 
-describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () => {
+describe('the dialogs over the page', () => {
   let host: HTMLElement;
   const draw = (node: Parameters<typeof render>[0]): void => {
     act(() => render(node, host));

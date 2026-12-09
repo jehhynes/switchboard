@@ -18,7 +18,7 @@ function decode(row: StoredRow): Claim {
   return readRow('claims', CLAIM, row);
 }
 
-/** Assignment claims (architecture.md § Store). */
+/** Assignment claims. */
 export class ClaimQueries {
   readonly #claim: StatementSync;
   readonly #forTicket: StatementSync;

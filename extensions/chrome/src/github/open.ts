@@ -3,7 +3,7 @@ import { itemHref } from './board.js';
 import { PILL } from './pills.js';
 
 /**
- * The web page's address for a ticket's card (PRD R69, R121): its work item's conversation, or the page for a pool ticket or a card the server has
+ * The web page's address for a ticket's card: its work item's conversation, or the page for a pool ticket or a card the server has
  * not sent.
  */
 export function pageOpenUrl(origin: string, card: Pick<BoardTicket, 'workItemId'> | undefined): string {
@@ -33,7 +33,7 @@ export function openFromPill(event: Event, open: (ticketUrl: string) => void): v
   open(href);
 }
 
-/** Opens a board card's ticket in Volant Code from its pill (PRD R69). */
+/** Opens a board card's ticket in Volant Code from its pill. */
 export function watchPillClicks(doc: Document, open: (ticketUrl: string) => void): { stop(): void } {
   const onPill = (event: Event): void => openFromPill(event, open);
 

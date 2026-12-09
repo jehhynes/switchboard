@@ -1,4 +1,4 @@
-// The page stream's events (architecture.md § Web page): each is declared once, and the page decodes every frame by its declaration.
+// The page stream's events: each is declared once, and the page decodes every frame by its declaration.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePageEvent, PAGE_EVENTS } from '@volant/shared/routes/pageEvents';
 import type { NativeRequest, TerminalPrompt } from '@volant/shared/routes/sessionRoutes';

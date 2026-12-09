@@ -1,4 +1,4 @@
-// Each work item's tabs as it opens and as the operator leaves them (architecture.md § Web page, Route and restore): its opening tabs, then the
+// Each work item's tabs as it opens and as the operator leaves them: its opening tabs, then the
 // tabs this device kept for it, then the tab its route names, and its tabs kept again once its own are drawn.
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
@@ -33,7 +33,7 @@ export interface WorkItemTabs {
   /**
    * Shows the tab the route waiting names for the work item shown, through the first kind that opens it (`TabKind.open`), as no choice of the
    * operator's: an artifact gone or closed on every device gives way to History. Where the column folds into the conversation's strip, the
-   * route's tab waits in the column's choice and the page shows the Chat tab, as every opening does there (PRD R109).
+   * route's tab waits in the column's choice and the page shows the Chat tab, as every opening does there.
    */
   routeTab(): void;
 }

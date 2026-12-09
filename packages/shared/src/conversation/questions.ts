@@ -1,4 +1,4 @@
-/** Parses a reply's questions and resolves their answers, withdrawals and replacements (PRD R103). */
+/** Parses a reply's questions and resolves their answers, withdrawals and replacements. */
 import { SLUG } from '../routes/questionRoutes.js';
 import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question, QuestionOption, QuestionsView, StoredAnswer } from '../routes/questionRoutes.js';
 
@@ -581,7 +581,7 @@ export interface QuestionLedger {
 }
 
 /**
- * What a conversation's oldest items leave for the items after them once retention deletes them (PRD R103): each question that is still open,
+ * What a conversation's oldest items leave for the items after them once retention deletes them: each question that is still open,
  * dismissed with no answer message telling the session yet (`untold`), or waiting for the rewrite of its reply, as `questionLedger` leaves it
  * over `carried` and these items. A dismissal made after one of these items applies after it, and one placed by its time, with no item or one
  * already deleted, applies before the first of them made after it, as over the whole conversation; one made after an item still kept
@@ -827,7 +827,7 @@ export function questionLedger(
 }
 
 /**
- * A conversation's questions as the server sends them to its pages (PRD R103): the open count, the oldest open card, every card as the ledger has
+ * A conversation's questions as the server sends them to its pages: the open count, the oldest open card, every card as the ledger has
  * it, the cards carried past retention while one of their questions is open or an answer to them is still being sent, and the questions each
  * message answered. The page draws from these and reads no items against them.
  */

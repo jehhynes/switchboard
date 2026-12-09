@@ -62,7 +62,7 @@ export function linkView(kinds: LinkKinds, url: string, context: LinkContext): L
 const URL_START = /(?=(https?:\/\/[^\s"'<>]{0,2048}))/g;
 
 /**
- * Each distinct link of one of `kinds` in the texts, in order of first appearance, named by its kind (PRD R61). A URL is cut to its kind's
+ * Each distinct link of one of `kinds` in the texts, in order of first appearance, named by its kind. A URL is cut to its kind's
  * canonical form, so variants are one link.
  */
 export function linksIn(kinds: LinkKinds, texts: readonly string[]): SourceLink[] {

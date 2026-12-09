@@ -80,7 +80,7 @@ function signals(sessions: Session[], markers: { held?: Record<string, MarkerRea
 
 const marker = (state: 'running' | 'idle' | 'failed', detail: string | null = null, patch: Partial<MarkerReading> = {}): MarkerReading => ({ at: NOW, observed: { state, detail }, ...patch });
 
-describe("Claude's signals (PRD R93, R94)", () => {
+describe("Claude's signals", () => {
   it("sends the state a held session's marker shows, with the limit its transcript shows for a failed turn, and no roster read", () => {
     const held = session();
     const s = signals([held], { held: { 'native-1': marker('failed', 'rate_limit') } });

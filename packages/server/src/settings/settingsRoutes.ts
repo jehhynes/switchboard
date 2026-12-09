@@ -21,7 +21,7 @@ export interface SettingsRoutesDeps {
   snapshot(): Snapshot;
 }
 
-/** The Settings editor's routes (PRD R54, architecture.md § Settings): settings.json read with what the editor offers, a draft checked, and saved. */
+/** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
 export function settingsRoutes({ configDir, providers, plugins, config, enabled, recorded, snapshot }: SettingsRoutesDeps): RouteHandler[] {
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>

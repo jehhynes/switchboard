@@ -1,4 +1,4 @@
-/* The page's menus (menuPlace.ts) and their rows. Where every menu of the web page opens (architecture.md § Conversation view, Menus): under the element that holds it, left edges
+/* The page's menus (menuPlace.ts) and their rows. Where every menu of the web page opens: under the element that holds it, left edges
    lined up; `placeMenus` (menuPlace.ts) adds flip-x to line it up with that element's right edge, or flip-y to open it above, when it would
    pass the viewport's edge, and sizes it to the room on that side. */
 .menu-anchor { position: relative; display: flex; min-width: 0; }
@@ -11,7 +11,7 @@
   &.more-above::before { content: '\eab7'; top: 0; margin: calc(-1 * var(--vc-space-4)) 0 calc(-1 * var(--vc-space-24)); background: linear-gradient(to bottom, var(--glass-fill, var(--vc-raised)) 40%, transparent); }
   &.more-below::after { content: '\eab4'; bottom: 0; margin: calc(-1 * var(--vc-space-24)) 0 calc(-1 * var(--vc-space-4)); background: linear-gradient(to top, var(--glass-fill, var(--vc-raised)) 40%, transparent); }
 }
-/* Menus (architecture.md § Conversation view), drawn as VS Code's context menus from its menu colours: a panel as wide as its content, at least
+/* Menus, drawn as VS Code's context menus from its menu colours: a panel as wide as its content, at least
    160 px and never wider than the view, anchored under the button that opens it and overlapping what is below; 13 px single-line rows in normal
    weight with a gutter for a check mark, a muted note at the right, a rounded highlight inset from the edges, and separators inset from both. */
 .menu-row { display: flex; align-items: center; gap: var(--vc-space-6); box-sizing: border-box; width: 100%; height: var(--vc-target, 28px); margin: 0; padding: 0 var(--vc-space-16) 0 0; border: none; border-radius: var(--vc-radius-4); background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; white-space: nowrap; cursor: pointer;

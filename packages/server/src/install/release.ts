@@ -116,7 +116,7 @@ function alive(pid: number): boolean {
 }
 
 /**
- * Installs the release a build folder carries into the Volant Code folder (architecture.md § Server lifecycle). It copies the files release.json lists into a
+ * Installs the release a build folder carries into the Volant Code folder. It copies the files release.json lists into a
  * staging folder of the Volant Code folder and checks each against its hash, so an incomplete or changed release fails before anything installed changes.
  * Then it switches: the holder build first, since its install lock can refuse, then Mermaid, the diff viewer and the browser extension, and
  * the server bundle last, which a running server restarts onto. A running holder keeps running from its own build folder. Answers whether the server

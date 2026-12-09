@@ -1,4 +1,4 @@
-/* The work item list (list.tsx, listHeader.tsx, drawer.ts; architecture.md § Web page): its column, header, search, notices, groups, rows,
+/* The work item list (list.tsx, listHeader.tsx, drawer.ts): its column, header, search, notices, groups, rows,
    row menus and the drawer it becomes when unpinned. */
 .row:focus-visible, .pill:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
 .row { box-sizing: border-box; }
@@ -28,7 +28,7 @@ svg.source-logo.source-color { color: var(--source-color); }
 svg.source-logo.wide { width: var(--source-icon-width); }
 .source-logo.off, svg.source-logo.off { color: var(--vc-source-off); }
 .header-separator { flex: none; width: 1px; height: 16px; margin: 0 var(--vc-space-4); background: var(--vc-border); }
-/* The search box and its range under the title row while the search is open (PRD R63). */
+/* The search box and its range under the title row while the search is open. */
 .search-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vc-space-4); padding: 0 var(--vc-space-8) var(--vc-space-8) var(--vc-space-8); }
 .search-field { display: flex; align-items: center; box-sizing: border-box; width: 100%; border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-2); background: var(--vc-input);
   &:focus-within { border-color: var(--vc-focus); }
@@ -47,7 +47,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* On a phone the source icons leave the title row for the top of More Actions, as check rows; outside the phone's layout they are in the row. */
 :where(html.phone) .list-header .header-sources, :where(html.phone) .list-header .header-separator { display: none; }
 :where(html:not(.phone)) .more-menu .more-source { display: none; }
-/* The bell (architecture.md § Web page, List header): only while an action notice is there, with their count as an amber badge on the icon's
+/* The bell: only while an action notice is there, with their count as an amber badge on the icon's
    top-right corner, inside the button's own box, so the button alone takes presses. */
 .notice-bell { position: relative; }
 .notice-count { position: absolute; top: 0; right: 0; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-8); font-size: var(--vc-text-10); font-weight: 600; line-height: 14px; text-align: center; color: var(--vc-notice-count-foreground); background: var(--vc-notice-count);
@@ -103,7 +103,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 }
 .group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 /* A group's count: a neutral grey chip, muted at zero; Blocked on you's stands out in the warning text colour, whose 4.5:1 against the
-   editor background holds both ways, and Ready for review's, when not zero, in the accent badge (architecture.md § Web page, Groups). */
+   editor background holds both ways, and Ready for review's, when not zero, in the accent badge. */
 .group-count { flex: none; min-width: 18px; padding: 0 var(--vc-space-4); border-radius: var(--vc-radius-10); text-align: center; font-size: var(--vc-text-11); font-weight: 600; line-height: 18px; background: color-mix(in srgb, var(--vc-foreground) 20%, transparent); color: var(--vc-foreground);
   &.zero { background: color-mix(in srgb, var(--vc-muted) 18%, transparent); color: var(--vc-muted); }
 }
@@ -138,7 +138,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* Line 1: the priority dot, the title, the waiting questions and the time at its end, muted; its texts at the line's top. */
 .row-head { display: flex; align-items: flex-start; gap: var(--vc-space-6); height: 18px; min-width: 0;
   & .priority { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--vc-priority); }
-  /* The questions waiting on the operator (PRD R103), after the title: the question icon alone, no count or fill (the operator's decision,
+  /* The questions waiting on the operator, after the title: the question icon alone, no count or fill (the operator's decision,
      2026-11-25), in the warning text colour the conversation's questions chip gives the same icon, 3:1 or more on every row background and under
      its hover fill; its click opens the work item at its card. */
   & .questions { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--vc-radius-3); color: var(--vc-warning); cursor: pointer;
@@ -226,7 +226,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* At most half the page, and what leaves the conversation its least width (CHAT_MIN in layout.ts); `sideWidth` there mirrors this. */
 :where(html:not(.phone)) .side { width: var(--side-width, clamp(260px, 30vw, 340px)); min-width: 200px; max-width: min(50vw, calc(100vw - 400px)); }
 /*
- * The drawer, the unpinned list, as an auto-hide (architecture.md § Web page): hidden, the list keeps its layout off the page's left
+ * The drawer, the unpinned list, as an auto-hide: hidden, the list keeps its layout off the page's left
  * edge, and a 1 px sliver there shows each row's stripe at its height (fitSliver in list/drawer.ts). Shown, it lies over the conversation and its
  * header at the list's width and slides in; it hides at once. Opened by its button, a key or a swipe (#root.drawer-held),
  * a backdrop dims the page under it and takes the press that closes it.
@@ -244,7 +244,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & > .stripe-turn { background: var(--vc-status-turn); }
 }
 /* On a touch screen the sliver takes touches 16 px in from the edge, so a swipe right from the edge shows the drawer (list/drawer.ts). It is the one
-   area that takes presses beyond what it shows, kept as a deliberate exception (operator decision 2026-11-27; architecture.md § Web page). */
+   area that takes presses beyond what it shows, kept as a deliberate exception (operator decision 2026-11-27). */
 .sliver { touch-action: pan-y;
   @media (pointer: coarse) { &::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 16px; } }
 }

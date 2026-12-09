@@ -1,10 +1,10 @@
-// A report command's arguments (PRD R23): how a report tool declares them and how a report's body is parsed by them, which the CLI, the
+// A report command's arguments: how a report tool declares them and how a report's body is parsed by them, which the CLI, the
 // control routes and the report tools share.
 
 /**
  * What an argument's value must be. `text`: not empty. `trimmed`: not blank, and trimmed. `string`: any text. `prompt`: not empty; the CLI
  * restores a slash command Git Bash rewrote. `path`: not empty; the CLI resolves it. `absolute`: an absolute path; the CLI resolves it. `url`:
- * starts with http(s)://. `link`: an http(s) URL with no space (PRD R52).
+ * starts with http(s)://. `link`: an http(s) URL with no space.
  */
 export type ArgType = 'text' | 'trimmed' | 'string' | 'prompt' | 'path' | 'absolute' | 'url' | 'link';
 
@@ -23,13 +23,13 @@ export interface ReportArg<K extends string = string> {
   rest?: true;
   /** The CLI takes the flag given without a value as left out. */
   bare?: true;
-  /** Kept in History when the server refuses the report; a prompt or free text never is (PRD R59). */
+  /** Kept in History when the server refuses the report; a prompt or free text never is. */
   kept?: true;
 }
 
 /**
  * Which sessions a report is offered to. `always`: every session. `playbook`: a task playbook lists it, and an ad-hoc prompt or a setup
- * session gets it as the flow decides. `provider`: sessions whose provider asks the operator with it (PRD R70). `skill`: no contract offers it;
+ * session gets it as the flow decides. `provider`: sessions whose provider asks the operator with it. `skill`: no contract offers it;
  * a skill runs it through its own command and route.
  */
 export type ReportOffer = 'always' | 'playbook' | 'provider' | 'skill';

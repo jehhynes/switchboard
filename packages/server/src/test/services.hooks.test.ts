@@ -58,7 +58,7 @@ describe('Services', () => {
     expect(holder.entries.find((one) => one.session === 's1')?.exitedAt).not.toBeNull();
   });
 
-  it('logs a failed stop of a deleted work item, which has no row to show it (PRD R120)', async () => {
+  it('logs a failed stop of a deleted work item, which has no row to show it', async () => {
     const { store, holder, source, services, activity, logs } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');

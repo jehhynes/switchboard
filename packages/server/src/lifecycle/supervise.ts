@@ -195,7 +195,7 @@ export function restartDelay(attempts: number, baseMs = SUPERVISE_BASE_MS): numb
 }
 
 /**
- * `server.js supervise`: starts the server again when it has gone without stopping on purpose (architecture.md § Server lifecycle). It never starts a server
+ * `server.js supervise`: starts the server again when it has gone without stopping on purpose. It never starts a server
  * while any process holds the server lock or a restart onto a new build hands over, and a server stopped with `server.js --stop` stays stopped until
  * something else starts one. Starts back off while the server keeps failing.
  */

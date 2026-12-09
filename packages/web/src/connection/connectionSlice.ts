@@ -1,4 +1,4 @@
-// The connection slice (architecture.md § Web page, State and Connection): the page's connection to the server, which owns the stream
+// The connection slice: the page's connection to the server, which owns the stream
 // (connection.ts), and what others read of it: its state as the page draws it, the page key the stream's `hello` gave, whether commands can
 // go now, and whether the page is this computer's. Only this module writes it, after each change the connection reports.
 import { Connection } from './connection.js';

@@ -1,5 +1,5 @@
 /**
- * The composer's mic button, drawn by the web page (architecture.md § Dictation): it starts and stops the browser's speech recognition, which
+ * The composer's mic button, drawn by the web page: it starts and stops the browser's speech recognition, which
  * puts what you say into the box.
  */
 

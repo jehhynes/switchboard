@@ -64,7 +64,7 @@ describe('the boundary rule', () => {
     expect(specifiers('a.ts', text)).toEqual(['@volant/core/a', 'node:fs', './c.js', '@volant/domain/d', 'node:path', '../f.js', '@volant/web/g']);
   });
 
-  it("refuses each layer's production import of a layer § 3.1 does not give it, and accepts each one it does", () => {
+  it("refuses each layer's production import of a layer MAY_IMPORT does not give it, and accepts each one it does", () => {
     const imports = [
       "import { a } from '@volant/shared/a';",
       "import { b } from '@volant/domain/b';",

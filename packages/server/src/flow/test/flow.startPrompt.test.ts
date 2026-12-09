@@ -13,7 +13,7 @@ function startEvent(h: Harness) {
   return h.store.ticketHistory(1)!.events.find((event) => event.type === 'start')!;
 }
 
-describe('Start with prompt… (PRD R77)', () => {
+describe('Start with prompt…', () => {
   it('runs the edited prompt, keeps it for later starts and logs its text with the start', () => {
     const h = new Harness();
     h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' });

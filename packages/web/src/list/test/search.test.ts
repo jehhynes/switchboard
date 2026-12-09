@@ -4,7 +4,7 @@ import { Store } from '../../shell/store.js';
 import { listSearch, SEARCH_DELAY_MS } from '../search.js';
 import { listGroup, listRow } from '../../test/pageFixtures.js';
 
-describe("the list's search (PRD R63)", () => {
+describe("the list's search", () => {
   const groups: PageGroup[] = [listGroup('progress', [listRow(1, { search: 'Fix the inbox · gh 1' }), listRow(2, { search: 'Quotes · gh 2' })]), listGroup('done', [listRow(3, { search: 'Old inbox fix · gh 3' })])];
   const shown = (search: ReturnType<typeof listSearch>) => search.filtered(groups).groups.map((group) => [group.key, group.rows.map((row) => row.workItemId)]);
   let page: AbortController;

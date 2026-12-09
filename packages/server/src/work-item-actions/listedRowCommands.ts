@@ -36,13 +36,13 @@ export function listedRowCommands({ views, workActions, send, launch, windows, l
       return parsed === null ? cannot : send(parsed);
     } });
   };
-  // The list rows' commands from the page (architecture.md § Web page).
+  // The list rows' commands from the page.
   return new RowCommands({
-    // The page's row actions run the registered work item actions, rechecked against the row as it is now (architecture.md § Web page).
+    // The page's row actions run the registered work item actions, rechecked against the row as it is now.
     rowAction: (workItemId, name, extra) => runListed({ workItemId }, name.id, extra, 'This work item is no longer in the list.', 'This work item can no longer do that.'),
-    // A pool ticket's actions, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).
+    // A pool ticket's actions, which the page runs from its row's menu, rechecked against the row as it is now.
     poolAction: (ticketId, name, extra) => runListed({ ticketId }, name.id, extra, 'The ticket is no longer in the pool.', 'The ticket no longer offers this.'),
-    // The page's Open in VS Code, which starts VS Code on the row's workspace file or folder (architecture.md § Web page).
+    // The page's Open in VS Code, which starts VS Code on the row's workspace file or folder.
     async rowCommand(workItemId) {
       const { model, snapshot } = views();
       const item = listedRow(model, { workItemId }) === null ? undefined : snapshot.workItems.find((one) => one.id === workItemId);
@@ -68,7 +68,7 @@ export function listedRowCommands({ views, workActions, send, launch, windows, l
       log(`page: ${OPEN_IN_VSCODE} for work item ${workItemId} in ${window.file}`);
       return null;
     },
-    // The installed page's link, opened in the default browser only when its row holds it now (architecture.md § Web page).
+    // The installed page's link, opened in the default browser only when its row holds it now.
     rowOpen: (listed, url) => {
       const row = listedRow(views().model, listed);
       const target = row === null ? null : rowOpenUrl(row, url);

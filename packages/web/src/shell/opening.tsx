@@ -1,4 +1,4 @@
-// A work item being opened (architecture.md § Web page, Opening a work item): its own head and a placeholder at once, then its conversation, or
+// A work item being opened: its own head and a placeholder at once, then its conversation, or
 // why it could not be opened in its place. The work item shown before never shows under another one's title.
 import type { VNode } from 'preact';
 import { ConnectionDot } from '../connection/connectionView.js';

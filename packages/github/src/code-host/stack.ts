@@ -4,7 +4,7 @@ import { isRecord, nodesOf, ResponseError } from '../response.js';
 import type { Gh } from '../gh.js';
 
 /**
- * Reads a branch's pull request and the native GitHub stack it belongs to, for the Changes tab's stacked bases (PRD R128, mechanics M163).
+ * Reads a branch's pull request and the native GitHub stack it belongs to, for the Changes tab's stacked bases.
  * Read-only: one GraphQL query per read.
  */
 

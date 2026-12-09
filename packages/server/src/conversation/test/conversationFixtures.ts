@@ -89,7 +89,7 @@ export function select(scopes: PageScopes, service: Pick<ConversationService, 's
   return declared(SELECT, selectWorkItem(scopes, (keys) => service.scopesChanged(keys), key, input));
 }
 
-/** A page key showing the work item, as a page has once it selected it (architecture.md § Web page). */
+/** A page key showing the work item, as a page has once it selected it. */
 export function pageOn(scopes: PageScopes, view: Snapshot, workItemId: number): string {
   scopes.update(view);
 

@@ -35,7 +35,7 @@ export interface PageConsoleDeps {
 export type ConsoleSend = (event: string, data: unknown) => boolean;
 
 /**
- * The web page's console (architecture.md § Web page): a page's view of the held session it shows, current or earlier, streamed from the terminal
+ * The web page's console: a page's view of the held session it shows, current or earlier, streamed from the terminal
  * holder without attaching, so it never changes the session's size, and the keys the operator types in it, written through the holder's `write`
  * with the checks of the page's prompt keys. Only a console that types resizes the session, to its own size.
  */

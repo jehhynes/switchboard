@@ -79,7 +79,7 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
 
 /**
  * The report contract, which the session gets as appended system prompt and again after each compaction, because a skill does not
- * know its session ID or the report commands. It lists only the reports the session may send (PRD R23), then `ask`, the provider's paragraph
+ * know its session ID or the report commands. It lists only the reports the session may send, then `ask`, the provider's paragraph
  * on how to ask the operator; null, for a provider not registered, leaves it out.
  */
 export function sessionContract(sessionId: string, report: string, reports: readonly string[], ask: string | null, tools: Registry<ReportTool>): string {
@@ -93,7 +93,7 @@ ${lines.join('\n')}${finish}${ask === null ? '' : `\n\n${ask}`}`
 }
 
 /**
- * The first message of one session: the task prompt with its session ID filled in, then the operator's guidance from Start (PRD R77).
+ * The first message of one session: the task prompt with its session ID filled in, then the operator's guidance from Start.
  * The guidance follows the prompt after a blank line, so a leading `/<skill>` still runs the skill, and is not rendered.
  */
 export function sessionPrompt(taskPrompt: string, sessionId: string, guidance: string | null = null): string {

@@ -29,7 +29,7 @@ function shown(h: Harness, item: number): { group: string; mark: string | null; 
   return { group: groupOf(view), mark: markOf(view), holdsSlot: holdsSlot(view) };
 }
 
-describe('Codex questions (PRD R70)', () => {
+describe('Codex questions', () => {
   /** A Codex dev:question task session for ticket 1, started and running. */
   function codexRunning(h: Harness): { item: number; session: string } {
     const [triage] = h.poll(issue('1'));
@@ -66,7 +66,7 @@ describe('Codex questions (PRD R70)', () => {
   });
 });
 
-describe('a session waiting on a prompt before it starts (PRD R41)', () => {
+describe('a session waiting on a prompt before it starts', () => {
   it('starts waiting, blocks on the operator, and runs once answered', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('1'));
@@ -101,7 +101,7 @@ describe('a session waiting on a prompt before it starts (PRD R41)', () => {
   });
 });
 
-describe('a session waiting on a permission prompt (PRD R70)', () => {
+describe('a session waiting on a permission prompt', () => {
   it('marks Approve a permission, blocks on the operator, and runs once answered', () => {
     const h = new Harness();
     const { item, session } = waiting(h);

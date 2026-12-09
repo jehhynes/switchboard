@@ -1,5 +1,5 @@
 /**
- * Replies read off the terminal (architecture.md § Conversation), from claude-collab's `screen-reader.js`: the transcript gets a reply only once
+ * Replies read off the terminal, from claude-collab's `screen-reader.js`: the transcript gets a reply only once
  * the whole model message is saved, while the screen shows it as soon as the text block is drawn. Claude Code's classic renderer draws a reply as
  * "● text" with two-space continuation lines; a block counts as finished once something is drawn after it.
  */
@@ -38,7 +38,7 @@ const REDRAWN_LETTERS = 80;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
 /**
- * A table Claude Code drew as a box from `lines[start]`, its top edge (mechanics M175): each row's cells, read across the lines the row's
+ * A table Claude Code drew as a box from `lines[start]`, its top edge: each row's cells, read across the lines the row's
  * cells wrap onto, and the index of the bottom edge. Null when the lines are not such a box, as when a cell holds a "│" of its own.
  */
 export function boxTable(lines: string[], start: number): { rows: string[][]; end: number } | null {
@@ -151,7 +151,7 @@ export function unwrap(lines: string[]): string {
     const tag = isRewriteLine(line) || isStateLine(line) || isDetailsLine(line);
 
     // An artifact tag or a list item starts a line of its own, and the screen's wrapped rest of it joins it. Claude Code numbers a nested list's
-    // items with letters (mechanics M171).
+    // items with letters.
     if (previous !== undefined && previous !== '' && !alone && !tag && !startsArtifactLine(line) && !/^\s*([-*•]|\d+\.)\s|^\s+([a-z]{1,2}|[ivxlcdm]{1,8})\.\s/.test(line)) {
       out[out.length - 1] = `${previous} ${line.trim()}`;
     } else {
@@ -271,7 +271,7 @@ export function lineText(line: Line, isCode: (cell: Cell) => boolean): string {
 /** A tool call's header, "Bash(echo hi)" or "github - search (MCP)(...)": with reduced motion on, a running one's bullet is drawn like a reply's. */
 const TOOL_CALL = /^[A-Z][\w-]*\(|^[\w-]+ - .+ \(MCP\)\(/;
 /**
- * Focus view's row of running tool calls (mechanics M120): drawn with a running tool call's blinking bullet, so with the bullet blank it reads as
+ * Focus view's row of running tool calls: drawn with a running tool call's blinking bullet, so with the bullet blank it reads as
  * a reply's next paragraph. Only the row as seen counts, so a reply that names the shortcut is never cut.
  */
 const COLLAPSED_ROW = /^(● | {2})Working… \(ctrl\+o to expand\)$/;

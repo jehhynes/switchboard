@@ -24,7 +24,7 @@ export function canonicalFolder(path: string): string | null {
 /** The most subfolders `listFolder` answers. */
 export const FOLDERS_LISTED = 500;
 
-/** The folders the New session form offers first (PRD R122), which also bound a paired device's folders (architecture.md § Remote access). */
+/** The folders the New session form offers first, which also bound a paired device's folders. */
 export interface FolderRoots {
   /** The folders new work was last created in, newest first. */
   recent: string[];
@@ -69,7 +69,7 @@ function within(folder: string, root: string): boolean {
 }
 
 /**
- * The server's folder check for new work (PRD R122): `path` as a canonical folder, which resolves links, when it is an absolute path to a readable
+ * The server's folder check for new work: `path` as a canonical folder, which resolves links, when it is an absolute path to a readable
  * folder and, for a paired device (`roots` given), when it is one of `roots` or inside one, so no link leads a paired device out of them;
  * else why not.
  */
@@ -138,7 +138,7 @@ async function drives(platform: NodeJS.Platform): Promise<string[]> {
 }
 
 /**
- * The page's folder browser (PRD R122): the subfolders of `path`, names only, sorted, leaving out dot folders, build output (`SKIPPED`) and,
+ * The page's folder browser: the subfolders of `path`, names only, sorted, leaving out dot folders, build output (`SKIPPED`) and,
  * for a paired device, links that lead out of `roots`; at most `FOLDERS_LISTED`. A path `allowedFolder` refuses answers why.
  */
 export async function listFolder(path: string, roots: readonly string[] | null): Promise<FolderListing | { error: string }> {

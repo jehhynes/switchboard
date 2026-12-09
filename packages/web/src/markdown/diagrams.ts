@@ -1,4 +1,4 @@
-// Mermaid diagrams in Markdown output (architecture.md § Web page, Drawing): each element that holds Markdown output (`MarkdownBody`) has the
+// Mermaid diagrams in Markdown output: each element that holds Markdown output (`MarkdownBody`) has the
 // page's diagrams draw the `pre.mermaid` blocks in it after each of its draws, loading Mermaid the first time one shows; when the operating
 // system's scheme changes, the diagrams shown are drawn again from their sources in the new scheme's theme.
 import { createContext } from 'preact';

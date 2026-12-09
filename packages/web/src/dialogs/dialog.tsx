@@ -1,4 +1,4 @@
-// The dialog over the page (architecture.md § Web page): a control's form, drawn from its fields.
+// The dialog over the page: a control's form, drawn from its fields.
 import type { ComponentChildren, VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 import { GrowingText } from './grow.js';

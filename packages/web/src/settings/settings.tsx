@@ -59,7 +59,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   let startPage: string | null = null;
 
   /**
-   * Devices' paired devices (architecture.md § Remote access): lists them, with `pair` a new pairing link first, or with `revoke` after
+   * Devices' paired devices: lists them, with `pair` a new pairing link first, or with `revoke` after
    * signing one out, through the page's device commands, which the server refuses from a paired device.
    */
   const devices = async (action: { pair?: true; revoke?: string } = {}): Promise<void> => {

@@ -3,12 +3,12 @@ import type { Immediacy, Severity, Provider } from '../model.js';
 import type { ClassifyInput, ClassifyResult, ProviderDeclarations } from '../contract/provider.js';
 import type { TriageChoice } from '../transitions/triage.js';
 
-/** The model triage in `provider` runs with: none when another registered provider owns it, so `provider` takes its own default (PRD R18). */
+/** The model triage in `provider` runs with: none when another registered provider owns it, so `provider` takes its own default. */
 export function triageModel(provider: Provider, model: string | null, providers: ProviderDeclarations): string | null {
   return model === null || providers.some(([id, declared]) => id !== provider && declared.ownsModel(model)) ? null : model;
 }
 
-/** The classifier's system prompt: the rendered triage playbook, how to choose the focus when the context tags anchors (PRD R79), then where the ticket is. */
+/** The classifier's system prompt: the rendered triage playbook, how to choose the focus when the context tags anchors, then where the ticket is. */
 export function classifierPrompt(systemPrompt: string, focus: boolean): string {
   return [
     systemPrompt.trimEnd(),

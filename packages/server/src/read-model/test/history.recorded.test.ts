@@ -49,7 +49,7 @@ class Run {
   now = T0;
   #sessions = 0;
 
-  /** `questionReport`: the provider asks with the question report (PRD R70). */
+  /** `questionReport`: the provider asks with the question report. */
   constructor(
     private readonly questionReport = false,
     public settings: Settings = SETTINGS,
@@ -90,7 +90,7 @@ class Run {
   }
 }
 
-/** Ticket 77: triage, notes, the session's reports, and Ready for review's moves an earlier server recorded (PRD R73). */
+/** Ticket 77: triage, notes, the session's reports, and Ready for review's moves an earlier server recorded. */
 function workRun(): Run {
   const run = new Run();
 
@@ -121,7 +121,7 @@ function workRun(): Run {
   return run;
 }
 
-/** A session's playbook handoff, an earlier server's follow-ups and the question, with refusals and repeats (PRD R23, R68, R70). */
+/** A session's playbook handoff, an earlier server's follow-ups and the question, with refusals and repeats. */
 function handoffRun(): Run {
   const run = new Run(true);
 
@@ -131,7 +131,7 @@ function handoffRun(): Run {
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'playbook', playbook: 'triage:github' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'playbook', playbook: 'dev:fix' } });
-  // Task reports an earlier server took (PRD R68, withdrawn): a follow-up, its repeat, a refused repo and a second follow-up.
+  // Task reports an earlier server took: a follow-up, its repeat, a refused repo and a second follow-up.
   queueByEarlierServer(run.store, run.now, 's1', { repo: null, title: null }, { followUp: { prompt: 'Fix the flaky test\nIn store.test.ts', title: 'Fix the flaky test', repoRoot: 'D:/git/app' } });
   run.now += MINUTE;
   queueByEarlierServer(run.store, run.now, 's1', { repo: null, title: null }, { repeat: true });
@@ -145,7 +145,7 @@ function handoffRun(): Run {
   return run;
 }
 
-/** An approval pending through a resumed turn and a stop, then approved, and one kept through Mark done and Reopen (PRD R23, R34, R86). */
+/** An approval pending through a resumed turn and a stop, then approved, and one kept through Mark done and Reopen. */
 function approvalRun(): Run {
   const run = new Run();
   const approval = { kind: 'approval' as const, prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply.md' };
@@ -177,13 +177,13 @@ function approvalRun(): Run {
   return run;
 }
 
-/** The session's pending done check, as the server reads it to schedule the second read (PRD R10). */
+/** The session's pending done check, as the server reads it to schedule the second read. */
 const pendingCheck = (run: Run, sessionId: string) => run.store.sessions.doneCheck(sessionId)!.attempt;
 /** A done check the server scheduled for an earlier report. */
 const STALE_CHECK = 0;
 
 /**
- * Done reports whose ticket a fresh read still lists (PRD R10): one the second read blocks after a stale read changed nothing, one an
+ * Done reports whose ticket a fresh read still lists: one the second read blocks after a stale read changed nothing, one an
  * approval replaces, and one the second read settles as done.
  */
 function doneCheckRun(): Run {
@@ -255,7 +255,7 @@ function poolRun(): Run {
   return run;
 }
 
-/** A claim the poll releases, once unassigned and once assigned again (PRD R85). */
+/** A claim the poll releases, once unassigned and once assigned again. */
 function claimRun(): Run {
   const run = new Run();
 
@@ -269,7 +269,7 @@ function claimRun(): Run {
   return run;
 }
 
-/** Starts a session its provider holds in the terminal holder, as its launch chose (PRD R93). */
+/** Starts a session its provider holds in the terminal holder, as its launch chose. */
 function startHeld(run: Run, sessionId: string, shortId: string): void {
   run.send({ type: 'session-started', sessionId, nativeSessionId: `${sessionId}-native`, shortId, launchId: 'launch-1' });
 }
@@ -278,7 +278,7 @@ const USAGE = { kind: 'usage' as const, window: 'five_hour', resetsAt: T0 + 3 * 
 
 /**
  * Operator commands and a held session's observations: Start with a playbook, guidance or an edited prompt, prompts and limits, a release
- * and a resume, a fork, stops that fail and succeed, Retry and Delete (PRD R34, R41, R77, R78, R93, R95, R111, R120).
+ * and a resume, a fork, stops that fail and succeed, Retry and Delete.
  */
 function sessionRun(): Run {
   const run = new Run();
@@ -332,7 +332,7 @@ function sessionRun(): Run {
   return run;
 }
 
-/** Ad-hoc work an earlier server moved to a ticket, a standalone session, a found worktree, and a poll's ticket changes (PRD R6, R83, R90, R122). */
+/** Ad-hoc work an earlier server moved to a ticket, a standalone session, a found worktree, and a poll's ticket changes. */
 function adhocRun(): Run {
   const run = new Run();
 
@@ -360,7 +360,7 @@ function adhocRun(): Run {
 // Local times, because schedules run at their time where the operator is.
 const WEEKLY = { playbook: 'ops:cleanup', repoRoot: 'D:/git/app', every: 'week' as const, day: 'fri' as const, at: 12 * 60 };
 
-/** A schedule's runs: due, skipped while one is open, run now, changed and removed (PRD R82). */
+/** A schedule's runs: due, skipped while one is open, run now, changed and removed. */
 function scheduleRun(): Run {
   const run = new Run(false, { ...SETTINGS, schedules: { cleanup: WEEKLY } });
 
@@ -385,7 +385,7 @@ function scheduleRun(): Run {
 /**
  * Markers and roster reads across two tickets: a question, its detail changing alone, a limit a marker and a roster read carry, a session the
  * roster no longer lists, and a marker for an ended session; a start that waits, a held session the holder lost, and the server's other
- * observations (PRD R41, R70, R94, R95, R111).
+ * observations.
  */
 function observationRun(): Run {
   const run = new Run();
@@ -425,7 +425,7 @@ function observationRun(): Run {
   return run;
 }
 
-/** A claim whose reporting work item ends, a release refused, a worktree found twice, and conversations (PRD R85, R122). */
+/** A claim whose reporting work item ends, a release refused, a worktree found twice, and conversations. */
 function claimReleaseRun(): Run {
   const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
 

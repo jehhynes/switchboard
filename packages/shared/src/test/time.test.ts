@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { timeAgo, timeAt } from '../time.js';
 
-describe('time formats (prd.md § Design rules)', () => {
+describe('time formats', () => {
   const now = new Date(2026, 10, 27, 15, 30).getTime();
 
   it('says how long ago in the largest whole unit', () => {

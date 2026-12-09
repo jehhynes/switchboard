@@ -37,7 +37,7 @@ function triage(source: Partial<Source> | undefined, options: { now?: () => numb
   return { runner, sent, classified };
 }
 
-describe('running a triage (PRD R79, R80)', () => {
+describe('running a triage', () => {
   it('fails a triage whose source is not enabled, with no context', async () => {
     const t = triage(undefined, { registered: true });
 

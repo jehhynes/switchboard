@@ -151,7 +151,7 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
   return { held: new HeldSessions(deps), deps, folder, entries, stored, items, lanes, logs, tracked, flowStops, kills, ops, link };
 }
 
-describe('held sessions (PRD R94)', () => {
+describe('held sessions', () => {
   it("gives the session's lane back when reading the session for an input reservation fails, so the next operation runs", async () => {
     const h = harness([session({ launchId: 'launch-1' })]);
 
@@ -193,7 +193,7 @@ describe('held sessions (PRD R94)', () => {
     expect(h.logs.filter((line) => line.startsWith('held session'))).toEqual(['held session gone-1 has no work item: Display text']);
   });
 
-  it("shows the idle time the roster read measured for a known session, and the holder's own activity for an orphan (PRD R95)", async () => {
+  it("shows the idle time the roster read measured for a known session, and the holder's own activity for an orphan", async () => {
     const h = harness([session({})]);
 
     h.entries.push({ ...entry('s1'), lastOutputAt: T0 + 9 }, { ...entry('gone-1'), lastOutputAt: T0 + 7 });
@@ -251,7 +251,7 @@ describe('held sessions (PRD R94)', () => {
     expect(finds).toBe(0);
   });
 
-  describe('restart (architecture.md § Restarting the holder)', () => {
+  describe('restart', () => {
     const INSTALLED = 'cccccccccccccccc';
 
     /** A holder of build `b`, older than the installed `INSTALLED`, holding active sessions s1 and s2. */
@@ -520,7 +520,7 @@ describe('held sessions (PRD R94)', () => {
   });
 });
 
-describe("a held session in the page's console (architecture.md § Web page)", () => {
+describe("a held session in the page's console", () => {
   const handlers = { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined };
 
   it('refuses to type through a holder of another protocol', async () => {
@@ -671,7 +671,7 @@ describe("a held session in the page's console (architecture.md § Web page)", (
   });
 });
 
-describe('a Console terminal through its provider (PRD R107)', () => {
+describe('a Console terminal through its provider', () => {
   it("ends a session's Console terminal on a holder Stop through the provider's own operations, which may read their object", async () => {
     const h = harness([session({ state: 'idle' })]);
     const ops = new ConsoleOps('s1', () => h.entries.splice(0));
@@ -756,7 +756,7 @@ describe('a Console terminal through its provider (PRD R107)', () => {
   });
 });
 
-describe('terminals of their own (architecture.md § Terminal holder)', () => {
+describe('terminals of their own', () => {
   it("joins a terminal to the session its owner data names, not to its own ID, and joins none without owner data", async () => {
     const h = harness([session({ state: 'idle', nativeSessionId: 'thread-1' }), session({ id: 's2', workItemId: 2 })]);
 
@@ -896,7 +896,7 @@ async function loopbackHolder(): Promise<{ port: number; kills: string[] }> {
   return { port: (socketServer.address() as AddressInfo).port, kills };
 }
 
-describe('orphans across holder and server versions (architecture.md § Visibility of held sessions)', () => {
+describe('orphans across holder and server versions', () => {
   const NATIVE = 'aaaabbbb-0000-4000-8000-000000000000';
   const OWNER: TerminalOwner = { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: NATIVE, role: 'agent' };
 

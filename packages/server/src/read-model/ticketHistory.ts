@@ -24,7 +24,7 @@ export interface TicketHistoryDeps {
 }
 
 /**
- * `page-history {pageKey, ticketId}` (architecture.md § Web page): a ticket's History, built by the server (`historyView`), with the filter chips'
+ * `page-history {pageKey, ticketId}`: a ticket's History, built by the server (`historyView`), with the filter chips'
  * categories: `{view, categories}`. 409 for a ticket the store does not know.
  */
 export function ticketHistoryRoute(deps: TicketHistoryDeps): RouteHandler {

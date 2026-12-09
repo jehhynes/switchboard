@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { win32 } from 'node:path';
 import { browserCommand, launchEnvironment } from '../launch.js';
 
-/** A needs-you alert shown as a system notification (PRD R65): the ticket's title, why it needs the operator, and the page URL a click opens. */
+/** A needs-you alert shown as a system notification: the ticket's title, why it needs the operator, and the page URL a click opens. */
 export interface SystemAlert {
   workItemId: number;
   title: string;
@@ -102,7 +102,7 @@ export function toastInput(alerts: readonly SystemAlert[], sound: boolean): stri
 }
 
 /**
- * The notifier that runs this computer's notification helper (architecture.md § Web page): Windows PowerShell's WinRT toast on Windows,
+ * The notifier that runs this computer's notification helper: Windows PowerShell's WinRT toast on Windows,
  * `notify-send` on Linux, run detached, whose Open action opens the URL, and `osascript` on macOS, whose notification opens nothing. A helper that fails is
  * logged; the alert is not retried.
  */

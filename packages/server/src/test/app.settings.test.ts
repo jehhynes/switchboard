@@ -97,7 +97,7 @@ describe('createServerApp', () => {
       expect(settingsError(app)).toBeNull();
     });
 
-    it('keeps the plugins in force when the reloaded file is rejected (PRD R42)', async () => {
+    it('keeps the plugins in force when the reloaded file is rejected', async () => {
       const forum = writePlugin('forum', 'forum');
       writeSettings({ plugins: [forum], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
       const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
@@ -198,7 +198,7 @@ describe('createServerApp', () => {
     expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false } });
   });
 
-  it('lists the URLs of tickets snoozed now, leaving out woken, unsnoozed and URL-less tickets (PRD R56)', async () => {
+  it('lists the URLs of tickets snoozed now, leaving out woken, unsnoozed and URL-less tickets', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
     const ticket = (sourceKey: string, url: string, snoozed: boolean, snoozedUntil: number | null) =>
@@ -217,7 +217,7 @@ describe('createServerApp', () => {
     expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/o/r/issues/1', 'https://github.com/o/r/issues/2'] } });
   });
 
-  it("answers the iframe check with web.iframeBrowser, naming the page's origins only on the extension port (PRD R125)", async () => {
+  it("answers the iframe check with web.iframeBrowser, naming the page's origins only on the extension port", async () => {
     writeSettings({ sessions: { installHooks: false }, web: { iframeBrowser: true, port: 4321 } });
     const app = await start();
 

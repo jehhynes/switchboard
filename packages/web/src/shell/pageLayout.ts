@@ -1,4 +1,4 @@
-// The page's layout (architecture.md § Web page, State): the columns as last fitted to the page's width, the list pinned as a column or not, the
+// The page's layout: the columns as last fitted to the page's width, the list pinned as a column or not, the
 // list the operator chose over the work item on a narrow screen and the column maximized, each with the class the stylesheets read; and, from
 // the operator's choice and the selection's, whether a work item's conversation takes the list's place there. Only this module writes it.
 import { device } from './deviceStorage.js';

@@ -17,7 +17,7 @@ export interface ClaudeStopPorts {
 }
 
 /**
- * Stops and releases held Claude sessions in the terminal holder (PRD R40, R95, R120), each in the session's lane, which the server runs it in, a
+ * Stops and releases held Claude sessions in the terminal holder, each in the session's lane, which the server runs it in, a
  * release only once nothing defers it. Leftovers are processes of an ended held session's last run.
  */
 export class ClaudeStop {
@@ -43,7 +43,7 @@ export class ClaudeStop {
 
   /**
    * Whether a held session's release ends it now: not when it no longer waits to end, and not while a terminal is attached, which defers it to a
-   * later roster read (PRD R95).
+   * later roster read.
    */
   async #endsNow(action: StopAction): Promise<boolean> {
     const { log } = this.ports;
@@ -82,16 +82,16 @@ export class ClaudeStop {
     }
 
     const now = this.ports.now();
-    // Input after the turn's own end, by its marker's time, may be a prompt whose marker has not been written yet, so the end waits for it a while (PRD R95).
+    // Input after the turn's own end, by its marker's time, may be a prompt whose marker has not been written yet, so the end waits for it a while.
     // After a compaction the turn end's own time is gone, and the time the server applied it can be later than newer activity, so any recent activity counts.
     const turnEnd = compacted ? -Infinity : (reading?.at ?? session.stateAt);
     const recent = (at: number | null | undefined) => at != null && at > turnEnd && now - at < INPUT_SETTLE_MS;
     const typed = !('error' in activity) && (recent(activity.lastInputAt) || (compacted && recent(activity.lastOutputAt)));
     // The idle limit is measured again from what was read now, since a turn can begin and end, or the operator type in a terminal attached
-    // meanwhile, after the read that found the session idle; until it passes again the end waits, as when deferred (PRD R95).
+    // meanwhile, after the read that found the session idle; until it passes again the end waits, as when deferred.
     const idleSince = 'error' in activity ? null : Math.max(activity.lastInputAt ?? 0, reading !== undefined && !compacted ? reading.at : (activity.lastOutputAt ?? 0));
     const early = idleSince !== null && now - idleSince < this.ports.idleMs;
-    // A usage limit read after the end was deferred keeps the session, which may be waiting for the reset itself (PRD R111).
+    // A usage limit read after the end was deferred keeps the session, which may be waiting for the reset itself.
     const limited = waitsOnLimit(session);
 
     if (!('error' in activity) && activity.clients === 0 && !typed && !early && !limited) {

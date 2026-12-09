@@ -40,7 +40,7 @@ export function trustEdit(listResult: unknown, commands: ReadonlySet<string>): {
 
 /**
  * Codex runs a new or changed hook only once it is trusted, and only Codex computes the hash it trusts, so the server asks Codex's
- * app-server for the hooks and writes back the hashes of Volant Code's own (mechanics M31, GC M41). Other hooks keep their trust.
+ * app-server for the hooks and writes back the hashes of Volant Code's own. Other hooks keep their trust.
  */
 export function trustExchange(commands: ReadonlySet<string>): { start(): unknown; take(reply: unknown): TrustStep } {
   return {

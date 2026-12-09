@@ -27,7 +27,7 @@ export interface ReportConfig {
 }
 
 /**
- * Authorizes a session's report by its stored contract (architecture.md § Session reports) and applies it with its tool's transition; returns the
+ * Authorizes a session's report by its stored contract and applies it with its tool's transition; returns the
  * refusal, or null. `context` as for `applyReport`.
  */
 export function applySessionReport(store: ReportStore, config: ReportConfig, tools: Registry<ReportTool>, session: Session, reported: { kind: string } & Record<string, unknown>, context: StatusContext): string | null {
@@ -37,12 +37,12 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
 
   const tool = tools.get(reported.kind);
 
-  // A session started before a report was removed still lists it, such as the task report (PRD R68, withdrawn).
+  // A session started before a report was removed still lists it, such as the task report.
   if (!session.reports.includes(reported.kind) || tool === undefined) {
     return `This session's report contract does not offer the ${reported.kind} report.`;
   }
 
-  // A report after Open in Claude or Codex comes from the session the operator resumed, so its question no longer waits (PRD R70).
+  // A report after Open in Claude or Codex comes from the session the operator resumed, so its question no longer waits.
   if (session.outcome === 'opened') {
     store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
   }
@@ -59,7 +59,7 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
 
 /**
  * Loads the records a report transition declares, runs it, and writes the changes it returns with the report's History fact; returns the
- * refusal, or null. The caller has authorized the session's report (architecture.md § Session reports). A work item a done report makes done ends its
+ * refusal, or null. The caller has authorized the session's report. A work item a done report makes done ends its
  * held sessions, whose releases go to `context.actions`.
  */
 export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, context: StatusContext): string | null {
@@ -101,7 +101,7 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
 
   write(store, outcome.changes);
 
-  // Another area's status change, written after the report's own changes (architecture.md § Transitions).
+  // Another area's status change, written after the report's own changes.
   if (outcome.changes.done !== undefined) {
     markDone(store, context, outcome.changes.done, 'session', null);
   }

@@ -1,4 +1,4 @@
-// The work item actions (architecture.md § Web page): one descriptor per action, which offers it on a row, parses what the page sends with it
+// The work item actions: one descriptor per action, which offers it on a row, parses what the page sends with it
 // and runs it. The composition root registers them in menu order.
 import { registry } from '@volant/shared/registry';
 import type { RowControl, FormField as PageField, PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';

@@ -1,4 +1,4 @@
-// The Changes and Files tabs' reads of the shown conversation's worktree and its viewed ticks (architecture.md § Web page, Changes), with their
+// The Changes and Files tabs' reads of the shown conversation's worktree and its viewed ticks, with their
 // answers. A read's input is its query, each parameter as text; the server's handler checks what the text says, such as a plain relative path or a
 // range's points.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
@@ -6,12 +6,12 @@ import type { FileRoute, Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
 
-/** A change row's status letter, as VS Code's Source Control shows it: added, modified, deleted, renamed, untracked, or a conflict (PRD R118). */
+/** A change row's status letter, as VS Code's Source Control shows it: added, modified, deleted, renamed, untracked, or a conflict. */
 export type ChangeStatus = 'A' | 'M' | 'D' | 'R' | 'U' | 'C';
 
 export type ChangeStage = 'committed' | 'staged' | 'working' | 'untracked';
 
-/** A row of the `changes` answer (architecture.md § Web page, Changes). */
+/** A row of the `changes` answer. */
 export interface ChangeRow {
   readonly path: string;
   readonly from?: string;
@@ -84,7 +84,7 @@ export interface FileData {
   readonly media?: string | null;
 }
 
-/** A branch the current branch is stacked on (`below`), or one stacked on it in a GitHub stack (`above`), in the `stack` answer (PRD R128). */
+/** A branch the current branch is stacked on (`below`), or one stacked on it in a GitHub stack (`above`), in the `stack` answer. */
 export interface StackLink {
   readonly name: string;
   readonly relation: 'below' | 'above';

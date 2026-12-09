@@ -1,4 +1,4 @@
-// The list header's dialogs (architecture.md § Web page), drawn as the page's other dialogs: the one the `headerDialog` slice shows.
+// The list header's dialogs, drawn as the page's other dialogs: the one the `headerDialog` slice shows.
 import { EXTENSION_DOWNLOAD } from '@volant/shared/routes/pageRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { HeldDialog } from '../console/heldSessions.js';
@@ -13,7 +13,7 @@ import type { NewSession } from './newSession.js';
 import { NewSessionForm } from './newSessionForm.js';
 
 /**
- * Get the browser extension (PRD R121): the download and how to load it unpacked in Chrome or Edge. A paired device's copy reaches the server through
+ * Get the browser extension: the download and how to load it unpacked in Chrome or Edge. A paired device's copy reaches the server through
  * this page's address with this browser's sign-in, so it is loaded in the browser the page is open in.
  */
 function ExtensionDialog({ remote, dismiss }: { remote: boolean; dismiss: () => void }) {

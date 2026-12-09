@@ -96,7 +96,7 @@ function readText(path: string): string | null {
 }
 
 /**
- * The config folder the server uses (architecture.md § Config folder). config.json wins, so a `--config` that differs is ignored with a notice; a
+ * The config folder the server uses. config.json wins, so a `--config` that differs is ignored with a notice; a
  * config.json that cannot be used is an error, so the server never falls back to a folder without the operator's playbooks. Without config.json the
  * folder is imported once, from `--config`, the running server's folder (which a login entry or an earlier start chose), VS Code's `switchboard.configDir` (read only), else the Volant Code folder,
  * and written to config.json unless \`persist\` is false, as for a dry run.
@@ -182,7 +182,7 @@ export interface ConfigCli extends ConfigFolderDeps {
 
 /**
  * `server.js config`: shows the config folder, prints it alone with `get configDir`, or sets it with `set configDir <folder>` and restarts a running
- * server that reads another folder (architecture.md § Config folder). Exit codes: 0 done, 1 usage or refused, 3 config.json could not be used or
+ * server that reads another folder. Exit codes: 0 done, 1 usage or refused, 3 config.json could not be used or
  * written, or as `server.js restart`.
  */
 export async function runConfig(rest: readonly string[], cli: ConfigCli): Promise<number> {

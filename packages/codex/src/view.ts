@@ -3,14 +3,14 @@ import type { Session } from '@volant/domain/model';
 import type { ProviderSessionView } from '@volant/domain/contract/provider';
 import { threadOf } from './sessions/record.js';
 
-/** The state detail of a `waiting` thread that waits on an approval, which the page's card answers (PRD R107). */
+/** The state detail of a `waiting` thread that waits on an approval, which the page's card answers. */
 export const PERMISSION_PROMPT = 'permission-prompt';
 
 /** Why a Codex session an earlier server ran outside the app-server takes no messages and has no console. */
 export const NOT_THREAD = 'Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.';
 
 /**
- * Whether a Codex session is a thread of the server's app-server (PRD R107); one an earlier server ran outside it shows in History and takes
+ * Whether a Codex session is a thread of the server's app-server; one an earlier server ran outside it shows in History and takes
  * nothing here.
  */
 export function isThread(session: Pick<Session, 'provider' | 'providerRecord'>): boolean {
@@ -18,7 +18,7 @@ export function isThread(session: Pick<Session, 'provider' | 'providerRecord'>):
 }
 
 /**
- * A Codex session as the server shows it: a thread of the server's app-server (PRD R107), whose terminal is Codex's terminal app on the thread once it
+ * A Codex session as the server shows it: a thread of the server's app-server, whose terminal is Codex's terminal app on the thread once it
  * has one. One an earlier server ran outside the app-server shows in History and takes nothing here.
  */
 export function codexView(session: Session): ProviderSessionView {
@@ -32,7 +32,7 @@ export function codexView(session: Session): ProviderSessionView {
     ...(thread ? { console: CODEX_TERMINAL } : {}),
     messageResumes: thread,
     waitsOn: session.state !== 'waiting' ? null : session.stateDetail === PERMISSION_PROMPT ? 'permission' : 'question',
-    // The page's cards answer its approvals and questions (PRD R107).
+    // The page's cards answer its approvals and questions.
     pending: [],
     held: appServer,
     noMessages: appServer ? null : NOT_THREAD,

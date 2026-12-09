@@ -30,7 +30,7 @@ function groupOfItem(h: Harness, id: number) {
   return groupOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id), triage: h.store.work.triagesFor(id).at(-1) ?? null });
 }
 
-describe('readyAt (PRD R27)', () => {
+describe('readyAt', () => {
   it('is set by the first approval report and kept in Ready for review through Approve, a question, a stop and a snooze', () => {
     const h = new Harness({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 2 } }) });
     const session = running(h, '1', 1);
@@ -67,7 +67,7 @@ describe('readyAt (PRD R27)', () => {
     expect(groupOfItem(h, 1)).toBe('review');
   });
 
-  it('keeps an approved work item queued for a slot in Ready for review, holding no slot until it starts (PRD R38)', () => {
+  it('keeps an approved work item queued for a slot in Ready for review, holding no slot until it starts', () => {
     const h = new Harness({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 1 } }) });
     const first = ready(h, '1', 1);
     const other = running(h, '2', 2);
@@ -85,7 +85,7 @@ describe('readyAt (PRD R27)', () => {
     expect(h.store.sessions.session(other)?.state).toBe('ended');
   });
 
-  it('starts empty on a new work item for a returned ticket (PRD R51)', () => {
+  it('starts empty on a new work item for a returned ticket', () => {
     const h = new Harness({ playbooks: playbooks(undefined, QUESTION) });
     ready(h, '1', 1);
     h.act({ type: 'mark-done', workItemId: 1 });

@@ -8,7 +8,7 @@ import type { RouteHandler } from '../routes/routeHandler.js';
 import type { ConversationService } from './conversation.js';
 
 /**
- * The conversation service's page routes, each in the scope its declaration names (architecture.md § Web page): the replies and states its page saw
+ * The conversation service's page routes, each in the scope its declaration names: the replies and states its page saw
  * and the conversation's earlier items; a message or a card's answers sent, a native request answered, the context meter's details, the slash
  * commands and an artifact's file.
  */

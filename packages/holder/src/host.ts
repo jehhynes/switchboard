@@ -47,20 +47,20 @@ export interface HostOptions {
   /** Ends a process and its descendants. */
   killTree: (pid: number) => Promise<{ error: string } | null>;
   /**
-   * Closes a session's pseudo-terminal without killing its program, so the program runs its own cleanup (mechanics M78); false when it cannot.
+   * Closes a session's pseudo-terminal without killing its program, so the program runs its own cleanup; false when it cannot.
    * Without it, or when it fails, an end kills the process tree at once.
    */
   closePty?: (pty: Pty) => boolean;
   /**
    * Whether a close before the program's first output is lost, as a Windows pseudo-console's is, and one after it can be: the pseudo-console
-   * writes its start sequences, its first output, while the program is still connecting to it (mechanics M179, M181). An end then waits for that
+   * writes its start sequences, its first output, while the program is still connecting to it. An end then waits for that
    * output, within the grace time, before it closes the pseudo-terminal. A program closed before it has shown output of its own has its process
    * tree killed if it has not exited `closeAtStartMs` after the close, not the whole grace time.
    */
   closeAfterOutput?: boolean;
   /** With `closeAfterOutput`, how long a program closed before it has shown output of its own has to exit before its tree is killed. */
   closeAtStartMs?: number;
-  /** Frees what the pseudo-terminal library keeps after the program exited, such as node-pty's output thread on Windows (mechanics M168). */
+  /** Frees what the pseudo-terminal library keeps after the program exited, such as node-pty's output thread on Windows. */
   releasePty?: (pty: Pty) => void;
   /** How long a program has to exit after its pseudo-terminal closed before its process tree is killed. */
   closeGraceMs?: number;
@@ -125,7 +125,7 @@ interface Held {
 
 /**
  * What an exited session still serves, serialized once the program's last output is parsed, so the terminal and its scrollback are freed at
- * the exit rather than when the session is forgotten (mechanics M168).
+ * the exit rather than when the session is forgotten.
  */
 interface Ended {
   /** The visible screen as plain text, as `screen` answers it. */
@@ -142,7 +142,7 @@ interface Ended {
 
 /**
  * The string as one flat copy. The serializer builds its result by concatenation, which V8 keeps as a tree of pieces, about ten times the
- * size of the text, until something reads the characters (mechanics M168); reading one makes V8 flatten it.
+ * size of the text, until something reads the characters; reading one makes V8 flatten it.
  */
 function flat(text: string): string {
   text.charCodeAt(0);
@@ -156,10 +156,10 @@ function flat(text: string): string {
  */
 const KEPT_SCROLLBACKS = [0, 400];
 
-/** How long a Windows program closed before it has shown output of its own, so possibly still connecting, has to exit (mechanics M181). */
+/** How long a Windows program closed before it has shown output of its own, so possibly still connecting, has to exit. */
 const CLOSE_AT_START_MS = 1_000;
 
-/** What a Windows pseudo-console writes while its program connects, before any output of the program's (mechanics M179). */
+/** What a Windows pseudo-console writes while its program connects, before any output of the program's. */
 const START_SEQUENCES = /\u001b\[\?(?:9001|1004)h/g;
 
 interface Connection {
@@ -182,7 +182,7 @@ const ENCODING_MODES: Record<string, string> = { DEFAULT: '', SGR: '\u001b[?1006
 
 /**
  * Turns off the modes that make a terminal send reports: mouse tracking and its encodings, and focus reports. A replay starts with it,
- * because the attach client reuses its terminal and the serialized screen only turns modes on (mechanics M101).
+ * because the attach client reuses its terminal and the serialized screen only turns modes on.
  */
 export const REPORTS_OFF = '\u001b[?9l\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1015l\u001b[?1016l';
 
@@ -190,7 +190,7 @@ export const REPORTS_OFF = '\u001b[?9l\u001b[?1000l\u001b[?1002l\u001b[?1003l\u0
  * What a replay needs after `SerializeAddon.serialize` to leave a terminal's mouse reporting as the program set it. The addon restores
  * mouse tracking (DECSET 9, 1000, 1002, 1003) but not its encoding, so a terminal fed the replay alone sends legacy `ESC [ M` reports
  * that a program which asked for SGR reports (DECSET 1006) reads as Esc and typed text. This adds the program's encoding, read from
- * xterm's mouse service, which has no public API; when that cannot be read it turns the tracking off instead (mechanics M101).
+ * xterm's mouse service, which has no public API; when that cannot be read it turns the tracking off instead.
  */
 export function mouseEncoding(term: { modes: { mouseTrackingMode: string } }): string {
   const tracking = TRACKING_MODES[term.modes.mouseTrackingMode];
@@ -668,7 +668,7 @@ export class Host {
   /**
    * Runs `read` once the output and resizes already received are parsed: at once when none is waiting, and for an exited session, whose screen
    * no longer changes. xterm calls a write's callback from a timer, about 15 ms on Windows, so waiting on an empty write costs every read that
-   * much (mechanics M168).
+   * much.
    */
   #parsed(held: Held, read: () => void): void {
     if (held.ended !== null || held.term === null || held.unparsed === 0) {
@@ -835,7 +835,7 @@ export class Host {
     let closeGrace = true;
 
     try {
-      // A Windows pseudo-console closed before its first output leaves the program running (mechanics M179). A program that shows no output
+      // A Windows pseudo-console closed before its first output leaves the program running. A program that shows no output
       // within the grace has its terminal closed and its tree killed at once.
       if (this.#options.closeAfterOutput === true && this.#options.closePty !== undefined && held.lastOutputAt === null && held.closedAt === null) {
         const output = new Promise<'output'>((resolve) => {
@@ -855,7 +855,7 @@ export class Host {
         this.#close(held);
         this.#options.log?.(`Session ${held.session} showed no output within ${graceMs / 1000} seconds; ending its process tree.`);
       } else if (this.#close(held)) {
-        // A Windows program closed while it was still connecting to its pseudo-console runs on (mechanics M181). Only its own output shows
+        // A Windows program closed while it was still connecting to its pseudo-console runs on. Only its own output shows
         // that it has connected, however long after the pseudo-console's start sequences.
         const atStartMs = this.#options.closeAtStartMs ?? CLOSE_AT_START_MS;
         const atStart = this.#options.closeAfterOutput === true && !held.ownOutput;
@@ -1045,7 +1045,7 @@ export class Host {
     connection.pending = [];
 
     if (held.exitedAt === null) {
-      // Claude redraws at the client's size, so the replay matches the client's terminal (mechanics M72).
+      // Claude redraws at the client's size, so the replay matches the client's terminal.
       this.#resize(held, cols, rows);
       held.clients.add(connection);
       this.#broadcast({ type: 'attached', session, clients: held.clients.size });

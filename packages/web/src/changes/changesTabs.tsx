@@ -1,4 +1,4 @@
-// The Changes kind of tab (architecture.md § Web page, Tabs), whose pane the Changes tab's component draws (changesPane.tsx).
+// The Changes kind of tab, whose pane the Changes tab's component draws (changesPane.tsx).
 import { changesTab, changesUnviewed } from './changes.js';
 import type { ChangesView } from './changes.js';
 import { useLayoutEffect } from 'preact/hooks';
