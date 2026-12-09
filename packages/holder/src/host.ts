@@ -52,13 +52,13 @@ export interface HostOptions {
    */
   closePty?: (pty: Pty) => boolean;
   /**
-   * Whether a close before the program's first output is lost, as a Windows pseudo-console's is, and one soon after it can be: the pseudo-console
+   * Whether a close before the program's first output is lost, as a Windows pseudo-console's is, and one after it can be: the pseudo-console
    * writes its start sequences, its first output, while the program is still connecting to it (mechanics M179, M181). An end then waits for that
-   * output, within the grace time, before it closes the pseudo-terminal. A program closed within `closeAtStartMs` of that output, with no
-   * output since, has its process tree killed if it has not exited `closeAtStartMs` after the close, not the whole grace time.
+   * output, within the grace time, before it closes the pseudo-terminal. A program closed before it has shown output of its own has its process
+   * tree killed if it has not exited `closeAtStartMs` after the close, not the whole grace time.
    */
   closeAfterOutput?: boolean;
-  /** With `closeAfterOutput`, how long after its first output a program that has shown nothing else may still be connecting. */
+  /** With `closeAfterOutput`, how long a program closed before it has shown output of its own has to exit before its tree is killed. */
   closeAtStartMs?: number;
   /** Frees what the pseudo-terminal library keeps after the program exited, such as node-pty's output thread on Windows (mechanics M168). */
   releasePty?: (pty: Pty) => void;
@@ -91,8 +91,8 @@ interface Held {
   /** When an attached client last typed; a `write` changes `lastInputAt` only. */
   keyAt: number | null;
   lastOutputAt: number | null;
-  /** When the first output came (`performance.now()`), until more output comes. */
-  startOutputAt: number | null;
+  /** Whether the program has shown output other than a Windows pseudo-console's start sequences. */
+  ownOutput: boolean;
   exitedAt: number | null;
   exitCode: number | null;
   /** When the holder closed the pseudo-terminal to end the program (`performance.now()`); input and resizes stop then. */
@@ -156,8 +156,11 @@ function flat(text: string): string {
  */
 const KEPT_SCROLLBACKS = [0, 400];
 
-/** How long after a Windows pseudo-console's first output its program may still be connecting to it, so that a close is lost (mechanics M181). */
+/** How long a Windows program closed before it has shown output of its own, so possibly still connecting, has to exit (mechanics M181). */
 const CLOSE_AT_START_MS = 1_000;
+
+/** What a Windows pseudo-console writes while its program connects, before any output of the program's (mechanics M179). */
+const START_SEQUENCES = /\u001b\[\?(?:9001|1004)h/g;
 
 interface Connection {
   socket: Socket;
@@ -528,7 +531,7 @@ export class Host {
       lastInputAt: null,
       keyAt: null,
       lastOutputAt: null,
-      startOutputAt: null,
+      ownOutput: false,
       exitedAt: null,
       exitCode: null,
       closedAt: null,
@@ -564,7 +567,7 @@ export class Host {
       this.#feed(held, data);
     }
 
-    held.startOutputAt = held.lastOutputAt === null ? performance.now() : null;
+    held.ownOutput ||= data.replace(START_SEQUENCES, '') !== '';
     held.lastOutputAt = this.#now();
     held.rev++;
 
@@ -852,10 +855,10 @@ export class Host {
         this.#close(held);
         this.#options.log?.(`Session ${held.session} showed no output within ${graceMs / 1000} seconds; ending its process tree.`);
       } else if (this.#close(held)) {
-        // A Windows program closed while it was still connecting to its pseudo-console runs on (mechanics M181).
+        // A Windows program closed while it was still connecting to its pseudo-console runs on (mechanics M181). Only its own output shows
+        // that it has connected, however long after the pseudo-console's start sequences.
         const atStartMs = this.#options.closeAtStartMs ?? CLOSE_AT_START_MS;
-        const sinceStartMs = held.startOutputAt === null ? null : held.closedAt! - held.startOutputAt;
-        const atStart = this.#options.closeAfterOutput === true && sinceStartMs !== null && sinceStartMs >= 0 && sinceStartMs < atStartMs;
+        const atStart = this.#options.closeAfterOutput === true && !held.ownOutput;
         const waitMs = atStart ? Math.min(atStartMs, graceMs) : graceMs;
         const first = await Promise.race([exited, deadline, after(waitMs - (performance.now() - held.closedAt!), 'grace' as const)]);
 

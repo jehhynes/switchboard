@@ -107,7 +107,7 @@ describe('ending a session by closing its terminal', () => {
     client.close();
   });
 
-  it('gives a program that has shown output since its first, or was closed later than that after it, the whole grace to exit', async () => {
+  it("gives a program that has shown output of its own the whole grace to exit, also when it shares the pseudo-console's first output", async () => {
     const ref: { current: TestHost | null } = { current: null };
     const closes: number[] = [];
 
@@ -122,11 +122,39 @@ describe('ending a session by closing its terminal', () => {
     expect(await client.kill('s1')).toBe(129);
 
     await client.spawn(spawnRequest('s2'));
-    ref.current.ptys[1]!.emit('\u001b[?9001h\u001b[?1004h');
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    ref.current.ptys[1]!.emit('\u001b[?9001h\u001b[?1004h\u001b[?25l\u001b[2J\u001b[m\u001b[Hready\r\n');
     expect(await client.kill('s2')).toBe(129);
     expect(closes).toEqual([1000, 1001]);
     expect(ref.current.killed).toEqual([]);
+    client.close();
+  });
+
+  it("kills the tree of a program closed after the pseudo-console's first output that has shown none of its own, however long after, without waiting out the grace", async () => {
+    const ref: { current: TestHost | null } = { current: null };
+    const logs: string[] = [];
+    let closedAt = 0;
+
+    // The close is lost: the program never exits by itself. With `closeAtStartMs` 0 every close comes at least that long after the first output.
+    ref.current = await started({
+      closePty: () => ((closedAt = performance.now()), true),
+      killTree: (pid) => {
+        ref.current!.ptys.find((pty) => pty.pid === pid)!.exit(1);
+        return Promise.resolve(null);
+      },
+      closeAfterOutput: true,
+      closeAtStartMs: 0,
+      closeGraceMs: 10_000,
+      killDeadlineMs: 3_000,
+      log: (message) => logs.push(message),
+    });
+
+    const client = await HolderClient.connect({ port: ref.current.port, token: TOKEN });
+
+    await client.spawn(spawnRequest('s1'));
+    ref.current.ptys[0]!.emit('\u001b[?9001h\u001b[?1004h');
+    expect(await client.kill('s1')).toBe(1);
+    expect(closedAt).toBeGreaterThan(0);
+    expect(logs).toEqual(['Session s1 did not exit within 0 s of its terminal closing as it started; ending its process tree.']);
     client.close();
   });
 

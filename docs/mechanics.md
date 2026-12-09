@@ -2188,7 +2188,7 @@ The offline startup limitation below is superseded by M145's verified-origin she
   - After a lost close, the program ran on. The pseudo-console's `conhost.exe` stayed up, and each lost `node` program reached its first line 36 to 946 ms after the first output, at which the close was sent, with its output a terminal. Closing the input pipe 3 s later did not end one (1 of 1 tried). Each program whose close took effect exited before its first line ran, 60 to 790 ms after the close in every run but the one stopped early, where it took 1,895 ms.
   - The built holder at 3c60fa908 waited out the 5 s close grace on 26 of 30 such kills. With a tree kill 1 s after a close sent within 1 s of the first output and no output since, it waited on 0 of 30: 26 kills took that tree kill and 4 ended by the close, each kill taking 0.9 to 7.4 s under that load, most of it before the first output.
 - **Not established:** how long after the first output a program can still be connecting; the upstream change gives no bound, and 1 s is not one. Closes 100 and 500 ms after it lost 0 of 15 each, but under lighter load than the runs that lost closes, so they set no bound either. A program whose close took effect took up to 1.9 s to exit, so 1 s also bounds no hang-up cleanup. Also not established: whether this Windows build carries PR #18588. The lost programs kept a working console, which the PR's refused connection would not leave.
-- **Current use:** on Windows the holder kills the process tree of a program that has not exited 1 s after a close sent within 1 s of its first output with no output since (`closeAtStartMs`, architecture.md § Ending a session); a program that has shown output of its own keeps the whole grace. M179's wait for the first output stays.
+- **Current use:** on Windows the holder kills the process tree of a program that has not exited 1 s after a close sent before it showed output of its own, however long after the first output (`closeAtStartMs`, architecture.md § Ending a session; M184); a program that has shown output of its own keeps the whole grace. M179's wait for the first output stays.
 
 ## M182. A downloaded app shortcut's icon, 2026-12-09
 
@@ -2207,3 +2207,11 @@ The offline startup limitation below is superseded by M145's verified-origin she
   - Without load, the callback came 54 to 58 ms before `exit` in 5 of 5 runs. Under load, `exit` came first, with an undefined code, in 2 of 30 and 5 of 40 runs; the program had already exited each time, and the callback gave 7 28 to 45 ms after `exit`.
   - The holder passed the undefined code on, so a `kill` was answered `killed` with no `exitCode`, the built-holder test's "expected undefined to be 7".
 - **Current use:** the holder's node-pty adapter holds an exit that comes without its code until the callback gives it, up to 5 s, then reports a null code (`EXIT_CODE_WAIT_MS`, `packages/holder/src/nodePty.ts`).
+
+## M184. What a Windows pseudo-console writes once its program has connected, 2026-12-09
+
+- **Versions:** node-pty 1.2.0-beta.18, Node.js v24.14.0, on Windows 11 Pro 10.0.26300.
+- **Source:** a scratch script, not committed, printed each output chunk of a node-pty session with its time from the spawn, without load, for `node -e` that prints nothing, `node -e` that prints a line at once, `timeout.exe /t 30 /nobreak` and `cmd.exe /c echo`.
+- **Result:** each first chunk, 43 to 49 ms after the spawn, was `ESC[?9001h ESC[?1004h` alone. A program that printed got a second chunk 5 to 25 ms later that cleared the screen, drew its text and set the window title to the program's path. The program that printed nothing got no further output in 2.5 s: the pseudo-console writes nothing of its own once a program has connected.
+- **Not established:** whether the start sequences and a program's first output can share one chunk; none did here.
+- **Current use:** the holder counts any output but the start sequences as the program's own, so as a sign that it has connected, wherever it comes (architecture.md § Ending a session, M181).
