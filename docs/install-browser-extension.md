@@ -13,10 +13,10 @@ Load it in the same browser and profile as the paired page: the extension reache
 ## Troubleshooting
 
 - **No pills on the board:** open the web page in the same browser. A page that asks for a pairing code means the browser is not signed in; pair it again.
-- **The download answers that the server has no browser extension:** the installed build was made without `extensions/chrome`. Run `npm run install-local` in the repository ([AGENTS.md § Reinstalling after a change](../AGENTS.md#reinstalling-after-a-change)).
+- **The download answers that the server has no browser extension:** the installed build was made without `extensions/chrome`. Run `npm run install-local` in the repository.
 - **After a Volant Code update:** download the extension again, replace the folder's files and select the extension's reload button in `chrome://extensions`. An unpacked extension does not update itself.
 - **Extension tab says “127.0.0.1 refused to connect”:** update the server, then reload that tab. If the refusal remains, hard-reload the ordinary Volant Code page with Ctrl+Shift+R and reload the extension tab. An older cached framing policy can cause this refusal.
-- **Firefox:** not offered. Release Firefox installs only a signed copy, and the signed build is made from the repository ([AGENTS.md § Reinstalling after a change](../AGENTS.md#reinstalling-after-a-change)).
+- **Firefox:** not offered. Release Firefox installs only a signed copy, and the signed build is made from the repository ([Building and releasing from the repository](#building-and-releasing-from-the-repository)).
 
 ## Embedded browser tabs
 
@@ -58,3 +58,9 @@ On a Linux computer with GNOME on Wayland and Google Chrome:
 The launcher runs `google-chrome` from your PATH. Its window groups under the launcher's icon because the launcher names the window's app ID, which follows the profile directory; download a new launcher if the server origin, profile or icon location changes. A Chrome web app installed from the address bar is a separate app without embedded browser tabs; remove it if you use this launcher. Chromium, Edge, Flatpak or Snap builds of Chrome, X11 sessions and other desktops are not supported.
 
 Open the app once while connected to verify the server and warm its shell cache. Later offline starts and reloads may show that cached shell for the verified origin; it contains no work items or conversations. Website frames stay hidden until live origin, setting and sign-in checks pass again. An unknown origin or explicit refusal cannot use the offline fallback; a refusal forgets the earlier verification. When connectivity returns, the open app verifies again and reconnects. Desktop notification permission must still be granted from the ordinary page.
+
+## Building and releasing from the repository
+
+For changes to `extensions/chrome` or `extensions/firefox`, run `npm run build` and `npm run lint --workspace @volant/firefox` (which must report no errors). Reload `extensions/chrome/dist` in `chrome://extensions` or load `extensions/firefox/dist/manifest.json` temporarily in `about:debugging`.
+
+`npm run sign --workspace @volant/firefox` signs and releases the Firefox build only from a pushed commit (using AMO keys in `~/.volant/amo.env`); install the resulting `extensions/firefox/volant-firefox-signed.xpi` from `about:addons`.

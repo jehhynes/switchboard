@@ -2,110 +2,47 @@
 
 Volant Code is a control plane for one developer's coding agents. Its server runs on the operator's machine, and its web page is accessible locally or remotely from paired devices. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, launches and observes background sessions in the provider CLIs (Claude Code and Codex — the agent harnesses), and shows the work on the web page, its only interface. See [product.md](docs/product.md).
 
-Volant Code replaces Ground Control (`D:\git\ground-control`), which no longer runs. Its session and triage mechanics come from there: read its code and [mechanics.md](../ground-control/docs/mechanics.md) before re-deriving a mechanism it already verified.
-
 ## Workflow
 
 1. Read the relevant docs and implementation. Write a plan, including verification, before coding.
 2. Implement the change and test new behavior according to [testing.md](docs/testing.md).
-3. Complete the required checks. For executable changes to the server or the packages it carries, [rebuild and reinstall](#reinstalling-after-a-change).
-4. Review a change to executable code with the `cross-check` skill, so the other provider reviews it, before you report the task as done or ask for acceptance. A change to documentation or CSS only, or of a few lines that adds no behavior, needs no review. Cover requirements, correctness, regressions, and UI behavior where applicable, and give the reviewer the check results from step 3 so it does not run them again. Review once: fix or answer each finding before you report the task as done, and ask for a second round only when you dispute a finding or a fix changed behavior the finding did not name.
-5. Commit each self-contained story or task after review, verification, and acceptance by the operator or the product manager session.
+3. Complete the required checks. For executable changes to the server or the packages it carries, run `npm run install-local` to rebuild and reinstall into `~/.volant`.
+4. Review a change to executable code with the `cross-check` skill, so the other provider reviews it, before you report the task as done or ask for acceptance. Documentation-only, CSS-only, or trivial changes need no review. Give the reviewer the check results from step 3 so it does not run them again. Review once: fix or answer each finding before reporting done, and ask for a second round only when disputing a finding or when a fix changed behavior the finding did not name.
+5. Commit each self-contained story or task after review, verification, and acceptance.
 
-Settle product questions with the Goals, Non-goals and Design rules in [product.md](docs/product.md#goals). Escalate only what those rules do not settle.
-
-### Roles
-
-When the operator appoints a product manager session:
-
-- The product manager session owns product decisions and the docs, accepts work against [product.md](docs/product.md), and writes no code and runs no tests.
-- The developer session builds and tests, itself or through subagents, and asks the product manager session the product questions that the Goals, Non-goals and Design rules do not settle.
-- The developer session sends the product manager session readable evidence when it asks for acceptance: the `cross-check` findings and the fix or answer for each, test names and counts, check output or its file path, and live acceptance results.
-
-Continue until the task is complete or blocked. Ask for clarification when required intent is unresolved, credentials are missing, the work would deviate from [product.md](docs/product.md), or verification is inadequate.
+Settle product questions with the Goals, Non-goals and Design rules in [product.md](docs/product.md#goals). Continue until the task is complete or blocked; ask for clarification when required intent is unresolved, credentials are missing, the work would deviate from [product.md](docs/product.md), or verification is inadequate.
 
 ## Wording
 
-Use concise, direct wording everywhere in this repository, including code, identifiers, comments, prompts, documentation, tests, settings, logs, user-facing copy, and generated output.
+Use concise, direct wording everywhere in this repository (code, comments, prompts, docs, tests, logs, and UI):
 
-- Use familiar words and concrete names. State the action, fact, or constraint directly.
-- Remove filler, repetition, boilerplate, metaphors, personification, and unnecessary detail. Avoid invented jargon and vague or cryptic names.
-- Use the terms defined in [product.md](docs/product.md#terms) — ticket, work item, playbook, triage, session — with one word per concept in code, settings and UI.
-- Keep code simple. Comments should explain non-obvious behavior or constraints, not restate the code or narrate change history.
-- Preserve meaning, technical precision, uncertainty, diagnostic details, and recovery steps. Brevity must not hide relevant information or change behavior, required syntax, or external contracts.
+- State actions, facts, and constraints directly using familiar words; cut filler, repetition, boilerplate, and metaphors.
+- Use the terms in [product.md](docs/product.md#terms) — ticket, work item, playbook, triage, session — consistently.
+- Comments explain non-obvious behavior or constraints, not what the code already says or change history.
 
 ## Example data
 
-- Never reference the operator's employer, its projects, people, customers or forum in code, tests, fixtures, docs or screenshots; `npm run verify` fails on a name [tools/blocked-names.txt](tools/blocked-names.txt) lists.
+- Never reference the operator's employer, its projects, people, customers or forum in code, tests, fixtures, docs or screenshots; `npm run verify` fails on names listed in [tools/blocked-names.txt](tools/blocked-names.txt).
 - Scrub the employer's data from recorded fixtures before committing them.
 
 ## Documentation
 
-Read the document that covers the decision:
-
-| Document | Covers |
+| Document | Read when |
 |---|---|
-| [product.md](docs/product.md) | Product vision, scope, goals, non-goals, design rules and terms |
-| [architecture.md](docs/architecture.md) | System design, package boundaries, extension points, state ownership and core contracts |
-| [docs/research/](docs/research/README.md) | Dated experiments and source inspections by area |
-| [delegate-design.md](docs/delegate-design.md) | A proposal, not adopted: delegation and messaging between sessions across CLIs, model providers and models |
-| [multi-environment.md](docs/multi-environment.md) | Design notes for multi-environment support |
-| [testing.md](docs/testing.md) | Required checks, test layers, isolation and live acceptance |
-| [install-windows.md](docs/install-windows.md) | Installing Volant Code on Windows |
-| [install-linux.md](docs/install-linux.md) | Installing Volant Code on Linux |
-| [install-browser-extension.md](docs/install-browser-extension.md) | Installing the browser extension on another computer from the web page |
-
-- Re-verify the version-fragile mechanisms in [docs/research/](docs/research/README.md) after upgrading Claude Code or the Codex CLI.
-- Re-run the two tests in [frame.test.tsx](packages/web/src/shell/test/frame.test.tsx) that pin Preact's scheduling, the same-frame redraw and `useAfterDraw`, after upgrading Preact.
+| [product.md](docs/product.md) | Scoping features, settling product or UX questions, or naming concepts |
+| [architecture.md](docs/architecture.md) | Designing cross-package changes, adding extension points, or changing state ownership or contracts |
+| [testing.md](docs/testing.md) | Writing or debugging tests, adding fixtures, or running live acceptance or special checks |
 
 ## Verification
 
 [testing.md](docs/testing.md) is the full contract.
 
-- For executable changes, run only the checks the change affects while working: the pre-commit hook does, through `npm run verify:staged`, so commit without `--no-verify`. Run `npm run verify` (build, typechecks and unit tests) once, before merging a branch into `main`; it runs nothing for a clean tree that already passed. GitHub Actions runs the full suite, integration tests and coverage included, on every push. Run the packaged extension check [testing.md](docs/testing.md#required-checks) requires once too, when the change is finished.
-- After each push, watch the pushed commit's run until it ends (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status` in the background). When it fails, read the failed log (`gh run view <id> --log-failed`), fix the cause, push the fix, and watch that run too; on `main`, do this before other work.
-- Verify behavior directly instead of asking the developer to click through it.
-- Package logic and the web page's DOM belong in Vitest.
-- Use recorded, scrubbed fixtures and injected OS home folders and separate Volant Code and provider folders. No external network traffic, real Claude sessions, or developer services in tests; test-owned loopback listeners are allowed.
-- Assert failures and refusals as well as success. Each assertion must detect a possible implementation defect.
-- For documentation, check accuracy and links.
-
-### How a test checks behavior
-
-- Derive expected results from requirements, observed data or the test's own input, never by repeating the implementation's logic, copying its chosen values or reading back a test double's result.
-- Assert outcomes, and assert calls between internal components only when their count or order is the requirement.
-- Assert a fixed production value only when its exact value is a requirement of a user, an external system, stored data, security or the operator's policy, and test a configurable value with a value the test supplies.
-- Test code that interprets external data, and model behavior, against observed real inputs.
-- Test through the production code paths, with no test-only alternative path, no setup that replaces the case under test and no assertion that can be skipped.
-- Replace a dependency with a mock or a stub where one can express the case, and with a fake only where it cannot, such as a stateful protocol peer, and never put the behavior under test into the test double.
-
-Run commands from the repository root:
-
-| Command | Purpose |
-|---|---|
-| `npm run verify:staged` | Build, typecheck and test the workspaces the staged files touch and their dependents; the pre-commit hook runs it |
-| `npm run verify` | Build, typechecks and unit tests; run before merging into `main` |
-| `npm run verify:full` | Build, typechecks, unit and integration tests with coverage; GitHub Actions runs it on every push |
-| `npm run check:transcript-load --workspace @volant/server` | On demand: how long reading a 500 MB Claude transcript backlog, thousands of stored replies and a long turn after a restart holds up the event loop |
-
-### Reinstalling after a change
-
-For executable changes to the server or the packages it carries (the holder, the web page and the browser extension):
-
-```bash
-npm run install-local
-```
-
-It builds every workspace and runs `server.js install --wait` from apps/server's standalone build, `apps/server/dist/install`. That copies the server bundle, the holder build with its native modules, Mermaid, the diff viewer and the browser extension into the Volant Code folder, and waits while the running server restarts onto the new server build once it is quiet, printing the new build. `npm run install-local -- --home=<dir>` installs into another home instead.
-
-For changes to the browser extension (`extensions/chrome` or `extensions/firefox`), run `npm run build` and `npm run lint --workspace @volant/firefox`, which must report no errors. Report that the operator can reload `extensions/chrome/dist` in `chrome://extensions` and load `extensions/firefox/dist/manifest.json` in `about:debugging`. `npm run sign --workspace @volant/firefox` signs and releases the Firefox build only from a pushed commit, so run it after the change is pushed when `~/.volant/amo.env` holds the operator's keys, without reading that file, and otherwise report that the operator can; they then install `extensions/firefox/volant-firefox-signed.xpi` from `about:addons`.
+- Commit without `--no-verify` (the pre-commit hook runs `npm run verify:staged`). Run `npm run verify` once before merging a branch into `main`.
+- After each push, watch the pushed commit's CI run until it ends (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status` in the background). When it fails, read the failed log (`gh run view <id> --log-failed`), fix the cause, push the fix, and watch that run too; on `main`, do this before other work.
 
 ## Commit messages
 
-Use `type(scope): summary`.
+Use `type(scope): summary` (imperative, lowercase, under ~70 characters, no final period; end with `#<issue>` for a GitHub issue).
 
-- End the subject of every commit for a GitHub issue with `#<issue>`, as in `fix(web): keep the list's status strip visible #123`.
-- Use a conventional type such as `feat`, `fix`, `docs`, `refactor`, `test`, or `chore`, and an area such as `core`, `server`, `web`, `github`, `claude` or `docs` as scope.
-- Write an imperative, lowercase summary under about 70 characters, without a final period.
-- Name the changed identifier and behavior. Use exact settings, flags, message types, and measurements.
-- A trivial change needs only the summary. Otherwise use two to five single-line bullets for non-obvious constraints, measurements, or defects. Omit diff narration, review history, and routine check results.
+- Name the changed identifier and behavior with exact settings, flags, message types, or measurements.
+- A trivial change needs only the summary; otherwise use two to five single-line bullets for non-obvious constraints, measurements, or defects (omit diff narration, review history, and routine check results).

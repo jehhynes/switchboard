@@ -37,7 +37,7 @@ npm run install-local
 
 To start the server at login and from `volant:` links, and have it restarted if it crashes, run `node "$HOME\.volant\server.js" autostart on` with the Node.js the server should use. It registers the per-user login start, the `volant:` URL protocol handler, and a hidden Task Scheduler supervisor task (`Volant Code supervisor`), then starts the supervisor. `node "$HOME\.volant\server.js" autostart status` shows each entry and whether the supervisor runs; `%USERPROFILE%\.volant\server.log` shows what it did. `node "$HOME\.volant\server.js" autostart off` removes them, leaving the server running.
 
-Run `node "$HOME\.volant\server.js" web` for a sign-in link to the web page, and open it in your browser. To reinstall after a change, see [AGENTS.md § Reinstalling after a change](../AGENTS.md#reinstalling-after-a-change); for checks, see [testing.md](testing.md).
+Run `node "$HOME\.volant\server.js" web` for a sign-in link to the web page, and open it in your browser. Reinstall after a change with `npm run install-local`; for checks, see [testing.md](testing.md).
 
 Optional native npm dependencies must install: `node-pty` ships prebuilt binaries for Windows x64 and arm64. Without `node-pty`, the build has no terminal holder native module and `npm run install-local` refuses the release (exit code 3), leaving the installed Volant Code unchanged. On an architecture without a prebuilt binary, building from source requires Python and the Visual Studio C++ build tools. If npm blocks an install script, read its warning and approve that package before rebuilding; do not turn off script checks globally.
 
@@ -47,7 +47,7 @@ For browser integration:
 npm run lint --workspace @volant/firefox
 ```
 
-Load `extensions/chrome/dist` unpacked in Chrome or Edge (`chrome://extensions` / `edge://extensions` with Developer mode on), or `extensions/firefox/dist/manifest.json` temporarily from Firefox's `about:debugging`. A permanent Firefox install needs the signed build ([AGENTS.md § Reinstalling after a change](../AGENTS.md#reinstalling-after-a-change)). To create a taskbar shortcut for the hosted app window, see [install-browser-extension.md § App shortcut on Windows](install-browser-extension.md#app-shortcut-on-windows).
+Load `extensions/chrome/dist` unpacked in Chrome or Edge (`chrome://extensions` / `edge://extensions` with Developer mode on), or `extensions/firefox/dist/manifest.json` temporarily from Firefox's `about:debugging`. A permanent Firefox install needs the signed build ([install-browser-extension.md § Building and releasing from the repository](install-browser-extension.md#building-and-releasing-from-the-repository)). To create a taskbar shortcut for the hosted app window, see [install-browser-extension.md § App shortcut on Windows](install-browser-extension.md#app-shortcut-on-windows).
 
 ## Dictation
 

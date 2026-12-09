@@ -197,7 +197,7 @@ function otherFolder(entry: unknown, own: readonly string[]): string | null {
 export type HookPlan = { text: string } | { unchanged: true } | { error: string };
 
 /**
- * Adds Volant Code's hook entries to each event that lacks them, keeping every other entry, including Ground Control's: the
+ * Adds Volant Code's hook entries to each event that lacks them, keeping every other tool's entries: the
  * activity writer to every event in {@link HOOK_EVENTS}, and the contract hook to `SessionStart` after compaction or resume. The contract
  * hook runs synchronously, because Claude reads its output. An entry of Volant Code's, found by its script, gets `nodePath`
  * (`sessions.nodePath`) as its command. An entry that runs a script of another Volant Code folder whose server is gone (`stale`) is

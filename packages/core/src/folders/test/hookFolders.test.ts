@@ -13,7 +13,7 @@ describe('scriptFolder', () => {
   });
 
   it('reads no folder from another script or a folder not named .volant', () => {
-    expect(scriptFolder('C:/Users/me/.ground-control/hook.mjs')).toBeNull();
+    expect(scriptFolder('C:/Users/me/.other-tool/hook.mjs')).toBeNull();
     expect(scriptFolder('C:/Users/me/.volant/server.js')).toBeNull();
     expect(scriptFolder('C:/Users/me/.volant/tools/hook.mjs')).toBeNull();
     expect(scriptFolder('C:/Users/me/my.volant/hook.mjs')).toBeNull();

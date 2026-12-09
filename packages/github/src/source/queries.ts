@@ -26,7 +26,7 @@ query($q:String!, $status:String!, $after:String){
   }
 }`;
 
-/** Ground Control's card context, with the closing pull requests read in the same request. */
+/** Card context query, with the closing pull requests read in the same request. */
 export const CONTEXT_QUERY = `
 query($owner:String!, $name:String!, $number:Int!, $status:String!){
   repository(owner:$owner, name:$name){

@@ -60,7 +60,7 @@ Claude Code CLI lifecycle, Code Mode, hooks, roster, auth, usage, rate limits, a
 
 - **Date:** 2026-10-03.
 - **Versions:** Claude Code CLI 2.1.288.
-- **Experiment:** `claude --bg --permission-mode auto --settings '{"worktree":{"bgIsolation":"none"}}' -n <name> <prompt>` in `D:\git\switchboard\.wip\mech` and in `D:\git\switchboard`, neither trusted.
+- **Experiment:** `claude --bg --permission-mode auto --settings '{"worktree":{"bgIsolation":"none"}}' -n <name> <prompt>` in `<repo>\.wip\mech` and in `<repo>`, neither trusted.
 - **Result:** exit 1, nothing on stdout, and on stderr: ``Workspace not trusted. Run `claude` in <dir> once and accept the trust prompt, then retry.`` The message names the directory and the recovery, so a failed start shows it as is (PRD R41). Trust is per directory: a session the VS Code extension runs in a directory does not make it trusted for `--bg`.
 - **Current use:** the failed start's message (PRD R41; architecture.md § Claude Code runner).
 
@@ -73,7 +73,7 @@ Claude Code CLI lifecycle, Code Mode, hooks, roster, auth, usage, rate limits, a
   - `--bg` exits 0 and prints `backgrounded · 45bc9f1a · <name>`, then help lines for `agents`, `attach`, `logs` and `stop`.
   - The roster lists the new entry at once with `id` (the short ID), `sessionId`, `kind: background`, `state: working` and **no pid**; the pid appeared 1–4 seconds after launch. After the turn, the entry shows the pid with `status: idle` and `state: done`.
   - After `claude stop`, the entry leaves the roster; `--all` still lists it with `state: done` and no pid.
-  - A Ground Control session started four days earlier is still listed with `state: blocked` and no pid: an entry without a pid can be a process that is gone.
+  - An earlier session from four days prior is still listed with `state: blocked` and no pid: an entry without a pid can be a process that is gone.
 - **Current use:** start confirmation and liveness from the roster (architecture.md § Claude Code runner); M41 covers a start that waits on a prompt. Superseded 2026-11-23 for starts: every Claude session Volant Code starts is held (M148); the roster now follows only registered sessions.
 
 ## M6. Hooks inside background sessions
@@ -110,12 +110,11 @@ Claude Code CLI lifecycle, Code Mode, hooks, roster, auth, usage, rate limits, a
   - In the trusted `.wip/mech`, a `--bg` session told a code word, then stopped. From a linked worktree `.wip/mech-wt`, which had no trust entry of its own, `claude --bg --resume <sessionId> --permission-mode auto --settings <json>` asked for the code word, `pwd` and a Write in the worktree. This was done once after `claude stop` alone and once after `claude stop` and `claude rm`.
 - **Result:**
   - EnterWorktree on a path outside `.claude/worktrees/` ran without a prompt under `bypassPermissions`. Under `auto`, with or without the allow rule, it asked: "Enter the worktree at …? This moves the session's working directory and write access there, and loads project configuration (CLAUDE.md, settings) from that location." An unattended session in auto mode waits at that prompt.
-  - The resumed session kept the conversation, ran in the worktree (`pwd`, roster `cwd`) and wrote there in auto mode with no prompt. The worktree inherited the main checkout's trust, as GC found.
+  - The resumed session kept the conversation, ran in the worktree (`pwd`, roster `cwd`) and wrote there in auto mode with no prompt. The worktree inherited the main checkout's trust.
   - After `claude stop` alone, the resume printed ``note: session 68838687 is already running in the background, so this started a copy as 4df6b678`` and ran under a new session ID, with its transcript in the worktree's project directory.
   - After `claude stop` and `claude rm`, the resume kept the session ID and short ID. The roster listed it with the worktree as `cwd` and `kind: background`. The transcript stayed in the original directory's project directory, with each entry's `cwd` set to the directory it ran in.
   - A `--bg` session in `.wip/mech` under `auto` wrote and then edited a file in a sibling folder outside its working directory, with no prompt.
-- **Ground Control:** GC never entered a worktree inside a session. A worktree run went first, and the action then started as a new session in the worktree it reported (GC R46).
-- **Current use:** Volant Code never moves a session into another directory: a worktree comes from a setup session, and the task session starts inside it, as in GC. Because resuming a live session starts a copy, Open in terminal never resumes a live session (architecture.md § Claude Code runner). A session live in a VS Code tab was not tested.
+- **Current use:** Volant Code never moves a session into another directory: a worktree comes from a setup session, and the task session starts inside it. Because resuming a live session starts a copy, Open in terminal never resumes a live session (architecture.md § Claude Code runner). A session live in a VS Code tab was not tested.
 
 ## M25. Opening a waiting session in a Claude tab
 
@@ -159,10 +158,10 @@ Claude Code CLI lifecycle, Code Mode, hooks, roster, auth, usage, rate limits, a
 
 - **Date:** 2026-10-14.
 - **Versions:** Claude Code extension and CLI in use on the operator's machine that day, VS Code 1.141.1.
-- **Experiment:** an isolated hub (`.wip/acc` in the worktree, `sessions.installHooks` off, no browser port) ran the built bundle. From the Bash tool of a Claude session in a VS Code tab on `d:\git\switchboard`, `node <home>/hub.js register --title "Register skill live check"`, then `report stage <id> "checking the roster"`, a wait of 40 seconds for a roster read, and a second `register`.
+- **Experiment:** an isolated hub (`.wip/acc` in the worktree, `sessions.installHooks` off, no browser port) ran the built bundle. From the Bash tool of a Claude session in a VS Code tab on `<repo>`, `node <home>/hub.js register --title "Register skill live check"`, then `report stage <id> "checking the roster"`, a wait of 40 seconds for a roster read, and a second `register`.
 - **Result:**
   - `CLAUDE_CODE_SESSION_ID` held the tab's session ID, and `claude agents --json` listed it with a pid and no short ID, so the session's short ID became the first 8 characters of its ID.
-  - The command printed `Registered as adhoc 1.` and the ad-hoc report contract. The store held a `running` work item with the stage, and the session `running`, released and external, with the roster's `cwd` (`d:\git\switchboard`, in the case the roster gives it) as its directory and the ticket's repo, after the roster read.
+  - The command printed `Registered as adhoc 1.` and the ad-hoc report contract. The store held a `running` work item with the stage, and the session `running`, released and external, with the roster's `cwd` (`<repo>`, in the case the roster gives it) as its directory and the ticket's repo, after the roster read.
   - The second `register` exited 0 with `Already registered as adhoc 1.` and the same contract, and added no work item.
 - **Limits:** the end of a registered session, its turn end, a compaction and the row's click were not run.
 - **Current use:** the register command and `ExternalSessionRunner.live` (PRD R81, architecture.md § Session reports).
@@ -400,7 +399,7 @@ Checked 2026-11-18 on Windows 11 with Codex CLI 0.167.0.
     ```
      Bash command
      Run shell command
-     rm -f D:/git/switchboard/.wip/code-mode-exp/gates/logs/rm-me.txt
+     rm -f <repo>/.wip/code-mode-exp/gates/logs/rm-me.txt
      ⚠ Claude Code will automatically block this request in 2:00, to avoid holding up an unattended session
 
      Do you want to proceed?

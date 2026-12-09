@@ -19,14 +19,14 @@ describe('planHooks', () => {
     expect(hooks.PreToolUse).toEqual([{ matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
   });
 
-  it("keeps other settings and entries, including Ground Control's, and is unchanged once installed", () => {
-    const gc = { hooks: [{ type: 'command', command: 'node', args: ['C:/Users/me/.ground-control/hook.mjs'], async: true, timeout: 5 }] };
-    const existing = JSON.stringify({ model: 'opus', hooks: { Stop: [gc], PostToolUse: [{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }] } });
+  it("keeps other settings and entries, including another tool's, and is unchanged once installed", () => {
+    const other = { hooks: [{ type: 'command', command: 'node', args: ['C:/Users/me/.other-tool/hook.mjs'], async: true, timeout: 5 }] };
+    const existing = JSON.stringify({ model: 'opus', hooks: { Stop: [other], PostToolUse: [{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }] } });
     const first = planHooks(existing, HOOK, CONTRACT_HOOK, 'node') as { text: string };
     const settings = JSON.parse(first.text);
 
     expect(settings.model).toBe('opus');
-    expect(settings.hooks.Stop).toEqual([gc, { hooks: [ENTRY] }]);
+    expect(settings.hooks.Stop).toEqual([other, { hooks: [ENTRY] }]);
     expect(settings.hooks.PostToolUse).toEqual([{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }, { matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
     expect(planHooks(first.text, HOOK, CONTRACT_HOOK, 'node')).toEqual({ unchanged: true });
   });
@@ -50,14 +50,14 @@ describe('planHooks', () => {
 
   it("gives Volant Code's entries a new sessions.nodePath in place, keeping the other entries and keys", () => {
     const node = '/home/me/.nvm/versions/node/v24.18.0/bin/node';
-    const gc = { type: 'command', command: 'node', args: ['C:/Users/me/.ground-control/hook.mjs'] };
+    const other = { type: 'command', command: 'node', args: ['C:/Users/me/.other-tool/hook.mjs'] };
     const installed = JSON.parse((planHooks(null, HOOK, CONTRACT_HOOK, 'node') as { text: string }).text);
-    installed.hooks.Stop = [{ hooks: [gc, { ...ENTRY, extra: 1 }] }];
+    installed.hooks.Stop = [{ hooks: [other, { ...ENTRY, extra: 1 }] }];
 
     const moved = planHooks(JSON.stringify(installed), HOOK, CONTRACT_HOOK, node) as { text: string };
     const hooks = JSON.parse(moved.text).hooks;
 
-    expect(hooks.Stop).toEqual([{ hooks: [gc, { ...ENTRY, extra: 1, command: node }] }]);
+    expect(hooks.Stop).toEqual([{ hooks: [other, { ...ENTRY, extra: 1, command: node }] }]);
     expect(hooks.SessionStart).toEqual([{ hooks: [{ ...ENTRY, command: node }] }, { matcher: 'compact|resume', hooks: [{ ...CONTRACT_ENTRY, command: node }] }]);
     expect(JSON.stringify(hooks)).not.toContain('"command":"node","args":["C:/Users/me/.volant');
     expect(planHooks(moved.text, HOOK, CONTRACT_HOOK, node)).toEqual({ unchanged: true });
@@ -71,14 +71,14 @@ describe('planHooks', () => {
     expect(settings.hooks.Stop).toEqual([{ hooks: [check] }, { hooks: [wrapped] }, { hooks: [ENTRY] }]);
   });
 
-  it('removes the entries of another Volant Code folder whose server is gone, and keeps those of a running server and of Ground Control', () => {
+  it('removes the entries of another Volant Code folder whose server is gone, and keeps those of a running server and of another tool', () => {
     const gone = 'C:/Temp/vc-live-home-a/.volant';
     const live = 'D:/acceptance/.volant';
     const entry = (script: string) => ({ type: 'command', command: 'node', args: [script], async: true, timeout: 5 });
-    const gc = entry('C:/Users/me/.ground-control/hook.mjs');
+    const other = entry('C:/Users/me/.other-tool/hook.mjs');
     const existing = {
       hooks: {
-        Stop: [{ hooks: [gc] }, { hooks: [entry(`${gone}/hook.mjs`)] }, { hooks: [entry(`${live}/hook.mjs`)] }],
+        Stop: [{ hooks: [other] }, { hooks: [entry(`${gone}/hook.mjs`)] }, { hooks: [entry(`${live}/hook.mjs`)] }],
         SessionStart: [{ matcher: 'compact', hooks: [entry(`${gone}/contract.mjs`)] }],
         Setup: [{ hooks: [entry(`${gone}/hook.mjs`)] }],
         PostToolUse: [{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }, entry(`${gone}/hook.mjs`)] }],
@@ -88,11 +88,11 @@ describe('planHooks', () => {
     const plan = planHooks(JSON.stringify(existing), HOOK, CONTRACT_HOOK, 'node', (volantFolder) => (asked.push(volantFolder), volantFolder !== live)) as { text: string };
     const hooks = JSON.parse(plan.text).hooks;
 
-    expect(hooks.Stop).toEqual([{ hooks: [gc] }, { hooks: [entry(`${live}/hook.mjs`)] }, { hooks: [ENTRY] }]);
+    expect(hooks.Stop).toEqual([{ hooks: [other] }, { hooks: [entry(`${live}/hook.mjs`)] }, { hooks: [ENTRY] }]);
     expect(hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
     expect(hooks.Setup).toBeUndefined();
     expect(hooks.PostToolUse).toEqual([{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }, { matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
-    // This server's Volant Code folder and Ground Control's are never checked.
+    // This server's Volant Code folder and another tool's are never checked.
     expect([...new Set(asked)].sort()).toEqual([live, gone].sort());
     expect(planHooks(plan.text, HOOK, CONTRACT_HOOK, 'node', (volantFolder) => volantFolder !== live)).toEqual({ unchanged: true });
   });

@@ -37,6 +37,14 @@ A failed GitHub Actions run on `main` is fixed before other work.
 
 Test behavior that types cannot prove: parsing and malformed inputs, state transitions, concurrency/approval/claim guards, protocol refusals and idempotency, delivery scoping, path containment, and resource cleanup. Skip testing type declarations or trivial pass-throughs.
 
+### How a test checks behavior
+
+- Derive expected results from requirements, observed data, or the test's own input — never by repeating implementation logic, copying chosen values, or reading back a test double's result.
+- Assert outcomes (both success and failures/refusals); assert calls between internal components only when their count or order is the requirement.
+- Assert a fixed production value only when its exact value is a requirement; test configurable values with values the test supplies.
+- Test code that interprets external data against observed real inputs, through production code paths with no test-only bypass or skippable assertions.
+- Replace dependencies with mocks/stubs where they express the case, and with fakes only where they cannot (such as a stateful protocol peer); never put the behavior under test into a test double.
+
 ### Isolation and fixtures
 
 - **No external dependencies:** Never call real GitHub, Zoho Desk, plugin services, or live Claude/Codex sessions in automated tests. Use recorded, scrubbed fixtures and inject the Volant Code folder, clock, and process spawner.

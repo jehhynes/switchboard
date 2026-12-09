@@ -5,7 +5,7 @@
     "kind": "background",
     "startedAt": 1790639902417,
     "sessionId": "45503b04-3e5b-4aa5-806b-473ae36418f6",
-    "name": "ground-control · action · #100",
+    "name": "other-tool · action · #100",
     "state": "blocked"
   },
   {
@@ -15,7 +15,7 @@
     "kind": "background",
     "startedAt": 1790986258868,
     "sessionId": "a54bd2e6-d6aa-4867-bf31-e1fa0b9e8aa9",
-    "name": "ground-control · action · #101",
+    "name": "other-tool · action · #101",
     "status": "busy",
     "state": "blocked"
   },
