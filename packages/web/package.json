@@ -37,7 +37,7 @@
     "qrcode-generator": "^2.0.4",
     "shiki": "4.6.1",
     "stylelint": "^17.16.0",
-    "typescript": "^5.9.0",
+    "typescript": "7.1.1-rc",
     "vitest": "^5.1.2"
   },
   "dependencies": {

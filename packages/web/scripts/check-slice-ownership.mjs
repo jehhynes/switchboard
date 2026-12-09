@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API, TypeFlags, isUnionType } from 'typescript/sync';
 
 // The page's state rule (store.ts, architecture.md § Web page, State): each slice has one owner, the module that takes its writer from the
 // store, and only that module holds the writer; other features read the slice through the selectors the owner exports, and a slice's
@@ -17,7 +18,7 @@ function handsOn(node) {
   const parent = node.parent;
 
   if (ts.isImportSpecifier(parent) || ts.isImportClause(parent) || ts.isTypeReferenceNode(parent)) return true;
-  if ((ts.isParameter(parent) || ts.isBindingElement(parent) || ts.isPropertySignature(parent)) && (parent.name === node || parent.propertyName === node)) return true;
+  if ((ts.isParameterDeclaration(parent) || ts.isBindingElement(parent) || ts.isPropertySignatureDeclaration(parent)) && (parent.name === node || parent.propertyName === node)) return true;
 
   // `ports.store`, or `store: value` in an object literal, stands for the expression it is part of.
   const value = ts.isPropertyAccessExpression(parent) && parent.name === node ? parent : ts.isPropertyAssignment(parent) && parent.name === node ? parent.initializer : node;
@@ -27,32 +28,42 @@ function handsOn(node) {
   return argument(value) || (property !== null && ts.isObjectLiteralExpression(property) && argument(property));
 }
 
-/** Each break of the rule in `files`, as `<path> <line>: <rule>`, the path relative to the package, and where each slice is owned. */
-function sliceRule(program, checker, files) {
-  const fromStore = (type, name) => type.getSymbol()?.name === name && type.getSymbol()?.declarations?.some((one) => one.getSourceFile().fileName === STORE) === true;
+/**
+ * Each break of the rule in `files`, as `<path> <line>: <rule>`, the path relative to the package, and where each slice is owned. TypeScript's
+ * checker runs in a child process, so each file's types are asked for in one request.
+ */
+function sliceRule(project, files) {
+  const { program, checker } = project;
+  const store = program.getSourceFile(STORE).path;
+  const page = program.getSourceFile(PAGE).path;
+  const fromStore = (type, name) => {
+    const symbol = type.getSymbol();
+    return symbol?.name === name && symbol.declarations.some((one) => one.path === store);
+  };
   const where = (node) => {
     const file = node.getSourceFile();
 
     return `${relative(PACKAGE, file.fileName).replaceAll('\\', '/')} ${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
   };
   // A slice's value holds no writable property, so a selector that returns part of it gives no way to change it.
+  const outsideCode = (path) => path.includes('/node_modules/') || program.getSourceFileMetadataByPath(path)?.isDefaultLibrary === true;
   const writable = (type, seen = new Set()) => {
     const declared = type.getSymbol()?.declarations ?? [];
 
-    if (seen.has(type) || declared.some((one) => program.isSourceFileDefaultLibrary(one.getSourceFile()) || one.getSourceFile().fileName.includes('/node_modules/'))) return [];
-    seen.add(type);
+    if (seen.has(type.id) || declared.some((one) => outsideCode(one.path))) return [];
+    seen.add(type.id);
 
-    if (type.isUnion()) return type.types.flatMap((one) => writable(one, seen));
-    if ((type.flags & ts.TypeFlags.Object) === 0 || type.getCallSignatures().length > 0) return [];
+    if (isUnionType(type)) return type.getTypes().flatMap((one) => writable(one, seen));
+    if ((type.flags & TypeFlags.Object) === 0 || type.getCallSignatures().length > 0) return [];
 
     return checker.getPropertiesOfType(type).flatMap((property) => {
-      const readonly = property.valueDeclaration !== undefined && (ts.getCombinedModifierFlags(property.valueDeclaration) & ts.ModifierFlags.Readonly) !== 0;
+      const declaration = property.valueDeclaration?.resolve(project);
+      const readonly = declaration !== undefined && (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly) !== 0;
 
       return [...(readonly ? [] : [property.name]), ...writable(checker.getTypeOfSymbol(property), seen)];
     });
   };
-  const paths = new Set(files.map((file) => file.replaceAll('\\', '/')));
-  const sources = program.getSourceFiles().filter((file) => paths.has(file.fileName) && file.fileName !== STORE);
+  const sources = files.map((file) => program.getSourceFile(file)).filter((file) => file.path !== store);
   // The slices each file owns, by name, and the writer types it may hold.
   const owners = new Map();
   const writers = new Map();
@@ -61,26 +72,38 @@ function sliceRule(program, checker, files) {
   const stores = [];
 
   for (const file of sources) {
+    // The nodes whose types the rule reads, in one request.
+    const asked = [];
+    const ask = (node) => {
+      if (ts.isIdentifier(node) || ts.isCallExpression(node) || ts.isElementAccessExpression(node)) asked.push(node);
+      if (ts.isPropertyAccessExpression(node) && ['set', 'own'].includes(node.name.text)) asked.push(node.expression);
+      node.forEachChild(ask);
+    };
+
+    ask(file);
+    const types = new Map(checker.getTypeAtLocation(asked).map((type, i) => [asked[i], type]));
+    const typeAt = (node) => types.get(node);
+
     const visit = (node) => {
       if (ts.isIdentifier(node) || ts.isCallExpression(node) || ts.isElementAccessExpression(node)) {
-        const type = checker.getTypeAtLocation(node);
+        const type = typeAt(node);
 
         if (fromStore(type, 'Writer')) held.push({ node, type: checker.typeToString(type) });
         if (fromStore(type, 'Store')) stores.push(node);
       }
 
       // A writer's `set` is only called, never handed out as a value.
-      if (ts.isPropertyAccessExpression(node) && node.name.text === 'set' && fromStore(checker.getTypeAtLocation(node.expression), 'Writer') && !(ts.isCallExpression(node.parent) && node.parent.expression === node)) {
+      if (ts.isPropertyAccessExpression(node) && node.name.text === 'set' && fromStore(typeAt(node.expression), 'Writer') && !(ts.isCallExpression(node.parent) && node.parent.expression === node)) {
         breaks.push(`${where(node)}: hands out a slice's set`);
       }
 
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'own' && fromStore(checker.getTypeAtLocation(node.expression.expression), 'Store')) {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'own' && fromStore(typeAt(node.expression.expression), 'Store')) {
         const name = node.arguments[0];
 
-        const writer = checker.getTypeAtLocation(node);
+        const writer = typeAt(node);
         const value = checker.getTypeArguments(writer)[1];
 
-        writers.set(file.fileName, (writers.get(file.fileName) ?? new Set()).add(checker.typeToString(writer)));
+        writers.set(file.path, (writers.get(file.path) ?? new Set()).add(checker.typeToString(writer)));
         for (const property of value === undefined ? [] : writable(value)) breaks.push(`${where(node)}: keeps ${property} writable`);
 
         if (name === undefined || !ts.isStringLiteral(name)) {
@@ -92,23 +115,23 @@ function sliceRule(program, checker, files) {
         }
       }
 
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
 
     visit(file);
   }
 
   for (const { node, type } of held) {
-    if (writers.get(node.getSourceFile().fileName)?.has(type) !== true) breaks.push(`${where(node)}: holds a ${type} it does not own`);
+    if (writers.get(node.getSourceFile().path)?.has(type) !== true) breaks.push(`${where(node)}: holds a ${type} it does not own`);
   }
 
   // Once per file, at its first reference.
   const outside = new Set();
 
   for (const node of stores) {
-    const file = node.getSourceFile().fileName;
+    const file = node.getSourceFile().path;
 
-    if (file !== PAGE && !writers.has(file) && !outside.has(file) && !handsOn(node)) {
+    if (file !== page && !writers.has(file) && !outside.has(file) && !handsOn(node)) {
       outside.add(file);
       breaks.push(`${where(node)}: uses the store but owns no slice`);
     }
@@ -124,14 +147,11 @@ const sourceFiles = (dir) =>
 
 const sources = sourceFiles('src');
 const fixtures = sourceFiles('src/shell/test/fixtures/slices');
-const { options } = ts.getParsedCommandLineOfConfigFile(join(PACKAGE, 'tsconfig.json'), {}, {
-  ...ts.sys,
-  onUnRecoverableConfigFileDiagnostic: (diagnostic) => { throw new Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')); },
-});
-const program = ts.createProgram([...fixtures, ...sources], { ...options, incremental: false });
-const checker = program.getTypeChecker();
+// The project tsconfig.json gives, which holds the fixtures and the sources.
+const config = join(PACKAGE, 'tsconfig.json');
+const project = new API().createSnapshot({ openProjects: [config] }).getConfiguredProject(config);
 
-assert.deepEqual(sliceRule(program, checker, fixtures).breaks.sort(), [
+assert.deepEqual(sliceRule(project, fixtures).breaks.sort(), [
   'src/shell/test/fixtures/slices/indexed.ts 9: uses the store but owns no slice',
   'src/shell/test/fixtures/slices/keeper.ts 14: uses the store but owns no slice',
   "src/shell/test/fixtures/slices/leak.ts 12: hands out a slice's set",
@@ -144,7 +164,7 @@ assert.deepEqual(sliceRule(program, checker, fixtures).breaks.sort(), [
   'src/shell/test/fixtures/slices/twice.ts 6: Slice name must be a string literal',
 ], 'Slice ownership fixture diagnostics');
 
-const { breaks, owners } = sliceRule(program, checker, sources);
+const { breaks, owners } = sliceRule(project, sources);
 if (breaks.length > 0) {
   console.error(`Slice ownership:\n${breaks.join('\n')}`);
   process.exit(1);

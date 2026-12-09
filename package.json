@@ -36,7 +36,7 @@
     "verify:full": "node tools/verify.mjs --full"
   },
   "devDependencies": {
-    "typescript": "^5.9.0",
+    "typescript": "7.1.1-rc",
     "vitest": "^5.1.2"
   },
   "allowScripts": {

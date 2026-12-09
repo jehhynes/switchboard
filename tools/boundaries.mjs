@@ -16,7 +16,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, posix } from 'node:path';
-import ts from 'typescript';
+import { API } from 'typescript/sync';
+import * as ts from 'typescript/ast';
 
 /** Each workspace folder's layer; a workspace in the root manifest that is not here fails the rule. */
 export const LAYERS = {
@@ -77,9 +78,22 @@ function sourceFiles(root, dir) {
   });
 }
 
+/** TypeScript's compiler, a child process TypeScript's API starts at the first parse and ends when this process exits. */
+let compiler;
+
+/** Each file parsed, by path, with its text: the test-dependency check and this one parse the same tests. */
+const parsed = new Map();
+
+/** Parses `text` as the language the extension of `path` names. */
 export function parse(path, text) {
-  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : /\.[mc]?js$/.test(path) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
-  return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
+  const known = parsed.get(path);
+  if (known?.text === text) return known.file;
+
+  // The syntax tree stays readable after the lease ends; only the compiler's copy is freed.
+  const lease = (compiler ??= new API()).createSourceFile(path, text);
+  lease.dispose();
+  parsed.set(path, { text, file: lease.sourceFile });
+  return lease.sourceFile;
 }
 
 /** Whether an import or export declaration brings in types alone: `import type`, `export type`, or named imports each marked `type`. */
@@ -87,7 +101,7 @@ function typeOnly(node) {
   if (ts.isExportDeclaration(node)) return node.isTypeOnly || (node.exportClause !== undefined && ts.isNamedExports(node.exportClause) && node.exportClause.elements.length > 0 && node.exportClause.elements.every((element) => element.isTypeOnly));
   const clause = node.importClause;
   if (clause === undefined) return false;
-  if (clause.isTypeOnly) return true;
+  if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) return true;
   return clause.name === undefined && clause.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings) && clause.namedBindings.elements.length > 0 && clause.namedBindings.elements.every((element) => element.isTypeOnly);
 }
 
@@ -102,7 +116,7 @@ function importsOf(file) {
     else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) named(node.moduleReference.expression, node.isTypeOnly);
     else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) named(node.argument.literal, true);
     else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) named(node.arguments[0], false);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
   visit(file);
@@ -117,7 +131,7 @@ export function specifiers(path, text) {
 const isString = (node) => ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
 const isLiteralName = (node) => isString(node) && NAMES.has(node.text);
 /** `node` without parentheses and the type-only wrappers that leave its value as it is: `as`, `satisfies`, `<T>` and `!`. */
-const unwrap = (node) => (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node) ? unwrap(node.expression) : node);
+const unwrap = (node) => (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertion(node) || ts.isNonNullExpression(node) ? unwrap(node.expression) : node);
 const EQUALITY = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken]);
 const LOGICAL = new Set([ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken]);
 
@@ -126,7 +140,7 @@ export function nameConstants(file) {
   const found = [];
   const visit = (node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isLiteralName(node.initializer) && (ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const)) found.push([node.name.text, node.initializer.text]);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
   visit(file);
@@ -178,7 +192,7 @@ export function namePlaces(file, constants = new Map()) {
       for (const argument of node.arguments ?? []) if (isLiteralName(unwrap(argument))) place(argument, 'argument');
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
   visit(file);

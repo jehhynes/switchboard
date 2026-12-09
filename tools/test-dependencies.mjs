@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { parse } from './boundaries.mjs';
 
 /**
  * Each workspace's tests and helpers must declare the workspaces they import, so incremental checks run them when those
@@ -17,7 +18,7 @@ export function checkTestDependencies(root) {
       if (entry.isDirectory()) {
         if (!['node_modules', 'dist', 'coverage'].includes(entry.name)) scan(file, allowed, refusal, inTest || entry.name === 'test');
       } else if (/\.[cm]?[jt]sx?$/.test(entry.name) && (inTest || /\.test\.[^.]+$/.test(entry.name))) {
-        const source = ts.createSourceFile(file, readFileSync(join(root, file), 'utf8'), ts.ScriptTarget.Latest, true);
+        const source = parse(file, readFileSync(join(root, file), 'utf8'));
         const missing = new Set();
         const imported = (node) => {
           if (!node || !(ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) return;
@@ -29,7 +30,7 @@ export function checkTestDependencies(root) {
           else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) imported(node.moduleReference.expression);
           else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) imported(node.argument.literal);
           else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) imported(node.arguments[0]);
-          ts.forEachChild(node, visit);
+          node.forEachChild(visit);
         };
         visit(source);
         for (const name of missing) failures.push(`${file} imports ${name}${refusal}`);

@@ -1,5 +1,6 @@
 import { ClaudeConversationAdapter, ClaudeTitles, ClaudeTranscripts } from '@volant/claude';
 import type { ClaudeConversationDeps } from '@volant/claude';
+import type { ConversationAdapter } from '@volant/domain/contract/conversation';
 import type { Store } from '../db/store.js';
 import { ConversationService } from '../conversation/conversation.js';
 import type { ConversationServiceDeps } from '../conversation/conversation.js';
@@ -55,7 +56,7 @@ export function claudeService(deps: ClaudeServiceDeps): ConversationService {
     work: store.work,
     questions,
     titles: deps.titles ?? new Map([['claude', new ClaudeTitles({ transcripts, now: deps.now })]]),
-    adapters: (changed, sink, sessionLog) => new Map([['claude', new ClaudeConversationAdapter({ ...deps, transcripts, sessionLog }, changed)], ...(deps.adapters?.(changed, sink, sessionLog) ?? [])]),
+    adapters: (changed, sink, sessionLog) => new Map<string, ConversationAdapter>([['claude', new ClaudeConversationAdapter({ ...deps, transcripts, sessionLog }, changed)], ...(deps.adapters?.(changed, sink, sessionLog) ?? [])]),
   });
 
   deps.pageEvents.register(questions);
