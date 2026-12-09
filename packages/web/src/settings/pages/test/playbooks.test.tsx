@@ -6,7 +6,7 @@ import { providerSettings } from '../../test/providerSettings.js';
 type Answer = { status: number; body: Record<string, unknown> };
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
-  settings: { path: 'C:/home/.switchboard/settings.json', version: 'v1', value, error: null },
+  settings: { path: 'C:/home/.volant/settings.json', version: 'v1', value, error: null },
   providerSettings: providerSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
   providers: ['claude', 'codex'],
   providerLabels: { claude: 'Claude', codex: 'Codex' },
@@ -14,7 +14,7 @@ const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   sourceKinds: ['github', 'zoho', 'forum'],
   inUse: {},
   enabled: {},
-  configDir: 'C:/home/.switchboard',
+  configDir: 'C:/home/.volant',
   ...patch,
 });
 
@@ -151,7 +151,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Sessions: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
     expect(control<HTMLInputElement>('model').placeholder).toBe('From Sessions: Claude’s default');
-    expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Switchboard adds the commands for the checked reports, with stage and link.');
+    expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
     // Codex offers its own modes and its sessions setting.
     pick('provider', 'codex');

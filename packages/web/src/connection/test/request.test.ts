@@ -65,7 +65,7 @@ describe('requests', () => {
     expect(await one({ status: 204 })).toEqual({ status: 204, body: {}, failure: null });
     // An error status keeps its meaning with no body, as a proxy's 502 or a bare 401.
     expect(await one({ status: 401 })).toEqual({ status: 401, body: { error: FAILURE_TEXT.signedOut }, failure: 'signedOut' });
-    expect(await one({ status: 409 })).toEqual({ status: 409, body: { error: 'Switchboard did not allow that (status 409).' }, failure: 'refused' });
+    expect(await one({ status: 409 })).toEqual({ status: 409, body: { error: 'Volant Code did not allow that (status 409).' }, failure: 'refused' });
     vi.useRealTimers();
   });
 

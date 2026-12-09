@@ -9,7 +9,7 @@ import { serverLine } from './serverHistory.js';
 import type { ServerFact } from './serverHistory.js';
 import { operatorActionLine } from './operatorActions.js';
 import type { OperatorActionFact } from './operatorActions.js';
-import type { Registry } from '@switchboard/shared/registry';
+import type { Registry } from '@volant/shared/registry';
 import { reportLine } from '../reports/reports.js';
 import type { ReportFact, ReportTool } from '../reports/reports.js';
 import { observedLine, sessionLine } from './sessionHistory.js';

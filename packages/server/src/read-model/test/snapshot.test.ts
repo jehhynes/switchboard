@@ -1,11 +1,11 @@
 import type { HistoryEvent, Store as StoreType } from '../../db/store.js';
-import type { Session, WorkItemStatus } from '@switchboard/domain/model';
+import type { Session, WorkItemStatus } from '@volant/domain/model';
 import { describe, expect, it } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@switchboard/claude';
-import { PERMISSION_PROMPT as CODEX_APPROVAL, threadRecord } from '@switchboard/codex';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@volant/claude';
+import { PERMISSION_PROMPT as CODEX_APPROVAL, threadRecord } from '@volant/codex';
 import { sessionView, stateView } from '../../conversation/conversation.js';
 import { pageList, readModel } from '../readModel.js';
 import { historyView, sessionOpen } from '../history.js';
@@ -131,8 +131,8 @@ describe('session views', () => {
 
       expect(shown.history.open).toBeNull();
       expect(shown.history.entries.flatMap((entry) => entry.links)).toEqual([]);
-      expect(shown.console).toBe('Switchboard has no provider acme, so this session has no console here.');
-      expect(shown.conversation.hooks).toMatchObject({ provider: 'acme', conversation: 'none', reason: 'Switchboard has no provider acme, so this session takes no messages here.' });
+      expect(shown.console).toBe('Volant Code has no provider acme, so this session has no console here.');
+      expect(shown.conversation.hooks).toMatchObject({ provider: 'acme', conversation: 'none', reason: 'Volant Code has no provider acme, so this session takes no messages here.' });
       expect(JSON.stringify(shown)).not.toMatch(/claude|codex|Code Mode/i);
     }
   });

@@ -1,8 +1,8 @@
-import type { FactLog } from '@switchboard/domain/transitions/historyLine';
-import { comment, restore, snooze } from '@switchboard/domain/transitions/operatorActions';
-import { UNSNOOZED } from '@switchboard/domain/transitions/domain';
-import type { Outcome } from '@switchboard/domain/transitions/domain';
-import type { OperatorActionEvent, OperatorActionFact, TicketChanges } from '@switchboard/domain/transitions/operatorActions';
+import type { FactLog } from '@volant/domain/transitions/historyLine';
+import { comment, restore, snooze } from '@volant/domain/transitions/operatorActions';
+import { UNSNOOZED } from '@volant/domain/transitions/domain';
+import type { Outcome } from '@volant/domain/transitions/domain';
+import type { OperatorActionEvent, OperatorActionFact, TicketChanges } from '@volant/domain/transitions/operatorActions';
 import type { WorkQueries } from '../db/work.js';
 
 /** The work queries an operator action reads and writes. */

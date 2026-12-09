@@ -1,10 +1,10 @@
 // The artifact tabs' state (architecture.md § Web page, Tabs; State): the `artifacts` slice holds the work item's artifacts and their folder from
 // the page's stream, the artifact whose tab is chosen, this page's closes and reopens on their way to the server, and which artifact versions this
 // device has shown. Only this module writes it; the documents (documents.ts) read it through its selectors and act through its commands.
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
-import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
-import { PAGE_TABS } from '@switchboard/shared/routes/tabRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { PageEvent } from '@volant/shared/routes/pageEvents';
+import { PAGE_TABS } from '@volant/shared/routes/tabRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';

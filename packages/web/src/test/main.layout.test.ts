@@ -69,7 +69,7 @@ describe('the page in use', () => {
 
   it("keeps the drawer open under a sheet from its header, past the pointer leaving it and a press in the sheet", async () => {
     vi.useFakeTimers();
-    localStorage.setItem('switchboard.listUnpinned', '1');
+    localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1024;
     history.replaceState(null, '', '#w=1');
 
@@ -108,7 +108,7 @@ describe('the page in use', () => {
   });
 
   it("gives the focus to Back when the drawer goes for a phone's layout in the same draw that moves the focused row to another group", async () => {
-    localStorage.setItem('switchboard.listUnpinned', '1');
+    localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1024;
     history.replaceState(null, '', '#w=1');
 
@@ -130,7 +130,7 @@ describe('the page in use', () => {
 
   it('hides the unpinned list in a drawer while a work item is open, shown by its button or a resting pointer and hidden as an auto-hide', async () => {
     vi.useFakeTimers();
-    localStorage.setItem('switchboard.listUnpinned', '1');
+    localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1024;
     history.replaceState(null, '', '#w=1');
 
@@ -312,7 +312,7 @@ describe('the page in use', () => {
     expect(root.querySelector('#panel .timeline')).not.toBeNull();
 
     // Both side columns show whenever the width allows: no toggle, no shortcut, and no kept choice.
-    localStorage.setItem('switchboard.layout', JSON.stringify({ list: false, detail: false }));
+    localStorage.setItem('volant.layout', JSON.stringify({ list: false, detail: false }));
     expect(root.querySelector('[data-action="toggle-list"], [data-action="toggle-detail"], .layout-toggle')).toBeNull();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, cancelable: true }));
     await rendered();
@@ -391,7 +391,7 @@ describe('the page in use', () => {
   });
 
   it("counts the pinned list's kept width, and stops its sash where the conversation, and the column while it shows, keep what they need", async () => {
-    localStorage.setItem('switchboard.sideWidth', '400');
+    localStorage.setItem('volant.sideWidth', '400');
     window.innerWidth = 1366;
 
     const { page, source } = start();
@@ -407,14 +407,14 @@ describe('the page in use', () => {
     // End stops at 1440 - 640 - 360 px rather than SIDE_MAX, so the column stays.
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await rendered();
-    expect(localStorage.getItem('switchboard.sideWidth')).toBe('440');
+    expect(localStorage.getItem('volant.sideWidth')).toBe('440');
     expect(root.classList.contains('wide')).toBe(true);
     // With the column folded, End stops where the conversation keeps CHAT_MIN.
     resizeTo(912);
     await rendered();
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await rendered();
-    expect(localStorage.getItem('switchboard.sideWidth')).toBe(String(912 - CHAT_MIN));
+    expect(localStorage.getItem('volant.sideWidth')).toBe(String(912 - CHAT_MIN));
     expect(root.classList.contains('drawers')).toBe(false);
     page.close();
   });
@@ -431,7 +431,7 @@ describe('the page in use', () => {
     expect(root.classList.contains('wide')).toBe(false);
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     await rendered();
-    expect(localStorage.getItem('switchboard.chatWidth')).toBe(String(CHAT_MIN));
+    expect(localStorage.getItem('volant.chatWidth')).toBe(String(CHAT_MIN));
     // 340 + 400 + 360 px fit.
     expect(root.classList.contains('wide')).toBe(true);
     sash.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -445,7 +445,7 @@ describe('the page in use', () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
     // The key an earlier page kept the list hidden under is not read.
-    localStorage.setItem('switchboard.listCollapsed', '1');
+    localStorage.setItem('volant.listCollapsed', '1');
 
     const { page, source } = start();
     const pin = () => root.querySelector<HTMLButtonElement>('.side-head .list-pin')!;
@@ -463,7 +463,7 @@ describe('the page in use', () => {
     await rendered();
     expect(root.classList.contains('drawers')).toBe(true);
     expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(localStorage.getItem('switchboard.listUnpinned')).toBe('1');
+    expect(localStorage.getItem('volant.listUnpinned')).toBe('1');
     expect(document.activeElement).toBe(root.querySelector('.header > .list-toggle'));
     expect(pin().getAttribute('aria-label')).toBe('Pin list');
     expect(pin().querySelector('.codicon-pin')).not.toBeNull();
@@ -486,20 +486,20 @@ describe('the page in use', () => {
     await rendered();
     expect(root.classList.contains('drawers')).toBe(false);
     expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(localStorage.getItem('switchboard.listUnpinned')).toBeNull();
+    expect(localStorage.getItem('volant.listUnpinned')).toBeNull();
     expect(document.activeElement).toBe(pin());
     // Two presses before the header draws again unpin and pin it again.
     pin().click();
     pin().click();
     await rendered();
     expect(root.classList.contains('drawers')).toBe(false);
-    expect(localStorage.getItem('switchboard.listUnpinned')).toBeNull();
+    expect(localStorage.getItem('volant.listUnpinned')).toBeNull();
     again.page.close();
   });
 
   it('leaves the pin out where the list is a column either way, with no work item open, and keeps it on the History tab', async () => {
     window.innerWidth = 1180;
-    localStorage.setItem('switchboard.listUnpinned', '1');
+    localStorage.setItem('volant.listUnpinned', '1');
     history.replaceState(null, '', '#');
 
     const listing = start();
@@ -534,7 +534,7 @@ describe('the page in use', () => {
     await hello(source);
     expect(document.documentElement.classList.contains('phone')).toBe(true);
     // page.css hides it in the phone's layout; an unpinned choice kept on a wider window does not make a phone's list a drawer.
-    localStorage.setItem('switchboard.listUnpinned', '1');
+    localStorage.setItem('volant.listUnpinned', '1');
     resizeTo(699);
     await rendered();
     expect(root.classList.contains('drawers')).toBe(false);
@@ -542,7 +542,7 @@ describe('the page in use', () => {
   });
 
   it("keeps nothing from a drag the browser cancels, on either sash", async () => {
-    localStorage.setItem('switchboard.sideWidth', '300');
+    localStorage.setItem('volant.sideWidth', '300');
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
 
@@ -563,7 +563,7 @@ describe('the page in use', () => {
     await rendered();
     expect(root.classList.contains('resizing')).toBe(false);
     expect(width()).toBe('300px');
-    expect(localStorage.getItem('switchboard.sideWidth')).toBe('300');
+    expect(localStorage.getItem('volant.sideWidth')).toBe('300');
 
     // The open drawer's sash sets the same width, and a cancelled drag keeps nothing there either.
     await click('.side-head .list-pin');
@@ -582,16 +582,16 @@ describe('the page in use', () => {
     drawerSash.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
     await rendered();
     // A release only sets the width: the drawer stays open and unpinned.
-    expect(localStorage.getItem('switchboard.sideWidth')).toBe('420');
+    expect(localStorage.getItem('volant.sideWidth')).toBe('420');
     expect(root.classList.contains('drawers')).toBe(true);
     expect(root.classList.contains('drawer-open')).toBe(true);
-    expect(localStorage.getItem('switchboard.listUnpinned')).toBe('1');
+    expect(localStorage.getItem('volant.listUnpinned')).toBe('1');
     page.close();
   });
 
   it('shows the drawer on a touch swiping right from the left edge, not on a mouse, a short or a mostly vertical swipe', async () => {
     window.innerWidth = 1024;
-    localStorage.setItem('switchboard.listUnpinned', '1');
+    localStorage.setItem('volant.listUnpinned', '1');
     history.replaceState(null, '', '#w=1');
 
     const { page, source } = start();
@@ -626,7 +626,7 @@ describe('the page in use', () => {
   });
 
   it("gives each Escape to the innermost open part alone: the row's dialog, then its menu, then the drawer, then the maximized column", async () => {
-    localStorage.setItem('switchboard.listUnpinned', '1');
+    localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
 
@@ -760,7 +760,7 @@ describe('the page in use', () => {
   });
 
   it('takes a list width kept elsewhere as it is', async () => {
-    localStorage.setItem('switchboard.sideWidth', '440');
+    localStorage.setItem('volant.sideWidth', '440');
     window.innerWidth = 1440;
 
     const { page, source } = start();

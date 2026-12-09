@@ -1,8 +1,8 @@
-import type { Exec, ProviderKind } from '@switchboard/domain/contract/provider';
-import type { Settings } from '@switchboard/domain/settings/settings';
-import type { Registry } from '@switchboard/shared/registry';
-import { executableDirOnPath } from '@switchboard/core/exec';
-import { providerValues } from '@switchboard/domain/providers/provider';
+import type { Exec, ProviderKind } from '@volant/domain/contract/provider';
+import type { Settings } from '@volant/domain/settings/settings';
+import type { Registry } from '@volant/shared/registry';
+import { executableDirOnPath } from '@volant/core/exec';
+import { providerValues } from '@volant/domain/providers/provider';
 import type { Track } from '../activity.js';
 
 /** How long `<sessions.nodePath> --version` may take. */
@@ -93,9 +93,9 @@ export class HookInstalls {
 
     this.nodeError =
       missing.length > 0
-        ? `Node.js was not found at ${nodePath} on the PATH ${missing.join(' and ')} get${missing.length === 1 ? 's' : ''} from the server, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.`
+        ? `Node.js was not found at ${nodePath} on the PATH ${missing.join(' and ')} get${missing.length === 1 ? 's' : ''} from the server, so Volant Code's hooks and session reports there cannot run. Install it or set sessions.nodePath.`
         : failed !== undefined
-          ? `${nodePath} --version failed, so Switchboard's hooks and session reports may not run: ${failed.result.timedOut ? 'it did not finish' : failed.result.stderr.trim() || `exit code ${String(failed.result.code)}`}.`
+          ? `${nodePath} --version failed, so Volant Code's hooks and session reports may not run: ${failed.result.timedOut ? 'it did not finish' : failed.result.stderr.trim() || `exit code ${String(failed.result.code)}`}.`
           : null;
     this.deps.changed();
   }

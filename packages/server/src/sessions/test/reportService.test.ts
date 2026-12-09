@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { registry } from '@switchboard/shared/registry';
-import { reportTools } from '@switchboard/domain/reports/reports';
+import { registry } from '@volant/shared/registry';
+import { reportTools } from '@volant/domain/reports/reports';
 import type { FlowEvent } from '../../flow/flow.js';
-import type { PolledTicket } from '@switchboard/domain/contract/source';
-import type { ProviderKind, SessionOps } from '@switchboard/domain/contract/provider';
-import type { Session, Ticket, WorkItem } from '@switchboard/domain/model';
+import type { PolledTicket } from '@volant/domain/contract/source';
+import type { ProviderKind, SessionOps } from '@volant/domain/contract/provider';
+import type { Session, Ticket, WorkItem } from '@volant/domain/model';
 import { REPORT_CHECK_MS } from '../../sources/service.js';
 import { RECHECK_MS, ReportService } from '../reportService.js';
 import type { ReportServiceDeps } from '../reportService.js';
@@ -48,7 +48,7 @@ function reporting(ops: SessionOps = {}) {
     starts: { unsettled: () => false, reconcile: async () => [] },
     git: async (args) => (gitCalls.push(args), { code: 1, stdout: '', stderr: 'not a worktree' }) as never,
     nodePath: () => 'node',
-    switchboardFolder: 'C:\\Users\\ada\\.switchboard',
+    volantFolder: 'C:\\Users\\ada\\.volant',
     send: (event) => {
       sent.push(event);
 
@@ -115,7 +115,7 @@ describe('session reports (PRD R10, R23)', () => {
     expect(r.logs).toEqual([`session s1: accepted its done report for #5 without checking github, which took over ${REPORT_CHECK_MS / 1000} s to answer`]);
   });
 
-  it('names the report command with the Node.js the settings give and the Switchboard folder in forward slashes', () => {
-    expect(reporting().service.reportCommand()).toBe('node "C:/Users/ada/.switchboard/server.js" report');
+  it('names the report command with the Node.js the settings give and the Volant Code folder in forward slashes', () => {
+    expect(reporting().service.reportCommand()).toBe('node "C:/Users/ada/.volant/server.js" report');
   });
 });

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { looksBinary, rawMime } from '../changes/changes.js';
 import { readLimited } from './byteLimit.js';
-import type { LocalFileView } from '@switchboard/shared/routes/fileRoutes';
+import type { LocalFileView } from '@volant/shared/routes/fileRoutes';
 import { openFile } from './openFile.js';
 import { realPath, under } from './realPath.js';
 
@@ -29,7 +29,7 @@ export interface LocalRoots {
   providerRoots?: () => Promise<readonly string[]>;
   /** Single files that may be read wherever they are, such as the selected work item's approval draft, except inside `never`. */
   files?: string[];
-  /** Folders nothing is read from, through `files` or any root, such as the Switchboard folder, which holds the server's keys and sign-ins. */
+  /** Folders nothing is read from, through `files` or any root, such as the Volant Code folder, which holds the server's keys and sign-ins. */
   never?: string[];
   /** Whether a folder's entries may be listed; false for a paired device. */
   listFolders?: boolean;
@@ -177,7 +177,7 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
     return null;
   }
 
-  // Nothing in a never folder, such as the Switchboard folder a session's home folder holds, through any root.
+  // Nothing in a never folder, such as the Volant Code folder a session's home folder holds, through any root.
   for (const folder of roots.never ?? []) {
     const top = await realPath(folder);
 

@@ -35,7 +35,7 @@ describe('parseUsage', () => {
     expect(parseUsage(JSON.stringify({ type: 'control_response', response: { subtype: 'error', request_id: 'usage', error: 'Unsupported control request subtype: get_usage' } }))).toEqual({
       error: 'Claude Code refused the usage request: Unsupported control request subtype: get_usage.',
     });
-    const shape = "Claude Code answered the usage request in a form Switchboard does not read; the request is experimental and may have changed.";
+    const shape = "Claude Code answered the usage request in a form Volant Code does not read; the request is experimental and may have changed.";
     expect(parseUsage(answer({ rate_limits: { five_hour: { percent: 10 } } }))).toEqual({ error: shape });
     expect(parseUsage(answer({ rate_limits: [] }))).toEqual({ error: shape });
     // A window in another form fails the whole answer, even beside one that reads; a missing rate_limits is no "unavailable".
@@ -76,7 +76,7 @@ describe('readUsage', () => {
     expect(run.options.timeoutMs).toBe(30_000);
     expect(run.options.env).toMatchObject({ ANTHROPIC_BASE_URL: 'https://gateway.example' });
     expect(run.options.env).not.toHaveProperty('MODEL');
-    expect(run.options.cwd).toContain('switchboard-usage-');
+    expect(run.options.cwd).toContain('volant-usage-');
     expect(run.inside).toEqual([]);
     expect(existsSync(run.options.cwd!)).toBe(false);
   });

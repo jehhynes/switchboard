@@ -1,5 +1,5 @@
-import { builtInSource } from '@switchboard/domain/sources/builtInSources';
-import { NEW_SESSION_TITLE } from '@switchboard/domain/transitions/adhoc';
+import { builtInSource } from '@volant/domain/sources/builtInSources';
+import { NEW_SESSION_TITLE } from '@volant/domain/transitions/adhoc';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { WorkQueries } from '../db/work.js';
 

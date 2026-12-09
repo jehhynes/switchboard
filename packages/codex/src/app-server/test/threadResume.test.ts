@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NOT_LATEST, SESSION_ENDED } from '@switchboard/domain/providers/provider';
-import type { ProviderEvent } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import { NOT_LATEST, SESSION_ENDED } from '@volant/domain/providers/provider';
+import type { ProviderEvent } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { ThreadResume } from '../threadResume.js';
 import type { ThreadResumePorts } from '../threadResume.js';
 import { threadRecord } from '../../sessions/record.js';
@@ -217,7 +217,7 @@ describe('ThreadResume (PRD R107)', () => {
     expect(await threads.resume('s1')).toBe('Session s1 changed while it resumed; try again.');
     expect(answered).toEqual(['Session s1 was stopped while it resumed.']);
     expect(h.runner.stop).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'operator');
-    expect(h.logs).toContain('session s1 changed while it resumed, and leaving its Codex thread failed, so Switchboard may still follow it: Codex operator failed: unsubscribe refused');
+    expect(h.logs).toContain('session s1 changed while it resumed, and leaving its Codex thread failed, so Volant Code may still follow it: Codex operator failed: unsubscribe refused');
     expect(h.events).toEqual([]);
   });
 
@@ -337,6 +337,6 @@ describe('ThreadResume (PRD R107)', () => {
     refused.runner.resumeThread.mockRejectedValueOnce(new Error('thread not found'));
     new ThreadResume(refused.ports).resumedElsewhere('s1');
     await Promise.all(refused.tracked);
-    expect(refused.logs).toContain('session s1 was resumed in Codex, but Switchboard could not follow it: Codex could not resume the session: Error: thread not found');
+    expect(refused.logs).toContain('session s1 was resumed in Codex, but Volant Code could not follow it: Codex could not resume the session: Error: thread not found');
   });
 });

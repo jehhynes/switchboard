@@ -3,27 +3,27 @@
    halfway between the side bar and the input colour of Dark Modern and level with neither, and takes the input colour in light ones, white on the
    conversation's grey, as 2026 Light's chat input is. */
 :root {
-  --sb-composer-background: light-dark(var(--sb-input), color-mix(in srgb, var(--sb-foreground) 7%, var(--sb-chrome)));
-  --sb-composer-border: var(--sb-input-border);
+  --vc-composer-background: light-dark(var(--vc-input), color-mix(in srgb, var(--vc-foreground) 7%, var(--vc-chrome)));
+  --vc-composer-border: var(--vc-input-border);
 }
-.composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--sb-composer-border); border-radius: var(--sb-radius-8); background: var(--sb-composer-background); color: var(--sb-foreground); box-shadow: 0 1px 2px var(--sb-composer-shadow);
-  &:focus-within { border-color: var(--sb-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-focus) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--sb-focus), transparent 80%); }
-  & textarea { padding: var(--sb-space-10) var(--sb-space-14); }
-  & .send { color: var(--sb-button-foreground); background: var(--sb-button);
-    &:hover:not(:disabled) { background: var(--sb-button-hover); }
+.composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--vc-composer-border); border-radius: var(--vc-radius-8); background: var(--vc-composer-background); color: var(--vc-foreground); box-shadow: 0 1px 2px var(--vc-composer-shadow);
+  &:focus-within { border-color: var(--vc-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-focus) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--vc-focus), transparent 80%); }
+  & textarea { padding: var(--vc-space-10) var(--vc-space-14); }
+  & .send { color: var(--vc-button-foreground); background: var(--vc-button);
+    &:hover:not(:disabled) { background: var(--vc-button-hover); }
   }
 }
-.composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sb-space-6); min-width: 0; padding: var(--sb-space-4); border-top: 0.5px solid var(--sb-composer-border); color: var(--sb-muted); }
+.composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-6); min-width: 0; padding: var(--vc-space-4); border-top: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); }
 /* The footer's two clusters: the message tools and the context meter on the left, which never shrink under their buttons, and the mic and Send
    together on the right. Where both do not fit, the right cluster wraps whole onto its own line, still on the right, so the mic is never drawn
    beside the context meter. */
-.composer-end { display: flex; flex: 0 1 auto; align-items: center; gap: var(--sb-space-6); min-width: 0; max-width: 100%; margin-left: auto; }
-.composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-4); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto); }
-.composer-tool { color: var(--sb-muted); background: transparent; font: inherit;
-  &:hover:not(:disabled) { color: var(--sb-foreground); background: var(--sb-toolbar-hover); }
+.composer-end { display: flex; flex: 0 1 auto; align-items: center; gap: var(--vc-space-6); min-width: 0; max-width: 100%; margin-left: auto; }
+.composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--vc-radius-4); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
+.composer-tool { color: var(--vc-muted); background: transparent; font: inherit;
+  &:hover:not(:disabled) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
 }
 .composer-tool:disabled, .composer .send:disabled { cursor: not-allowed; opacity: 0.4; }
-.composer-tool .codicon, .composer .send .codicon { font-size: var(--sb-text-16); }
+.composer-tool .codicon, .composer .send .codicon { font-size: var(--vc-text-16); }
 
 /* The context meter (architecture.md § Context meter): a ring in the footer's controls, drawn as Claude Code's context indicator is, its track the
    text colour at 15% and its arc the secondary text colour, the warning colour from 80% of the auto-compact threshold and the error colour from
@@ -31,82 +31,82 @@
 .context-meter { position: relative; display: flex; flex: none; }
 .context-ring svg { display: block; width: 16px; height: 16px; }
 .context-ring .context-track { stroke: currentColor; stroke-opacity: 0.15; }
-.context-ring .context-arc { stroke: var(--sb-muted); }
-.context-ring.warn .context-arc { stroke: var(--sb-warning); }
-.context-ring.full .context-arc { stroke: var(--sb-error); }
+.context-ring .context-arc { stroke: var(--vc-muted); }
+.context-ring.warn .context-arc { stroke: var(--vc-warning); }
+.context-ring.full .context-arc { stroke: var(--vc-error); }
 .context-ring.unknown .context-track { stroke-opacity: 0.35; stroke-dasharray: 2 2; }
-.context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: var(--sb-z-menu); display: flex; flex-direction: column; gap: var(--sb-space-4); width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); padding: var(--sb-space-8) var(--sb-space-10); border-radius: var(--sb-radius-6); white-space: normal; }
-.context-line:first-child { color: var(--sb-foreground); }
-.context-line, .context-confirm { color: var(--sb-muted); }
-.context-actions { display: flex; flex-wrap: wrap; gap: var(--sb-space-6); margin-top: var(--sb-space-4); }
-.context-details { display: flex; flex-direction: column; gap: var(--sb-space-2); margin-top: var(--sb-space-4); padding-top: var(--sb-space-6); border-top: 1px solid var(--sb-raised-border, transparent); color: var(--sb-muted); }
-.context-row { display: flex; justify-content: space-between; gap: var(--sb-space-16);
-  & > span:last-child { color: var(--sb-foreground); font-variant-numeric: tabular-nums; text-align: right; }
-  &.sub { padding-left: var(--sb-space-8); }
+.context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: var(--vc-z-menu); display: flex; flex-direction: column; gap: var(--vc-space-4); width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); padding: var(--vc-space-8) var(--vc-space-10); border-radius: var(--vc-radius-6); white-space: normal; }
+.context-line:first-child { color: var(--vc-foreground); }
+.context-line, .context-confirm { color: var(--vc-muted); }
+.context-actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-6); margin-top: var(--vc-space-4); }
+.context-details { display: flex; flex-direction: column; gap: var(--vc-space-2); margin-top: var(--vc-space-4); padding-top: var(--vc-space-6); border-top: 1px solid var(--vc-raised-border, transparent); color: var(--vc-muted); }
+.context-row { display: flex; justify-content: space-between; gap: var(--vc-space-16);
+  & > span:last-child { color: var(--vc-foreground); font-variant-numeric: tabular-nums; text-align: right; }
+  &.sub { padding-left: var(--vc-space-8); }
 }
-.context-heading { margin-top: var(--sb-space-6); font-size: 0.85em; letter-spacing: 0.04em; text-transform: uppercase; }
-.context-error { color: var(--sb-error); }
-.context-action { padding: var(--sb-space-2) var(--sb-space-10); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); color: var(--sb-button-secondary-foreground); background: var(--sb-button-secondary, transparent); font: inherit; cursor: pointer; min-height: var(--sb-target, auto); min-width: var(--sb-target, auto);
-  &:hover { background: var(--sb-button-secondary-hover); }
-  &.primary { color: var(--sb-button-foreground); background: var(--sb-button);
-    &:hover { background: var(--sb-button-hover); }
+.context-heading { margin-top: var(--vc-space-6); font-size: 0.85em; letter-spacing: 0.04em; text-transform: uppercase; }
+.context-error { color: var(--vc-error); }
+.context-action { padding: var(--vc-space-2) var(--vc-space-10); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-4); color: var(--vc-button-secondary-foreground); background: var(--vc-button-secondary, transparent); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto);
+  &:hover { background: var(--vc-button-secondary-hover); }
+  &.primary { color: var(--vc-button-foreground); background: var(--vc-button);
+    &:hover { background: var(--vc-button-hover); }
   }
 }
 /* While the card that can be answered is out of view: how many of its questions wait, 8 px over the composer and any line above it, in the
    shared glass, taking no room; a click goes to the card (PRD R103). */
 #composer { position: relative; }
-.question-waiting { position: absolute; z-index: 2; bottom: 100%; margin-bottom: var(--sb-space-8); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--sb-space-6); white-space: nowrap; font: inherit; font-size: var(--sb-text-12); cursor: pointer; border-radius: var(--sb-radius-10); padding: var(--sb-space-4) var(--sb-space-12); min-height: var(--sb-target, auto);
-  & .codicon { font-size: var(--sb-text-14); color: var(--sb-warning); }
+.question-waiting { position: absolute; z-index: 2; bottom: 100%; margin-bottom: var(--vc-space-8); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--vc-space-6); white-space: nowrap; font: inherit; font-size: var(--vc-text-12); cursor: pointer; border-radius: var(--vc-radius-10); padding: var(--vc-space-4) var(--vc-space-12); min-height: var(--vc-target, auto);
+  & .codicon { font-size: var(--vc-text-14); color: var(--vc-warning); }
   &[hidden] { display: none; }
 }
 /* An ended session's note and the composer's "Sent" line, just above the composer. */
 /* Notes above the composer share its edges and corners: #note has #composer's width and side padding, and each note fills it. */
-#note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--sb-space-20); }
-.session-note { display: flex; align-items: center; gap: var(--sb-space-6); box-sizing: border-box; margin: 0 0 var(--sb-space-8); padding: var(--sb-space-6) var(--sb-space-6) var(--sb-space-6) var(--sb-space-10); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-8); background: var(--sb-input); }
+#note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-space-20); }
+.session-note { display: flex; align-items: center; gap: var(--vc-space-6); box-sizing: border-box; margin: 0 0 var(--vc-space-8); padding: var(--vc-space-6) var(--vc-space-6) var(--vc-space-6) var(--vc-space-10); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-8); background: var(--vc-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* A secondary button, so the header's main control stays the page's one primary button. */
-.session-resume { flex: none; min-height: var(--sb-target, 26px); padding: 0 var(--sb-space-10); border: 1px solid var(--sb-button-border); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer;
-  &:hover { background: var(--sb-button-secondary-hover); }
+.session-resume { flex: none; min-height: var(--vc-target, 26px); padding: 0 var(--vc-space-10); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-4); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
+  &:hover { background: var(--vc-button-secondary-hover); }
   &:disabled { opacity: 0.6; cursor: default; }
 }
 /* The context meter's menu scrolls inside itself where the viewport is short; on a phone it spans the composer, which places it. */
 .context-menu { max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain; }
 :where(html.phone) .context-meter { position: static; }
 :where(html.phone) .context-menu { left: 8px; right: 8px; width: auto; max-width: none; }
-@media (hover: none), (pointer: coarse) { .context-action { padding: 0 var(--sb-space-14); } }
-.composer-sent { display: flex; align-items: center; gap: var(--sb-space-4); margin: 0 0 var(--sb-space-6); color: var(--sb-muted); font-size: 0.9em;
+@media (hover: none), (pointer: coarse) { .context-action { padding: 0 var(--vc-space-14); } }
+.composer-sent { display: flex; align-items: center; gap: var(--vc-space-4); margin: 0 0 var(--vc-space-6); color: var(--vc-muted); font-size: 0.9em;
   &[hidden] { display: none; }
-  & .codicon { color: var(--sb-success); }
+  & .codicon { color: var(--vc-success); }
 }
 /* The composer: at most 680 px wide and centred, an 8 px radius and a ring in the focus colour. */
 /* The composer's edges line up with the timeline's: the same 900 px at most inside the same 20 px of padding as the conversation's scroller. */
-/* --sb-composer-pad: the composer's side padding, which question cards keep to as well. */
-.main { --sb-composer-pad: 20px;
+/* --vc-composer-pad: the composer's side padding, which question cards keep to as well. */
+.main { --vc-composer-pad: 20px;
   @media (max-width: 600px) {
     /* A narrow screen gives the conversation its width: less padding round the timeline and the composer. */
     /* On a phone the composer is as wide as the screen and sits on its bottom edge, and the notes above it share its edges. Rather than keep a
        strip as tall as the home indicator's inset below it, its footer's end buttons keep in from the screen's rounded corners by that inset,
        less the side's own inset (0 in portrait), and its buttons sit 14 px up, just clear of the home indicator (5 px tall, 8 px above the edge),
        which lies under the footer's middle. */
-    --sb-composer-pad: 0px;
+    --vc-composer-pad: 0px;
   }
 }
-#composer { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--sb-composer-pad) var(--sb-space-16);
+#composer { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-composer-pad) var(--vc-space-16);
   &[hidden] { display: none; }
-  &.drop-target .composer { outline: 2px dashed var(--sb-focus); outline-offset: 2px; }
+  &.drop-target .composer { outline: 2px dashed var(--vc-focus); outline-offset: 2px; }
   @media (max-width: 600px) {
     & .composer { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
-    & .composer-footer { padding-left: max(var(--sb-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(var(--sb-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(var(--sb-space-4), min(var(--sb-space-14), env(safe-area-inset-bottom))); }
+    & .composer-footer { padding-left: max(var(--vc-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); padding-right: max(var(--vc-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))); padding-bottom: max(var(--vc-space-4), min(var(--vc-space-14), env(safe-area-inset-bottom))); }
   }
 }
 .composer { position: relative;
-  & textarea { position: relative; display: block; width: 100%; box-sizing: border-box; min-height: calc(1.5em + 20px); max-height: 200px; resize: none; border: none; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.5; padding: var(--sb-space-10) var(--sb-space-14); scrollbar-gutter: stable; overflow-wrap: break-word;
+  & textarea { position: relative; display: block; width: 100%; box-sizing: border-box; min-height: calc(1.5em + 20px); max-height: 200px; resize: none; border: none; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.5; padding: var(--vc-space-10) var(--vc-space-14); scrollbar-gutter: stable; overflow-wrap: break-word;
     /* The placeholder stays on one line, cut with an ellipsis on a narrow screen, rather than wrapping under itself. */
-    &::placeholder { color: var(--sb-placeholder); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    &::placeholder { color: var(--vc-placeholder); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
-  & .live-mirror { position: absolute; inset: 0; box-sizing: border-box; padding: var(--sb-space-10) var(--sb-space-14); overflow: hidden; scrollbar-gutter: stable; font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+  & .live-mirror { position: absolute; inset: 0; box-sizing: border-box; padding: var(--vc-space-10) var(--vc-space-14); overflow: hidden; scrollbar-gutter: stable; font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
   & .mirror-text { color: transparent; }
-  & .live-words { color: var(--sb-muted); font-style: italic;
+  & .live-words { color: var(--vc-muted); font-style: italic;
     &[hidden] { display: none; }
     &::before { content: attr(data-lead); }
   }
@@ -115,74 +115,74 @@
    the live words after it, so they continue the text's line and settle in place. */
 .composer-input { position: relative; }
 .live-showing .composer textarea::placeholder { color: transparent; }
-.composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--sb-space-2); }
-.slash-glyph { font-family: var(--sb-code-font); font-size: var(--sb-text-14); }
+.composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--vc-space-2); }
+.slash-glyph { font-family: var(--vc-code-font); font-size: var(--vc-text-14); }
 .sending .composer { opacity: 0.7; }
 /* Attached files as chips above the box, each with its name cut short and a remove button; files dragged over the page outline the box. */
-.attachments { display: flex; flex-wrap: wrap; gap: var(--sb-space-4); padding: var(--sb-space-8) var(--sb-space-10) 0;
+.attachments { display: flex; flex-wrap: wrap; gap: var(--vc-space-4); padding: var(--vc-space-8) var(--vc-space-10) 0;
   &[hidden] { display: none; }
 }
-.attachment { display: inline-flex; align-items: center; gap: var(--sb-space-4); max-width: min(240px, 100%); min-width: 0; padding: 0 0 0 var(--sb-space-6); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); background: var(--sb-badge); color: var(--sb-badge-foreground); font-size: 0.9em; }
+.attachment { display: inline-flex; align-items: center; gap: var(--vc-space-4); max-width: min(240px, 100%); min-width: 0; padding: 0 0 0 var(--vc-space-6); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-4); background: var(--vc-badge); color: var(--vc-badge-foreground); font-size: 0.9em; }
 .attachment-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: var(--sb-target-small, 22px); height: var(--sb-target-small, 22px); padding: 0; border: none; border-radius: var(--sb-radius-3); background: transparent; color: inherit; cursor: pointer;
-  &:hover { background: var(--sb-toolbar-hover); }
+.attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-target-small, 22px); height: var(--vc-target-small, 22px); padding: 0; border: none; border-radius: var(--vc-radius-3); background: transparent; color: inherit; cursor: pointer;
+  &:hover { background: var(--vc-toolbar-hover); }
 }
 .attach-input { display: none; }
-.composer-menu { position: absolute; z-index: var(--sb-z-bar-menu); left: -1px; right: -1px; bottom: 100%; margin-bottom: var(--sb-space-8); max-height: min(300px, 50vh); overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-2); border-radius: var(--sb-radius-8);
+.composer-menu { position: absolute; z-index: var(--vc-z-bar-menu); left: -1px; right: -1px; bottom: 100%; margin-bottom: var(--vc-space-8); max-height: min(300px, 50vh); overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-space-2); border-radius: var(--vc-radius-8);
   &[hidden] { display: none; }
 }
-.menu-item { display: flex; align-items: center; gap: var(--sb-space-6); padding: var(--sb-space-4) var(--sb-space-8); border-radius: var(--sb-radius-4); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+.menu-item { display: flex; align-items: center; gap: var(--vc-space-6); padding: var(--vc-space-4) var(--vc-space-8); border-radius: var(--vc-radius-4); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   &.command { flex-direction: column; align-items: stretch; gap: 0; }
-  &.active { background: var(--sb-selection); color: var(--sb-selection-foreground); }
+  &.active { background: var(--vc-selection); color: var(--vc-selection-foreground); }
 }
-.menu-description { font-size: 0.85em; color: var(--sb-muted); white-space: normal; }
-.menu-empty { padding: var(--sb-space-8); text-align: center; color: var(--sb-muted); }
+.menu-description { font-size: 0.85em; color: var(--vc-muted); white-space: normal; }
+.menu-empty { padding: var(--vc-space-8); text-align: center; color: var(--vc-muted); }
 @media (max-width: 600px) {
   #composer, #note { padding: 0; }
   .session-note { border-left: none; border-right: none; border-radius: 0; }
   /* New session in this work item's draft note keeps only its mark, the provider switch and Cancel; its sentence stays for a screen reader. */
   .draft-note .session-note-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .draft-note .session-resume { margin-left: auto; }
-  .composer-sent { padding: 0 var(--sb-space-12); }
+  .composer-sent { padding: 0 var(--vc-space-12); }
 }
 /* A phone on its side has under 430 px of height, so the timeline gets most of it (S1 in the 2026-11-26 UI pass): the header and the tab strip
    share one bar, the header's title taking what the tabs leave, and the composer is one row, Attach, the slash commands and the context meter
    left of the box and the mic and Send right of it, its attachments on a row above, with no gap round it. */
 @media (orientation: landscape) and (max-height: 500px) {
-  :where(html.phone) .main { --sb-composer-pad: 0px; }
+  :where(html.phone) .main { --vc-composer-pad: 0px; }
   :where(html.phone) #composer, :where(html.phone) #note { padding: 0; }
-  :where(html.phone) #composer .composer { flex-flow: row wrap; align-items: flex-end; column-gap: var(--sb-space-6); padding: var(--sb-space-4) max(var(--sb-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))) max(var(--sb-space-4), min(var(--sb-space-14), env(safe-area-inset-bottom))) max(var(--sb-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  :where(html.phone) #composer .composer { flex-flow: row wrap; align-items: flex-end; column-gap: var(--vc-space-6); padding: var(--vc-space-4) max(var(--vc-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))) max(var(--vc-space-4), min(var(--vc-space-14), env(safe-area-inset-bottom))) max(var(--vc-space-4), calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
   :where(html.phone) #composer .composer-footer { display: contents; }
   :where(html.phone) #composer .attachments { flex: 1 0 100%; }
   :where(html.phone) #composer .composer-controls { order: 1; flex: none; }
   :where(html.phone) #composer .composer-input { order: 2; flex: 1 1 0; min-width: 0; }
   :where(html.phone) #composer .composer-end { order: 3; flex: none; margin-left: 0; }
   :where(html.phone) .session-note { border-left: none; border-right: none; border-radius: 0; }
-  :where(html.phone) .composer-sent { padding: 0 var(--sb-space-12); }
+  :where(html.phone) .composer-sent { padding: 0 var(--vc-space-12); }
 }
 /* The mic button (architecture.md § Dictation), a ghost icon whose glyph is its state: slashed while off, filled in the accent colour and pulsing while it listens, ringed
    by a turning arc while it starts. The slash is cut out of the glyph with the input's background, as a codicon mic-off would be. */
 .composer-mic { display: flex; flex: none; }
-.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--sb-radius-4); cursor: pointer; color: var(--sb-foreground); background: transparent; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
-  &:hover { background: var(--sb-toolbar-hover); }
-  &.off { color: var(--sb-muted);
-    &:hover { color: var(--sb-foreground); }
+.composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--vc-radius-4); cursor: pointer; color: var(--vc-foreground); background: transparent; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+  &:hover { background: var(--vc-toolbar-hover); }
+  &.off { color: var(--vc-muted);
+    &:hover { color: var(--vc-foreground); }
   }
-  &.listening, &.starting { color: var(--sb-focus); }
+  &.listening, &.starting { color: var(--vc-focus); }
   &.starting .codicon-mic-filled { opacity: 0.6; }
   &.listening .codicon-mic-filled { animation: mic-pulse 2s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { & .codicon { animation: none; } }
 }
 .mic-glyph { position: relative; display: inline-flex;
-  &.off::after { --sb-mic-slash: 1.5px; content: ''; position: absolute; left: 50%; top: -1px; width: var(--sb-mic-slash); height: 18px; margin-left: calc(var(--sb-mic-slash) / -2); background: currentColor; box-shadow: 0 0 0 1px var(--sb-composer-background); transform: rotate(-45deg); }
+  &.off::after { --vc-mic-slash: 1.5px; content: ''; position: absolute; left: 50%; top: -1px; width: var(--vc-mic-slash); height: 18px; margin-left: calc(var(--vc-mic-slash) / -2); background: currentColor; box-shadow: 0 0 0 1px var(--vc-composer-background); transform: rotate(-45deg); }
 }
 @keyframes mic-pulse { 50% { opacity: 0.45; } }
 /* The starting ring, a 24 px circle round the mic's middle, turns as a spinner (shell.css). */
-.mic-ring { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: calc(-1 * var(--sb-space-12)) 0 0 calc(-1 * var(--sb-space-12));
+.mic-ring { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: calc(-1 * var(--vc-space-12)) 0 0 calc(-1 * var(--vc-space-12));
   &::before { content: ''; box-sizing: border-box; width: 100%; height: 100%; border: 1.5px solid transparent; border-top-color: currentColor; border-right-color: currentColor; border-radius: 50%; }
 }
 @media (hover: none), (pointer: coarse) {
-  .composer-input { font-size: var(--sb-text-16); }
-  .question-waiting { border-radius: var(--sb-radius-22); font-size: var(--sb-text-13); }
-  .attachments { gap: var(--sb-space-12) var(--sb-space-8); }
+  .composer-input { font-size: var(--vc-text-16); }
+  .question-waiting { border-radius: var(--vc-radius-22); font-size: var(--vc-text-13); }
+  .attachments { gap: var(--vc-space-12) var(--vc-space-8); }
 }

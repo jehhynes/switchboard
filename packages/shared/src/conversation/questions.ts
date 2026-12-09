@@ -376,7 +376,7 @@ export function withdrawals(markdown: string): Array<{ slugs: string[] | 'all'; 
 }
 // ---- Answers (the [answers] message) ----
 
-/** The tag that starts the answer message the server writes; a Switchboard tag like `[voice]`. */
+/** The tag that starts the answer message the server writes; a Volant Code tag like `[voice]`. */
 export const ANSWERS_TAG = '[answers]';
 
 /** One line of an answer message: the question, and the letters and Other text chosen, or that it was dismissed. */
@@ -422,7 +422,7 @@ export function answerMessage(entries: readonly AnswerEntry[]): string {
   return lines.length === 0 ? '' : [ANSWERS_TAG, ...lines].join('\n');
 }
 
-/** The tags Switchboard types before a message, which answers are read without. */
+/** The tags Volant Code types before a message, which answers are read without. */
 const LEAD_TAGS = /^\s*(?:\[voice\][ \t]*)+/i;
 
 /** An open question as `resolveAnswers` reads it. */

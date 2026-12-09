@@ -9,7 +9,7 @@ declare const __SHELL_VERSION__: string | undefined;
 /** The shell's files, by path, as build.mjs lists them for this build. */
 export const SHELL: string[] = typeof __SHELL__ === 'undefined' ? ['/page/'] : __SHELL__;
 /** This build's cache; the previous build's is kept too, for a page of that build still open. */
-export const SHELL_CACHE = `switchboard-shell-${typeof __SHELL_VERSION__ === 'undefined' ? 'dev' : __SHELL_VERSION__}`;
+export const SHELL_CACHE = `volant-shell-${typeof __SHELL_VERSION__ === 'undefined' ? 'dev' : __SHELL_VERSION__}`;
 /** How long a page load waits for the server before the kept page answers. */
 export const NAVIGATION_RACE_MS = 3_000;
 /** The page, which every page load under /page/ falls back to. */
@@ -143,8 +143,8 @@ export function startWorker(worker: Worker, store: CacheStorage, fetcher: (reque
         .then(async (names) => {
           // This build's cache and the newest other one stay; Cache Storage lists caches in the order they were made.
           // A staging cache an install left when it was cut short is no build's.
-          const staging = names.filter((name) => name.startsWith('switchboard-shell-') && name.endsWith('-staging'));
-          const others = names.filter((name) => name.startsWith('switchboard-shell-') && name !== SHELL_CACHE && !staging.includes(name));
+          const staging = names.filter((name) => name.startsWith('volant-shell-') && name.endsWith('-staging'));
+          const others = names.filter((name) => name.startsWith('volant-shell-') && name !== SHELL_CACHE && !staging.includes(name));
 
           await Promise.all([...staging, ...others.slice(0, -1)].map((name) => store.delete(name)));
         })

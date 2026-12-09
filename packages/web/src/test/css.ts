@@ -1,7 +1,7 @@
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 
-/** The size scales' variables in shell.css (`--sb-space-*`, `--sb-radius-*`, `--sb-text-*`), the hairline (`--sb-hairline`) and the touch sizes (`--sb-target`, `--sb-target-small`), with their values. */
-const SCALE = new Map([...PAGE_ASSETS['page.css']!.body.matchAll(/(--sb-(?:(?:space|radius|text)-\w+|hairline|target(?:-small)?)): ([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
+/** The size scales' variables in shell.css (`--vc-space-*`, `--vc-radius-*`, `--vc-text-*`), the hairline (`--vc-hairline`) and the touch sizes (`--vc-target`, `--vc-target-small`), with their values. */
+const SCALE = new Map([...PAGE_ASSETS['page.css']!.body.matchAll(/(--vc-(?:(?:space|radius|text)-\w+|hairline|target(?:-small)?)): ([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
 
 /** The index past the comment or string that starts at `at`, or `at` when none does. */
 function skip(css: string, at: number): number {
@@ -124,5 +124,5 @@ export function stylesheet(css: string): string {
     return found;
   };
 
-  return flatten(css).replace(/calc\(-1 \* var\((--sb-(?:(?:space|radius|text)-\w+|hairline))\)\)/g, (_call, name: string) => `-${value(name)}`).replace(/var\((--sb-(?:(?:space|radius|text)-\w+|hairline|target(?:-small)?))\)/g, (_call, name: string) => value(name));
+  return flatten(css).replace(/calc\(-1 \* var\((--vc-(?:(?:space|radius|text)-\w+|hairline))\)\)/g, (_call, name: string) => `-${value(name)}`).replace(/var\((--vc-(?:(?:space|radius|text)-\w+|hairline|target(?:-small)?))\)/g, (_call, name: string) => value(name));
 }

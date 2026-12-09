@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '../../test/providers.js';
-import { adhocIdentity } from '@switchboard/domain/sources/builtInSources';
+import { adhocIdentity } from '@volant/domain/sources/builtInSources';
 import { Store } from '../../db/store.js';
 import type { SnapshotInputs } from '../snapshot.js';
 import { PROVIDERS } from '../../test/helpers.js';

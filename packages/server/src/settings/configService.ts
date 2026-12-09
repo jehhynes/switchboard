@@ -1,7 +1,7 @@
 import { watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { ProviderDeclarations } from '@switchboard/domain/contract/provider';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { ProviderDeclarations } from '@volant/domain/contract/provider';
 import type { PluginRegistry } from '../sources/plugins.js';
 import { configOf, filePluginPaths, readSettingsText } from './config.js';
 import type { Config } from './config.js';

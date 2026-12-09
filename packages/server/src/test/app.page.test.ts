@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
-import type { Exec } from '@switchboard/claude';
+import type { Exec } from '@volant/claude';
 import { Store } from '../db/store.js';
-import type { SessionRunner } from '@switchboard/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/provider';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -23,17 +23,17 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, routeOf, temp, closers, noCli, fakeProviders, writeSettings, start, runningSession } from './appFixtures.js';
-import { heldRecord, NOT_HELD } from '@switchboard/claude';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import { heldRecord, NOT_HELD } from '@volant/claude';
+import { recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
 import type { HolderConnection } from '../sessions/holder.js';
-import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@switchboard/shared/routes/newSessionRoutes';
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
-import { CONSOLE_INPUT, RESUME } from '@switchboard/shared/routes/sessionInputRoutes';
-import { LOCAL_FILE } from '@switchboard/shared/routes/fileRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
+import { CONSOLE_INPUT, RESUME } from '@volant/shared/routes/sessionInputRoutes';
+import { LOCAL_FILE } from '@volant/shared/routes/fileRoutes';
 import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/shared/routes/workItemActionRoutes';
-import { DONE_SEARCH, PAGE_LIST } from '@switchboard/shared/routes/listHeaderRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
+import { DONE_SEARCH, PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { BUILT_IN_ACTIONS } from '../work-item-actions/builtInActions.js';
@@ -60,7 +60,7 @@ describe('createServerApp', () => {
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Rotate the signing key', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
     const old = Date.now() - 90 * 86_400_000;
 
     writer.work.updateWorkItem(1, { status: 'done', doneAt: old, doneReason: 'operator' });
@@ -85,7 +85,7 @@ describe('createServerApp', () => {
 
   it('offers to open none of the sessions an earlier server ended or registered without a provider record (PRD R81, R93, R107)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const path = join(temp.home, '.switchboard', 'switchboard.db');
+    const path = join(temp.home, '.volant', 'volant.db');
     const first = await reopened();
 
     for (const prompt of ['Background work', 'Registered work', 'Exec work']) {
@@ -95,8 +95,8 @@ describe('createServerApp', () => {
     await first.close();
 
     const ended = [
-      { workItemId: 1, id: 'bg', provider: 'claude', cause: 'Switchboard no longer runs Claude background sessions (claude --bg), so it ended this one. Open it in a terminal to resume it in the terminal holder.' },
-      { workItemId: 3, id: 'exec', provider: 'codex', cause: 'Switchboard no longer runs codex exec, so it ended this Codex session. Open it in a terminal to resume it with codex resume.' },
+      { workItemId: 1, id: 'bg', provider: 'claude', cause: 'Volant Code no longer runs Claude background sessions (claude --bg), so it ended this one. Open it in a terminal to resume it in the terminal holder.' },
+      { workItemId: 3, id: 'exec', provider: 'codex', cause: 'Volant Code no longer runs codex exec, so it ended this Codex session. Open it in a terminal to resume it with codex resume.' },
     ] as const;
     const registered = { workItemId: 2, id: 'reg', provider: 'claude', cause: null } as const;
     const writer = Store.open(path);
@@ -145,7 +145,7 @@ describe('createServerApp', () => {
     }
     const places = (await routeOf(app, FOLDERS.path)({ pageKey: page })).body as { recent: string[] };
     expect(places.recent).toEqual([realpathSync.native(other), realpathSync.native(temp.home)]);
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
     expect(writer.work.workItem(1)).toMatchObject({ interactive: true, model: 'gpt-6.2-sol' });
     expect(writer.work.workItem(2)).toMatchObject({ interactive: true, taskPrompt: 'Find the bug' });
     expect(writer.work.workItem(3)).toMatchObject({ interactive: false, model: 'gpt-6.2-sol', taskPrompt: 'Sweep the logs' });
@@ -167,7 +167,7 @@ describe('createServerApp', () => {
     await app.activity.settled();
 
     // One ad-hoc ticket with one work item, the one both answered.
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
     const keys = writer.work.adhocKeys();
     expect(keys).toHaveLength(1);
     expect(writer.work.workItemsForTicket(writer.work.findTicket('adhoc', keys[0]!)!.id).map((item) => item.id)).toEqual([(first.body as { workItemId: number }).workItemId]);
@@ -205,7 +205,7 @@ describe('createServerApp', () => {
     expect(await routeOf(restarted, NEW_SESSION.path)({ pageKey: after, ...task })).toEqual(firstTask);
     await restarted.activity.settled();
 
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
     expect(writer.work.workItem(3)).toMatchObject({ taskPrompt: 'Sweep the logs' });
     expect(writer.work.workItem(4)).toBeNull();
     writer.close();
@@ -219,7 +219,7 @@ describe('createServerApp', () => {
     expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
 
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writer.sessions.updateSession(writer.sessions.sessionsFor(1)[0]!.id, { state: 'idle' });
 
@@ -254,7 +254,7 @@ describe('createServerApp', () => {
     expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
 
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
     const first = writer.sessions.sessionsFor(1)[0]!;
 
     writer.sessions.updateSession(first.id, { state: 'idle' });
@@ -277,9 +277,9 @@ describe('createServerApp', () => {
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
 
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
-    // A Claude session Switchboard never held in its terminal holder, which its provider has no resume for.
+    // A Claude session Volant Code never held in its terminal holder, which its provider has no resume for.
     writer.sessions.insertSession({
       id: 'u1', workItemId: 1, kind: 'task', provider: 'claude', cwd: temp.home, state: 'ended', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0,
       endedAt: 0, released: true, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'u1-native', shortId: 'u1-short', providerRecord: null, launchId: null,
@@ -298,9 +298,9 @@ describe('createServerApp', () => {
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
 
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
-    // A Claude session Switchboard never held in its terminal holder, which has no console.
+    // A Claude session Volant Code never held in its terminal holder, which has no console.
     writer.sessions.insertSession({
       id: 'u1', workItemId: 1, kind: 'task', provider: 'claude', cwd: temp.home, state: 'ended', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0,
       endedAt: 0, released: true, releasing: false, question: null, reports: [], retiredIds: [], nativeSessionId: 'u1-native', shortId: 'u1-short', providerRecord: null, launchId: null,
@@ -356,7 +356,7 @@ describe('createServerApp', () => {
 
     await new Promise<void>((done) => holder.listen(0, '127.0.0.1', done));
     closers.push(() => new Promise<void>((done) => (holder.close(() => done()), sockets.forEach((socket) => socket.destroy()))));
-    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 3, build: 'b', port: (holder.address() as AddressInfo).port, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 3, build: 'b', port: (holder.address() as AddressInfo).port, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     const app = await createServerApp({ notifier, contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => connection, lockHeld: async () => true } } });
 
@@ -398,7 +398,7 @@ describe('createServerApp', () => {
     await app.activity.settled();
 
     const ticketId = (app.services.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writer.work.addLink({ ticketId, label: 'PR #5', target: 'https://github.com/o/r/pull/5', reportedAt: 1, mentioned: false });
     writer.close();
@@ -455,7 +455,7 @@ describe('createServerApp', () => {
     writeFileSync(join(drafts, 'other.md'), 'not the report');
 
     const ticketId = (app.services.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writer.work.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report' });
     writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
@@ -472,10 +472,10 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c1', workItemId: 1 })).toEqual({ status: 200, body: { done: true } });
     expect(opened).toHaveLength(1);
-    // The launcher writes the window's workspace file in the Switchboard folder and starts VS Code on it; nothing waits for a claim.
+    // The launcher writes the window's workspace file in the Volant Code folder and starts VS Code on it; nothing waits for a claim.
     expect(opened[0]).toMatchObject({ title: 'Fix the $5 badge', folders: [worktree] });
-    expect(opened[0]!.file).toMatch(/[\\/]\.switchboard[\\/]windows[\\/][^\\/]+\.code-workspace$/);
-    expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
+    expect(opened[0]!.file).toMatch(/[\\/]\.volant[\\/]windows[\\/][^\\/]+\.code-workspace$/);
+    expect(existsSync(join(temp.home, '.volant', 'window-queue.json'))).toBe(false);
 
     // Open report opens on the page, where the local-file route reads that one draft outside the work item's folders, no other.
     const local = (path: string) => routeOf(app, LOCAL_FILE.path)({ path }, { key: page, remote: false });
@@ -495,9 +495,9 @@ describe('createServerApp', () => {
     await vi.waitFor(async () => expect((await local(plan)).body).toMatchObject({ kind: 'markdown', artifact: 'chat/plan.md' }), { timeout: 5_000 });
     expect((await local(report)).body).not.toHaveProperty('artifact');
 
-    // A draft a session names inside the Switchboard folder, which holds the server's keys, never opens.
-    const keys = join(temp.home, '.switchboard', 'server-keys.md');
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    // A draft a session names inside the Volant Code folder, which holds the server's keys, never opens.
+    const keys = join(temp.home, '.volant', 'server-keys.md');
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writeFileSync(keys, 'fake token');
     store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: keys, state: 'none', approved: false });
@@ -552,7 +552,7 @@ describe('createServerApp', () => {
 
     const page = app.page!.opened();
     const status = (id: number) => {
-      const reader = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+      const reader = Store.open(join(temp.home, '.volant', 'volant.db'));
       const item = reader.work.workItem(id);
 
       reader.close();
@@ -579,7 +579,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a7', workItemId: 2, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
 
     // Done long ago, the selected work item leaves the list the server builds, so no control of its row is offered.
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writer.work.updateWorkItem(2, { doneAt: Date.now() - 90 * 86_400_000 });
     writer.close();
@@ -626,7 +626,7 @@ describe('createServerApp', () => {
     // It runs on the row as the list shows it.
     expect(ran).toEqual([{ ticket: (await listed()).ticket, text: 'Waits for the vendor.' }]);
 
-    const reader = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const reader = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     expect(reader.work.commentsFor(1).map((comment) => comment.text)).toEqual(['Archived: Waits for the vendor.']);
     reader.close();

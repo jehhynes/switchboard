@@ -5,14 +5,14 @@ import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/vie
 import type { RowOperatorEvent } from '../../read-model/rows.js';
 import { BUILT_IN_ACTIONS } from '../builtInActions.js';
 import { runAction, workAction, workActionRegistry } from '../workActions.js';
-import type { RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { WorkActions } from '../workActions.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { heldRecord } from '@switchboard/claude';
+import { heldRecord } from '@volant/claude';
 
 describe('pageActions', () => {
-  const WINDOWS = 'C:/sb/windows';
+  const WINDOWS = 'C:/vc/windows';
   const rowOf = (one: ReturnType<typeof item>) => listedRow(readModel(snapshot([one]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { workItemId: one.id })!;
   /** What the action `id` sends to the flow on work item `workItemId`'s row in `list`: `{ event }`, or why not. */
   const sends = (view: ReturnType<typeof snapshot>, list: ReadModel, workItemId: number, id: string, extra: RowControl, actions: WorkActions = WORK_ACTIONS) => {
@@ -32,7 +32,7 @@ describe('pageActions', () => {
     const unstarted = rowOf(item(1, { status: 'unstarted' }));
 
     expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Start with guidance…', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
-    expect(unstarted.actions.find((one) => one.id === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete', danger: true, fields: [] });
+    expect(unstarted.actions.find((one) => one.id === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, fields: [] });
     expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'work', 'state', 'state', 'notes', 'asking']);
     expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null });
     expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.id)).toContain('retry');

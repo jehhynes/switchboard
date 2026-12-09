@@ -90,7 +90,7 @@ export function fitFade(fade: HTMLElement): boolean {
     return false;
   }
 
-  fade.style.setProperty('--sb-fade-height', `${cut.height}px`);
-  fade.style.setProperty('--sb-fade-solid', `${cut.solid}px`);
+  fade.style.setProperty('--vc-fade-height', `${cut.height}px`);
+  fade.style.setProperty('--vc-fade-solid', `${cut.solid}px`);
   return true;
 }

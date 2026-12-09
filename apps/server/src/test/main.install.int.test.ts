@@ -6,11 +6,11 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
-import { serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { HolderLink, buildOf } from '@switchboard/server';
-import type { HolderConnection } from '@switchboard/server';
-import { PROTOCOL, holderLockAddress, parseHolderRecord, recordPath } from '@switchboard/holder';
+import { parseServerRecord } from '@volant/shared/folders/serverRecord';
+import { serverBundlePath, serverLogPath, serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
+import { HolderLink, buildOf } from '@volant/server';
+import type { HolderConnection } from '@volant/server';
+import { PROTOCOL, holderLockAddress, parseHolderRecord, recordPath } from '@volant/holder';
 import { describeBuiltPrograms } from './builtPrograms.js';
 import { homeLocks, withoutRealAgents } from './serverProcess.js';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
@@ -28,7 +28,7 @@ beforeAll(() => {
 }, 120_000);
 
 // After each test's own teardown, which ends the servers and holders it started. Each folder in `root` is a test's OS home folder or the
-// Switchboard folder of a holder it started.
+// Volant Code folder of a holder it started.
 afterEach(() => endTestProcesses({ addresses: readdirSync(root).flatMap((name) => [...homeLocks(join(root, name)), holderLockAddress(join(root, name))]) }));
 
 afterAll(() => {
@@ -110,18 +110,18 @@ describe('the standalone build (npm run install-local)', () => {
     mkdirSync(home);
 
     const installed = await run([join(copy, 'server.js'), 'install', '--wait', `--home=${home}`]);
-    const web = join(switchboardFolderOf(home), 'web');
+    const web = join(volantFolderOf(home), 'web');
 
     expect(installed.stderr).toBe('');
     expect(installed.code).toBe(0);
-    expect(installed.stdout).toBe(`Installed server build ${buildOf(join(BUILD, 'server.js'))} in ${serverBundlePath(home)}.\nConfig folder: ${switchboardFolderOf(home)}.\n`);
+    expect(installed.stdout).toBe(`Installed server build ${buildOf(join(BUILD, 'server.js'))} in ${serverBundlePath(home)}.\nConfig folder: ${volantFolderOf(home)}.\n`);
     expect(readFileSync(serverBundlePath(home)).equals(readFileSync(join(BUILD, 'server.js')))).toBe(true);
 
     for (const program of ['holder']) {
       const build = manifestBuild(join(BUILD, program));
 
-      expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), program, 'current.json'), 'utf8'))).toEqual({ build });
-      expect(existsSync(join(switchboardFolderOf(home), program, build, `${program}.js`))).toBe(true);
+      expect(JSON.parse(readFileSync(join(volantFolderOf(home), program, 'current.json'), 'utf8'))).toEqual({ build });
+      expect(existsSync(join(volantFolderOf(home), program, build, `${program}.js`))).toBe(true);
     }
 
     expect(readFileSync(join(web, 'mermaid.min.js')).equals(readFileSync(join(BUILD, 'mermaid', 'mermaid.min.js')))).toBe(true);
@@ -137,8 +137,8 @@ describe('the standalone build (npm run install-local)', () => {
     mkdirSync(home);
     expect((await run([join(copy, 'server.js'), 'install', `--home=${home}`])).code).toBe(0);
 
-    const holderFolder = switchboardFolderOf(home);
-    const link = new HolderLink({ switchboardFolder: holderFolder, nodePath: () => process.execPath, log: () => undefined, now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) });
+    const holderFolder = volantFolderOf(home);
+    const link = new HolderLink({ volantFolder: holderFolder, nodePath: () => process.execPath, log: () => undefined, now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) });
     const log = (): string => (existsSync(link.logPath) ? readFileSync(link.logPath, 'utf8') : '');
     const exited = async (pid: number): Promise<boolean> => {
       for (const deadline = Date.now() + 10_000; alive(pid); await new Promise((resolve) => setTimeout(resolve, 50))) {
@@ -164,7 +164,7 @@ describe('the standalone build (npm run install-local)', () => {
       expect(await exited(holder.welcome.pid)).toBe(true);
     } finally {
       // A holder that started but failed the test is asked to exit over the connection the test started it with, never ended by its id, so
-      // it holds no file of the Switchboard folder when the Switchboard folder is removed.
+      // it holds no file of the Volant Code folder when the Volant Code folder is removed.
       await started?.shutdown().catch(() => undefined);
       link.close();
     }
@@ -195,7 +195,7 @@ describe('the standalone build (npm run install-local)', () => {
     expect(installed).toMatchObject({ code: 3, stdout: '' });
     expect(installed.stderr).toBe(`The release in ${incomplete} is incomplete: ${binaries[0]} is missing or differs from release.json.\nThe installed server bundle is unchanged.\n`);
     expect(readFileSync(serverBundlePath(home)).equals(readFileSync(join(BUILD, 'server.js')))).toBe(true);
-    expect(readdirSync(join(switchboardFolderOf(home), 'holder')).filter((entry) => /^[0-9a-f]{16}$/.test(entry))).toEqual([manifestBuild(join(BUILD, 'holder'))]);
+    expect(readdirSync(join(volantFolderOf(home), 'holder')).filter((entry) => /^[0-9a-f]{16}$/.test(entry))).toEqual([manifestBuild(join(BUILD, 'holder'))]);
   }, 60_000);
   it('lets one of two installs started together run, leaving a server and holder from one release', async () => {
     const home = join(root, 'home-race');
@@ -228,7 +228,7 @@ describe('the standalone build (npm run install-local)', () => {
 
     for (const result of results) {
       if (result.code !== 0) {
-        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${switchboardFolderOf(home)} is running. Run this one again when it ends.\nThe installed server bundle is unchanged.\n` });
+        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${volantFolderOf(home)} is running. Run this one again when it ends.\nThe installed server bundle is unchanged.\n` });
       }
     }
 
@@ -237,14 +237,14 @@ describe('the standalone build (npm run install-local)', () => {
     const serverIsSecond = readFileSync(serverBundlePath(home)).equals(readFileSync(join(second, 'server.js')));
 
     expect(serverIsSecond || readFileSync(serverBundlePath(home)).equals(readFileSync(join(first, 'server.js')))).toBe(true);
-    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: serverIsSecond ? secondHolder : manifestBuild(join(BUILD, 'holder')) });
+    expect(JSON.parse(readFileSync(join(volantFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: serverIsSecond ? secondHolder : manifestBuild(join(BUILD, 'holder')) });
   }, 60_000);
 });
 
 describe('a fresh install', () => {
-  it('starts in a new home: writes server.json and server.log, answers GET /server, serves the page through a web link, launches its holder in the Switchboard folder, stops on --stop and prints login entries that run server.js', async () => {
+  it('starts in a new home: writes server.json and server.log, answers GET /server, serves the page through a web link, launches its holder in the Volant Code folder, stops on --stop and prints login entries that run server.js', async () => {
     const home = join(root, 'home-fresh');
-    const folder = switchboardFolderOf(home);
+    const folder = volantFolderOf(home);
     const work = join(home, 'work');
     // As the server spawn tests do: its own Claude and Codex configuration folders, and a PATH with no real Claude or Codex.
     const env = { ...withoutRealAgents(), CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex') };
@@ -267,7 +267,7 @@ describe('a fresh install', () => {
       const record = parseServerRecord(readFileSync(serverRecordPath(home), 'utf8'))!;
       const identity = await fetchText(`http://127.0.0.1:${record.port}/server`);
 
-      expect(JSON.parse(identity.body)).toMatchObject({ server: 'switchboard', pid: record.pid });
+      expect(JSON.parse(identity.body)).toMatchObject({ server: 'volant', pid: record.pid });
 
       // The page, through a link server.js web prints: the link signs the browser in and the page loads.
       const web = await run([server, 'web', `--home=${home}`], env);
@@ -280,9 +280,9 @@ describe('a fresh install', () => {
       const cookie = String(signedIn.headers['set-cookie']?.[0] ?? '').split(';')[0]!;
 
       expect([signedIn.status, signedIn.headers.location]).toEqual([303, '/page/']);
-      expect(await fetchText(`${origin}/page/`, { headers: { Cookie: cookie } })).toMatchObject({ status: 200, body: expect.stringContaining('<title>Switchboard</title>') });
+      expect(await fetchText(`${origin}/page/`, { headers: { Cookie: cookie } })).toMatchObject({ status: 200, body: expect.stringContaining('<title>Volant Code</title>') });
 
-      // A New session from the page launches the holder from the installed build, which takes only the Switchboard folder.
+      // A New session from the page launches the holder from the installed build, which takes only the Volant Code folder.
       stream = await openStream(`${origin}/v1/conversation/events?page=1`, { Cookie: cookie });
       const hello = JSON.parse(stream.first) as { key: string };
       const post = (path: string, body: object) => fetchText(`${origin}${path}`, { method: 'POST', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: hello.key, ...body }) });

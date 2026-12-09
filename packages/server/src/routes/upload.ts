@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { REFUSAL } from '@switchboard/shared/routes/route';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { UploadRoute } from '@switchboard/shared/routes/route';
+import { REFUSAL } from '@volant/shared/routes/route';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { UploadRoute } from '@volant/shared/routes/route';
 import { failed, json, queryOf } from './jsonReplies.js';
 import type { RefusalBody, Reply, RouteContext } from './routeHandler.js';
 

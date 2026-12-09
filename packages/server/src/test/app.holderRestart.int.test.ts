@@ -1,14 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { heldRecord } from '@switchboard/claude';
+import { heldRecord } from '@volant/claude';
 import { Store } from '../db/store.js';
-import { HOLDER_RESTART } from '@switchboard/shared/routes/heldRoutes';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import { HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
+import { recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { PAGE_FOCUS } from '@switchboard/shared/routes/selectionRoutes';
+import { PAGE_FOCUS } from '@volant/shared/routes/selectionRoutes';
 import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -32,8 +32,8 @@ describe('Restart and resume, through the page with the snapshot worker (archite
     // A holder of an older protocol, so the bell asks to restart it.
     const connection = { welcome: { protocol: 1, build: 'b', pid: 4243 }, compatible: false, list: async () => entries, kill: async () => 0, onClose: () => {}, close: () => {} } as unknown as HolderConnection;
 
-    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
-    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(temp.home, '.volant'), { recursive: true });
+    writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
@@ -50,7 +50,7 @@ describe('Restart and resume, through the page with the snapshot worker (archite
     // The accepted restart runs in the background; it replaces this holder with itself.
     app.services.holder.restart = async () => ({ holder: connection });
 
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     closers.push(() => store.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: temp.home, start: true });
@@ -96,8 +96,8 @@ describe('Restart and resume, through the page (architecture.md § Restarting th
     const connection = { welcome: { protocol: 1, build: 'b', pid: 4243 }, compatible: false, list: async () => [], kill: async () => 0, onClose: () => {}, close: () => {} } as unknown as HolderConnection;
     let restarted = (): void => {};
 
-    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
-    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(temp.home, '.volant'), { recursive: true });
+    writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     const app = await createServerApp({
       contributions: { providers: fakeProviders(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
@@ -126,7 +126,7 @@ describe('Restart and resume, through the page (architecture.md § Restarting th
     await new Promise((done) => setImmediate(done));
 
     // The work item turns to the operator, and the restart ends, with nothing built between, so one build carries both.
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
     writer.close();

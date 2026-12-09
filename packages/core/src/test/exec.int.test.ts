@@ -9,7 +9,7 @@ describe('spawnExec', () => {
   });
 
   it('adds the variables it is given to the environment', async () => {
-    const result = await spawnExec(process.execPath, ['-e', 'process.stdout.write(process.env.SWITCHBOARD_TEST_VALUE ?? "unset")'], { timeoutMs: 10_000, env: { SWITCHBOARD_TEST_VALUE: '1' } });
+    const result = await spawnExec(process.execPath, ['-e', 'process.stdout.write(process.env.VOLANT_TEST_VALUE ?? "unset")'], { timeoutMs: 10_000, env: { VOLANT_TEST_VALUE: '1' } });
 
     expect(result.stdout).toBe('1');
   });

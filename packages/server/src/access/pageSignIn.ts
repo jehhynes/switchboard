@@ -1,6 +1,6 @@
 // The page's sign-in as a browser meets it: the link or pairing code exchanged for its cookie, and the answer without one.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { REFUSAL } from '@switchboard/shared/routes/route';
+import { REFUSAL } from '@volant/shared/routes/route';
 import { deviceLabel, PAGE_CSP, pageCookie, PAIR_CSP, pairHtml, SIGNED_OUT_HTML } from './pageAccess.js';
 import type { PageAccess, PageOrigin } from './pageAccess.js';
 

@@ -1,10 +1,10 @@
 {
-  "name": "@switchboard/shared",
+  "name": "@volant/shared",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Browser-safe wire code for Switchboard: results, schemas, the registry, route and event declarations and wire types.",
+  "description": "Browser-safe wire code for Volant Code: results, schemas, the registry, route and event declarations and wire types.",
   "exports": {
     "./*": {
       "source": "./src/*.ts",

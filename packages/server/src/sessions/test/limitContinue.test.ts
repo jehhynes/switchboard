@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowEvent } from '../../flow/flow.js';
-import type { Session, SessionLimit, Ticket, WorkItem } from '@switchboard/domain/model';
+import type { Session, SessionLimit, Ticket, WorkItem } from '@volant/domain/model';
 import { LimitContinue } from '../limitContinue.js';
 import type { LimitContinuePorts } from '../limitContinue.js';
 

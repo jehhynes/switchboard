@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_SHORTCUT, type LinuxShortcut, type WindowsShortcut } from '@switchboard/shared/routes/pageRoutes';
+import { APP_SHORTCUT, type LinuxShortcut, type WindowsShortcut } from '@volant/shared/routes/pageRoutes';
 import { appShortcut, linuxAppShortcut } from '../appShortcut.js';
 
 function shortcutOptions(query: string): WindowsShortcut | LinuxShortcut {
@@ -35,7 +35,7 @@ describe('portable Windows app shortcut', () => {
     expect(bytes.subarray(4, 20).toString('hex')).toBe('0114020000000000c000000000000046');
     expect(bytes.readUInt32LE(20)).toBe(0x020002a4); expect(bytes.readUInt32LE(60)).toBe(1);
     const value = strings(bytes);
-    expect(value.description).toBe('Switchboard');
+    expect(value.description).toBe('Volant Code');
     expect(value.args).toBe('"--profile-directory=Profile 1" "--app=chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije/iframeHost.html?origin=https%3A%2F%2Fpc.tail.ts.net"');
     expect(value.environment.readUInt32LE(0)).toBe(788); expect(value.environment.readUInt32LE(4)).toBe(0xa0000001);
     expect(value.environment.toString('utf16le', 268).split('\0')[0]).toBe('%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe');
@@ -51,7 +51,7 @@ describe('portable Windows app shortcut', () => {
     }
   });
   it('refuses credentials, arbitrary executables, arguments, profile paths and unknown options', () => {
-    for (const value of ['browser=cmd', 'profile=..%2FDefault', 'profile=Default%22+--app%3Dhttps%3A%2F%2Fevil.test', 'profile=%25USERNAME%25', 'installation=other', 'origin=https%3A%2F%2Fevil.test', 'browser=edge&browser=chrome', 'icon=%5C%5Cevil.test%5Cshare%5Cswitchboard.ico', 'icon=C%3A%5Cevil.exe', 'icon=C%3A%5C%25USERNAME%25%5Cswitchboard.ico']) {
+    for (const value of ['browser=cmd', 'profile=..%2FDefault', 'profile=Default%22+--app%3Dhttps%3A%2F%2Fevil.test', 'profile=%25USERNAME%25', 'installation=other', 'origin=https%3A%2F%2Fevil.test', 'browser=edge&browser=chrome', 'icon=%5C%5Cevil.test%5Cshare%5Cvolant.ico', 'icon=C%3A%5Cevil.exe', 'icon=C%3A%5C%25USERNAME%25%5Cvolant.ico']) {
       expect(APP_SHORTCUT.input.parse(value)).toHaveProperty('error');
     }
     for (const origin of ['file:///secret', 'https://user:password@pc.tail.ts.net', 'http://evil.test', 'https://pc.tail.ts.net/page/?t=secret']) expect(() => appShortcut(origin, windows())).toThrow('Invalid server origin.');
@@ -59,13 +59,13 @@ describe('portable Windows app shortcut', () => {
 });
 
 describe('portable Linux app launcher', () => {
-  const icon = '/home/alex/My Downloads/Switchboard/switchboard.png';
+  const icon = '/home/alex/My Downloads/Volant Code/volant.png';
   const entry = (text: string): Record<string, string> => Object.fromEntries(text.split('\n').slice(1).filter(Boolean).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
   it('launches the extension host in Chrome with the icon and the Wayland app ID of the chosen profile', () => {
     const text = linuxAppShortcut('https://pc.tail.ts.net', linux({ browser: 'chrome', profile: 'Profile 1', icon }));
     expect(text.startsWith('[Desktop Entry]\n')).toBe(true);
     expect(entry(text)).toEqual({
-      Type: 'Application', Name: 'Switchboard', Comment: 'Your Switchboard work items', Terminal: 'false', Categories: 'Development;', Icon: icon,
+      Type: 'Application', Name: 'Volant Code', Comment: 'Your Volant Code work items', Terminal: 'false', Categories: 'Development;', Icon: icon,
       Exec: 'google-chrome "--profile-directory=Profile 1" "--app=chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije/iframeHost.html?origin=https%%3A%%2F%%2Fpc.tail.ts.net"',
       StartupWMClass: 'chrome-hlbibnhgkgnjkbfledhgjblacloneije__iframeHost.html-Profile_1',
     });
@@ -80,8 +80,8 @@ describe('portable Linux app launcher', () => {
     expect(text['StartupWMClass']).toBe('chrome-hlbibnhgkgnjkbfledhgjblacloneije__iframeHost.html-Default');
   });
   it('refuses other browsers, unsafe profiles or icons, Windows options and a missing icon', () => {
-    for (const value of ['icon=', 'browser=edge', 'browser=chromium', 'installation=user', 'profile=..%2FDefault', 'profile=..', 'profile=.', 'profile=Default%22+--app%3Dhttps%3A%2F%2Fevil.test', 'icon=relative%2Fswitchboard.png',
-      'icon=%2Ftmp%2F..%2Fswitchboard.png', 'icon=%2Fhome%2Fa%2Fswitchboard.ico', 'icon=%2Fhome%2F%24HOME%2Fswitchboard.png', 'icon=%2Fhome%2Fa%0AExec%3Dsh.png', 'icon=%2Fhome%2F%25f.png', 'origin=https%3A%2F%2Fevil.test']) {
+    for (const value of ['icon=', 'browser=edge', 'browser=chromium', 'installation=user', 'profile=..%2FDefault', 'profile=..', 'profile=.', 'profile=Default%22+--app%3Dhttps%3A%2F%2Fevil.test', 'icon=relative%2Fvolant.png',
+      'icon=%2Ftmp%2F..%2Fvolant.png', 'icon=%2Fhome%2Fa%2Fvolant.ico', 'icon=%2Fhome%2F%24HOME%2Fvolant.png', 'icon=%2Fhome%2Fa%0AExec%3Dsh.png', 'icon=%2Fhome%2F%25f.png', 'origin=https%3A%2F%2Fevil.test']) {
       const query = new URLSearchParams(value); query.set('system', 'linux'); if (!query.has('icon')) query.set('icon', icon);
       expect(APP_SHORTCUT.input.parse(query.toString())).toHaveProperty('error');
     }

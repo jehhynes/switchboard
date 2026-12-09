@@ -1,5 +1,5 @@
-import { linkKindRegistry, webLink } from '@switchboard/domain/links/linkKinds';
-import { githubLinkKinds } from '@switchboard/github/links';
+import { linkKindRegistry, webLink } from '@volant/domain/links/linkKinds';
+import { githubLinkKinds } from '@volant/github/links';
 import { describe, expect, it } from 'vitest';
 import { answerLink, linkOpener, linkRequest, MAX_LINK, openLink, placedKinds, tabKind } from '../tabs.js';
 import type { Tab, Tabs } from '../tabs.js';
@@ -87,7 +87,7 @@ describe('tabKind', () => {
   });
 });
 
-/** Normal windows with their tabs and Switchboard groups, which the fake calls change as Chrome would. */
+/** Normal windows with their tabs and Volant Code groups, which the fake calls change as Chrome would. */
 function fakeChrome(windows: Record<number, { id: number; url: string; group?: number; kind?: string }[]>, focused: number | null) {
   const calls: string[] = [];
   let nextTab = 100;
@@ -278,7 +278,7 @@ describe('answerLink', () => {
 
     expect(await answerLink({ type: 'links' }, 'http://127.0.0.1:47615', null, local.open)).toEqual({ links: true });
     expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'http://localhost:5173', null, local.open)).toEqual({ opened: true });
-    expect(await answerLink({ type: 'links' }, 'https://pc.tail.ts.net', null, local.open)).toEqual({ error: 'Only the Switchboard page can ask this.' });
+    expect(await answerLink({ type: 'links' }, 'https://pc.tail.ts.net', null, local.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(local.opened).toEqual(['https://github.com/o/r/pull/9']);
     // The page's own deadline goes to the opener unchanged, however late the message arrived.
     const deadlines: Array<number | undefined> = [];
@@ -290,9 +290,9 @@ describe('answerLink', () => {
     const remote = opener();
 
     expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'https://pc.tail.ts.net', 'https://pc.tail.ts.net', remote.open)).toEqual({ opened: true });
-    expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'http://127.0.0.1:47615', 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Switchboard page can ask this.' });
-    expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'https://other.tail.ts.net', 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Switchboard page can ask this.' });
-    expect(await answerLink({ type: 'links' }, undefined, 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Switchboard page can ask this.' });
+    expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'http://127.0.0.1:47615', 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
+    expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'https://other.tail.ts.net', 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
+    expect(await answerLink({ type: 'links' }, undefined, 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(remote.opened).toEqual(['https://github.com/o/r/pull/9']);
   });
 

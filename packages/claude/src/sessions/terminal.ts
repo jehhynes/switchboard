@@ -1,4 +1,4 @@
-import type { TerminalDescriptor } from '@switchboard/domain/contract/provider';
+import type { TerminalDescriptor } from '@volant/domain/contract/provider';
 
 /**
  * Claude Code 2.1.330's colours: each of its `dark` theme's, and of `dark-daltonized`'s, that its `light` (or `light-daltonized`) theme draws in

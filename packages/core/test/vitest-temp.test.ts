@@ -23,7 +23,7 @@ describe('testTemp', () => {
   it('gives a test run its own folder and shares the provider configuration folders', () => {
     const base = mkdtempSync(join(tmpdir(), 'temp-base-'));
     const env = testTemp(base);
-    const root = join(base, 'switchboard-tests');
+    const root = join(base, 'volant-tests');
 
     expect(dirname(env['TEMP']!)).toBe(root);
     expect(basename(env['TEMP']!)).toMatch(new RegExp(`^run-${process.pid}-`));
@@ -39,14 +39,14 @@ describe('testTemp', () => {
     symlinkSync(real, link, 'junction');
 
     const env = testTemp(link);
-    const root = join(realpathSync.native(real), 'switchboard-tests');
+    const root = join(realpathSync.native(real), 'volant-tests');
 
     expect(dirname(env['TEMP']!)).toBe(root);
     expect(env['GIT_CEILING_DIRECTORIES']).toBe(root);
   });
 
   it('keeps the run\'s folder when already inside it', () => {
-    const root = join(mkdtempSync(join(tmpdir(), 'temp-base-')), 'switchboard-tests');
+    const root = join(mkdtempSync(join(tmpdir(), 'temp-base-')), 'volant-tests');
     const run = join(root, 'run-1-abc');
 
     mkdirSync(run, { recursive: true });
@@ -62,19 +62,19 @@ describe('removeStale', () => {
     const root = mkdtempSync(join(tmpdir(), 'stale-'));
     const now = Date.now();
 
-    folder(root, 'sb-changes-old', now, 2 * DAY_S);
+    folder(root, 'vc-changes-old', now, 2 * DAY_S);
     folder(root, 'run-111-dead', now, 2 * DAY_S);
     folder(root, 'run-222-live', now, 2 * DAY_S);
     folder(root, 'claude-config', now, 30 * DAY_S);
     folder(root, 'codex-config', now, 30 * DAY_S);
-    folder(root, 'sb-changes-recent', now, DAY_S - 60);
+    folder(root, 'vc-changes-recent', now, DAY_S - 60);
     writeFileSync(join(root, 'old-file.txt'), 'x');
     utimesSync(join(root, 'old-file.txt'), now / 1000 - 2 * DAY_S, now / 1000 - 2 * DAY_S);
 
     const asked: number[] = [];
 
     removeStale(root, now, (pid) => (asked.push(pid), pid === 222));
-    expect(readdirSync(root).sort()).toEqual(['claude-config', 'codex-config', 'run-222-live', 'sb-changes-recent']);
+    expect(readdirSync(root).sort()).toEqual(['claude-config', 'codex-config', 'run-222-live', 'vc-changes-recent']);
     expect(asked.sort()).toEqual([111, 222]);
   });
 });

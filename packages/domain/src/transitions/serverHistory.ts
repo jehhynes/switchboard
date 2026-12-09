@@ -1,5 +1,5 @@
 import type { HistoryLine } from './historyLine.js';
-import { timeAt } from '@switchboard/shared/time';
+import { timeAt } from '@volant/shared/time';
 
 // The facts of what the server finds on its own, a snooze's end, a worktree found by its branch and a schedule's change or due run, and their
 // History entries, kept apart from the flow so History's formatters import no settings or flow code.

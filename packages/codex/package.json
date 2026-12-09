@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/codex",
+  "name": "@volant/codex",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -21,10 +21,10 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/core": "*",
-    "@switchboard/domain": "*",
-    "@switchboard/holder": "*",
-    "@switchboard/shared": "*",
+    "@volant/core": "*",
+    "@volant/domain": "*",
+    "@volant/holder": "*",
+    "@volant/shared": "*",
     "smol-toml": "1.9.1",
     "ws": "^8.23.0"
   },

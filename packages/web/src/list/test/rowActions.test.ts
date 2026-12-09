@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { PageAction } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import { rowActions } from '../rowActions.js';
 import type { RowActionPorts } from '../rowActions.js';
 import { rowKey } from '../listState.js';

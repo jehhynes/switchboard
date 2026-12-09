@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Session } from '@switchboard/domain/model';
+import type { Session } from '@volant/domain/model';
 import { ClaudeReports } from '../reports.js';
 import { heldRecord } from '../record.js';
 
@@ -39,7 +39,7 @@ describe("a Claude session's reports (PRD R93)", () => {
   it('refuses any other copy and reads the roster, which adopts a held process\'s own ID changes', () => {
     const { claude, rosterReads } = reports();
 
-    expect(claude.authorize(session(), copy('cleared-uuid'))).toBe('Session cleared- is not the session Switchboard started, so the report was not recorded.');
+    expect(claude.authorize(session(), copy('cleared-uuid'))).toBe('Session cleared- is not the session Volant Code started, so the report was not recorded.');
     expect(rosterReads).toHaveLength(1);
   });
 });
@@ -53,7 +53,7 @@ describe("a Claude session's session-start hook (PRD R23)", () => {
     expect(claude.restore(held, 'resume')).toEqual({ session: held, text: 'rules of s1' });
   });
 
-  it('gives nothing to a session Switchboard did not hold', () => {
+  it('gives nothing to a session Volant Code did not hold', () => {
     const { claude } = reports();
 
     expect(claude.restore(session({ providerRecord: null }), 'compact')).toBeNull();

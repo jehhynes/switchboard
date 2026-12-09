@@ -2,24 +2,24 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { PANEL_PROMPT, conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
-import type { RosterEntry, Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { launchOptions } from '@switchboard/domain/transitions/sessionStart';
+import { PANEL_PROMPT, conversationRules, markerState, projectSlug, readMarkers } from '@volant/claude';
+import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
+import { BACKOFF_MS, CLI_MARGIN_MS } from '@volant/domain/transitions/limit';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { launchOptions } from '@volant/domain/transitions/sessionStart';
 import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
-import { describeGithub } from '@switchboard/github';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
-import type { ContextResult, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Session, Ticket } from '@switchboard/domain/model';
-import type { SessionRunner, StartAction } from '@switchboard/domain/contract/provider';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
+import { describeGithub } from '@volant/github';
+import { recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
+import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Session, Ticket } from '@volant/domain/model';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -53,7 +53,7 @@ describe('Services', () => {
     expect(snapshot.workItems[0]).toMatchObject({ id: 1, status: 'running', ticket: { sourceKey: '8' }, triage: { playbook: 'dev:develop' }, sessions: [{ id: 's1' }] });
     expect(snapshot.playbooks).toEqual([{ name: 'dev:develop', description: 'Build it' }]);
     expect(snapshot.repoRoots).toEqual(['D:/git/widgets']);
-    expect(services.reports.reportCommand()).toBe(`node "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
+    expect(services.reports.reportCommand()).toBe(`node "${join(home, '.volant').replaceAll('\\', '/')}/server.js" report`);
   });
 
   it('triages the pool, lists it oldest first, and starts the triaged playbook on a pick with fake runners', async () => {
@@ -77,12 +77,12 @@ describe('Services', () => {
     const { args } = holder.spawns[0]!;
     const appended = args[args.indexOf('--append-system-prompt') + 1]!;
     const contract = appended.slice(0, appended.indexOf(`\n\n${PANEL_PROMPT}`));
-    expect(contract).toMatch(/^Report to Switchboard with these commands:\n- .* stage s1 /);
+    expect(contract).toMatch(/^Report to Volant Code with these commands:\n- .* stage s1 /);
     expect(args.at(-1)).toBe('Build 8.');
     expect(store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'running' });
     // After a compaction, the hook gets the contract the session started with, then the conversation rules (mechanics M30).
     expect(services.reports.contract(store.sessions.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
-    expect(services.reports.contract('not-a-switchboard-session')).toBeNull();
+    expect(services.reports.contract('not-a-volant-session')).toBeNull();
     expect(services.snapshot().pool.map((entry) => entry.ticket.sourceKey)).toEqual(['9']);
     expect(services.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
   });
@@ -320,7 +320,7 @@ describe('Services', () => {
     cfg.settings.sources['jira'] = { ...cfg.settings.sources['github']!, kind: 'jira' };
     const { services } = setup(cfg);
 
-    expect(services.snapshot().errors.sources).toEqual({ jira: 'Switchboard has no source kind jira.' });
+    expect(services.snapshot().errors.sources).toEqual({ jira: 'Volant Code has no source kind jira.' });
   });
 
   it('polls a second source of one kind under its own name, with its own tickets and toggle (PRD R3)', async () => {
@@ -393,7 +393,7 @@ describe('Services', () => {
   });
 
   it("fails a start in a pattern's folder that holds no clone, naming the repository, and starts one that does (PRD R21)", async () => {
-    const root = mkdtempSync(join(tmpdir(), 'switchboard-clone-'));
+    const root = mkdtempSync(join(tmpdir(), 'volant-clone-'));
     const forward = root.split(String.fromCharCode(92)).join('/');
     try {
       const cfg = config();
@@ -436,13 +436,13 @@ describe('Services', () => {
     const settings = { ...config().settings };
     settings.sources = {
       github: { ...settings.sources['github']!, options: { repo: 'acme/widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } }, identity: describeGithub({ repo: 'acme/widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } }) },
-      personal: { ...settings.sources['github']!, options: { repo: 'work-login/switchboard' }, identity: describeGithub({ repo: 'work-login/switchboard' }) },
+      personal: { ...settings.sources['github']!, options: { repo: 'work-login/volant' }, identity: describeGithub({ repo: 'work-login/volant' }) },
     };
 
-    expect(repoKeysOf(settings, { github: ['acme/widgets', 'acme/widgets-test', 'alice/tools'], personal: ['work-login/switchboard', 'bob/tools'] }, { github: 'gh' })).toEqual({
+    expect(repoKeysOf(settings, { github: ['acme/widgets', 'acme/widgets-test', 'alice/tools'], personal: ['work-login/volant', 'bob/tools'] }, { github: 'gh' })).toEqual({
       labels: { github: 'gh' },
-      defaultRepositories: { github: 'acme/widgets', personal: 'work-login/switchboard' },
-      prefixes: { 'acme/widgets-dashboard': 'dash', 'acme/widgets': 'widgets', 'acme/widgets-test': 'widgets-test', 'work-login/switchboard': 'switchboard' },
+      defaultRepositories: { github: 'acme/widgets', personal: 'work-login/volant' },
+      prefixes: { 'acme/widgets-dashboard': 'dash', 'acme/widgets': 'widgets', 'acme/widgets-test': 'widgets-test', 'work-login/volant': 'volant' },
     });
   });
 });

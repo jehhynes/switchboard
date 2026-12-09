@@ -1,7 +1,7 @@
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
-import { FRAME_HOLES_MAX } from '@switchboard/shared/routes/embedding';
-import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@switchboard/shared/routes/embedding';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
+import { FRAME_HOLES_MAX } from '@volant/shared/routes/embedding';
+import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@volant/shared/routes/embedding';
 import { frameUrl } from './linkTab.js';
 import type { FrameLink, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';
@@ -24,7 +24,7 @@ export interface BrowserIdentity {
 }
 
 /**
- * Whether this browser can install the Switchboard extension that embedded link tabs need (architecture.md § Embedded link tabs): Chromium on a
+ * Whether this browser can install the Volant Code extension that embedded link tabs need (architecture.md § Embedded link tabs): Chromium on a
  * desktop, as Chrome and Edge on Windows, macOS, Linux and ChromeOS. Safari, Firefox, every iOS and iPadOS browser and Chromium on Android cannot.
  * Read from User-Agent Client Hints where the browser has them (Chromium in a secure context), else from the user agent string; an iPad's Safari
  * names itself a Mac but never Chrome. Chrome on Android in desktop mode, the default on large tablets, names itself desktop Linux in both, so a
@@ -180,7 +180,7 @@ export class IframeBrowser {
     if (this.#hosted && sites !== this.#sites()) { void this.renew(); return; }
     this.#requestedSites = sites;
     const ok = reply?.ok === true;
-    this.deps.tabs.answered(ok, ok ? '' : String(reply?.error ?? 'Install the Switchboard browser extension in this browser, then select Retry.'));
+    this.deps.tabs.answered(ok, ok ? '' : String(reply?.error ?? 'Install the Volant Code browser extension in this browser, then select Retry.'));
   }
   /** Lets go of the tabs, kept for when their work item is followed again, as after the host's reconnect, which discards the frame. */
   #discard(): void {
@@ -188,7 +188,7 @@ export class IframeBrowser {
     this.#discardFrame();
   }
   #discardFrame(): void {
-    if (this.#hosted) postToHost({ type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [] });
+    if (this.#hosted) postToHost({ type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [] });
   }
   requireReload(): void {
     this.configure(false);
@@ -230,7 +230,7 @@ export class IframeBrowser {
   place(cover: FrameCover | null): void {
     if (!this.#hosted) return;
     const rect = cover !== null && !cover.hide && this.ready && this.#slot?.isConnected === true ? this.#slot.getBoundingClientRect() : null;
-    const tabs: FrameReport = { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url) };
+    const tabs: FrameReport = { type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url) };
     postToHost(rect === null || cover === null ? tabs : { ...tabs, url: this.selected, left: rect.left, top: rect.top, width: rect.width, height: rect.height, holes: cover.holes, dim: cover.dim, modal: cover.modal });
   }
   dispose(): void {

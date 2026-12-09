@@ -1,10 +1,10 @@
-import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
-import { githubLinkKinds } from '@switchboard/github/links';
+import { linkKindRegistry } from '@volant/domain/links/linkKinds';
+import { githubLinkKinds } from '@volant/github/links';
 import { loadConsole } from './console/consoleFeature.js';
 import { loadDiff, loadMermaid, startPage } from './main.js';
 
 // The page started: the boot screen in index.html (src/pwa/boot.js) gives way to the page's own.
-(window as unknown as { switchboardStarted: boolean }).switchboardStarted = true;
+(window as unknown as { volantStarted: boolean }).volantStarted = true;
 document.getElementById('boot')?.remove();
 
 startPage(document.getElementById('root')!, {
@@ -16,7 +16,7 @@ startPage(document.getElementById('root')!, {
   loadMermaid,
   loadConsole,
   loadDiff,
-  build: document.querySelector<HTMLMetaElement>('meta[name="switchboard-build"]')?.content || null,
+  build: document.querySelector<HTMLMetaElement>('meta[name="volant-build"]')?.content || null,
   reload: () => location.reload(),
 });
 

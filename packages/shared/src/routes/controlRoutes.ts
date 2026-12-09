@@ -21,7 +21,7 @@ export type ReportBody = { sessionId: string; kind: string } & Record<string, un
 export interface HeldSession {
   /** The ID the holder holds the terminal under. */
   terminal: string;
-  /** The Switchboard session the terminal belongs to, from its owner data; the terminal's own ID for one spawned without owner data. */
+  /** The Volant Code session the terminal belongs to, from its owner data; the terminal's own ID for one spawned without owner data. */
   session: string;
   /** The terminal's part in its session, from its owner data: `agent` for the session's own process, `console` for a client of it; null without owner data. */
   role: string | null;
@@ -62,7 +62,7 @@ const environmentOf = (body: unknown): CallerEnvironment => {
 };
 const identitySchema = objectOf<ServerIdentity>({ server: stringSchema, protocol: numberSchema, version: stringSchema, pid: numberSchema });
 
-/** The server's identity, without the token, so a client can tell a Switchboard server on the recorded port. */
+/** The server's identity, without the token, so a client can tell a Volant Code server on the recorded port. */
 export const SERVER: ControlRoute<Record<string, never>, ServerIdentity, 'GET'> = { method: 'GET', path: '/server', input: anything, response: identitySchema, access: { localOnly: true, control: 'none', scope: 'none' } };
 
 /** The server's identity, with the token, which a client checks before it trusts the record. */

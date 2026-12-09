@@ -37,7 +37,7 @@ export const LAYERS = {
 
 /**
  * The layers each layer's production code imports. A module imports core's Node-only subpaths and the holder's client entry; the holder
- * imports only `@switchboard/core/folders/answers` from core; the server imports the page's asset list from web. `app`, the server's
+ * imports only `@volant/core/folders/answers` from core; the server imports the page's asset list from web. `app`, the server's
  * composition root and CLI, imports every layer.
  */
 export const MAY_IMPORT = {
@@ -56,7 +56,7 @@ export const MAY_IMPORT = {
 export const ENTRY_FILES = ['packages/web/src/entry.ts', 'extensions/chrome/src/entry.ts', 'extensions/firefox/src/entry.ts'];
 
 /** The modules that declare routes, events and their schemas, which a route or event declaration imports. */
-const DECLARATIONS = new Set(['@switchboard/shared/routes/route', '@switchboard/shared/routes/event', '@switchboard/shared/routes/schema']);
+const DECLARATIONS = new Set(['@volant/shared/routes/route', '@volant/shared/routes/event', '@volant/shared/routes/schema']);
 
 /** The implementations' names: providers, sources and code hosts, the built-in sources, and Codex's execution. */
 const NAMES = new Set(['claude', 'codex', 'github', 'zoho', 'adhoc', 'schedule', 'app-server']);
@@ -227,14 +227,14 @@ function refusal(from, path, specifier, typeOnlyImport, target) {
   if (to === from) return null;
   if (target.relative && to.layer !== layer) return `a relative path does not leave its layer; import ${to.name ?? to.dir} by name`;
   if (to.layer === 'module') {
-    if (ENTRY_FILES.includes(path)) return target.subpath === 'links' ? null : "the page's and the extension's entry files import only a module's links entry, such as @switchboard/github/links";
+    if (ENTRY_FILES.includes(path)) return target.subpath === 'links' ? null : "the page's and the extension's entry files import only a module's links entry, such as @volant/github/links";
     return layer === 'app' ? null : ROOTS;
   }
   if (!MAY_IMPORT[layer].includes(to.layer)) return `${layer} imports only ${listed(MAY_IMPORT[layer])}`;
-  if (layer === 'holder' && to.layer === 'core' && target.subpath !== 'folders/answers') return 'the holder imports only @switchboard/core/folders/answers from core';
-  if (layer === 'module' && to.layer === 'holder' && target.subpath !== '') return "a module imports only the holder's client entry, @switchboard/holder";
+  if (layer === 'holder' && to.layer === 'core' && target.subpath !== 'folders/answers') return 'the holder imports only @volant/core/folders/answers from core';
+  if (layer === 'module' && to.layer === 'holder' && target.subpath !== '') return "a module imports only the holder's client entry, @volant/holder";
   if (layer === 'domain' && DECLARATIONS.has(specifier)) return 'domain declares no route or event, so it imports no route, event or schema declaration module';
-  if (layer === 'domain' && specifier.startsWith('@switchboard/shared/routes/') && !typeOnlyImport) return 'domain declares no route or event, so it imports only types from a route file';
+  if (layer === 'domain' && specifier.startsWith('@volant/shared/routes/') && !typeOnlyImport) return 'domain declares no route or event, so it imports only types from a route file';
   return null;
 }
 

@@ -36,7 +36,7 @@ describe('NeedsAlerts', () => {
     alerts.published(running);
     alerts.published(blocked);
 
-    expect(page.at(-1)).toEqual(expect.objectContaining({ type: 'needs', items: [{ workItemId: 1, message: `Switchboard: ${blocked.workItems[0]!.ticket.title} — Blocked` }], sound: true }));
+    expect(page.at(-1)).toEqual(expect.objectContaining({ type: 'needs', items: [{ workItemId: 1, message: `Volant Code: ${blocked.workItems[0]!.ticket.title} — Blocked` }], sound: true }));
     expect(other.some((frame) => frame.type === 'needs')).toBe(false);
     await new Promise((resolve) => setImmediate(resolve));
     expect(notified).toEqual([]);

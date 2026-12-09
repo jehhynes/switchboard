@@ -41,7 +41,7 @@ describe("New session in this work item… in a work item (architecture.md § We
     const before = h.item(1);
     const start = startOf(h.act({ type: 'item-session', workItemId: 1, prompt: '  Why did the build fail?  ' }));
 
-    expect(start).toMatchObject({ workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets-wt/15619', name: 'switchboard · dev:develop · github 15619', providerRecord: heldRecord(false) });
+    expect(start).toMatchObject({ workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets-wt/15619', name: 'volant · dev:develop · github 15619', providerRecord: heldRecord(false) });
     expect(start.prompt).toContain('Why did the build fail?');
     expect(start.prompt).not.toContain('/sb-plan');
     expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual([setup, task, start.sessionId]);

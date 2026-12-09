@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PICKER_FILES } from '@switchboard/shared/routes/sessionInputRoutes';
+import { PICKER_FILES } from '@volant/shared/routes/sessionInputRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { findFiles, pickerFilesRoute } from '../filePicker.js';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';

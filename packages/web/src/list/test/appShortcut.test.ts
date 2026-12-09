@@ -9,19 +9,19 @@ describe('app shortcut download sheet', () => {
   afterEach(() => { render(null, root); root.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
   it('gets the real client icon path before downloading with an explicit profile and this browser', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows Chrome/158 Edg/158');
-    const prepare = vi.fn(async () => ({ icon: 'D:\\Downloads\\Switchboard\\switchboard.ico' }));
+    const prepare = vi.fn(async () => ({ icon: 'D:\\Downloads\\Volant Code\\volant.ico' }));
     const save = vi.fn();
     render(h(AppShortcut, { dismiss: () => {}, prepare, save }), root);
     await act(async () => root.querySelector<HTMLButtonElement>('button.primary')!.click());
     expect(prepare).toHaveBeenCalledWith('ico');
     const url = new URL(save.mock.calls[0]![0], location.origin);
-    expect(url.pathname).toBe('/page/switchboard-shortcut.zip');
-    expect(Object.fromEntries(url.searchParams)).toEqual({ browser: 'edge', profile: 'Default', installation: 'standard', icon: 'D:\\Downloads\\Switchboard\\switchboard.ico' });
+    expect(url.pathname).toBe('/page/volant-shortcut.zip');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ browser: 'edge', profile: 'Default', installation: 'standard', icon: 'D:\\Downloads\\Volant Code\\volant.ico' });
     expect(root.querySelector('[role="status"]')?.textContent).toContain('Keep the icon');
   });
   it('on Linux asks for the PNG icon and downloads a Chrome launcher without Windows options', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64) Chrome/158');
-    const prepare = vi.fn(async () => ({ icon: '/home/alex/Downloads/Switchboard/switchboard.png' }));
+    const prepare = vi.fn(async () => ({ icon: '/home/alex/Downloads/Volant Code/volant.png' }));
     const save = vi.fn();
     render(h(AppShortcut, { dismiss: () => {}, prepare, save }), root);
     expect(root.querySelector('select')!.value).toBe('linux');
@@ -30,7 +30,7 @@ describe('app shortcut download sheet', () => {
     await act(async () => root.querySelector<HTMLButtonElement>('button.primary')!.click());
     expect(prepare).toHaveBeenCalledWith('png');
     const url = new URL(save.mock.calls[0]![0], location.origin);
-    expect(Object.fromEntries(url.searchParams)).toEqual({ system: 'linux', browser: 'chrome', profile: 'Default', icon: '/home/alex/Downloads/Switchboard/switchboard.png' });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ system: 'linux', browser: 'chrome', profile: 'Default', icon: '/home/alex/Downloads/Volant Code/volant.png' });
   });
   it('on Linux accepts a profile directory with dots but not . or ..', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64) Chrome/158');
@@ -43,7 +43,7 @@ describe('app shortcut download sheet', () => {
   });
   it('switches from Windows to Linux in the dialog', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows Chrome/158');
-    const prepare = vi.fn(async () => ({ icon: '/home/alex/Downloads/Switchboard/switchboard.png' }));
+    const prepare = vi.fn(async () => ({ icon: '/home/alex/Downloads/Volant Code/volant.png' }));
     const save = vi.fn();
     render(h(AppShortcut, { dismiss: () => {}, prepare, save }), root);
     const system = root.querySelector('select')!;
@@ -68,7 +68,7 @@ describe('app shortcut download sheet', () => {
     const save = vi.fn();
     render(h(AppShortcut, { dismiss: () => {}, prepare: async () => null, save }), root);
     await act(async () => root.querySelector<HTMLButtonElement>('button.primary')!.click());
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Reload the Switchboard browser extension');
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Reload the Volant Code browser extension');
     expect(root.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(false);
     expect(save).not.toHaveBeenCalled();
   });
@@ -79,13 +79,13 @@ describe('app shortcut download sheet', () => {
     render(h(AppShortcut, { dismiss: () => {}, prepare: () => pending, save }), root);
     await act(() => root.querySelector<HTMLButtonElement>('button.primary')!.click());
     await act(() => render(null, root));
-    await act(async () => { finish({ icon: 'C:\\Downloads\\Switchboard\\switchboard.ico' }); await pending; });
+    await act(async () => { finish({ icon: 'C:\\Downloads\\Volant Code\\volant.ico' }); await pending; });
     expect(save).not.toHaveBeenCalled();
   });
   it('asks the extension for the requested icon format', async () => {
-    const sendMessage = vi.fn((_id: string, _message: unknown, callback: (answer: unknown) => void) => callback({ icon: '/home/alex/Downloads/Switchboard/switchboard.png' }));
+    const sendMessage = vi.fn((_id: string, _message: unknown, callback: (answer: unknown) => void) => callback({ icon: '/home/alex/Downloads/Volant Code/volant.png' }));
     vi.stubGlobal('chrome', { runtime: { sendMessage } });
-    expect(await shortcutIcon('png')).toEqual({ icon: '/home/alex/Downloads/Switchboard/switchboard.png' });
+    expect(await shortcutIcon('png')).toEqual({ icon: '/home/alex/Downloads/Volant Code/volant.png' });
     expect(sendMessage).toHaveBeenLastCalledWith('hlbibnhgkgnjkbfledhgjblacloneije', { type: 'iframe-shortcut', format: 'png' }, expect.any(Function));
     await shortcutIcon();
     expect(sendMessage).toHaveBeenLastCalledWith('hlbibnhgkgnjkbfledhgjblacloneije', { type: 'iframe-shortcut', format: 'ico' }, expect.any(Function));

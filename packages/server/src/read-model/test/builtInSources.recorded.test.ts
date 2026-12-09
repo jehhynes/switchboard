@@ -1,17 +1,17 @@
 import type { FlowEvent } from '../../flow/flow.js';
 import type { TicketHistory } from '../../db/store.js';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Settings } from '@switchboard/domain/settings/settings';
-import type { Ticket } from '@switchboard/domain/model';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Settings } from '@volant/domain/settings/settings';
+import type { Ticket } from '@volant/domain/model';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { handle } from '../../flow/flow.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { parseSettings } from '@switchboard/domain/settings/settings';
-import { providerValues } from '@switchboard/domain/providers/provider';
-import { reportTools } from '@switchboard/domain/reports/reports';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@switchboard/claude';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { parseSettings } from '@volant/domain/settings/settings';
+import { providerValues } from '@volant/domain/providers/provider';
+import { reportTools } from '@volant/domain/reports/reports';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@volant/claude';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { historyView } from '../history.js';
 import { pageList, readModel } from '../readModel.js';
@@ -22,7 +22,7 @@ import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
-// The tickets of Switchboard's built-in sources, prompts (the ad-hoc source) and schedules, as rows, History, VS Code workspace names and
+// The tickets of Volant Code's built-in sources, prompts (the ad-hoc source) and schedules, as rows, History, VS Code workspace names and
 // rendered prompts show them (PRD R6, R68, R81, R82, R83, R122, R126).
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();

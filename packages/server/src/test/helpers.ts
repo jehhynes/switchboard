@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SessionRunner } from '@switchboard/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/provider';
 import type { Activity } from '../activity.js';
 
 /** The built-in providers as the server registers them, with a stub mark. */
@@ -20,7 +20,7 @@ export const SERVICE_PROVIDERS = [
 export const PROVIDER_LABELS: Record<string, string> = { claude: 'Claude', codex: 'Codex' };
 
 export function tempHome(): { home: string; remove(): void } {
-  const home = mkdtempSync(join(tmpdir(), 'switchboard-home-'));
+  const home = mkdtempSync(join(tmpdir(), 'volant-home-'));
 
   return { home, remove: () => rmSync(home, { recursive: true, force: true }) };
 }

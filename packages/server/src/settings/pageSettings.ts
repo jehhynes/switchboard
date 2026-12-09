@@ -1,5 +1,5 @@
-import type { ViewSettings, WebSettings } from '@switchboard/domain/settings/settings';
-import { SETTINGS, SETTINGS_RELOADED } from '@switchboard/shared/routes/pageEvents';
+import type { ViewSettings, WebSettings } from '@volant/domain/settings/settings';
+import { SETTINGS, SETTINGS_RELOADED } from '@volant/shared/routes/pageEvents';
 import type { PageHub } from '../page/pageHub.js';
 
 /** The settings the page's views read, from `web`. */

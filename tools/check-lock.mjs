@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** Set for the checks a slot holder starts, so a nested `npm run verify` does not wait on its own parent. */
-export const HELD = 'SWITCHBOARD_CHECK_SLOT';
+export const HELD = 'VOLANT_CHECK_SLOT';
 /** A lock with no process ID yet, left by a holder killed while it wrote one, is taken over this long after it was made. */
 const EMPTY_MS = 10_000;
 /** A lock is taken over this long after it was made even while its process ID runs, which may be another process that reused it. */
@@ -17,14 +17,14 @@ const HELD_MS = 60 * 60 * 1000;
  * Waits for one of `slots` lock files in `dir` and returns a function that frees it; the slot is also freed when the
  * process exits. A lock whose process is gone, or older than HELD_MS, is taken over. Returns a no-op when the environment says a parent holds one.
  */
-export function takeSlot({ dir = tmpdir(), slots = Number(process.env.SWITCHBOARD_CHECK_SLOTS) || 1, env = process.env, pid = process.pid, alive = processAlive, sleep = sleepSync, log = console.log, pollMs = 1000, now = Date.now } = {}) {
+export function takeSlot({ dir = tmpdir(), slots = Number(process.env.VOLANT_CHECK_SLOTS) || 1, env = process.env, pid = process.pid, alive = processAlive, sleep = sleepSync, log = console.log, pollMs = 1000, now = Date.now } = {}) {
   if (env[HELD]) return () => {};
 
   let waited = false;
 
   for (;;) {
     for (let n = 1; n <= slots; n++) {
-      const path = join(dir, `switchboard-check-${n}.lock`);
+      const path = join(dir, `volant-check-${n}.lock`);
 
       if (tryLock(path, pid, alive, now)) {
         env[HELD] = path;
@@ -119,7 +119,7 @@ function holders(dir, slots) {
   const pids = [];
 
   for (let n = 1; n <= slots; n++) {
-    const pid = owner(join(dir, `switchboard-check-${n}.lock`));
+    const pid = owner(join(dir, `volant-check-${n}.lock`));
 
     if (pid !== null) pids.push(`pid ${pid}`);
   }

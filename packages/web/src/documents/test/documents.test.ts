@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { PageEvent } from '@volant/shared/routes/pageEvents';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { Store } from '../../shell/store.js';
 import type { SavedTabs } from '../../tabs/tabCommands.js';
 import { documents } from '../documents.js';
@@ -13,7 +13,7 @@ import { markdownHandlers, showKindPane } from '../../test/pageFixtures.js';
 import { mount } from '../../shell/island.js';
 import { pageMoments } from '../../shell/moments.js';
 
-const SEEN = 'switchboard.artifactsSeen';
+const SEEN = 'volant.artifactsSeen';
 const artifact = (path: string, updatedAt: number): ArtifactView => ({ path, owner: 'chat', kind: 'note', title: path, ext: 'md', type: 'markdown', updatedAt });
 const ok: Answer = { status: 200, body: { tabs: { tab: null, closed: [] } }, failure: null };
 type Closed = { path: string; updatedAt: number };

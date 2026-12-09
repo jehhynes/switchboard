@@ -2,23 +2,23 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { conversationRules, markerState, projectSlug, readMarkers } from '@switchboard/claude';
-import type { RosterEntry, Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { launchOptions } from '@switchboard/domain/transitions/sessionStart';
+import { conversationRules, markerState, projectSlug, readMarkers } from '@volant/claude';
+import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
+import { BACKOFF_MS, CLI_MARGIN_MS } from '@volant/domain/transitions/limit';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { launchOptions } from '@volant/domain/transitions/sessionStart';
 import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
-import type { ContextResult, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Session, Ticket } from '@switchboard/domain/model';
-import type { SessionRunner, StartAction } from '@switchboard/domain/contract/provider';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
+import { recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
+import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Session, Ticket } from '@volant/domain/model';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -101,11 +101,11 @@ describe('Services', () => {
     const codex = new FakeCodex();
     const { services } = setup(config({ installHooks: true }), () => T0, undefined, codex);
 
-    codex.trustError = "Codex did not trust Switchboard's hooks: no app-server";
+    codex.trustError = "Codex did not trust Volant Code's hooks: no app-server";
     await services.startup();
 
     expect(readFileSync(join(home, '.codex', 'hooks.json'), 'utf8')).toContain('contract.mjs');
-    expect(services.snapshot().errors.hooks).toBe("Codex did not trust Switchboard's hooks: no app-server");
+    expect(services.snapshot().errors.hooks).toBe("Codex did not trust Volant Code's hooks: no app-server");
   });
 
   it('trusts Codex hooks with the CLI sessions.codexPath names, and trusts them again when the setting changes', async () => {
@@ -206,12 +206,12 @@ describe('Services', () => {
 
     cli.nodeResult = { code: null, stdout: '', stderr: 'spawn node ENOENT', missing: true, timedOut: false };
     await services.startup();
-    expect(services.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code and Codex get from the server, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
+    expect(services.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code and Codex get from the server, so Volant Code's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
 
     cli.nodeResult = fail('bad option');
     services.config.apply(config({ nodePath: '/opt/node/bin/node' }));
     await activity.settled();
-    expect(services.snapshot().errors.hooks).toBe("/opt/node/bin/node --version failed, so Switchboard's hooks and session reports may not run: bad option.");
+    expect(services.snapshot().errors.hooks).toBe("/opt/node/bin/node --version failed, so Volant Code's hooks and session reports may not run: bad option.");
 
     cli.nodeResult = ok('v24.0.0\n');
     services.config.apply(config({ nodePath: '/usr/local/bin/node' }));
@@ -256,7 +256,7 @@ describe('Services', () => {
     await activity.settled();
 
     expect(cli.nodeEnvs.slice(1).map(firstOnPath).sort()).toEqual([bin, undefined].sort());
-    expect(services.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code gets from the server, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
+    expect(services.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code gets from the server, so Volant Code's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
   });
 
   it("writes a new sessions.nodePath into both agents' hooks and the report command on reload", async () => {
@@ -274,7 +274,7 @@ describe('Services', () => {
 
     expect(claudeCommands()).toEqual([node]);
     expect(codex.trustCalls).toBe(2);
-    expect(services.reports.reportCommand()).toBe(`${node} "${join(home, '.switchboard').replaceAll('\\', '/')}/server.js" report`);
+    expect(services.reports.reportCommand()).toBe(`${node} "${join(home, '.volant').replaceAll('\\', '/')}/server.js" report`);
   });
 
   it('installs both agents\' hooks when sessions.installHooks turns on, and drops their errors when it turns off', async () => {
@@ -285,12 +285,12 @@ describe('Services', () => {
     expect(existsSync(join(home, '.claude', 'settings.json'))).toBe(false);
     expect(codex.trustCalls).toBe(0);
 
-    codex.trustError = 'Codex did not trust Switchboard\'s hooks: no app-server';
+    codex.trustError = 'Codex did not trust Volant Code\'s hooks: no app-server';
     services.config.apply(config({ installHooks: true }));
     await activity.settled();
     expect(Object.keys(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks)).toHaveLength(13);
     expect(codex.trustCalls).toBe(1);
-    expect(services.snapshot().errors.hooks).toBe("Codex did not trust Switchboard's hooks: no app-server");
+    expect(services.snapshot().errors.hooks).toBe("Codex did not trust Volant Code's hooks: no app-server");
 
     services.config.apply(config({ installHooks: true, concurrency: 1 }));
     await activity.settled();
@@ -311,7 +311,7 @@ describe('Services', () => {
     services.config.apply(config({ installHooks: true }));
     await vi.waitFor(() => expect(held).toHaveLength(1));
     services.config.apply(config({ installHooks: false }));
-    held[0]!("Codex did not trust Switchboard's hooks: no app-server");
+    held[0]!("Codex did not trust Volant Code's hooks: no app-server");
     await activity.settled();
 
     expect(services.snapshot().errors.hooks).toBeNull();
@@ -335,6 +335,6 @@ describe('Services', () => {
 
     await services.startup();
 
-    expect(services.snapshot().errors.hooks).toMatch(/^Switchboard could not add its hooks to .*settings\.json: EISDIR/);
+    expect(services.snapshot().errors.hooks).toMatch(/^Volant Code could not add its hooks to .*settings\.json: EISDIR/);
   });
 });

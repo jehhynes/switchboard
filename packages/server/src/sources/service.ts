@@ -1,9 +1,9 @@
-import type { AssignmentLookup, PolledTicket, Source } from '@switchboard/domain/contract/source';
+import type { AssignmentLookup, PolledTicket, Source } from '@volant/domain/contract/source';
 import type { FlowEvent } from '../flow/flow.js';
 import type { Store } from '../db/store.js';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Settings, SourceSettings } from '@switchboard/domain/settings/settings';
-import { defaultRepository, repoOf, ticketRoot } from '@switchboard/domain/git/repo';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Settings, SourceSettings } from '@volant/domain/settings/settings';
+import { defaultRepository, repoOf, ticketRoot } from '@volant/domain/git/repo';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { noKind } from './plugins.js';
@@ -27,7 +27,7 @@ export interface SourcesDeps {
   /** The settings in force; with an invalid file, the previous settings stay in force and `settingsError` says why. */
   config(): { settings: Pick<Settings, 'sources'>; settingsError: string | null };
   store: SourceStore;
-  /** Builds a polling source from its settings, or says why it cannot. Null for a source kind Switchboard does not know. */
+  /** Builds a polling source from its settings, or says why it cannot. Null for a source kind Volant Code does not know. */
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
   git: Git;
   /** The server's running operations; every source read runs under it. */

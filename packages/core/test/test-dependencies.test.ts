@@ -14,10 +14,10 @@ function write(path: string, text: string): void {
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'test-dependencies-'));
   write('packages/core/package.json', JSON.stringify({
-    name: '@switchboard/core',
-    dependencies: { '@switchboard/protocol': '*' },
-    devDependencies: { '@switchboard/conversation': '*' },
-    switchboard: { testDependencies: ['@switchboard/claude'] },
+    name: '@volant/core',
+    dependencies: { '@volant/protocol': '*' },
+    devDependencies: { '@volant/conversation': '*' },
+    volant: { testDependencies: ['@volant/claude'] },
   }));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -29,44 +29,44 @@ describe('core test dependencies', () => {
 
   it('passes declared dependencies, test dependencies and imports of core itself', () => {
     write('packages/core/src/settings/test/settings.test.ts', `
-      import '@switchboard/protocol';
-      import type { Message } from '@switchboard/conversation/messages';
-      export { settings } from '@switchboard/claude/settings';
-      const core = import('@switchboard/core/settings');
+      import '@volant/protocol';
+      import type { Message } from '@volant/conversation/messages';
+      export { settings } from '@volant/claude/settings';
+      const core = import('@volant/core/settings');
     `);
     expect(checkCoreTestDependencies(root)).toEqual([]);
   });
 
   it('passes a workspace declared only as an optional dependency', () => {
-    write('packages/core/package.json', JSON.stringify({ name: '@switchboard/core', optionalDependencies: { '@switchboard/optional': '*' } }));
-    write('packages/core/test/optional.test.ts', "import '@switchboard/optional/entry';");
+    write('packages/core/package.json', JSON.stringify({ name: '@volant/core', optionalDependencies: { '@volant/optional': '*' } }));
+    write('packages/core/test/optional.test.ts', "import '@volant/optional/entry';");
 
     expect(checkCoreTestDependencies(root)).toEqual([]);
   });
 
   it.each([
-    "import { value } from '@switchboard/unlisted/entry';",
-    "import type { Value } from '@switchboard/unlisted';",
-    "export * from '@switchboard/unlisted';",
-    "const load = () => import('@switchboard/unlisted');",
-    "const value = require('@switchboard/unlisted/entry');",
-    "import value = require('@switchboard/unlisted');",
-    "type Value = import('@switchboard/unlisted').Value;",
+    "import { value } from '@volant/unlisted/entry';",
+    "import type { Value } from '@volant/unlisted';",
+    "export * from '@volant/unlisted';",
+    "const load = () => import('@volant/unlisted');",
+    "const value = require('@volant/unlisted/entry');",
+    "import value = require('@volant/unlisted');",
+    "type Value = import('@volant/unlisted').Value;",
   ])('refuses an undeclared workspace in a test import: %s', (source) => {
     write('packages/core/src/settings/test/settings.test.ts', source);
     expect(checkCoreTestDependencies(root)).toEqual([
-      'packages/core/src/settings/test/settings.test.ts imports @switchboard/unlisted, absent from packages/core/package.json dependencies and switchboard.testDependencies',
+      'packages/core/src/settings/test/settings.test.ts imports @volant/unlisted, absent from packages/core/package.json dependencies and volant.testDependencies',
     ]);
   });
 
   it('checks helpers and top-level tests without treating example text as imports', () => {
-    write('packages/core/test/helper.ts', "import '@switchboard/unlisted';");
-    write('packages/core/src/settings.test.ts', "import '@switchboard/another';");
-    write('packages/core/test/examples.test.ts', `// import '@switchboard/comment';\nconst example = "import '@switchboard/example';";`);
-    write('packages/core/src/production.ts', "import '@switchboard/production';");
+    write('packages/core/test/helper.ts', "import '@volant/unlisted';");
+    write('packages/core/src/settings.test.ts', "import '@volant/another';");
+    write('packages/core/test/examples.test.ts', `// import '@volant/comment';\nconst example = "import '@volant/example';";`);
+    write('packages/core/src/production.ts', "import '@volant/production';");
     expect(checkCoreTestDependencies(root)).toEqual([
-      'packages/core/src/settings.test.ts imports @switchboard/another, absent from packages/core/package.json dependencies and switchboard.testDependencies',
-      'packages/core/test/helper.ts imports @switchboard/unlisted, absent from packages/core/package.json dependencies and switchboard.testDependencies',
+      'packages/core/src/settings.test.ts imports @volant/another, absent from packages/core/package.json dependencies and volant.testDependencies',
+      'packages/core/test/helper.ts imports @volant/unlisted, absent from packages/core/package.json dependencies and volant.testDependencies',
     ]);
   });
 });

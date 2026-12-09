@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS } from '../../test/providers.js';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import type { Settings } from '@volant/domain/settings/settings';
 import { DEFAULT_EXPLORER_FOLDERS, explorerFolders, hiddenPath, insideFolders, learnExplorerFolder, shownIgnored } from '../explorer.js';
 import type { ExplorerDeps } from '../explorer.js';
 import type { PageScope } from '../../access/pageScopes.js';

@@ -4,7 +4,7 @@ import { dirname, join, posix, win32 } from 'node:path';
 import { supervisorAddress, supervisorOffPath } from '../lifecycle/supervise.js';
 
 /**
- * What the login start and the `switchboard:` link run: `<runtime> <bundle> start --no-wait --home=<home folder>`. They name no config folder, so `server.js start`
+ * What the login start and the `volant:` link run: `<runtime> <bundle> start --no-wait --home=<home folder>`. They name no config folder, so `server.js start`
  * reads config.json and `server.js config set` needs no new entries (architecture.md § Config folder).
  */
 export interface StartEntry {
@@ -15,7 +15,7 @@ export interface StartEntry {
 
 export interface AutostartDeps {
   platform: NodeJS.Platform;
-  /** The user's own home folder, whose Switchboard folder gets the plain entry names; another Switchboard folder's names carry its hash. */
+  /** The user's own home folder, whose Volant Code folder gets the plain entry names; another Volant Code folder's names carry its hash. */
   osHome: string;
   env: NodeJS.ProcessEnv;
   /** Runs a program without a shell and answers its exit code and output. */
@@ -34,7 +34,7 @@ export type Step =
   | { kind: 'remove'; path: string }
   | { kind: 'stop-supervisor'; address: string };
 
-/** What is registered now: each entry's command, or null when there is none, and whether this Switchboard folder's supervisor runs. */
+/** What is registered now: each entry's command, or null when there is none, and whether this Volant Code folder's supervisor runs. */
 export interface AutostartState {
   login: string | null;
   link: string | null;
@@ -43,11 +43,11 @@ export interface AutostartState {
 }
 
 export const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-export const LINK_KEY = 'HKCU\\Software\\Classes\\switchboard';
-export const LINK_SCHEME = 'x-scheme-handler/switchboard';
+export const LINK_KEY = 'HKCU\\Software\\Classes\\volant';
+export const LINK_SCHEME = 'x-scheme-handler/volant';
 
 /** The link's target names no URL argument, so nothing from a web page reaches the command. */
-export const LINK_URL = 'switchboard:start';
+export const LINK_URL = 'volant:start';
 
 function suffix(entry: StartEntry, osHome: string, platform: NodeJS.Platform): string {
   const resolve = platform === 'win32' ? win32.resolve : posix.resolve;
@@ -56,11 +56,11 @@ function suffix(entry: StartEntry, osHome: string, platform: NodeJS.Platform): s
   return same ? '' : createHash('sha256').update(resolve(entry.home)).digest('hex').slice(0, 8);
 }
 
-/** The Run key's value name: `Switchboard`, or `Switchboard <hash>` for another Switchboard folder, such as a test's. */
+/** The Run key's value name: `Volant Code`, or `Volant Code <hash>` for another Volant Code folder, such as a test's. */
 export function runValueName(entry: StartEntry, osHome: string): string {
   const hash = suffix(entry, osHome, 'win32');
 
-  return hash === '' ? 'Switchboard' : `Switchboard ${hash}`;
+  return hash === '' ? 'Volant Code' : `Volant Code ${hash}`;
 }
 
 export function startArguments(entry: StartEntry): string[] {
@@ -72,15 +72,15 @@ export function superviseArguments(entry: StartEntry): string[] {
   return [entry.runtime, entry.bundle, 'supervise', `--home=${entry.home}`];
 }
 
-/** The supervisor's scheduled task, `Switchboard supervisor`, or its systemd user unit, `switchboard-supervisor.service`; another Switchboard folder's carry its hash. */
+/** The supervisor's scheduled task, `Volant Code supervisor`, or its systemd user unit, `volant-supervisor.service`; another Volant Code folder's carry its hash. */
 export function supervisorName(entry: StartEntry, osHome: string, platform: NodeJS.Platform): string {
   const hash = suffix(entry, osHome, platform);
 
   if (platform === 'win32') {
-    return hash === '' ? 'Switchboard supervisor' : `Switchboard supervisor ${hash}`;
+    return hash === '' ? 'Volant Code supervisor' : `Volant Code supervisor ${hash}`;
   }
 
-  return hash === '' ? 'switchboard-supervisor.service' : `switchboard-supervisor-${hash}.service`;
+  return hash === '' ? 'volant-supervisor.service' : `volant-supervisor-${hash}.service`;
 }
 
 /**
@@ -88,7 +88,7 @@ export function supervisorName(entry: StartEntry, osHome: string, platform: Node
  * waits for it and exits with its exit code, which Task Scheduler's restart on failure reads.
  */
 export const HIDDEN_LAUNCHER = [
-  '// Written by server.js autostart on: runs the Switchboard supervisor with no window.',
+  '// Written by server.js autostart on: runs the Volant Code supervisor with no window.',
   "var shell = new ActiveXObject('WScript.Shell');",
   'var parts = [];',
   'for (var i = 0; i < WScript.Arguments.length; i++) {',
@@ -141,7 +141,7 @@ export function supervisorTaskXml(entry: StartEntry, deps: AutostartDeps): strin
     '<?xml version="1.0" encoding="UTF-16"?>',
     '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
     '  <RegistrationInfo>',
-    `    <Description>${xmlText(`Starts the Switchboard server for ${entry.home} again if it stops without server.js --stop. Written by server.js autostart on.`)}</Description>`,
+    `    <Description>${xmlText(`Starts the Volant Code server for ${entry.home} again if it stops without server.js --stop. Written by server.js autostart on.`)}</Description>`,
     '  </RegistrationInfo>',
     '  <Triggers>',
     '    <LogonTrigger>',
@@ -210,7 +210,7 @@ export function taskCommand(xml: string): string | null {
 export function supervisorUnit(entry: StartEntry): string {
   return [
     '[Unit]',
-    `Description=Starts the Switchboard server for ${entry.home} again if it stops without server.js --stop. Written by server.js autostart on.`,
+    `Description=Starts the Volant Code server for ${entry.home} again if it stops without server.js --stop. Written by server.js autostart on.`,
     'PartOf=graphical-session.target',
     'After=graphical-session.target',
     '',
@@ -230,7 +230,7 @@ export function supervisorUnit(entry: StartEntry): string {
 }
 
 /**
- * Whether a registered supervisor command runs this Switchboard folder's bundle: on Windows `"<wscript>" //B //Nologo //E:JScript "<launcher>" "<runtime>"
+ * Whether a registered supervisor command runs this Volant Code folder's bundle: on Windows `"<wscript>" //B //Nologo //E:JScript "<launcher>" "<runtime>"
  * "<bundle>" "supervise"`, elsewhere `"<runtime>" "<bundle>" "supervise"`, so a command that only mentions the bundle is another program's.
  */
 export function supervisesBundle(command: string, entry: StartEntry, platform: NodeJS.Platform): boolean {
@@ -267,14 +267,14 @@ function linuxPaths(entry: StartEntry, deps: AutostartDeps): { login: string; li
   const data = deps.env['XDG_DATA_HOME'] || join(deps.osHome, '.local', 'share');
 
   return {
-    login: join(config, 'autostart', hash === '' ? 'switchboard.desktop' : `switchboard-${hash}.desktop`),
-    link: join(data, 'applications', 'switchboard-link.desktop'),
+    login: join(config, 'autostart', hash === '' ? 'volant.desktop' : `volant-${hash}.desktop`),
+    link: join(data, 'applications', 'volant-link.desktop'),
     unit: join(config, 'systemd', 'user', supervisorName(entry, deps.osHome, deps.platform)),
   };
 }
 
 function desktopEntry(entry: StartEntry, extra: string[]): string {
-  return ['[Desktop Entry]', 'Type=Application', 'Name=Switchboard', 'Comment=Starts the Switchboard server', `Exec=${desktopExec(startArguments(entry))}`, 'Terminal=false', 'NoDisplay=true', ...extra, ''].join('\n');
+  return ['[Desktop Entry]', 'Type=Application', 'Name=Volant Code', 'Comment=Starts the Volant Code server', `Exec=${desktopExec(startArguments(entry))}`, 'Terminal=false', 'NoDisplay=true', ...extra, ''].join('\n');
 }
 
 function execOf(text: string): string | null {
@@ -315,7 +315,7 @@ export async function autostartState(entry: StartEntry, deps: AutostartDeps): Pr
   return { login: read(paths.login, execOf), link: read(paths.link, execOf), supervisor: read(paths.unit, execStartOf), supervising: await deps.supervisorRunning(supervisorAddress(entry.home, deps.platform)) };
 }
 
-/** Whether a registered command starts this Switchboard folder's server: its second quoted argument, the script Node runs, is this Switchboard folder's bundle. */
+/** Whether a registered command starts this Volant Code folder's server: its second quoted argument, the script Node runs, is this Volant Code folder's bundle. */
 export function namesBundle(command: string, entry: StartEntry, platform: NodeJS.Platform): boolean {
   const script = /^"[^"]*" "([^"]*)" "start"/.exec(command)?.[1];
 
@@ -331,7 +331,7 @@ export function onSteps(entry: StartEntry, deps: AutostartDeps): Step[] {
 
     return [
       { kind: 'run', command: reg, args: ['add', RUN_KEY, '/v', runValueName(entry, deps.osHome), '/t', 'REG_SZ', '/d', command, '/f'] },
-      { kind: 'run', command: reg, args: ['add', LINK_KEY, '/ve', '/t', 'REG_SZ', '/d', 'URL:Switchboard', '/f'] },
+      { kind: 'run', command: reg, args: ['add', LINK_KEY, '/ve', '/t', 'REG_SZ', '/d', 'URL:Volant Code', '/f'] },
       { kind: 'run', command: reg, args: ['add', LINK_KEY, '/v', 'URL Protocol', '/t', 'REG_SZ', '/d', '', '/f'] },
       { kind: 'run', command: reg, args: ['add', `${LINK_KEY}\\shell\\open\\command`, '/ve', '/t', 'REG_SZ', '/d', command, '/f'] },
       // The new definition replaces the old; a supervisor still running the old one stops, so the task's next run starts the new one now.
@@ -351,7 +351,7 @@ export function onSteps(entry: StartEntry, deps: AutostartDeps): Step[] {
   return [
     { kind: 'write', path: paths.login, content: desktopEntry(entry, ['X-GNOME-Autostart-enabled=true']) },
     { kind: 'write', path: paths.link, content: desktopEntry(entry, [`MimeType=${LINK_SCHEME};`]) },
-    { kind: 'run', command: 'xdg-mime', args: ['default', 'switchboard-link.desktop', LINK_SCHEME] },
+    { kind: 'run', command: 'xdg-mime', args: ['default', 'volant-link.desktop', LINK_SCHEME] },
     { kind: 'write', path: paths.unit, content: supervisorUnit(entry) },
     { kind: 'run', command: 'systemctl', args: ['--user', 'daemon-reload'] },
     { kind: 'run', command: 'systemctl', args: ['--user', 'enable', unit] },
@@ -362,7 +362,7 @@ export function onSteps(entry: StartEntry, deps: AutostartDeps): Step[] {
   ];
 }
 
-/** The steps that turn them off: each entry only while it starts this Switchboard folder's server, and this Switchboard folder's supervisor whatever started it. */
+/** The steps that turn them off: each entry only while it starts this Volant Code folder's server, and this Volant Code folder's supervisor whatever started it. */
 export function offSteps(entry: StartEntry, state: AutostartState, deps: AutostartDeps): Step[] {
   const steps: Step[] = [];
   const ours = state.link !== null && namesBundle(state.link, entry, deps.platform);
@@ -472,13 +472,13 @@ export async function applySteps(steps: readonly Step[], deps: AutostartDeps): P
 }
 
 export interface AutostartCli extends AutostartDeps {
-  /** The Switchboard folder's parent, resolved. */
+  /** The Volant Code folder's parent, resolved. */
   home: string;
   /** The runtime running the command, which the entries run. */
   runtime: string;
   /** Whether that runtime is VS Code's Electron. */
   electron: boolean;
-  /** The installed server, `<home folder>/.switchboard/server.js`. */
+  /** The installed server, `<home folder>/.volant/server.js`. */
   bundle: string;
   /** The config folder `server.js start` reads from config.json, imported first when there is none, or why config.json cannot be used. */
   configDir(persist: boolean): Promise<string | { error: string }>;
@@ -490,7 +490,7 @@ export interface AutostartCli extends AutostartDeps {
 export const AUTOSTART_USAGE = 'Usage: server.js autostart [on | off] [--dry-run]\n';
 
 /**
- * `server.js autostart`: shows, turns on or turns off the login-time start and the `switchboard:` link, which both run `server.js start` for this Switchboard folder with
+ * `server.js autostart`: shows, turns on or turns off the login-time start and the `volant:` link, which both run `server.js start` for this Volant Code folder with
  * the Node.js that runs this command, and the supervisor, which runs `server.js supervise` (architecture.md § Server lifecycle). `--dry-run` prints the changes and makes none. Exit codes: 0 done, 1
  * usage or refused, 3 a change failed.
  */
@@ -524,8 +524,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
     const running = state.supervising ? 'running' : 'not running';
 
     cli.out(
-      `Login start: ${state.login ?? 'off'}\nswitchboard: link: ${state.link === null ? 'off' : `${state.link}${ours ? '' : " (another Switchboard folder's server)"}`}\n` +
-        `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this Switchboard folder" : ''}` : `${state.supervisor} (${supervisor ? running : `another Switchboard folder's server; this Switchboard folder's is ${running}`})`}\n`,
+      `Login start: ${state.login ?? 'off'}\nvolant: link: ${state.link === null ? 'off' : `${state.link}${ours ? '' : " (another Volant Code folder's server)"}`}\n` +
+        `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this Volant Code folder" : ''}` : `${state.supervisor} (${supervisor ? running : `another Volant Code folder's server; this Volant Code folder's is ${running}`})`}\n`,
     );
     return 0;
   }
@@ -583,15 +583,15 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
   } else {
     const kept = [
       state.login !== null && !namesBundle(state.login, entry, cli.platform) ? 'login entry' : null,
-      state.link !== null && !ours ? 'switchboard: link' : null,
+      state.link !== null && !ours ? 'volant: link' : null,
       state.supervisor !== null && !supervisor ? (cli.platform === 'win32' ? 'supervisor task' : 'supervisor unit') : null,
     ].filter((one) => one !== null);
     const list = kept.length === 1 ? kept[0] : `${kept.slice(0, -1).join(', the ')} and the ${kept.at(-1)}`;
 
     cli.out(
       kept.length === 0
-        ? 'The server no longer starts at login, switchboard: links no longer start it, and no supervisor starts it again.\n'
-        : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another server, so ${kept.length === 1 ? 'it was' : 'they were'} left as ${kept.length === 1 ? 'it is' : 'they are'}; anything else of this Switchboard folder's is removed.\n`,
+        ? 'The server no longer starts at login, volant: links no longer start it, and no supervisor starts it again.\n'
+        : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another server, so ${kept.length === 1 ? 'it was' : 'they were'} left as ${kept.length === 1 ? 'it is' : 'they are'}; anything else of this Volant Code folder's is removed.\n`,
     );
   }
 

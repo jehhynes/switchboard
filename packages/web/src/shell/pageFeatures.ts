@@ -1,7 +1,7 @@
 // The page's slices and features (architecture.md § Web page, State), built in the order their subscriptions need, each given the others'
 // selectors and commands it uses, with the page's tab kinds registered in strip order and each work item's tabs put back as it opens.
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { h } from 'preact';
 import { connectionSlice } from '../connection/connectionSlice.js';
 import { pageCommands } from '../connection/pageCommands.js';
@@ -81,7 +81,7 @@ export interface PageDeps {
   loadDiff?(): Promise<DiffModule | null>;
   /** How often an open file tab in view is read again; `FILE_POLL_MS` when left out. */
   filePollMs?: number;
-  /** The build of the server that served the page, from its `switchboard-build` meta tag, and how to reload, for a server that restarts. */
+  /** The build of the server that served the page, from its `volant-build` meta tag, and how to reload, for a server that restarts. */
   build?: string | null;
   reload?(): void;
   /** Opens a link in a new browser tab; `window.open` without an opener or referrer when left out. */
@@ -95,7 +95,7 @@ export interface PageDeps {
    * answer, or null when the browser has no such extension. Read from `chrome.runtime` when left out.
    */
   toExtension?(extensionId: string, message: Record<string, unknown>): Promise<unknown>;
-  /** Whether this browser can install the Switchboard extension (`canInstallExtension`); read from `navigator` when left out. */
+  /** Whether this browser can install the Volant Code extension (`canInstallExtension`); read from `navigator` when left out. */
   extensionInstallable?(): boolean;
   /** Runs the page tree's draw before the next repaint (frame.ts `nextFrame`) when left out. */
   frame?(run: () => void): void;

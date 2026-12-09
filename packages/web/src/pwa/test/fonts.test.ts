@@ -76,7 +76,7 @@ function fontPage(href: string): { doc: Document; fonts: Set<FakeFace> } {
 
   sheet.cssRules.push(
     new FaceRule(sheet, { 'font-family': '"codicon"', 'font-display': 'block', src: 'url("./codicon.ttf") format("truetype")' }),
-    new FaceRule(sheet, { 'font-family': '"codicon"', 'font-display': 'block', src: 'url("./switchboard-icons.ttf") format("truetype")', 'unicode-range': 'U+F700-F7FF' }),
+    new FaceRule(sheet, { 'font-family': '"codicon"', 'font-display': 'block', src: 'url("./volant-icons.ttf") format("truetype")', 'unicode-range': 'U+F700-F7FF' }),
   );
 
   const fonts = new Set<FakeFace>();
@@ -90,14 +90,14 @@ function fontPage(href: string): { doc: Document; fonts: Set<FakeFace> } {
 const flush = () => new Promise((done) => setImmediate(done));
 const SHEET = 'http://127.0.0.1:7600/assets/codicon-3819e4ae.css';
 /** The extra icons' file as the reloaded face asks for it: against codicon.css, which declares it, not against the page. */
-const EXTRA_SRC = `url(${JSON.stringify(new URL('./switchboard-icons.ttf', SHEET).href)}) format("truetype")`;
+const EXTRA_SRC = `url(${JSON.stringify(new URL('./volant-icons.ttf', SHEET).href)}) format("truetype")`;
 
 describe("the page's icon fonts after an outage", () => {
   /** The page's faces: Codicons' own in `ownStatus`, and the extra icons' face in `status`. */
   const page = (status: FakeFace['status'], ownStatus: FakeFace['status'] = 'loaded') => {
     const { doc, fonts } = fontPage(SHEET);
     const own = new FakeFace('codicon', 'url("./codicon.ttf")');
-    const extra = new FakeFace('codicon', 'url("./switchboard-icons.ttf")', { unicodeRange: 'U+F700-F7FF' });
+    const extra = new FakeFace('codicon', 'url("./volant-icons.ttf")', { unicodeRange: 'U+F700-F7FF' });
 
     own.status = ownStatus;
     extra.status = status;

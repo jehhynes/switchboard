@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { switchboardFolderOf } from './paths.js';
+import { volantFolderOf } from './paths.js';
 
-/** The server's own settings file, `<home folder>/.switchboard/config.json`, which names the config folder (architecture.md § Config folder). */
+/** The server's own settings file, `<home folder>/.volant/config.json`, which names the config folder (architecture.md § Config folder). */
 export function serverConfigPath(home: string): string {
-  return join(switchboardFolderOf(home), 'config.json');
+  return join(volantFolderOf(home), 'config.json');
 }
 
 /** The config folder config.json names: null when there is no file, else the folder or why the file cannot be used. */

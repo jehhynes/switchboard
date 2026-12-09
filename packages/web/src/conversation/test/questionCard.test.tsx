@@ -8,9 +8,9 @@ import { briefLead, CardActionsContext, cardKeyAction, QuestionCard, stepAnnounc
 import type { CardActions, CardRender } from '../questionCard.js';
 import { AnswersBubble, isAnswerMessage } from '../answersBubble.js';
 import { QuestionsChip } from '../cardLinks.js';
-import { questionLedger } from '@switchboard/shared/conversation/questions';
-import type { LedgerItem } from '@switchboard/shared/conversation/questions';
-import type { CardDraft, LedgerCard, LedgerQuestion } from '@switchboard/shared/routes/questionRoutes';
+import { questionLedger } from '@volant/shared/conversation/questions';
+import type { LedgerItem } from '@volant/shared/conversation/questions';
+import type { CardDraft, LedgerCard, LedgerQuestion } from '@volant/shared/routes/questionRoutes';
 import { MarkdownLinksContext } from '../../markdown/markdownLinks.js';
 import { markdownHandlers } from '../../test/pageFixtures.js';
 

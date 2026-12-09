@@ -1,6 +1,6 @@
-import { rotateLog } from '@switchboard/core/log';
-import { switchboardFolderOf } from '@switchboard/core/folders/paths';
-import type { LogLevel } from '@switchboard/domain/contract/log';
+import { rotateLog } from '@volant/core/log';
+import { volantFolderOf } from '@volant/core/folders/paths';
+import type { LogLevel } from '@volant/domain/contract/log';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ export const READY_TIMEOUT_MS = 30_000;
 /** How long a successor waits for the old server's lock, and the old server for the successor's record. */
 export const TAKEOVER_WAIT_MS = 30_000;
 /** The message a successor sends over IPC once its bundle has loaded. */
-export const READY_MESSAGE = 'switchboard-server-ready';
+export const READY_MESSAGE = 'volant-server-ready';
 
 /** A successor that reported ready and waits for the server lock. */
 export interface Successor {
@@ -283,9 +283,9 @@ export function reportReady(channel: Pick<NodeJS.Process, 'send' | 'connected' |
   }
 }
 
-/** `<home folder>/.switchboard/server-handover.json`: the successor a restarting server hands over to, so a server started meanwhile waits for it. */
+/** `<home folder>/.volant/server-handover.json`: the successor a restarting server hands over to, so a server started meanwhile waits for it. */
 export function handoverPath(home: string): string {
-  return join(switchboardFolderOf(home), 'server-handover.json');
+  return join(volantFolderOf(home), 'server-handover.json');
 }
 
 /** Names the successor before the old server lets go of the lock (architecture.md § Server lifecycle). */

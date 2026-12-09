@@ -24,7 +24,7 @@ export const HEAD_CHARS = 64 * 1024;
  * program's part in that session, such as its agent or a console of it. A session may have no owner.
  */
 export interface TerminalOwner {
-  /** The Switchboard session. */
+  /** The Volant Code session. */
   session: string;
   workItemId: number;
   /** The work item's key, `<source> <source key>`, so a list read without the store can name it. */

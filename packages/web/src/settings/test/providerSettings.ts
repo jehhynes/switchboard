@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
+import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 
 /** Claude's and Codex's settings as the server sends them from their declarations; the server's tests check it. */
 export const PROVIDER_SETTINGS = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/providerSettings.json'), 'utf8')) as Record<string, ProviderSettings>;

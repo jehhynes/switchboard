@@ -1,7 +1,7 @@
 // The list rows' commands from the web page (architecture.md § Web page): a row's controls, a pool ticket's controls, Open in VS Code and a
 // link opened in the default browser.
-import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowOpen } from '@switchboard/shared/routes/workItemActionRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowOpen } from '@volant/shared/routes/workItemActionRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
 import type { RowTarget } from '../read-model/rowTarget.js';
 import type { Why } from '../routes/commandResult.js';
 import { doneOr, handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';

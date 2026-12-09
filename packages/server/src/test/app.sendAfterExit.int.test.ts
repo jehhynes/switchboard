@@ -1,10 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Store } from '../db/store.js';
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
-import { SEND } from '@switchboard/shared/routes/conversationRoutes';
-import { HolderError, recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
+import { SEND } from '@volant/shared/routes/conversationRoutes';
+import { HolderError, recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -60,8 +60,8 @@ describe('a message sent after the held process exited, through the page with th
       close: () => {},
     } as unknown as HolderConnection;
 
-    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
-    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 3, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(temp.home, '.volant'), { recursive: true });
+    writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 3, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     // Claude's own Code Mode runner, so the roster reads the holder's list as in production.
     const { script, contributions } = await testRoot('builtInRoot.mjs');
@@ -77,7 +77,7 @@ describe('a message sent after the held process exited, through the page with th
 
     closers.push(() => app.close());
 
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     closers.push(() => store.close());
 

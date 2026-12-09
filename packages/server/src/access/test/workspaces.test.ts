@@ -12,7 +12,7 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** Where the tests' item windows keep their workspace files. */
-const W = 'C:\\Users\\op\\.switchboard\\windows';
+const W = 'C:\\Users\\op\\.volant\\windows';
 const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
 const row = (entry: WorkItemView): PageRow => readModel(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 
@@ -90,7 +90,7 @@ describe('workspace files', () => {
         '    }',
         '  ],',
         '  "settings": {',
-        '    "window.title": "Fix ＄{x} badge for ＄5${separator}${activeEditorShort}${separator}sb:gh-107-widgets",',
+        '    "window.title": "Fix ＄{x} badge for ＄5${separator}${activeEditorShort}${separator}vc:gh-107-widgets",',
         '    "window.titleSeparator": " · ",',
         '    "extensions.ignoreRecommendations": true',
         '  }',
@@ -100,12 +100,12 @@ describe('workspace files', () => {
     );
   });
 
-  it('is under the Switchboard folder', () => {
-    expect(windowsDir('C:/Users/op')).toBe(join('C:/Users/op', '.switchboard', 'windows'));
+  it('is under the Volant Code folder', () => {
+    expect(windowsDir('C:/Users/op')).toBe(join('C:/Users/op', '.volant', 'windows'));
   });
 
   it('writes a file only when its text changed', () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'switchboard-windows-')), 'windows', 'gh-107-widgets.code-workspace');
+    const file = join(mkdtempSync(join(tmpdir(), 'volant-windows-')), 'windows', 'gh-107-widgets.code-workspace');
     const written = new Map<string, string>();
     const past = new Date(Date.now() - 3_600_000);
 
@@ -119,7 +119,7 @@ describe('workspace files', () => {
   });
 
   it('rewrites a file changed on disk when no cache holds it', () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'switchboard-windows-')), 'gh-107-widgets.code-workspace');
+    const file = join(mkdtempSync(join(tmpdir(), 'volant-windows-')), 'gh-107-widgets.code-workspace');
 
     writeWorkspaceFile({ ...window, file });
     writeFileSync(file, 'edited');

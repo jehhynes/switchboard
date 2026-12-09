@@ -3,12 +3,12 @@ import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import type { FlowEvent } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { ProviderKind, Reconciled, StartResult, StopFailure, StopTarget } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
-import type { StartSession } from '@switchboard/domain/transitions/sessionStart';
-import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
-import type { Registry } from '@switchboard/shared/registry';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { ProviderKind, Reconciled, StartResult, StopFailure, StopTarget } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
+import type { StartSession } from '@volant/domain/transitions/sessionStart';
+import type { StopSession } from '@volant/domain/transitions/sessionStop';
+import type { Registry } from '@volant/shared/registry';
 import type { LaneOperation, SessionLanes } from './lanes.js';
 
 /** What starting sessions and settling the starts a stopped server left reach. */
@@ -133,7 +133,7 @@ export class SessionStarts {
   async start(action: StartSession): Promise<void> {
     const failed = (message: string) => this.#failed(action.sessionId, message);
 
-    // Switchboard never clones: a folder a pattern names must already hold the repository's clone.
+    // Volant Code never clones: a folder a pattern names must already hold the repository's clone.
     if (action.clone !== undefined && !existsSync(join(action.cwd, '.git'))) {
       return failed(`No clone of ${action.clone} at ${action.cwd}.`);
     }
@@ -246,7 +246,7 @@ export class SessionStarts {
 
   /** A start past its deadline may have run, so it stays starting, unsettled, for the roster reads to ask its provider about (PRD R43). */
   #late(action: StartSession, deadlineMs: number): void {
-    const why = `The start did not finish within ${deadlineMs / 1000} seconds; Switchboard checks it again at each roster read.`;
+    const why = `The start did not finish within ${deadlineMs / 1000} seconds; Volant Code checks it again at each roster read.`;
 
     this.deps.log(`session ${action.sessionId}: ${why}`, 'warn');
 

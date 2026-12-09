@@ -73,5 +73,5 @@ export async function startTwice(command, start, { log = console.warn, signal } 
 }
 
 /** The page's warning that an answer or event does not parse by its declaration (src/connection/call.ts, src/main.ts). */
-export const UNDECLARED = /^Switchboard: (.+ answered in another form|the server sent an event in another form): /;
+export const UNDECLARED = /^Volant Code: (.+ answered in another form|the server sent an event in another form): /;
 

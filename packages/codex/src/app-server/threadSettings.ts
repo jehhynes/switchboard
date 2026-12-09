@@ -35,7 +35,7 @@ export function threadSettings(settings: Json): ThreadSettings {
 }
 
 /**
- * The settings Switchboard starts and resumes a thread with when its start's answer is not known: its permission mode's, the model when one is
+ * The settings Volant Code starts and resumes a thread with when its start's answer is not known: its permission mode's, the model when one is
  * set, and Codex's default mode; network access is left out, since the daemon's config can set it.
  */
 export function startSettings(permissionMode: string, model: string | null): ThreadSettings {
@@ -50,7 +50,7 @@ export function answeredSettings(answer: Json): ThreadSettings | null {
 }
 
 /**
- * What differs in a thread's settings from what Switchboard started it with, as phrases such as "model gpt-x (started with gpt-y)" or "Plan
+ * What differs in a thread's settings from what Volant Code started it with, as phrases such as "model gpt-x (started with gpt-y)" or "Plan
  * mode". With no model set at the start, the model is compared with `seen`, the first one seen for the thread.
  */
 export function settingsDifferences(start: ThreadSettings, now: ThreadSettings, seen: string | null): string[] {

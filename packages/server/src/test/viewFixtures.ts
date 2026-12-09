@@ -1,5 +1,5 @@
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import type { Approval, Session as StoredSession } from '@switchboard/domain/model';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import type { Approval, Session as StoredSession } from '@volant/domain/model';
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { PoolView, Snapshot, WorkItemView } from '../read-model/snapshot.js';
 import type { HistoryProviders } from '../read-model/history.js';
@@ -108,7 +108,7 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
     sources: ['github'],
     sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],
     namespaces: { github: 'dev', zoho: 'support', adhoc: '' },
-    configDir: 'C:\\Users\\me\\.claude\\switchboard',
+    configDir: 'C:\\Users\\me\\.claude\\volant',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
     repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: { github: 'o/r' }, prefixes: {} },
     providers: PROVIDERS,

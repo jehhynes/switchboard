@@ -1,15 +1,15 @@
-import type { Exec, ProviderDeclaration, ProviderKind, ProviderContributions, ProviderPorts, ProviderRuntime } from '@switchboard/domain/contract/provider';
+import type { Exec, ProviderDeclaration, ProviderKind, ProviderContributions, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
 import type { FlowEvent } from '../flow/flow.js';
-import type { RepeatedLog } from '@switchboard/core/log';
+import type { RepeatedLog } from '@volant/core/log';
 import type { Store } from '../db/store.js';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Session } from '@switchboard/domain/model';
-import type { Registry } from '@switchboard/shared/registry';
-import { artifactsDir } from '@switchboard/core/folders/paths';
-import { launchOptions, sessionName } from '@switchboard/domain/transitions/sessionStart';
-import { providerValues } from '@switchboard/domain/providers/provider';
-import { conversationRules } from '@switchboard/domain/conversation/conversationRules';
-import type { HolderLookup } from '@switchboard/holder';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Session } from '@volant/domain/model';
+import type { Registry } from '@volant/shared/registry';
+import { artifactsDir } from '@volant/core/folders/paths';
+import { launchOptions, sessionName } from '@volant/domain/transitions/sessionStart';
+import { providerValues } from '@volant/domain/providers/provider';
+import { conversationRules } from '@volant/domain/conversation/conversationRules';
+import type { HolderLookup } from '@volant/holder';
 import type { Activity, Track } from '../activity.js';
 import type { RunState } from '../lifecycle/runState.js';
 import type { Config } from '../settings/config.js';
@@ -26,7 +26,7 @@ export type Providers = Registry<ProviderKind & ProviderRuntime>;
 export interface ProviderPortsDeps {
   osHome: string;
   env: Readonly<Record<string, string | undefined>>;
-  switchboardFolder: string;
+  volantFolder: string;
   exec: Exec;
   config(): Config;
   run: Pick<RunState, 'running'>;
@@ -59,7 +59,7 @@ export function providerPorts(deps: ProviderPortsDeps, id: string, declaration: 
   return {
     osHome: deps.osHome,
     env: deps.env,
-    switchboardFolder: deps.switchboardFolder,
+    volantFolder: deps.volantFolder,
     exec: deps.exec,
     values: () => providerValues(sessions(), declaration.settings),
     nodePath: () => sessions().nodePath,

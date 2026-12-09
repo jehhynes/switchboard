@@ -1,8 +1,8 @@
 import { dirname, join } from 'node:path';
-import { onPath } from '@switchboard/core/exec';
-import type { Exec, ProviderDeclaration, ProviderValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
-import type { ModelChoice } from '@switchboard/shared/routes/newSessionRoutes';
+import { onPath } from '@volant/core/exec';
+import type { Exec, ProviderDeclaration, ProviderValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
+import type { ModelChoice } from '@volant/shared/routes/newSessionRoutes';
 import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';
 import { ClaudeStop } from './sessions/heldStop.js';
@@ -23,7 +23,7 @@ import type { CodeModeRunnerDeps } from './sessions/codeMode.js';
 import { findTranscript } from './sessions/transcript.js';
 import { readRoster } from './sessions/roster.js';
 import { claudeSettingsPath, installHooks } from './hooks/install.js';
-import type { HolderLookup } from '@switchboard/holder';
+import type { HolderLookup } from '@volant/holder';
 import { ClaudeTitles } from './conversation/titles.js';
 import { ClaudeTranscripts } from './transcript/file.js';
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
@@ -79,7 +79,7 @@ export function claudeSession(session: Session, held: Pick<HeldResume, 'resume'>
   return {
     authorizeReport,
     resume: () => held.resume(session.id),
-    // The holder holds Claude's process under the Switchboard session ID.
+    // The holder holds Claude's process under the Volant Code session ID.
     terminal: () => ({ kind: 'session', id: session.id }),
   };
 }
@@ -93,7 +93,7 @@ export function claudeStopTarget(session: Session): StopTarget | null {
 export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, color: { dark: '#D97757', light: '#C96442' }, program: { name: 'Claude Code', setting: 'claudePath' }, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, limitContinues: 'Claude Code continues on its own', environment: [SESSION_VARIABLE] };
 
 /** What Claude's Code Mode runner is built from. */
-export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'claudePath' | 'switchboardFolder' | 'hooks' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey'> {
+export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'claudePath' | 'volantFolder' | 'hooks' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey'> {
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   /** A runner a test gives in place of the Code Mode runner. */
@@ -182,9 +182,9 @@ export function claudeProvider(deps: {
     reconcile: (sessions) => claudeReconcile(sessions, runner, held),
     installHooks: async () => {
       try {
-        return await installHooks(holder.switchboardFolder, deps.settingsPath, nodePath());
+        return await installHooks(holder.volantFolder, deps.settingsPath, nodePath());
       } catch (error) {
-        return `Switchboard could not add its hooks to ${deps.settingsPath}: ${(error as Error).message}`;
+        return `Volant Code could not add its hooks to ${deps.settingsPath}: ${(error as Error).message}`;
       }
     },
     interactiveRefusal: () => (holder.hooks() ? null : NEEDS_HOOKS),
@@ -208,7 +208,7 @@ export interface ClaudeOptions {
 
 /**
  * Claude Code as the composition root registers it: its declaration, and its parts built from the server's ports, with its marker watch started.
- * Its files are in the operator's profile (`CLAUDE_CONFIG_DIR`, else `~/.claude`) even when the Switchboard folder is elsewhere.
+ * Its files are in the operator's profile (`CLAUDE_CONFIG_DIR`, else `~/.claude`) even when the Volant Code folder is elsewhere.
  */
 export function claude(options: ClaudeOptions = {}): ProviderContribution<HolderLookup> {
   return {
@@ -236,12 +236,12 @@ function claudePorts(ports: ProviderPorts<HolderLookup>, options: ClaudeOptions)
     held: { holder: ports.holder, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, guard: ports.guard, readRoster: ports.readRoster, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
     stops: { session: sessions.session, idleMs: ports.idleMs, now: ports.now, log: ports.log },
     signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
-    markers: { switchboardFolder: ports.switchboardFolder, nativeSessionIds: sessions.nativeIds, active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },
+    markers: { volantFolder: ports.volantFolder, nativeSessionIds: sessions.nativeIds, active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },
     reports: { contract: ports.contract, rules: ports.rules, readRoster: ports.readRoster },
     runners: {
       claudePath: () => claudeSettings(ports.values()).claudePath,
       nodePath: ports.nodePath,
-      switchboardFolder: ports.switchboardFolder,
+      volantFolder: ports.volantFolder,
       hooks: ports.hooks,
       holder: ports.holder,
       workItemKey: ports.workItemKey,

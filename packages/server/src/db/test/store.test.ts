@@ -14,7 +14,7 @@ describe('Store', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-store-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-store-'));
   });
 
   afterEach(() => {
@@ -40,7 +40,7 @@ describe('Store', () => {
   };
 
   it('creates a new file at the current schema, in WAL mode, and reopens it as it is', () => {
-    const path = join(dir, 'switchboard.db');
+    const path = join(dir, 'volant.db');
     const store = Store.open(path);
 
     store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '' });
@@ -57,7 +57,7 @@ describe('Store', () => {
   });
 
   it('opens a database the migrations left at version 112 as it is, keeping its rows', () => {
-    const path = join(dir, 'switchboard.db');
+    const path = join(dir, 'volant.db');
 
     databaseAt(path, 112);
 
@@ -93,7 +93,7 @@ describe('Store', () => {
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
     'refuses through %s a database at version %i, saying which version it is, which this build needs and how to get there, and leaves it unchanged',
     (open, at, message) => {
-      const path = join(dir, 'switchboard.db');
+      const path = join(dir, 'volant.db');
 
       databaseAt(path, at);
 
@@ -216,7 +216,7 @@ describe('Store', () => {
   });
 
   it('keeps each source off until it is turned on, and keeps the latest state across reopening', () => {
-    const path = join(dir, 'switchboard.db');
+    const path = join(dir, 'volant.db');
 
     migrated.write(path);
 

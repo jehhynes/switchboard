@@ -1,13 +1,13 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { registry } from '@switchboard/shared/registry';
-import type { Issue } from '@switchboard/shared/settings/issue';
-import type { Result, Schema } from '@switchboard/shared/routes/schema';
-import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin } from '@switchboard/domain/contract/source';
-import type { SourceSettings } from '@switchboard/domain/settings/settings';
-import { linksIn } from '@switchboard/domain/links/linkKinds';
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
+import { registry } from '@volant/shared/registry';
+import type { Issue } from '@volant/shared/settings/issue';
+import type { Result, Schema } from '@volant/shared/routes/schema';
+import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin } from '@volant/domain/contract/source';
+import type { SourceSettings } from '@volant/domain/settings/settings';
+import { linksIn } from '@volant/domain/links/linkKinds';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { findBash } from './bash.js';
 
 const BASH = findBash(process.platform, process.env);
@@ -252,5 +252,5 @@ export function parseOptions(plugin: SourcePlugin, name: string, options: Record
 
 /** Why a source has no plugin, with why each plugin the settings name failed to load. */
 export function noKind(kind: string, plugins: PluginSet = pluginSet()): string {
-  return [`Switchboard has no source kind ${kind}.`, ...plugins.errors].join(' ');
+  return [`Volant Code has no source kind ${kind}.`, ...plugins.errors].join(' ');
 }

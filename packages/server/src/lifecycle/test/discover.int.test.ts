@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { recordedServerPid } from '../discover.js';
 import { tempHome } from '../../test/helpers.js';
@@ -10,7 +10,7 @@ let remove: () => void;
 
 beforeEach(() => {
   ({ home, remove } = tempHome());
-  mkdirSync(switchboardFolderOf(home), { recursive: true });
+  mkdirSync(volantFolderOf(home), { recursive: true });
 });
 
 afterEach(() => remove());

@@ -2,23 +2,23 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { CLAUDE_INSTRUCTIONS, conversationRules, markerState, projectSlug, readMarkers, isHeld } from '@switchboard/claude';
-import type { RosterEntry, Exec, ExecResult } from '@switchboard/claude';
-import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexConversationAdapter, CodexTerminals, threadRecord } from '@switchboard/codex';
-import type { Json } from '@switchboard/codex';
-import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
+import { CLAUDE_INSTRUCTIONS, conversationRules, markerState, projectSlug, readMarkers, isHeld } from '@volant/claude';
+import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
+import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexConversationAdapter, CodexTerminals, threadRecord } from '@volant/codex';
+import type { Json } from '@volant/codex';
+import { BACKOFF_MS, CLI_MARGIN_MS } from '@volant/domain/transitions/limit';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
-import type { ContextResult, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Session, Ticket } from '@switchboard/domain/model';
-import type { SessionRunner, StartAction, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Session, Ticket } from '@volant/domain/model';
+import type { SessionRunner, StartAction, StopAction, StopFailure } from '@volant/domain/contract/provider';
+import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import { PageScopes } from '../access/pageScopes.js';
@@ -613,9 +613,9 @@ describe("Codex's Console terminal, a terminal of its own beside its thread (arc
   });
 
   it('ends in a holder restart without stopping the thread or blocking the work item, and is not resumed', async () => {
-    mkdirSync(join(home, '.switchboard', 'holder', INSTALLED), { recursive: true });
-    writeFileSync(join(home, '.switchboard', 'holder', INSTALLED, 'holder.js'), '');
-    writeFileSync(join(home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: INSTALLED }));
+    mkdirSync(join(home, '.volant', 'holder', INSTALLED), { recursive: true });
+    writeFileSync(join(home, '.volant', 'holder', INSTALLED, 'holder.js'), '');
+    writeFileSync(join(home, '.volant', 'holder', 'current.json'), JSON.stringify({ build: INSTALLED }));
 
     const h = await inTurn();
     const terminal = h.terminal();
@@ -889,7 +889,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     t.services.stop();
   });
 
-  it('does not continue a session resumed under another launch, or one Switchboard does not hold', async () => {
+  it('does not continue a session resumed under another launch, or one Volant Code does not hold', async () => {
     const t = await heldWith([prompt, usage]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });

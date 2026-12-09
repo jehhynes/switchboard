@@ -8,8 +8,8 @@ import { UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import type { RepositorySlice } from '../files/repository.js';
 import type { Called } from '../connection/call.js';
-import type { Viewed } from '@switchboard/shared/routes/pageEvents';
-import type { ViewedTick } from '@switchboard/shared/routes/changeRoutes';
+import type { Viewed } from '@volant/shared/routes/pageEvents';
+import type { ViewedTick } from '@volant/shared/routes/changeRoutes';
 
 export interface ViewedTicksDeps {
   repository: RepositorySlice;
@@ -60,7 +60,7 @@ export function viewedTicks(deps: ViewedTicksDeps) {
         const answer = await deps.markViewed({ scopeGen: sent.scopeGen, path, hash, viewed: sent.viewed, from: range.from, to: range.to });
 
         if ('failed' in answer && tick.scopeGen === sent.scopeGen) {
-          refused(sent.viewed, String(answer.failed.body['error'] ?? `Switchboard could not load this (status ${answer.failed.status}). Try again.`));
+          refused(sent.viewed, String(answer.failed.body['error'] ?? `Volant Code could not load this (status ${answer.failed.status}). Try again.`));
           return;
         }
       }

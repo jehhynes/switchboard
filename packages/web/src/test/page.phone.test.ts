@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { menuRows, rowMenuState } from '../conversation/header.js';
 import { html } from './html.js';
 import { composerMax } from '../conversation/composer.js';
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { PageAction } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import { stylesheet } from './css.js';
 
 // The page's rules for a phone's screen (architecture.md § Web page), read from the built page.css.
@@ -54,23 +54,23 @@ describe('the page on a phone', () => {
   it('runs every scroller to the bottom edge, padding the end of its content by the home indicator\'s inset unless a composer is below it', () => {
     // No column keeps a strip at its bottom.
     expect(css).not.toMatch(/\.side, \.main, \.detail \{ padding-bottom/);
-    expect(css).toContain(':root { --sb-end: env(safe-area-inset-bottom); }\n.main:has(#composer:not([hidden])) { --sb-end: 0px; }');
-    expect(css).toMatch(/#list \{[^}]*padding-bottom: calc\(12px \+ var\(--sb-end\)\);/);
-    expect(css).toMatch(/(^|\n)\.scroll \{ --sb-scroll-pad: 20px;[^}]*padding: 20px var\(--sb-scroll-pad\) calc\(16px \+ var\(--sb-end\) \+ var\(--sb-update-space, 0px\)\);/);
-    expect(phone).toContain('.scroll { --sb-scroll-pad: 12px; padding: 12px var(--sb-scroll-pad) calc(12px + var(--sb-end) + var(--sb-update-space, 0px)); }');
-    expect(css).toMatch(/\.artifact-doc \{[^}]*padding: 8px 20px calc\(48px \+ var\(--sb-end\)\);/);
-    expect(css).toMatch(/\.hist-body \{[^}]*padding: 24px 24px calc\(48px \+ var\(--sb-end\)\);/);
-    expect(css).toMatch(/\.hist-body \{[^}]*padding: 16px 14px calc\(48px \+ var\(--sb-end\)\);/);
-    expect(css).toMatch(/\.changes-rows \{[^}]*padding: 0 0 var\(--sb-end\);/);
-    expect(css).toMatch(/\.diff-host \{[^}]*padding-bottom: var\(--sb-end\);/);
-    expect(css).toMatch(/\.scroll\.console-pane \{[^}]*padding: 0 0 var\(--sb-end\);/);
+    expect(css).toContain(':root { --vc-end: env(safe-area-inset-bottom); }\n.main:has(#composer:not([hidden])) { --vc-end: 0px; }');
+    expect(css).toMatch(/#list \{[^}]*padding-bottom: calc\(12px \+ var\(--vc-end\)\);/);
+    expect(css).toMatch(/(^|\n)\.scroll \{ --vc-scroll-pad: 20px;[^}]*padding: 20px var\(--vc-scroll-pad\) calc\(16px \+ var\(--vc-end\) \+ var\(--vc-update-space, 0px\)\);/);
+    expect(phone).toContain('.scroll { --vc-scroll-pad: 12px; padding: 12px var(--vc-scroll-pad) calc(12px + var(--vc-end) + var(--vc-update-space, 0px)); }');
+    expect(css).toMatch(/\.artifact-doc \{[^}]*padding: 8px 20px calc\(48px \+ var\(--vc-end\)\);/);
+    expect(css).toMatch(/\.hist-body \{[^}]*padding: 24px 24px calc\(48px \+ var\(--vc-end\)\);/);
+    expect(css).toMatch(/\.hist-body \{[^}]*padding: 16px 14px calc\(48px \+ var\(--vc-end\)\);/);
+    expect(css).toMatch(/\.changes-rows \{[^}]*padding: 0 0 var\(--vc-end\);/);
+    expect(css).toMatch(/\.diff-host \{[^}]*padding-bottom: var\(--vc-end\);/);
+    expect(css).toMatch(/\.scroll\.console-pane \{[^}]*padding: 0 0 var\(--vc-end\);/);
     // A framed HTML or PDF artifact scrolls inside its frame, so the frame ends above the inset.
-    expect(css).toContain('.scroll.framed { display: flex; flex-direction: column; padding: 0 0 var(--sb-end); }');
+    expect(css).toContain('.scroll.framed { display: flex; flex-direction: column; padding: 0 0 var(--vc-end); }');
     // Where the composer hides off the Chat tab, by the same condition, the other tabs keep the inset.
     expect(css).toContain('#root.off-conversation #note, #root.off-conversation #composer { display: none; }');
-    expect(css).toContain('\n#root.off-conversation > .main { --sb-end: env(safe-area-inset-bottom); }\n');
+    expect(css).toContain('\n#root.off-conversation > .main { --vc-end: env(safe-area-inset-bottom); }\n');
     // Full-screen Settings runs to the edge too, its bar holding the inset, or without the bar its page and navigation.
-    expect(css).toContain('.settings-backdrop { padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);');
+    expect(css).toContain('.settings-backdrop { padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);');
     expect(css).toContain('.settings-bar { min-height: calc(52px + env(safe-area-inset-bottom)); padding: 2px 12px calc(2px + env(safe-area-inset-bottom)); }');
     expect(css).toContain('.settings:not(:has(> .settings-bar)) :is(.settings-page, .settings-nav) { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }');
   });
@@ -80,11 +80,11 @@ describe('the page on a phone', () => {
 
     // The conversation's pane is the container, so a narrow column on a wide screen narrows too, and a phone's width alone does not.
     expect(css).toMatch(/(^|\n)\.main \{[^}]*container: conversation \/ inline-size;/);
-    expect(narrow).toContain('.scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --sb-scroll-pad: 8px; padding-left: var(--sb-scroll-pad); padding-right: var(--sb-scroll-pad); }');
+    expect(narrow).toContain('.scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --vc-scroll-pad: 8px; padding-left: var(--vc-scroll-pad); padding-right: var(--vc-scroll-pad); }');
     // A conversation narrowed on its sash keeps its timeline as wide as the pane less that padding.
     expect(narrow).toContain('.timeline { max-width: calc(var(--chat-width, 940px) - 16px); }');
-    expect(narrow).toContain('.reply, .still-open, .timeline > li.artifact { --sb-indent: 20px; }');
-    expect(css).toContain('.timeline > li.artifact { padding-left: var(--sb-indent); list-style: none; }');
+    expect(narrow).toContain('.reply, .still-open, .timeline > li.artifact { --vc-indent: 20px; }');
+    expect(css).toContain('.timeline > li.artifact { padding-left: var(--vc-indent); list-style: none; }');
     expect(narrow).toContain('.reply .dot { left: 4px; }');
     expect(narrow).toContain('.body ul, .body ol { padding-inline-start: 1.5em; }');
     expect(narrow).toContain('.message .bubble { max-width: calc(100% - 24px); }');
@@ -92,8 +92,8 @@ describe('the page on a phone', () => {
     // Wider, our messages' bubbles keep their room and the replies their gutter; a reply has no bubble.
     expect(css).toMatch(/(^|\n)\.message \.bubble \{[^}]*max-width: 85%;/);
     expect(css).not.toContain('speech-bubble');
-    expect(css).toContain(':where(.reply, .still-open, .timeline > li.artifact) { --sb-indent: 30px; }');
-    expect(css).toMatch(/(^|\n)\.reply \{ padding-left: var\(--sb-indent\); \}/);
+    expect(css).toContain(':where(.reply, .still-open, .timeline > li.artifact) { --vc-indent: 30px; }');
+    expect(css).toMatch(/(^|\n)\.reply \{ padding-left: var\(--vc-indent\); \}/);
     expect(css).toMatch(/(^|\n)\.body ul, \.body ol \{ margin: 1em 0; padding-inline-start: 2em; \}/);
   });
 
@@ -172,9 +172,9 @@ describe('the page on a phone', () => {
     expect(css).toContain(`${rows} { -webkit-tap-highlight-color: transparent; }`);
     // The menus' selection colours on hover and focus are cleared, so a focused row that is off looks as it does unfocused.
     expect(css).toContain(`${rows}:is(:hover, :focus) { outline: none; background: transparent; color: inherit; }`);
-    expect(css).toContain(`${rows}:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }`);
+    expect(css).toContain(`${rows}:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }`);
     // Only a pointer that hovers tints the row, so a tap leaves no sticky hover; the tint is grey, never the selection colour.
-    expect(css).toContain(`@media (hover: hover) { ${rows}:hover { background: var(--sb-hover); } }`);
+    expect(css).toContain(`@media (hover: hover) { ${rows}:hover { background: var(--vc-hover); } }`);
     expect(css.indexOf(`${rows}:is(:hover, :focus)`)).toBeGreaterThan(css.indexOf('.menu-row:hover, .menu-row:focus {'));
   });
 

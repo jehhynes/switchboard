@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { HolderClient, HolderError, holderLockAddress, parseHolderRecord, recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import { HolderClient, HolderError, holderLockAddress, parseHolderRecord, recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endTestProcesses, listening } from '../../../../../tools/test-processes.mjs';
 import { HolderLink } from '../holder.js';
@@ -25,15 +25,15 @@ function alive(pid: number): boolean {
 }
 
 /**
- * Asks the holder that holds the lock of the Switchboard folder to end its sessions and exit, with the token of the record it wrote there,
+ * Asks the holder that holds the lock of the Volant Code folder to end its sessions and exit, with the token of the record it wrote there,
  * as the server stops a holder, when it is one of `started`, the processes the test's HolderLink started. A test that failed before it
  * stopped its holder leaves one, and the test holds no handle to it, so it ends none by its id; a holder the test did not register is
  * left to the teardown's check.
  */
-async function stopHolder(switchboardFolder: string, started: number[]): Promise<void> {
-  const record = existsSync(recordPath(switchboardFolder)) ? parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8')) : null;
+async function stopHolder(volantFolder: string, started: number[]): Promise<void> {
+  const record = existsSync(recordPath(volantFolder)) ? parseHolderRecord(readFileSync(recordPath(volantFolder), 'utf8')) : null;
 
-  if (record === null || !(await listening(holderLockAddress(switchboardFolder)))) {
+  if (record === null || !(await listening(holderLockAddress(volantFolder)))) {
     return;
   }
 
@@ -58,37 +58,37 @@ afterEach(async () => {
   const used = folders.splice(0);
   const started = pids.splice(0);
 
-  for (const switchboardFolder of used) await stopHolder(switchboardFolder, started);
+  for (const volantFolder of used) await stopHolder(volantFolder, started);
 
   // The folder of a test that left a process stays, with the record that can stop a holder.
-  await endTestProcesses({ pids: started, addresses: used.map((switchboardFolder) => holderLockAddress(switchboardFolder)) });
+  await endTestProcesses({ pids: started, addresses: used.map((volantFolder) => holderLockAddress(volantFolder)) });
 
-  for (const switchboardFolder of used) {
-    rmSync(switchboardFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  for (const volantFolder of used) {
+    rmSync(volantFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
-/** A Switchboard folder with a holder build installed as activation installs it, whose script runs the checkout's built holder. */
-function newSwitchboardFolder(installed = true): string {
-  const switchboardFolder = mkdtempSync(join(tmpdir(), 'server-holder-'));
-  const dir = join(switchboardFolder, 'holder', BUILD);
+/** A Volant Code folder with a holder build installed as activation installs it, whose script runs the checkout's built holder. */
+function newVolantFolder(installed = true): string {
+  const volantFolder = mkdtempSync(join(tmpdir(), 'server-holder-'));
+  const dir = join(volantFolder, 'holder', BUILD);
 
-  folders.push(switchboardFolder);
+  folders.push(volantFolder);
 
   if (installed) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'holder.js'), `import(${JSON.stringify(pathToFileURL(MAIN).href)});\n`);
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ build: BUILD, files: ['holder.js'] }));
-    writeFileSync(join(switchboardFolder, 'holder', 'current.json'), JSON.stringify({ build: BUILD }));
+    writeFileSync(join(volantFolder, 'holder', 'current.json'), JSON.stringify({ build: BUILD }));
   }
 
-  return switchboardFolder;
+  return volantFolder;
 }
 
-function link(switchboardFolder: string, extra: Partial<HolderLinkDeps> = {}): { link: HolderLink; logs: string[] } {
+function link(volantFolder: string, extra: Partial<HolderLinkDeps> = {}): { link: HolderLink; logs: string[] } {
   const logs: string[] = [];
 
-  return { link: new HolderLink({ switchboardFolder, nodePath: () => process.execPath, log: (line) => logs.push(line), now: Date.now, sleep: (ms) => new Promise((done) => setTimeout(done, ms)), ...extra }), logs };
+  return { link: new HolderLink({ volantFolder, nodePath: () => process.execPath, log: (line) => logs.push(line), now: Date.now, sleep: (ms) => new Promise((done) => setTimeout(done, ms)), ...extra }), logs };
 }
 
 /** A program that says when it runs: one whose terminal closes while it starts misses the hang-up, and the holder ends it only after its 5-second grace time. */
@@ -103,34 +103,34 @@ async function startProgram(holder: HolderConnection, session: string): Promise<
 }
 
 describe('HolderLink (architecture.md § Terminal holder)', () => {
-  it('finds no holder in a Switchboard folder where none runs, and starts none unless asked', async () => {
-    const switchboardFolder = newSwitchboardFolder();
+  it('finds no holder in a Volant Code folder where none runs, and starts none unless asked', async () => {
+    const volantFolder = newVolantFolder();
 
-    expect(await link(switchboardFolder).link.find(false)).toEqual({ gone: true });
-    expect(existsSync(recordPath(switchboardFolder))).toBe(false);
+    expect(await link(volantFolder).link.find(false)).toEqual({ gone: true });
+    expect(existsSync(recordPath(volantFolder))).toBe(false);
   });
 
   it('refuses to start a holder that is not installed', async () => {
-    const switchboardFolder = newSwitchboardFolder(false);
+    const volantFolder = newVolantFolder(false);
 
-    expect(await link(switchboardFolder).link.find(true)).toEqual({ error: `The terminal holder is not installed in ${join(switchboardFolder, 'holder')}; run server.js install (npm run install-local) to install it.` });
+    expect(await link(volantFolder).link.find(true)).toEqual({ error: `The terminal holder is not installed in ${join(volantFolder, 'holder')}; run server.js install (npm run install-local) to install it.` });
   });
 
   it('starts the installed build detached, and a later server finds the same holder with its sessions', async () => {
-    const switchboardFolder = newSwitchboardFolder();
-    const first = link(switchboardFolder);
+    const volantFolder = newVolantFolder();
+    const first = link(volantFolder);
     const started = await first.link.find(true);
 
     if (!('holder' in started)) {
       throw new Error(JSON.stringify(started));
     }
 
-    const record = parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8'))!;
+    const record = parseHolderRecord(readFileSync(recordPath(volantFolder), 'utf8'))!;
 
     pids.push(record.pid);
     expect(started.holder.welcome).toMatchObject({ build: BUILD, pid: record.pid });
     expect(first.logs).toEqual([`started the terminal holder ${BUILD}`]);
-    expect(existsSync(join(switchboardFolder, 'holder', BUILD, 'in-use'))).toBe(true);
+    expect(existsSync(join(volantFolder, 'holder', BUILD, 'in-use'))).toBe(true);
 
     const pid = await startProgram(started.holder, 's1');
 
@@ -139,7 +139,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
     first.link.close();
 
     // A restarted server: a new link, which starts no second holder.
-    const second = link(switchboardFolder);
+    const second = link(volantFolder);
     const found = await second.link.find(true);
 
     if (!('holder' in found)) {
@@ -160,9 +160,9 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
     expect(await second.link.find(false)).toEqual({ gone: true });
   }, 30_000);
 
-  it('stops a holder a test started and left running with a live session, through the record in the Switchboard folder, and no holder the test did not register', async () => {
-    const switchboardFolder = newSwitchboardFolder();
-    const left = link(switchboardFolder);
+  it('stops a holder a test started and left running with a live session, through the record in the Volant Code folder, and no holder the test did not register', async () => {
+    const volantFolder = newVolantFolder();
+    const left = link(volantFolder);
     const started = await left.link.find(true);
 
     if (!('holder' in started)) {
@@ -173,16 +173,16 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
 
     pids.push(started.holder.welcome.pid, pid);
     left.link.close();
-    expect(await listening(holderLockAddress(switchboardFolder))).toBe(true);
+    expect(await listening(holderLockAddress(volantFolder))).toBe(true);
 
     // The holder of another start: not this test's to stop.
-    await stopHolder(switchboardFolder, [pid]);
-    expect([await listening(holderLockAddress(switchboardFolder)), alive(started.holder.welcome.pid), alive(pid)]).toEqual([true, true, true]);
+    await stopHolder(volantFolder, [pid]);
+    expect([await listening(holderLockAddress(volantFolder)), alive(started.holder.welcome.pid), alive(pid)]).toEqual([true, true, true]);
 
-    await stopHolder(switchboardFolder, [started.holder.welcome.pid]);
+    await stopHolder(volantFolder, [started.holder.welcome.pid]);
 
     await vi.waitFor(() => expect([alive(started.holder.welcome.pid), alive(pid)]).toEqual([false, false]), { timeout: 10_000 });
-    expect(await listening(holderLockAddress(switchboardFolder))).toBe(false);
+    expect(await listening(holderLockAddress(volantFolder))).toBe(false);
   }, 30_000);
 
   describe('a holder of another protocol', () => {
@@ -209,53 +209,53 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       return connection;
     }
 
-    function recorded(switchboardFolder: string): void {
-      writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 1, build: 'old', port: 1, token: 'secret', pid: 4242, startedAt: '2026-11-18T00:00:00Z' }));
+    function recorded(volantFolder: string): void {
+      writeFileSync(recordPath(volantFolder), JSON.stringify({ protocol: 1, build: 'old', port: 1, token: 'secret', pid: 4242, startedAt: '2026-11-18T00:00:00Z' }));
     }
 
     it('keeps one that holds live sessions, listing them, and refuses starts', async () => {
-      const switchboardFolder = newSwitchboardFolder();
+      const volantFolder = newVolantFolder();
       const old = fake(1, 2);
       const launched: string[][] = [];
-      const { link: holder } = link(switchboardFolder, { connect: async () => old, lockHeld: async () => true, launch: (_node, args) => launched.push(args) });
+      const { link: holder } = link(volantFolder, { connect: async () => old, lockHeld: async () => true, launch: (_node, args) => launched.push(args) });
 
-      recorded(switchboardFolder);
+      recorded(volantFolder);
       expect(await holder.find(false)).toMatchObject({ holder: old });
-      expect(await holder.find(true)).toEqual({ error: 'The terminal holder is from another version of Switchboard; it is replaced once its 2 sessions end.' });
+      expect(await holder.find(true)).toEqual({ error: 'The terminal holder is from another version of Volant Code; it is replaced once its 2 sessions end.' });
       expect(old.shutdowns).toBe(0);
       expect(launched).toEqual([]);
     });
 
     it('says a holder is gone each time a lookup finds the lock free, before starting one', async () => {
-      const switchboardFolder = newSwitchboardFolder();
+      const volantFolder = newVolantFolder();
       const events: string[] = [];
       let clock = 0;
-      const { link: holder } = link(switchboardFolder, { lockHeld: async () => false, launch: () => events.push('launch'), now: () => (clock += 6_000) });
+      const { link: holder } = link(volantFolder, { lockHeld: async () => false, launch: () => events.push('launch'), now: () => (clock += 6_000) });
 
       holder.onGone(() => events.push('gone'));
 
       await holder.find(false);
-      expect(await holder.find(true)).toEqual({ error: `The terminal holder did not start within 10 seconds. Log: ${join(switchboardFolder, 'holder.log')}` });
+      expect(await holder.find(true)).toEqual({ error: `The terminal holder did not start within 10 seconds. Log: ${join(volantFolder, 'holder.log')}` });
 
       expect(events.slice(0, 3)).toEqual(['gone', 'gone', 'launch']);
     });
 
     it('asks one that holds none to exit, then starts this build', async () => {
-      const switchboardFolder = newSwitchboardFolder();
+      const volantFolder = newVolantFolder();
       const old = fake(1, 0);
       const current = { ...fake(3, 0), welcome: { protocol: 3, build: BUILD, pid: 4243 } };
       let held = true;
       const launched: string[][] = [];
-      const { link: holder, logs } = link(switchboardFolder, {
+      const { link: holder, logs } = link(volantFolder, {
         connect: async () => (launched.length === 0 ? old : current),
         lockHeld: async () => held,
         launch: (_node, args) => {
           launched.push(args);
-          writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 'new', pid: 4243, startedAt: '2026-11-18T00:00:01Z' }));
+          writeFileSync(recordPath(volantFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 'new', pid: 4243, startedAt: '2026-11-18T00:00:01Z' }));
         },
       });
 
-      recorded(switchboardFolder);
+      recorded(volantFolder);
       old.shutdown = async () => {
         old.shutdowns += 1;
         held = false;
@@ -263,7 +263,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
 
       expect(await holder.find(true)).toMatchObject({ holder: current });
       expect(old.shutdowns).toBe(1);
-      expect(launched).toEqual([[join(switchboardFolder, 'holder', BUILD, 'holder.js'), `--switchboard-folder=${switchboardFolder}`, `--build=${BUILD}`]]);
+      expect(launched).toEqual([[join(volantFolder, 'holder', BUILD, 'holder.js'), `--volant-folder=${volantFolder}`, `--build=${BUILD}`]]);
       expect(logs).toEqual(['terminal holder of protocol 1 replaced by protocol 3', `started the terminal holder ${BUILD}`]);
     });
   });
@@ -292,12 +292,12 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       return connection;
     }
 
-    /** A Switchboard folder whose record names the old holder, a link whose launch records the installed build's holder, and the lock the test frees. */
+    /** A Volant Code folder whose record names the old holder, a link whose launch records the installed build's holder, and the lock the test frees. */
     function restarting(old: HolderConnection, extra: Partial<HolderLinkDeps> = {}) {
-      const switchboardFolder = newSwitchboardFolder();
+      const volantFolder = newVolantFolder();
       const current = fakeHolder(BUILD, 4243, 0);
       const state = { held: true, launched: [] as string[][], killed: [] as number[] };
-      const made = link(switchboardFolder, {
+      const made = link(volantFolder, {
         // The old holder answers until it exits.
         connect: async () => {
           if (state.launched.length > 0) {
@@ -313,19 +313,19 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
         lockHeld: async () => state.held,
         launch: (_node, args) => {
           state.launched.push(args);
-          writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 'new', pid: 4243, startedAt: '2026-11-18T00:00:01Z' }));
+          writeFileSync(recordPath(volantFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 'new', pid: 4243, startedAt: '2026-11-18T00:00:01Z' }));
         },
         ...extra,
       });
 
-      writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: 'aaaaaaaaaaaaaaaa', port: 1, token: 'old', pid: 4242, startedAt: '2026-11-18T00:00:00Z' }));
+      writeFileSync(recordPath(volantFolder), JSON.stringify({ protocol: 3, build: 'aaaaaaaaaaaaaaaa', port: 1, token: 'old', pid: 4242, startedAt: '2026-11-18T00:00:00Z' }));
 
-      return { switchboardFolder, current, state, ...made };
+      return { volantFolder, current, state, ...made };
     }
 
     it('ends a holder of another build that holds no live session and starts the installed build, and a start meanwhile waits for it', async () => {
       const old = fakeHolder('aaaaaaaaaaaaaaaa', 4242, 0);
-      const { switchboardFolder, current, state, link: holder, logs } = restarting(old);
+      const { volantFolder, current, state, link: holder, logs } = restarting(old);
 
       old.shutdown = async () => {
         old.shutdowns += 1;
@@ -341,7 +341,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       expect(await restart).toMatchObject({ holder: current });
       expect(await start).toMatchObject({ holder: current });
       expect(old.shutdowns).toBe(1);
-      expect(state.launched).toEqual([[join(switchboardFolder, 'holder', BUILD, 'holder.js'), `--switchboard-folder=${switchboardFolder}`, `--build=${BUILD}`]]);
+      expect(state.launched).toEqual([[join(volantFolder, 'holder', BUILD, 'holder.js'), `--volant-folder=${volantFolder}`, `--build=${BUILD}`]]);
       expect(logs).toEqual(['terminal holder aaaaaaaaaaaaaaaa ended to start the installed build', `started the terminal holder ${BUILD}`]);
     });
 
@@ -546,10 +546,10 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
   });
 
   it('shares one connection between lookups made together', async () => {
-    const switchboardFolder = newSwitchboardFolder();
+    const volantFolder = newVolantFolder();
     let connects = 0;
     const connection = { welcome: { protocol: 3, build: BUILD, pid: 4243 }, compatible: true, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: () => {}, close: () => {} };
-    const { link: holder } = link(switchboardFolder, {
+    const { link: holder } = link(volantFolder, {
       connect: async () => {
         connects += 1;
         await new Promise((done) => setTimeout(done, 10));
@@ -557,7 +557,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       },
     });
 
-    writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));
+    writeFileSync(recordPath(volantFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));
 
     const found = await Promise.all([holder.find(false), holder.find(false), holder.find(true)]);
 
@@ -566,12 +566,12 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
   });
 
   it('gives the port and token of the holder it is connected to, and none before it connects or after the connection closes', async () => {
-    const switchboardFolder = newSwitchboardFolder();
+    const volantFolder = newVolantFolder();
     let close = (): void => {};
     const connection = { welcome: { protocol: 3, build: BUILD, pid: 4243 }, compatible: true, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: (listener: () => void) => (close = listener), close: () => {} };
-    const { link: holder } = link(switchboardFolder, { connect: async () => connection });
+    const { link: holder } = link(volantFolder, { connect: async () => connection });
 
-    writeFileSync(recordPath(switchboardFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));
+    writeFileSync(recordPath(volantFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));
     expect(holder.record()).toBeNull();
     await holder.find(false);
     expect(holder.record()).toEqual({ port: 2, token: 't' });
@@ -580,8 +580,8 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
   });
 
   it('reports a holder that holds its lock but does not answer as a failed read, not as gone', async () => {
-    const switchboardFolder = newSwitchboardFolder();
-    const { link: holder } = link(switchboardFolder, { lockHeld: async () => true });
+    const volantFolder = newVolantFolder();
+    const { link: holder } = link(volantFolder, { lockHeld: async () => true });
 
     expect(await holder.find(false)).toEqual({ error: 'The terminal holder holds its lock but does not answer.' });
   });

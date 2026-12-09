@@ -1,7 +1,7 @@
 import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from '../conversation/conversation.js';
-import type { ArtifactTag } from '@switchboard/shared/conversation/replyTags';
+import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
-import type { ContextView, NativeRequest, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
+import type { ContextView, NativeRequest, ProviderContextDetails, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { LogLevel } from './log.js';
 
 /** The lines of a reply read from one API message, which Claude Code writes one per content block. */
@@ -93,7 +93,7 @@ export interface ConversationSink {
   /** A message in the session, matched by `nativeId`, and to a message the server sent by `clientId`. */
   message(nativeId: string, text: string, at: number, clientId: string | null): void;
   reply(nativeId: string, text: string, at: number): void;
-  /** A note of Switchboard's own, such as a change it found in the session's settings. */
+  /** A note of Volant Code's own, such as a change it found in the session's settings. */
   note(text: string): void;
 }
 
@@ -112,7 +112,7 @@ export interface SessionLog {
   publish(text: string, at: number, via: Via, replaces: string | undefined, move?: boolean): string;
   /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
   withdraw(id: string): void;
-  /** A note of Switchboard's own, such as a change it found in the session's settings. */
+  /** A note of Volant Code's own, such as a change it found in the session's settings. */
   note(text: string): void;
 }
 

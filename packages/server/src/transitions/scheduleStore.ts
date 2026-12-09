@@ -1,15 +1,15 @@
-import type { CommandFact } from '@switchboard/domain/transitions/commandHistory';
-import type { Applied, SourceCommands } from '@switchboard/domain/transitions/domain';
-import type { ServerFact } from '@switchboard/domain/transitions/serverHistory';
-import type { FactLog } from '@switchboard/domain/transitions/historyLine';
-import type { RecordFact } from '@switchboard/domain/transitions/facts';
-import { checkSchedule, removedSchedules, runNow, scheduleTicket } from '@switchboard/domain/transitions/schedule';
-import type { RunChanges, RunScheduleEvent, SchedulePlaybook, ScheduleTicketChange } from '@switchboard/domain/transitions/schedule';
+import type { CommandFact } from '@volant/domain/transitions/commandHistory';
+import type { Applied, SourceCommands } from '@volant/domain/transitions/domain';
+import type { ServerFact } from '@volant/domain/transitions/serverHistory';
+import type { FactLog } from '@volant/domain/transitions/historyLine';
+import type { RecordFact } from '@volant/domain/transitions/facts';
+import { checkSchedule, removedSchedules, runNow, scheduleTicket } from '@volant/domain/transitions/schedule';
+import type { RunChanges, RunScheduleEvent, SchedulePlaybook, ScheduleTicketChange } from '@volant/domain/transitions/schedule';
 import type { EventRecord } from '../db/store.js';
 import type { ScheduleStateQueries } from '../db/scheduleStates.js';
 import type { WorkQueries } from '../db/work.js';
-import type { Ticket } from '@switchboard/domain/model';
-import type { ScheduleSettings } from '@switchboard/domain/settings/settings';
+import type { Ticket } from '@volant/domain/model';
+import type { ScheduleSettings } from '@volant/domain/settings/settings';
 
 /** What the schedule transitions read and write; the walk records each check as an event of its own. */
 export interface ScheduleStore extends FactLog<ServerFact | RecordFact> {

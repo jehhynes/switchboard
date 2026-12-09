@@ -1,19 +1,19 @@
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { ProviderKind } from '@switchboard/domain/contract/provider';
-import type { ReportReaders, ReportTool } from '@switchboard/domain/reports/reports';
-import type { Session, Ticket } from '@switchboard/domain/model';
-import type { Registry } from '@switchboard/shared/registry';
-import { awaitsRecheck } from '@switchboard/domain/list/group';
-import { keptFields } from '@switchboard/domain/reports/reports';
-import { sessionContract } from '@switchboard/domain/settings/template';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { ReportReaders, ReportTool } from '@volant/domain/reports/reports';
+import type { Session, Ticket } from '@volant/domain/model';
+import type { Registry } from '@volant/shared/registry';
+import { awaitsRecheck } from '@volant/domain/list/group';
+import { keptFields } from '@volant/domain/reports/reports';
+import { sessionContract } from '@volant/domain/settings/template';
 import { reportedWorktree } from '../git/worktrees.js';
 import type { Git } from '../git/command.js';
 import { REPORT_CHECK_MS } from '../sources/service.js';
 import type { SourcesService } from '../sources/service.js';
-import type { ReportBody } from '@switchboard/shared/routes/controlRoutes';
+import type { ReportBody } from '@volant/shared/routes/controlRoutes';
 import type { SessionStarts } from './sessionStarts.js';
 import { sessionOpsOf } from './sessionOps.js';
 
@@ -32,7 +32,7 @@ export interface ReportServiceDeps {
   git: Git;
   /** Read each time, so a change to `sessions.nodePath` applies to the next contract. */
   nodePath(): string;
-  switchboardFolder: string;
+  volantFolder: string;
   send(event: FlowEvent): FlowResult;
   /** Records an event the server refused before the flow saw it. */
   refuse(event: FlowEvent, message: string): void;
@@ -61,7 +61,7 @@ export class ReportService {
 
   /** The report command prefix sessions run (architecture.md § Session reports). */
   reportCommand(): string {
-    return `${this.deps.nodePath()} "${this.deps.switchboardFolder.replaceAll('\\', '/')}/server.js" report`;
+    return `${this.deps.nodePath()} "${this.deps.volantFolder.replaceAll('\\', '/')}/server.js" report`;
   }
 
   /** The session's report contract, closed by its provider's paragraph on how to ask the operator. */
@@ -78,7 +78,7 @@ export class ReportService {
     const restored = session === null ? null : (this.deps.providers.get(session.provider)?.restore(session, source) ?? null);
 
     if (restored !== null) {
-      this.deps.log(`session ${restored.session.id}: ${source === 'resume' ? "resumed; the session hook supplied Switchboard's conversation rules" : 'context compacted; the session hook supplied the report instructions again'}`, 'debug');
+      this.deps.log(`session ${restored.session.id}: ${source === 'resume' ? "resumed; the session hook supplied Volant Code's conversation rules" : 'context compacted; the session hook supplied the report instructions again'}`, 'debug');
     }
 
     return restored?.text ?? null;

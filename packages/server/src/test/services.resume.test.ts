@@ -1,23 +1,23 @@
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@switchboard/claude';
-import type { RosterEntry, Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { launchOptions } from '@switchboard/domain/transitions/sessionStart';
+import { conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@volant/claude';
+import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
+import { BACKOFF_MS, CLI_MARGIN_MS } from '@volant/domain/transitions/limit';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { launchOptions } from '@volant/domain/transitions/sessionStart';
 import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
-import { SESSION_ENDED } from '@switchboard/domain/providers/provider';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
-import type { ContextResult, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Session, Ticket } from '@switchboard/domain/model';
-import type { SessionRunner, StartAction } from '@switchboard/domain/contract/provider';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
+import { SESSION_ENDED } from '@volant/domain/providers/provider';
+import { recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
+import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Session, Ticket } from '@volant/domain/model';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -71,8 +71,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         close: () => {},
       };
 
-      mkdirSync(join(home, '.switchboard'), { recursive: true });
-      writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+      mkdirSync(join(home, '.volant'), { recursive: true });
+      writeFileSync(recordPath(join(home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
       const context = setup(cfg, () => clock.now, { codeMode }, new FakeCodex(), {}, { holder: { connect: async () => connection, lockHeld: async () => true }, ...extra });
 
@@ -118,7 +118,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       services.stop();
     });
 
-    it('offers no resume of a session Switchboard does not hold', async () => {
+    it('offers no resume of a session Volant Code does not hold', async () => {
       const { services, store } = await holding(resumer());
 
       store.sessions.updateSession('s1', { providerRecord: null });
@@ -132,8 +132,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await activity.settled();
       store.sessions.updateSession('s1', { providerRecord: heldRecord(true), launchId: 'launch-1' });
-      mkdirSync(join(home, '.switchboard'), { recursive: true });
-      writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+      mkdirSync(join(home, '.volant'), { recursive: true });
+      writeFileSync(recordPath(join(home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
       expect(await resumeOf({ services, store }, 's1')).toEqual('The terminal holder holds its lock but does not answer.');
       services.stop();
@@ -145,7 +145,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       endIt(context);
       expect(await resumeOf(context, 's1')).toBeNull();
-      expect(codeMode.resumes).toEqual([{ id: 's1', permissionMode: 'auto', model: 'haiku', label: 'switchboard · ad-hoc · adhoc 1 s1-native' }]);
+      expect(codeMode.resumes).toEqual([{ id: 's1', permissionMode: 'auto', model: 'haiku', label: 'volant · ad-hoc · adhoc 1 s1-native' }]);
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-2' });
       expect(context.logs).toContain('session s1 resumed in the terminal holder');
       context.services.stop();
@@ -854,7 +854,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     // How the services wires the held sessions to the roster read, the flow, the Code Mode runner and the snapshot; heldSessions.test.ts covers the rest.
     describe('held sessions (PRD R94)', () => {
-      const label = (key: string, native: string) => `switchboard · ad-hoc · ${key} ${native}`;
+      const label = (key: string, native: string) => `volant · ad-hoc · ${key} ${native}`;
 
       it('shows the idle time the roster read measured for a known session, and the holder\'s own activity for an orphan, and reads the list with no active session left (PRD R95)', async () => {
         const context = await holding(resumer({ observe: async (sessions) => ({ sessions: sessions.map((one) => ({ sessionId: one.id, state: 'running' as const, detail: null })), idle: [], idleSince: Object.fromEntries(sessions.map((one) => [one.id, T0 + 3])) }) }));
@@ -877,11 +877,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       describe('restart (architecture.md § Restarting the holder)', () => {
         const INSTALLED = 'cccccccccccccccc';
 
-        /** Installs the build `INSTALLED` in the test Switchboard folder, so the connected holder, of build `b`, is from an older build. */
+        /** Installs the build `INSTALLED` in the test Volant Code folder, so the connected holder, of build `b`, is from an older build. */
         function install(): void {
-          mkdirSync(join(home, '.switchboard', 'holder', INSTALLED), { recursive: true });
-          writeFileSync(join(home, '.switchboard', 'holder', INSTALLED, 'holder.js'), '');
-          writeFileSync(join(home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: INSTALLED }));
+          mkdirSync(join(home, '.volant', 'holder', INSTALLED), { recursive: true });
+          writeFileSync(join(home, '.volant', 'holder', INSTALLED, 'holder.js'), '');
+          writeFileSync(join(home, '.volant', 'holder', 'current.json'), JSON.stringify({ build: INSTALLED }));
         }
 
         it('stops every live held session, restarts the holder, resumes the active ones and reports the one that did not resume', async () => {

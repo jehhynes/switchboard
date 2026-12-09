@@ -1,10 +1,10 @@
 import type { DoneCheck, Session, Triage, WorkItem } from '../model.js';
-import type { DoneReason, Group, Mark, SessionIcon } from '@switchboard/shared/list/marks';
+import type { DoneReason, Group, Mark, SessionIcon } from '@volant/shared/list/marks';
 import type { ProviderSessionView } from '../contract/provider.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from '../transitions/limit.js';
-import type { BackgroundCounts } from '@switchboard/shared/routes/sessionRoutes';
+import type { BackgroundCounts } from '@volant/shared/routes/sessionRoutes';
 
-// Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@switchboard/domain/list/group`.
+// Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@volant/domain/list/group`.
 
 /** The state detail of a `running` session whose turn ended while background tasks run; a count of each kind follows it. */
 export const BACKGROUND_DETAIL = 'turn ended with background tasks';

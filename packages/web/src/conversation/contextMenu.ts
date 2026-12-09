@@ -3,8 +3,8 @@
 // session they were asked for, dropped when the menu closes or the page shows another scope. The `contextMenu` slice holds both; only this
 // module writes it.
 import type { ComponentProps, RefObject } from 'preact';
-import { SEND } from '@switchboard/shared/routes/conversationRoutes';
-import { CONTEXT_DETAILS } from '@switchboard/shared/routes/sessionRoutes';
+import { SEND } from '@volant/shared/routes/conversationRoutes';
+import { CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerServer } from './composerServer.js';
@@ -76,7 +76,7 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
 
     slice.set({
       ...slice.get(),
-      details: { ...asked, state: 'value' in answer ? { state: 'shown', details: answer.value.details } : { state: 'failed', error: String(answer.failed.body['error'] ?? 'Switchboard could not read the details.') } },
+      details: { ...asked, state: 'value' in answer ? { state: 'shown', details: answer.value.details } : { state: 'failed', error: String(answer.failed.body['error'] ?? 'Volant Code could not read the details.') } },
     });
   };
 

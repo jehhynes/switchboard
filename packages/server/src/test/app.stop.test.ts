@@ -3,10 +3,10 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Store } from '../db/store.js';
-import type { Source } from '@switchboard/domain/contract/source';
+import type { Source } from '@volant/domain/contract/source';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
-import { ClaudeConversationAdapter } from '@switchboard/claude';
+import { ClaudeConversationAdapter } from '@volant/claude';
 import { busyWith, until } from './helpers.js';
 import { useAppHome, fakeProviders, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
 import { useServicesHome, deferred, fakeRunner, issue } from './servicesFixtures.js';
@@ -171,7 +171,7 @@ describe('stopping the server', () => {
 
     expect(afterClose).toEqual([]);
 
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     try {
       expect(store.work.workItem(1)?.status).toBe('triaging');
@@ -205,7 +205,7 @@ describe('stopping the server', () => {
 
     expect(afterClose).toEqual([]);
 
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     try {
       expect(store.sessions.sessionsFor(1).map((session) => [session.state, session.nativeSessionId])).toEqual([['running', expect.stringMatching(/-native$/)]]);

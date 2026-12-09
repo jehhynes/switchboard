@@ -5,7 +5,7 @@ import { afterEach, beforeEach } from 'vitest';
  * declaration refuses fails its test, so a stub cannot drift from the route it stands in for; a test that sends one on purpose replaces
  * `console.warn` with its own implementation, which never reaches this one.
  */
-const UNDECLARED = /^Switchboard: .+ answered in another form: /;
+const UNDECLARED = /^Volant Code: .+ answered in another form: /;
 let undeclared: string[] = [];
 let consoleWarn: typeof console.warn | null = null;
 

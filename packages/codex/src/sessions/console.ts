@@ -1,10 +1,10 @@
 import { join } from 'node:path';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Session } from '@switchboard/domain/model';
-import { cliEnvironment, executableDirOnPath, executableFile } from '@switchboard/core/exec';
-import { HolderError } from '@switchboard/holder';
-import type { HolderLookup } from '@switchboard/holder';
-import type { SessionLanesPort, SessionOperation } from '@switchboard/domain/contract/provider';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Session } from '@volant/domain/model';
+import { cliEnvironment, executableDirOnPath, executableFile } from '@volant/core/exec';
+import { HolderError } from '@volant/holder';
+import type { HolderLookup } from '@volant/holder';
+import type { SessionLanesPort, SessionOperation } from '@volant/domain/contract/provider';
 import { isThread } from '../view.js';
 
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */

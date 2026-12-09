@@ -9,7 +9,7 @@ import { cleanGitEnv } from './git-guard.mjs';
 export const LIST = 'tools/blocked-names.txt';
 
 /** Set by the pre-commit hook for the `npm run verify` it starts, which then leaves the names to the hook's search of the index. */
-export const STAGED_ONLY = 'SWITCHBOARD_NAMES_STAGED';
+export const STAGED_ONLY = 'VOLANT_NAMES_STAGED';
 
 /** The names in the list's text: one per line, with blank lines and `#` comments skipped. */
 export function parseNames(text) {

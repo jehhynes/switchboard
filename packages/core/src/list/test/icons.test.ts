@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MARK_GLYPHS, MARK_ICONS, SESSION_ICONS } from '@switchboard/shared/list/marks';
+import { MARK_GLYPHS, MARK_ICONS, SESSION_ICONS } from '@volant/shared/list/marks';
 import { EXTRA_UNICODE_RANGE, extraIconCss, extraIconFont, extraIcons, glyphPath, ICON_FONT, ICON_LICENSE, ICONS_DIR } from '../icons.js';
 
 /** A font's tables by tag, as offsets into it. */
@@ -55,10 +55,10 @@ function folder(): string {
 }
 
 describe('the extra icons', () => {
-  it('draw the usage limit mark and session state as the hourglass, by its sb- name and its code point', () => {
-    expect(extraIcons()).toEqual([{ name: 'sb-hourglass', code: 0xf700, file: 'f700-hourglass.svg' }]);
-    expect(MARK_ICONS.limited).toBe('sb-hourglass');
-    expect(SESSION_ICONS.limited).toBe('sb-hourglass');
+  it('draw the usage limit mark and session state as the hourglass, by its vc- name and its code point', () => {
+    expect(extraIcons()).toEqual([{ name: 'vc-hourglass', code: 0xf700, file: 'f700-hourglass.svg' }]);
+    expect(MARK_ICONS.limited).toBe('vc-hourglass');
+    expect(SESSION_ICONS.limited).toBe('vc-hourglass');
     expect(MARK_GLYPHS.limited).toBe('\u{f700}');
   });
 
@@ -93,11 +93,11 @@ describe('the extra icons', () => {
   });
 
   it('give the codicon family a face for their range only, the licence and a class per icon', () => {
-    const css = extraIconCss('./switchboard-icons-abc.ttf');
+    const css = extraIconCss('./volant-icons-abc.ttf');
 
-    expect(css).toContain('@font-face {\n\tfont-family: "codicon";\n\tfont-display: block;\n\tsrc: url("./switchboard-icons-abc.ttf") format("truetype");\n\tunicode-range: U+F700-F7FF;\n}');
+    expect(css).toContain('@font-face {\n\tfont-family: "codicon";\n\tfont-display: block;\n\tsrc: url("./volant-icons-abc.ttf") format("truetype");\n\tunicode-range: U+F700-F7FF;\n}');
     expect(EXTRA_UNICODE_RANGE).toBe('U+F700-F7FF');
-    expect(css).toContain('.codicon-sb-hourglass:before { content: "\\f700" }');
+    expect(css).toContain('.codicon-vc-hourglass:before { content: "\\f700" }');
     expect(css).toContain('Permission is hereby granted, free of charge');
     expect(css).toContain('Copyright (c) 2020 Microsoft Corporation');
     // The licence sits in one comment that nothing in it ends early.

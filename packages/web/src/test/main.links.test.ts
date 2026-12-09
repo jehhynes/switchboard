@@ -110,15 +110,15 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.endsWith('/page-focus')).at(-1)?.body).toMatchObject({ notify: true });
     FakeNotice.permission = 'denied';
     // Not allowed yet: no notification, but the message shows in the toast, neutral.
-    source.emit('needs', { items: [{ workItemId: 2, message: 'Switchboard: Side — Review, then approve' }], sound: false });
+    source.emit('needs', { items: [{ workItemId: 2, message: 'Volant Code: Side — Review, then approve' }], sound: false });
     await rendered();
     expect(notices).toEqual([]);
-    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Switchboard: Side — Review, then approve');
+    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Volant Code: Side — Review, then approve');
 
     FakeNotice.permission = 'granted';
-    source.emit('needs', { items: [{ workItemId: 2, message: 'Switchboard: Side — Review, then approve' }], sound: false });
+    source.emit('needs', { items: [{ workItemId: 2, message: 'Volant Code: Side — Review, then approve' }], sound: false });
     await rendered();
-    expect(notices.map((one) => [one.title, one.options])).toEqual([['Switchboard', { body: 'Side — Review, then approve', tag: 'switchboard-needs-2', silent: true }]]);
+    expect(notices.map((one) => [one.title, one.options])).toEqual([['Volant Code', { body: 'Side — Review, then approve', tag: 'volant-needs-2', silent: true }]]);
     notices[0]!.onclick!();
     expect(focus).toHaveBeenCalled();
     expect(notices[0]!.closed).toBe(true);
@@ -140,10 +140,10 @@ describe('the page in use', () => {
         close = async () => {};
       },
     );
-    source.emit('needs', { items: [{ workItemId: 1, message: 'Switchboard: Fix it — Answer a question' }], sound: false });
+    source.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Fix it — Answer a question' }], sound: false });
     await rendered();
     expect(oscillators).not.toHaveBeenCalled();
-    source.emit('needs', { items: [{ workItemId: 1, message: 'Switchboard: Fix it — Answer a question' }], sound: true });
+    source.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Fix it — Answer a question' }], sound: true });
     await rendered();
     expect(oscillators.mock.calls).toEqual([[880], [1320]]);
     page.close();
@@ -713,7 +713,7 @@ describe('the page in use', () => {
     // The tab chosen selects, not the first one.
     await click(`#detail [data-action="iframe-open"][data-url="${pr.url}"]`); await flush();
     expect(selected()).toBe(pr.url);
-    expect(root.querySelector('#detail')!.textContent).toContain('Install the Switchboard browser extension in this browser, then select Retry.');
+    expect(root.querySelector('#detail')!.textContent).toContain('Install the Volant Code browser extension in this browser, then select Retry.');
     expect(button('Retry')).not.toBeUndefined();
     button('Open in a browser tab')!.click();
     await rendered();
@@ -721,7 +721,7 @@ describe('the page in use', () => {
     button('Get the browser extension')!.click();
     await rendered(); await flush();
     expect(root.querySelector('#list-dialog .dialog')?.textContent).toContain('Get the browser extension');
-    expect(root.querySelector('#list-dialog a[download]')?.getAttribute('href')).toBe('/page/switchboard-extension.zip');
+    expect(root.querySelector('#list-dialog a[download]')?.getAttribute('href')).toBe('/page/volant-extension.zip');
     await click('#list-dialog .dialog-close'); await flush();
     await click(`#detail [data-action="iframe-open"][data-url="${issue}"]`); await flush();
     expect(selected()).toBe(issue);
@@ -812,7 +812,7 @@ describe('the page in use', () => {
       localStorage.clear();
 
       if (history) {
-        localStorage.setItem('switchboard.tabs', JSON.stringify({ [`w${workItemId}`]: { side: 'history', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null }, history: { history: true } } } }));
+        localStorage.setItem('volant.tabs', JSON.stringify({ [`w${workItemId}`]: { side: 'history', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null }, history: { history: true } } } }));
       }
 
       const page = startPage(root, {
@@ -856,7 +856,7 @@ describe('the page in use', () => {
     expect(asked.filter((url) => new URL(url, 'http://page').pathname === '/v1/conversation/changes').length).toBeGreaterThan(0);
     // Opened as no choice of the operator's: the work item's kept tabs do not open Changes again.
     window.dispatchEvent(new Event('pagehide'));
-    expect(JSON.parse(localStorage.getItem('switchboard.tabs') ?? '{}').w3?.parts?.repository?.changes).toBe(false);
+    expect(JSON.parse(localStorage.getItem('volant.tabs') ?? '{}').w3?.parts?.repository?.changes).toBe(false);
     page.close();
   });
 
@@ -889,7 +889,7 @@ describe('the page in use', () => {
       window.innerWidth = 1000;
       history.replaceState(null, '', '#w=1');
       localStorage.clear();
-      localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null }, history: { history: true } } } }));
+      localStorage.setItem('volant.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null }, history: { history: true } } } }));
       const page = startPage(root, {
         linkKinds: LINK_KINDS,
         fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
@@ -936,7 +936,7 @@ describe('the page in use', () => {
     const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: ticket, links: [forum], actions, main: 'Start' });
     const bare = listRow(0, { workItemId: null, ticketId: 8, title: 'No link', actions, main: 'Start' });
     const groups = [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool, bare])];
-    const told = (): Record<string, unknown> => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1)!;
+    const told = (): Record<string, unknown> => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe').at(-1)!;
     const tabs = (): Array<string | null> => [...root.querySelectorAll('.bar-frame + .tabs [data-action="iframe-open"]')].map((one) => one.getAttribute('data-url'));
     const shown = (): string | null | undefined => root.querySelector('.bar-frame + .tabs [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');
 
@@ -1002,10 +1002,10 @@ describe('the page in use', () => {
     expect(root.querySelector('.pool-head')).toBeNull();
     expect(root.querySelector('#panel .timeline')).not.toBeNull();
     // The work item shown again keeps its places as the page goes.
-    sessionStorage.removeItem('switchboard.scroll');
+    sessionStorage.removeItem('volant.scroll');
     window.dispatchEvent(new Event('pagehide'));
     await rendered();
-    expect(sessionStorage.getItem('switchboard.scroll')).not.toBeNull();
+    expect(sessionStorage.getItem('volant.scroll')).not.toBeNull();
     page.close();
   });
 
@@ -1023,7 +1023,7 @@ describe('the page in use', () => {
     });
     const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: 'https://desk.zoho.com/agent/ticket/9', actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'Start' });
     const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])];
-    const kept = () => JSON.parse(localStorage.getItem('switchboard.tabs') ?? '{}').w1?.side;
+    const kept = () => JSON.parse(localStorage.getItem('volant.tabs') ?? '{}').w1?.side;
 
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 1 } }); await flush();
     expect(kept()).toBe('diff');
@@ -1152,7 +1152,7 @@ describe('the page in use', () => {
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
     await flush();
     const url = 'https://github.com/o/r/pull/99';
-    const data = { type: 'switchboard-iframe-select', workItemId: 1, url };
+    const data = { type: 'volant-iframe-select', workItemId: 1, url };
     window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'https://evil.test', data }));
     await rendered();
     expect(root.querySelector(`[data-action="iframe-open"][data-url="${url}"]`)).toBeNull();
@@ -1165,13 +1165,13 @@ describe('the page in use', () => {
     await rendered();
     const focus = () => focusPosts.filter((post) => post.url.endsWith('/page-focus')).at(-1)?.body['focused'];
     expect(focus()).toBe(false);
-    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'https://github.com', data: { type: 'switchboard-iframe-focus', focused: true } }));
+    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'https://github.com', data: { type: 'volant-iframe-focus', focused: true } }));
     await rendered();
     expect(focus()).toBe(false);
-    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'switchboard-iframe-focus', focused: true } }));
+    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'volant-iframe-focus', focused: true } }));
     await rendered();
     expect(focus()).toBe(true);
-    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'switchboard-iframe-focus', focused: false } }));
+    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'volant-iframe-focus', focused: false } }));
     await rendered();
     expect(focus()).toBe(false);
     page.close();
@@ -1198,12 +1198,12 @@ describe('the page in use', () => {
     await rendered();
     // The host shows a link the row does not carry, so a follow of the work item afresh would select its first link instead.
     const url = 'https://github.com/o/r/pull/99';
-    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'switchboard-iframe-select', workItemId: 1, url } }));
+    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'volant-iframe-select', workItemId: 1, url } }));
     await rendered();
     expect(root.querySelector(`[data-action="iframe-open"][data-url="${url}"]`)?.getAttribute('aria-selected')).toBe('true');
     postMessage.mockClear();
     /** What the page told the host of its frame since the frame was loaded: a discarded frame is told as no work item's. */
-    const framesTold = () => postMessage.mock.calls.map(([message]) => message as { type?: string; item?: unknown }).filter((message) => message.type === 'switchboard-iframe');
+    const framesTold = () => postMessage.mock.calls.map(([message]) => message as { type?: string; item?: unknown }).filter((message) => message.type === 'volant-iframe');
 
     source.emit('error', {});
     await rendered();
@@ -1246,10 +1246,10 @@ describe('the page in use', () => {
     // Recorded from the host page of build f9a2633c.
     const fromHost = async (data: unknown): Promise<void> => { window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data }));
     await rendered(); };
-    const reports = (): Array<Record<string, unknown>> => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe');
+    const reports = (): Array<Record<string, unknown>> => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe');
 
     expect(reports().length).toBeGreaterThan(0);
-    await fromHost({ type: 'switchboard-iframe-select', workItemId: 1, url: 'https://github.com/o/r/pull/99' });
+    await fromHost({ type: 'volant-iframe-select', workItemId: 1, url: 'https://github.com/o/r/pull/99' });
     expect(root.querySelector('[data-action="iframe-open"][data-url="https://github.com/o/r/pull/99"]')?.getAttribute('aria-selected')).toBe('true');
     await vi.waitFor(() => expect(reports().at(-1)).toMatchObject({ url: 'https://github.com/o/r/pull/99', holes: [], dim: 0, modal: false }), { timeout: 4_000 });
 
@@ -1257,11 +1257,11 @@ describe('the page in use', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     window.dispatchEvent(new Event('blur'));
     await rendered();
-    await fromHost({ type: 'switchboard-iframe-focus', focused: true });
+    await fromHost({ type: 'volant-iframe-focus', focused: true });
     expect(posts.filter((post) => post.url.endsWith('/page-focus')).at(-1)?.body['focused']).toBe(true);
 
     const enables = sent.filter((message) => message['type'] === 'iframe-enable').length;
-    await fromHost({ type: 'switchboard-iframe-resume' });
+    await fromHost({ type: 'volant-iframe-resume' });
     await flush();
     expect(sent.filter((message) => message['type'] === 'iframe-enable').length).toBeGreaterThan(enables);
     page.close();

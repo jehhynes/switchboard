@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/shared/routes/settingsRoutes';
-import { CHANGES, DIFF, FILE_RAW, TREE } from '@switchboard/shared/routes/changeRoutes';
+import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { CHANGES, DIFF, FILE_RAW, TREE } from '@volant/shared/routes/changeRoutes';
 import { call, read, routeUrl } from '../call.js';
 import type { Post, Posted } from '../call.js';
 import { FAILURE_TEXT } from '../request.js';
@@ -59,7 +59,7 @@ describe('the typed client', () => {
     expect(await call(posting({ status: 200, body: { errors: 'none' } }).post, SETTINGS_CHECK, { settings: {} })).toEqual(bad);
     expect(await call(posting({ status: 200, body: {} }).post, SETTINGS_READ, {})).toEqual(bad);
     expect(await call(posting({ status: 200, body: { settings: { version: 'v1' }, configDir: 'C:/c' } }).post, SETTINGS_READ, {})).toEqual(bad);
-    expect(warn).toHaveBeenCalledWith('Switchboard: /v1/conversation/page-settings-save answered in another form: Expected {saved, version}.');
+    expect(warn).toHaveBeenCalledWith('Volant Code: /v1/conversation/page-settings-save answered in another form: Expected {saved, version}.');
     warn.mockRestore();
   });
 
@@ -129,7 +129,7 @@ describe("the typed client's reads", () => {
     const stale = { error: 'The chosen commit is no longer on this branch.', stale: true };
 
     expect(await read(requesting(() => responding(409, stale)).deps, CHANGES, 'pk', { from: 'a'.repeat(40), to: 'b'.repeat(40) })).toEqual({ failed: { status: 409, body: stale } });
-    expect(await read(requesting(() => responding(500, null)).deps, TREE, 'pk', {})).toEqual({ failed: { status: 500, body: { error: 'Switchboard could not load this (status 500). Try again.' } } });
+    expect(await read(requesting(() => responding(500, null)).deps, TREE, 'pk', {})).toEqual({ failed: { status: 500, body: { error: 'Volant Code could not load this (status 500). Try again.' } } });
   });
 
   it('turns a 200 answer the declaration does not read into a failure, never a value', async () => {
@@ -139,7 +139,7 @@ describe("the typed client's reads", () => {
       expect(await read(requesting(() => responding(200, body)).deps, TREE, 'pk', {})).toEqual({ failed: { status: 200, body: { error: FAILURE_TEXT.bad } } });
     }
 
-    expect(warn).toHaveBeenCalledWith('Switchboard: /v1/conversation/tree answered in another form: ignored: Expected a list.');
+    expect(warn).toHaveBeenCalledWith('Volant Code: /v1/conversation/tree answered in another form: ignored: Expected a list.');
     warn.mockRestore();
   });
 

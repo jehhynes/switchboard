@@ -2,16 +2,16 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail } from '@switchboard/domain/list/group';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
+import { backgroundDetail } from '@volant/domain/list/group';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { Store } from '../../db/store.js';
-import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
-import type { Session as StoredSession } from '@switchboard/domain/model';
-import type { ConversationAdapter, ConversationChanged } from '@switchboard/domain/contract/conversation';
-import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { Session as StoredSession } from '@volant/domain/model';
+import type { ConversationAdapter, ConversationChanged } from '@volant/domain/contract/conversation';
+import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@volant/claude';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
 import type { ConversationServiceDeps } from '../conversation.js';
-import type { InputOutcome } from '@switchboard/claude';
+import type { InputOutcome } from '@volant/claude';
 import { readModel } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
@@ -26,8 +26,8 @@ import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { cardDismissVia, cardDraftVia, sendVia } from './sessionRouteCalls.js';
-import { threadRecord } from '@switchboard/codex';
-import type { CardDraft, QuestionsView } from '@switchboard/shared/routes/questionRoutes';
+import { threadRecord } from '@volant/codex';
+import type { CardDraft, QuestionsView } from '@volant/shared/routes/questionRoutes';
 
 useTempDir();
 

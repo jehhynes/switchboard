@@ -1,14 +1,14 @@
 import { mkdirSync } from 'node:fs';
-import { switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { volantFolderOf } from '@volant/core/folders/paths';
 import { describe, expect, it } from 'vitest';
 import { holdServerLock, releaseServerLock } from '../serverLock.js';
 import { tempHome as makeHome } from '../../test/helpers.js';
 
-/** A home with its Switchboard directory, as the server creates it before taking the lock. */
+/** A home with its Volant Code directory, as the server creates it before taking the lock. */
 function tempHome(): { home: string; remove(): void } {
   const made = makeHome();
 
-  mkdirSync(switchboardFolderOf(made.home), { recursive: true });
+  mkdirSync(volantFolderOf(made.home), { recursive: true });
 
   return made;
 }

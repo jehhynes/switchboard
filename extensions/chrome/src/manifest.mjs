@@ -15,7 +15,7 @@ export const chromeManifest = {
     { matches: ['https://github.com/*'], js: ['layoutStart.js'], css: ['content.css'], run_at: 'document_start', all_frames: true },
     { matches: ['https://github.com/*'], js: ['content.js'], run_at: 'document_idle' },
   ],
-  web_accessible_resources: [{ resources: ['codicon.ttf', 'switchboard-icons.ttf'], matches: ['https://github.com/*'] }],
+  web_accessible_resources: [{ resources: ['codicon.ttf', 'volant-icons.ttf'], matches: ['https://github.com/*'] }],
   externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*'] },
   permissions: ['downloads', 'storage', 'tabs', 'tabGroups', 'alarms', 'declarativeNetRequestWithHostAccess'],
   host_permissions: ['http://*/*', 'https://*/*'],

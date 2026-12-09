@@ -1,5 +1,5 @@
-import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
-import type { LinuxShortcut, WindowsShortcut } from '@switchboard/shared/routes/pageRoutes';
+import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
+import type { LinuxShortcut, WindowsShortcut } from '@volant/shared/routes/pageRoutes';
 
 /** A portable MS-SHLLINK file. It names a browser on the receiving computer, never a path on the server. */
 export function appShortcut(origin: string, { browser, profile, installation, icon }: WindowsShortcut): Buffer {
@@ -43,7 +43,7 @@ export function appShortcut(origin: string, { browser, profile, installation, ic
   Buffer.from('55284c9f799f394ba8d0e1d42de1d5f3', 'hex').copy(storage, 8);
   const properties = Buffer.alloc(8);
   properties.writeUInt32LE(8 + storage.length + entry.length + text.length + 8); properties.writeUInt32LE(0xa0000009, 4);
-  return Buffer.concat([header, string('Switchboard'), string(args), ...(icon === '' ? [] : [string(icon)]), environment, properties, storage, entry, text, Buffer.alloc(12)]);
+  return Buffer.concat([header, string('Volant Code'), string(args), ...(icon === '' ? [] : [string(icon)]), environment, properties, storage, entry, text, Buffer.alloc(12)]);
 }
 
 /**
@@ -60,8 +60,8 @@ export function linuxAppShortcut(origin: string, { profile, icon }: LinuxShortcu
   return [
     '[Desktop Entry]',
     'Type=Application',
-    'Name=Switchboard',
-    'Comment=Your Switchboard work items',
+    'Name=Volant Code',
+    'Comment=Your Volant Code work items',
     `Exec=google-chrome "--profile-directory=${profile}" "--app=${url}"`,
     `Icon=${icon}`,
     'Terminal=false',

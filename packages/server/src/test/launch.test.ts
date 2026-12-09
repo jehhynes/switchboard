@@ -72,7 +72,7 @@ describe('launcher (architecture.md § Web page)', () => {
     await open.openCode(window);
     expect(runs[0]).toMatchObject({ args: [window.file], folders: ['D:/git/wt/7'] });
     // The title ends with the window name, and a $ of the ticket title is the fullwidth ＄, which VS Code does not read as a variable.
-    expect(String(runs[0]!.settings!['window.title'])).toMatch(/^Fix the ＄5 badge\$\{separator\}.*sb:gh-o-r-7-abc$/);
+    expect(String(runs[0]!.settings!['window.title'])).toMatch(/^Fix the ＄5 badge\$\{separator\}.*vc:gh-o-r-7-abc$/);
     expect(runs[0]!.settings!['extensions.ignoreRecommendations']).toBe(true);
     // A window with a changed folder is written again before VS Code brings it forward.
     await open.openCode({ ...window, folders: ['D:/git/wt/7b'] });
@@ -98,7 +98,7 @@ describe('launcher (architecture.md § Web page)', () => {
 
   it('rejects when the VS Code it found fails after it was started, so Open in VS Code reports it', async () => {
     // A Code.exe that the lookup finds but that cannot run fails only once spawn has returned.
-    const env = process.platform === 'win32' ? { PATH: 'C:\\switchboard-missing\\bin' } : { PATH: '/switchboard-missing/bin' };
+    const env = process.platform === 'win32' ? { PATH: 'C:\\volant-missing\\bin' } : { PATH: '/volant-missing/bin' };
 
     await expect(launcher(undefined, process.platform, env, () => true).openCode(windowIn())).rejects.toThrow(/ENOENT/);
   });

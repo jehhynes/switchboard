@@ -1,10 +1,10 @@
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Reservation } from '@switchboard/domain/contract/conversation';
-import type { Session } from '@switchboard/domain/model';
-import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
-import { SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
-import { CONSOLE_INPUT } from '@switchboard/shared/routes/sessionInputRoutes';
-import type { ConsoleInput } from '@switchboard/shared/routes/sessionInputRoutes';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Reservation } from '@volant/domain/contract/conversation';
+import type { Session } from '@volant/domain/model';
+import type { ProviderSessionView } from '@volant/domain/contract/provider';
+import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import { CONSOLE_INPUT } from '@volant/shared/routes/sessionInputRoutes';
+import type { ConsoleInput } from '@volant/shared/routes/sessionInputRoutes';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { Refusal, ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import { SESSION_RELAUNCHED } from './heldSessions.js';

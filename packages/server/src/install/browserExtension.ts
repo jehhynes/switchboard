@@ -2,11 +2,11 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 
-/** The browser extension's folder in `<Switchboard folder>/web/`, which the extension installs from its `dist/chrome` (architecture.md § Browser extension). */
+/** The browser extension's folder in `<Volant Code folder>/web/`, which the extension installs from its `dist/chrome` (architecture.md § Browser extension). */
 export const BROWSER_EXTENSION_DIR = 'chrome';
 
 /** The download's file name, and the folder its files are in, which the operator chooses in Load unpacked. */
-export const BROWSER_EXTENSION_NAME = 'switchboard-extension';
+export const BROWSER_EXTENSION_NAME = 'volant-extension';
 
 /** The file a copy for another device holds, naming the web page's origin; the extension's `REMOTE_FILE`. */
 const REMOTE_FILE = 'remote.json';

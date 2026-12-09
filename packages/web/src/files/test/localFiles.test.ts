@@ -527,7 +527,7 @@ describe('local file tabs', () => {
 
     wrap().click();
     await rendered();
-    expect(localStorage.getItem('switchboard.diffWrap')).toBe('on');
+    expect(localStorage.getItem('volant.diffWrap')).toBe('on');
     // The viewer draws again with the choice before the next paint.
     await Promise.resolve();
     expect(wraps.at(-1)).toBe(true);
@@ -537,7 +537,7 @@ describe('local file tabs', () => {
 
     wrap().click();
     await rendered();
-    expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
+    expect(localStorage.getItem('volant.diffWrap')).toBe('off');
     await Promise.resolve();
     expect(wraps.at(-1)).toBe(false);
   });

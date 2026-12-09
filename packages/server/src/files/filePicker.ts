@@ -1,6 +1,6 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PICKER_FILES } from '@switchboard/shared/routes/sessionInputRoutes';
+import { PICKER_FILES } from '@volant/shared/routes/sessionInputRoutes';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 

@@ -10,8 +10,8 @@ describe('a busy server lock', () => {
   let profile: string;
 
   beforeEach(() => {
-    profile = mkdtempSync(join(tmpdir(), 'switchboard-hook-home-'));
-    mkdirSync(join(profile, '.switchboard'));
+    profile = mkdtempSync(join(tmpdir(), 'volant-hook-home-'));
+    mkdirSync(join(profile, '.volant'));
   });
 
   afterEach(() => {

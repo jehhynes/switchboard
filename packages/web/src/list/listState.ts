@@ -1,4 +1,4 @@
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { createContext } from 'preact';
 
 
@@ -13,7 +13,7 @@ export function rowKey(row: Pick<PageRow, 'workItemId' | 'ticketId'>): string {
 /** The groups the list shows collapsed until the operator opens them. */
 export const COLLAPSED_GROUPS: readonly string[] = ['done', 'snoozed'];
 /** Where the page keeps the operator's open or closed choice per group. */
-export const GROUPS_KEY = 'switchboard.groups';
+export const GROUPS_KEY = 'volant.groups';
 
 /** The collapsed groups: `COLLAPSED_GROUPS`, then each choice kept under `GROUPS_KEY`, `{<group>: open}`; a kept value that does not read is ignored. */
 export function collapsedGroups(kept: string | null): Set<string> {

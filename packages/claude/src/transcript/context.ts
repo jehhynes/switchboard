@@ -1,4 +1,4 @@
-import type { ContextParts, ContextView } from '@switchboard/shared/routes/sessionRoutes';
+import type { ContextParts, ContextView } from '@volant/shared/routes/sessionRoutes';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from './file.js';
 
 /** A Claude model's context window and the output it reserves, as Claude Code's model table gives them (mechanics M105). */
@@ -45,7 +45,7 @@ const COMPACT_MARGIN = 13_000;
 
 /**
  * A Claude model's entry: its ID without a provider prefix (`anthropic.`, `us.anthropic.`), a date suffix or a `[1m]` suffix; with the suffix,
- * its long window. Null for a model Switchboard does not know.
+ * its long window. Null for a model Volant Code does not know.
  */
 export function claudeModel(model: string | null | undefined): ClaudeModel | null {
   if (typeof model !== 'string') {
@@ -62,7 +62,7 @@ export function claudeModel(model: string | null | undefined): ClaudeModel | nul
 /**
  * A Claude session's context: `used` tokens of its latest request against its model's window, which a size past the standard window shows is the
  * long one, and its auto-compact threshold: `autoAt`, the size the session last compacted at by itself, where its transcript has one, since
- * settings Switchboard does not read can move it, else the one Claude Code's own panel uses, the window less the reserved output and the margin.
+ * settings Volant Code does not read can move it, else the one Claude Code's own panel uses, the window less the reserved output and the margin.
  */
 export function claudeContext(used: number, model: string | null, autoAt: number | null = null): ContextView {
   const known = claudeModel(model);

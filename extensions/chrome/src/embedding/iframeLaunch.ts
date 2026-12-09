@@ -1,4 +1,4 @@
-import { frameUrl } from '@switchboard/shared/routes/embedding';
+import { frameUrl } from '@volant/shared/routes/embedding';
 import { iframeTab } from './iframe.js';
 
 export interface HostTab { id?: number; windowId?: number; url?: string; pendingUrl?: string }
@@ -26,7 +26,7 @@ export class IframeLauncher {
       selection.set('url', link);
       selection.set('request', crypto.randomUUID());
       target.hash = selection.toString();
-      if (iframeTab(target.href, this.deps.remote)?.origin !== origin) throw new Error('Invalid Switchboard origin.');
+      if (iframeTab(target.href, this.deps.remote)?.origin !== origin) throw new Error('Invalid Volant Code origin.');
       const tab = (await this.deps.tabs()).find((one) => {
         const page = iframeTab(one.pendingUrl ?? one.url, this.deps.remote);
         return one.id !== undefined && page?.hosted === true && page.origin === origin;

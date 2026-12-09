@@ -7,9 +7,9 @@ import { awaitsRecheck } from '../list/group.js';
 import type { HistoryLine } from '../transitions/historyLine.js';
 import type { Approval, DoneCheck, Link, Session, SessionQuestionReport, WorkItem, Worktree } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
-import { registry } from '@switchboard/shared/registry';
-import type { Registry } from '@switchboard/shared/registry';
-import type { ReportArg, ReportCommand } from '@switchboard/shared/reports/reportArgs';
+import { registry } from '@volant/shared/registry';
+import type { Registry } from '@volant/shared/registry';
+import type { ReportArg, ReportCommand } from '@volant/shared/reports/reportArgs';
 
 /** A report's line in History (PRD R59). */
 export interface ReportLine {

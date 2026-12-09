@@ -6,12 +6,12 @@ import { mount, unmount } from '../shell/island.js';
 import { act } from 'preact/test-utils';
 import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { newChanges } from '../changes/changes.js';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import type { TabFit } from '../tabs/tabs.js';
 import { frameLink } from '../tabs/linkTab.js';
 import type { ComponentChild } from 'preact';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
-import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { NOTHING, ZOHO_ICON } from './pageFixtures.js';
 import { inertControls } from './html.js';
@@ -152,7 +152,7 @@ describe('the tab strips', () => {
     expect(css).toMatch(/\nbutton\.picker \{[^}]*align-items: center;/);
     expect(css).not.toMatch(/(?:\.menu-row|\.conversation-row|\.conversation-menu|button\.picker)[^{,]*\{[^}]*align-(?:items|self): (?!center)/);
     // The button is a whole number of pixels tall, so the menu under it, and its rows, start on a whole pixel.
-    expect(css).toMatch(/\nbutton\.picker \{[^}]*min-height: var\(--sb-target, 32px\); box-sizing: border-box;/);
+    expect(css).toMatch(/\nbutton\.picker \{[^}]*min-height: var\(--vc-target, 32px\); box-sizing: border-box;/);
   });
 
   it('draws the bottom border on every tab except the chosen one', () => {
@@ -161,19 +161,19 @@ describe('the tab strips', () => {
 
     // Over the strip's own border, which the tabs overlap by their -1px bottom margin, so the line runs under them too.
     expect(tab).toContain('margin-bottom: -1px;');
-    expect(tab).toContain('border-bottom: 1px solid var(--sb-border);');
-    expect(chosen).toContain('border-bottom-color: var(--sb-tab-surface);');
+    expect(tab).toContain('border-bottom: 1px solid var(--vc-border);');
+    expect(chosen).toContain('border-bottom-color: var(--vc-tab-surface);');
   });
 
   it('grows each tab evenly to its content and never below its least width', () => {
     // One rule for every tab: grown evenly from nothing, never past the tab's own content, never below its least width: its padding, 16 px icon,
     // 6 px gap, 1 px border and a 44 px label, with its close mark's room.
-    expect(css).toContain('\n.tab { --sb-tab-pad: 14px; --sb-tab-close-room: 32px; box-sizing: border-box; flex: 1 1 0; min-width: calc(2 * var(--sb-tab-pad) + 23px + var(--sb-tab-label-least)); max-width: max-content; position: relative;');
-    expect(css).toContain('.tab:has(> .tab-close) { min-width: calc(var(--sb-tab-pad) + 23px + var(--sb-tab-label-least) + var(--sb-tab-close-room)); }');
-    expect(css).toMatch(/\n\.tab \{[^}]*overflow: hidden;[^}]*padding: 0 var\(--sb-tab-pad\);/);
+    expect(css).toContain('\n.tab { --vc-tab-pad: 14px; --vc-tab-close-room: 32px; box-sizing: border-box; flex: 1 1 0; min-width: calc(2 * var(--vc-tab-pad) + 23px + var(--vc-tab-label-least)); max-width: max-content; position: relative;');
+    expect(css).toContain('.tab:has(> .tab-close) { min-width: calc(var(--vc-tab-pad) + 23px + var(--vc-tab-label-least) + var(--vc-tab-close-room)); }');
+    expect(css).toMatch(/\n\.tab \{[^}]*overflow: hidden;[^}]*padding: 0 var\(--vc-tab-pad\);/);
     // A label is cut with an ellipsis, between about five characters and the most a label takes.
-    expect(css).toContain('.tabs { --sb-tab-label-max: 100px; --sb-tab-label-least: 44px; }');
-    expect(css).toContain('.tab .tab-label { min-width: var(--sb-tab-label-least); max-width: var(--sb-tab-label-max); overflow: hidden; text-overflow: ellipsis; }');
+    expect(css).toContain('.tabs { --vc-tab-label-max: 100px; --vc-tab-label-least: 44px; }');
+    expect(css).toContain('.tab .tab-label { min-width: var(--vc-tab-label-least); max-width: var(--vc-tab-label-max); overflow: hidden; text-overflow: ellipsis; }');
     // Link tabs are the strip's own tabs, not a scroller of fixed-width tabs that crowds the rest.
     expect(css).not.toContain('.link-tabs');
     expect(css).not.toMatch(/\.link-tab[^{]*\{[^}]*width:/);
@@ -188,17 +188,17 @@ describe('the tab strips', () => {
 
   it('keeps every label and icon at any width in the narrow strip', () => {
     // The icon-only rules are gone: no rule hides a tab's label or icon, at any width.
-    expect(css).not.toContain('--sb-tab-label-display');
-    expect(css).not.toContain('--sb-tab-icons');
+    expect(css).not.toContain('--vc-tab-label-display');
+    expect(css).not.toContain('--vc-tab-icons');
     expect(css).not.toMatch(/\.tab[^{]*\.tab-label[^{]*\{[^}]*display: none/);
     expect(css).not.toMatch(/\.tab[^{]*codicon(?!-chevron-down)[^{]*\{[^}]*display: (?:none|var)/);
   });
 
   it('gives the close mark a 44 px touch target counted in the tab\'s least width', () => {
-    expect(css).toContain('@media (hover: none), (pointer: coarse) { .tab { --sb-tab-close-room: 50px; } }');
-    expect(css).toContain('@media (hover: none), (pointer: coarse) { .tab-close { margin-right: calc(-1 * var(--sb-tab-pad)); border-radius: 0; } }');
-    expect(css).toMatch(/\n\.tab-close \{[^}]*width: var\(--sb-target, 20px\); height: var\(--sb-target, 20px\);/);
-    expect(PAGE_ASSETS['page.css']!.body).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  :root \{ --sb-target: 44px;/);
+    expect(css).toContain('@media (hover: none), (pointer: coarse) { .tab { --vc-tab-close-room: 50px; } }');
+    expect(css).toContain('@media (hover: none), (pointer: coarse) { .tab-close { margin-right: calc(-1 * var(--vc-tab-pad)); border-radius: 0; } }');
+    expect(css).toMatch(/\n\.tab-close \{[^}]*width: var\(--vc-target, 20px\); height: var\(--vc-target, 20px\);/);
+    expect(PAGE_ASSETS['page.css']!.body).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n  :root \{ --vc-target: 44px;/);
   });
 
   it('counts link tabs as the strip\'s own children', () => {

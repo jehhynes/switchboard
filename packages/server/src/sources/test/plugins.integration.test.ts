@@ -2,13 +2,13 @@ import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import type { PolledTicket } from '@switchboard/domain/contract/source';
+import type { PolledTicket } from '@volant/domain/contract/source';
 import { createServerApp } from '../../root.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/readModel.js';
 import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { until } from '../../test/helpers.js';
-import { PAGE_LIST } from '@switchboard/shared/routes/listHeaderRoutes';
+import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 

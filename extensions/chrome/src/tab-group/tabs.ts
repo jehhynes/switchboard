@@ -1,9 +1,9 @@
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
 
 const LOOPBACK_PAGE = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
 
-/** The name of the tab group that holds Switchboard's links in a window. */
-export const GROUP_TITLE = 'Switchboard';
+/** The name of the tab group that holds Volant Code's links in a window. */
+export const GROUP_TITLE = 'Volant Code';
 
 /** The longest link the page may ask the extension to open. */
 export const MAX_LINK = 2_048;
@@ -22,7 +22,7 @@ function webUrl(url: string): URL | null {
 }
 
 /**
- * The kind of page a tab shows, which one tab of the Switchboard group holds: the ID of the first of `kinds` that matches the URL, else
+ * The kind of page a tab shows, which one tab of the Volant Code group holds: the ID of the first of `kinds` that matches the URL, else
  * the host and first path segment, such as `desk.zoho.com/agent` or `forum.example.com/t`. Null for a URL that is not http(s).
  */
 export function tabKind(kinds: LinkKinds, url: string): string | null {
@@ -81,11 +81,11 @@ export function placedKinds(storage: SessionStorage) {
 export interface Tabs {
   /** The last focused normal window, or null when the browser has none. */
   window(): Promise<number | null>;
-  /** The Switchboard group in that window, else in another window, with its window and tabs; null when no window has one. */
+  /** The Volant Code group in that window, else in another window, with its window and tabs; null when no window has one. */
   group(windowId: number | null): Promise<{ id: number; windowId: number; tabs: Tab[] } | null>;
   /** Opens the link in a new active tab of the window, or in a new normal window when `windowId` is null. */
   create(windowId: number | null, url: string): Promise<{ tabId: number; windowId: number }>;
-  /** Adds the tab to the group, or to a new Switchboard group in the tab's window when `groupId` is null. */
+  /** Adds the tab to the group, or to a new Volant Code group in the tab's window when `groupId` is null. */
   join(tabId: number, windowId: number, groupId: number | null): Promise<void>;
   /** Records the kind the tab was opened for. */
   remember(tabId: number, kind: string): Promise<void>;
@@ -95,7 +95,7 @@ export interface Tabs {
 }
 
 /**
- * Opens a link the web page asked for in the Switchboard tab group, one tab per kind: the group's tab of the link's kind loads it, or only comes
+ * Opens a link the web page asked for in the Volant Code tab group, one tab per kind: the group's tab of the link's kind loads it, or only comes
  * to the front when it already shows it, and otherwise a new tab joins the group, which is made in the last focused window when no window has
  * one. Returns what it did. `kinds` tell the link's kind.
  */
@@ -185,7 +185,7 @@ export async function answerLink(request: LinkRequest, origin: string | undefine
   const heard = origin !== undefined && (serverOrigin === null ? LOOPBACK_PAGE.test(origin) : origin === serverOrigin);
 
   if (!heard) {
-    return { error: 'Only the Switchboard page can ask this.' };
+    return { error: 'Only the Volant Code page can ask this.' };
   }
 
   if (request.type === 'links') {

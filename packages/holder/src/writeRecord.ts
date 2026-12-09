@@ -17,9 +17,9 @@ const realClock: Clock = { now: () => Date.now(), sleep: (ms) => new Promise((re
  * Writes the record whole, through a temporary file, so a reader never sees part of it. The record a holder ended by force left behind is
  * replaced once no reader, such as the server polling for it, holds it open.
  */
-export async function writeRecord(switchboardFolder: string, record: HolderRecord, clock: Partial<Clock> = {}): Promise<void> {
+export async function writeRecord(volantFolder: string, record: HolderRecord, clock: Partial<Clock> = {}): Promise<void> {
   const { now, sleep } = { ...realClock, ...clock };
-  const path = recordPath(switchboardFolder);
+  const path = recordPath(volantFolder);
   const temporary = `${path}.${process.pid}.tmp`;
 
   writeFileSync(temporary, JSON.stringify(record, null, 2), { mode: 0o600 });

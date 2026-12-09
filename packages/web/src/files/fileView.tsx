@@ -9,7 +9,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Markup } from '../markdown/markdown.js';
 import { fullTime } from '../shell/formatTime.js';
 import { usePanePlace } from '../shell/panes.js';
-import { timeAgo as ago } from '@switchboard/shared/time';
+import { timeAgo as ago } from '@volant/shared/time';
 import { showToast } from '../shell/toast.js';
 import { rendererOf } from './fileRenderers.js';
 import type { BodyInput, ViewKind } from './fileRenderers.js';
@@ -17,7 +17,7 @@ import type { DiffModule, FileMount, LineRange } from '../diff/types.js';
 import { openMarkdownWindow } from './markdownWindow.js';
 import { shownPath } from './localLinks.js';
 import { diffLayout, keepWrap, storedWrap } from './wrapPreference.js';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { useSlice } from '../shell/store.js';
 import type { Readable, Store } from '../shell/store.js';
 

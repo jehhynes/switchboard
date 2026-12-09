@@ -1,4 +1,4 @@
-import { LIST } from '@switchboard/shared/routes/pageEvents';
+import { LIST } from '@volant/shared/routes/pageEvents';
 import type { PageHub } from '../page/pageHub.js';
 import type { PageHeader, PageListGroup } from './readModel.js';
 

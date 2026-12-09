@@ -131,9 +131,9 @@ describe("ending a check's browser", () => {
 
 describe("the form of the page's warnings of an undeclared answer", () => {
   it("matches the page's warnings of an answer or an event in another form, and nothing else", () => {
-    expect(UNDECLARED.test('Switchboard: /v1/conversation/select answered in another form: scopeGen: Expected a number.')).toBe(true);
-    expect(UNDECLARED.test('Switchboard: the server sent an event in another form: list: groups: Expected a list.')).toBe(true);
-    expect(UNDECLARED.test('Switchboard: /v1/conversation/select answered 409: That work item is gone.')).toBe(false);
-    expect(UNDECLARED.test('Switchboard: /v1/conversation/page-focus failed: TimeoutError: That took too long.')).toBe(false);
+    expect(UNDECLARED.test('Volant Code: /v1/conversation/select answered in another form: scopeGen: Expected a number.')).toBe(true);
+    expect(UNDECLARED.test('Volant Code: the server sent an event in another form: list: groups: Expected a list.')).toBe(true);
+    expect(UNDECLARED.test('Volant Code: /v1/conversation/select answered 409: That work item is gone.')).toBe(false);
+    expect(UNDECLARED.test('Volant Code: /v1/conversation/page-focus failed: TimeoutError: That took too long.')).toBe(false);
   });
 });

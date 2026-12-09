@@ -1,16 +1,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { backgroundDetail } from '@switchboard/domain/list/group';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import type { Session as StoredSession } from '@switchboard/domain/model';
-import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, SessionConversation, heldRecord } from '@switchboard/claude';
+import { backgroundDetail } from '@volant/domain/list/group';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import type { Session as StoredSession } from '@volant/domain/model';
+import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, SessionConversation, heldRecord } from '@volant/claude';
 import { sessionView } from '../conversation.js';
 import { QUESTIONS_SETTLE_MS } from '../questions.js';
 import { Activity } from '../../activity.js';
-import type { QuestionsView } from '@switchboard/shared/routes/questionRoutes';
-import type { UsageWindow } from '@switchboard/shared/routes/sessionRoutes';
+import type { QuestionsView } from '@volant/shared/routes/questionRoutes';
+import type { UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -20,7 +20,7 @@ import { commandsVia, contextDetailsVia, declaredAnswers, historyVia, seenVia, s
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
-import { threadRecord } from '@switchboard/codex';
+import { threadRecord } from '@volant/codex';
 
 useTempDir();
 
@@ -583,14 +583,14 @@ describe('ConversationService', () => {
     const { key, frames } = open(2);
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
 
-    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Switchboard has no provider acme, so this session takes no messages here.', context: null }], items: [] });
+    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no provider acme, so this session takes no messages here.', context: null }], items: [] });
     expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
-    expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Switchboard reads no details for this session.' } });
+    expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Volant Code reads no details for this session.' } });
     expect(await sendVia(service, { ...body, launch: null, text: 'Hello' })).toMatchObject({ status: 409 });
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
   });
 
-  it("reads and offers nothing of a Claude session Switchboard does not hold, which keeps only what History stored (PRD R93)", async () => {
+  it("reads and offers nothing of a Claude session Volant Code does not hold, which keeps only what History stored (PRD R93)", async () => {
     const { service, transcript, reply, open, store } = setup();
 
     store.sessions.updateSession('s2', { providerRecord: null, state: 'ended', endedAt: NOW });
@@ -600,7 +600,7 @@ describe('ConversationService', () => {
 
     expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none' }], items: [] });
     expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
-    expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Switchboard reads no details for this session.' } });
+    expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Volant Code reads no details for this session.' } });
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
   });
 
@@ -673,10 +673,10 @@ describe('sessionView', () => {
 
   it('names what the view can do with each kind of session', () => {
     expect(sessionView(session({ providerRecord: heldRecord(true), state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'ended' })), true, true)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
-    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Switchboard cannot track this session while Install hooks is off.' });
+    expect(sessionView(session({ providerRecord: heldRecord(true), state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' });
     expect(sessionView(session({ state: 'waiting', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'waiting', stateDetail: null })), false, true)).toMatchObject({ waitingFor: 'question', conversation: 'none', current: false });
     expect(sessionView(session({ providerRecord: heldRecord(true), state: 'failed' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ providerRecord: heldRecord(true), state: 'failed' })), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });
-    // A session Switchboard did not hold has no conversation and cannot be resumed, ended or not.
+    // A session Volant Code did not hold has no conversation and cannot be resumed, ended or not.
     expect(sessionView(session({ state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'ended' })), true, true)).toMatchObject({ conversation: 'none' });
     expect(sessionView(session({ state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'idle' })), true, true)).toMatchObject({ conversation: 'none' });
   });

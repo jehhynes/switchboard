@@ -64,7 +64,7 @@ export function signAndRelease(steps) {
 
   // Signing again would replace the only copy of a version that is signed but not released.
   if (pending !== null && !releases.some((candidate) => candidate.tag === releaseTag(pending.version) && !candidate.draft)) {
-    throw new Error(`Version ${pending.version} is signed but not released. Release it first: npm run release --workspace @switchboard/firefox`);
+    throw new Error(`Version ${pending.version} is signed but not released. Release it first: npm run release --workspace @volant/firefox`);
   }
 
   const version = steps.builtVersion();
@@ -114,7 +114,7 @@ export function release(steps) {
   const signed = steps.readRecord();
 
   if (signed === null) {
-    throw new Error(`${steps.signedFile} has no record of its version. Sign it with npm run sign --workspace @switchboard/firefox.`);
+    throw new Error(`${steps.signedFile} has no record of its version. Sign it with npm run sign --workspace @volant/firefox.`);
   }
 
   const tag = releaseTag(signed.version);
@@ -137,7 +137,7 @@ export function release(steps) {
       notes: `Signed by addons.mozilla.org as an unlisted add-on, built from ${signed.commit}.`,
     });
   } catch {
-    throw new Error(`Version ${signed.version} is signed in ${steps.signedFile}, but the release failed; gh's output above says why. To try again, run: npm run release --workspace @switchboard/firefox`);
+    throw new Error(`Version ${signed.version} is signed in ${steps.signedFile}, but the release failed; gh's output above says why. To try again, run: npm run release --workspace @volant/firefox`);
   }
 
   return `Signed version ${signed.version}: ${steps.signedFile}, released as ${tag}.`;

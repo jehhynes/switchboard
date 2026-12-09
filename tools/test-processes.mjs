@@ -11,7 +11,7 @@ const EXITING_MS = 2_000;
 /** How long a listener may take to accept a connection before it counts as too busy to accept, and so as running. */
 const CONNECT_MS = 500;
 
-export const REPORTER_ARGV0 = 'switchboard-test-process-reporter';
+export const REPORTER_ARGV0 = 'volant-test-process-reporter';
 const reporterCommand = new RegExp(`^(?:${REPORTER_ARGV0}|"${REPORTER_ARGV0}")(?:\\s|$)`);
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Session } from '@switchboard/domain/model';
+import type { Session } from '@volant/domain/model';
 import { CLAUDE_TERMINAL } from '../sessions/terminal.js';
 import { claudeView, NOT_HELD, PERMISSION_PROMPT, START_PROMPT } from '../view.js';
 import { heldRecord } from '../sessions/record.js';
@@ -23,7 +23,7 @@ describe("a Claude session's view (PRD R93, R95)", () => {
     expect(claudeView(session({ providerRecord: heldRecord(false) })).console?.session).toEqual({ mode: null });
   });
 
-  it('gives a session Switchboard did not hold no console or messages, ended or not, saying why', () => {
+  it('gives a session Volant Code did not hold no console or messages, ended or not, saying why', () => {
     for (const state of ['ended', 'idle'] as const) {
       const view = claudeView(session({ providerRecord: null, launchId: null, state }));
 

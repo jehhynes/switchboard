@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import type { CodeHost, StackQuery, StackResult } from '@switchboard/domain/contract/codeHost';
-import { GithubCodeHost } from '@switchboard/github';
-import type { Gh, GhResult } from '@switchboard/github';
+import type { CodeHost, StackQuery, StackResult } from '@volant/domain/contract/codeHost';
+import { GithubCodeHost } from '@volant/github';
+import type { Gh, GhResult } from '@volant/github';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { nodeGit } from '../../git/command.js';
@@ -14,7 +14,7 @@ import { keyedStack } from './keyed.js';
 import type { PageStackDeps, StackView } from '../stack.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
-import { STACK } from '@switchboard/shared/routes/changeRoutes';
+import { STACK } from '@volant/shared/routes/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
 
 beforeAll(() => isolateGit());
@@ -338,7 +338,7 @@ describe('PageStack from the reflog', gitTimeout, () => {
 
   it('shows a missing upstream, a deleted base branch and the linked worktree last fetch', async () => {
     const repo = stackRepo();
-    const other = mkdtempSync(join(tmpdir(), 'sb-wt-'));
+    const other = mkdtempSync(join(tmpdir(), 'vc-wt-'));
 
     repo.git('checkout', '-q', '-b', 'base');
     repo.commit('b1');

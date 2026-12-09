@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
-import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@switchboard/shared/folders/serverRecord';
+import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@volant/shared/folders/serverRecord';
 import { extensionChromium } from './extension-chromium.mjs';
 import { waitForExtension, withExtensionBrowser } from './extension-browser.mjs';
 
@@ -20,7 +20,7 @@ function respond(request, response) {
     response.end(JSON.stringify(url.startsWith(bridge) ? { enabled: true, origins: verifiedOrigins } : { enabled }));
   } else if (url === origin + '/page/') {
     response.setHeader('Content-Type', 'text/html');
-    response.end('<title>Test page</title><p>Switchboard child</p>');
+    response.end('<title>Test page</title><p>Volant Code child</p>');
   } else if (url === website) {
     response.setHeader('Content-Type', 'text/html');
     response.setHeader('X-Frame-Options', 'DENY');
@@ -46,11 +46,11 @@ async function check(context) {
   const [host, answer] = await Promise.all([context.waitForEvent('page'), message(page, { type: 'iframe-launch', workItemId: null, url: website })]);
   assert.deepEqual(answer, { ok: true });
   const app = host.frameLocator('#app');
-  await app.getByText('Switchboard child').waitFor();
+  await app.getByText('Volant Code child').waitFor();
   const child = host.frame({ url: origin + '/page/' });
   assert.deepEqual(await message(child, { type: 'iframe-enable', urls: [website] }), { ok: true });
   const report = (seq, visible) => child.evaluate((data) => parent.postMessage(data, '*'), {
-    type: 'switchboard-iframe', item: 1, tabs: [website], epoch: 'check', seq,
+    type: 'volant-iframe', item: 1, tabs: [website], epoch: 'check', seq,
     ...(visible ? { url: website, left: 0, top: 0, width: 250, height: 100, holes: [], dim: 0, modal: false } : {}),
   });
   await report(1, true);
@@ -58,7 +58,7 @@ async function check(context) {
   await draft.fill('unsaved text');
   verifiedOrigins = [];
   await host.evaluate(() => window.dispatchEvent(new Event('online')));
-  await host.getByText(/Sign in to Switchboard and enable/).waitFor();
+  await host.getByText(/Sign in to Volant Code and enable/).waitFor();
   assert.equal(await host.locator('#app').isVisible(), false);
   const frame = host.locator('.browser');
   assert.equal(await frame.isVisible(), false, 'Revoking host authority must hide the open website');
@@ -84,7 +84,7 @@ async function check(context) {
   assert.equal(await host.locator('#app').isVisible(), false);
   enabled = true;
   await host.evaluate(() => window.dispatchEvent(new Event('online')));
-  await app.getByText('Switchboard child').waitFor();
+  await app.getByText('Volant Code child').waitFor();
   console.log('The host hides the child on refusal and restores it after verification.');
 
   await report(3, true);

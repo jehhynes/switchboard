@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CONFIRM_MS, ScreenReader, boxTable, isReplyCell, screenBlocks, unwrap } from '../screenReader.js';
 import type { Cell } from '../screenReader.js';
-import { parseReply } from '@switchboard/shared/conversation/replyTags';
+import { parseReply } from '@volant/shared/conversation/replyTags';
 
 const all = (): boolean => true;
 /** A screen recorded from Claude Code's Focus view; each "●" at a line's start counts as a reply's. */
@@ -102,7 +102,7 @@ describe('screen blocks', () => {
     expect(block).toContain(
       '\n| `Consolas, "Courier New", monospace` | Inline and block code, command boxes, prompts in settings, the pairing code, the hub log, diff lines | theme.css:102 (./packages/web/src/theme.css#L102) (`--vscode-editor-font-family`) |\n',
     );
-    expect(block).toContain('| `14px system-ui` | The extension window\'s "Checking Switchboard sign-in…" note | iframeHost.html (./extensions/chrome/src/iframeHost.html) |\n\nIcon fonts, shipped with the app:');
+    expect(block).toContain('| `14px system-ui` | The extension window\'s "Checking Volant Code sign-in…" note | iframeHost.html (./extensions/chrome/src/iframeHost.html) |\n\nIcon fonts, shipped with the app:');
   });
 
   it('leaves lines that only look like a box as they are', () => {

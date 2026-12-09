@@ -1,5 +1,5 @@
-/** The fonts content.css loads from the extension: the codicons and Switchboard's extra icons. */
-const FONTS = ['codicon.ttf', 'switchboard-icons.ttf'];
+/** The fonts content.css loads from the extension: the codicons and Volant Code's extra icons. */
+const FONTS = ['codicon.ttf', 'volant-icons.ttf'];
 
 /**
  * A font's URL in the Chrome extension, as content.css writes it.

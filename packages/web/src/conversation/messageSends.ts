@@ -1,8 +1,8 @@
 // The composer's messages on their way to the session (architecture.md § Web page, Requests): each sent once by an opId kept over a reload, and
 // each not-sent event matched to the send it refuses, whether that send has answered yet or not.
-import type { MessageView, Send } from '@switchboard/shared/routes/conversationRoutes';
-import { SEND } from '@switchboard/shared/routes/conversationRoutes';
-import { REFUSAL } from '@switchboard/shared/routes/route';
+import type { MessageView, Send } from '@volant/shared/routes/conversationRoutes';
+import { SEND } from '@volant/shared/routes/conversationRoutes';
+import { REFUSAL } from '@volant/shared/routes/route';
 import { transient } from '../connection/request.js';
 import type { Answer } from '../connection/request.js';
 import { device } from '../shell/deviceStorage.js';
@@ -12,7 +12,7 @@ import type { ComposerServer } from './composerServer.js';
 /** How long a message's send is tried again on a transient failure, with the same `opId`; one try's deadline is core's `SEND_TRY_MS`. */
 export const SEND_RETRY_MS = 30_000;
 /** Where the page keeps the `opId` of each message sent without a settled answer. */
-const SEND_OPS = 'switchboard.sendOps';
+const SEND_OPS = 'volant.sendOps';
 
 /** A send's outcome: the server took it, a not-sent event refused it before its answer came, or it failed with why. */
 export type SendOutcome = { taken: true } | { refused: string } | { failed: string };

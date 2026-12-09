@@ -1,4 +1,4 @@
-// Replaces `shiki/langs` in the diff viewer's build (build.mjs), so only the grammars Switchboard's repositories need become chunks: C#,
+// Replaces `shiki/langs` in the diff viewer's build (build.mjs), so only the grammars Volant Code's repositories need become chunks: C#,
 // Razor, TypeScript, JavaScript, JSON, Markdown, CSS, SQL and the rest of PRD R118's list. A file in another language shows uncoloured.
 export const bundledLanguages = {
   csharp: () => import('@shikijs/langs/csharp'),

@@ -4,8 +4,8 @@
 // all of it. Only this module writes the slice.
 import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
-import { CHANGES, SEARCH, STACK, TREE } from '@switchboard/shared/routes/changeRoutes';
-import type { ChangesList, SearchData } from '@switchboard/shared/routes/changeRoutes';
+import { CHANGES, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
+import type { ChangesList, SearchData } from '@volant/shared/routes/changeRoutes';
 import type { Store } from '../shell/store.js';
 import { ALL_CHANGES, UNCOMMITTED, PEEKS_KEPT, errorOf, newReads, onlyRange, rangeOf, sameRange } from './repositoryModel.js';
 import type { ChangeRange, TreeChoices, TreeReads } from './repositoryModel.js';

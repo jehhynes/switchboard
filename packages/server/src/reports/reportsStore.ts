@@ -1,12 +1,12 @@
-import type { FactLog } from '@switchboard/domain/transitions/historyLine';
-import { keptReport } from '@switchboard/domain/reports/reports';
-import type { ReportChanges, ReportFact, ReportReads, ReportTool } from '@switchboard/domain/reports/reports';
-import type { Session } from '@switchboard/domain/model';
+import type { FactLog } from '@volant/domain/transitions/historyLine';
+import { keptReport } from '@volant/domain/reports/reports';
+import type { ReportChanges, ReportFact, ReportReads, ReportTool } from '@volant/domain/reports/reports';
+import type { Session } from '@volant/domain/model';
 import type { ConversationQueries } from '../db/conversation.js';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
+import type { Playbook } from '@volant/domain/settings/playbook';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import type { Registry } from '@switchboard/shared/registry';
+import type { Registry } from '@volant/shared/registry';
 import { markDone } from '../transitions/statusStore.js';
 import type { StatusContext } from '../transitions/statusStore.js';
 

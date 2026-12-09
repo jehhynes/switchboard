@@ -40,8 +40,8 @@ export const HELD_LIST: Route<Record<string, never>, { held: HeldView[] }> = {
 };
 
 /**
- * Stops the held session `id` names, a Switchboard session ID, a current or retired native session ID or its 8-character prefix, as any Stop does,
- * answering the Switchboard session ID; 404 for an unknown or ambiguous ID and 409 with any other refusal.
+ * Stops the held session `id` names, a Volant Code session ID, a current or retired native session ID or its 8-character prefix, as any Stop does,
+ * answering the Volant Code session ID; 404 for an unknown or ambiguous ID and 409 with any other refusal.
  */
 export const HELD_STOP: Route<{ id: string }, { stopped: string }> = {
   method: 'POST',

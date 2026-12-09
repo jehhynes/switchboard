@@ -1,7 +1,7 @@
 // Show earlier messages (architecture.md § Web page): reads the page of the conversation's items before the oldest the page holds into the
 // session slice.
-import { CONVERSATION_HISTORY } from '@switchboard/shared/routes/conversationRoutes';
-import type { Route as Declared } from '@switchboard/shared/routes/route';
+import { CONVERSATION_HISTORY } from '@volant/shared/routes/conversationRoutes';
+import type { Route as Declared } from '@volant/shared/routes/route';
 import type { Called } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Answer } from '../connection/request.js';

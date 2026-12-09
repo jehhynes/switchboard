@@ -62,7 +62,7 @@ export interface ConversationReply {
   sessionId: string;
   workItemId: number | null;
   at: number;
-  /** `note`: a line Switchboard adds, such as that the conversation continued from another session. */
+  /** `note`: a line Volant Code adds, such as that the conversation continued from another session. */
   kind: 'reply' | 'aside' | 'note';
   /** The latest message before it. */
   answers: string | null;
@@ -87,7 +87,7 @@ export interface ConversationReply {
 
 /**
  * Whether a reply counts as unread until it is seen (architecture.md § Unread): one the timeline shows on its own, so not a withdrawn screen copy,
- * a reply a rewrite replaced, a reply that is only a status or a note Switchboard added.
+ * a reply a rewrite replaced, a reply that is only a status or a note Volant Code added.
  */
 export function countsUnread(reply: Pick<ConversationReply, 'kind' | 'opening' | 'withdrawn' | 'rewrittenBy'>): boolean {
   return !reply.withdrawn && reply.rewrittenBy === null && reply.kind !== 'note' && reply.opening !== '';

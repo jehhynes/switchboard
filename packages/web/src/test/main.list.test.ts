@@ -61,10 +61,10 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     await hello(source, { groups: [listGroup('blocked', [listRow(1), listRow(4)]), listGroup('review', [listRow(5)])] });
-    expect(document.title).toBe('(2) Switchboard');
+    expect(document.title).toBe('(2) Volant Code');
     source.emit('list', { groups: [listGroup('blocked', []), listGroup('review', [listRow(5)])] });
     await rendered();
-    expect(document.title).toBe('Switchboard');
+    expect(document.title).toBe('Volant Code');
     page.close();
   });
   it("runs the selected work item's row actions from the header: the main button, Stop session and Delete after their question, and Snooze with a choice", async () => {

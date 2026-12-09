@@ -1,8 +1,8 @@
 import { createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { rmSync } from 'node:fs';
-import { answers } from '@switchboard/core/folders/answers';
-import { lockAddress } from '@switchboard/core/folders/hookFolders';
+import { answers } from '@volant/core/folders/answers';
+import { lockAddress } from '@volant/core/folders/hookFolders';
 
 function listenOn(address: string): Promise<Server | null> {
   return new Promise((done, fail) => {
@@ -16,7 +16,7 @@ function listenOn(address: string): Promise<Server | null> {
   });
 }
 
-/** Hold the server lock for a Switchboard folder, or null when another live process holds it. */
+/** Hold the server lock for a Volant Code folder, or null when another live process holds it. */
 export async function holdServerLock(home: string): Promise<Server | null> {
   const address = lockAddress(home);
   const held = await listenOn(address);

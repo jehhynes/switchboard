@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PAGE_ASSETS } from '@switchboard/web';
-import { PAGE_CSP, PUBLIC_PAGE_FILES } from '../../access/pageAccess.js';
+import { PAGE_ASSETS } from '@volant/web';
+import { PAGE_CSP, PUBLIC_PAGE_FILES, publicPageFile } from '../../access/pageAccess.js';
 import { installDiffViewer, pageAsset } from '../pageAssets.js';
 
 /** An extension's `dist/diff` as packages/web builds it: two files and the manifest naming them. */
 function carried(build: string, text = 'export const x = 1;'): string {
-  const dir = mkdtempSync(join(tmpdir(), 'sb-diff-dist-'));
+  const dir = mkdtempSync(join(tmpdir(), 'vc-diff-dist-'));
 
   mkdirSync(join(dir, 'chunks'));
   writeFileSync(join(dir, 'diff.js'), text);
@@ -20,10 +20,10 @@ function carried(build: string, text = 'export const x = 1;'): string {
   return dir;
 }
 
-describe('the diff viewer in the Switchboard folder', () => {
+describe('the diff viewer in the Volant Code folder', () => {
   it('installs a build in a folder of its own and removes the build before it', () => {
-    const switchboardFolder = mkdtempSync(join(tmpdir(), 'sb-diff-switchboard-'));
-    const web = join(switchboardFolder, 'web');
+    const volantFolder = mkdtempSync(join(tmpdir(), 'vc-diff-volant-'));
+    const web = join(volantFolder, 'web');
 
     expect(installDiffViewer(carried('aaaaaaaaaaaaaaaa'), web)).toBe('aaaaaaaaaaaaaaaa');
     expect(readFileSync(join(web, 'diff', 'aaaaaaaaaaaaaaaa', 'chunks', 'ts-1.js'), 'utf8')).toBe('export const ts = 1;');
@@ -33,7 +33,7 @@ describe('the diff viewer in the Switchboard folder', () => {
   });
 
   it('installs nothing from a dist that carries no diff viewer, or a manifest with a bad build or file name', () => {
-    const web = join(mkdtempSync(join(tmpdir(), 'sb-diff-switchboard-')), 'web');
+    const web = join(mkdtempSync(join(tmpdir(), 'vc-diff-volant-')), 'web');
     const badFile = carried('eeeeeeeeeeeeeeee');
 
     writeFileSync(join(badFile, 'manifest.json'), JSON.stringify({ build: 'eeeeeeeeeeeeeeee', files: ['../../server.js'] }));
@@ -44,22 +44,22 @@ describe('the diff viewer in the Switchboard folder', () => {
   });
 
   it('serves only the files its manifest lists, gzipped too, and kept by the browser', () => {
-    const switchboardFolder = mkdtempSync(join(tmpdir(), 'sb-diff-switchboard-'));
+    const volantFolder = mkdtempSync(join(tmpdir(), 'vc-diff-volant-'));
 
-    installDiffViewer(carried('cccccccccccccccc', 'export const big = "' + 'x'.repeat(5000) + '";'), join(switchboardFolder, 'web'));
+    installDiffViewer(carried('cccccccccccccccc', 'export const big = "' + 'x'.repeat(5000) + '";'), join(volantFolder, 'web'));
 
-    const asset = pageAsset('diff/cccccccccccccccc/diff.js', switchboardFolder)!;
+    const asset = pageAsset('diff/cccccccccccccccc/diff.js', volantFolder)!;
 
     expect(asset).toMatchObject({ mime: 'text/javascript; charset=utf-8', immutable: true });
     expect(gunzipSync(asset.gzip!).toString('utf8')).toBe(String(asset.body));
     expect(asset.gzip!.length).toBeLessThan(Buffer.byteLength(String(asset.body)));
-    expect(pageAsset('diff/cccccccccccccccc/chunks/ts-1.js', switchboardFolder)).not.toBeNull();
+    expect(pageAsset('diff/cccccccccccccccc/chunks/ts-1.js', volantFolder)).not.toBeNull();
 
     // A build named by the page but not installed is not remembered.
-    expect(pageAsset('diff/ffffffffffffffff/diff.js', switchboardFolder)).toBeNull();
+    expect(pageAsset('diff/ffffffffffffffff/diff.js', volantFolder)).toBeNull();
 
     for (const name of ['diff/cccccccccccccccc/secret.txt', 'diff/cccccccccccccccc/manifest.json', 'diff/cccccccccccccccc/../cccccccccccccccc/diff.js', 'diff/dddddddddddddddd/diff.js', 'diff/../web/diff.js', 'diff/cccccccccccccccc/missing.js']) {
-      expect(pageAsset(name, switchboardFolder)).toBeNull();
+      expect(pageAsset(name, volantFolder)).toBeNull();
     }
   });
 });
@@ -75,7 +75,7 @@ describe('pageAsset', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("serves the page's own files and Mermaid from the Switchboard folder, and nothing else", () => {
+  it("serves the page's own files and Mermaid from the Volant Code folder, and nothing else", () => {
     expect(pageAsset('index.html', dir)?.mime).toBe('text/html; charset=utf-8');
     expect(Buffer.isBuffer(pageAsset(PAGE_ASSETS['codicon.ttf']!.hashed!, dir)?.body)).toBe(true);
     // VS Code's Seti file icons, with their licence in the mapping.
@@ -84,6 +84,15 @@ describe('pageAsset', () => {
     expect(JSON.parse(String(pageAsset('file-icons.json', dir)?.body)).license).toContain('Copyright (c) 2014 Jesse Weed');
     // Every file served without a sign-in is one of the page's own.
     expect([...PUBLIC_PAGE_FILES].filter((name) => pageAsset(name, dir) === null)).toEqual([]);
+    // Every icon the manifest and the page's head name is served without a sign-in, and nothing outside icons/ that only looks like one.
+    const named = [
+      ...(JSON.parse(String(pageAsset('manifest.webmanifest', dir)!.body)) as { icons: Array<{ src: string }> }).icons.map((icon) => icon.src),
+      ...[...String(pageAsset('index.html', dir)!.body).matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]* href="([^"]+)"/g)].map((match) => match[1]!),
+    ];
+    expect(named.length).toBeGreaterThan(26);
+    expect(named.filter((name) => !publicPageFile(name) || pageAsset(name, dir) === null)).toEqual([]);
+    expect(publicPageFile('icons/../page.js')).toBe(false);
+    expect(publicPageFile('page.js')).toBe(false);
     expect(pageAsset('mermaid.min.js', dir)).toBeNull();
     mkdirSync(join(dir, 'web'));
     writeFileSync(join(dir, 'web', 'mermaid.min.js'), 'mermaid');

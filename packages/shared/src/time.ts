@@ -1,5 +1,5 @@
 /**
- * The two ways Switchboard writes a time (prd.md § Design rules): how long ago, and when. Imports nothing, for browser bundles.
+ * The two ways Volant Code writes a time (prd.md § Design rules): how long ago, and when. Imports nothing, for browser bundles.
  */
 
 const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });

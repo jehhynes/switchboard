@@ -1,5 +1,5 @@
-import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain } from '@switchboard/shared/conversation/questions';
-import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question } from '@switchboard/shared/routes/questionRoutes';
+import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain } from '@volant/shared/conversation/questions';
+import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question } from '@volant/shared/routes/questionRoutes';
 
 /**
  * The Markdown as the views show it: without `[withdraw: …]` lines and the `{#slug}` ids that end question lines, which are for the view

@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLAUDE_INSTRUCTIONS, claudeProvider } from '@switchboard/claude';
-import type { ClaudeReportPorts, ClaudeRunnerPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, MarkerWatchPorts } from '@switchboard/claude';
-import { codexProvider } from '@switchboard/codex';
-import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts, CodexStopPorts, ThreadResumePorts } from '@switchboard/codex';
-import { conversationRules } from '@switchboard/domain/conversation/conversationRules';
-import { reportTools } from '@switchboard/domain/reports/reports';
-import { sessionContract } from '@switchboard/domain/settings/template';
-import type { Exec, ProviderInstructions } from '@switchboard/domain/contract/provider';
+import { CLAUDE_INSTRUCTIONS, claudeProvider } from '@volant/claude';
+import type { ClaudeReportPorts, ClaudeRunnerPorts, ClaudeSignalPorts, ClaudeStopPorts, HeldResumePorts, MarkerWatchPorts } from '@volant/claude';
+import { codexProvider } from '@volant/codex';
+import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts, CodexStopPorts, ThreadResumePorts } from '@volant/codex';
+import { conversationRules } from '@volant/domain/conversation/conversationRules';
+import { reportTools } from '@volant/domain/reports/reports';
+import { sessionContract } from '@volant/domain/settings/template';
+import type { Exec, ProviderInstructions } from '@volant/domain/contract/provider';
 
 const fixture = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8')) as T;
 

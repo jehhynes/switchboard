@@ -1,15 +1,15 @@
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Session } from '@switchboard/domain/model';
-import type { SessionOps, SessionTerminal } from '@switchboard/domain/contract/provider';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Session } from '@volant/domain/model';
+import type { SessionOps, SessionTerminal } from '@volant/domain/contract/provider';
 import type { Store } from '../db/store.js';
-import type { Reservation } from '@switchboard/domain/contract/conversation';
-import { SESSION_ENDED } from '@switchboard/domain/providers/provider';
-import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
+import type { Reservation } from '@volant/domain/contract/conversation';
+import { SESSION_ENDED } from '@volant/domain/providers/provider';
+import { NotWritten } from '@volant/domain/providers/sessionWrites';
 import { existsSync } from 'node:fs';
-import { HolderError, Viewer, recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import { HolderError, Viewer, recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
 import { findHeld, heldFromHolder, isClientTerminal, ownerOf } from './held.js';
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import type { HolderRestartState, HolderState } from './held.js';
 import { olderHolder } from './holderCli.js';
 import { resumeOf } from './sessionOps.js';
@@ -20,7 +20,7 @@ import type { SessionLanes } from './lanes.js';
 
 /** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`server.js holder stop --all`). */
 export function holderCannotType(stopAll: string): string {
-  return `The terminal holder is from an older build and cannot accept messages from Switchboard. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
+  return `The terminal holder is from an older build and cannot accept messages from Volant Code. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
 }
 /** Why the web page's console cannot show a held session: its holder is from an older build; `stopAll` replaces it, as for `holderCannotType`. */
 export function holderCannotView(stopAll: string): string {
@@ -44,9 +44,9 @@ export interface HeldViewHandlers {
 }
 
 export interface HeldSessionsDeps {
-  /** The terminal holder of this Switchboard folder, connected on first use (PRD R94). */
+  /** The terminal holder of this Volant Code folder, connected on first use (PRD R94). */
   holder: Pick<HolderLink, 'connected' | 'installed' | 'find' | 'record' | 'restart'>;
-  switchboardFolder: string;
+  volantFolder: string;
   /** Read each time, so a change to `sessions.nodePath` applies to the command the refusals name. */
   nodePath(): string;
   store: { sessions: Pick<Store['sessions'], 'session'>; work: Pick<Store['work'], 'workItem' | 'ticket'> };
@@ -55,7 +55,7 @@ export interface HeldSessionsDeps {
   ops(session: Session): SessionOps;
   /** Why a session cannot resume in its folder (`folderRefusal`); null when it can. */
   checkFolder(path: string): string | null;
-  /** Whether Switchboard holds the session, so it types into it (`ProviderSessionView.held`). */
+  /** Whether Volant Code holds the session, so it types into it (`ProviderSessionView.held`). */
   holds(session: Session): boolean;
   /** Stops an active session through the flow, as Stop does; why not, or null. */
   stop(session: Session): string | null;
@@ -95,7 +95,7 @@ export class HeldSessions {
 
   /** The command that ends the terminal holder and its sessions, so the next session starts the installed build. */
   get stopCommand(): string {
-    return `${this.deps.nodePath()} "${this.deps.switchboardFolder.replaceAll('\\', '/')}/server.js" holder stop --all`;
+    return `${this.deps.nodePath()} "${this.deps.volantFolder.replaceAll('\\', '/')}/server.js" holder stop --all`;
   }
 
   /** The connected holder's `welcome`, for `POST /holder/list`; null while none is connected. */
@@ -103,7 +103,7 @@ export class HeldSessions {
     return this.deps.holder.connected()?.welcome ?? null;
   }
 
-  /** The holder build installed in the Switchboard folder, which the next holder start runs; null when none is. */
+  /** The holder build installed in the Volant Code folder, which the next holder start runs; null when none is. */
   installed(): string | null {
     return this.deps.holder.installed();
   }
@@ -356,7 +356,7 @@ export class HeldSessions {
    * the orphans of a reset store show. Without a holder record it never connects, so a server that never held a session does nothing.
    */
   async read(): Promise<void> {
-    const found = existsSync(recordPath(this.deps.switchboardFolder)) ? await this.deps.holder.find(false) : { gone: true as const };
+    const found = existsSync(recordPath(this.deps.volantFolder)) ? await this.deps.holder.find(false) : { gone: true as const };
     let entries: SessionEntry[] = [];
     let error: string | null = null;
 
@@ -510,7 +510,7 @@ export class HeldSessions {
   }
 
   /**
-   * `POST /holder/stop` (PRD R94): stops the held terminal `id` names, a terminal ID, a Switchboard session ID, an agent session ID, current or
+   * `POST /holder/stop` (PRD R94): stops the held terminal `id` names, a terminal ID, a Volant Code session ID, an agent session ID, current or
    * retired, or its first 8 characters. An active session's own process stops through the flow, as Stop does, so its result reaches the flow
    * before a resume decides; a client terminal, such as a Console terminal, ends without its session, through its provider; an orphan ends in
    * the holder directly.

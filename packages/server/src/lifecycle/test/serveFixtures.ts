@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import { serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
+import { parseServerRecord } from '@volant/shared/folders/serverRecord';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findServer } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
@@ -91,7 +91,7 @@ export async function writeStale(): Promise<void> {
 
   await new Promise<void>((done) => other.listen(0, '127.0.0.1', done));
   servers.push(other);
-  mkdirSync(switchboardFolderOf(home), { recursive: true });
+  mkdirSync(volantFolderOf(home), { recursive: true });
   writeFileSync(
     serverRecordPath(home),
     JSON.stringify({ protocol: 1, version: '0.0.1', build: 'old', port: (other.address() as { port: number }).port, token: 'stale', pid: 1, startedAt: '2026-01-01T00:00:00.000Z' }),

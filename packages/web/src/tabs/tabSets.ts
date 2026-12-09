@@ -28,7 +28,7 @@ export interface TabSetPart {
 }
 
 /** Where this device keeps each work item's tabs. */
-export const TABS_KEY = 'switchboard.tabs';
+export const TABS_KEY = 'volant.tabs';
 /** How many work items' tabs it keeps, the latest. */
 export const TAB_SETS_KEPT = 30;
 

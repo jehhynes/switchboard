@@ -31,7 +31,7 @@ export const MARK_TITLES: Record<Mark, string> = {
 };
 
 /**
- * Each mark's glyph in codicon.ttf, or in switchboard-icons.ttf for an extra icon (`icons.ts`), for the Chrome extension's pills; Queued's `clock`
+ * Each mark's glyph in codicon.ttf, or in volant-icons.ttf for an extra icon (`icons.ts`), for the Chrome extension's pills; Queued's `clock`
  * is an alias of `history`.
  */
 export const MARK_GLYPHS: Record<Mark, string> = {
@@ -45,7 +45,7 @@ export const MARK_GLYPHS: Record<Mark, string> = {
   queued: '\u{ea82}', // clock
   setup: '\u{eb6d}', // tools
   running: '\u{eb19}', // loading
-  limited: '\u{f700}', // sb-hourglass
+  limited: '\u{f700}', // vc-hourglass
   idle: '\u{ebb5}', // circle-large-outline
   triaging: '\u{eb19}', // loading
   'done-session': '\u{eab2}', // check
@@ -68,7 +68,7 @@ export const MARK_ICONS: Record<Mark, string> = {
   queued: 'clock',
   setup: 'tools',
   running: 'loading',
-  limited: 'sb-hourglass',
+  limited: 'vc-hourglass',
   idle: 'circle-large-outline',
   triaging: 'loading',
   'done-session': 'check',

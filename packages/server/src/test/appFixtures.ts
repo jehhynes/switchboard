@@ -2,10 +2,10 @@ import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
-import { claude, heldRecord } from '@switchboard/claude';
-import type { Exec } from '@switchboard/claude';
-import { codex } from '@switchboard/codex';
-import type { SessionRunner } from '@switchboard/domain/contract/provider';
+import { claude, heldRecord } from '@volant/claude';
+import type { Exec } from '@volant/claude';
+import { codex } from '@volant/codex';
+import type { SessionRunner } from '@volant/domain/contract/provider';
 import type { Contributions } from '../contributions.js';
 import { Store } from '../db/store.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,7 @@ import { listenHttp } from '../routes/http.js';
 import type { RouteContext, RouteHandler } from '../routes/routeHandler.js';
 import type { ScopeSource } from '../access/pageScopes.js';
 import { declared } from '../routes/test/declared.js';
-import { SOURCE_SET } from '@switchboard/shared/routes/listHeaderRoutes';
+import { SOURCE_SET } from '@volant/shared/routes/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';
@@ -57,8 +57,8 @@ export function useAppHome(): void {
     systemAlerts.length = 0;
     temp = tempHome();
     // The server's database at the current schema, copied, so starting the app does not create it.
-    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
-    migrated.write(join(temp.home, '.switchboard', 'switchboard.db'));
+    mkdirSync(join(temp.home, '.volant'), { recursive: true });
+    migrated.write(join(temp.home, '.volant', 'volant.db'));
     // No test may start the real Codex. Outside Windows the default `codex` is found on PATH, also while a test's settings fail to load.
     vi.stubEnv('PATH', (process.env['PATH'] ?? '').split(delimiter).filter((dir) => !['codex', 'codex.cmd', 'codex.exe'].some((name) => existsSync(join(dir, name)))).join(delimiter));
   });
@@ -113,8 +113,8 @@ export function runningSession(app: { services: Services; store: Store }, cwd: s
 }
 
 export function writeSettings(settings: unknown): void {
-  mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
-  writeFileSync(join(temp.home, '.switchboard', 'settings.json'), typeof settings === 'string' ? settings : JSON.stringify(settings));
+  mkdirSync(join(temp.home, '.volant'), { recursive: true });
+  writeFileSync(join(temp.home, '.volant', 'settings.json'), typeof settings === 'string' ? settings : JSON.stringify(settings));
 }
 
 
@@ -136,7 +136,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   await published();
 
   const id = (app.services.snapshot() as { workItems: { id: number; ticket: { title: string } }[] }).workItems.find((one) => one.ticket.title === title)!.id;
-  const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+  const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
   writer.work.updateWorkItem(id, { status: 'awaiting-approval' });
   writer.close();

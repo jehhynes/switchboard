@@ -2,8 +2,8 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_MESSAGE_CHARS } from '@switchboard/shared/routes/route';
-import { NotWritten, SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
+import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
+import { NotWritten, SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { CLEAR_LINE, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
 import { TranscriptFile, TranscriptLine } from '../../transcript/file.js';
 
@@ -65,7 +65,7 @@ describe('readInputScreen', () => {
     const wait = ['● Usage limit reached · continuing automatically at 2:19pm · esc to cancel', '', RULE, '❯ ', RULE, '  ⚠ Usage limit reached · limit resets 2:19pm', '    Continuing automatically at 2:19pm · Esc to cancel'].join('\r\n');
     expect(await readInputScreen({ data: wait, cols: 120, rows: 10 })).toMatchObject({ menu: false, draft: '' });
     // The box as Claude Code 2.1.328 drew it in the live run of mechanics M86: a rule carrying the session's name, and the mode line below.
-    const label = '─'.repeat(20) + ' switchboard · ad-hoc · adhoc 1 ─';
+    const label = '─'.repeat(20) + ' volant · ad-hoc · adhoc 1 ─';
     const live = (box: string) => ['● ready', '', '✻ Baked for 1s · done 3:32 PM', '', label, `❯ ${box}`, RULE, '  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents'].join('\r\n');
 
     expect(await readInputScreen({ data: live(''), cols: 60, rows: 8 })).toMatchObject({ menu: false, draft: '' });

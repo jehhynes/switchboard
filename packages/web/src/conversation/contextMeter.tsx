@@ -4,8 +4,8 @@
  * in its menu.
  */
 
-import { timeAgo, timeAt } from '@switchboard/shared/time';
-import type { ContextDetails, ContextView, UsageWindow } from '@switchboard/shared/routes/sessionRoutes';
+import { timeAgo, timeAt } from '@volant/shared/time';
+import type { ContextDetails, ContextView, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 
 /** The details' state in the menu: not asked for, being read, shown, or failed with the reason. */
 export type ContextDetailsState = { readonly state: 'none' } | { readonly state: 'loading' } | { readonly state: 'shown'; readonly details: ContextDetails } | { readonly state: 'failed'; readonly error: string };

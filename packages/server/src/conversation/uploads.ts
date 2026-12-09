@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Session } from '@switchboard/domain/model';
-import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/shared/routes/sessionInputRoutes';
+import type { Session } from '@volant/domain/model';
+import { MAX_UPLOAD_BYTES, UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
 
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleUpload } from '../routes/routeHandler.js';
@@ -13,11 +13,11 @@ import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
  * Where the files a web page attaches are written, so a message can mention them (architecture.md § Web page). Outside Windows the temporary
  * folder is shared by every user, so the folder name carries the user ID.
  */
-export const UPLOAD_DIR = join(tmpdir(), process.platform === 'win32' || process.getuid === undefined ? 'switchboard-pasted' : `switchboard-pasted-${process.getuid()}`);
+export const UPLOAD_DIR = join(tmpdir(), process.platform === 'win32' || process.getuid === undefined ? 'volant-pasted' : `volant-pasted-${process.getuid()}`);
 const UPLOAD_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 /** The longest name an attached file keeps after its time and random part. */
 const NAME_CHARS = 80;
-/** The names Switchboard gives attached files and pasted images; cleanup deletes only these. */
+/** The names Volant Code gives attached files and pasted images; cleanup deletes only these. */
 const UPLOADED_NAME = /^(pasted-\d{8}-\d{6}-[0-9a-f]{6}\.(png|jpg|gif|webp)|attached-\d{8}-\d{6}-[0-9a-f]{6}-[A-Za-z0-9._-]+)$/;
 /** File extensions that require a supported image signature. */
 const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp)$/i;

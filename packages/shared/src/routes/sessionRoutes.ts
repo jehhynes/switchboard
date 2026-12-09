@@ -198,7 +198,7 @@ export interface UsageWindow {
 
 /**
  * The context meter's details as a provider reads them (architecture.md § Context meter): the model and effort, the latest request's tokens by
- * kind, the last compaction the server knows of and the plan usage windows. `windows` is null when Switchboard does not read plan usage and empty
+ * kind, the last compaction the server knows of and the plan usage windows. `windows` is null when Volant Code does not read plan usage and empty
  * when no usage windows have been reported; `usageNote` is what the details say under Usage limit while neither a window nor the limit shows, in
  * the provider's terms.
  */

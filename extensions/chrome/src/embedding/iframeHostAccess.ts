@@ -44,8 +44,8 @@ export class IframeHostAccess {
         if (access === 'refused') await this.deps.remember(false);
         this.deps.shell(false);
         this.deps.note(access === 'offline'
-          ? 'Cannot reach Switchboard. Connect once to verify this server, then retry.'
-          : typeof probed === 'string' ? 'Sign in to Switchboard and enable Embedded browser tabs, then retry.' : probed.refused);
+          ? 'Cannot reach Volant Code. Connect once to verify this server, then retry.'
+          : typeof probed === 'string' ? 'Sign in to Volant Code and enable Embedded browser tabs, then retry.' : probed.refused);
       }
     } catch {
       if (this.#stopped) return;

@@ -11,7 +11,7 @@ describe('takeSlot', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
     const env: Record<string, string | undefined> = {};
     const free = takeSlot({ dir, env, pid: 4242, log: () => {} });
-    const lock = join(dir, 'switchboard-check-1.lock');
+    const lock = join(dir, 'volant-check-1.lock');
 
     expect(readFileSync(lock, 'utf8')).toBe('4242');
     expect(env[HELD]).toBe(lock);
@@ -24,7 +24,7 @@ describe('takeSlot', () => {
 
   it('waits for a live process holding a check slot and takes over once it is gone', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
-    const lock = join(dir, 'switchboard-check-1.lock');
+    const lock = join(dir, 'volant-check-1.lock');
     const naps: number[] = [];
     const logged: string[] = [];
     let holderAlive = 3;
@@ -38,7 +38,7 @@ describe('takeSlot', () => {
 
   it('takes over an empty or hour-old lock even while its process is alive', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
-    const lock = join(dir, 'switchboard-check-1.lock');
+    const lock = join(dir, 'volant-check-1.lock');
     const naps: number[] = [];
     let clock = Date.now();
 
@@ -52,12 +52,12 @@ describe('takeSlot', () => {
     utimesSync(lock, Date.now() / 1000 - 3601, Date.now() / 1000 - 3601);
     takeSlot({ dir, env: {}, pid: 999, alive: () => true, sleep: () => { throw new Error('waited'); }, log: () => {} });
     expect(readFileSync(lock, 'utf8')).toBe('999');
-    expect(readdirSync(dir)).toEqual(['switchboard-check-1.lock']);
+    expect(readdirSync(dir)).toEqual(['volant-check-1.lock']);
   });
 
   it('leaves a stale lock another waiter is taking over until the recovery lock is old', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
-    const lock = join(dir, 'switchboard-check-1.lock');
+    const lock = join(dir, 'volant-check-1.lock');
     const recovery = `${lock}.takeover`;
     const naps: number[] = [];
     let clock = Date.now();
@@ -68,15 +68,15 @@ describe('takeSlot', () => {
     takeSlot({ dir, env: {}, pid: 888, alive: () => false, sleep: (ms: number) => { naps.push(ms); clock += 6000; }, log: () => {}, now: () => clock });
     expect(naps).toEqual([1000, 1000]);
     expect(readFileSync(lock, 'utf8')).toBe('888');
-    expect(readdirSync(dir)).toEqual(['switchboard-check-1.lock']);
+    expect(readdirSync(dir)).toEqual(['volant-check-1.lock']);
   });
 
   it('takes the second check slot while the first is held', () => {
     const dir = mkdtempSync(join(tmpdir(), 'slot-'));
 
-    writeFileSync(join(dir, 'switchboard-check-1.lock'), '777');
+    writeFileSync(join(dir, 'volant-check-1.lock'), '777');
     takeSlot({ dir, env: {}, pid: 888, slots: 2, alive: () => true, sleep: () => { throw new Error('waited'); }, log: () => {} });
-    expect(readFileSync(join(dir, 'switchboard-check-1.lock'), 'utf8')).toBe('777');
-    expect(readFileSync(join(dir, 'switchboard-check-2.lock'), 'utf8')).toBe('888');
+    expect(readFileSync(join(dir, 'volant-check-1.lock'), 'utf8')).toBe('777');
+    expect(readFileSync(join(dir, 'volant-check-2.lock'), 'utf8')).toBe('888');
   });
 });

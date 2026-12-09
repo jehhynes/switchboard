@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { LOG_ROTATE_BYTES } from '@switchboard/core/log';
+import { serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
+import { LOG_ROTATE_BYTES } from '@volant/core/log';
 import { startDetached } from '../start.js';
 import { startSuccessor } from '../restart.js';
 
@@ -19,8 +19,8 @@ const until = async (check: () => boolean): Promise<void> => {
 
 describe('server.log rotation when a server starts (architecture.md § Server log)', () => {
   it('rotates a full server.log to server.log.1 before server.js start appends the new server to it', async () => {
-    home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), 'volant-start-'));
+    mkdirSync(volantFolderOf(home), { recursive: true });
     const script = join(home, 'server.js');
     writeFileSync(script, "process.stdout.write('new server\\n');");
     writeFileSync(serverLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));
@@ -39,8 +39,8 @@ describe('server.log rotation when a server starts (architecture.md § Server lo
   });
 
   it('rotates a full server.log before a restart starts the successor, and leaves a smaller one', async () => {
-    home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), 'volant-start-'));
+    mkdirSync(volantFolderOf(home), { recursive: true });
     const script = join(home, 'server.js');
     writeFileSync(script, "process.stdout.write('successor\\n'); process.exit(1);");
     writeFileSync(serverLogPath(home), 'o'.repeat(LOG_ROTATE_BYTES));

@@ -16,4 +16,4 @@ export function stripHtml(html: string): string {
     .trim();
 }
 
-export { clip } from '@switchboard/shared/clip';
+export { clip } from '@volant/shared/clip';

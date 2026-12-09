@@ -34,11 +34,11 @@ describe('checkPlan', () => {
   });
 
   it('tests the extension whose test reads the theme when the web workspace changes', () => {
-    const affected = checkPlan(loadWorkspaces(REPO), ['@switchboard/web']).affected;
+    const affected = checkPlan(loadWorkspaces(REPO), ['@volant/web']).affected;
 
-    expect(affected.has('@switchboard/chrome')).toBe(true);
-    expect(affected.has('@switchboard/server-app')).toBe(true);
-    expect(affected.has('@switchboard/core')).toBe(false);
+    expect(affected.has('@volant/chrome')).toBe(true);
+    expect(affected.has('@volant/server-app')).toBe(true);
+    expect(affected.has('@volant/core')).toBe(false);
   });
 });
 
@@ -76,8 +76,8 @@ describe('workspaceGraph', () => {
     expect(workspaces.length).toBeGreaterThan(10);
     for (const w of workspaces) for (const d of w.deps) expect(at.get(d)).toBeLessThan(at.get(w.name)!);
     // Declared in package.json: the app carries the extension's build; the extension's test reads the page's theme.css.
-    expect(workspaces.find((w) => w.name === '@switchboard/server-app')!.deps).toContain('@switchboard/chrome');
-    expect(workspaces.find((w) => w.name === '@switchboard/chrome')!.deps).toContain('@switchboard/web');
+    expect(workspaces.find((w) => w.name === '@volant/server-app')!.deps).toContain('@volant/chrome');
+    expect(workspaces.find((w) => w.name === '@volant/chrome')!.deps).toContain('@volant/web');
   });
 });
 
@@ -86,21 +86,21 @@ describe('checkPlan in this repository', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, [`packages/${provider}/src/settings.ts`]).touched);
 
-    expect(plan.affected.has('@switchboard/domain')).toBe(true);
+    expect(plan.affected.has('@volant/domain')).toBe(true);
   });
 
   it('checks every workspace that depends on core when a core file is staged, and not shared or the sources, which do not', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@switchboard/chrome', '@switchboard/claude', '@switchboard/codex', '@switchboard/core', '@switchboard/domain', '@switchboard/firefox', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app', '@switchboard/web']);
+    expect([...plan.affected].sort()).toEqual(['@volant/chrome', '@volant/claude', '@volant/codex', '@volant/core', '@volant/domain', '@volant/firefox', '@volant/holder', '@volant/server', '@volant/server-app', '@volant/web']);
   });
 
   it('leaves out workspaces that do not depend on the holder when a holder file is staged', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/holder/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/codex', '@switchboard/domain', '@switchboard/holder', '@switchboard/server', '@switchboard/server-app']);
+    expect([...plan.affected].sort()).toEqual(['@volant/claude', '@volant/codex', '@volant/domain', '@volant/holder', '@volant/server', '@volant/server-app']);
   });
 
   it('refuses an unknown workspace', () => {

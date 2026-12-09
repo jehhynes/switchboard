@@ -1,6 +1,6 @@
 // The Browser pane (architecture.md § Embedded link tabs): the slot the extension's host shows the website frame over, with the ordinary page's
 // toolbar, or, without the extension, the link offered in a browser tab and the extension's download.
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { IframeBrowser } from './iframeBrowser.js';
@@ -20,7 +20,7 @@ export interface BrowserPaneProps {
   getExtension(): void;
 }
 
-const SIGN_IN = 'Open with sign-in support to use these tabs inside Switchboard.';
+const SIGN_IN = 'Open with sign-in support to use these tabs inside Volant Code.';
 
 /**
  * The Browser pane for `row`: once the extension answered, the website frame's slot, which the pane gives the frame while it shows, and on the

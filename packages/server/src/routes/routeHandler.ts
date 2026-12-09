@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { REFUSAL } from '@switchboard/shared/routes/route';
-import type { Route, ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@switchboard/shared/routes/route';
+import { REFUSAL } from '@volant/shared/routes/route';
+import type { Route, ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@volant/shared/routes/route';
 import type { PageOrigin } from '../access/pageAccess.js';
 import { checkScope } from '../access/pageScopes.js';
 import type { PageScope, ScopeIds, ScopeRefusal, ScopeSource, SessionScope, WorkItemScope } from '../access/pageScopes.js';

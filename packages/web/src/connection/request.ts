@@ -3,7 +3,7 @@
 
 
 /** How long a request may take: a read, a command, and opening a work item; the page's routes declare theirs from the same. */
-export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@switchboard/shared/routes/route';
+export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@volant/shared/routes/route';
 /** The waits between a retried command's attempts, the last repeating. */
 export const RETRY_MS = [500, 1_000, 2_000, 4_000];
 
@@ -19,7 +19,7 @@ export const FAILURE_TEXT: Record<Failure, string> = {
   timeout: 'That took too long. Try again.',
   unavailable: 'The server is restarting. Try again in a moment.',
   signedOut: 'This device is signed out.',
-  refused: 'Switchboard did not allow that.',
+  refused: 'Volant Code did not allow that.',
   bad: 'That did not work. Try again.',
 };
 
@@ -144,7 +144,7 @@ async function once(fetcher: typeof fetch, url: string, init: RequestInit): Prom
   } catch (error) {
     const failure: Failure = (error as { name?: string } | null)?.name === 'TimeoutError' ? 'timeout' : 'network';
 
-    console.warn(`Switchboard: ${url} failed: ${String(error)}`);
+    console.warn(`Volant Code: ${url} failed: ${String(error)}`);
     return { status: 0, body: { error: FAILURE_TEXT[failure] }, failure };
   }
 
@@ -174,7 +174,7 @@ async function once(fetcher: typeof fetch, url: string, init: RequestInit): Prom
   }
 
   if (failure !== null) {
-    console.warn(`Switchboard: ${url} answered ${response.status}: ${String(body['error'] ?? '')}`);
+    console.warn(`Volant Code: ${url} answered ${response.status}: ${String(body['error'] ?? '')}`);
   }
 
   // The server's own reason stands for a refusal or a bad request; an unreachable or restarting server, or a proxy's empty 502, reads plainly.

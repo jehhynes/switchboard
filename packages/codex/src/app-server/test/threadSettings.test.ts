@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answeredSettings, settingsDifferences, startSettings, threadSettings } from '../threadSettings.js';
 
 describe('thread settings (mechanics M108)', () => {
-  it("reads a settings update as thread/start names it, and Switchboard's start settings from its permission mode", () => {
+  it("reads a settings update as thread/start names it, and Volant Code's start settings from its permission mode", () => {
     expect(threadSettings({ model: 'gpt-a', effort: 'high', approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandboxPolicy: { type: 'workspaceWrite', networkAccess: true }, collaborationMode: { mode: 'plan' } })).toEqual({ model: 'gpt-a', effort: 'high', approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: true, mode: 'plan' });
     expect(threadSettings({ approvalPolicy: { granular: { rules: true } }, sandboxPolicy: { type: 'readOnly' } })).toEqual({ model: null, effort: null, approvalPolicy: 'granular', approvalsReviewer: 'user', sandbox: 'read-only', network: null, mode: 'default' });
     expect(startSettings('auto', '')).toEqual({ model: null, effort: null, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: null, mode: 'default' });

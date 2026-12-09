@@ -10,7 +10,7 @@ import { consoleNote } from '../consoleState.js';
 import { drawSideSwitch, drawTabs } from '../../tabs/test/strips.js';
 import { newChanges } from '../../changes/changes.js';
 import { html } from '../../test/html.js';
-import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { PAGE_ASSETS } from '../../../dist/index.js';
 import { rendered } from '../../test/rendered.js';
 import { flatten } from '../../test/css.js';
@@ -183,13 +183,13 @@ function systemScheme(light: boolean) {
     set(next: boolean): void {
       query.matches = next;
       // The page's variables for the new scheme, as theme.css gives them.
-      document.documentElement.style.setProperty('--sb-terminal-background', next ? '#F8F8F8' : '#181818');
-      document.documentElement.style.setProperty('--sb-terminal-red', next ? '#CD3131' : '#CD3131');
-      document.documentElement.style.setProperty('--sb-terminal-white', next ? '#555555' : '#E5E5E5');
-      document.documentElement.style.setProperty('--sb-terminal-foreground', next ? '#3B3B3B' : '#CCCCCC');
+      document.documentElement.style.setProperty('--vc-terminal-background', next ? '#F8F8F8' : '#181818');
+      document.documentElement.style.setProperty('--vc-terminal-red', next ? '#CD3131' : '#CD3131');
+      document.documentElement.style.setProperty('--vc-terminal-white', next ? '#555555' : '#E5E5E5');
+      document.documentElement.style.setProperty('--vc-terminal-foreground', next ? '#3B3B3B' : '#CCCCCC');
 
       for (const name of ['Black', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', ...['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'].map((one) => `Bright${one}`)]) {
-        document.documentElement.style.setProperty(`--sb-terminal-${name.replace(/^Bright/, 'bright-').toLowerCase()}`, '#777777');
+        document.documentElement.style.setProperty(`--vc-terminal-${name.replace(/^Bright/, 'bright-').toLowerCase()}`, '#777777');
       }
 
       [...listeners].forEach((listener) => listener());
@@ -217,9 +217,9 @@ describe("the console's colours", () => {
     expect(term.created.minimumContrastRatio).toBe(1);
     expect(host.querySelector('style')!.textContent).toBe('');
     // The console's box and its pane are drawn on the terminal's background, in the page's scheme, with no colours of its own.
-    expect(css).toMatch(/\.console \{[^}]*background: var\(--sb-terminal-background\);/);
-    expect(css).toMatch(/\.scroll\.console-pane \{[^}]*background: var\(--sb-terminal-background\);/);
-    expect(/\.console \{([^}]*)\}/.exec(css)?.[1]).not.toMatch(/color-scheme|--sb-[\w-]+:|#[0-9a-f]{6}/i);
+    expect(css).toMatch(/\.console \{[^}]*background: var\(--vc-terminal-background\);/);
+    expect(css).toMatch(/\.scroll\.console-pane \{[^}]*background: var\(--vc-terminal-background\);/);
+    expect(/\.console \{([^}]*)\}/.exec(css)?.[1]).not.toMatch(/color-scheme|--vc-[\w-]+:|#[0-9a-f]{6}/i);
     expect(css).toContain(`.console .xterm .xterm-scrollable-element > .scrollbar.vertical { width: ${XTERM_SCROLLBAR_PX}px !important;`);
   });
 
@@ -804,7 +804,7 @@ describe("the console's keys bar", () => {
     const { host, term, console } = mounted();
     const bar = host.querySelector<HTMLElement>('.console-keys')!;
     let bottom = 800;
-    const padded = (): string => host.style.getPropertyValue('--sb-keys-lift');
+    const padded = (): string => host.style.getPropertyValue('--vc-keys-lift');
 
     // The console's box, which its padding does not move, from 100 px down, and a 53 px bar.
     host.getBoundingClientRect = () => ({ bottom, height: bottom - 100 }) as DOMRect;
@@ -863,7 +863,7 @@ describe("the console's keys bar", () => {
     const css = flatten(PAGE_ASSETS['page.css']!.body);
 
     expect(css).toMatch(/\.console-keys \{ display: none;[^}]*overflow-x: auto;/);
-    expect(css).toContain('@media (pointer: coarse) { .console.typing { padding-bottom: max(var(--sb-keys-lift, 0px), env(keyboard-inset-height, 0px)); } .console.typing > .console-keys { display: flex; } }');
+    expect(css).toContain('@media (pointer: coarse) { .console.typing { padding-bottom: max(var(--vc-keys-lift, 0px), env(keyboard-inset-height, 0px)); } .console.typing > .console-keys { display: flex; } }');
     expect(css).toMatch(/\.console-key \{[^}]*align-items: center; justify-content: center; min-width: 44px; min-height: 44px;/);
   });
 });
@@ -1248,7 +1248,7 @@ describe('loading the console', () => {
   afterEach(() => {
     document.head.replaceChildren();
     vi.unstubAllGlobals();
-    delete (globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole;
+    delete (globalThis as { volantConsole?: ConsoleModule }).volantConsole;
   });
 
   /** Starts a load and settles its stylesheet and script with these events, in this order. */
@@ -1267,7 +1267,7 @@ describe('loading the console', () => {
   it('gives the console once both its script and its styles load, and none when either fails, as after a server update', async () => {
     const module = { mountConsole: () => null } as unknown as ConsoleModule;
 
-    (globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole = module;
+    (globalThis as { volantConsole?: ConsoleModule }).volantConsole = module;
     expect(await load('load', 'load', true)).toBe(module);
     document.head.replaceChildren();
     expect(await load('load', 'load', false)).toBe(module);

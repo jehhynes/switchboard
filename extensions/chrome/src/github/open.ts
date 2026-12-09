@@ -1,4 +1,4 @@
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { itemHref } from './board.js';
 import { PILL } from './pills.js';
 
@@ -13,7 +13,7 @@ export function pageOpenUrl(origin: string, card: Pick<BoardTicket, 'workItemId'
 }
 
 /**
- * Opens a board card's or table row's ticket in Switchboard when its pill is clicked or has focus when Enter is pressed,
+ * Opens a board card's or table row's ticket in Volant Code when its pill is clicked or has focus when Enter is pressed,
  * before GitHub's own handlers open the item's side panel. The URL is the item's title link, the issue the pill was matched by.
  */
 export function openFromPill(event: Event, open: (ticketUrl: string) => void): void {
@@ -33,7 +33,7 @@ export function openFromPill(event: Event, open: (ticketUrl: string) => void): v
   open(href);
 }
 
-/** Opens a board card's ticket in Switchboard from its pill (PRD R69). */
+/** Opens a board card's ticket in Volant Code from its pill (PRD R69). */
 export function watchPillClicks(doc: Document, open: (ticketUrl: string) => void): { stop(): void } {
   const onPill = (event: Event): void => openFromPill(event, open);
 

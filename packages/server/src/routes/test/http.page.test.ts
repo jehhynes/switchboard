@@ -1,4 +1,4 @@
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { pageAsset } from '../../install/pageAssets.js';
 import { gzipSync } from 'node:zlib';
 import { request } from 'node:http';
@@ -16,34 +16,34 @@ import { unzip } from '../../install/test/unzip.js';
 import type { HttpServer, PageRoutes } from '../http.js';
 import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
-import { REFUSAL } from '@switchboard/shared/routes/route';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/shared/routes/settingsRoutes';
+import { REFUSAL } from '@volant/shared/routes/route';
+import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../../db/store.js';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
-import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@switchboard/shared/routes/listHeaderRoutes';
+import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { serverLogRoute } from '../../log/serverLogRoute.js';
-import type { LogName, LogTail } from '@switchboard/shared/routes/logRoutes';
-import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/shared/routes/newSessionRoutes';
-import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/shared/routes/selectionRoutes';
-import { CONVERSATION_HISTORY, SEND } from '@switchboard/shared/routes/conversationRoutes';
-import { TICKET_HISTORY } from '@switchboard/shared/routes/historyRoutes';
-import { PAGE_TABS } from '@switchboard/shared/routes/tabRoutes';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/shared/routes/workItemActionRoutes';
-import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/shared/routes/sessionInputRoutes';
-import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/shared/routes/questionRoutes';
-import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@switchboard/shared/routes/sessionRoutes';
-import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/shared/routes/changeRoutes';
-import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/shared/routes/heldRoutes';
-import type { ChangesList } from '@switchboard/shared/routes/changeRoutes';
-import type { Route } from '@switchboard/shared/routes/route';
-import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
+import type { LogName, LogTail } from '@volant/shared/routes/logRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import { PAGE_FOCUS, SEEN, SELECT } from '@volant/shared/routes/selectionRoutes';
+import { CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
+import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
+import { PAGE_TABS } from '@volant/shared/routes/tabRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
+import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
+import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
+import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@volant/shared/routes/sessionRoutes';
+import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
+import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
+import type { ChangesList } from '@volant/shared/routes/changeRoutes';
+import type { Route } from '@volant/shared/routes/route';
+import { BOARD_TICKETS, IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
 import { handleExtensionRoute } from '../extension.js';
 import { declared } from './declared.js';
 import { artifactFile } from '../../files/artifactFiles.js';
 import { PAIR_SCRIPT, PageAccess, pageCookie, PAGE_SESSION_MS } from '../../access/pageAccess.js';
 import { LOCAL_FILES_PAIRED_ONLY, localRoots, openLocalFile } from '../../files/localFiles.js';
 import { localFileRoutes } from '../../files/localFileRoutes.js';
-import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/shared/routes/fileRoutes';
+import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
 import { item, session } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
@@ -191,9 +191,9 @@ describe('the web page routes', () => {
       remote: () => remoteAccess,
       browser: {
         iframeEnabled: () => iframe.enabled,
-        download: (origin) => zip([{ name: 'switchboard-extension/remote.json', body: Buffer.from(JSON.stringify({ origin })) }]),
+        download: (origin) => zip([{ name: 'volant-extension/remote.json', body: Buffer.from(JSON.stringify({ origin })) }]),
       },
-      asset: asset ?? ((name) => (name === 'diff/b1/diff.js' ? { mime: 'text/javascript; charset=utf-8', body: 'plain', immutable: true, gzip: gzipSync('plain') } : name === 'index.html' ? { mime: 'text/html; charset=utf-8', body: '<html>page {{build}}</html>' } : ['manifest.webmanifest', 'sw.js', 'switchboard-small.svg', 'page.js'].includes(name) ? { mime: 'text/plain', body: name } : null)),
+      asset: asset ?? ((name) => (name === 'diff/b1/diff.js' ? { mime: 'text/javascript; charset=utf-8', body: 'plain', immutable: true, gzip: gzipSync('plain') } : name === 'index.html' ? { mime: 'text/html; charset=utf-8', body: '<html>page {{build}}</html>' } : ['manifest.webmanifest', 'sw.js', 'favicon.ico', 'icons/icon-16.png', 'page.js'].includes(name) ? { mime: 'text/plain', body: name } : null)),
       opened: (app) => {
         const key = `page-${++keys}`;
 
@@ -212,7 +212,7 @@ describe('the web page routes', () => {
     };
 
     http = await listenHttp({
-      identity: { server: 'switchboard', protocol: 1, version: '0', pid: 1 },
+      identity: { server: 'volant', protocol: 1, version: '0', pid: 1 },
       onShutdown: () => {},
       log: (line) => uploadLogs.push(line),
       page,
@@ -307,7 +307,7 @@ describe('the web page routes', () => {
     const exchange = await send(http.port, 'GET', `${link.pathname}${link.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
     const get = (query = '', headers = { Cookie: cookie }) => send(http.port, 'GET', `/v1/page/server-log${query}`, headers);
-    expect((await get('', { Cookie: 'sb_page=forged' })).status).toBe(401);
+    expect((await get('', { Cookie: 'vc_page=forged' })).status).toBe(401);
     expect((await send(http.port, 'GET', '/v1/page/server-log', {})).status).toBe(401);
     const tail = await get();
     expect(tail.status).toBe(200);
@@ -477,14 +477,14 @@ describe('the web page routes', () => {
     // Restart from the list header passes the page's cookie and origin checks.
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`)).status).toBe(200);
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${http.port}`)).status).toBe(403);
-    expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
+    expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`, { Cookie: 'vc_page=forged' })).status).toBe(401);
     for (const command of ['held-list', 'held-stop']) {
       const answer = await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`);
       expect(answer.status).toBe(200);
       expect(JSON.parse(answer.body)).toEqual(command === 'held-list' ? { held: [] } : { stopped: 'h1' });
       expect(posted.at(-1)).toEqual(command === 'held-list' ? {} : { id: 'h1' });
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${http.port}`)).status).toBe(403);
-      expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
+      expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`, { Cookie: 'vc_page=forged' })).status).toBe(401);
     }
     expect(posted).toHaveLength(6);
     stream.destroy();
@@ -528,16 +528,16 @@ describe('the web page routes', () => {
     const shown = await send(http.port, 'GET', '/page/', { Cookie: cookie });
 
     expect(shown.status).toBe(200);
-    expect(String(shown.headers['set-cookie'])).toBe(pageCookie(cookie.slice('sb_page='.length)));
+    expect(String(shown.headers['set-cookie'])).toBe(pageCookie(cookie.slice('vc_page='.length)));
 
     const signedOut = await send(http.port, 'GET', '/page/', {});
 
     expect(signedOut.status).toBe(401);
     expect(signedOut.headers['content-type']).toBe('text/html; charset=utf-8');
-    expect(signedOut.body).toContain('not signed in to Switchboard');
+    expect(signedOut.body).toContain('not signed in to Volant Code');
     expect(signedOut.headers['set-cookie']).toBeUndefined();
     // Any signed-in request renews it, as a page left open makes no page loads; a file anyone may fetch does not.
-    expect(String((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).headers['set-cookie'])).toBe(pageCookie(cookie.slice('sb_page='.length)));
+    expect(String((await send(http.port, 'GET', '/v1/page/list', { Cookie: cookie })).headers['set-cookie'])).toBe(pageCookie(cookie.slice('vc_page='.length)));
     expect((await send(http.port, 'GET', '/page/manifest.webmanifest', { Cookie: cookie })).headers['set-cookie']).toBeUndefined();
   });
 
@@ -553,13 +553,13 @@ describe('the web page routes', () => {
     store.access.savePageSession(hashOf(old), Date.now());
     store.access.savePageSession(hashOf(named), Date.now(), { label: 'Mac · Safari', host: null, login: null });
     // A request without a User-Agent leaves it unnamed; a refused one names nothing.
-    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${old}` })).status).toBe(200);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `vc_page=${old}` })).status).toBe(200);
     expect(store.access.pageSession(hashOf(old))?.label).toBe('');
-    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${'ef'.repeat(32)}`, 'User-Agent': edge })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `vc_page=${'ef'.repeat(32)}`, 'User-Agent': edge })).status).toBe(401);
     expect(store.access.pageSessions()).toHaveLength(2);
 
     for (const cookie of [old, named]) {
-      expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${cookie}`, 'User-Agent': edge })).status).toBe(200);
+      expect((await send(http.port, 'GET', '/v1/page/list', { Cookie: `vc_page=${cookie}`, 'User-Agent': edge })).status).toBe(200);
     }
 
     // The unnamed one takes the browser's name; a named one keeps its own.
@@ -573,7 +573,7 @@ describe('the web page routes', () => {
     store.access.savePageSession(hash, Date.now());
 
     const ping = await send(http.port, 'GET', '/page/ping', {
-      Cookie: `sb_page=${cookie}`,
+      Cookie: `vc_page=${cookie}`,
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0',
     });
 
@@ -588,7 +588,7 @@ describe('the web page routes', () => {
     const now = Date.now();
     store.access.savePageSession(hash, now - 2 * 60 * 60_000);
 
-    const ping = await send(http.port, 'GET', '/page/ping', { Cookie: `sb_page=${cookie}` });
+    const ping = await send(http.port, 'GET', '/page/ping', { Cookie: `vc_page=${cookie}` });
 
     expect(JSON.parse(ping.body)).toEqual({ build: 'b7', signedIn: true });
     expect(store.access.pageSession(hash)?.usedAt).toBeGreaterThanOrEqual(now);
@@ -610,7 +610,7 @@ describe('the web page routes', () => {
 
     expect(shown.headers['etag']).toMatch(/^"[\w-]{22}"$/);
     expect((await send(http.port, 'GET', '/page/', { Cookie: cookie, 'If-None-Match': String(shown.headers['etag']) })).status).toBe(304);
-    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { Cookie: 'sb_page=' + '0'.repeat(64) })).body)).toEqual({ build: 'b7', signedIn: false });
+    expect(JSON.parse((await send(http.port, 'GET', '/page/ping', { Cookie: 'vc_page=' + '0'.repeat(64) })).body)).toEqual({ build: 'b7', signedIn: false });
 
     // The page's watchdog sees a named event; a comment never reaches its script.
     const text = await new Promise<string>((done) => {
@@ -676,9 +676,10 @@ describe('the web page routes', () => {
     expect(manifest).toMatchObject({ status: 200, body: 'manifest.webmanifest' });
     expect(manifest.headers['content-security-policy']).toContain("frame-ancestors 'none'");
     expect((await send(http.port, 'GET', '/page/sw.js', {})).body).toBe('sw.js');
-    expect(await send(http.port, 'GET', '/page/switchboard-small.svg', {})).toMatchObject({ status: 200, body: 'switchboard-small.svg' });
+    expect(await send(http.port, 'GET', '/page/favicon.ico', {})).toMatchObject({ status: 200, body: 'favicon.ico' });
+    expect(await send(http.port, 'GET', '/page/icons/icon-16.png', {})).toMatchObject({ status: 200, body: 'icons/icon-16.png' });
     // A public name the page lacks is not found.
-    expect((await send(http.port, 'GET', '/page/icon-512.png', {})).status).toBe(404);
+    expect((await send(http.port, 'GET', '/page/icons/icon-9999.png', {})).status).toBe(404);
     expect((await send(http.port, 'GET', '/page/page.js', {})).status).toBe(401);
     const ping = await send(http.port, 'GET', '/page/ping', {});
     expect(ping.status).toBe(200);
@@ -801,7 +802,7 @@ describe('the web page routes', () => {
       const refused = await fromPhone(command, local);
 
       expect(refused.status).toBe(403);
-      expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Switchboard.', code: 'local-only' });
+      expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' });
     }
 
     // A paired device lists and stops held sessions, from its own page only.
@@ -828,7 +829,7 @@ describe('the web page routes', () => {
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, pageKey: 'page-2' })).body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' });
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, pageKey: 'page-9' })).body)).toEqual({ error: gone, code: 'page-closed' });
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, pageKey: undefined })).body)).toEqual({ error: gone, code: 'page-closed' });
-      expect((await post(command, { Cookie: 'sb_page=forged', Origin: here }, local)).status).toBe(401);
+      expect((await post(command, { Cookie: 'vc_page=forged', Origin: here }, local)).status).toBe(401);
     }
 
     expect(posted).toHaveLength(handled);
@@ -869,7 +870,7 @@ describe('the web page routes', () => {
   it('downloads a portable app shortcut for the authenticated page origin, including a paired device', async () => {
     const { url, access } = await serve();
     const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
-    const path = '/page/switchboard-shortcut.zip?browser=edge&profile=Profile+1';
+    const path = '/page/volant-shortcut.zip?browser=edge&profile=Profile+1';
     const download = (headers: Record<string, string>, target = path) => new Promise<{ status: number; headers: Record<string, unknown>; body: Buffer }>((done, fail) => {
       const outbound = request({ host: '127.0.0.1', port: http.port, path: target, headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => {
         const chunks: Buffer[] = []; response.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -884,14 +885,14 @@ describe('the web page routes', () => {
     const local = await download({ Cookie: localCookie });
     expect(local.status).toBe(200);
     expect(local.headers).toMatchObject({
-      'content-disposition': 'attachment; filename="switchboard-shortcut.zip"',
+      'content-disposition': 'attachment; filename="volant-shortcut.zip"',
       'content-type': 'application/zip',
       'content-length': String(local.body.length),
       'cache-control': 'no-store',
       'set-cookie': [`${localCookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`],
     });
-    expect([...unzip(local.body).keys()]).toEqual(['Switchboard.lnk']);
-    expect(unzip(local.body).get('Switchboard.lnk')!.toString('utf16le')).toContain(encodeURIComponent(url.origin));
+    expect([...unzip(local.body).keys()]).toEqual(['Volant Code.lnk']);
+    expect(unzip(local.body).get('Volant Code.lnk')!.toString('utf16le')).toContain(encodeURIComponent(url.origin));
     expect((await download({ Cookie: localCookie }, path + '&origin=https://evil.test')).status).toBe(400);
     const repeated = await download({ Cookie: localCookie }, path + '&browser=edge');
     expect(repeated.status).toBe(400);
@@ -899,13 +900,13 @@ describe('the web page routes', () => {
     expect(repeated.headers['set-cookie']).toEqual([`${localCookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`]);
     expect(JSON.parse(repeated.body.toString())).toEqual({ error: 'Invalid shortcut options. Choose a supported browser, a profile directory and a supported installation location.', code: REFUSAL.invalidInput });
     expect(repeated.headers['cache-control']).toBeUndefined();
-    const unknownBrowser = await download({ Cookie: localCookie }, '/page/switchboard-shortcut.zip?browser=cmd');
+    const unknownBrowser = await download({ Cookie: localCookie }, '/page/volant-shortcut.zip?browser=cmd');
     expect(unknownBrowser.status).toBe(400);
     expect(JSON.parse(unknownBrowser.body.toString())).toMatchObject({ code: REFUSAL.invalidInput });
-    const linux = await download({ Cookie: localCookie }, '/page/switchboard-shortcut.zip?system=linux&profile=Default&icon=%2Fhome%2Falex%2FDownloads%2FSwitchboard%2Fswitchboard.png');
-    expect(linux.status).toBe(200); expect([...unzip(linux.body).keys()]).toEqual(['switchboard.desktop']);
-    expect(unzip(linux.body).get('switchboard.desktop')!.toString('utf8')).toContain(encodeURIComponent(url.origin).replaceAll('%', '%%'));
-    expect((await download({ Cookie: localCookie }, '/page/switchboard-shortcut.zip?system=linux&icon=C%3A%5Cswitchboard.ico')).status).toBe(400);
+    const linux = await download({ Cookie: localCookie }, '/page/volant-shortcut.zip?system=linux&profile=Default&icon=%2Fhome%2Falex%2FDownloads%2FVolant%20Code%2Fvolant.png');
+    expect(linux.status).toBe(200); expect([...unzip(linux.body).keys()]).toEqual(['volant.desktop']);
+    expect(unzip(linux.body).get('volant.desktop')!.toString('utf8')).toContain(encodeURIComponent(url.origin).replaceAll('%', '%%'));
+    expect((await download({ Cookie: localCookie }, '/page/volant-shortcut.zip?system=linux&icon=C%3A%5Cvolant.ico')).status).toBe(400);
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'alex@example.com' };
     const link = new URL(access.pair('pc.tail.ts.net').url);
@@ -913,7 +914,7 @@ describe('the web page routes', () => {
     expect((await download(ts)).status).toBe(401); expect((await download({ ...ts, Cookie: localCookie })).status).toBe(401);
     const remote = await download({ ...ts, Cookie: paired }); expect(remote.status).toBe(200);
     expect(remote.headers['set-cookie']).toEqual([`${paired}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`]);
-    const remoteLink = unzip(remote.body).get('Switchboard.lnk')!;
+    const remoteLink = unzip(remote.body).get('Volant Code.lnk')!;
     expect(remoteLink.toString('utf16le')).toContain('https%3A%2F%2Fpc.tail.ts.net');
     expect(remoteLink.toString('utf16le')).not.toContain('127.0.0.1');
     expect(remoteLink.includes(Buffer.from(paired.split('=')[1]!, 'utf16le'))).toBe(false);
@@ -927,7 +928,7 @@ describe('the web page routes', () => {
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
     const download = async (headers: Record<string, string>) => {
       const answer = await new Promise<{ status: number; headers: Record<string, unknown>; body: Buffer }>((resolve, reject) => {
-        const outbound = request({ host: '127.0.0.1', port: http.port, path: '/page/switchboard-extension.zip', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => {
+        const outbound = request({ host: '127.0.0.1', port: http.port, path: '/page/volant-extension.zip', headers: { Host: `127.0.0.1:${http.port}`, ...headers } }, (response) => {
           const chunks: Buffer[] = [];
 
           response.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -952,10 +953,10 @@ describe('the web page routes', () => {
 
     expect(local.status).toBe(200);
     expect(local.headers['content-type']).toBe('application/zip');
-    expect(local.headers['content-disposition']).toBe('attachment; filename="switchboard-extension.zip"');
+    expect(local.headers['content-disposition']).toBe('attachment; filename="volant-extension.zip"');
     expect(local.headers['content-length']).toBe(String(local.body.length));
     expect(local.headers['cache-control']).toBe('no-store');
-    expect(JSON.parse(unzip(local.body).get('switchboard-extension/remote.json')!.toString('utf8'))).toEqual({ origin: null });
+    expect(JSON.parse(unzip(local.body).get('volant-extension/remote.json')!.toString('utf8'))).toEqual({ origin: null });
 
     // A paired device's copy names its page's origin.
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
@@ -969,7 +970,7 @@ describe('the web page routes', () => {
     expect(JSON.parse((await send(http.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: phone })).body)).toEqual({ enabled: true });
 
     expect((await download(ts)).status).toBe(401);
-    expect(JSON.parse(unzip((await download({ ...ts, Cookie: phone })).body).get('switchboard-extension/remote.json')!.toString('utf8'))).toEqual({ origin: 'https://pc.tail.ts.net' });
+    expect(JSON.parse(unzip((await download({ ...ts, Cookie: phone })).body).get('volant-extension/remote.json')!.toString('utf8'))).toEqual({ origin: 'https://pc.tail.ts.net' });
 
     // The extension's reads carry the browser's sign-in, from the device's host and login only.
     expect((await send(http.port, 'GET', '/v1/browser/cards', ts)).status).toBe(401);
@@ -1106,7 +1107,7 @@ describe('the web page routes', () => {
     expect(String(exchange.headers['set-cookie'])).toMatch(/HttpOnly; SameSite=Strict; Path=\//);
     expect((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).status).toBe(403);
     expect((await send(http.port, 'GET', '/page/', {})).status).toBe(401);
-    expect((await send(http.port, 'GET', '/page/', { Cookie: 'sb_page=forged' })).status).toBe(401);
+    expect((await send(http.port, 'GET', '/page/', { Cookie: 'vc_page=forged' })).status).toBe(401);
 
     const shown = await send(http.port, 'GET', '/page/', { Cookie: cookie });
 
@@ -1144,7 +1145,7 @@ describe('the web page routes', () => {
     expect((await post('/v1/conversation/select', { pageKey: 'page-1', opId: 'o1', workItemId: 4 }, { Cookie: cookie })).status).toBe(403);
     expect((await post('/v1/conversation/select', { pageKey: 'a-window-key', opId: 'o1', workItemId: 4 })).status).toBe(403);
     expect((await post('/v1/conversation/new-conversation', { pageKey: 'page-1' })).status).toBe(404);
-    expect((await post('/v1/conversation/select', { pageKey: 'page-1', opId: 'o1', workItemId: 4 }, { Cookie: 'sb_page=forged', Origin: origin })).status).toBe(401);
+    expect((await post('/v1/conversation/select', { pageKey: 'page-1', opId: 'o1', workItemId: 4 }, { Cookie: 'vc_page=forged', Origin: origin })).status).toBe(401);
     expect(posted).toHaveLength(1);
 
     const files = await send(http.port, 'GET', '/v1/conversation/files?pageKey=page-1&q=a', { Cookie: cookie });
@@ -1253,7 +1254,7 @@ describe('the web page routes', () => {
     const ben = await signIn();
     const refusals: Array<[string, Record<string, string>, number, string, string]> = [
       [path, { Origin: origin }, 401, 'unauthorized', 'signed-out'],
-      [path, { Cookie: 'sb_page=forged', Origin: origin }, 401, 'unauthorized', 'signed-out'],
+      [path, { Cookie: 'vc_page=forged', Origin: origin }, 401, 'unauthorized', 'signed-out'],
       [path, { Cookie: cookie }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
       [path, { Cookie: cookie, Origin: 'http://127.0.0.1:8766' }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
       [path, { Cookie: cookie, Origin: `http://evil.example:${http.port}`, Host: `evil.example:${http.port}` }, 403, 'The page is served only as 127.0.0.1 or localhost.', 'address-not-allowed'],
@@ -1471,7 +1472,7 @@ describe('the web page routes', () => {
     const second = new URL((JSON.parse((await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` })).body) as { url: string }).url);
     const other = String((await send(http.port, 'GET', `${second.pathname}${second.search}`, {})).headers['set-cookie']).split(';')[0]!;
 
-    expect(other).toMatch(/^sb_page=/);
+    expect(other).toMatch(/^vc_page=/);
     expect((await get('/v1/conversation/local-file?pageKey=page-1&path=notes.md', { Cookie: other })).status).toBe(403);
 
     // A paired device reads files in the session's working folder through its own page key only, never a folder or a file outside it
@@ -1694,7 +1695,7 @@ describe('the web page routes', () => {
 
     const refusals: Array<[Record<string, string>, unknown, number, unknown]> = [
       [{ Cookie: ada, Origin: 'http://localhost:1' }, check, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [{ Cookie: 'sb_page=forged' }, check, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [{ Cookie: 'vc_page=forged' }, check, 401, { error: 'unauthorized', code: 'signed-out' }],
       // Ben is signed in, but page-1 is Ada's page.
       [{ Cookie: ben }, check, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
       [{ Cookie: ada }, { ...check, pageKey: 'page-9' }, 403, { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
@@ -1731,7 +1732,7 @@ describe('the web page routes', () => {
 
     const remote = await send(http.port, 'POST', SETTINGS_READ.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { pageKey: 'page-2' });
 
-    expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'Do this from the page on the computer that runs Switchboard.', code: 'local-only' }]);
+    expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' }]);
     expect(posted).toEqual([]);
 
     adaPage.destroy();
@@ -1779,7 +1780,7 @@ describe('the web page routes', () => {
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [SOURCE_SET.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', name: 'gh', enabled: true }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [SOURCES_POLL.path, { Cookie: 'sb_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [SOURCES_POLL.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
       [NOTICE_DISMISS.path, { Cookie: ada }, { pageKey: 'page-9', all: true }, 403, { error: gone, code: 'page-closed' }],
       [DONE_SEARCH.path, { Cookie: ada }, { text: 'signing', since: 0 }, 403, { error: gone, code: 'page-closed' }],
       [SOURCE_SET.path, { Cookie: ada }, { pageKey: 'page-1', name: '', enabled: true }, 400, { error: 'Expected {pageKey, name, enabled}.', code: 'invalid-input' }],
@@ -1921,7 +1922,7 @@ describe('the web page routes', () => {
     const malformed = 'Expected {opId, folder, provider, model?, prompt?, run?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', opId: 'n3', folder: 'D:/git', provider: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [PROVIDER_LIST.path, { Cookie: 'sb_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [PROVIDER_LIST.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
       [FOLDERS.path, { Cookie: ada }, { pageKey: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
       [SCHEDULE_RUN.path, { Cookie: ada }, { opId: 'a2', schedule: 'nightly' }, 403, { error: gone, code: 'page-closed' }],
       [FOLDERS.path, { Cookie: ada }, { pageKey: 'page-1', path: 7 }, 400, { error: 'Expected {pageKey, path?}.', code: 'invalid-input' }],
@@ -2015,7 +2016,7 @@ describe('the web page routes', () => {
     const tabs = 'Expected {pageKey, workItemId, tab?, close?, reopen?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [SELECT.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', workItemId: 4 }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [SEEN.path, { Cookie: 'sb_page=forged' }, { pageKey: 'page-1', scopeGen: 3, sessionId: 's2', ids: [] }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [SEEN.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1', scopeGen: 3, sessionId: 's2', ids: [] }, 401, { error: 'unauthorized', code: 'signed-out' }],
       [CONVERSATION_HISTORY.path, { Cookie: ada }, { pageKey: 'page-9', scopeGen: 3, sessionId: 's2', before: null }, 403, { error: gone, code: 'page-closed' }],
       [PAGE_TABS.path, { Cookie: ada }, { workItemId: 4, tab: 'console' }, 403, { error: gone, code: 'page-closed' }],
       [SELECT.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', workItemId: 'x' }, 400, { error: 'Expected {pageKey, scopeGen, opId, workItemId, sessionId?}.', code: 'invalid-input' }],
@@ -2122,7 +2123,7 @@ describe('the web page routes', () => {
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'label-row', workItemId: 4, label: 'Approve' }, 400, { error: action, code: 'invalid-input' }],
       [POOL_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'label-pool', ticketId: 9, label: 'Start' }, 400, { error: pool, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [POOL_ACTION.path, { Cookie: 'sb_page=forged' }, { pageKey: 'page-1', opId: 'o1', ticketId: 9, id: 'start' }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [POOL_ACTION.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1', opId: 'o1', ticketId: 9, id: 'start' }, 401, { error: 'unauthorized', code: 'signed-out' }],
       [ROW_OPEN.path, { Cookie: ada }, { pageKey: 'page-9', opId: 'o1', workItemId: 4, url: 'https://example.com/a' }, 403, { error: gone, code: 'page-closed' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'snooze', until: 'soon' }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, action: 'start' }, 400, { error: action, code: 'invalid-input' }],
@@ -2169,7 +2170,7 @@ describe('the web page routes', () => {
     for (const [path, body] of [[ROW_OPEN.path, { opId: 'o1', workItemId: 4, url: 'https://example.com/' }], [ROW_COMMAND.path, { scopeGen: 3, opId: 'o1', workItemId: 4 }]] as const) {
       const local = await fromPhone(path, { pageKey: 'page-2', ...body });
 
-      expect([path, local.status, JSON.parse(local.body)]).toEqual([path, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: 'local-only' }]);
+      expect([path, local.status, JSON.parse(local.body)]).toEqual([path, 403, { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' }]);
     }
 
     expect(posted).toEqual([]);
@@ -2253,7 +2254,7 @@ describe('the web page routes', () => {
     const page = (body: Record<string, unknown>) => ({ pageKey: 'page-1', ...body });
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [SEND.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(message), 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [PROMPT_KEY.path, { Cookie: 'sb_page=forged' }, page(key), 401, { error: 'unauthorized', code: 'signed-out' }],
+      [PROMPT_KEY.path, { Cookie: 'vc_page=forged' }, page(key), 401, { error: 'unauthorized', code: 'signed-out' }],
       // Ben is signed in, but page-1 is Ada's page.
       [CONSOLE_INPUT.path, { Cookie: ben }, page(keys), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
       [RESUME.path, { Cookie: ada }, { ...read, opId: 'o5', pageKey: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
@@ -2274,10 +2275,10 @@ describe('the web page routes', () => {
       [SEND.path, { Cookie: ada }, page({ ...message, text: ' \n ' }), 400, { error: 'The message is empty.', code: 'invalid-input' }],
       [SEND.path, { Cookie: ada }, page({ ...message, text: 'x'.repeat(10_001) }), 400, { error: 'The message is longer than 10,000 characters.', code: 'invalid-input' }],
       [CARD_DRAFT.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(draft), 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [CARD_DISMISS.path, { Cookie: 'sb_page=forged' }, page(dismissal), 401, { error: 'unauthorized', code: 'signed-out' }],
+      [CARD_DISMISS.path, { Cookie: 'vc_page=forged' }, page(dismissal), 401, { error: 'unauthorized', code: 'signed-out' }],
       [CARD_DISMISS.path, { Cookie: ben }, page(dismissal), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
       [CARD_DISMISS.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(dismissal), 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [CARD_DRAFT.path, { Cookie: 'sb_page=forged' }, page(draft), 401, { error: 'unauthorized', code: 'signed-out' }],
+      [CARD_DRAFT.path, { Cookie: 'vc_page=forged' }, page(draft), 401, { error: 'unauthorized', code: 'signed-out' }],
       [CARD_DRAFT.path, { Cookie: ben }, page(draft), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
       [CARD_DRAFT.path, { Cookie: ada }, { ...draft, pageKey: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
       [CARD_DISMISS.path, { Cookie: ada }, { ...dismissal, pageKey: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
@@ -2383,7 +2384,7 @@ describe('the web page routes', () => {
     const form = 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.';
     const refusals: Array<[Record<string, string>, unknown, number, unknown]> = [
       [{ Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', ...tick }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
-      [{ Cookie: 'sb_page=forged' }, { pageKey: 'page-1', ...tick }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [{ Cookie: 'vc_page=forged' }, { pageKey: 'page-1', ...tick }, 401, { error: 'unauthorized', code: 'signed-out' }],
       // Ben is signed in, but page-1 is Ada's page.
       [{ Cookie: ben }, { pageKey: 'page-1', ...tick }, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
       [{ Cookie: ada }, { pageKey: 'page-9', ...tick }, 403, { error: gone, code: 'page-closed' }],

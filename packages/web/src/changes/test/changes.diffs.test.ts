@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import type { ChangesList } from '@switchboard/shared/routes/changeRoutes';
+import type { ChangesList } from '@volant/shared/routes/changeRoutes';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -1265,7 +1265,7 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.layouts.at(-1)).toBe('split false');
     expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
     expect(wrapButton().title).toBe('Wrap long lines');
-    expect(localStorage.getItem('switchboard.diffWrap')).toBeNull();
+    expect(localStorage.getItem('volant.diffWrap')).toBeNull();
     vi.unstubAllGlobals();
   });
 
@@ -1276,17 +1276,17 @@ describe('the Changes list', () => {
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
     expect(wrapButton().getAttribute('aria-pressed')).toBe('false');
-    expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
+    expect(localStorage.getItem('volant.diffWrap')).toBe('off');
 
     wrapButton().click();
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked true');
     expect(wrapButton().getAttribute('aria-pressed')).toBe('true');
-    expect(localStorage.getItem('switchboard.diffWrap')).toBe('on');
+    expect(localStorage.getItem('volant.diffWrap')).toBe('on');
   });
 
   it('keeps the wrap choice until reload when storage refuses the write', () => {
-    localStorage.setItem('switchboard.diffWrap', 'on');
+    localStorage.setItem('volant.diffWrap', 'on');
     const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
@@ -1302,19 +1302,19 @@ describe('the Changes list', () => {
     }
 
     // A write that works again ends the page's own choice.
-    localStorage.setItem('switchboard.diffWrap', 'off');
+    localStorage.setItem('volant.diffWrap', 'off');
     expect(storedWrap()).toBe('off');
   });
 
   it('opens the diffs with the layout saved on this device', async () => {
-    localStorage.setItem('switchboard.diffLayoutChoice', 'split');
+    localStorage.setItem('volant.diffLayoutChoice', 'split');
     await start();
     await openRow(0);
     expect(changesMounts[0]).toMatchObject({ layout: 'split', wrap: false });
   });
 
   it("starts the next page with the stored wrap choice", async () => {
-    localStorage.setItem('switchboard.diffWrap', 'off');
+    localStorage.setItem('volant.diffWrap', 'off');
     await start();
     await openRow(0);
     // Auto would wrap at a phone's width; the stored choice does not.
@@ -1323,7 +1323,7 @@ describe('the Changes list', () => {
   });
 
   it("uses automatic wrapping when the stored choice is unknown", async () => {
-    localStorage.setItem('switchboard.diffWrap', 'sometimes');
+    localStorage.setItem('volant.diffWrap', 'sometimes');
     await start();
     await openRow(0);
     expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: true });
@@ -1347,7 +1347,7 @@ describe('the Changes list', () => {
     expect(fileSets.at(-1)).toBe('stacked false');
     expect(fileWrap().getAttribute('aria-pressed')).toBe('false');
     expect(fileWrap().title).toBe('Wrap long lines');
-    expect(localStorage.getItem('switchboard.diffWrap')).toBe('off');
+    expect(localStorage.getItem('volant.diffWrap')).toBe('off');
     fileWrap().click();
     await rendered();
     expect(fileSets.at(-1)).toBe('stacked true');

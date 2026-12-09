@@ -39,7 +39,7 @@ describe('delete (PRD R120)', () => {
     expect(h.store.work.workItemsForTicket(1)).toMatchObject([{ id: 2, status: 'triaging' }]);
   });
 
-  it('refuses while a session Switchboard does not hold starts, because it has no short ID to stop yet', () => {
+  it('refuses while a session Volant Code does not hold starts, because it has no short ID to stop yet', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');

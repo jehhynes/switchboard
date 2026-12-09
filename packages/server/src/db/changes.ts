@@ -1,5 +1,5 @@
-import type { Link, Session, SessionKind, SessionOutcome, SessionState, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '@switchboard/domain/model';
-import type { DoneReason } from '@switchboard/shared/list/marks';
+import type { Link, Session, SessionKind, SessionOutcome, SessionState, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '@volant/domain/model';
+import type { DoneReason } from '@volant/shared/list/marks';
 
 /** The ticket a change belongs to, and its work item and session when it has them. */
 export interface ChangeOwner {

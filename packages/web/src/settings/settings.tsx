@@ -1,5 +1,5 @@
-import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/shared/routes/deviceRoutes';
-import { clone, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@switchboard/shared/routes/settingsRoutes';
+import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
+import { clone, type JsonObject, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
 import type { Layers } from '../shell/layers.js';
@@ -91,10 +91,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     remote.busy = false;
     remote.devices = 'value' in listed ? listed.value.devices : (remote.devices ?? []);
-    remote.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Switchboard did not list the devices.');
+    remote.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Volant Code did not list the devices.');
 
     if (first !== null && 'failed' in first) {
-      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? 'Switchboard did not give a code.' : 'The device was not signed out.'));
+      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? 'Volant Code did not give a code.' : 'The device was not signed out.'));
     }
 
     if (action.pair === true) {

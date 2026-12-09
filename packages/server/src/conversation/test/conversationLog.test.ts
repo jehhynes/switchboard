@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { storeOwners } from '../../test/owners.js';
 import { ConversationLog } from '../conversationLog.js';
-import type { ConversationChange } from '@switchboard/domain/contract/conversation';
+import type { ConversationChange } from '@volant/domain/contract/conversation';
 import { migrated } from '../../test/migrated.js';
 
 class Screen extends ConversationLog {

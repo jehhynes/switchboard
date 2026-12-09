@@ -1,6 +1,6 @@
 // The settings.json sections the server owns (PRD R54): one declaration of each key, which the server's parse and the web page's Settings
 // both read. Sources' and providers' own keys come from their declarations (`SourcePlugin.settings.fields`, `ProviderSettings.fields`).
-import type { Field } from '@switchboard/shared/settings/field';
+import type { Field } from '@volant/shared/settings/field';
 
 /**
  * Which surface raises needs-you alerts (PRD R65), so one event alerts once: `auto` the installed web page while one is open, else a system
@@ -24,7 +24,7 @@ export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'provider', label: 'Default agent', type: 'select', help: 'The agent playbook and ad-hoc sessions run in.' },
   { key: 'concurrency', label: 'Sessions at once', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },
-  { key: 'installHooks', label: 'Install hooks', type: 'boolean', help: 'Add Switchboard’s hooks to each agent’s settings, so the list shows when a session waits for you.', default: true },
+  { key: 'installHooks', label: 'Install hooks', type: 'boolean', help: 'Add Volant Code’s hooks to each agent’s settings, so the list shows when a session waits for you.', default: true },
 ];
 
 export const TRIAGE_FIELDS: readonly Field[] = [

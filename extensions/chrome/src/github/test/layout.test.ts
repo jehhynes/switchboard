@@ -14,7 +14,7 @@ const ISSUE_PATH = '/acme/app/issues/101';
 const PULL_PATH = '/acme/app/pull/102';
 const html = () => document.documentElement;
 const group = () => document.querySelector<HTMLElement>(`.${LAYOUT_BUTTONS}`);
-const buttonFor = (setting: string) => document.querySelector<HTMLButtonElement>(`[data-switchboard-layout="${setting}"]`)!;
+const buttonFor = (setting: string) => document.querySelector<HTMLButtonElement>(`[data-volant-layout="${setting}"]`)!;
 
 class MemoryStorage {
   items = new Map<string, string>();
@@ -125,7 +125,7 @@ describe('content.css', () => {
 
     expect(rules.length).toBeGreaterThan(0);
     expect(rules.filter(([, , body]) => /position:\s*(absolute|fixed)/.test(body!))).toEqual([]);
-    expect(CSS).not.toMatch(/:has\(>\s*\.switchboard-layout-buttons\)/);
+    expect(CSS).not.toMatch(/:has\(>\s*\.volant-layout-buttons\)/);
     expect(rules.find(([selector]) => selector!.includes('prc-PageHeader-Navigation-'))?.[2]).toMatch(/float:\s*right/);
   });
 
@@ -155,8 +155,8 @@ describe('placeButtons', () => {
     expect(buttons.parentElement?.firstElementChild).toBe(buttons);
     expect(buttons.nextElementSibling?.className).toContain('rightContentWrapper__');
     expect([...buttons.querySelectorAll('button')].map((button) => [button.getAttribute('aria-label'), button.getAttribute('aria-pressed'), button.title, button.hidden])).toEqual([
-      ['Hide sidebar', 'false', 'Hide the sidebar (Switchboard)', false],
-      ['Full width', 'false', 'Use the full width (Switchboard)', false],
+      ['Hide sidebar', 'false', 'Hide the sidebar (Volant Code)', false],
+      ['Full width', 'false', 'Use the full width (Volant Code)', false],
     ]);
   });
 
@@ -165,9 +165,9 @@ describe('placeButtons', () => {
     placeButtons(document, ISSUE_PATH, { sidebarHidden: true, fullWidth: true });
 
     expect(buttonFor('sidebarHidden').getAttribute('aria-pressed')).toBe('true');
-    expect(buttonFor('sidebarHidden').title).toBe('Show the sidebar (Switchboard)');
+    expect(buttonFor('sidebarHidden').title).toBe('Show the sidebar (Volant Code)');
     expect(buttonFor('sidebarHidden').textContent).toBe('\u{ec00}');
-    expect(buttonFor('fullWidth').title).toBe('Limit the width (Switchboard)');
+    expect(buttonFor('fullWidth').title).toBe('Limit the width (Volant Code)');
     expect(buttonFor('fullWidth').textContent).toBe('\u{eb4d}');
   });
 

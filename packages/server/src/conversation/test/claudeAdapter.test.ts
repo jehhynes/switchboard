@@ -2,11 +2,11 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { Session } from '@switchboard/domain/model';
+import type { Session } from '@volant/domain/model';
 import type { Store } from '../../db/store.js';
 import { ConversationLog } from '../conversationLog.js';
-import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug } from '@switchboard/claude';
-import type { ClaudeConversationDeps } from '@switchboard/claude';
+import { ClaudeConversationAdapter, ClaudeTranscripts, heldRecord, projectSlug } from '@volant/claude';
+import type { ClaudeConversationDeps } from '@volant/claude';
 import { migrated } from '../../test/migrated.js';
 
 let dir: string;

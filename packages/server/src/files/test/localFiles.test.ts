@@ -7,7 +7,7 @@ import { renameSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { mediaOf } from '../../changes/changes.js';
 import { allowedPath, LOCAL_DIR_MAX, LOCAL_TEXT_MAX_BYTES, localRoots, localTarget, mainCheckout, openLocalFile, openPageFile, rawMime } from '../localFiles.js';
-import { claudeTempName, scratchpadRoots } from '@switchboard/claude';
+import { claudeTempName, scratchpadRoots } from '@volant/claude';
 import type { LocalRoots } from '../localFiles.js';
 
 let dir: string;
@@ -137,19 +137,19 @@ describe('allowedPath', () => {
     expect(await allowedPath({ ...roots, files: [join(dir, 'to-outside')] }, join(dir, 'to-outside'))).toBeNull();
   });
 
-  it('never takes a single file inside a never folder, such as the Switchboard folder, by any spelling or link', async () => {
-    const keys = join(dir, '.switchboard', 'server.json');
+  it('never takes a single file inside a never folder, such as the Volant Code folder, by any spelling or link', async () => {
+    const keys = join(dir, '.volant', 'server.json');
 
-    mkdirSync(join(dir, '.switchboard'));
+    mkdirSync(join(dir, '.volant'));
     writeFileSync(keys, '{"token":"fake"}');
-    symlinkSync(join(dir, '.switchboard'), join(dir, 'linked-switchboard'), 'junction');
-    expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, '.switchboard')] }, keys)).toBeNull();
-    expect(await allowedPath({ ...roots, files: [join(dir, 'linked-switchboard', 'server.json')], never: [join(dir, '.switchboard')] }, join(dir, 'linked-switchboard', 'server.json'))).toBeNull();
+    symlinkSync(join(dir, '.volant'), join(dir, 'linked-volant'), 'junction');
+    expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, '.volant')] }, keys)).toBeNull();
+    expect(await allowedPath({ ...roots, files: [join(dir, 'linked-volant', 'server.json')], never: [join(dir, '.volant')] }, join(dir, 'linked-volant', 'server.json'))).toBeNull();
     expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, 'missing')] }, keys)).toBeNull();
     expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, 'outside')] }, keys)).toBe(await realpath(keys));
-    // Nor through a root that holds it, as a session working in the home folder makes its .switchboard one.
-    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, '.switchboard')] }, keys)).toBeNull();
-    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, '.switchboard')] }, join(dir, 'outside', 'secret.txt'))).toBe(await realpath(join(dir, 'outside', 'secret.txt')));
+    // Nor through a root that holds it, as a session working in the home folder makes its .volant one.
+    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, '.volant')] }, keys)).toBeNull();
+    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, '.volant')] }, join(dir, 'outside', 'secret.txt'))).toBe(await realpath(join(dir, 'outside', 'secret.txt')));
   });
 
   it('refuses a link or junction that leads out of the folders, and anything in .git', async () => {

@@ -3,9 +3,9 @@ import { BACKGROUND_DETAIL, HOOK_EVENTS, markerState, planHooks } from '../hooks
 import type { Marker } from '../hooks.js';
 import { PERMISSION_PROMPT } from '../../view.js';
 
-const HOOK = 'C:/Users/me/.switchboard/hook.mjs';
+const HOOK = 'C:/Users/me/.volant/hook.mjs';
 const ENTRY = { type: 'command', command: 'node', args: [HOOK], async: true, timeout: 5 };
-const CONTRACT_HOOK = 'C:/Users/me/.switchboard/contract.mjs';
+const CONTRACT_HOOK = 'C:/Users/me/.volant/contract.mjs';
 const CONTRACT_ENTRY = { type: 'command', command: 'node', args: [CONTRACT_HOOK], timeout: 10 };
 
 describe('planHooks', () => {
@@ -48,7 +48,7 @@ describe('planHooks', () => {
 
   });
 
-  it("gives Switchboard's entries a new sessions.nodePath in place, keeping the other entries and keys", () => {
+  it("gives Volant Code's entries a new sessions.nodePath in place, keeping the other entries and keys", () => {
     const node = '/home/me/.nvm/versions/node/v24.18.0/bin/node';
     const gc = { type: 'command', command: 'node', args: ['C:/Users/me/.ground-control/hook.mjs'] };
     const installed = JSON.parse((planHooks(null, HOOK, CONTRACT_HOOK, 'node') as { text: string }).text);
@@ -59,11 +59,11 @@ describe('planHooks', () => {
 
     expect(hooks.Stop).toEqual([{ hooks: [gc, { ...ENTRY, extra: 1, command: node }] }]);
     expect(hooks.SessionStart).toEqual([{ hooks: [{ ...ENTRY, command: node }] }, { matcher: 'compact|resume', hooks: [{ ...CONTRACT_ENTRY, command: node }] }]);
-    expect(JSON.stringify(hooks)).not.toContain('"command":"node","args":["C:/Users/me/.switchboard');
+    expect(JSON.stringify(hooks)).not.toContain('"command":"node","args":["C:/Users/me/.volant');
     expect(planHooks(moved.text, HOOK, CONTRACT_HOOK, node)).toEqual({ unchanged: true });
   });
 
-  it("leaves the operator's entries that name Switchboard's script but do not run it with Node.js alone, and adds its own", () => {
+  it("leaves the operator's entries that name Volant Code's script but do not run it with Node.js alone, and adds its own", () => {
     const check = { type: 'command', command: 'sha256sum', args: [HOOK] };
     const wrapped = { type: 'command', command: 'node', args: [HOOK, '--trace'] };
     const settings = JSON.parse((planHooks(JSON.stringify({ hooks: { Stop: [{ hooks: [check] }, { hooks: [wrapped] }] } }), HOOK, CONTRACT_HOOK, 'node') as { text: string }).text);
@@ -71,9 +71,9 @@ describe('planHooks', () => {
     expect(settings.hooks.Stop).toEqual([{ hooks: [check] }, { hooks: [wrapped] }, { hooks: [ENTRY] }]);
   });
 
-  it('removes the entries of another Switchboard folder whose server is gone, and keeps those of a running server and of Ground Control', () => {
-    const gone = 'C:/Temp/sb-live-home-a/.switchboard';
-    const live = 'D:/acceptance/.switchboard';
+  it('removes the entries of another Volant Code folder whose server is gone, and keeps those of a running server and of Ground Control', () => {
+    const gone = 'C:/Temp/vc-live-home-a/.volant';
+    const live = 'D:/acceptance/.volant';
     const entry = (script: string) => ({ type: 'command', command: 'node', args: [script], async: true, timeout: 5 });
     const gc = entry('C:/Users/me/.ground-control/hook.mjs');
     const existing = {
@@ -85,22 +85,22 @@ describe('planHooks', () => {
       },
     };
     const asked: string[] = [];
-    const plan = planHooks(JSON.stringify(existing), HOOK, CONTRACT_HOOK, 'node', (switchboardFolder) => (asked.push(switchboardFolder), switchboardFolder !== live)) as { text: string };
+    const plan = planHooks(JSON.stringify(existing), HOOK, CONTRACT_HOOK, 'node', (volantFolder) => (asked.push(volantFolder), volantFolder !== live)) as { text: string };
     const hooks = JSON.parse(plan.text).hooks;
 
     expect(hooks.Stop).toEqual([{ hooks: [gc] }, { hooks: [entry(`${live}/hook.mjs`)] }, { hooks: [ENTRY] }]);
     expect(hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
     expect(hooks.Setup).toBeUndefined();
     expect(hooks.PostToolUse).toEqual([{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }, { matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
-    // This server's Switchboard folder and Ground Control's are never checked.
+    // This server's Volant Code folder and Ground Control's are never checked.
     expect([...new Set(asked)].sort()).toEqual([live, gone].sort());
-    expect(planHooks(plan.text, HOOK, CONTRACT_HOOK, 'node', (switchboardFolder) => switchboardFolder !== live)).toEqual({ unchanged: true });
+    expect(planHooks(plan.text, HOOK, CONTRACT_HOOK, 'node', (volantFolder) => volantFolder !== live)).toEqual({ unchanged: true });
   });
 
   it('refuses malformed settings', () => {
-    expect(planHooks('{ "hooks": ', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json is not valid JSON, so Switchboard did not add its hooks.' });
-    expect(planHooks('{ "hooks": [] }', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json has an unexpected shape, so Switchboard did not add its hooks.' });
-    expect(planHooks('{ "hooks": { "Stop": {} } }', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json has an unexpected hooks.Stop, so Switchboard did not add its hooks.' });
+    expect(planHooks('{ "hooks": ', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json is not valid JSON, so Volant Code did not add its hooks.' });
+    expect(planHooks('{ "hooks": [] }', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json has an unexpected shape, so Volant Code did not add its hooks.' });
+    expect(planHooks('{ "hooks": { "Stop": {} } }', HOOK, CONTRACT_HOOK, 'node')).toEqual({ error: 'Claude settings.json has an unexpected hooks.Stop, so Volant Code did not add its hooks.' });
   });
 });
 

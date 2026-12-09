@@ -1,9 +1,9 @@
-import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Session } from '@switchboard/domain/model';
-import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ResolveGuard, SendGuard } from '@switchboard/domain/contract/conversation';
-import type { ContextParts, ContextView, NativeRequest, ProviderContextDetails, SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
-import { SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Session } from '@volant/domain/model';
+import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { ContextParts, ContextView, NativeRequest, ProviderContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
@@ -12,7 +12,7 @@ import { settingsDifferences, threadSettings } from '../app-server/threadSetting
 import type { ThreadSettings } from '../app-server/threadSettings.js';
 import { isThread } from '../view.js';
 
-const UNKNOWN = 'Codex did not confirm delivery. Switchboard will check its history; check the terminal before resending.';
+const UNKNOWN = 'Codex did not confirm delivery. Volant Code will check its history; check the terminal before resending.';
 /** The labels of an approval's decisions Codex names; another decision shows by its name. */
 const DECISIONS: Record<string, string> = { accept: 'Allow once', acceptForSession: 'Allow for this session', decline: 'Deny', cancel: 'Cancel' };
 
@@ -81,13 +81,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
       parts: this.#parts.get(session.id) ?? null,
       compacted: compacted === undefined ? null : { at: compacted, trigger: null },
       windows: this.deps.runner.usageWindows(),
-      usageNote: 'Codex sends its plan usage during a turn; none has come since Switchboard started.',
+      usageNote: 'Codex sends its plan usage during a turn; none has come since Volant Code started.',
     };
   }
   requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.generation === this.deps.appServer.generation).map(r => r.view); }
 
   /**
-   * Notes in the conversation a change of the thread's model, approvals, sandbox or collaboration mode away from what Switchboard started it
+   * Notes in the conversation a change of the thread's model, approvals, sandbox or collaboration mode away from what Volant Code started it
    * with, as Codex's terminal makes with /model, /permissions or Shift+Tab, and their return; every later turn runs under them, the server's
    * included (mechanics M108). The instructions and service tier a terminal's first turn sets are not noted: they change neither.
    */
@@ -100,8 +100,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     this.#settings.set(session.id, { model, noted: differences });
     if (differences === (before?.noted ?? '')) return;
     const text = differences === ''
-      ? "The session's Codex settings are back to those Switchboard started it with."
-      : `The session's Codex settings changed outside Switchboard: ${differences}. Every later turn uses them, messages sent from here included.`;
+      ? "The session's Codex settings are back to those Volant Code started it with."
+      : `The session's Codex settings changed outside Volant Code: ${differences}. Every later turn uses them, messages sent from here included.`;
     this.deps.log(`session ${session.id}: ${text}`);
     this.#log(session).note(text);
   }

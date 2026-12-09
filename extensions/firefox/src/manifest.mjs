@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 /** The add-on ID, which keeps one installed copy across reinstalls. */
-export const GECKO_ID = 'switchboard@switchboard';
+export const GECKO_ID = 'volant@volant';
 
 /** The first Firefox with `data_collection_permissions`. */
 export const MIN_VERSION = '140.0';
@@ -39,7 +39,7 @@ export function firefoxManifest(details, build) {
       { matches: ['https://github.com/*'], js: ['layoutStart.js'], css: ['content.css'], run_at: 'document_start', all_frames: true },
       { matches: ['https://github.com/*'], js: ['content.js'], run_at: 'document_idle' },
     ],
-    web_accessible_resources: [{ resources: ['codicon.ttf', 'switchboard-icons.ttf'], matches: ['https://github.com/*'] }],
+    web_accessible_resources: [{ resources: ['codicon.ttf', 'volant-icons.ttf'], matches: ['https://github.com/*'] }],
     // Firefox match patterns cannot include a port (mechanics M52).
     host_permissions: ['http://127.0.0.1/*'],
     browser_specific_settings: {

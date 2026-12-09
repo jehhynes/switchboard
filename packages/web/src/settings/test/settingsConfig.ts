@@ -1,4 +1,4 @@
-import type { Issue } from '@switchboard/shared/routes/settingsRoutes';
+import type { Issue } from '@volant/shared/routes/settingsRoutes';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { providerSettings } from './providerSettings.js';
@@ -10,7 +10,7 @@ export const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '
 export const issue = (path: string, message: string): Issue => ({ path, message, scope: 'file' });
 
 export const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
-  settings: { path: 'C:/home/.switchboard/settings.json', version: 'v1', value, error: null },
+  settings: { path: 'C:/home/.volant/settings.json', version: 'v1', value, error: null },
   providerSettings: providerSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
   providers: ['claude', 'codex'],
   providerLabels: { claude: 'Claude', codex: 'Codex' },
@@ -20,6 +20,6 @@ export const config = (value: unknown, patch: Record<string, unknown> = {}) => (
   sourceFields: SOURCE_FIELDS,
   inUse: {},
   enabled: {},
-  configDir: 'C:/home/.switchboard',
+  configDir: 'C:/home/.volant',
   ...patch,
 });

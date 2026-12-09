@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/server-app",
+  "name": "@volant/server-app",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -13,17 +13,17 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@switchboard/claude": "*",
-    "@switchboard/codex": "*",
-    "@switchboard/core": "*",
-    "@switchboard/domain": "*",
-    "@switchboard/github": "*",
-    "@switchboard/holder": "*",
-    "@switchboard/server": "*",
-    "@switchboard/shared": "*"
+    "@volant/claude": "*",
+    "@volant/codex": "*",
+    "@volant/core": "*",
+    "@volant/domain": "*",
+    "@volant/github": "*",
+    "@volant/holder": "*",
+    "@volant/server": "*",
+    "@volant/shared": "*"
   },
   "devDependencies": {
-    "@switchboard/chrome": "*",
+    "@volant/chrome": "*",
     "@types/node": "^24.0.0",
     "esbuild": "^0.25.0",
     "mermaid": "^12.3.0",

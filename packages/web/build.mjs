@@ -9,7 +9,7 @@ import { pageAssets } from './assets.mjs';
 /**
  * The diff viewer (architecture.md § Web page): ES modules with code splitting in dist/diff, so each grammar and theme is a chunk of its own
  * that loads only when a file needs it, with `shiki/langs` swapped for the grammars in src/diff/langs.ts, and manifest.json naming the build
- * by a hash of every file's name and content and listing the files, which the extension installs in `<Switchboard folder>/web/diff/<build>/` and the server
+ * by a hash of every file's name and content and listing the files, which the extension installs in `<Volant Code folder>/web/diff/<build>/` and the server
  * serves only by those names. Answers the build.
  */
 async function buildDiff() {

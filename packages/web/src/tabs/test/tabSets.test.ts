@@ -97,7 +97,7 @@ describe("each work item's kept tabs (tabSets.ts)", () => {
     const choice = { kept: () => now.chosen, restore: (set: ChosenTabs) => void calls.push(`choice ${set.side} ${set.tab}`) };
     const kept = tabSets({ storage: deviceStorage(() => localStorage), choice, parts: { changes, files } });
 
-    return { calls, now, kept, stored: () => JSON.parse(localStorage.getItem('switchboard.tabs') ?? 'null') as unknown };
+    return { calls, now, kept, stored: () => JSON.parse(localStorage.getItem('volant.tabs') ?? 'null') as unknown };
   };
 
   it("keeps each feature's fields under its name, none for a part that keeps nothing, and puts them back before the tabs chosen", () => {
@@ -121,7 +121,7 @@ describe("each work item's kept tabs (tabSets.ts)", () => {
   });
 
   it('ignores a set kept without part names, as none kept, and keeps the named form over it', () => {
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w4: { side: 'diff', tab: 'conversation', open: true, files: ['b.ts'] } }));
+    localStorage.setItem('volant.tabs', JSON.stringify({ w4: { side: 'diff', tab: 'conversation', open: true, files: ['b.ts'] } }));
 
     const { calls, now, kept, stored } = build();
 
@@ -140,7 +140,7 @@ describe("each work item's kept tabs (tabSets.ts)", () => {
 
     kept.keep(1);
     // Another page of this device keeps a work item's tabs meanwhile.
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ ...(stored() as object), w2: other }));
+    localStorage.setItem('volant.tabs', JSON.stringify({ ...(stored() as object), w2: other }));
     kept.keep(3);
     expect(Object.keys(stored() as object)).toEqual(['w1', 'w2', 'w3']);
     expect((stored() as Record<string, unknown>)['w2']).toEqual(other);

@@ -3,8 +3,8 @@
 // the server's and the slices'.
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { SourceIcon, ThemeColor, NoticeAction, PageHeader, SourceGroup } from '@switchboard/shared/routes/listHeaderRoutes';
-import { NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { SourceIcon, ThemeColor, NoticeAction, PageHeader, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
+import { NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import type { HeldSessions } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
@@ -274,8 +274,8 @@ export function ListHeader({ list, connection, now, pinned, togglePin, search, d
         <div class="list-header">
           {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
           <span class="list-title">
-            <img class="list-title-icon" src="switchboard-small.svg" alt="" width="16" height="16" />
-            <span class="list-title-text">Switchboard</span>
+            <img class="list-title-icon" src="icons/icon-16.png" srcset="icons/icon-32.png 2x, icons/icon-48.png 3x" alt="" width="16" height="16" />
+            <span class="list-title-text">Volant Code</span>
             <ConnectionDot dot={connection.dot()} />
           </span>
           {sources.length === 0 ? null : (

@@ -265,7 +265,7 @@ describe('ad-hoc', () => {
       cwd: 'D:/scratch',
       prompt: '  Write hello.txt\nthen report done',
       contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'approval', 'link']),
-      name: 'switchboard · ad-hoc · adhoc 1',
+      name: 'volant · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: null,
       providerRecord: heldRecord(false),
@@ -320,7 +320,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
     return h;
   }
 
-  it("starts a Switchboard folder-repository ticket in the pattern's root and fills {{ticket.repo}} and {{ticket.number}}", () => {
+  it("starts a Volant Code folder-repository ticket in the pattern's root and fills {{ticket.repo}} and {{ticket.number}}", () => {
     const h = patterned();
     const [triage] = h.poll({ ...issue('18941'), number: '18941', repo: 'acme/widgets' });
     const [start] = h.triaged(triage, 'dev:repo');

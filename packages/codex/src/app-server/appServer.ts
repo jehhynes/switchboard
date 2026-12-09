@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { Duplex } from 'node:stream';
 import WebSocket from 'ws';
-import { cliEnvironment, executableDirOnPath } from '@switchboard/core/exec';
+import { cliEnvironment, executableDirOnPath } from '@volant/core/exec';
 
 export type Json = Record<string, unknown>;
 export const object = (value: unknown): Json => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
@@ -61,7 +61,7 @@ export class AppServer {
 
   close(): void {
     this.#closed = true;
-    this.#lost('Switchboard disconnected from Codex.');
+    this.#lost('Volant Code disconnected from Codex.');
   }
 
   async #find(): Promise<RpcConnection> {
@@ -92,7 +92,7 @@ export class AppServer {
     if (this.#closed || generation !== this.#generation) { connection.close(); throw new AppServerError('Codex disconnected while connecting.'); }
     this.#connection = connection;
     try {
-      await this.#request(connection, 'initialize', { clientInfo: { name: 'switchboard', version: '0.0.0' }, capabilities: { experimentalApi: true } });
+      await this.#request(connection, 'initialize', { clientInfo: { name: 'volant', version: '0.0.0' }, capabilities: { experimentalApi: true } });
       await connection.send({ method: 'initialized' });
       return connection;
     } catch (error) {

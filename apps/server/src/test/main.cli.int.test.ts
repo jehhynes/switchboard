@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
-import { serverRecordPath } from '@switchboard/core/folders/paths';
+import { serverRecordPath } from '@volant/core/folders/paths';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, startWith } from './serverProcess.js';
 
@@ -26,7 +26,7 @@ describe('server entry point', () => {
       let body = '';
       req.on('data', (chunk: Buffer) => (body += chunk.toString('utf8')));
       req.on('end', () => {
-        if (req.method === 'GET') { res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })); return; }
+        if (req.method === 'GET') { res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid })); return; }
         expect(req.url).toBe('/claim');
         const parsed = JSON.parse(body) as { releaseKey: string | null };
         bodies.push(parsed);
@@ -52,7 +52,7 @@ describe('server entry point', () => {
   it('waits longer than a second for a slow server to answer its status check', async () => {
     const httpServer = createServer((req, res) => {
       if (req.method === 'GET') {
-        setTimeout(() => res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })), 1500);
+        setTimeout(() => res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid })), 1500);
         return;
       }
 
@@ -77,7 +77,7 @@ describe('server entry point', () => {
     const fake = (answer: number, token: string) =>
       createServer((req, res) => {
         if (req.method === 'GET') {
-          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+          res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid }));
           return;
         }
 
@@ -122,8 +122,8 @@ describe('server entry point', () => {
     mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
     writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
-    expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 2, stderr: `The Switchboard server (pid ${process.pid}) did not answer, so the report was not recorded.\n` });
-    expect(await start('report', 'claim', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 2, stderr: `The Switchboard server (pid ${process.pid}) did not answer.\n` });
+    expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 2, stderr: `The Volant Code server (pid ${process.pid}) did not answer, so the report was not recorded.\n` });
+    expect(await start('report', 'claim', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 2, stderr: `The Volant Code server (pid ${process.pid}) did not answer.\n` });
   });
 
   it("sends the variables the providers name, such as the Claude copy's CLAUDE_CODE_SESSION_ID, and no others, and prints the server's refusal (PRD R93)", async () => {
@@ -133,13 +133,13 @@ describe('server entry point', () => {
       req.on('data', (chunk: Buffer) => (text += chunk.toString('utf8')));
       req.on('end', () => {
         if (req.method === 'GET') {
-          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+          res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid }));
           return;
         }
 
         bodies.push(JSON.parse(text));
         res.statusCode = 409;
-        res.end(JSON.stringify({ error: 'Session old-copy is not the session Switchboard started, so the report was not recorded.' }));
+        res.end(JSON.stringify({ error: 'Session old-copy is not the session Volant Code started, so the report was not recorded.' }));
       });
     });
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
@@ -148,10 +148,10 @@ describe('server entry point', () => {
     writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
-      const refused = await startWith({ CLAUDE_CODE_SESSION_ID: 'old-copy', SWITCHBOARD_TEST_SECRET: 'kept' }, 'report', 'stage', 's1', 'Planning').exited;
+      const refused = await startWith({ CLAUDE_CODE_SESSION_ID: 'old-copy', VOLANT_TEST_SECRET: 'kept' }, 'report', 'stage', 's1', 'Planning').exited;
       await startWith({ CLAUDE_CODE_SESSION_ID: undefined }, 'report', 'stage', 's1', 'Planning').exited;
 
-      expect(refused).toMatchObject({ code: 3, stderr: 'Refused: Session old-copy is not the session Switchboard started, so the report was not recorded.\n' });
+      expect(refused).toMatchObject({ code: 3, stderr: 'Refused: Session old-copy is not the session Volant Code started, so the report was not recorded.\n' });
       expect(bodies).toEqual([
         { sessionId: 's1', kind: 'stage', stage: 'Planning', environment: { CLAUDE_CODE_SESSION_ID: 'old-copy' } },
         { sessionId: 's1', kind: 'stage', stage: 'Planning', environment: {} },
@@ -169,7 +169,7 @@ describe('server entry point', () => {
   it('lists and stops held sessions through the server, with exit codes for usage, refusal and nothing answering', async () => {
     expect(await start('holder').exited).toMatchObject({ code: 1, stderr: expect.stringContaining('Usage:\n  holder list\n') });
     expect(await start('holder', 'list').exited).toMatchObject({ code: 0, stdout: 'No terminal holder is running.\n' });
-    expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 2, stderr: 'The Switchboard server is not running, and no terminal holder is running.\n' });
+    expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 2, stderr: 'The Volant Code server is not running, and no terminal holder is running.\n' });
 
     const bodies: unknown[] = [];
     const replies = [
@@ -182,7 +182,7 @@ describe('server entry point', () => {
       req.on('data', (chunk: Buffer) => (text += chunk.toString('utf8')));
       req.on('end', () => {
         if (req.method === 'GET') {
-          res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+          res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid }));
           return;
         }
 
@@ -198,7 +198,7 @@ describe('server entry point', () => {
     writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
-      expect(await start('holder', 'list').exited).toMatchObject({ code: 0, stdout: expect.stringMatching(/^Work item +Switchboard ID.*\ngh 7 +s1 +n1 +D:\/git\/widgets +idle +0m +- +1\n$/) });
+      expect(await start('holder', 'list').exited).toMatchObject({ code: 0, stdout: expect.stringMatching(/^Work item +Volant Code ID.*\ngh 7 +s1 +n1 +D:\/git\/widgets +idle +0m +- +1\n$/) });
       expect(await start('holder', 'stop', 'nope').exited).toMatchObject({ code: 3, stderr: 'Refused: No held session nope.\n' });
       expect(await start('holder', 'stop', 's1').exited).toMatchObject({ code: 0, stdout: 'Stopped held session s1.\n' });
       expect(bodies).toEqual([

@@ -20,13 +20,13 @@ describe.runIf(process.platform !== 'win32')('the Linux notification script', ()
     writeFileSync(join(dir, 'notify-send'), `#!/bin/sh\nprintf 'notify-send ' >> '${record}'\n${each}\ncase " $* " in *" --wait "*) printf '%s' '${answer.stdout}'; exit ${answer.code};; esac\nexit 0\n`, { mode: 0o755 });
     writeFileSync(join(dir, 'opener'), `#!/bin/sh\nprintf 'opener ' >> '${record}'\n${each}\n`, { mode: 0o755 });
     try {
-      execFileSync('sh', ['-c', NOTIFY_SCRIPT, 'switchboard-notify', join(dir, 'opener'), URL, '--app-name=Switchboard', '--', TITLE, 'Why  two spaces'], { env: { PATH: `${dir}:/usr/bin:/bin` }, cwd: dir });
+      execFileSync('sh', ['-c', NOTIFY_SCRIPT, 'volant-notify', join(dir, 'opener'), URL, '--app-name=Volant Code', '--', TITLE, 'Why  two spaces'], { env: { PATH: `${dir}:/usr/bin:/bin` }, cwd: dir });
       return { calls: readFileSync(record, 'utf8').trim().split('\n'), files: readdirSync(dir).sort() };
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   }
-  const shown = `[--app-name=Switchboard][--][${TITLE}][Why  two spaces]`;
+  const shown = `[--app-name=Volant Code][--][${TITLE}][Why  two spaces]`;
 
   it('opens the URL when the operator chose Open, passing each argument whole and running none of its text', () => {
     expect(runScript({ code: 0, stdout: 'default\n' })).toEqual({

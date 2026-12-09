@@ -1,4 +1,4 @@
-import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { LogLevel } from '@volant/domain/contract/log';
 import { Worker } from 'node:worker_threads';
 import type { ReadModel } from './readModel.js';
 import type { Snapshot, SnapshotInputs } from './snapshot.js';

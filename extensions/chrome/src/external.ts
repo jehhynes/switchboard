@@ -1,4 +1,4 @@
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import type { ServerRoutes } from './bridge/server.js';
 import { messageListener } from './bridge/messages.js';
 import { embeddingHandlers } from './embedding/background.js';

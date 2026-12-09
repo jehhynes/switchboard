@@ -1,7 +1,7 @@
 // What the Changes tab compares (PRD R118, architecture.md § Web page, Changes tab): a range's kind and names, the order of a branch's points,
 // which ranges Compare can show, and what its picker offers, as pure functions of the list and the stack read.
-import { timeAgo } from '@switchboard/shared/time';
-import type { ChangesList, CommitInfo, StackData } from '@switchboard/shared/routes/changeRoutes';
+import { timeAgo } from '@volant/shared/time';
+import type { ChangesList, CommitInfo, StackData } from '@volant/shared/routes/changeRoutes';
 import { commitTime } from './commitDate.js';
 import { short } from '../files/repositoryModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';

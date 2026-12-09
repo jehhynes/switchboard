@@ -268,12 +268,12 @@ describe('ServerRestart', () => {
 
 describe('installedBuild', () => {
   it('reads the installed bundle\'s build, null while it is missing, and again after it changes', () => {
-    const bundle = join(home, '.switchboard', 'server.js');
+    const bundle = join(home, '.volant', 'server.js');
     const read = installedBuild(bundle);
 
     expect(read()).toBeNull();
 
-    mkdirSync(join(home, '.switchboard'));
+    mkdirSync(join(home, '.volant'));
     writeFileSync(bundle, 'one');
     expect(read()).toBe(buildOf(bundle));
 
@@ -291,7 +291,7 @@ describe('handover', () => {
 
     expect(pendingHandover(home, () => true, at)).toBeNull();
 
-    mkdirSync(join(home, '.switchboard'));
+    mkdirSync(join(home, '.volant'));
     writeHandover(home, 4242, at);
 
     expect(pendingHandover(home, () => true, at + 1000)).toEqual({ pid: 4242 });

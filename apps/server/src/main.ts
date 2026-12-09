@@ -1,28 +1,28 @@
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import { answers } from '@switchboard/core/folders/answers';
-import { serverBundlePath, serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { lockAddress } from '@switchboard/core/folders/hookFolders';
-import { logLine } from '@switchboard/core/log';
-import { SchemaVersionRefused } from '@switchboard/server';
-import { reportTools, reportUsage, usageLine } from '@switchboard/domain/reports/reports';
-import { claude } from '@switchboard/claude';
-import { codex } from '@switchboard/codex';
-import { githubCodeHost, githubPlugin } from '@switchboard/github';
-import { zohoPlugin } from '@switchboard/zoho';
-import type { SourcePlugin } from '@switchboard/domain/contract/source';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Contributions } from '@switchboard/server';
-import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
-import { githubLinkKinds } from '@switchboard/github/links';
+import { answers } from '@volant/core/folders/answers';
+import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
+import { lockAddress } from '@volant/core/folders/hookFolders';
+import { logLine } from '@volant/core/log';
+import { SchemaVersionRefused } from '@volant/server';
+import { reportTools, reportUsage, usageLine } from '@volant/domain/reports/reports';
+import { claude } from '@volant/claude';
+import { codex } from '@volant/codex';
+import { githubCodeHost, githubPlugin } from '@volant/github';
+import { zohoPlugin } from '@volant/zoho';
+import type { SourcePlugin } from '@volant/domain/contract/source';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Contributions } from '@volant/server';
+import { linkKindRegistry } from '@volant/domain/links/linkKinds';
+import { githubLinkKinds } from '@volant/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@switchboard/server';
+import { BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
-declare const __SWITCHBOARD_VERSION__: string | undefined;
+declare const __VOLANT_VERSION__: string | undefined;
 
 /** The esbuild builds (apps/server/carried.cjs) define the version; the plain tsc build used by spawn tests does not. */
-const VERSION = typeof __SWITCHBOARD_VERSION__ === 'string' ? __SWITCHBOARD_VERSION__ : '0.0.0-dev';
+const VERSION = typeof __VOLANT_VERSION__ === 'string' ? __VOLANT_VERSION__ : '0.0.0-dev';
 
 const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin, zohoPlugin];
 
@@ -81,7 +81,7 @@ async function postCommand(home: string, path: string, body: unknown, timeoutMs:
 function noServer(home: string): string {
   const pid = recordedServerPid(home);
 
-  return pid === null ? 'The Switchboard server is not running' : `The Switchboard server (pid ${pid}) did not answer`;
+  return pid === null ? 'The Volant Code server is not running' : `The Volant Code server (pid ${pid}) did not answer`;
 }
 
 function flag(argv: readonly string[], name: string): string | null {
@@ -142,8 +142,8 @@ function holder(home: string, argv: readonly string[]): Promise<number> {
 
       return reply ?? noServer(home);
     },
-    holder: () => connectHolder(switchboardFolderOf(home)),
-    installed: () => currentHolderBuild(switchboardFolderOf(home)),
+    holder: () => connectHolder(volantFolderOf(home)),
+    installed: () => currentHolderBuild(volantFolderOf(home)),
     now: () => Date.now(),
     alive: (pid) => {
       try {
@@ -230,7 +230,7 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
 }
 
 /**
- * Installs the release a build folder carries into the Switchboard folder (architecture.md § Server lifecycle): the running server restarts onto the server bundle
+ * Installs the release a build folder carries into the Volant Code folder (architecture.md § Server lifecycle): the running server restarts onto the server bundle
  * once quiet, and `--wait` waits for that, as `server.js restart` does. Run as `apps/server/dist/install/server.js install` (`npm run install-local`).
  * Exit codes: 0 installed, 1 usage or not a build folder, 3 the release incomplete or not installed, leaving the installed server bundle, or the
  * config folder not imported, 4 with `--wait`, the server not restarted within 60 seconds.
@@ -244,7 +244,7 @@ async function install(home: string, rest: readonly string[], bundle: string | u
   }
 
   if (!isBuildFolder(dist) || resolve(dist, 'server.js') === resolve(serverBundlePath(home))) {
-    process.stderr.write(`Run the server.js of a Switchboard build folder, such as apps/server/dist/install; ${dist} carries no release manifest.\n`);
+    process.stderr.write(`Run the server.js of a Volant Code build folder, such as apps/server/dist/install; ${dist} carries no release manifest.\n`);
     return 1;
   }
 
@@ -367,7 +367,7 @@ async function restart(home: string, rest: readonly string[]): Promise<number> {
 const START_USAGE = `Usage: server.js start [--config=<dir>] [--no-wait] [${START_FLAGS.filter((name) => name !== 'config').map((name) => `--${name}=<value>`).join('] [')}]\n`;
 
 /**
- * Starts the installed server detached, when none runs for the Switchboard folder, with the runtime that runs this command, and waits for it (architecture.md
+ * Starts the installed server detached, when none runs for the Volant Code folder, with the runtime that runs this command, and waits for it (architecture.md
  * § Server lifecycle); `--no-wait`, for a login start or a link, returns once it is started. Exit codes: 0 running or started, 1 usage or no
  * installed server, 4 not started.
  */
@@ -461,7 +461,7 @@ async function autostart(home: string, rest: readonly string[]): Promise<number>
     },
     supervisorRunning: answers,
     stopSupervisor: async (address) => {
-      // The step names this Switchboard folder's supervisor address; the request goes there with this Switchboard folder's token.
+      // The step names this Volant Code folder's supervisor address; the request goes there with this Volant Code folder's token.
       const stopped = address === supervisorAddress(home) ? await stopSupervisor(home) : false;
 
       // Task Scheduler counts the task as running until wscript.exe, which waits for the supervisor, has exited too, and ignores a run meanwhile.
@@ -557,7 +557,7 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
     ...(restartDelay === null ? {} : { restartDelayMs: Number(restartDelay) }),
   });
 
-  mkdirSync(switchboardFolderOf(home), { recursive: true });
+  mkdirSync(volantFolderOf(home), { recursive: true });
 
   const lock = await holdSupervisorLock(home, () => {
     log('stopping: asked by server.js autostart');
@@ -565,7 +565,7 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
   });
 
   if (lock === null) {
-    process.stdout.write(`A supervisor is already running for this Switchboard folder on ${supervisorAddress(home)}.\n`);
+    process.stdout.write(`A supervisor is already running for this Volant Code folder on ${supervisorAddress(home)}.\n`);
     return 0;
   }
 
@@ -601,7 +601,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const bundle = process.argv[1];
 
   if (argv[0] === 'report' || argv[0] === 'holder' || argv[0] === 'web' || argv[0] === 'restart' || argv[0] === 'install' || argv[0] === 'start' || argv[0] === 'autostart' || argv[0] === 'config' || argv[0] === 'supervise') {
-    // A session runs `<home folder>/.switchboard/server.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
+    // A session runs `<home folder>/.volant/server.js report …`, so the bundle's location names its home folder; a build folder's bundle names none.
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => !argument.startsWith('--home'));
 
@@ -630,7 +630,7 @@ async function main(argv: readonly string[]): Promise<number> {
       return 1;
     }
 
-    process.stdout.write(stopped === 'stopped' ? 'Stopped the server.\n' : 'No server is running for this Switchboard folder.\n');
+    process.stdout.write(stopped === 'stopped' ? 'Stopped the server.\n' : 'No server is running for this Volant Code folder.\n');
 
     return 0;
   }
@@ -708,10 +708,10 @@ async function main(argv: readonly string[]): Promise<number> {
   return -1;
 }
 
-/** Why the server did not start, with what to do where Switchboard knows it. */
+/** Why the server did not start, with what to do where Volant Code knows it. */
 function failedStart(error: unknown): string {
   if (error instanceof SchemaVersionRefused) {
-    return `${error.message} Keep switchboard.db: it holds every work item.`;
+    return `${error.message} Keep volant.db: it holds every work item.`;
   }
 
   return error instanceof Error && error.stack !== undefined ? error.stack.replace(/^Error: /, '') : String(error);

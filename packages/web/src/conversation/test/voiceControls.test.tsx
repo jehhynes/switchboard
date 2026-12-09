@@ -43,8 +43,8 @@ describe('MicButton', () => {
     expect([clicks('off'), clicks('starting'), clicks('listening')]).toEqual([[1, 0], [0, 1], [0, 1]]);
   });
 
-  it('names the actors: you dictate and Switchboard takes dictation, and never a voice process or a send on a pause', () => {
-    expect(MIC_LISTENING_TIP).toContain('Switchboard is taking dictation');
+  it('names the actors: you dictate and Volant Code takes dictation, and never a voice process or a send on a pause', () => {
+    expect(MIC_LISTENING_TIP).toContain('Volant Code is taking dictation');
     expect(MIC_OFF_TIP).toContain('you send it');
 
     for (const state of ['off', 'starting', 'listening'] as const) {

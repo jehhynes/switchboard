@@ -1,6 +1,6 @@
-import { builtInSource } from '@switchboard/domain/sources/builtInSources';
-import type { EditorConfig, Json } from '@switchboard/shared/routes/settingsRoutes';
-import { ADHOC_SOURCE_KEYS, SOURCE_FIELDS } from '@switchboard/domain/settings/sections';
+import { builtInSource } from '@volant/domain/sources/builtInSources';
+import type { EditorConfig, Json } from '@volant/shared/routes/settingsRoutes';
+import { ADHOC_SOURCE_KEYS, SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { type Field, type Section, declaredAt, declaredField, getAt, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { type NavEntry, type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';
@@ -67,7 +67,7 @@ function newSourceKind(state: EditorState): string {
 function newSourceError(state: EditorState): string | null {
   const name = state.newSource.name.trim();
 
-  return builtInSource(name) === null ? state.entryNameError('sources', name) : `${name} names Switchboard's own tickets; choose another name.`;
+  return builtInSource(name) === null ? state.entryNameError('sources', name) : `${name} names Volant Code's own tickets; choose another name.`;
 }
 
 export const SOURCES: SettingsPage = {
@@ -91,7 +91,7 @@ export const SOURCES: SettingsPage = {
 
     if (name !== null) {
       const kind = sourceKind(state.value, name);
-      const notes = state.config.sourceKinds.includes(kind) ? [] : [`Switchboard has no source kind ${kind}.`];
+      const notes = state.config.sourceKinds.includes(kind) ? [] : [`Volant Code has no source kind ${kind}.`];
 
       return settingsPage(state, sourceTitle(state, name), sourceFields(state, name), [{ command: 'remove-source', label: 'Remove source', argument: name, danger: true }], notes);
     }

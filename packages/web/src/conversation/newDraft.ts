@@ -1,4 +1,4 @@
-import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
+import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 
 /**
  * New session in this work item…'s draft: the work item its session will start in, the provider chosen, the providers installed (null while they load), the

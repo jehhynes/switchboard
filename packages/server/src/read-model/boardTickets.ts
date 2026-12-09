@@ -1,5 +1,5 @@
-import { groupOf, markOf, triageLabel } from '@switchboard/domain/list/group';
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import { groupOf, markOf, triageLabel } from '@volant/domain/list/group';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { stripeOf } from './rows.js';
 import type { Snapshot } from './snapshot.js';
 

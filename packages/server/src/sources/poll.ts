@@ -1,7 +1,7 @@
-import { absentOr, arrayOf, booleanSchema, isObject, nullOr, numberSchema, objectOf, stringSchema } from '@switchboard/shared/routes/schema';
-import type { PolledTicket, PollResult } from '@switchboard/domain/contract/source';
-import type { TicketBlocker } from '@switchboard/domain/model';
-import type { Schema } from '@switchboard/shared/routes/schema';
+import { absentOr, arrayOf, booleanSchema, isObject, nullOr, numberSchema, objectOf, stringSchema } from '@volant/shared/routes/schema';
+import type { PolledTicket, PollResult } from '@volant/domain/contract/source';
+import type { TicketBlocker } from '@volant/domain/model';
+import type { Schema } from '@volant/shared/routes/schema';
 
 const ticket = objectOf<PolledTicket>({
   sourceKey: stringSchema,

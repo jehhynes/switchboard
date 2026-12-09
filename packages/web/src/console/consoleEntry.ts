@@ -3,6 +3,6 @@ import { Terminal } from '@xterm/xterm';
 import { mountConsole } from './console.js';
 import type { ConsoleOptions, ConsoleTerm, MountedConsole } from './console.js';
 
-(globalThis as { switchboardConsole?: { mount(host: HTMLElement, options: ConsoleOptions): MountedConsole } }).switchboardConsole = {
+(globalThis as { volantConsole?: { mount(host: HTMLElement, options: ConsoleOptions): MountedConsole } }).volantConsole = {
   mount: (host, options) => mountConsole(host, (termOptions) => new Terminal(termOptions) as unknown as ConsoleTerm, options),
 };

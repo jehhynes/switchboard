@@ -5,8 +5,8 @@
  * first item after a day's divider shows its time, and the others have it as their tooltip.
  */
 import type { VNode } from 'preact';
-import { timeAt } from '@switchboard/shared/time';
-import type { MessageView } from '@switchboard/shared/routes/conversationRoutes';
+import { timeAt } from '@volant/shared/time';
+import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { fullTime } from '../shell/formatTime.js';
 
 /** An item's time as shown: hour and minute, its full time as the tooltip. */

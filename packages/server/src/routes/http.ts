@@ -1,21 +1,21 @@
-import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { LogLevel } from '@volant/domain/contract/log';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { EXTENSION_PATH } from '@switchboard/shared/routes/extensionRoutes';
-import { REFUSAL } from '@switchboard/shared/routes/route';
-import type { ServerIdentity } from '@switchboard/shared/folders/serverRecord';
-import type { Access, ArtifactRoute, ControlRoute } from '@switchboard/shared/routes/route';
-import { CONSOLE_STREAM } from '@switchboard/shared/routes/sessionInputRoutes';
-import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PING } from '@switchboard/shared/routes/pageRoutes';
-import { PAGE_STREAM } from '@switchboard/shared/routes/pageEvents';
+import { EXTENSION_PATH } from '@volant/shared/routes/extensionRoutes';
+import { REFUSAL } from '@volant/shared/routes/route';
+import type { ServerIdentity } from '@volant/shared/folders/serverRecord';
+import type { Access, ArtifactRoute, ControlRoute } from '@volant/shared/routes/route';
+import { CONSOLE_STREAM } from '@volant/shared/routes/sessionInputRoutes';
+import { APP_SHORTCUT, EXTENSION_DOWNLOAD, PAGE_PING } from '@volant/shared/routes/pageRoutes';
+import { PAGE_STREAM } from '@volant/shared/routes/pageEvents';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
 import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
 import { NO_ARTIFACT } from './commandResult.js';
 import type { PageAsset } from './fileReplies.js';
-import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@switchboard/shared/routes/controlRoutes';
-import { cookieValue, deviceLabel, PAGE_COOKIE, pageCookie, pageOrigin, PUBLIC_PAGE_FILES } from '../access/pageAccess.js';
+import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@volant/shared/routes/controlRoutes';
+import { cookieValue, deviceLabel, PAGE_COOKIE, pageCookie, pageOrigin, publicPageFile } from '../access/pageAccess.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
 import type { ScopeSource, WorkItemScope } from '../access/pageScopes.js';
@@ -305,7 +305,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     const sendAsset = (name: string): void => sendPageAsset(request, response, name, page.asset(name), options.build ?? '', page.browser?.iframeEnabled?.() === true);
 
     // The installed page's manifest, icons, service worker and offline page, which a browser fetches without the cookie.
-    if (request.method === 'GET' && path.startsWith('/page/') && PUBLIC_PAGE_FILES.has(path.slice('/page/'.length))) {
+    if (request.method === 'GET' && path.startsWith('/page/') && publicPageFile(path.slice('/page/'.length))) {
       sendAsset(path.slice('/page/'.length));
       return true;
     }
@@ -363,7 +363,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       route.method === 'POST' && request.headers.origin !== origin.origin
         ? { error: 'The page posts only from its own origin.', code: REFUSAL.origin }
         : remote && route.access.localOnly
-          ? { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly }
+          ? { error: 'Do this from the page on the computer that runs Volant Code.', code: REFUSAL.localOnly }
           : null;
     /** Why a route is refused for its page key: null for one that names none, or for this sign-in's own open page. */
     const scopeRefusal = (access: Pick<Access, 'scope'>): RefusalBody | null => (access.scope === 'none' ? null : keyRefusal(pageKey));

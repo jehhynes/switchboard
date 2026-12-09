@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
 import { closeSync, fstatSync, openSync, renameSync, statSync, type StatOptions } from 'node:fs';
 
 vi.mock('node:fs', async (original) => {
@@ -18,8 +18,8 @@ afterEach(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }));
 
 describe("the server's log writer", () => {
   it('writes to its output while that is server.log, and to server.log by path once another start rotated its output away', () => {
-    home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), 'volant-start-'));
+    mkdirSync(volantFolderOf(home), { recursive: true });
     const path = serverLogPath(home);
     const fd = openSync(path, 'a');
     const written: string[] = [];
@@ -42,8 +42,8 @@ describe("the server's log writer", () => {
   });
 
   it('tells its output from the server.log that replaced it when their inodes are equal only as numbers, as NTFS file IDs above 2^53 are', async () => {
-    home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    home = mkdtempSync(join(tmpdir(), 'volant-start-'));
+    mkdirSync(volantFolderOf(home), { recursive: true });
     const path = serverLogPath(home);
     const fd = openSync(path, 'a');
     const write = logWriter(path, (text) => appendFileSync(fd, text), fd);

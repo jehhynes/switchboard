@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CodeHost, StackQuery, StackResult } from '@switchboard/domain/contract/codeHost';
-import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
-import { STACK } from '@switchboard/shared/routes/changeRoutes';
+import type { CodeHost, StackQuery, StackResult } from '@volant/domain/contract/codeHost';
+import { linkKindRegistry } from '@volant/domain/links/linkKinds';
+import { STACK } from '@volant/shared/routes/changeRoutes';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { pullLinkOf } from '../../changes/stack.js';
@@ -20,7 +20,7 @@ beforeAll(() => isolateGit());
 
 const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'win32' ? 30_000 : 15_000) };
 
-// A code host and its merge requests' link kind, both unknown to Switchboard's built-ins; no GitHub code is registered.
+// A code host and its merge requests' link kind, both unknown to Volant Code's built-ins; no GitHub code is registered.
 const MERGE_REQUEST = /^https:\/\/code\.example\.com\/([a-z]+\/[a-z]+)\/merge\/(\d+)(?:\/|$)/i;
 const REMOTE = /^https:\/\/code\.example\.com\/([a-z]+\/[a-z]+)\.git$/i;
 const ACME_KINDS = linkKindRegistry([
@@ -55,7 +55,7 @@ function acmeHost() {
   return { codeHost, answer, queries };
 }
 
-describe('a code host and link kind Switchboard does not ship, with GitHub absent and every source off', gitTimeout, () => {
+describe('a code host and link kind Volant Code does not ship, with GitHub absent and every source off', gitTimeout, () => {
   it("shows a linked merge request on its row and takes the branch's stack from the host before the reflog", async () => {
     const acme = acmeHost();
     const cfg = config();

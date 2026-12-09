@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@switchboard/holder';
-import type { Session } from '@switchboard/domain/model';
-import { HolderError } from '@switchboard/holder';
+import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@volant/holder';
+import type { Session } from '@volant/domain/model';
+import { HolderError } from '@volant/holder';
 import { CodexTerminals, NO_FIRST_TURN, controlSocket, noCodexTerminal } from '../console.js';
 import { threadRecord } from '../record.js';
 
@@ -53,7 +53,7 @@ function setup() {
       return lookup ?? { holder };
     },
     session: (id) => sessions.get(id) ?? null,
-    label: (session) => `switchboard · ad-hoc · adhoc 1 ${session.nativeSessionId}`,
+    label: (session) => `volant · ad-hoc · adhoc 1 ${session.nativeSessionId}`,
     workItemKey: (id) => (id === 1 ? 'adhoc 1' : null),
     codexPath: () => '/Codex/bin/codex',
     codexHome: 'D:\\cxh',
@@ -127,7 +127,7 @@ describe('Codex terminals in the holder', () => {
     // The terminal has an ID of its own beside its session's, which its owner data names.
     expect(spawn).toMatchObject({
       session: 's1/console',
-      label: 'switchboard · ad-hoc · adhoc 1 thread-1',
+      label: 'volant · ad-hoc · adhoc 1 thread-1',
       owner: { session: 's1', workItemId: 1, key: 'adhoc 1', nativeSessionId: 'thread-1', role: 'console', launch: 'L1' },
       file: '/Codex/bin/codex.exe',
       args: ['resume', '--no-alt-screen', '--remote', 'unix://D:/cxh/app-server-control/app-server-control.sock', 'thread-1'],

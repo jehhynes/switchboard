@@ -1,23 +1,23 @@
 import { Store } from '../../db/store.js';
 import { handle } from '../../flow/flow.js';
 import { recordRefusal } from '../../flow/eventLog.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { providerValues } from '@switchboard/domain/providers/provider';
-import { reportTools } from '@switchboard/domain/reports/reports';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { providerValues } from '@volant/domain/providers/provider';
+import { reportTools } from '@volant/domain/reports/reports';
 import type { Change } from '../../db/changes.js';
 import type { FlowEvent } from '../../flow/flow.js';
 import type { HistoryEvent, TicketHistory } from '../../db/store.js';
-import type { HistoryFact } from '@switchboard/domain/transitions/facts';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Settings } from '@switchboard/domain/settings/settings';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, heldRecord } from '@switchboard/claude';
+import type { HistoryFact } from '@volant/domain/transitions/facts';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Settings } from '@volant/domain/settings/settings';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, heldRecord } from '@volant/claude';
 import { describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
 import type { Entry } from '../history.js';
 import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
 import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
-import { threadRecord } from '@switchboard/codex';
+import { threadRecord } from '@volant/codex';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 import { moveByEarlierServer } from './snapshotFixtures.js';
 
@@ -137,7 +137,7 @@ describe('History model', () => {
 
     expect(view.sections[0]!.title).toBe('dev:question');
     expect(texts(view.sections[0]!.entries)).toEqual([`The schedule came due at ${timeText(T0 + 60 * MINUTE)}`]);
-    expect(texts(view.sections.at(-1)!.entries)).toEqual(['Switchboard first saw the ticket, assigned to you', `The schedule came due at ${timeText(T0 + 25 * 60 * MINUTE)}; it made no work item, because one is still open`]);
+    expect(texts(view.sections.at(-1)!.entries)).toEqual(['Volant Code first saw the ticket, assigned to you', `The schedule came due at ${timeText(T0 + 25 * 60 * MINUTE)}; it made no work item, because one is still open`]);
   });
 
   it('says when a schedule changed, was removed from settings.json and came back (PRD R82)', () => {
@@ -158,7 +158,7 @@ describe('History model', () => {
 
     // A title changed with the timing heads the entry, the timing under it.
     expect(view.sections.flatMap((section) => section.entries.map((entry) => [entry.text, ...entry.lines]))).toEqual([
-      ['Switchboard first saw the ticket, assigned to you'],
+      ['Volant Code first saw the ticket, assigned to you'],
       ['Runs every day at 11:00'],
       ['The schedule was removed from settings.json'],
       ['Runs by hand'],
@@ -281,7 +281,7 @@ describe('History model', () => {
     expect(item!.entries[7]).toMatchObject({ tone: 'accent', lines: ['Status: Running → Awaiting approval'] });
     expect(item!.entries[7]!.links.map((link) => [link.label, link.open])).toEqual([['Draft', { type: 'openUrl', url: 'D:/draft.md' }]]);
     expect(ticket).toMatchObject({ key: 'ticket', title: 'Ticket' });
-    expect(texts(ticket!.entries)).toEqual(['Switchboard first saw the ticket, assigned to you']);
+    expect(texts(ticket!.entries)).toEqual(['Volant Code first saw the ticket, assigned to you']);
   });
 
   it('shows a deleted work item only as the delete in the Ticket section (PRD R120)', () => {
@@ -325,13 +325,13 @@ describe('History model', () => {
     expect(item!.entries.at(-1)!.links).toEqual([{ label: 'PR 12', icon: 'link-external', title: 'https://github.com/o/r/pull/12', open: { type: 'openUrl', url: 'https://github.com/o/r/pull/12' } }]);
   });
 
-  it('opens no Claude session Switchboard did not hold', () => {
+  it('opens no Claude session Volant Code did not hold', () => {
     const history = approvedRun().history();
     const session = history.workItems[0]!.sessions[0]!;
 
     expect(sessionOpen({ ...session, state: 'running' }, HISTORY_PROVIDERS.view({ ...session, state: 'running' }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'idle', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true }))).toBeNull();
-    // An ended session Switchboard never held does not resume.
+    // An ended session Volant Code never held does not resume.
     expect(sessionOpen({ ...session, state: 'ended', released: true }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', released: true }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'ended', nativeSessionId: null }, HISTORY_PROVIDERS.view({ ...session, state: 'ended', nativeSessionId: null }))).toBeNull();
     expect(sessionOpen({ ...session, state: 'idle', released: true, releasing: true }, HISTORY_PROVIDERS.view({ ...session, state: 'idle', released: true, releasing: true }))).toBeNull();
@@ -340,7 +340,7 @@ describe('History model', () => {
     expect(sessionOpen(ended, { ...HISTORY_PROVIDERS.view(ended), held: true, noMessages: 'Not now.' })).toMatchObject({ type: 'open', sessionId: ended.nativeSessionId });
   });
 
-  it('says a Code Mode session started in Code Mode, and shows it by its Switchboard session ID in every state (PRD R59, R95)', () => {
+  it('says a Code Mode session started in Code Mode, and shows it by its Volant Code session ID in every state (PRD R59, R95)', () => {
     const run = new Run();
 
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
@@ -353,14 +353,14 @@ describe('History model', () => {
 
     const history = run.history();
     const entries = historyView(history, run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
-    // The page shows the session by its work item and Switchboard session ID.
+    // The page shows the session by its work item and Volant Code session ID.
     const open = { type: 'open', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude', session: 's1', workItemId: 1 };
     const link = { label: 'Show session', icon: 'terminal', title: 'Session abc12345 in Code Mode', open };
     const session = history.workItems[0]!.sessions[0]!;
 
     expect(entries.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started in Code Mode', links: [link] });
     expect(entries.filter((entry) => entry.links.length > 0).map((entry) => entry.links)).toEqual([[link], [link]]);
-    // The start of a session Switchboard did not hold keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
+    // The start of a session Volant Code did not hold keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
     expect(texts(historyView(approvedRun().history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries)).toContain('Session abc12345 started');
     run.store.sessions.updateSession('s1', { providerRecord: heldRecord(false) });
     const plain = historyView(run.history(), run.now, HISTORY_PROVIDERS, BUILT_IN_KEY_LABELS).sections[0]!.entries;
@@ -425,7 +425,7 @@ describe('History model', () => {
         BUILT_IN_KEY_LABELS,
       ).sections[0]!.entries[0],
     ).toMatchObject({
-      text: 'Switchboard first saw the ticket, in the pool',
+      text: 'Volant Code first saw the ticket, in the pool',
       category: 'ticket',
       lines: [
         'Blocker: #12',

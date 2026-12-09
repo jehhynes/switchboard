@@ -1,4 +1,4 @@
-import { parseConfig } from '@switchboard/shared/routes/settingsRoutes';
+import { parseConfig } from '@volant/shared/routes/settingsRoutes';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../../fields.js';
 import { type Answer, CHECK_DELAY_MS, settings } from '../../settings.js';
@@ -260,7 +260,7 @@ describe('Settings sources (architecture.md § Web page)', () => {
     name('personal');
     expect(host.querySelector('[data-path="new-name"] .settings-field-error')?.textContent).toBe('A source named personal already exists.');
     name('adhoc');
-    expect(host.querySelector('[data-path="new-name"] .settings-field-error')?.textContent).toBe("adhoc names Switchboard's own tickets; choose another name.");
+    expect(host.querySelector('[data-path="new-name"] .settings-field-error')?.textContent).toBe("adhoc names Volant Code's own tickets; choose another name.");
     name('widgets-dashboard');
     expect(host.querySelector('.settings-bar')).toBeNull();
 

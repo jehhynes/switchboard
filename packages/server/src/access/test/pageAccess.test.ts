@@ -114,8 +114,8 @@ describe('PageAccess', () => {
 
     expect(cookie).toMatch(/^[0-9a-f]{64}$/);
     expect(access.exchange(token)).toBeNull();
-    expect(access.allows(`a=1; sb_page=${cookie}`)).toBe(true);
-    expect(access.allows('sb_page=forged')).toBe(false);
+    expect(access.allows(`a=1; vc_page=${cookie}`)).toBe(true);
+    expect(access.allows('vc_page=forged')).toBe(false);
     expect(access.allows(undefined)).toBe(false);
 
     const late = access.token();
@@ -138,38 +138,38 @@ describe('PageAccess', () => {
     const second = new PageAccess(store.access, () => now);
 
     now += PAGE_SESSION_MS - 1;
-    expect(second.allows(`sb_page=${cookie}`)).toBe(true);
+    expect(second.allows(`vc_page=${cookie}`)).toBe(true);
     expect(store.access.pageSession(hash)?.usedAt).toBe(now);
     now += PAGE_SESSION_MS;
-    expect(second.allows(`sb_page=${cookie}`)).toBe(true);
+    expect(second.allows(`vc_page=${cookie}`)).toBe(true);
     now += PAGE_SESSION_MS + 1;
-    expect(second.allows(`sb_page=${cookie}`)).toBe(false);
+    expect(second.allows(`vc_page=${cookie}`)).toBe(false);
     expect(store.access.pageSession(hash)).toBeNull();
     // A hash itself, sent as the cookie, is not a sign-in.
     const other = second.exchange(second.token())!;
 
-    expect(second.allows(`sb_page=${createHash('sha256').update(other).digest('hex')}`)).toBe(false);
+    expect(second.allows(`vc_page=${createHash('sha256').update(other).digest('hex')}`)).toBe(false);
   });
 
   it('replaces the sign-in a browser already holds when it signs in again, keeps the 20 used last, and revokes them all', () => {
     let now = 1_000;
     const access = new PageAccess(store.access, () => now);
     const old = access.exchange(access.token())!;
-    const renewed = access.exchange(access.token(), `x=1; sb_page=${old}`)!;
+    const renewed = access.exchange(access.token(), `x=1; vc_page=${old}`)!;
 
-    expect(access.allows(`sb_page=${old}`)).toBe(false);
-    expect(access.allows(`sb_page=${renewed}`)).toBe(true);
+    expect(access.allows(`vc_page=${old}`)).toBe(false);
+    expect(access.allows(`vc_page=${renewed}`)).toBe(true);
 
     const cookies = Array.from({ length: PAGE_SESSIONS_KEPT }, () => {
       now += 1;
       return access.exchange(access.token())!;
     });
 
-    expect(access.allows(`sb_page=${renewed}`)).toBe(false);
-    expect(cookies.every((cookie) => access.allows(`sb_page=${cookie}`))).toBe(true);
+    expect(access.allows(`vc_page=${renewed}`)).toBe(false);
+    expect(cookies.every((cookie) => access.allows(`vc_page=${cookie}`))).toBe(true);
     expect(access.revokeAll()).toBe(PAGE_SESSIONS_KEPT);
-    expect(cookies.some((cookie) => access.allows(`sb_page=${cookie}`))).toBe(false);
-    expect(pageCookie('ab')).toBe(`sb_page=ab; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
+    expect(cookies.some((cookie) => access.allows(`vc_page=${cookie}`))).toBe(false);
+    expect(pageCookie('ab')).toBe(`vc_page=ab; HttpOnly; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
   });
 
   it('takes a full name once for a sign-in without one and keeps it', () => {
@@ -184,28 +184,28 @@ describe('PageAccess', () => {
     expect([unnamed, fallback, named].map((one) => store.access.pageSession(hashOf(one))?.label)).toEqual(['', 'Unknown device · browser', 'Mac · Safari']);
     // A name that is not full names nothing.
     for (const label of [undefined, '', 'Unknown device · browser', 'Windows · browser', 'Unknown device · Edge']) {
-      expect(access.allows(`sb_page=${unnamed}`, undefined, label)).toBe(true);
+      expect(access.allows(`vc_page=${unnamed}`, undefined, label)).toBe(true);
     }
 
     expect(store.access.pageSession(hashOf(unnamed))?.label).toBe('');
 
     for (const one of [unnamed, fallback, named]) {
-      expect(access.allows(`sb_page=${one}`, undefined, 'Windows · Edge')).toBe(true);
+      expect(access.allows(`vc_page=${one}`, undefined, 'Windows · Edge')).toBe(true);
     }
 
     expect([unnamed, fallback, named].map((one) => store.access.pageSession(hashOf(one))?.label)).toEqual(['Windows · Edge', 'Windows · Edge', 'Mac · Safari']);
     // Once named, it keeps the name.
-    expect(access.allows(`sb_page=${unnamed}`, undefined, 'Linux · Firefox')).toBe(true);
+    expect(access.allows(`vc_page=${unnamed}`, undefined, 'Linux · Firefox')).toBe(true);
     expect(store.access.pageSession(hashOf(unnamed))?.label).toBe('Windows · Edge');
 
     // A refused request names nothing: from another origin, or after the sign-in expired.
     const remote = access.exchange(access.token(), undefined, undefined, '')!;
     const elsewhere = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' };
 
-    expect(access.allows(`sb_page=${remote}`, elsewhere, 'Windows · Edge')).toBe(false);
+    expect(access.allows(`vc_page=${remote}`, elsewhere, 'Windows · Edge')).toBe(false);
     expect(store.access.pageSession(hashOf(remote))?.label).toBe('');
     now += PAGE_SESSION_MS + 1;
-    expect(access.allows(`sb_page=${remote}`, undefined, 'Windows · Edge')).toBe(false);
+    expect(access.allows(`vc_page=${remote}`, undefined, 'Windows · Edge')).toBe(false);
     expect(store.access.pageSession(hashOf(remote))).toBeNull();
   });
 
@@ -215,8 +215,8 @@ describe('PageAccess', () => {
   });
 
   it('reads a cookie by its name and answers the loopback names only', () => {
-    expect(cookieValue('x=1; sb_page=abc=; y=2', 'sb_page')).toBe('abc=');
-    expect(cookieValue('x=1', 'sb_page')).toBeNull();
+    expect(cookieValue('x=1; vc_page=abc=; y=2', 'vc_page')).toBe('abc=');
+    expect(cookieValue('x=1', 'vc_page')).toBeNull();
     expect(loopbackHost('127.0.0.1:5000', 5000)).toBe(true);
     expect(loopbackHost('localhost:5000', 5000)).toBe(true);
     expect(loopbackHost('evil.example:5000', 5000)).toBe(false);
@@ -283,10 +283,10 @@ describe('remote access', () => {
 
     expect(cookie).toMatch(/^[0-9a-f]{64}$/);
     expect(access.exchange(new URL(second.url).searchParams.get('t')!, undefined, at, 'x')).toBeNull();
-    expect(access.allows(`sb_page=${cookie}`, at)).toBe(true);
-    expect(access.allows(`sb_page=${cookie}`, local)).toBe(false);
-    expect(access.allows(`sb_page=${cookie}`, { ...at, login: 'other@example.com' })).toBe(false);
-    expect(access.allows(`sb_page=${cookie}`, { ...at, host: 'other.tail.ts.net' })).toBe(false);
+    expect(access.allows(`vc_page=${cookie}`, at)).toBe(true);
+    expect(access.allows(`vc_page=${cookie}`, local)).toBe(false);
+    expect(access.allows(`vc_page=${cookie}`, { ...at, login: 'other@example.com' })).toBe(false);
+    expect(access.allows(`vc_page=${cookie}`, { ...at, host: 'other.tail.ts.net' })).toBe(false);
 
     // A local token works only on this computer.
     const localToken = access.token();
@@ -297,8 +297,8 @@ describe('remote access', () => {
 
     const own = access.exchange(access.token(), undefined, local, 'Windows · Edge')!;
 
-    expect(access.allows(`sb_page=${own}`, at)).toBe(false);
-    expect(access.allows(`sb_page=${own}`)).toBe(true);
+    expect(access.allows(`vc_page=${own}`, at)).toBe(false);
+    expect(access.allows(`vc_page=${own}`)).toBe(true);
     // A code is never taken on this computer, and expires with its link.
     const third = access.pair('pc.tail.ts.net');
 
@@ -315,7 +315,7 @@ describe('remote access', () => {
     expect(devices[1]!.id).toBe(createHash('sha256').update(cookie).digest('hex').slice(0, 8));
     expect(access.revoke('00000000')).toBeNull();
     expect(access.revoke(devices[1]!.id.toUpperCase())).toBe(createHash('sha256').update(cookie).digest('hex'));
-    expect(access.allows(`sb_page=${cookie}`, at)).toBe(false);
+    expect(access.allows(`vc_page=${cookie}`, at)).toBe(false);
     expect(access.devices()).toHaveLength(1);
   });
 
@@ -332,7 +332,7 @@ describe('remote access', () => {
     expect(access.exchange(new URL(pairing.url).searchParams.get('t')!, undefined, at, 'x')).toBeNull();
     // A new code after that works.
     expect(access.exchangeCode(access.pair('pc.tail.ts.net').code, undefined, at, 'x')).toMatch(/^[0-9a-f]{64}$/);
-    expect(pageCookie('ab', true)).toBe(`sb_page=ab; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
+    expect(pageCookie('ab', true)).toBe(`vc_page=ab; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${PAGE_SESSION_MS / 1000}`);
   });
 
   it('names the system and browser from a reduced user agent', () => {

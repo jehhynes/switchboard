@@ -81,7 +81,7 @@ function readTrees(path) {
 export function verifiedFile(root) {
   const common = execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', env: cleanGitEnv() }).trim();
 
-  return join(common, 'switchboard-verified');
+  return join(common, 'volant-verified');
 }
 
 export function passed(path, tree) {

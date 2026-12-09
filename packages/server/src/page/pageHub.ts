@@ -1,6 +1,6 @@
-import type { StreamEvent } from '@switchboard/shared/routes/event';
-import { HELLO } from '@switchboard/shared/routes/pageEvents';
-import type { Hello } from '@switchboard/shared/routes/pageEvents';
+import type { StreamEvent } from '@volant/shared/routes/event';
+import { HELLO } from '@volant/shared/routes/pageEvents';
+import type { Hello } from '@volant/shared/routes/pageEvents';
 
 /** The page stream's version (architecture.md § Conversation API), in each frame and `hello`. */
 export const PAGE_PROTOCOL = 1;

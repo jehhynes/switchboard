@@ -15,9 +15,9 @@ function board(): void {
 }
 
 const column = (name: string) => document.querySelector<HTMLElement>(`[data-board-column="${name}"]`)!;
-const hiddenIds = (name: string) => [...column(name).querySelectorAll('[data-switchboard-snoozed]')].map((card) => card.getAttribute('data-board-card-id'));
+const hiddenIds = (name: string) => [...column(name).querySelectorAll('[data-volant-snoozed]')].map((card) => card.getAttribute('data-board-card-id'));
 const list = (name: string) => column(name).querySelector('[data-dnd-drop-type="card"]')!;
-const toggle = (name: string) => list(name).querySelector<HTMLButtonElement>(':scope > .switchboard-snoozed-toggle');
+const toggle = (name: string) => list(name).querySelector<HTMLButtonElement>(':scope > .volant-snoozed-toggle');
 
 describe('issueKey', () => {
   it('reads a GitHub issue URL in lower case and refuses other URLs', () => {
@@ -39,10 +39,10 @@ describe('applySnoozed', () => {
 
     expect(hiddenIds('Paused')).toEqual(['88050488', '126571572']);
     expect(hiddenIds('Later')).toEqual(['88050488', '126571572']);
-    expect(column('Paused').hasAttribute('data-switchboard-shown')).toBe(false);
+    expect(column('Paused').hasAttribute('data-volant-shown')).toBe(false);
     expect(toggle('Paused')?.textContent).toBe('Show 2 snoozed cards');
     expect(list('Paused').lastElementChild).toBe(toggle('Paused'));
-    expect(column('Paused').querySelectorAll('.switchboard-snoozed-toggle')).toHaveLength(1);
+    expect(column('Paused').querySelectorAll('.volant-snoozed-toggle')).toHaveLength(1);
   });
 
   it('uses the singular for one card, Hide for a shown column, and removes the button and marks when nothing is snoozed', () => {
@@ -51,13 +51,13 @@ describe('applySnoozed', () => {
     applySnoozed(document, new Set(['github/roadmap#1090']), new Set(['Later']), onToggle);
     expect(toggle('Paused')?.textContent).toBe('Show 1 snoozed card');
     expect(toggle('Later')?.textContent).toBe('Hide 1 snoozed card');
-    expect(column('Later').hasAttribute('data-switchboard-shown')).toBe(true);
+    expect(column('Later').hasAttribute('data-volant-shown')).toBe(true);
 
     toggle('Later')!.click();
     expect(onToggle).toHaveBeenCalledExactlyOnceWith('Later');
 
     applySnoozed(document, new Set(), new Set(), onToggle);
-    expect(document.querySelectorAll('[data-switchboard-snoozed], .switchboard-snoozed-toggle, [data-switchboard-shown]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-volant-snoozed], .volant-snoozed-toggle, [data-volant-shown]')).toHaveLength(0);
   });
 
   it('matches the title link, not an issue linked in the card fields', () => {
@@ -116,8 +116,8 @@ describe('applySnoozed', () => {
 });
 
 const rowFor = (number: number) => document.querySelector(`[role="rowheader"] a[href$="/issues/${number}"]`)!.closest('[role="row"]')!;
-const hiddenRows = () => [...document.querySelectorAll('[role="row"][data-switchboard-snoozed]')].map((row) => itemHref(row)?.split('/').pop());
-const tableToggles = () => [...document.querySelectorAll<HTMLButtonElement>('#project-items-region .switchboard-snoozed-toggle')];
+const hiddenRows = () => [...document.querySelectorAll('[role="row"][data-volant-snoozed]')].map((row) => itemHref(row)?.split('/').pop());
+const tableToggles = () => [...document.querySelectorAll<HTMLButtonElement>('#project-items-region .volant-snoozed-toggle')];
 /** The ungrouped table's body, which holds its chunks of five rows. */
 const tableBody = () => rowFor(983).parentElement!.parentElement!;
 
@@ -157,10 +157,10 @@ describe('applySnoozedRows', () => {
     expect(tableToggles().map((button) => button.textContent)).toEqual(['Show 2 snoozed rows']);
     expect([name.textContent, name.nextElementSibling]).toEqual(['Title', tableToggles()[0]]);
     // The rows the add-item bar moves up past; none once they show.
-    expect(document.querySelector<HTMLElement>('#project-items-region')!.style.getPropertyValue('--switchboard-hidden-rows')).toBe('2');
+    expect(document.querySelector<HTMLElement>('#project-items-region')!.style.getPropertyValue('--volant-hidden-rows')).toBe('2');
     applySnoozedRows(document, new Set(['github/roadmap#1025', 'github/roadmap#1193']), new Set(['']), () => {}, new Map());
-    expect(document.querySelector<HTMLElement>('#project-items-region')!.style.getPropertyValue('--switchboard-hidden-rows')).toBe('0');
-    expect(tableBody().hasAttribute('data-switchboard-rows')).toBe(true);
+    expect(document.querySelector<HTMLElement>('#project-items-region')!.style.getPropertyValue('--volant-hidden-rows')).toBe('0');
+    expect(tableBody().hasAttribute('data-volant-rows')).toBe(true);
   });
 
   it('keeps the button\'s clicks and presses from GitHub\'s header handlers', () => {
@@ -194,7 +194,7 @@ describe('applySnoozedRows', () => {
     // After the group's name and count, in its header row.
     expect(header.lastElementChild).toBe(button);
     expect(header.textContent).toContain('Up Next');
-    expect(list.hasAttribute('data-switchboard-shown')).toBe(true);
+    expect(list.hasAttribute('data-volant-shown')).toBe(true);
 
     button!.click();
     expect(onToggle).toHaveBeenCalledExactlyOnceWith('Up Next');
@@ -243,7 +243,7 @@ describe('applySnoozedRows', () => {
     expect(tableToggles().map((button) => button.textContent)).toEqual(['Show 1 snoozed row']);
 
     applySnoozedRows(document, new Set(), new Set(), () => {}, seen);
-    expect(document.querySelectorAll('[data-switchboard-snoozed], .switchboard-snoozed-toggle')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-volant-snoozed], .volant-snoozed-toggle')).toHaveLength(0);
 
     // An ungrouped table keeps its Title header when a filter leaves it no rows.
     document.body.innerHTML = TABLE;
@@ -331,7 +331,7 @@ describe('watchBoard', () => {
     const rendered = column('Paused').querySelector('[data-board-card-id="88050488"]')!;
     const fresh = rendered.cloneNode(true) as Element;
 
-    fresh.removeAttribute('data-switchboard-snoozed');
+    fresh.removeAttribute('data-volant-snoozed');
     rendered.remove();
     column('Paused').querySelector('[data-dnd-drop-type="card"]')!.append(fresh);
     await vi.advanceTimersByTimeAsync(60);
@@ -351,9 +351,9 @@ describe('watchBoard', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     toggle('Paused')!.click();
-    expect(column('Paused').hasAttribute('data-switchboard-shown')).toBe(true);
+    expect(column('Paused').hasAttribute('data-volant-shown')).toBe(true);
     expect(toggle('Paused')?.textContent).toBe('Hide 1 snoozed card');
-    expect(column('Later').hasAttribute('data-switchboard-shown')).toBe(false);
+    expect(column('Later').hasAttribute('data-volant-shown')).toBe(false);
 
     toggle('Paused')!.click();
     expect(toggle('Paused')?.textContent).toBe('Show 1 snoozed card');
@@ -387,11 +387,11 @@ describe('watchBoard', () => {
 
     // A filter that leaves the table no rows clears the button and the add-item bar's offset.
     tableToggles()[0]!.click();
-    expect(document.querySelector<HTMLElement>('#project-items-region')!.style.getPropertyValue('--switchboard-hidden-rows')).toBe('1');
+    expect(document.querySelector<HTMLElement>('#project-items-region')!.style.getPropertyValue('--volant-hidden-rows')).toBe('1');
     tableBody().replaceChildren();
     watch.update();
     expect(tableToggles()).toHaveLength(0);
-    expect(document.querySelector<HTMLElement>('#project-items-region')!.style.getPropertyValue('--switchboard-hidden-rows')).toBe('0');
+    expect(document.querySelector<HTMLElement>('#project-items-region')!.style.getPropertyValue('--volant-hidden-rows')).toBe('0');
     history.replaceState(null, '', '/');
   });
 
@@ -407,7 +407,7 @@ describe('watchBoard', () => {
 
     const [positioned, fixed] = [...document.querySelectorAll('[class*="OmnibarContainer"]')];
 
-    expect(rule[2]).toBe('0 calc(var(--switchboard-hidden-rows, 0) * var(--table-cell-height, 37px) * -1)');
+    expect(rule[2]).toBe('0 calc(var(--volant-hidden-rows, 0) * var(--table-cell-height, 37px) * -1)');
     expect([positioned!.matches(rule[1]!), fixed!.matches(rule[1]!)]).toEqual([true, false]);
   });
 
@@ -416,7 +416,7 @@ describe('watchBoard', () => {
     watch = observed(watchBoard(document, async () => null));
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(document.querySelectorAll('[data-switchboard-snoozed], .switchboard-snoozed-toggle')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-volant-snoozed], .volant-snoozed-toggle')).toHaveLength(0);
   });
 
   it('ignores a read that a later read overtook', async () => {
@@ -432,7 +432,7 @@ describe('watchBoard', () => {
     replies[0]!(['https://github.com/github/roadmap/issues/1090']);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(document.querySelectorAll('[data-switchboard-snoozed]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-volant-snoozed]')).toHaveLength(0);
   });
 
   it('reads again when the tab becomes visible', async () => {

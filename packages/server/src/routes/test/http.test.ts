@@ -10,7 +10,7 @@ import type { HttpServer, HttpServerOptions } from '../http.js';
 import { openStream, until } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
 
-const identity = { server: 'switchboard', protocol: 1, version: '0.1.0', pid: 99 };
+const identity = { server: 'volant', protocol: 1, version: '0.1.0', pid: 99 };
 
 let http: HttpServer;
 

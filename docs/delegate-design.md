@@ -4,31 +4,31 @@
 
 ## 1. Problem
 
-Sessions ask another CLI for work, such as a review by a different model, through a user-level MCP server, agent-delegate, that Switchboard does not know about. That has four costs:
+Sessions ask another CLI for work, such as a review by a different model, through a user-level MCP server, agent-delegate, that Volant Code does not know about. That has four costs:
 
-- The operator cannot see the delegated work: it has no conversation, no Stop and no History in Switchboard, and Switchboard learns of a delegated thread only afterwards, from the debrief log ([mechanics.md](mechanics.md) M19).
-- The scheduler does not count it, so it spends a provider's usage limit (R111) that Switchboard cannot see.
-- It runs under its own permission rules, not Switchboard's, and its questions and approvals never reach the page.
+- The operator cannot see the delegated work: it has no conversation, no Stop and no History in Volant Code, and Volant Code learns of a delegated thread only afterwards, from the debrief log ([mechanics.md](mechanics.md) M19).
+- The scheduler does not count it, so it spends a provider's usage limit (R111) that Volant Code cannot see.
+- It runs under its own permission rules, not Volant Code's, and its questions and approvals never reach the page.
 - It duplicates what the CLI modules already do: start, resume, send, stop, observe and read a conversation.
 
-The goal is delegation that works like a native Claude subagent — start without blocking, completion arrives by itself, and messages reach it while it works — for any CLI Switchboard supports.
+The goal is delegation that works like a native Claude subagent — start without blocking, completion arrives by itself, and messages reach it while it works — for any CLI Volant Code supports.
 
 ## 2. Concepts
 
 | Concept | Meaning | Owner |
 |---|---|---|
-| CLI | The program Switchboard runs and drives: Claude Code, Codex, opencode, Mastra Code. Today's "provider" | One module per CLI |
+| CLI | The program Volant Code runs and drives: Claude Code, Codex, opencode, Mastra Code. Today's "provider" | One module per CLI |
 | Model provider | Whose API serves the model, under which account: Anthropic, OpenAI, OpenRouter, a local proxy | Named in settings; the CLI's own configuration holds the credentials |
 | Model | A model and its options, such as reasoning effort | The CLI's catalog for each model provider |
 | Profile | A named choice of CLI, model provider, model and options | Settings |
 | Role | An ordered list of profiles, such as `reviewer` | Settings |
 | Delegate | A session another session, its parent, started on the same work item | Domain |
-| Message | Text from one session to another, or a notice from Switchboard to a parent | Domain and the conversation service |
+| Message | Text from one session to another, or a notice from Volant Code to a parent | Domain and the conversation service |
 | Agent map | A work item's tree of sessions and native subagents | Read model and page |
 
 ### 2.1 CLI, model provider and model
 
-Claude Code and Codex each tie one CLI to one model vendor, so Switchboard treats them as one "provider". A CLI that runs many model providers, such as opencode, breaks that: one CLI serves several vendors, and one vendor's account can sit behind several CLIs. A launch therefore names three things, and each CLI module declares which model providers it supports and lists models for each, extending today's `models()` (R122). A start with a combination the CLI does not support is refused with the reason.
+Claude Code and Codex each tie one CLI to one model vendor, so Volant Code treats them as one "provider". A CLI that runs many model providers, such as opencode, breaks that: one CLI serves several vendors, and one vendor's account can sit behind several CLIs. A launch therefore names three things, and each CLI module declares which model providers it supports and lists models for each, extending today's `models()` (R122). A start with a combination the CLI does not support is refused with the reason.
 
 The split changes three rules:
 
@@ -53,7 +53,7 @@ Playbook sessions and delegates launch the same way: R22's per-playbook model be
 
 ## 3. Commands
 
-A session reaches Switchboard through commands beside `report`, not through a new MCP server, because a command works the same in every CLI and [architecture.md § Session reports](architecture.md#session-reports) already chose it as the session transport.
+A session reaches Volant Code through commands beside `report`, not through a new MCP server, because a command works the same in every CLI and [architecture.md § Session reports](architecture.md#session-reports) already chose it as the session transport.
 
 ```
 server.js delegate start --name review (--role reviewer | --profile codex-high | --cli X --provider Y --model Z) [--cwd <abs>] < prompt.md
@@ -75,9 +75,9 @@ server.js delegate stop  <name>
 | Parent | Its own delegates |
 | Delegate | Its parent only |
 | The operator, from the page | Any session |
-| A sibling, a grandparent, another work item's session, a process outside Switchboard | Nothing |
+| A sibling, a grandparent, another work item's session, a process outside Volant Code | Nothing |
 
-- **Identity, not discovery.** The server finds the calling session from the caller's environment through the CLI's `authorizeReport` ([architecture.md § Providers](architecture.md#providers)), and refuses unless the target is that session's child or parent. Claude Code's own boundary is discovery: on CLI 2.1.337 (2026-12-05) a background subagent that was given a sibling's ID messaged it and was answered, though a subagent cannot list agents and another session's `ListAgents` does not show them. Switchboard's IDs appear in its store, logs and page, so hiding them is no boundary.
+- **Identity, not discovery.** The server finds the calling session from the caller's environment through the CLI's `authorizeReport` ([architecture.md § Providers](architecture.md#providers)), and refuses unless the target is that session's child or parent. Claude Code's own boundary is discovery: on CLI 2.1.337 (2026-12-05) a background subagent that was given a sibling's ID messaged it and was answered, though a subagent cannot list agents and another session's `ListAgents` does not show them. Volant Code's IDs appear in its store, logs and page, so hiding them is no boundary.
 - **No reports.** A delegate's report contract is empty: it cannot report done, links or approvals for the work item (R45). Those stay with the parent.
 - **No permission laundering.** A delegate's permission level cannot exceed its parent's on the shared scale. The operator can raise it from the page.
 
@@ -123,7 +123,7 @@ main (Claude Code · anthropic · opus)            running
 
 | Node | Source | Actions |
 |---|---|---|
-| Switchboard session: the parent or a delegate | Switchboard's records | Conversation, send, answer, stop; its CLI, model provider and model |
+| Volant Code session: the parent or a delegate | Volant Code's records | Conversation, send, answer, stop; its CLI, model provider and model |
 | Native subagent, such as a Claude `Agent` call | Facts the CLI module reports | None: status, elapsed time, tokens, last message, read-only transcript |
 
 Native subagents are watch-only: the session that started them manages them, and the operator can use the CLI's own interface in the attached terminal. Edges are *started by*, with an optional message count.
@@ -134,7 +134,7 @@ A CLI module may report native subagent facts; shared code draws whatever it rec
 
 ### 7.2 A native subagent that delegates
 
-A Claude subagent that runs `delegate start` inherits its session's environment, so Switchboard sees the session as the caller. Tool hooks inside a subagent carry `agent_id`, and a `PreToolUse` hook can rewrite a command through `updatedInput` (M65), so a hook can add `--from-agent <id>` and the map can place the delegate under that subagent. For the routing rule the subagent is part of its session. Switchboard cannot deliver a notice to a native subagent, so a subagent that delegates waits with `delegate read`, or its session relays the notice with `SendMessage`.
+A Claude subagent that runs `delegate start` inherits its session's environment, so Volant Code sees the session as the caller. Tool hooks inside a subagent carry `agent_id`, and a `PreToolUse` hook can rewrite a command through `updatedInput` (M65), so a hook can add `--from-agent <id>` and the map can place the delegate under that subagent. For the routing rule the subagent is part of its session. Volant Code cannot deliver a notice to a native subagent, so a subagent that delegates waits with `delegate read`, or its session relays the notice with `SendMessage`.
 
 ## 8. Architecture
 
@@ -161,9 +161,9 @@ A Claude subagent that runs `delegate start` inherits its session's environment,
 
 ## 9. Alternatives considered
 
-- **Keep agent-delegate.** Keeps the costs in §1. It remains the path for sessions outside Switchboard, which have no parent session to attach a delegate to.
-- **A Switchboard MCP server.** Each CLI would need it registered, and it adds nothing a command does not give.
-- **Agent Client Protocol (ACP).** A protocol between one client and one agent, with no messaging between agents; the routing and the parent rule would still be Switchboard's. It is weaker than what the CLI modules use today: Claude's ACP adapter runs through the Agent SDK instead of the held terminal, and the base protocol has no steering of an active turn. It fits later as a generic CLI module for agents that speak it.
+- **Keep agent-delegate.** Keeps the costs in §1. It remains the path for sessions outside Volant Code, which have no parent session to attach a delegate to.
+- **A Volant Code MCP server.** Each CLI would need it registered, and it adds nothing a command does not give.
+- **Agent Client Protocol (ACP).** A protocol between one client and one agent, with no messaging between agents; the routing and the parent rule would still be Volant Code's. It is weaker than what the CLI modules use today: Claude's ACP adapter runs through the Agent SDK instead of the held terminal, and the base protocol has no steering of an active turn. It fits later as a generic CLI module for agents that speak it.
 - **Agent2Agent (A2A).** Built for agents talking across services over HTTP: more than one local machine needs, and a network surface to secure.
 
 ## 10. Build order
@@ -183,5 +183,5 @@ A Claude subagent that runs `delegate start` inherits its session's environment,
 4. The default maximum depth: 1, or 2 for a planner whose builders start reviewers.
 5. Whether the agent map replaces the conversation picker or sits beside it.
 6. Whether a delegate's message to its parent counts as activity for stall detection.
-7. Whether sessions outside Switchboard should delegate through ad-hoc work items, retiring agent-delegate.
+7. Whether sessions outside Volant Code should delegate through ad-hoc work items, retiring agent-delegate.
 8. Experiments before §7: whether an `Agent` call's `agent_id` in `PreToolUse` matches the `SubagentStart` that follows, and whether `agent_id` matches the transcript file name.

@@ -1,5 +1,5 @@
 import { isRecord, checkNodes, ResponseError } from '../response.js';
-import type { AssignmentLookup } from '@switchboard/domain/contract/source';
+import type { AssignmentLookup } from '@volant/domain/contract/source';
 import type { GithubConfig } from '../config.js';
 import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';

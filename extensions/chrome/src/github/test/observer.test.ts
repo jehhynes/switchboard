@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issueKey, watchBoard } from '../board.js';
 import { pageStorage, watchLayout } from '../layout.js';
@@ -86,18 +86,18 @@ describe('watchPage', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(observe).toHaveBeenCalledTimes(1);
-    expect(document.querySelectorAll('[data-board-card-id] .switchboard-pill')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-board-card-id] .volant-pill')).toHaveLength(1);
 
     // GitHub renders in a burst and opens the card's menu: the menu gets its items before the pass, and the pass reads nothing again.
     document.body.append(document.createElement('div'));
     document.body.append(document.querySelector<HTMLTemplateElement>('template#menu')!.content.cloneNode(true));
     await vi.advanceTimersByTimeAsync(0);
-    const items = () => [...document.querySelectorAll('#__primerPortalRoot__ .switchboard-menu-item')].map((item) => item.textContent);
-    expect(items()).toEqual(['Open in Switchboard']);
+    const items = () => [...document.querySelectorAll('#__primerPortalRoot__ .volant-menu-item')].map((item) => item.textContent);
+    expect(items()).toEqual(['Open in Volant Code']);
     await vi.advanceTimersByTimeAsync(PASS_MS);
 
-    expect(items()).toEqual(['Open in Switchboard']);
-    expect(document.querySelectorAll('[data-board-card-id] .switchboard-pill')).toHaveLength(1);
+    expect(items()).toEqual(['Open in Volant Code']);
+    expect(document.querySelectorAll('[data-board-card-id] .volant-pill')).toHaveLength(1);
     expect(snoozedRead).toHaveBeenCalledTimes(1);
     expect(cardsRead).toHaveBeenCalledTimes(1);
     expect(observe).toHaveBeenCalledTimes(1);

@@ -1,7 +1,7 @@
 import qrcode from 'qrcode-generator';
-import type { DeviceView, Pairing } from '@switchboard/shared/routes/deviceRoutes';
-import { WEB_FIELDS } from '@switchboard/domain/settings/sections';
-import { timeAt } from '@switchboard/shared/time';
+import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
+import { WEB_FIELDS } from '@volant/domain/settings/sections';
+import { timeAt } from '@volant/shared/time';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
@@ -110,14 +110,14 @@ export function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers 
                   {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
               </span>
-              <button type="button" class="dialog-button secondary" title="Sign this device out of Switchboard" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
+              <button type="button" class="dialog-button secondary" title="Sign this device out of Volant Code" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
                 Sign out
               </button>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button secondary" title="Show a one-time link and code to sign in a device to Switchboard." disabled={remote.busy} onClick={on.pair}>
+      <button type="button" class="dialog-button secondary" title="Show a one-time link and code to sign in a device to Volant Code." disabled={remote.busy} onClick={on.pair}>
         {pairing === null ? 'Pair a device…' : 'New code'}
       </button>
       {remote.error === null ? null : (

@@ -12,12 +12,12 @@ describe('firefoxManifest', () => {
     expect(manifest.version).toBe('2.4.6.446400');
     expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*']);
     expect(manifest.background).toEqual({ scripts: ['background.js'] });
-    expect(manifest.browser_specific_settings).toEqual({ gecko: { id: 'switchboard@switchboard', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } });
+    expect(manifest.browser_specific_settings).toEqual({ gecko: { id: 'volant@volant', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } });
     expect(manifest.content_scripts).toEqual([
       { matches: ['https://github.com/*'], js: ['layoutStart.js'], css: ['content.css'], run_at: 'document_start', all_frames: true },
       { matches: ['https://github.com/*'], js: ['content.js'], run_at: 'document_idle' },
     ]);
-    expect(manifest.web_accessible_resources).toEqual([{ resources: ['codicon.ttf', 'switchboard-icons.ttf'], matches: ['https://github.com/*'] }]);
+    expect(manifest.web_accessible_resources).toEqual([{ resources: ['codicon.ttf', 'volant-icons.ttf'], matches: ['https://github.com/*'] }]);
     expect(manifest).not.toHaveProperty('permissions');
     expect(manifest).not.toHaveProperty('key');
     expect(manifest).not.toHaveProperty('externally_connectable');

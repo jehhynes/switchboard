@@ -1,10 +1,10 @@
-import { HOLDER_STOPPED } from '@switchboard/domain/transitions/observation';
-import { observeRunners } from '@switchboard/domain/providers/runner';
-import { QUESTION_CARD } from '@switchboard/domain/list/group';
-import { waitsOnLimit } from '@switchboard/domain/transitions/limit';
-import type { LimitReading, Session } from '@switchboard/domain/model';
-import type { ObservedSession, Observations, ProviderEvent, SessionRunner } from '@switchboard/domain/contract/provider';
-import type { RepeatedWarnings } from '@switchboard/domain/contract/log';
+import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
+import { observeRunners } from '@volant/domain/providers/runner';
+import { QUESTION_CARD } from '@volant/domain/list/group';
+import { waitsOnLimit } from '@volant/domain/transitions/limit';
+import type { LimitReading, Session } from '@volant/domain/model';
+import type { ObservedSession, Observations, ProviderEvent, SessionRunner } from '@volant/domain/contract/provider';
+import type { RepeatedWarnings } from '@volant/domain/contract/log';
 import { markerPass } from '../hooks/install.js';
 import { readTranscriptLimit } from '../usage/limit.js';
 import type { ClaudeTranscripts } from '../transcript/file.js';
@@ -61,7 +61,7 @@ export class ClaudeSignals {
     const started = this.ports.started().filter(claude);
     const markers = this.ports.held.markers(started.filter(isHeld));
 
-    // A new marker from an ended session can mean a client outside Switchboard resumed it; only the roster can revive it.
+    // A new marker from an ended session can mean a client outside Volant Code resumed it; only the roster can revive it.
     const changed = started.filter((session) => {
       const at = session.state === 'ended' && session.nativeSessionId !== null ? markers.get(session.nativeSessionId)?.at : undefined;
 

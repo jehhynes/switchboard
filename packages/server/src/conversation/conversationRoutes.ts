@@ -1,8 +1,8 @@
-import { ARTIFACT } from '@switchboard/shared/routes/fileRoutes';
-import { SEEN } from '@switchboard/shared/routes/selectionRoutes';
-import { ANSWER } from '@switchboard/shared/routes/sessionInputRoutes';
-import { SEND, CONVERSATION_HISTORY } from '@switchboard/shared/routes/conversationRoutes';
-import { COMMANDS, CONTEXT_DETAILS } from '@switchboard/shared/routes/sessionRoutes';
+import { ARTIFACT } from '@volant/shared/routes/fileRoutes';
+import { SEEN } from '@volant/shared/routes/selectionRoutes';
+import { ANSWER } from '@volant/shared/routes/sessionInputRoutes';
+import { SEND, CONVERSATION_HISTORY } from '@volant/shared/routes/conversationRoutes';
+import { COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { handleArtifact, handleSessionRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { ConversationService } from './conversation.js';

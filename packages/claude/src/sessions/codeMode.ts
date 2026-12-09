@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { ARTIFACTS_ENV } from '@switchboard/domain/conversation/conversationRules';
-import { artifactsDir } from '@switchboard/core/folders/paths';
-import { executableDirOnPath, executableFile } from '@switchboard/core/exec';
+import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
+import { artifactsDir } from '@volant/core/folders/paths';
+import { executableDirOnPath, executableFile } from '@volant/core/exec';
 import { PERMISSION_MODES } from '../settings.js';
-import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/domain/contract/provider';
-import type { PermissionMode, Session } from '@switchboard/domain/model';
-import { HolderError, killTree, processTable } from '@switchboard/holder';
-import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwner } from '@switchboard/holder';
+import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult } from '@volant/domain/contract/provider';
+import type { PermissionMode, Session } from '@volant/domain/model';
+import { HolderError, killTree, processTable } from '@volant/holder';
+import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwner } from '@volant/holder';
 import { markerState } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
 import { readMarkers } from '../hooks/install.js';
@@ -66,7 +66,7 @@ export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, c
   const mode = codeMode ? { [CODE_MODE_VARIABLE]: '1', ANTHROPIC_BASE_URL: DIRECT_API } : {};
 
   // The holder emulates an xterm; without TERM, as under VS Code on Windows, Claude Code draws its prompt as ">" and its warnings in ASCII.
-  return { ...env, ...executableDirOnPath(claudePath, env), ...mode, TERM: 'xterm-256color', SWITCHBOARD_LAUNCH: launchId, [ARTIFACTS_ENV]: artifacts };
+  return { ...env, ...executableDirOnPath(claudePath, env), ...mode, TERM: 'xterm-256color', VOLANT_LAUNCH: launchId, [ARTIFACTS_ENV]: artifacts };
 }
 
 /**
@@ -87,13 +87,13 @@ The URL links should be relative paths from the root of  the user's workspace.
 This section applies only while a section titled "Focus mode" appears earlier in this prompt; if there is none, ignore this section. That section describes the terminal's Focus view and does not apply here, and neither does guidance above that text between tool calls may not be shown to the user, or that you should close with a recap that stands on its own. In this editor's Focus view, tool calls, tool results, and thinking are collapsed into expandable summary rows, and every text message you write stays visible in order, including text between tool calls, so the user can see it. Brief updates between tool calls are fine. Do not repeat what you already said in your final message; if the tool calls since your last text message did not change what you said, a brief closing note is enough. Still end each turn with a text message, even a short one, rather than ending on a tool call. If you are running as a subagent, ignore this section. Only your final message is returned to your caller, so put everything it needs there.`;
 
 /**
- * Switchboard's own section after the panel's: VS Code's terminal makes a relative path clickable only when it starts with "./" (mechanics
+ * Volant Code's own section after the panel's: VS Code's terminal makes a relative path clickable only when it starts with "./" (mechanics
  * M83). Its own heading keeps it out of the Focus view section, which tells the session to ignore that section outside Focus view.
  */
 export const LINK_PROMPT = `## Links in this terminal
 Start each relative file link target with "./", as in [filename.ts:42](./src/filename.ts#L42), so VS Code's terminal makes it clickable.`;
 
-/** The panel's sections, then Switchboard's link section and the conversation rules, appended to every Code Mode start and resume. */
+/** The panel's sections, then Volant Code's link section and the conversation rules, appended to every Code Mode start and resume. */
 export function codeModePrompt(artifacts: string): string {
   return `${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts)}`;
 }
@@ -220,8 +220,8 @@ function lastLines(screen: string, count = 5): string {
 export interface CodeModeRunnerDeps {
   /** Read at each use, so a change to `sessions.claudePath` applies to the next start. */
   claudePath(): string;
-  /** The Switchboard folder, which holds the activity markers. */
-  switchboardFolder: string;
+  /** The Volant Code folder, which holds the activity markers. */
+  volantFolder: string;
   /** Whether hook markers are written (`sessions.installHooks`); held sessions need them (PRD R93). */
   hooks(): boolean;
   /** The running holder; with `start`, one is started when none runs. */
@@ -346,7 +346,7 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   private markerMap(): Map<string, Marker> {
-    return this.deps.hooks() ? readMarkers(this.deps.switchboardFolder) : new Map();
+    return this.deps.hooks() ? readMarkers(this.deps.volantFolder) : new Map();
   }
 
   async start(action: StartAction): Promise<StartResult> {

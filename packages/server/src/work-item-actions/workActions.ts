@@ -1,9 +1,9 @@
 // The work item actions (architecture.md § Web page): one descriptor per action, which offers it on a row, parses what the page sends with it
 // and runs it. The composition root registers them in menu order.
-import { registry } from '@switchboard/shared/registry';
-import type { RowControl, FormField as PageField, PageAction, PageForm } from '@switchboard/shared/routes/workItemActionRoutes';
-import type { Registry } from '@switchboard/shared/registry';
-import { REFUSAL } from '@switchboard/shared/routes/route';
+import { registry } from '@volant/shared/registry';
+import type { RowControl, FormField as PageField, PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
+import type { Registry } from '@volant/shared/registry';
+import { REFUSAL } from '@volant/shared/routes/route';
 import type { KeyLabels, RowOperatorEvent } from '../read-model/rows.js';
 import type { Why } from '../routes/commandResult.js';
 import type { PoolView, WorkItemView } from '../read-model/snapshot.js';

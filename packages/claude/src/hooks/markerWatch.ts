@@ -14,8 +14,8 @@ export const MARKER_PRUNE_MS = 24 * 60 * 60 * 1000;
 
 /** The ports watching and pruning the hooks' activity markers use. */
 export interface MarkerWatchPorts {
-  /** The Switchboard folder, whose `activity` folder holds the markers. */
-  switchboardFolder: string;
+  /** The Volant Code folder, whose `activity` folder holds the markers. */
+  volantFolder: string;
   /** The native session IDs of every session the store holds. */
   nativeSessionIds(): Set<string>;
   /** Reads the markers and sends what changed. */
@@ -61,7 +61,7 @@ export class MarkerWatch {
   prune(): void {
     const known = this.ports.nativeSessionIds();
     // File times come from the wall clock, so an injected clock does not apply.
-    const { removed, failed } = pruneMarkers(this.ports.switchboardFolder, (id) => known.has(id), Date.now());
+    const { removed, failed } = pruneMarkers(this.ports.volantFolder, (id) => known.has(id), Date.now());
 
     if (removed > 0 || failed > 0) {
       this.ports.log(`removed ${removed} activity markers a week old of sessions the store does not hold${failed > 0 ? `; ${failed} could not be removed` : ''}`);
@@ -70,7 +70,7 @@ export class MarkerWatch {
 
   /** Reads the markers soon after a hook writes one; the `MARKER_MS` timer stays as a fallback. */
   #watch(): void {
-    const dir = join(this.ports.switchboardFolder, 'activity');
+    const dir = join(this.ports.volantFolder, 'activity');
     const rearm = (reason: string) => {
       this.#watcher?.close();
       this.#watcher = null;

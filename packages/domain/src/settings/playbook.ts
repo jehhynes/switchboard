@@ -2,7 +2,7 @@ import { playbookOptions, reportTools } from '../reports/reports.js';
 import type { ProviderDeclarations } from '../contract/provider.js';
 import type { PermissionMode, Provider } from '../model.js';
 import { builtInSource } from '../sources/builtInSources.js';
-import type { Issue } from '@switchboard/shared/settings/issue';
+import type { Issue } from '@volant/shared/settings/issue';
 import { FOCUS_PAGES, type FocusPage } from '../contract/source.js';
 
 /** The reports a task playbook can offer its session; stage and link are always offered (PRD R23). */

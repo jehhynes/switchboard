@@ -1,12 +1,12 @@
 // The link tabs (architecture.md § Embedded link tabs): the work item's embedded link tabs and their Browser pane, a pool ticket's link tabs
-// shown in the work item's place, the bridge to the browser extension (its host's messages, its Switchboard tab group) and the website frame's
+// shown in the work item's place, the bridge to the browser extension (its host's messages, its Volant Code tab group) and the website frame's
 // place under the page's layers. Its state is the link tabs' slice (linksSlice.ts); it reads the page through the owners' selectors and acts
 // through their commands, and the page reaches it through what it returns and draws on the slice's changes.
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { h } from 'preact';
 import type { ComponentType } from 'preact';
-import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
+import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import type { PageMoments } from '../shell/moments.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from './tabSets.js';
@@ -23,7 +23,7 @@ import type { TabCommands } from './tabCommands.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { canInstallExtension, frameCover, IframeBrowser, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS, postToHost } from './iframeBrowser.js';
 import type { BrowserIdentity, FrameCover } from './iframeBrowser.js';
-import { hostMessage } from '@switchboard/shared/routes/embedding';
+import { hostMessage } from '@volant/shared/routes/embedding';
 import { frameLinks, frameUrl, isLinkSet } from './linkTab.js';
 import type { LinkSet } from './linkTab.js';
 import { linksSlice } from './linksSlice.js';
@@ -168,7 +168,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
    */
   const browserTab = (): boolean => owners.settings.iframeBrowser() && (installable || tabs.embedded());
   /**
-   * Opens a web link in the extension's Switchboard tab group, one tab per kind, while the extension answers and no embedded link tab shows
+   * Opens a web link in the extension's Volant Code tab group, one tab per kind, while the extension answers and no embedded link tab shows
    * the links; runs `otherwise` without the extension, or when the extension does not open it.
    */
   const openTab = (url: string, otherwise: () => void): void => {
@@ -381,9 +381,9 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   window.addEventListener('message', (event) => {
     if (window.parent === window || event.source !== window.parent || event.origin !== `chrome-extension://${IFRAME_EXTENSION_ID}`) return;
     const message = hostMessage(event.data, location.href);
-    if (message?.type === 'switchboard-iframe-resume') resumeIframe();
-    if (message?.type === 'switchboard-iframe-focus') owners.seen.hostFocus(message.focused);
-    if (message?.type === 'switchboard-iframe-select') {
+    if (message?.type === 'volant-iframe-resume') resumeIframe();
+    if (message?.type === 'volant-iframe-focus') owners.seen.hostFocus(message.focused);
+    if (message?.type === 'volant-iframe-select') {
       tabs.wait(message.workItemId, message.url);
       if (owners.session.scope()?.workItemId !== message.workItemId || owners.selection.wanted() !== message.workItemId) owners.selecting.select(message.workItemId);
       applyHostSelection();
@@ -476,7 +476,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     if (type === 'hello' || type === 'settings') {
       if (tabs.atLoad() !== owners.settings.iframeBrowser()) iframe.requireReload();
       else iframe.configure(owners.settings.iframeBrowser());
-      if (tabs.atLoad() === true && !owners.settings.iframeBrowser() && window.parent !== window) postToHost({ type: 'switchboard-iframe-disabled' });
+      if (tabs.atLoad() === true && !owners.settings.iframeBrowser() && window.parent !== window) postToHost({ type: 'volant-iframe-disabled' });
     }
 
     if (type === 'hello' || type === 'scope') {

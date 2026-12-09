@@ -6,9 +6,9 @@ import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 
 describe('page opens', () => {
-  const WINDOWS = 'C:/sb/windows';
+  const WINDOWS = 'C:/vc/windows';
   const rowOf = (one: ReturnType<typeof item>) => listedRow(readModel(snapshot([one]), NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { workItemId: one.id })!;
-  const window = { name: 'gh-o-r-101', folders: ['D:/git/wt/101'], title: 'gh 101', file: 'C:/sb/windows/gh-o-r-101.code-workspace' };
+  const window = { name: 'gh-o-r-101', folders: ['D:/git/wt/101'], title: 'gh 101', file: 'C:/vc/windows/gh-o-r-101.code-workspace' };
 
   it("offers Open in VS Code for a row with a window, then the row's Open report with its draft, never History or Open changes", () => {
     const worktree = { id: 1, ticketId: 1, path: 'D:/git/wt/101', branch: '101', linkedBy: 'report' as const };

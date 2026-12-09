@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PERMISSION_PROMPT, START_PROMPT } from '../../view.js';
-import type { Session } from '@switchboard/domain/model';
-import type { StartAction } from '@switchboard/domain/contract/provider';
-import { HolderError } from '@switchboard/holder';
-import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@switchboard/holder';
+import type { Session } from '@volant/domain/model';
+import type { StartAction } from '@volant/domain/contract/provider';
+import { HolderError } from '@volant/holder';
+import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@volant/holder';
 import {
   CODE_MODE_IDLE_MS,
   CodeModeRunner,
@@ -76,7 +76,7 @@ describe('Code Mode command', () => {
       CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
       ANTHROPIC_BASE_URL: 'https://api.anthropic.com',
       TERM: 'xterm-256color',
-      SWITCHBOARD_LAUNCH: LAUNCH,
+      VOLANT_LAUNCH: LAUNCH,
       CLAUDE_ARTIFACTS_DIR: 'D:/w/.wip/artifacts/w7',
     });
   });
@@ -84,7 +84,7 @@ describe('Code Mode command', () => {
   it('builds a held session without Code Mode with neither Code Mode nor the direct API, even when the server has them, and keeps the credentials (PRD R93)', () => {
     const env = codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', NO_COLOR: '1' }, LAUNCH, 'claude', ARTIFACTS, false);
 
-    expect(env).toEqual({ PATH: 'C:/bin', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', TERM: 'xterm-256color', SWITCHBOARD_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: ARTIFACTS });
+    expect(env).toEqual({ PATH: 'C:/bin', ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318', ANTHROPIC_API_KEY: 'key', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: ARTIFACTS });
     expect(codeModeSettings(false)).toBe('{"viewMode":"focus","tui":"default"}');
   });
 
@@ -206,9 +206,9 @@ describe('Code Mode command', () => {
   });
 
   it('starts with the session ID, permission mode, name, model, contract and settings, and the prompt as one last argument', () => {
-    const action = { permissionMode: 'auto', name: 'Switchboard · #12', model: 'haiku', contract: 'Report with …', prompt: '/fix the bug\nnow', cwd: 'D:/w12', workItemId: 12 } as const;
+    const action = { permissionMode: 'auto', name: 'Volant Code · #12', model: 'haiku', contract: 'Report with …', prompt: '/fix the bug\nnow', cwd: 'D:/w12', workItemId: 12 } as const;
 
-    expect(codeModeStartArgs(action, NATIVE)).toEqual(['--session-id', NATIVE, '--permission-mode', 'auto', '-n', 'Switchboard · #12', '--model', 'haiku', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS, '/fix the bug\nnow']);
+    expect(codeModeStartArgs(action, NATIVE)).toEqual(['--session-id', NATIVE, '--permission-mode', 'auto', '-n', 'Volant Code · #12', '--model', 'haiku', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS, '/fix the bug\nnow']);
     expect(codeModeStartArgs({ ...action, model: null }, NATIVE)).not.toContain('--model');
     // An empty prompt is left out, so the session waits for the first message (mechanics M87).
     expect(codeModeStartArgs({ ...action, prompt: '' }, NATIVE).at(-1)).toBe(SETTINGS);
@@ -327,13 +327,13 @@ function entry(session: string, exited = false): SessionEntry {
 }
 
 const ACTION: StartAction = {
-  sessionId: 'sb-1',
+  sessionId: 'vc-1',
   workItemId: 1,
   provider: 'claude',
   cwd: 'D:/work',
   prompt: 'Do it',
   contract: 'Contract',
-  name: 'Switchboard · #1',
+  name: 'Volant Code · #1',
   permissionMode: 'auto',
   model: 'haiku',
   nativeSessionId: NATIVE,
@@ -342,13 +342,13 @@ const ACTION: StartAction = {
 
 function session(overrides: Partial<Session> = {}): Session {
   return {
-    id: 'sb-1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: NATIVE.slice(0, 8), cwd: 'D:/work', state: 'running', stateAt: 0,
+    id: 'vc-1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: NATIVE.slice(0, 8), cwd: 'D:/work', state: 'running', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
     retiredIds: [], providerRecord: heldRecord(true), launchId: LAUNCH, ...overrides,
   };
 }
 
-let switchboardFolder: string;
+let volantFolder: string;
 let clock: number;
 let holder: FakeHolder;
 let lookup: HolderLookup;
@@ -358,14 +358,14 @@ let roster: Array<{ sessionId: string; pid?: number }>;
 let made: string[];
 
 function marker(sessionId: string, fields: Record<string, unknown>): void {
-  mkdirSync(join(switchboardFolder, 'activity'), { recursive: true });
-  writeFileSync(join(switchboardFolder, 'activity', `${sessionId}.json`), JSON.stringify({ v: 1, sessionId, at: clock, notificationType: null, source: null, toolName: null, cwd: null, promptTool: null, backgroundTasks: 0, backgroundTypes: [], error: null, errorMessage: null, ...fields }));
+  mkdirSync(join(volantFolder, 'activity'), { recursive: true });
+  writeFileSync(join(volantFolder, 'activity', `${sessionId}.json`), JSON.stringify({ v: 1, sessionId, at: clock, notificationType: null, source: null, toolName: null, cwd: null, promptTool: null, backgroundTasks: 0, backgroundTypes: [], error: null, errorMessage: null, ...fields }));
 }
 
 function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
   return new CodeModeRunner({
     claudePath: () => 'claude',
-    switchboardFolder,
+    volantFolder,
     hooks: () => hooks,
     holder: () => Promise.resolve(lookup),
     now: () => clock,
@@ -385,7 +385,7 @@ function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
 }
 
 beforeEach(() => {
-  switchboardFolder = mkdtempSync(join(tmpdir(), 'code-mode-'));
+  volantFolder = mkdtempSync(join(tmpdir(), 'code-mode-'));
   clock = 1_000;
   holder = new FakeHolder();
   lookup = { holder };
@@ -396,15 +396,15 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  rmSync(switchboardFolder, { recursive: true, force: true });
+  rmSync(volantFolder, { recursive: true, force: true });
 });
 
 describe('CodeModeRunner.start', () => {
   it('spawns claude in the holder and starts once the output shows Code Mode on and a marker of the launch exists', async () => {
-    holder.screens.set('sb-1', { head: '', text: '' });
+    holder.screens.set('vc-1', { head: '', text: '' });
     onSleep = (now) => {
       if (now >= 3_000) {
-        holder.screens.set('sb-1', ON);
+        holder.screens.set('vc-1', ON);
         marker(NATIVE, { event: 'UserPromptSubmit', launch: LAUNCH });
       }
     };
@@ -412,13 +412,13 @@ describe('CodeModeRunner.start', () => {
     expect(await runner({ workItemKey: (id) => (id === 1 ? 'gh 1' : null) }).start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH });
     expect(holder.spawned).toEqual([
       {
-        session: 'sb-1',
-        label: `Switchboard · #1 ${NATIVE}`,
-        owner: { session: 'sb-1', workItemId: 1, key: 'gh 1', nativeSessionId: NATIVE, role: 'agent', launch: LAUNCH },
+        session: 'vc-1',
+        label: `Volant Code · #1 ${NATIVE}`,
+        owner: { session: 'vc-1', workItemId: 1, key: 'gh 1', nativeSessionId: NATIVE, role: 'agent', launch: LAUNCH },
         file: 'claude',
         args: codeModeStartArgs(ACTION, NATIVE),
         cwd: 'D:/work',
-        env: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com', TERM: 'xterm-256color', SWITCHBOARD_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') },
+        env: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') },
         cols: 120,
         rows: 40,
       },
@@ -428,28 +428,28 @@ describe('CodeModeRunner.start', () => {
   });
 
   it("fails with Claude's reason and ends the process when Claude starts without Code Mode", async () => {
-    holder.screens.set('sb-1', OFF);
+    holder.screens.set('vc-1', OFF);
 
     const result = await runner().start(ACTION);
 
     expect(result).toEqual({ error: expect.stringMatching(/^Code Mode \(experimental\) isn't available: it needs settings/) as unknown });
-    expect(holder.killed).toEqual(['sb-1']);
+    expect(holder.killed).toEqual(['vc-1']);
     expect(holder.killLaunches).toEqual([LAUNCH]);
   });
 
   it('fails a start whose marker arrives without the is-on line, after one more look', async () => {
-    holder.screens.set('sb-1', { head: 'Claude Code v2.1.327\r\n', text: '' });
+    holder.screens.set('vc-1', { head: 'Claude Code v2.1.327\r\n', text: '' });
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
 
     expect(await runner().start(ACTION)).toEqual({ error: 'Claude started the session without Code Mode: its output has no "Code Mode (experimental) is on" line.' });
     expect(clock).toBe(2_000);
-    expect(holder.killed).toEqual(['sb-1']);
+    expect(holder.killed).toEqual(['vc-1']);
   });
 
   it('starts a session without Code Mode on its launch\'s first marker, with neither Code Mode nor the direct API, and ignores a Code Mode line (mechanics M148)', async () => {
     const regular: StartAction = { ...ACTION, providerRecord: heldRecord(false) };
 
-    holder.screens.set('sb-1', { head: 'Claude Code v2.1.330\r\n', text: '' });
+    holder.screens.set('vc-1', { head: 'Claude Code v2.1.330\r\n', text: '' });
     onSleep = (now) => {
       if (now >= 3_000) {
         marker(NATIVE, { event: 'UserPromptSubmit', launch: LAUNCH });
@@ -460,19 +460,19 @@ describe('CodeModeRunner.start', () => {
     expect(clock).toBe(3_000);
     expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs(regular, NATIVE, false));
     expect(holder.spawned[0]!.args[holder.spawned[0]!.args.indexOf('--settings') + 1]).toBe(codeModeSettings(false));
-    expect(holder.spawned[0]!.env).toEqual({ PATH: 'C:/bin', ANTHROPIC_AUTH_TOKEN: 'token', TERM: 'xterm-256color', SWITCHBOARD_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') });
+    expect(holder.spawned[0]!.env).toEqual({ PATH: 'C:/bin', ANTHROPIC_AUTH_TOKEN: 'token', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') });
     expect(holder.killed).toEqual([]);
 
     // A refusal line means nothing to a session that never asked for Code Mode.
     holder = new FakeHolder();
     lookup = { holder };
-    holder.screens.set('sb-1', OFF);
+    holder.screens.set('vc-1', OFF);
     expect(await runner().start(regular)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH });
     expect(holder.killed).toEqual([]);
   });
 
   it('ignores a marker of an older launch or another session, and starts waiting on a prompt after the start-prompt wait', async () => {
-    holder.screens.set('sb-1', { head: ON.head, text: '' });
+    holder.screens.set('vc-1', { head: ON.head, text: '' });
     marker(NATIVE, { event: 'Stop', launch: 'older' });
     marker('other', { event: 'Stop', launch: LAUNCH });
 
@@ -481,14 +481,14 @@ describe('CodeModeRunner.start', () => {
   });
 
   it('starts waiting on a prompt at once when a dialog shows, such as folder trust (mechanics M70)', async () => {
-    holder.screens.set('sb-1', TRUST);
+    holder.screens.set('vc-1', TRUST);
 
     expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, startPrompt: START_PROMPT });
     expect(clock).toBe(1_000);
   });
 
   it("fails a process that exits before the session starts with the screen's last lines", async () => {
-    holder.screens.set('sb-1', { head: '', text: 'Claude Code v2.1.327\n\nError: something broke\n\n' });
+    holder.screens.set('vc-1', { head: '', text: 'Claude Code v2.1.327\n\nError: something broke\n\n' });
     holder.spawn = (request) => {
       holder.spawned.push(request);
       holder.entries.push(entry(request.session, true));
@@ -517,7 +517,7 @@ describe('CodeModeRunner.start', () => {
     holder.entries = [];
     clock = 1_000;
     expect(await runner().start(ACTION)).toEqual({ error: 'The session did not start within 60 seconds: The terminal holder closed the connection.' });
-    expect(holder.killed).toEqual(['sb-1']);
+    expect(holder.killed).toEqual(['vc-1']);
   });
 
   it("keeps a start unconfirmed at once when the holder's connection has closed, rather than looking until the start deadline", async () => {
@@ -537,11 +537,11 @@ describe('CodeModeRunner.start', () => {
     holder.screen = () => Promise.reject(new HolderError(UNANSWERED));
 
     expect(await runner().start(ACTION)).toEqual({ error: `The session did not start within 60 seconds: ${UNANSWERED}` });
-    expect(holder.killed).toEqual(['sb-1']);
+    expect(holder.killed).toEqual(['vc-1']);
   });
 
   it('says so when ending a refused start fails too', async () => {
-    holder.screens.set('sb-1', OFF);
+    holder.screens.set('vc-1', OFF);
     holder.failKill = 'Access is denied.';
 
     expect(await runner().start(ACTION)).toEqual({ error: expect.stringMatching(/Starting with the ordinary tools\. Ending it failed too: Access is denied\.$/) as unknown });
@@ -557,8 +557,8 @@ describe('CodeModeRunner.start', () => {
   });
 
   it('fails a start the holder refused, but keeps one whose spawn answer was lost unconfirmed, since the process may run', async () => {
-    holder.spawn = () => Promise.reject(new HolderError('A session sb-1 is already held.', true));
-    expect(await runner().start(ACTION)).toEqual({ error: 'A session sb-1 is already held.' });
+    holder.spawn = () => Promise.reject(new HolderError('A session vc-1 is already held.', true));
+    expect(await runner().start(ACTION)).toEqual({ error: 'A session vc-1 is already held.' });
 
     holder.spawn = (request) => {
       holder.entries.push(entry(request.session));
@@ -572,7 +572,7 @@ describe('CodeModeRunner.start', () => {
   });
 
   it('keeps a start unconfirmed when its check throws after the spawn', async () => {
-    holder.screens.set('sb-1', { head: '', text: '' });
+    holder.screens.set('vc-1', { head: '', text: '' });
     const failing = runner({ sleep: () => Promise.reject(new Error('The timer was cancelled.')) });
 
     expect(await failing.start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The timer was cancelled.' });
@@ -580,21 +580,21 @@ describe('CodeModeRunner.start', () => {
   });
 
   it('names a missing bare executable from the Linux terminal exit', async () => {
-    holder.screens.set('sb-1', { head: '', text: 'execvp(3) failed.: No such file or directory' });
+    holder.screens.set('vc-1', { head: '', text: 'execvp(3) failed.: No such file or directory' });
     holder.spawn = async request => {
-      holder.entries.push({ ...entry(request.session, true), cwd: switchboardFolder });
+      holder.entries.push({ ...entry(request.session, true), cwd: volantFolder });
       return { session: request.session, pid: 100 };
     };
     expect(await runner({ claudePath: () => 'missing-claude' }).start(ACTION)).toEqual({ error: 'Claude Code was not found at missing-claude. Install it or set sessions.claudePath.' });
   });
 
   it('names an absolute missing executable before asking the holder to spawn', async () => {
-    const missing = join(switchboardFolder, 'missing', 'claude');
+    const missing = join(volantFolder, 'missing', 'claude');
     expect(await runner({ claudePath: () => missing }).start(ACTION)).toEqual({ error: `Claude Code was not found at ${missing}. Install it or set sessions.claudePath.` });
   });
 
   it('generates the session ID and launch when the action names none', async () => {
-    holder.screens.set('sb-1', ON);
+    holder.screens.set('vc-1', ON);
     marker('new-id', { event: 'UserPromptSubmit', launch: 'new-id' });
 
     const { nativeSessionId: _native, launchId: _launch, ...action } = ACTION;
@@ -605,14 +605,14 @@ describe('CodeModeRunner.start', () => {
 
 describe('CodeModeRunner.observe', () => {
   it('lists held sessions with the state of their own launch\'s marker, and leaves out exited and unheld ones', async () => {
-    holder.entries = [entry('sb-1'), entry('sb-2', true)];
+    holder.entries = [entry('vc-1'), entry('vc-2', true)];
     marker(NATIVE, { event: 'Stop', launch: LAUNCH });
 
-    expect(await runner().observe([session(), session({ id: 'sb-2' }), session({ id: 'sb-3' })])).toEqual({ sessions: [{ sessionId: 'sb-1', state: 'idle', detail: null }], identities: [], idle: [], idleSince: { 'sb-1': 1_000 } });
+    expect(await runner().observe([session(), session({ id: 'vc-2' }), session({ id: 'vc-3' })])).toEqual({ sessions: [{ sessionId: 'vc-1', state: 'idle', detail: null }], identities: [], idle: [], idleSince: { 'vc-1': 1_000 } });
   });
 
   it('keeps the last state when no marker of the launch exists, and reads a promptless resume as idle (mechanics M68)', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     marker(NATIVE, { event: 'Stop', launch: 'older' });
 
     expect(await runner().observe([session({ state: 'waiting', stateDetail: PERMISSION_PROMPT })])).toMatchObject({ sessions: [{ state: 'waiting', detail: PERMISSION_PROMPT }] });
@@ -622,7 +622,7 @@ describe('CodeModeRunner.observe', () => {
   });
 
   it('reads a fresh start as running and leaves the state as it was after a compaction (mechanics M65)', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
     expect(await runner().observe([session({ state: 'starting' })])).toMatchObject({ sessions: [{ state: 'running' }] });
 
@@ -631,7 +631,7 @@ describe('CodeModeRunner.observe', () => {
   });
 
   it('takes no resumed ID as a change while the session\'s own marker remains, as for a nested claude -p --resume', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     marker(NATIVE, { event: 'PostToolBatch', launch: LAUNCH });
     marker('resumed-elsewhere', { event: 'SessionStart', source: 'resume', launch: LAUNCH, startSource: 'resume' });
 
@@ -639,7 +639,7 @@ describe('CodeModeRunner.observe', () => {
   });
 
   it('keeps a session waiting on its start prompt when its screen cannot be read', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
 
     expect(await runner().observe([session({ state: 'waiting', stateDetail: START_PROMPT })])).toMatchObject({ sessions: [{ state: 'waiting', detail: START_PROMPT }] });
@@ -647,7 +647,7 @@ describe('CodeModeRunner.observe', () => {
   });
 
   it('reports an ID change in the terminal as a fork, but not a nested claude -p run (mechanics M73, M77)', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     marker('nested', { event: 'Stop', launch: LAUNCH, startSource: null });
 
     expect(await runner().observe([session()])).toMatchObject({ identities: [] });
@@ -657,11 +657,11 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session()])).toMatchObject({ identities: [] });
 
     roster = [{ sessionId: 'cleared-id', pid: 100 }];
-    expect((await runner().observe([session()]) as { identities: unknown[] }).identities).toEqual([{ sessionId: 'sb-1', nativeSessionId: 'cleared-id', shortId: 'cleared-', state: 'running', detail: null }]);
+    expect((await runner().observe([session()]) as { identities: unknown[] }).identities).toEqual([{ sessionId: 'vc-1', nativeSessionId: 'cleared-id', shortId: 'cleared-', state: 'running', detail: null }]);
   });
 
   it('follows the ID the roster lists for the held process when a nested resumed run left a marker too', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     marker('nested-resumed', { event: 'Stop', launch: LAUNCH, startSource: 'resume' });
     marker('cleared-id', { event: 'SessionStart', source: 'clear', launch: LAUNCH, startSource: 'clear' });
     roster = [{ sessionId: 'nested-resumed' }, { sessionId: 'cleared-id', pid: 100 }];
@@ -670,20 +670,20 @@ describe('CodeModeRunner.observe', () => {
   });
 
   it('fails and ends a session that started on a prompt when its first marker comes without Code Mode', async () => {
-    holder.entries = [entry('sb-1')];
-    holder.screens.set('sb-1', { head: 'no banner', text: '' });
+    holder.entries = [entry('vc-1')];
+    holder.screens.set('vc-1', { head: 'no banner', text: '' });
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
 
     expect(await runner().observe([session({ state: 'waiting', stateDetail: START_PROMPT })])).toMatchObject({ sessions: [{ state: 'failed', detail: expect.stringContaining('without Code Mode') as unknown }] });
-    expect(holder.killed).toEqual(['sb-1']);
+    expect(holder.killed).toEqual(['vc-1']);
 
-    holder.entries = [entry('sb-1')];
-    holder.screens.set('sb-1', ON);
+    holder.entries = [entry('vc-1')];
+    holder.screens.set('vc-1', ON);
     expect(await runner().observe([session({ state: 'waiting', stateDetail: START_PROMPT })])).toMatchObject({ sessions: [{ state: 'running', detail: null }] });
   });
 
   it('takes the first marker of a session without Code Mode that started on a prompt as its state, without looking for Code Mode', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
 
     expect(await runner().observe([session({ state: 'waiting', stateDetail: START_PROMPT, providerRecord: heldRecord(false) })])).toMatchObject({ sessions: [{ state: 'running', detail: null }] });
@@ -706,11 +706,11 @@ describe('CodeModeRunner.observe', () => {
     holder.list = () => Promise.reject(new HolderError(UNANSWERED));
 
     expect(await runner().observe([session()])).toEqual({ error: UNANSWERED });
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder did not answer.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal holder did not answer.' }]);
   });
 
   it('keeps a session waiting on its start prompt when the holder does not answer its screen read', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     holder.screen = () => Promise.reject(new HolderError(UNANSWERED));
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
 
@@ -721,56 +721,56 @@ describe('CodeModeRunner.observe', () => {
   it('names held sessions with no terminal attached and no input or output for the idle limit (PRD R95)', async () => {
     clock = CODE_MODE_IDLE_MS + 1_000;
     holder.entries = [
-      { ...entry('sb-1'), lastOutputAt: clock - CODE_MODE_IDLE_MS },
-      { ...entry('sb-2'), lastOutputAt: clock - CODE_MODE_IDLE_MS, clients: 1 },
-      { ...entry('sb-3'), lastInputAt: clock - CODE_MODE_IDLE_MS + 1 },
-      { ...entry('sb-4'), startedAt: clock - CODE_MODE_IDLE_MS + 1 },
+      { ...entry('vc-1'), lastOutputAt: clock - CODE_MODE_IDLE_MS },
+      { ...entry('vc-2'), lastOutputAt: clock - CODE_MODE_IDLE_MS, clients: 1 },
+      { ...entry('vc-3'), lastInputAt: clock - CODE_MODE_IDLE_MS + 1 },
+      { ...entry('vc-4'), startedAt: clock - CODE_MODE_IDLE_MS + 1 },
     ];
 
-    const observed = await runner().observe(['sb-1', 'sb-2', 'sb-3', 'sb-4'].map((id) => session({ id, state: 'idle' })));
+    const observed = await runner().observe(['vc-1', 'vc-2', 'vc-3', 'vc-4'].map((id) => session({ id, state: 'idle' })));
 
-    expect(observed).toMatchObject({ idle: ['sb-1'] });
+    expect(observed).toMatchObject({ idle: ['vc-1'] });
   });
 
   it('measures a held session idle from its turn-end marker, not the output Claude repaints after it (PRD R95, mechanics M161)', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 5_000 });
     // The update check's repaint, long after the turn ended.
-    holder.entries = [{ ...entry('sb-1'), lastOutputAt: clock - 1_000 }];
+    holder.entries = [{ ...entry('vc-1'), lastOutputAt: clock - 1_000 }];
 
-    expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: ['sb-1'], idleSince: { 'sb-1': 5_000 } });
+    expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: ['vc-1'], idleSince: { 'vc-1': 5_000 } });
   });
 
   it('starts the idle time at a turn end the roster read finds, though the stored state is older (PRD R95)', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: clock - 1_000 });
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
 
-    expect(await runner().observe([session({ state: 'idle', stateAt: 0 })])).toMatchObject({ idle: [], idleSince: { 'sb-1': clock - 1_000 } });
+    expect(await runner().observe([session({ state: 'idle', stateAt: 0 })])).toMatchObject({ idle: [], idleSince: { 'vc-1': clock - 1_000 } });
   });
 
   it('counts input after the turn end, and a turn end only while it is the latest marker (PRD R95)', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 1_000 });
-    holder.entries = [{ ...entry('sb-1'), lastInputAt: clock - 2_000 }];
+    holder.entries = [{ ...entry('vc-1'), lastInputAt: clock - 2_000 }];
 
-    expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [], idleSince: { 'sb-1': clock - 2_000 } });
+    expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [], idleSince: { 'vc-1': clock - 2_000 } });
 
     // A failed turn is a turn end too.
     marker(NATIVE, { event: 'StopFailure', launch: LAUNCH, at: 1_000, error: 'rate_limit' });
-    holder.entries = [{ ...entry('sb-1'), lastOutputAt: clock - 1_000 }];
+    holder.entries = [{ ...entry('vc-1'), lastOutputAt: clock - 1_000 }];
 
-    expect(await runner().observe([session({ state: 'failed' })])).toMatchObject({ idle: ['sb-1'] });
+    expect(await runner().observe([session({ state: 'failed' })])).toMatchObject({ idle: ['vc-1'] });
   });
 
   it('counts output when the latest marker is no turn end: a turn running, a compaction or another launch (PRD R95)', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
-    holder.entries = [{ ...entry('sb-1'), lastOutputAt: clock - 1_000 }];
+    holder.entries = [{ ...entry('vc-1'), lastOutputAt: clock - 1_000 }];
 
     for (const fields of [{ event: 'PostToolBatch', launch: LAUNCH }, { event: 'SessionStart', source: 'compact', launch: LAUNCH }, { event: 'Stop', launch: 'other-launch' }, { event: 'Stop', launch: LAUNCH, backgroundTasks: 1 }]) {
       marker(NATIVE, { ...fields, at: 1_000 });
 
-      expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [], idleSince: { 'sb-1': clock - 1_000 } });
+      expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [], idleSince: { 'vc-1': clock - 1_000 } });
     }
   });
 
@@ -778,14 +778,14 @@ describe('CodeModeRunner.observe', () => {
     hooks = false;
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 1_000 });
-    holder.entries = [{ ...entry('sb-1'), lastOutputAt: clock - 1_000 }];
+    holder.entries = [{ ...entry('vc-1'), lastOutputAt: clock - 1_000 }];
 
     expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [] });
   });
 
   it('names a session idle past the limit only after a turn end the flow applied while hooks are on, and in any state while they are off (PRD R95)', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
-    holder.entries = [{ ...entry('sb-1'), lastOutputAt: 1_000 }];
+    holder.entries = [{ ...entry('vc-1'), lastOutputAt: 1_000 }];
     marker(NATIVE, { event: 'PostToolBatch', launch: LAUNCH, at: 1_000 });
 
     expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ sessions: [{ state: 'running' }], idle: [] });
@@ -793,23 +793,23 @@ describe('CodeModeRunner.observe', () => {
     // A turn end this read finds waits for the flow to apply it, with any limit read after it.
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 1_000 });
     expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ sessions: [{ state: 'idle' }], idle: [] });
-    expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: ['sb-1'] });
+    expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: ['vc-1'] });
 
     hooks = false;
-    expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ idle: ['sb-1'] });
+    expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ idle: ['vc-1'] });
   });
 
   it('reads the terminals attached to a held session and its last input, none for an exited one or a gone holder, and fails a failed read', async () => {
-    holder.entries = [{ ...entry('sb-1'), clients: 2 }, { ...entry('sb-2', true), clients: 1 }];
+    holder.entries = [{ ...entry('vc-1'), clients: 2 }, { ...entry('vc-2', true), clients: 1 }];
 
     holder.entries[0]!.lastInputAt = 900;
     holder.entries[0]!.lastOutputAt = 950;
-    expect(await runner().heldActivity('sb-1')).toEqual({ clients: 2, lastInputAt: 900, lastOutputAt: 950 });
-    expect(await runner().heldActivity('sb-2')).toEqual({ clients: 0, lastInputAt: null, lastOutputAt: null });
+    expect(await runner().heldActivity('vc-1')).toEqual({ clients: 2, lastInputAt: 900, lastOutputAt: 950 });
+    expect(await runner().heldActivity('vc-2')).toEqual({ clients: 0, lastInputAt: null, lastOutputAt: null });
     lookup = { gone: true };
-    expect(await runner().heldActivity('sb-1')).toEqual({ clients: 0, lastInputAt: null, lastOutputAt: null });
+    expect(await runner().heldActivity('vc-1')).toEqual({ clients: 0, lastInputAt: null, lastOutputAt: null });
     lookup = { error: 'The terminal holder holds its lock but does not answer.' };
-    expect(await runner().heldActivity('sb-1')).toEqual({ error: 'The terminal holder holds its lock but does not answer.' });
+    expect(await runner().heldActivity('vc-1')).toEqual({ error: 'The terminal holder holds its lock but does not answer.' });
   });
 
   it('reads markers of its sessions\' own launches only, and none with hooks off', () => {
@@ -829,26 +829,26 @@ describe('CodeModeRunner.observe', () => {
 
 describe('CodeModeRunner stop, resume and reconcile', () => {
   it('stops by killing the session in the holder; an unheld session or a gone holder has stopped already', async () => {
-    holder.entries = [entry('sb-1')];
-    expect(await runner().stop({ sessionId: 'sb-1', shortId: null }, 'operator')).toBeNull();
-    expect(holder.killed).toEqual(['sb-1']);
-    expect(await runner().stop({ sessionId: 'sb-9', shortId: null }, 'operator')).toBeNull();
+    holder.entries = [entry('vc-1')];
+    expect(await runner().stop({ sessionId: 'vc-1', shortId: null }, 'operator')).toBeNull();
+    expect(holder.killed).toEqual(['vc-1']);
+    expect(await runner().stop({ sessionId: 'vc-9', shortId: null }, 'operator')).toBeNull();
 
-    holder.entries = [entry('sb-1')];
-    holder.failKill = 'Session sb-1 did not exit within 15 seconds.';
-    expect(await runner().stop({ sessionId: 'sb-1', shortId: null }, 'operator')).toEqual({ error: 'Session sb-1 did not exit within 15 seconds.' });
+    holder.entries = [entry('vc-1')];
+    holder.failKill = 'Session vc-1 did not exit within 15 seconds.';
+    expect(await runner().stop({ sessionId: 'vc-1', shortId: null }, 'operator')).toEqual({ error: 'Session vc-1 did not exit within 15 seconds.' });
 
     lookup = { gone: true };
-    expect(await runner().stop({ sessionId: 'sb-1', shortId: null }, 'operator')).toBeNull();
+    expect(await runner().stop({ sessionId: 'vc-1', shortId: null }, 'operator')).toBeNull();
   });
 
   it('fails a stop while the holder runs the session under another launch than the stop names, and stops it once that program has exited', async () => {
-    const target = { sessionId: 'sb-1', shortId: null, launchId: 'launch-1' };
+    const target = { sessionId: 'vc-1', shortId: null, launchId: 'launch-1' };
 
-    holder.entries = [{ ...entry('sb-1'), owner: { session: 'sb-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent', launch: 'launch-2' } }];
+    holder.entries = [{ ...entry('vc-1'), owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent', launch: 'launch-2' } }];
     // The holder's answer to a kill under a launch its program was not spawned for.
-    holder.failKill = 'No session sb-1 is held under launch launch-1.';
-    expect(await runner().stop(target, 'operator')).toEqual({ error: 'The terminal holder runs session sb-1 under another launch than launch-1, so it was not stopped.' });
+    holder.failKill = 'No session vc-1 is held under launch launch-1.';
+    expect(await runner().stop(target, 'operator')).toEqual({ error: 'The terminal holder runs session vc-1 under another launch than launch-1, so it was not stopped.' });
     // Once the other launch's program has exited, nothing of the session runs.
     holder.entries[0]!.exitedAt = 5;
     expect(await runner().stop(target, 'operator')).toBeNull();
@@ -861,7 +861,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
 
   it('starts a promptless session that ended before its first message again under its session ID, since it has no transcript to resume (mechanics M87)', async () => {
-    const fresh = { contract: 'Report with …', name: 'switchboard · ad-hoc · adhoc 3' };
+    const fresh = { contract: 'Report with …', name: 'volant · ad-hoc · adhoc 3' };
 
     expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'haiku', 'label', 'l2', fresh)).toEqual({ launchId: 'l2' });
     expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', cwd: 'D:/work', workItemId: 1 }, NATIVE));
@@ -900,7 +900,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
   it('resumes an ended session in the holder with a new launch and no prompt', async () => {
     expect(await runner().resumeHeld(session(), 'auto', 'haiku', 'label')).toEqual({ launchId: 'new-id' });
-    expect(holder.spawned[0]).toMatchObject({ session: 'sb-1', label: 'label', owner: { session: 'sb-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', 'haiku', join('D:/work', '.wip', 'artifacts', 'w1')), env: { SWITCHBOARD_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
+    expect(holder.spawned[0]).toMatchObject({ session: 'vc-1', label: 'label', owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', 'haiku', join('D:/work', '.wip', 'artifacts', 'w1')), env: { VOLANT_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', null, 'label')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
   });
@@ -909,8 +909,8 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     holder.spawn = () => Promise.reject(new HolderError('The terminal holder did not answer spawn within 20 seconds; it may have acted on it.'));
     expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l1')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal holder did not answer spawn within 20 seconds; it may have acted on it.' });
 
-    holder.spawn = () => Promise.reject(new HolderError('Session sb-1 is already held.', true));
-    expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l2')).toEqual({ error: 'Session sb-1 is already held.' });
+    holder.spawn = () => Promise.reject(new HolderError('Session vc-1 is already held.', true));
+    expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l2')).toEqual({ error: 'Session vc-1 is already held.' });
 
     holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, true));
     expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l3')).toEqual({ error: 'The terminal holder closed the connection.' });
@@ -919,11 +919,11 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   });
 
   it('settles sessions a stopped server left starting with the same check', async () => {
-    holder.entries = [entry('sb-1'), entry('sb-2'), entry('sb-4'), entry('sb-6')];
-    holder.screens.set('sb-1', ON);
-    holder.screens.set('sb-2', OFF);
-    holder.screens.set('sb-4', { head: '', text: '' });
-    holder.screens.set('sb-6', { head: 'no banner', text: '' });
+    holder.entries = [entry('vc-1'), entry('vc-2'), entry('vc-4'), entry('vc-6')];
+    holder.screens.set('vc-1', ON);
+    holder.screens.set('vc-2', OFF);
+    holder.screens.set('vc-4', { head: '', text: '' });
+    holder.screens.set('vc-6', { head: 'no banner', text: '' });
     marker(NATIVE, { event: 'Stop', launch: LAUNCH });
     marker('six', { event: 'Stop', launch: LAUNCH });
     clock = 5_000;
@@ -931,57 +931,57 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(
       await runner().reconcile([
         session({ state: 'starting' }),
-        session({ id: 'sb-2', state: 'starting' }),
-        session({ id: 'sb-3', state: 'starting' }),
-        session({ id: 'sb-4', state: 'starting', nativeSessionId: 'other' }),
-        session({ id: 'sb-5', state: 'starting', nativeSessionId: null }),
-        session({ id: 'sb-6', state: 'starting', nativeSessionId: 'six' }),
+        session({ id: 'vc-2', state: 'starting' }),
+        session({ id: 'vc-3', state: 'starting' }),
+        session({ id: 'vc-4', state: 'starting', nativeSessionId: 'other' }),
+        session({ id: 'vc-5', state: 'starting', nativeSessionId: null }),
+        session({ id: 'vc-6', state: 'starting', nativeSessionId: 'six' }),
       ]),
     ).toEqual([
-      { sessionId: 'sb-1', started: { shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE } },
-      { sessionId: 'sb-2', failed: expect.stringMatching(/^Code Mode \(experimental\) isn't available/) as unknown },
-      { sessionId: 'sb-3', failed: 'The server stopped while the session was starting.' },
-      { sessionId: 'sb-4', pending: 'The session is still starting.' },
-      { sessionId: 'sb-5', failed: 'The server stopped while the session was starting.' },
-      { sessionId: 'sb-6', failed: 'Claude started the session without Code Mode: its output has no "Code Mode (experimental) is on" line.' },
+      { sessionId: 'vc-1', started: { shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE } },
+      { sessionId: 'vc-2', failed: expect.stringMatching(/^Code Mode \(experimental\) isn't available/) as unknown },
+      { sessionId: 'vc-3', failed: 'The server stopped while the session was starting.' },
+      { sessionId: 'vc-4', pending: 'The session is still starting.' },
+      { sessionId: 'vc-5', failed: 'The server stopped while the session was starting.' },
+      { sessionId: 'vc-6', failed: 'Claude started the session without Code Mode: its output has no "Code Mode (experimental) is on" line.' },
     ]);
-    expect(holder.killed).toEqual(['sb-2', 'sb-6']);
+    expect(holder.killed).toEqual(['vc-2', 'vc-6']);
     expect(holder.killLaunches).toEqual([LAUNCH, LAUNCH]);
   });
 
   it('keeps a start pending while the holder lists its program as still starting, reading no screen and ending nothing', async () => {
-    holder.entries = [{ ...entry('sb-1'), pid: 0, starting: true }];
-    holder.screen = () => Promise.reject(new Error('No session sb-1 is held.'));
+    holder.entries = [{ ...entry('vc-1'), pid: 0, starting: true }];
+    holder.screen = () => Promise.reject(new Error('No session vc-1 is held.'));
     clock = 5_000;
 
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The session is still starting.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The session is still starting.' }]);
     expect(holder.killed).toEqual([]);
   });
 
   it('keeps a start pending when the holder lists it but its screen read is never sent, as from a holder of another protocol', async () => {
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     holder.screen = () => Promise.reject(new HolderError('The terminal holder speaks protocol 9, not 2.', false, true));
     clock = 5_000;
 
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder speaks protocol 9, not 2.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal holder speaks protocol 9, not 2.' }]);
   });
 
   it('settles a starting session without Code Mode on its marker alone', async () => {
-    holder.entries = [entry('sb-1')];
-    holder.screens.set('sb-1', { head: 'no banner', text: '' });
+    holder.entries = [entry('vc-1')];
+    holder.screens.set('vc-1', { head: 'no banner', text: '' });
     marker(NATIVE, { event: 'Stop', launch: LAUNCH });
     clock = 5_000;
 
-    expect(await runner().reconcile([session({ state: 'starting', providerRecord: heldRecord(false) })])).toEqual([{ sessionId: 'sb-1', started: { shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE } }]);
+    expect(await runner().reconcile([session({ state: 'starting', providerRecord: heldRecord(false) })])).toEqual([{ sessionId: 'vc-1', started: { shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE } }]);
     expect(holder.killed).toEqual([]);
   });
 
   it('fails starting sessions when the holder is gone, and waits when it does not answer', async () => {
     lookup = { gone: true };
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', failed: 'The server stopped while the session was starting.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', failed: 'The server stopped while the session was starting.' }]);
 
     lookup = { error: 'The terminal holder did not answer.' };
-    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder did not answer.' }]);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'vc-1', pending: 'The terminal holder did not answer.' }]);
   });
 });
 
@@ -990,19 +990,19 @@ describe('CodeModeRunner resume support (PRD R95)', () => {
   const row = (pid: number, created: string) => ({ pid, ppid: 1, created, memoryBytes: 0 });
 
   it("carries a held session's process tree when the holder gives one", async () => {
-    holder.entries = [{ ...entry('sb-1'), tree: TREE }, entry('sb-2')];
+    holder.entries = [{ ...entry('vc-1'), tree: TREE }, entry('vc-2')];
 
-    const observed = await runner().observe([session(), session({ id: 'sb-2' })]);
+    const observed = await runner().observe([session(), session({ id: 'vc-2' })]);
 
-    expect(observed).toMatchObject({ sessions: [{ sessionId: 'sb-1', tree: TREE }, { sessionId: 'sb-2' }] });
+    expect(observed).toMatchObject({ sessions: [{ sessionId: 'vc-1', tree: TREE }, { sessionId: 'vc-2' }] });
     expect('error' in observed ? null : observed.sessions[1]).not.toHaveProperty('tree');
   });
 
   it('names held sessions idle after the idle limit it was given', async () => {
     clock = 61_000;
-    holder.entries = [{ ...entry('sb-1'), lastOutputAt: 1_000 }, { ...entry('sb-2'), lastOutputAt: 2_000 }];
+    holder.entries = [{ ...entry('vc-1'), lastOutputAt: 1_000 }, { ...entry('vc-2'), lastOutputAt: 2_000 }];
 
-    expect(await runner({ idleMs: 60_000 }).observe(['sb-1', 'sb-2'].map((id) => session({ id, state: 'idle' })))).toMatchObject({ idle: ['sb-1'] });
+    expect(await runner({ idleMs: 60_000 }).observe(['vc-1', 'vc-2'].map((id) => session({ id, state: 'idle' })))).toMatchObject({ idle: ['vc-1'] });
   });
 
   it('finds the members of a tree that still run with the same creation time, not a reused pid', async () => {
@@ -1032,9 +1032,9 @@ describe('CodeModeRunner resume support (PRD R95)', () => {
           killed.push(pid);
           return failing.includes(pid) ? { error: 'Access is denied.' } : null;
         },
-      }).stop({ sessionId: 'sb-1', shortId: null, lastTree: TREE }, 'operator');
+      }).stop({ sessionId: 'vc-1', shortId: null, lastTree: TREE }, 'operator');
 
-    holder.entries = [entry('sb-1')];
+    holder.entries = [entry('vc-1')];
     expect(await stop([])).toBeNull();
     expect(killed).toEqual([100, 102]);
     expect(holder.killed).toEqual([]);
@@ -1063,7 +1063,7 @@ describe('CodeModeRunner resume support (PRD R95)', () => {
       return null;
     };
 
-    expect(await runner({ processes, killTree }).stop({ sessionId: 'sb-1', shortId: null, lastTree: [{ pid: 100, created: '133' }, { pid: 101, created: '134' }] }, 'operator')).toBeNull();
+    expect(await runner({ processes, killTree }).stop({ sessionId: 'vc-1', shortId: null, lastTree: [{ pid: 100, created: '133' }, { pid: 101, created: '134' }] }, 'operator')).toBeNull();
     expect(killed).toEqual([100]);
     expect(reads).toBe(2);
   });
@@ -1080,7 +1080,7 @@ describe('CodeModeRunner resume support (PRD R95)', () => {
       return null;
     };
 
-    expect(await runner({ processes, killTree }).stop({ sessionId: 'sb-1', shortId: null, lastTree: [{ pid: 100, created: '133' }, { pid: 101, created: '134' }] }, 'operator')).toBeNull();
+    expect(await runner({ processes, killTree }).stop({ sessionId: 'vc-1', shortId: null, lastTree: [{ pid: 100, created: '133' }, { pid: 101, created: '134' }] }, 'operator')).toBeNull();
     expect(killed).toEqual([100]);
   });
 
@@ -1098,7 +1098,7 @@ describe('CodeModeRunner resume support (PRD R95)', () => {
       return null;
     };
 
-    expect(await runner({ processes, killTree }).stop({ sessionId: 'sb-1', shortId: null, lastTree: [{ pid: 1000, created: '10' }, { pid: 2000, created: '20' }, { pid: 3000, created: '30' }] }, 'operator')).toBeNull();
+    expect(await runner({ processes, killTree }).stop({ sessionId: 'vc-1', shortId: null, lastTree: [{ pid: 1000, created: '10' }, { pid: 2000, created: '20' }, { pid: 3000, created: '30' }] }, 'operator')).toBeNull();
     expect(killed).toEqual([2000]);
   });
 
@@ -1114,7 +1114,7 @@ describe('CodeModeRunner resume support (PRD R95)', () => {
       return { error: 'Access is denied.' };
     };
 
-    expect(await runner({ processes, killTree }).stop({ sessionId: 'sb-1', shortId: null, lastTree: [{ pid: 100, created: '5' }, { pid: 101, created: '5' }] }, 'operator')).toEqual({ error: 'Processes 100, 101 could not be ended: Access is denied.' });
+    expect(await runner({ processes, killTree }).stop({ sessionId: 'vc-1', shortId: null, lastTree: [{ pid: 100, created: '5' }, { pid: 101, created: '5' }] }, 'operator')).toEqual({ error: 'Processes 100, 101 could not be ended: Access is denied.' });
     expect(killed).toEqual([100, 101]);
     expect(reads).toBe(3);
   });
@@ -1134,12 +1134,12 @@ describe('CodeModeRunner resume support (PRD R95)', () => {
       return null;
     };
 
-    expect(await runner({ processes, killTree }).stop({ sessionId: 'sb-1', shortId: null, lastTree: tree }, 'operator')).toBeNull();
+    expect(await runner({ processes, killTree }).stop({ sessionId: 'vc-1', shortId: null, lastTree: tree }, 'operator')).toBeNull();
     expect(killed).toEqual([100]);
     expect(reads).toBe(2);
   });
 
   it('fails a leftover stop when the process table cannot be read', async () => {
-    expect(await runner({ processes: async () => ({ error: 'Access is denied.' }) }).stop({ sessionId: 'sb-1', shortId: null, lastTree: TREE }, 'operator')).toEqual({ error: 'The process table could not be read: Access is denied.' });
+    expect(await runner({ processes: async () => ({ error: 'Access is denied.' }) }).stop({ sessionId: 'vc-1', shortId: null, lastTree: TREE }, 'operator')).toEqual({ error: 'The process table could not be read: Access is denied.' });
   });
 });

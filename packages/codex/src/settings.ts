@@ -1,5 +1,5 @@
-import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
-import type { ProviderValues } from '@switchboard/domain/contract/provider';
+import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
+import type { ProviderValues } from '@volant/domain/contract/provider';
 
 /** The modes a background Codex session can finish in; the others need a person to approve each action (mechanics M31). */
 export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermissions'] as const;
@@ -16,7 +16,7 @@ const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your
 /** Codex's settings in settings.json's `sessions` object: its program path, and its session defaults under `sessions.codex`. */
 export const CODEX_SETTINGS: ProviderSettings = {
   fields: [
-    { key: 'codexPath', label: 'Codex path', type: 'path', help: 'Its full path, when Switchboard’s PATH does not include it, as for a Codex installed through nvm.', default: 'codex', advanced: true },
+    { key: 'codexPath', label: 'Codex path', type: 'path', help: 'Its full path, when Volant Code’s PATH does not include it, as for a Codex installed through nvm.', default: 'codex', advanced: true },
     { key: 'codex.model', label: 'Model', type: 'text', default: '', hint: "Codex's default" },
     { key: 'codex.permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES },
   ],

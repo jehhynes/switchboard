@@ -6,7 +6,7 @@ import ts from 'typescript';
 export function checkCoreTestDependencies(root) {
   const dir = 'packages/core';
   const pkg = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
-  const allowed = new Set([pkg.name, ...Object.keys({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies }), ...(pkg.switchboard?.testDependencies ?? [])]);
+  const allowed = new Set([pkg.name, ...Object.keys({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies }), ...(pkg.volant?.testDependencies ?? [])]);
   const failures = [];
 
   function scan(path, inTest = false) {
@@ -20,7 +20,7 @@ export function checkCoreTestDependencies(root) {
         const missing = new Set();
         const imported = (node) => {
           if (!node || !(ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) return;
-          const name = /^(@switchboard\/[^/]+)(?:\/|$)/.exec(node.text)?.[1];
+          const name = /^(@volant\/[^/]+)(?:\/|$)/.exec(node.text)?.[1];
           if (name && !allowed.has(name)) missing.add(name);
         };
         const visit = (node) => {
@@ -31,7 +31,7 @@ export function checkCoreTestDependencies(root) {
           ts.forEachChild(node, visit);
         };
         visit(source);
-        for (const name of missing) failures.push(`${file} imports ${name}, absent from packages/core/package.json dependencies and switchboard.testDependencies`);
+        for (const name of missing) failures.push(`${file} imports ${name}, absent from packages/core/package.json dependencies and volant.testDependencies`);
       }
     }
   }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Shown as Page } from '../../test/pageFixtures.js';
-import type { MessageView } from '@switchboard/shared/routes/conversationRoutes';
+import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { failureOf } from '../../connection/request.js';
 import type { Answer } from '../../connection/request.js';
 import { h } from 'preact';
@@ -213,7 +213,7 @@ describe('the composer', () => {
     expect(send().disabled).toBe(true);
     type('fix the bug');
     expect(send().disabled).toBe(false);
-    expect(JSON.parse(localStorage.getItem('switchboard.drafts')!)).toEqual({ 1: 'fix the bug' });
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)).toEqual({ 1: 'fix the bug' });
 
     // Shift+Enter adds a line, so it sends nothing.
     const newLine = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, cancelable: true });
@@ -232,7 +232,7 @@ describe('the composer', () => {
     expect(box.value).toBe('');
     expect(box.readOnly).toBe(false);
     expect(host.classList.contains('sending')).toBe(false);
-    expect(localStorage.getItem('switchboard.drafts')).toBe('{}');
+    expect(localStorage.getItem('volant.drafts')).toBe('{}');
     close();
   });
 
@@ -322,7 +322,7 @@ describe('the composer', () => {
     expect(box.value).toBe('fix it and test it');
     expect([box.selectionStart, box.selectionEnd, box.selectionDirection]).toEqual([1, 4, 'backward']);
     expect(host.querySelector<HTMLElement>('.live-words')!.hidden).toBe(true);
-    expect(JSON.parse(localStorage.getItem('switchboard.dictated')!)).toEqual([1]);
+    expect(JSON.parse(localStorage.getItem('volant.dictated')!)).toEqual([1]);
 
     mic()!.click();
     expect(FakeRecognition.last!.stopped).toBe(true);
@@ -1044,18 +1044,18 @@ describe('attaching files from the composer', () => {
     // Nothing goes while a file is still on its way.
     expect(send.disabled).toBe(true);
 
-    uploads[0]!.answer(200, { path: 'C:\\Temp\\switchboard-pasted\\attached-1-notes_one.txt', image: false });
-    uploads[1]!.answer(200, { path: 'C:\\Temp\\switchboard-pasted\\pasted-1.png', image: true });
+    uploads[0]!.answer(200, { path: 'C:\\Temp\\volant-pasted\\attached-1-notes_one.txt', image: false });
+    uploads[1]!.answer(200, { path: 'C:\\Temp\\volant-pasted\\pasted-1.png', image: true });
     await flush();
     expect(chipNames(composer)).toEqual([['notes one.txt', 'codicon codicon-file'], ['shot.png', 'codicon codicon-file-media']]);
     expect(send.disabled).toBe(false);
 
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flush();
-    expect(sends()[0]).toMatchObject({ scopeGen: 3, sessionId: 's', launch: 'L', text: 'Look at these @"C:/Temp/switchboard-pasted/attached-1-notes_one.txt" @"C:/Temp/switchboard-pasted/pasted-1.png"' });
+    expect(sends()[0]).toMatchObject({ scopeGen: 3, sessionId: 's', launch: 'L', text: 'Look at these @"C:/Temp/volant-pasted/attached-1-notes_one.txt" @"C:/Temp/volant-pasted/pasted-1.png"' });
     expect(chipNames(composer)).toEqual([]);
     expect(composer.querySelector<HTMLElement>('.attachments')!.hidden).toBe(true);
-    expect(JSON.parse(localStorage.getItem('switchboard.attachments') ?? '{}')).toEqual({});
+    expect(JSON.parse(localStorage.getItem('volant.attachments') ?? '{}')).toEqual({});
 
     // Files alone make a message.
     pick(composer, [notes]);

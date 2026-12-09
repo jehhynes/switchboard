@@ -1,6 +1,6 @@
-import { markOf, needsYou } from '@switchboard/domain/list/group';
-import { MARK_TITLES } from '@switchboard/shared/list/marks';
-import type { Mark } from '@switchboard/shared/list/marks';
+import { markOf, needsYou } from '@volant/domain/list/group';
+import { MARK_TITLES } from '@volant/shared/list/marks';
+import type { Mark } from '@volant/shared/list/marks';
 import type { Snapshot, WorkItemView } from '../read-model/snapshot.js';
 
 /**
@@ -29,7 +29,7 @@ export function needsReason(item: WorkItemView): string {
   return MARK_TITLES[markOf(item) as Mark];
 }
 
-/** The needs-you message for a work item that started needing the operator, such as `Switchboard: Fix the inbox badge — Approve to send`. */
+/** The needs-you message for a work item that started needing the operator, such as `Volant Code: Fix the inbox badge — Approve to send`. */
 export function needsMessage(item: WorkItemView): string {
-  return `Switchboard: ${item.ticket.title} — ${needsReason(item)}`;
+  return `Volant Code: ${item.ticket.title} — ${needsReason(item)}`;
 }

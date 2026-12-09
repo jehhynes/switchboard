@@ -1,4 +1,4 @@
-import { parseConfig, type Issue } from '@switchboard/shared/routes/settingsRoutes';
+import { parseConfig, type Issue } from '@volant/shared/routes/settingsRoutes';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -83,7 +83,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     // An error on no field shows in the page's list, with where settings.json is.
     state.page = 'source:github';
     state.issues = [issue('sources.github.labels.acme/app', 'sources.github.labels.acme/app must be lowercase.')];
-    expect(settingsPage(state, 'GitHub', sourceFields(state, 'github'), [], []).errors).toEqual(['sources.github.labels.acme/app must be lowercase. Fix it in settings.json: C:/home/.switchboard/settings.json']);
+    expect(settingsPage(state, 'GitHub', sourceFields(state, 'github'), [], []).errors).toEqual(['sources.github.labels.acme/app must be lowercase. Fix it in settings.json: C:/home/.volant/settings.json']);
   });
 
   it.each(PLACEMENT.map((entry) => [entry.name, entry]))('places the issues of %s on the fields, pages and playbook fields it placed their messages on by their text', (_name, entry) => {

@@ -5,8 +5,8 @@ import { DIFF_BUDGET, evictions, MAX_IN_FLIGHT, rowKey, wantedIndexes } from './
 import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { RepositorySlice } from '../files/repository.js';
-import { DIFF } from '@switchboard/shared/routes/changeRoutes';
-import type { ChangeRow, ChangesList, DiffData } from '@switchboard/shared/routes/changeRoutes';
+import { DIFF } from '@volant/shared/routes/changeRoutes';
+import type { ChangeRow, ChangesList, DiffData } from '@volant/shared/routes/changeRoutes';
 import { errorOf, onlyRange } from '../files/repositoryModel.js';
 import type { RowContent } from '../diff/types.js';
 import { listeners } from '../shell/listeners.js';

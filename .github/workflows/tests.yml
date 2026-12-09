@@ -61,4 +61,4 @@ jobs:
           key: extension-chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Find or install Chromium for the packaged extension
         run: node packages/web/scripts/check-extension.mjs --find-chromium || npx --no-install playwright-core install --no-shell chromium
-      - run: npm run check:extension --workspace @switchboard/web
+      - run: npm run check:extension --workspace @volant/web

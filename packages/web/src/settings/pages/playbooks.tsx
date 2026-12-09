@@ -1,5 +1,5 @@
-import { playbookOptions, reportTools } from '@switchboard/domain/reports/reports';
-import { type Json, type JsonObject, clone } from '@switchboard/shared/routes/settingsRoutes';
+import { playbookOptions, reportTools } from '@volant/domain/reports/reports';
+import { type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
 import { Errors } from '../fieldRows.js';
 import { type Field, SEGMENT, type Section, type SectionView, defaultProvider, fieldView, getAt, isObject, json, providerName, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
@@ -337,7 +337,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     path: 'template',
     label: 'Prompt',
     kind: 'prompt',
-    help: `Variables: ${state.config.templateVariables.map((name) => `{{${name}}}`).join(' ')}. Switchboard adds the commands for the checked reports, with stage and link.`,
+    help: `Variables: ${state.config.templateVariables.map((name) => `{{${name}}}`).join(' ')}. Volant Code adds the commands for the checked reports, with stage and link.`,
   };
 
   if (playbook.kind === 'unknown') {

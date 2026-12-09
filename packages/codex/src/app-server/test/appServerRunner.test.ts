@@ -9,7 +9,7 @@ import type { AppServer, Json } from '../appServer.js';
 const clean:Array<()=>void>=[];afterEach(()=>clean.splice(0).forEach(f=>f()));
 describe('Codex structured inputs',()=>{
   it('attaches existing image mentions once, including quoted paths, while keeping ordinary text and file mentions',()=>{
-    const dir=mkdtempSync(join(tmpdir(),'sb-input-'));clean.push(()=>rmSync(dir,{recursive:true,force:true}));
+    const dir=mkdtempSync(join(tmpdir(),'vc-input-'));clean.push(()=>rmSync(dir,{recursive:true,force:true}));
     mkdirSync(join(dir,'with space'));writeFileSync(join(dir,'with space','image.png'),'image');writeFileSync(join(dir,'note.txt'),'note');
     const text='Look at @"with space/image.png" and @"with space/image.png" with @note.txt and @missing.png';
     expect(codexInput(text,dir)).toEqual([{type:'text',text},{type:'localImage',path:join(dir,'with space','image.png')}]);
@@ -55,7 +55,7 @@ describe("a thread's start settings (mechanics M108)", () => {
     const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
     const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto', model: null }) });
     expect(runner.startSettings({ ...(session as object), nativeSessionId: 'thread-9' } as never)).toEqual({ model: null, effort: null, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: null, mode: 'default' });
-    await runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'sb-start-')), permissionMode: 'bypassPermissions', model: null, prompt: '', name: 'n' } as never);
+    await runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'vc-start-')), permissionMode: 'bypassPermissions', model: null, prompt: '', name: 'n' } as never);
     await runner.configure(session);
     expect(runner.startSettings(session)).toEqual({ model: 'gpt-a', effort: null, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access', network: null, mode: 'default' });
   });

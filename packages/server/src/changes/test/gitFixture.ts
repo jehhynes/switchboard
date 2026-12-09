@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
  * replaced by an empty file, so autocrlf and other settings do not change what git prints.
  */
 export function isolateGit(): void {
-  const home = mkdtempSync(join(tmpdir(), 'sb-git-home-'));
+  const home = mkdtempSync(join(tmpdir(), 'vc-git-home-'));
   const ceiling = process.env['GIT_CEILING_DIRECTORIES'] || tmpdir();
 
   for (const name of Object.keys(process.env)) {
@@ -51,7 +51,7 @@ function repoAt(root: string): Repo {
 
 /** Builds a repository with one commit, which `work` and `origin/main` name, holding `files`, in four git commands. */
 function buildRepo(files: Record<string, string | Buffer>): Repo {
-  const repo = repoAt(mkdtempSync(join(tmpdir(), 'sb-changes-')));
+  const repo = repoAt(mkdtempSync(join(tmpdir(), 'vc-changes-')));
 
   made.push(repo.root);
   repo.git('init', '-q', '-b', 'work');
@@ -99,7 +99,7 @@ export function copyOf(key: string, build: () => Repo): Repo {
     templates.set(key, template);
   }
 
-  const root = mkdtempSync(join(tmpdir(), 'sb-changes-'));
+  const root = mkdtempSync(join(tmpdir(), 'vc-changes-'));
 
   made.push(root);
   cpSync(template.root, root, { recursive: true, preserveTimestamps: true });

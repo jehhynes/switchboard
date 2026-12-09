@@ -168,7 +168,7 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
 
       if (!read) {
         wanted = null;
-        showToast('Switchboard could not find the reply that asked these questions.');
+        showToast('Volant Code could not find the reply that asked these questions.');
         return;
       }
 

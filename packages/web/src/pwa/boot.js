@@ -2,7 +2,7 @@
   var boot = document.getElementById('boot');
   var timer = setTimeout(fail, 8000);
   function fail() {
-    if (!window.switchboardStarted && boot !== null) {
+    if (!window.volantStarted && boot !== null) {
       clearTimeout(timer);
       boot.className = 'failed';
     }

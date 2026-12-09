@@ -42,7 +42,7 @@ export function embeddingHandlers(routes: Promise<ServerRoutes>): MessageHandler
     update: (id, url) => chrome.tabs.update(id, { active: true, ...(url === undefined ? {} : { url }) }),
     focus: (window) => chrome.windows.update(window, { focused: true }),
   }));
-  const cleanup = (run: Promise<unknown>): void => { void run.catch((error: unknown) => console.error('Switchboard could not clear iframe rules', error)); };
+  const cleanup = (run: Promise<unknown>): void => { void run.catch((error: unknown) => console.error('Volant Code could not clear iframe rules', error)); };
   const request: MessageHandler<IframeSender> = (message, sender, sendResponse) => {
     const type = (message as { type?: unknown } | null)?.type;
     if (type !== 'iframe-enable' && type !== 'iframe-disable' && type !== 'iframe-launch' && type !== 'iframe-check') return false;

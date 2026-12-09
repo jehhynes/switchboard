@@ -1,4 +1,4 @@
-import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
+import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
 
 /**
  * A session's provider as its mark, with its name as the tooltip and the accessible name; a provider with no descriptor as its ID in text; an

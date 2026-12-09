@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/github",
+  "name": "@volant/github",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -26,8 +26,8 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/domain": "*",
-    "@switchboard/shared": "*"
+    "@volant/domain": "*",
+    "@volant/shared": "*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -69,7 +69,7 @@ describe('readDiff', gitTimeout, () => {
   });
 
   it('reads a file no further than its cap, however large it is when read', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'sb-capped-'));
+    const dir = mkdtempSync(join(tmpdir(), 'vc-capped-'));
 
     writeFileSync(join(dir, 'a'), 'x'.repeat(100));
     expect(await readCapped(join(dir, 'a'), 100)).toEqual(Buffer.from('x'.repeat(100)));
@@ -301,7 +301,7 @@ describe('the file view', gitTimeout, () => {
 
   it('refuses a link or a junction on the file-only path', async () => {
     const repo = busyRepo();
-    const outside = mkdtempSync(join(tmpdir(), 'sb-out-'));
+    const outside = mkdtempSync(join(tmpdir(), 'vc-out-'));
 
     writeFileSync(join(outside, 'secret.txt'), 'secret\n');
     symlinkSync(join(outside, 'secret.txt'), join(repo.root, 'link.txt'));

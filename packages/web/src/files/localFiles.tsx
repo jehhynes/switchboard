@@ -8,14 +8,14 @@ export type { LocalFileData } from './localLinks.js';
 import { localFileUrl, localMarkdown, shownPath } from './localLinks.js';
 import type { LocalFileData } from './localLinks.js';
 import { nextReadVersion } from './readVersion.js';
-import { LOCAL_FILE } from '@switchboard/shared/routes/fileRoutes';
-import type { LocalKind } from '@switchboard/shared/routes/fileRoutes';
+import { LOCAL_FILE } from '@volant/shared/routes/fileRoutes';
+import type { LocalKind } from '@volant/shared/routes/fileRoutes';
 import { read } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { FileSpec, FileViews } from './fileView.js';
 import { rendererOf } from './fileRenderers.js';
 import type { ViewKind } from './fileRenderers.js';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { Readable, Store } from '../shell/store.js';
 
 type LocalEntry = { readonly state: 'loading' } | { readonly state: 'ok'; readonly data: Readonly<LocalFileData>; readonly version: string; readonly etag: string | null } | { readonly state: 'error'; readonly error: string };

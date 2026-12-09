@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Ticket } from '@switchboard/domain/model';
-import { linkKindRegistry, linksIn } from '@switchboard/domain/links/linkKinds';
-import { githubLinkKinds } from '@switchboard/github/links';
+import type { Ticket } from '@volant/domain/model';
+import { linkKindRegistry, linksIn } from '@volant/domain/links/linkKinds';
+import { githubLinkKinds } from '@volant/github/links';
 import { describe, expect, it, vi } from 'vitest';
 import { parseZohoConfig } from '../config.js';
 import type { ZohoConfig } from '../config.js';
@@ -200,7 +200,7 @@ describe('ZohoSource.poll', () => {
     expect(await entered(pages([...noise(3), escalated]))).toBe(Date.parse('2026-09-10T00:00:00Z'));
     expect(await entered(pages(noise(3)))).toBe(Date.parse('2026-09-01T00:00:00Z'));
 
-    // Ten full pages without a scope change: unknown rather than the creation, so Switchboard keeps the time it has.
+    // Ten full pages without a scope change: unknown rather than the creation, so Volant Code keeps the time it has.
     const long = vi.fn<DeskGet>(async (path) =>
       path === '/teams' ? { json: fixture('teams') } : path.startsWith('/tickets/search') ? { json: { data } } : { json: noise(100) },
     );

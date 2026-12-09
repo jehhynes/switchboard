@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe('settings.json with the providers declaring their settings', () => {
   it.each(CASES.map((entry) => [entry.name, entry]))('loads %s with the recorded values and errors', (_name, entry) => {
-    const dir = join(temp.home, '.switchboard');
+    const dir = join(temp.home, '.volant');
 
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(entry.value, null, 2));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrast, DIM_CONTRAST, dimColor, dimCss, LightColors, lightColor, lightParams as mapParams, MINIMUM_CONTRAST, paletteRgb, terminalTheme, TERMINAL_VARIABLES } from '../consoleColors.js';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { TERMINAL } from './terminal.js';
 
 const lightParams = (params: string) => mapParams(params, TERMINAL.lightColors);
@@ -64,7 +64,7 @@ describe("the console's light colours", () => {
 
   it("reads xterm.js's theme from the page's terminal variables for the scheme, leaving out those the page does not set", () => {
     // A custom property's computed value keeps light-dark() as written.
-    const values: Record<string, string> = { '--sb-terminal-background': ' light-dark(#F8F8F8, #181818) ', '--sb-terminal-red': '#CD3131' };
+    const values: Record<string, string> = { '--vc-terminal-background': ' light-dark(#F8F8F8, #181818) ', '--vc-terminal-red': '#CD3131' };
     const style = { getPropertyValue: (name: string) => values[name] ?? '' };
 
     expect(terminalTheme(style, true)).toEqual({ background: '#F8F8F8', cursorAccent: '#F8F8F8', red: '#CD3131' });
@@ -73,7 +73,7 @@ describe("the console's light colours", () => {
   });
 
   it("keeps dim text in the light palette at 3:1 or more, below the other text's 4.5:1 so it still reads as dim", () => {
-    const declared = new Map([...PAGE_ASSETS['theme.css']!.body.matchAll(/(--sb-terminal-[\w-]+): ([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
+    const declared = new Map([...PAGE_ASSETS['theme.css']!.body.matchAll(/(--vc-terminal-[\w-]+): ([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
     const theme = terminalTheme({ getPropertyValue: (name: string) => declared.get(name) ?? '' }, true);
     const rgb = (colour: string): number[] => [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16));
     const background = rgb(theme['background']!);

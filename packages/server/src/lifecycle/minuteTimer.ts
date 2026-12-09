@@ -1,6 +1,6 @@
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
-import type { ProviderKind } from '@switchboard/domain/contract/provider';
-import type { Registry } from '@switchboard/shared/registry';
+import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { Registry } from '@volant/shared/registry';
 import type { Track } from '../activity.js';
 import type { LimitContinue } from '../sessions/limitContinue.js';
 

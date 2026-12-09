@@ -1,6 +1,6 @@
 // The list header's dialogs (architecture.md § Web page), drawn as the page's other dialogs: the one the `headerDialog` slice shows.
-import { EXTENSION_DOWNLOAD } from '@switchboard/shared/routes/pageRoutes';
-import type { PageHeader } from '@switchboard/shared/routes/listHeaderRoutes';
+import { EXTENSION_DOWNLOAD } from '@volant/shared/routes/pageRoutes';
+import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { HeldDialog } from '../console/heldSessions.js';
 import type { HeldSessions } from '../console/heldSessions.js';
 import { LogViewer } from '../log/logViewer.js';
@@ -31,8 +31,8 @@ function ExtensionDialog({ remote, dismiss }: { remote: boolean; dismiss: () => 
     >
       <p class="dialog-detail">
         {remote
-          ? 'The extension shows Switchboard on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Switchboard through this page, signed in as this browser is, so load it in this browser.'
-          : 'The extension shows Switchboard on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Switchboard on this computer.'}
+          ? 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code through this page, signed in as this browser is, so load it in this browser.'
+          : 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code on this computer.'}
       </p>
       <ol class="dialog-detail extension-steps">
         <li>Download the extension and extract the zip.</li>
@@ -40,7 +40,7 @@ function ExtensionDialog({ remote, dismiss }: { remote: boolean; dismiss: () => 
           Open <code>chrome://extensions</code> in Chrome or <code>edge://extensions</code> in Edge, and turn on Developer mode.
         </li>
         <li>
-          Select Load unpacked and choose the extracted <code>switchboard-extension</code> folder.
+          Select Load unpacked and choose the extracted <code>volant-extension</code> folder.
         </li>
       </ol>
     </Frame>

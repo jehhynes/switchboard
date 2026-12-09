@@ -1,12 +1,12 @@
 # Running a project in several environments
 
-This is a proposal for work that follows the migration to the architecture [architecture.md](architecture.md) describes. None of it is built, and [prd.md](prd.md) excludes it today: its Scope says Switchboard has no shared state or server, and its Non-goals exclude multi-machine operation. Adopting this proposal changes those statements and adds requirements; until then it binds nothing.
+This is a proposal for work that follows the migration to the architecture [architecture.md](architecture.md) describes. None of it is built, and [prd.md](prd.md) excludes it today: its Scope says Volant Code has no shared state or server, and its Non-goals exclude multi-machine operation. Adopting this proposal changes those statements and adds requirements; until then it binds nothing.
 
 The priority is simplicity. A simpler design that meets the goals replaces this one.
 
 ## Goals
 
-- One web page works with several environments that each run Switchboard.
+- One web page works with several environments that each run Volant Code.
 - Work is grouped into projects. The page shows one project's work items at a time, from every environment that runs the project, and nothing of one project shows in another.
 - A project's work items can run in different environments, for more capacity and for work only one environment can do, such as work that needs its computer's operating system or a local checkout.
 - The operator's tailnet stays the boundary (R115). Nothing is reachable from outside it.
@@ -17,7 +17,7 @@ Separating projects is for order, not security: one environment and one store ma
 
 | Term | Meaning |
 |---|---|
-| Environment | One install of Switchboard: one server with its own Switchboard folder, store and settings, reached at its own page address. A computer usually runs one; two Switchboard folders on one computer are two environments with two addresses. |
+| Environment | One install of Volant Code: one server with its own Volant Code folder, store and settings, reached at its own page address. A computer usually runs one; two Volant Code folders on one computer are two environments with two addresses. |
 | Project | A group of sources, repositories, playbooks and schedules, identified by its key in the settings file, such as `acme-storefront`, and shown by its name, such as "ACME Storefront". Every ticket and work item belongs to one project. The same key in two environments' settings files is the same project. |
 | Managing environment | The one environment that polls a project's sources for new work, triages its tickets, runs its schedules and starts its work automatically. The project's settings name it. |
 | Ticket lookup | A source's read of one ticket, which says of it what a poll would: whether it is in the assigned state, for which assignment, and its blockers. |
@@ -27,7 +27,7 @@ Separating projects is for order, not security: one environment and one store ma
 
 ### Environments stay independent
 
-Every environment runs the whole server as it is today: one server per Switchboard folder, one store, read-only sources. An environment's own page, opened with no other environment added, shows that environment's work alone.
+Every environment runs the whole server as it is today: one server per Volant Code folder, one store, read-only sources. An environment's own page, opened with no other environment added, shows that environment's work alone.
 
 Two things connect environments, and no others:
 
@@ -163,7 +163,7 @@ The conversation, Changes, Files, History and Console tabs do not change: each t
 
 ## What stays as it is
 
-The domain's transitions, providers, the terminal holder, the source and code host interfaces, the conversation service and the store need no change in kind. Each environment remains a complete Switchboard.
+The domain's transitions, providers, the terminal holder, the source and code host interfaces, the conversation service and the store need no change in kind. Each environment remains a complete Volant Code.
 
 ## Known gaps
 
@@ -189,13 +189,13 @@ The managing environment may later hand work to other environments without the o
 | Alternative | Why not |
 |---|---|
 | Every environment a full peer with signed, replicated logs and a movable coordinator role (the `environments` branch, where an environment is such a peer) | It keeps work running through the loss of any environment, which these goals do not ask for, at the cost of replication, forks, key management and relays. |
-| One central store for a project's tickets, work items and statuses, with environments running sessions against it | It removes the notice and the merged list, but no environment works while the store is unreachable, and one store per Switchboard folder cannot be shared over a network. |
+| One central store for a project's tickets, work items and statuses, with environments running sessions against it | It removes the notice and the merged list, but no environment works while the store is unreachable, and one store per Volant Code folder cannot be shared over a network. |
 | The page carries facts between servers | It works only while a page is open, and each added duty makes the page a coordinator. |
 | A channel on which one server instructs another | Each new need becomes a new command. Records an environment writes or reads keep every decision in the environment that acts on it. |
 | A notice that names only the ticket and hides the managing environment's work item | A late notice would hide a later assignment's work, and one arriving after an automatic start would hide a running session. |
 | Reading the one ticket by its URL to start it elsewhere | That read gives no assigned state and no blockers. |
 | An environment that does not manage a project runs the ordinary poll and keeps only its own tickets | Every environment would read the whole board at each interval on the operator's one source sign-in, and each thing a poll does, from arrivals to the pool, would need its own filter. |
-| A marker on the ticket in its source | Switchboard never writes to sources, and each source would need its own marker. |
+| A marker on the ticket in its source | Volant Code never writes to sources, and each source would need its own marker. |
 | The managing state kept in each environment's store | Nothing then prevents two managing environments or none, and no environment knows where the managing one is. |
 | A master that holds the list of environments a device uses | The device must hold a token per environment anyway, so a second list could only disagree with it. |
 | A master that merges the list or relays requests | The page already reaches every environment directly; merging on a server adds traffic and trust between servers for one view. |

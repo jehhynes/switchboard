@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
 import { FOLDER_CHECK_MS, OTHER_MODEL, RUN_AS_KEY } from '../newSession.js';
-import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 
@@ -23,8 +23,10 @@ describe('the list header (architecture.md § Web page)', () => {
     // The app's icon and name come first; page.css shows them only on a phone, where no window title names the app (the operator's decision).
     const title = host.querySelector('.list-header > .list-title:first-child');
 
-    expect(title?.textContent).toBe('Switchboard');
-    expect(title?.querySelector('img.list-title-icon')?.getAttribute('src')).toBe('switchboard-small.svg');
+    expect(title?.textContent).toBe('Volant Code');
+    expect(title?.querySelector('img.list-title-icon')?.getAttribute('src')).toBe('icons/icon-16.png');
+    // The pixel-fitted drawing for each density: 16 px at 1x, 32 at 2x, 48 at 3x.
+    expect(title?.querySelector('img.list-title-icon')?.getAttribute('srcset')).toBe('icons/icon-32.png 2x, icons/icon-48.png 3x');
     expect(title?.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(buttons.map((one) => one.getAttribute('aria-label'))).toEqual(['gh', 'Zoho Desk', 'jira']);
     expect(buttons[0]!.title).toBe('gh: on\nClick to stop polling gh');
@@ -377,7 +379,7 @@ describe('the list header (architecture.md § Web page)', () => {
     replies.push({ status: 500, body: { error: 'disk full' } });
     releases.shift()!();
     await settle();
-    expect(root.querySelector('.search-note')?.textContent).toBe('Switchboard could not search further back: disk full');
+    expect(root.querySelector('.search-note')?.textContent).toBe('Volant Code could not search further back: disk full');
     await click('[data-action="list-search-further"]');
     replies.push({ status: 200, body: { rows: [], more: false } });
     releases.shift()!();
@@ -398,8 +400,8 @@ describe('the list header (architecture.md § Web page)', () => {
     releases.shift()!();
     await settle();
     expect(root.textContent).not.toContain('Unreadable row');
-    expect(root.querySelector('.search-note')?.textContent).toBe('Switchboard could not search further back: That did not work. Try again.');
-    expect(warn.mock.calls).toEqual([[expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-search answered in another form: rows: \[0\] /)]]);
+    expect(root.querySelector('.search-note')?.textContent).toBe('Volant Code could not search further back: That did not work. Try again.');
+    expect(warn.mock.calls).toEqual([[expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-search answered in another form: rows: \[0\] /)]]);
     second.close();
   });
 
@@ -464,13 +466,13 @@ describe('the list header (architecture.md § Web page)', () => {
     await click('.more-menu [data-action="list-extension"]');
     expect(root.querySelector('.more-menu')).toBeNull();
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Get the browser extension');
-    expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('href')).toBe('/page/switchboard-extension.zip');
-    expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('download')).toBe('switchboard-extension.zip');
-    expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toContain('reaches Switchboard on this computer');
+    expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('href')).toBe('/page/volant-extension.zip');
+    expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('download')).toBe('volant-extension.zip');
+    expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toContain('reaches Volant Code on this computer');
     expect([...root.querySelectorAll('#list-dialog .extension-steps li')].map((li) => li.textContent)).toEqual([
       'Download the extension and extract the zip.',
       'Open chrome://extensions in Chrome or edge://extensions in Edge, and turn on Developer mode.',
-      'Select Load unpacked and choose the extracted switchboard-extension folder.',
+      'Select Load unpacked and choose the extracted volant-extension folder.',
     ]);
     expect(posts.map((one) => one.url)).not.toContain('/v1/conversation/page-extension');
     await click('#list-dialog .dialog-close');
@@ -716,7 +718,7 @@ describe('the list header (architecture.md § Web page)', () => {
     await flush();
     expect(root.querySelectorAll('.held-row')).toHaveLength(0);
     expect(root.querySelector('.dialog-error')?.textContent).toBe('That did not work. Try again.');
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/held-list answered in another form: held: \[0\] item: /));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/held-list answered in another form: held: \[0\] item: /));
     page.close();
   });
 
@@ -1260,8 +1262,8 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
     // With no places, the folder is the header's first repo root, not the unread answer's.
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/w1');
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /));
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-folders answered in another form: recent: /));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-folders answered in another form: recent: /));
     root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rendered();
 
@@ -1277,9 +1279,9 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
     expect(sent('select')).toHaveLength(0);
     expect(warn.mock.calls.map(([line]) => line)).toEqual([
-      expect.stringMatching(/^Switchboard: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /),
-      expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-folders answered in another form: recent: /),
-      expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-new-session answered in another form: workItemId: /),
+      expect.stringMatching(/^Volant Code: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /),
+      expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-folders answered in another form: recent: /),
+      expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-new-session answered in another form: workItemId: /),
     ]);
     page.close();
   });

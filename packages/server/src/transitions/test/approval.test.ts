@@ -76,7 +76,7 @@ describe('approval reports (PRD R23, R31)', () => {
     const start = only(h.act({ type: 'approve', workItemId: item }), 'start-session');
     expect(start).toMatchObject({ kind: 'task', sessionId: 's2' });
     expect(start.prompt).toBe('/review-pr pr:123 publish');
-    expect(start.contract).toMatch(/^Report to Switchboard with these commands:\n- .* stage s2 </);
+    expect(start.contract).toMatch(/^Report to Volant Code with these commands:\n- .* stage s2 </);
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ prompt: '/review-pr pr:123 publish' });
 

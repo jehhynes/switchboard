@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { ConversationMessage, TranscriptCheckpoint } from '@switchboard/domain/conversation/conversation';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { ConversationChange, ConversationStore, SessionLog, Via } from '@switchboard/domain/contract/conversation';
-import { parseReply, stripAside } from '@switchboard/shared/conversation/replyTags';
-import { stripMessageTags } from '@switchboard/shared/conversation/messageTags';
+import type { ConversationMessage, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { ConversationChange, ConversationStore, SessionLog, Via } from '@volant/domain/contract/conversation';
+import { parseReply, stripAside } from '@volant/shared/conversation/replyTags';
+import { stripMessageTags } from '@volant/shared/conversation/messageTags';
 import { ScreenHold } from './screenHold.js';
 import type { HoldOptions } from './screenHold.js';
 import { drawnKeysOf, keyOf } from './replyMatching.js';

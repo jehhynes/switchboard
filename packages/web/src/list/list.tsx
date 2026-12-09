@@ -1,9 +1,9 @@
 // The page's list of work items (architecture.md § Web page).
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { MARK_ICONS, SPINNING_MARKS } from '@switchboard/shared/list/marks';
+import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
 import { bandOpen, rowKey } from './listState.js';
-import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageGroup, PageHeader, PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { SourceLogo, themeColor } from './listHeader.js';
 import { WindowRows } from './windowRows.js';
 import { kept } from '../shell/island.js';
@@ -307,7 +307,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  */
 export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: Readonly<Record<string, SourceIcon>> = {}, closeOn: (row: string) => string = () => ''): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
-    return filtering ? null : <p class="empty">No work items yet. They appear here when Switchboard starts one.</p>;
+    return filtering ? null : <p class="empty">No work items yet. They appear here when Volant Code starts one.</p>;
   }
 
   return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} />;

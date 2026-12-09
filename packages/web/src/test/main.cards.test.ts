@@ -1,15 +1,15 @@
 import { join } from 'node:path';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../conversation/timelineModel.js';
-import { parseQuestions } from '@switchboard/shared/conversation/questions';
+import { parseQuestions } from '@volant/shared/conversation/questions';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
 import { rendered } from './rendered.js';
 import { act } from 'preact/test-utils';
 import { artifact, FakeSource, listGroup, listRow, message, questionsOf, reply, resizeTo, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
-import type { MessageView, ReplyView } from '@switchboard/shared/routes/conversationRoutes';
-import type { CardDraft, QuestionsView } from '@switchboard/shared/routes/questionRoutes';
+import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
+import type { CardDraft, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -240,7 +240,7 @@ describe('the page in use', () => {
       await flush();
       await flush();
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(2);
-      expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Switchboard could not find the reply that asked these questions.');
+      expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Volant Code could not find the reply that asked these questions.');
       expect(scrolled).toEqual(['reply:r1']);
 
       // So does a read answered in a form the page does not read, here one that says whether there is more in words: the reply it holds is not taken.
@@ -252,10 +252,10 @@ describe('the page in use', () => {
       await flush();
       await flush();
       await flush();
-      expect(warn.mock.calls).toEqual([['Switchboard: /v1/conversation/history answered in another form: more: Expected true or false.']]);
+      expect(warn.mock.calls).toEqual([['Volant Code: /v1/conversation/history answered in another form: more: Expected true or false.']]);
       warn.mockRestore();
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(3);
-      expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Switchboard could not find the reply that asked these questions.');
+      expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Volant Code could not find the reply that asked these questions.');
       expect(scrolled).toEqual(['reply:r1']);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
@@ -1128,7 +1128,7 @@ describe('the page in use', () => {
       await pop;
       await rendered();
       expect(root.classList.contains('listing')).toBe(true);
-      history.pushState({ switchboardConversation: true }, '', '#w=2');
+      history.pushState({ volantConversation: true }, '', '#w=2');
       pop = popped();
       history.back();
       await pop;
@@ -1381,7 +1381,7 @@ describe('the page in use', () => {
     // Six lines fold after two whole lines and a third fading out.
     const fade = root.querySelector<HTMLElement>('li[data-id="r2"] .reply-fade')!;
     expect(root.querySelector('li[data-id="r2"]')!.classList.contains('folded')).toBe(true);
-    expect([fade.style.getPropertyValue('--sb-fade-height'), fade.style.getPropertyValue('--sb-fade-solid')]).toEqual(['56px', '36px']);
+    expect([fade.style.getPropertyValue('--vc-fade-height'), fade.style.getPropertyValue('--vc-fade-solid')]).toEqual(['56px', '36px']);
     expect(observed.map((text) => text.closest<HTMLElement>('li.reply')!.dataset['id'])).toEqual(['r2']);
     // Opened, it is no longer observed either.
     await click('li[data-id="r2"] .reply-fade');
@@ -1575,9 +1575,9 @@ describe('the page in use', () => {
     page.close();
 
     // A paired device's old choices are ignored: it follows the settings too.
-    localStorage.setItem('switchboard.briefReplies', '1');
-    localStorage.setItem('switchboard.expandReplies', '0');
-    localStorage.setItem('switchboard.messageDetails', '1');
+    localStorage.setItem('volant.briefReplies', '1');
+    localStorage.setItem('volant.expandReplies', '0');
+    localStorage.setItem('volant.messageDetails', '1');
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
     const paired = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false });
 

@@ -316,7 +316,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
 
   // The maximized column ends this far above the page's bottom while the mic is on, so the composer shows below it (shell.css).
-  const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => root.style.setProperty('--sb-composer-height', `${hosts.composer.offsetHeight}px`)) : null;
+  const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => root.style.setProperty('--vc-composer-height', `${hosts.composer.offsetHeight}px`)) : null;
 
   composerSized?.observe(hosts.composer);
   signal.addEventListener('abort', () => composerSized?.disconnect());

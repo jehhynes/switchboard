@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Session } from '@switchboard/domain/model';
+import type { Session } from '@volant/domain/model';
 import { SessionTitles } from '../sessionTitles.js';
 
 const session = (id: string, provider: string, nativeSessionId: string) => ({ id, provider, nativeSessionId, retiredIds: [], cwd: 'D:/repo' });

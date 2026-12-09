@@ -1,12 +1,12 @@
-import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { LogLevel } from '@volant/domain/contract/log';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { join } from 'node:path';
-import { answers } from '@switchboard/core/folders/answers';
-import { lockAddress } from '@switchboard/core/folders/hookFolders';
-import { switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { answers } from '@volant/core/folders/answers';
+import { lockAddress } from '@volant/core/folders/hookFolders';
+import { volantFolderOf } from '@volant/core/folders/paths';
 import { lockAddress as folderLockAddress } from './processLock.js';
 
 /** How often the supervisor checks the server lock. */
@@ -26,9 +26,9 @@ export interface StoppedRecord {
   reason: string;
 }
 
-/** `<home folder>/.switchboard/server-stopped.json`: the last server stopped on purpose, so the supervisor does not start another. */
+/** `<home folder>/.volant/server-stopped.json`: the last server stopped on purpose, so the supervisor does not start another. */
 export function stoppedPath(home: string): string {
-  return join(switchboardFolderOf(home), 'server-stopped.json');
+  return join(volantFolderOf(home), 'server-stopped.json');
 }
 
 /** Written by a server that stops on purpose before it lets go of its lock; a restart onto a new build is not a stop. */
@@ -69,11 +69,11 @@ export function supervisorAddress(home: string, platform: NodeJS.Platform = proc
 const STOP_LINE = 'stop';
 
 /**
- * `<home folder>/.switchboard/supervisor-token`: the secret a stop request must carry, readable only by its user, because any local account can reach
+ * `<home folder>/.volant/supervisor-token`: the secret a stop request must carry, readable only by its user, because any local account can reach
  * an abstract socket.
  */
 export function supervisorTokenPath(home: string): string {
-  return join(switchboardFolderOf(home), 'supervisor-token');
+  return join(volantFolderOf(home), 'supervisor-token');
 }
 
 function listenSupervisor(address: string, token: string, onStop: () => void): Promise<Server | null> {
@@ -108,7 +108,7 @@ function listenSupervisor(address: string, token: string, onStop: () => void): P
   });
 }
 
-/** Holds the supervisor lock of a Switchboard folder, or null when another supervisor holds it. A `stop` line with the token file's secret calls `onStop`. */
+/** Holds the supervisor lock of a Volant Code folder, or null when another supervisor holds it. A `stop` line with the token file's secret calls `onStop`. */
 export async function holdSupervisorLock(home: string, onStop: () => void): Promise<Server | null> {
   const token = randomBytes(24).toString('hex');
   const socketServer = await listenSupervisor(supervisorAddress(home), token, onStop);
@@ -116,7 +116,7 @@ export async function holdSupervisorLock(home: string, onStop: () => void): Prom
   if (socketServer !== null) {
     const path = supervisorTokenPath(home);
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     writeFileSync(`${path}.${process.pid}.tmp`, token, { mode: 0o600 });
     renameSync(`${path}.${process.pid}.tmp`, path);
   }
@@ -125,11 +125,11 @@ export async function holdSupervisorLock(home: string, onStop: () => void): Prom
 }
 
 /**
- * `<home folder>/.switchboard/supervisor-off`: written by `server.js autostart off` on Windows before it deletes the task, so a supervisor the task had
+ * `<home folder>/.volant/supervisor-off`: written by `server.js autostart off` on Windows before it deletes the task, so a supervisor the task had
  * already launched, which has yet to take its lock, exits once it has; `autostart on` removes it.
  */
 export function supervisorOffPath(home: string): string {
-  return join(switchboardFolderOf(home), 'supervisor-off');
+  return join(volantFolderOf(home), 'supervisor-off');
 }
 
 /** Asks the supervisor of `home` to stop and waits until it has: true once stopped, false when none ran. */

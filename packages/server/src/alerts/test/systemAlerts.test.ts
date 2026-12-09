@@ -48,8 +48,9 @@ describe('toastInput', () => {
     ]);
     expect(TOAST_SCRIPT).not.toContain('INJECTED');
     expect(TOAST_SCRIPT).toContain('if (-not (Test-Path $key))');
-    expect(TOAST_SCRIPT).toContain("$key = 'HKCU:\\Software\\Classes\\AppUserModelId\\Switchboard'");
-    expect(TOAST_SCRIPT).toContain("CreateToastNotifier('Switchboard')");
+    expect(TOAST_SCRIPT).toContain("$key = 'HKCU:\\Software\\Classes\\AppUserModelId\\VolantCode'");
+    expect(TOAST_SCRIPT).toContain("-Name DisplayName -Value 'Volant Code'");
+    expect(TOAST_SCRIPT).toContain("CreateToastNotifier('VolantCode')");
     expect(TOAST_SCRIPT).toContain('[Console]::In.ReadToEnd()');
   });
 });
@@ -107,12 +108,12 @@ describe('systemNotifier', () => {
     systemNotifier((line) => logs.push(line), run, 'linux', {}, detach).notify([ALERT, { ...ALERT, workItemId: 8, title: 'Broken', url: 'http://x/page/#w=8' }], false);
     expect(calls).toEqual([]);
     expect(detached).toEqual([
-      { file: 'sh', args: ['-c', NOTIFY_SCRIPT, 'switchboard-notify', 'xdg-open', ALERT.url, '--app-name=Switchboard', '--hint=boolean:suppress-sound:true', '--', ALERT.title, 'Review, then approve'] },
-      { file: 'sh', args: ['-c', NOTIFY_SCRIPT, 'switchboard-notify', 'xdg-open', 'http://x/page/#w=8', '--app-name=Switchboard', '--hint=boolean:suppress-sound:true', '--', 'Broken', 'Review, then approve'] },
+      { file: 'sh', args: ['-c', NOTIFY_SCRIPT, 'volant-notify', 'xdg-open', ALERT.url, '--app-name=Volant Code', '--hint=boolean:suppress-sound:true', '--', ALERT.title, 'Review, then approve'] },
+      { file: 'sh', args: ['-c', NOTIFY_SCRIPT, 'volant-notify', 'xdg-open', 'http://x/page/#w=8', '--app-name=Volant Code', '--hint=boolean:suppress-sound:true', '--', 'Broken', 'Review, then approve'] },
     ]);
     expect(logs).toEqual(['system notification not shown (notify-send): Error: spawn sh ENOENT']);
     systemNotifier(() => {}, run, 'linux', {}, (file, args) => detached.push({ file, args })).notify([ALERT], true);
-    expect(detached[2]!.args.slice(5)).toEqual(['--app-name=Switchboard', '--', ALERT.title, 'Review, then approve']);
+    expect(detached[2]!.args.slice(5)).toEqual(['--app-name=Volant Code', '--', ALERT.title, 'Review, then approve']);
   });
 
   it('passes the title and reason to osascript as arguments on macOS, with the sound only when it may', async () => {

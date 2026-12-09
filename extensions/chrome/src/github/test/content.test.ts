@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MARK_GLYPHS } from '@switchboard/shared/list/marks';
-import { EXTRA_RANGE, EXTRA_UNICODE_RANGE, ICON_FONT } from '@switchboard/core/list/icons';
+import { MARK_GLYPHS } from '@volant/shared/list/marks';
+import { EXTRA_RANGE, EXTRA_UNICODE_RANGE, ICON_FONT } from '@volant/core/list/icons';
 
 const css = readFileSync(join(import.meta.dirname, '../content.css'), 'utf8');
 import { chromeManifest as manifest } from '../../manifest.mjs';
@@ -12,8 +12,8 @@ describe("the extension's icon fonts", () => {
     const faces = [...css.matchAll(/@font-face \{([^}]*)\}/g)].map((face) => face[1]!.replace(/\s+/g, ' ').trim());
 
     expect(faces).toEqual([
-      "font-family: switchboard-codicon; src: url('chrome-extension://__MSG_@@extension_id__/codicon.ttf') format('truetype');",
-      `font-family: switchboard-codicon; src: url('chrome-extension://__MSG_@@extension_id__/${ICON_FONT}') format('truetype'); unicode-range: ${EXTRA_UNICODE_RANGE};`,
+      "font-family: volant-codicon; src: url('chrome-extension://__MSG_@@extension_id__/codicon.ttf') format('truetype');",
+      `font-family: volant-codicon; src: url('chrome-extension://__MSG_@@extension_id__/${ICON_FONT}') format('truetype'); unicode-range: ${EXTRA_UNICODE_RANGE};`,
     ]);
   });
 

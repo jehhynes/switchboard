@@ -1,4 +1,4 @@
-export const SERVER_NAME = 'switchboard';
+export const SERVER_NAME = 'volant';
 export const PROTOCOL = 1;
 /** The server's fixed loopback extension port, which the Chrome extension reads (PRD R56). */
 export const EXTENSION_PORT = 47615;

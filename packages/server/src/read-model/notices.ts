@@ -1,6 +1,6 @@
 import type { PageStateQueries } from '../db/pageState.js';
 import type { Snapshot } from './snapshot.js';
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import { isClientTerminal } from '../sessions/held.js';
 import { errorNotices, setupNotices } from './rows.js';
 
@@ -286,7 +286,7 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
     notices.push({
       id: `holder-older:${holder.installed ?? ''}`,
       class: 'action',
-      text: `Switchboard runs held sessions on an older build. Restart to update${resumed.length === 0 ? '' : resumed.length === 1 ? '; the session stops and resumes' : `; the ${resumed.length} sessions stop and resume`}.`,
+      text: `Volant Code runs held sessions on an older build. Restart to update${resumed.length === 0 ? '' : resumed.length === 1 ? '; the session stops and resumes' : `; the ${resumed.length} sessions stop and resume`}.`,
       dismiss: 'kept',
       action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart held sessions on the installed build?', detail: parts.filter((part) => part !== '').join(' '), action: 'Restart and resume' } },
     });

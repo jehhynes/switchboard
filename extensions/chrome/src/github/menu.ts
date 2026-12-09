@@ -1,7 +1,7 @@
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { itemHref } from './board.js';
 
-const ITEM = 'switchboard-menu-item';
+const ITEM = 'volant-menu-item';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Codicon (CC BY 4.0).
 const VSCODE =
@@ -37,7 +37,7 @@ function icon(doc: Document, path: string): SVGElement {
   return svg;
 }
 
-/** A Switchboard item made from a copy of one of GitHub's plain items, so it keeps GitHub's current styling. */
+/** A Volant Code item made from a copy of one of GitHub's plain items, so it keeps GitHub's current styling. */
 function menuItem(template: Element, label: string, iconPath: string, run: () => void): Element {
   const item = template.cloneNode(true) as Element;
 
@@ -72,7 +72,7 @@ function menuItem(template: Element, label: string, iconPath: string, run: () =>
 }
 
 /**
- * Keeps Open in Switchboard (PRD R69) after a divider at the bottom of a card's More actions menu or a table row's Row actions menu, for a
+ * Keeps Open in Volant Code (PRD R69) after a divider at the bottom of a card's More actions menu or a table row's Row actions menu, for a
  * card whose issue the server lists. A menu that already has it, or rightly has none, is left alone, so a pass that changes nothing makes no
  * mutation. A menu without a plain GitHub item to copy gets none.
  */
@@ -82,12 +82,12 @@ export function addMenuItems(doc: Document, list: Element, card: (url: string) =
   const url = owner === null ? undefined : itemHref(owner);
   const target = template !== null && url !== undefined && card(url) !== undefined ? { template, url } : null;
 
-  if (list.hasAttribute('data-switchboard-items') === (target !== null)) {
+  if (list.hasAttribute('data-volant-items') === (target !== null)) {
     return;
   }
 
   if (target === null) {
-    list.removeAttribute('data-switchboard-items');
+    list.removeAttribute('data-volant-items');
 
     for (const element of list.querySelectorAll(`:scope > .${ITEM}, :scope > .${ITEM}-divider`)) {
       element.remove();
@@ -96,7 +96,7 @@ export function addMenuItems(doc: Document, list: Element, card: (url: string) =
     return;
   }
 
-  list.setAttribute('data-switchboard-items', '');
+  list.setAttribute('data-volant-items', '');
 
   const divider = list.querySelector(':scope > li[data-component="ActionList.Divider"]')?.cloneNode(true) as Element | undefined;
   // The card is read again at the click, as GitHub can reuse the menu for another card. GitHub's menu closes on Escape and returns focus to its button.
@@ -109,10 +109,10 @@ export function addMenuItems(doc: Document, list: Element, card: (url: string) =
   };
 
   divider?.classList.add(`${ITEM}-divider`);
-  list.append(...(divider === undefined ? [] : [divider]), menuItem(target.template, 'Open in Switchboard', VSCODE, run));
+  list.append(...(divider === undefined ? [] : [divider]), menuItem(target.template, 'Open in Volant Code', VSCODE, run));
 }
 
-/** Adds Open in Switchboard to each card's or table row's actions menu GitHub has open in its portal; the page's pass runs it before GitHub's menu paints. */
+/** Adds Open in Volant Code to each card's or table row's actions menu GitHub has open in its portal; the page's pass runs it before GitHub's menu paints. */
 export function updateCardMenus(doc: Document, card: (url: string) => BoardTicket | undefined, open: (ticketUrl: string) => void): void {
   for (const list of doc.querySelectorAll('ul[role="menu"][aria-labelledby]')) {
     addMenuItems(doc, list, card, open);

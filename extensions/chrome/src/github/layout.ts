@@ -8,10 +8,10 @@ export type Layout = Record<LayoutSetting, boolean>;
  * Each setting's key in github.com's localStorage, which every repository's pages share. localStorage rather than chrome.storage,
  * because the Firefox build has no `storage` permission and a script at document_start must read it before GitHub paints.
  */
-export const LAYOUT_KEYS: Record<LayoutSetting, string> = { sidebarHidden: 'switchboard-sidebar-hidden', fullWidth: 'switchboard-full-width' };
+export const LAYOUT_KEYS: Record<LayoutSetting, string> = { sidebarHidden: 'volant-sidebar-hidden', fullWidth: 'volant-full-width' };
 
 /** The attribute on `<html>` that content.css reads for each setting. */
-export const LAYOUT_ATTRIBUTES: Record<LayoutSetting, string> = { sidebarHidden: 'data-switchboard-sidebar-hidden', fullWidth: 'data-switchboard-full-width' };
+export const LAYOUT_ATTRIBUTES: Record<LayoutSetting, string> = { sidebarHidden: 'data-volant-sidebar-hidden', fullWidth: 'data-volant-full-width' };
 
 /** An issue, or any tab of a pull request, such as `/pull/1/files`. */
 const CONVERSATION = /^\/[^/]+\/[^/]+\/(?:issues|pull)\/\d+(?:\/|$)/;
@@ -19,19 +19,19 @@ const CONVERSATION = /^\/[^/]+\/[^/]+\/(?:issues|pull)\/\d+(?:\/|$)/;
 /** The sidebar of an issue, and of a pull request's Overview tab; GitHub's other pull request tabs have none. */
 const SIDEBAR = '[data-testid="issue-viewer-metadata-container"], [data-testid="sticky-sidebar"]';
 
-export const LAYOUT_BUTTONS = 'switchboard-layout-buttons';
+export const LAYOUT_BUTTONS = 'volant-layout-buttons';
 
 /** Each button's codicon (as `MARK_GLYPHS`) and tooltip, by whether its setting is on. */
 const BUTTONS: Record<LayoutSetting, { name: string; on: { glyph: string; title: string }; off: { glyph: string; title: string } }> = {
   sidebarHidden: {
     name: 'Hide sidebar',
-    on: { glyph: '\u{ec00}', title: 'Show the sidebar (Switchboard)' }, // layout-sidebar-right-off
-    off: { glyph: '\u{ebf4}', title: 'Hide the sidebar (Switchboard)' }, // layout-sidebar-right
+    on: { glyph: '\u{ec00}', title: 'Show the sidebar (Volant Code)' }, // layout-sidebar-right-off
+    off: { glyph: '\u{ebf4}', title: 'Hide the sidebar (Volant Code)' }, // layout-sidebar-right
   },
   fullWidth: {
     name: 'Full width',
-    on: { glyph: '\u{eb4d}', title: 'Limit the width (Switchboard)' }, // screen-normal
-    off: { glyph: '\u{eb4c}', title: 'Use the full width (Switchboard)' }, // screen-full
+    on: { glyph: '\u{eb4d}', title: 'Limit the width (Volant Code)' }, // screen-normal
+    off: { glyph: '\u{eb4c}', title: 'Use the full width (Volant Code)' }, // screen-full
   },
 };
 
@@ -88,10 +88,10 @@ function button(doc: Document, setting: LayoutSetting): HTMLButtonElement {
   const glyph = doc.createElement('span');
 
   element.type = 'button';
-  element.className = 'switchboard-layout-button';
-  element.dataset['switchboardLayout'] = setting;
+  element.className = 'volant-layout-button';
+  element.dataset['volantLayout'] = setting;
   element.setAttribute('aria-label', BUTTONS[setting].name);
-  glyph.className = 'switchboard-layout-glyph';
+  glyph.className = 'volant-layout-glyph';
   glyph.setAttribute('aria-hidden', 'true');
   element.append(glyph);
 
@@ -100,8 +100,8 @@ function button(doc: Document, setting: LayoutSetting): HTMLButtonElement {
 
 /** Shows each button's state: pressed, with its glyph and tooltip. The sidebar button shows only on a page with a sidebar. */
 function syncButtons(group: Element, layout: Layout, hasSidebar: boolean): void {
-  for (const element of group.querySelectorAll<HTMLButtonElement>('[data-switchboard-layout]')) {
-    const setting = element.dataset['switchboardLayout'] as LayoutSetting;
+  for (const element of group.querySelectorAll<HTMLButtonElement>('[data-volant-layout]')) {
+    const setting = element.dataset['volantLayout'] as LayoutSetting;
     const state = layout[setting] ? BUTTONS[setting].on : BUTTONS[setting].off;
     const glyph = element.firstElementChild!;
 
@@ -167,7 +167,7 @@ export function placeButtons(doc: Document, path: string, layout: Layout): void 
  * The event the board's content script dispatches on the document when it starts, to take over watching the layout in its pass over the page,
  * so the page keeps one observer. A page script could dispatch it too; that only stops this watch early, until the board's script starts its own.
  */
-export const LAYOUT_HANDOFF = 'switchboard-layout-handoff';
+export const LAYOUT_HANDOFF = 'volant-layout-handoff';
 
 /**
  * Applies the saved layout at once, before GitHub paints, and watches the page once its DOM is parsed. The manifest runs it in every frame,
@@ -226,13 +226,13 @@ export function watchLayout(
   };
 
   const onClick = (event: Event): void => {
-    const target = event.target instanceof Element ? event.target.closest<HTMLElement>(`.${LAYOUT_BUTTONS} [data-switchboard-layout]`) : null;
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>(`.${LAYOUT_BUTTONS} [data-volant-layout]`) : null;
 
     if (target === null) {
       return;
     }
 
-    const setting = target.dataset['switchboardLayout'] as LayoutSetting;
+    const setting = target.dataset['volantLayout'] as LayoutSetting;
 
     try {
       storage.setItem(LAYOUT_KEYS[setting], String(!readLayout(storage)[setting]));

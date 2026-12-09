@@ -1,7 +1,7 @@
 // The list's search (PRD R63): the `search` slice, which holds the box, the filter it applied, the searched range and the Done rows the server
 // found before the Done list, and the commands that change it. Only this module writes the slice; the list reads it through `filtered`.
-import type { PageGroup, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import { DONE_SEARCH } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import { DONE_SEARCH } from '@volant/shared/routes/listHeaderRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
@@ -131,7 +131,7 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get'>, post: Pos
 
     update({
       pending: false,
-      error: 'failed' in answer ? `Switchboard could not search further back: ${String(answer.failed.body['error'] ?? 'no answer')}` : null,
+      error: 'failed' in answer ? `Volant Code could not search further back: ${String(answer.failed.body['error'] ?? 'no answer')}` : null,
       older: 'failed' in answer ? [] : answer.value.rows,
       more: 'value' in answer && answer.value.more,
     });

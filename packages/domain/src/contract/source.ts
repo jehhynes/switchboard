@@ -1,6 +1,6 @@
 import type { Ticket, TicketBlocker } from '../model.js';
-import type { Field } from '@switchboard/shared/settings/field';
-import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { Field } from '@volant/shared/settings/field';
+import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 
 /** One ticket from a complete poll. A ticket of the source missing from the poll is not in the assigned state. */
 export interface PolledTicket {

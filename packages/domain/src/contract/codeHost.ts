@@ -1,4 +1,4 @@
-import type { PullState } from '@switchboard/shared/routes/changeRoutes';
+import type { PullState } from '@volant/shared/routes/changeRoutes';
 
 export interface StackPull {
   number: number;

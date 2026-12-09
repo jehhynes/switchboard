@@ -222,7 +222,7 @@ describe('mountChanges', () => {
     const placeholder = view.items[0]!.fileDiff;
 
     (view.options['onPostRender'] as (node: HTMLElement, instance: unknown) => void)(node, { fileDiff: placeholder });
-    expect(node.getAttribute('data-sb-item')).toBe('placeholder');
+    expect(node.getAttribute('data-vc-item')).toBe('placeholder');
     expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element)(placeholder).textContent).toBe('+3 · −1 · Loading…');
     expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element | null)(view.items[2]!.fileDiff)!.textContent).toBe('binary · Loading…');
     // A collapsed file is not read, so it does not say it is loading.
@@ -305,7 +305,7 @@ describe('mountChanges', () => {
     expect(css).toContain('--mix-light: 80%; --mix-dark: 85%;');
     expect(css).toContain('[data-line-type="change-addition"] { --diffs-diff-line-mix-target: light-dark(#9bb955, #347d39); }');
     expect(css).toContain('[data-line-type="change-deletion"] { --diffs-diff-line-mix-target: light-dark(#ff0000, #c93c37); }');
-    expect(css).toContain('--diffs-dark-bg: var(--sb-content)');
+    expect(css).toContain('--diffs-dark-bg: var(--vc-content)');
   });
 
   it('says why a collapsed file is large and how to read it in its header suffix', () => {

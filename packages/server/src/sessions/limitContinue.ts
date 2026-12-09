@@ -1,8 +1,8 @@
-import { givesUp, waitsOnLimit } from '@switchboard/domain/transitions/limit';
+import { givesUp, waitsOnLimit } from '@volant/domain/transitions/limit';
 import type { FlowEvent } from '../flow/flow.js';
 import type { Store } from '../db/store.js';
-import type { Observations } from '@switchboard/domain/contract/provider';
-import type { Session, SessionLimit } from '@switchboard/domain/model';
+import type { Observations } from '@volant/domain/contract/provider';
+import type { Session, SessionLimit } from '@volant/domain/model';
 
 const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.';
 
@@ -10,7 +10,7 @@ const CONTINUE_TEXT = 'Your usage limit has reset. Continue the task you were wo
 export interface LimitContinuePorts {
   sessions: Pick<Store['sessions'], 'activeSessions' | 'session' | 'sessionsFor'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
-  /** Whether Switchboard holds the session, so it types into it (`ProviderSessionView.held`); never into one in the operator's own window. */
+  /** Whether Volant Code holds the session, so it types into it (`ProviderSessionView.held`); never into one in the operator's own window. */
   holds(session: Session): boolean;
   /** Its provider's read of the session, which says when the operator last typed in its own terminal (`Observations.typedAt`); null when it cannot read it. */
   observe(session: Session): Promise<Pick<Observations, 'typedAt'> | null>;

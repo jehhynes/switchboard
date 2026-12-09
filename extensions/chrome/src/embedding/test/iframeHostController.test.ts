@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { framePlacement } from '@switchboard/shared/routes/embedding';
-const placement = { type: 'switchboard-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, holes: [], dim: 0, modal: false };
+import { framePlacement } from '@volant/shared/routes/embedding';
+const placement = { type: 'volant-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, holes: [], dim: 0, modal: false };
 import { IframeHostController } from '../iframeHostController.js';
 
 describe('extension host messages', () => {
@@ -47,7 +47,7 @@ describe('extension host messages', () => {
       reconcile: vi.fn(),
       viewport: () => ({ width: 900, height: 700 }),
     });
-    const event = { source: app, origin: 'https://pc.tail.ts.net', data: { ...placement, epoch: 'first', seq: 1, item: 1, tabs: [placement.url], title: '(2) Switchboard' } };
+    const event = { source: app, origin: 'https://pc.tail.ts.net', data: { ...placement, epoch: 'first', seq: 1, item: 1, tabs: [placement.url], title: '(2) Volant Code' } };
     expect(controller.message(event)).toBe(false);
     expect(show).not.toHaveBeenCalled();
     controller.allow();
@@ -63,7 +63,7 @@ describe('extension host messages', () => {
     expect(title).not.toHaveBeenCalled();
     expect(controller.message(event)).toBe(true);
     expect(show).toHaveBeenLastCalledWith({ url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, holes: [], dim: 0, modal: false });
-    expect(title).toHaveBeenLastCalledWith('(2) Switchboard');
+    expect(title).toHaveBeenLastCalledWith('(2) Volant Code');
     controller.block();
     expect(show).toHaveBeenLastCalledWith(null);
     expect(controller.message({ ...event, data: { ...event.data, seq: 2 } })).toBe(false);
@@ -76,11 +76,11 @@ describe('extension host messages', () => {
     now = 15_001;
     controller.tick();
     expect(show).toHaveBeenLastCalledWith(null);
-    expect(controller.message({ ...event, data: { type: 'switchboard-iframe', epoch: 'first', seq: 3, item: 1, tabs: [] } })).toBe(true);
+    expect(controller.message({ ...event, data: { type: 'volant-iframe', epoch: 'first', seq: 3, item: 1, tabs: [] } })).toBe(true);
     expect(show).toHaveBeenLastCalledWith(null);
-    expect(controller.message({ ...event, data: { type: 'switchboard-iframe-disabled' } })).toBe(true);
+    expect(controller.message({ ...event, data: { type: 'volant-iframe-disabled' } })).toBe(true);
     expect(leave).toHaveBeenCalledTimes(1);
-    expect(controller.message({ ...event, origin: 'https://evil.test', data: { type: 'switchboard-iframe-disabled' } })).toBe(false);
+    expect(controller.message({ ...event, origin: 'https://evil.test', data: { type: 'volant-iframe-disabled' } })).toBe(false);
     expect(leave).toHaveBeenCalledTimes(1);
   });
   it('takes each report as the page posts it, and refuses a placement without its layers', () => {
@@ -91,20 +91,20 @@ describe('extension host messages', () => {
     const send = (data: unknown) => controller.message({ source: app, origin: 'http://localhost:4000', data });
     const epoch = '6f1c2d4e-8a9b-4c3d-9e2f-1a2b3c4d5e6f';
     const tabs = ['https://github.com/o/r/issues/1', 'https://github.com/o/r/pull/99'];
-    expect(send({ type: 'switchboard-iframe', epoch, seq: 1, title: 'Switchboard', item: 1, tabs })).toBe(true);
+    expect(send({ type: 'volant-iframe', epoch, seq: 1, title: 'Volant Code', item: 1, tabs })).toBe(true);
     expect(reconcile).toHaveBeenLastCalledWith(1, tabs);
     expect(show).toHaveBeenLastCalledWith(null);
-    expect(send({ type: 'switchboard-iframe', epoch, seq: 2, title: 'Switchboard', item: 1, tabs, url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [], dim: 0, modal: false })).toBe(true);
+    expect(send({ type: 'volant-iframe', epoch, seq: 2, title: 'Volant Code', item: 1, tabs, url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [], dim: 0, modal: false })).toBe(true);
     expect(show).toHaveBeenLastCalledWith({ url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [], dim: 0, modal: false });
     // A placement without the layers over it would draw the website over the page's menus and dialogs: the host shows nothing.
-    expect(send({ type: 'switchboard-iframe', epoch, seq: 3, title: 'Switchboard', item: 1, tabs, url: tabs[1], left: 1000, top: 120, width: 900, height: 880 })).toBe(false);
+    expect(send({ type: 'volant-iframe', epoch, seq: 3, title: 'Volant Code', item: 1, tabs, url: tabs[1], left: 1000, top: 120, width: 900, height: 880 })).toBe(false);
     expect(show).toHaveBeenLastCalledWith(null);
-    expect(send({ type: 'switchboard-iframe', epoch, seq: 4, title: '(2) Switchboard', item: 1, tabs, url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [{ left: 700, top: 300, width: 600, height: 400, radius: 8 }], dim: 0.4, modal: true })).toBe(true);
+    expect(send({ type: 'volant-iframe', epoch, seq: 4, title: '(2) Volant Code', item: 1, tabs, url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [{ left: 700, top: 300, width: 600, height: 400, radius: 8 }], dim: 0.4, modal: true })).toBe(true);
     expect(show).toHaveBeenLastCalledWith({ url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [{ left: 700, top: 300, width: 600, height: 400, radius: 8 }], dim: 0.4, modal: true });
-    expect(title).toHaveBeenLastCalledWith('(2) Switchboard');
-    expect(send({ type: 'switchboard-iframe', epoch, seq: 5, title: 'Switchboard', item: null, tabs: [] })).toBe(true);
+    expect(title).toHaveBeenLastCalledWith('(2) Volant Code');
+    expect(send({ type: 'volant-iframe', epoch, seq: 5, title: 'Volant Code', item: null, tabs: [] })).toBe(true);
     expect(reconcile).toHaveBeenLastCalledWith(null, []);
-    expect(send({ type: 'switchboard-iframe-disabled' })).toBe(true);
+    expect(send({ type: 'volant-iframe-disabled' })).toBe(true);
     expect(leave).toHaveBeenCalledTimes(1);
   });
 });

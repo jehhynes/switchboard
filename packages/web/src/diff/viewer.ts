@@ -7,19 +7,19 @@ import type { CodeViewDiffItem, CodeViewItem, CodeViewOptions, FileDiffMetadata 
 import { getOrCreateWorkerPoolSingleton } from '@pierre/diffs/worker';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
 import { largeReason } from '../changes/changesWindow.js';
-import type { DiffData, FileData } from '@switchboard/shared/routes/changeRoutes';
+import type { DiffData, FileData } from '@volant/shared/routes/changeRoutes';
 import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, LineRange, RowContent } from './types.js';
 
-registerCustomTheme('sb-dark-2026', () => import('./themes/sb-dark-2026.json').then((module) => module.default as never));
-registerCustomTheme('sb-light-2026', () => import('./themes/sb-light-2026.json').then((module) => module.default as never));
+registerCustomTheme('vc-dark-2026', () => import('./themes/vc-dark-2026.json').then((module) => module.default as never));
+registerCustomTheme('vc-light-2026', () => import('./themes/vc-light-2026.json').then((module) => module.default as never));
 
-const THEME = { dark: 'sb-dark-2026', light: 'sb-light-2026' } as const;
+const THEME = { dark: 'vc-dark-2026', light: 'vc-light-2026' } as const;
 /**
- * The page's content background (`--sb-content` in theme.css) under the code, its gutters and the file's header in both
+ * The page's content background (`--vc-content` in theme.css) under the code, its gutters and the file's header in both
  * schemes, in place of the theme's own, so the viewer matches the page around it; Pierre's `unsafe` layer comes after the theme's.
  */
 const BACKGROUND_CSS =
-  ':host { --diffs-light-bg: var(--sb-content); --diffs-dark-bg: var(--sb-content); }' +
+  ':host { --diffs-light-bg: var(--vc-content); --diffs-dark-bg: var(--vc-content); }' +
   // VS Code's diff editor tints a changed line and its line number with diffEditor.insertedLineBackground or removedLineBackground over the
   // editor: #347d3926 and #c93c3726 (15%) in 2026 Dark, VS Code's defaults #9bb95533 and #ff000033 (20%) in 2026 Light. Pierre mixes a solid
   // colour into the line's background, 12 to 20 percent of it, so each scheme takes its solid colour at its own share.
@@ -275,14 +275,14 @@ export function visibleRange(count: number, top: (index: number) => number, scro
 
 /** Each kind's look inside Pierre's shadow DOM: a placeholder's text and counts hidden, its lines shimmering; a note's line plain and its number hidden. */
 const CHANGES_CSS = `
-:host([data-sb-item="placeholder"]) [data-deletions-count], :host([data-sb-item="placeholder"]) [data-additions-count],
-:host([data-sb-item="note"]) [data-deletions-count], :host([data-sb-item="note"]) [data-additions-count],
-:host([data-sb-item="note"]) [data-line-number-content], :host([data-sb-item="placeholder"]) [data-line-number-content] { visibility: hidden; }
-:host([data-sb-item="placeholder"]) pre { animation: sb-loading 1.2s ease-in-out infinite alternate; }
-:host([data-sb-item="placeholder"]) [data-line-type] { background: transparent !important; }
-:host([data-sb-item="note"]) [data-line-type] { background: transparent !important; font-style: italic; color: var(--diffs-fg-number, inherit); font-family: var(--diffs-header-font-family, inherit); }
-@keyframes sb-loading { from { opacity: 0.25; } to { opacity: 0.6; } }
-@media (prefers-reduced-motion: reduce) { :host([data-sb-item="placeholder"]) pre { animation: none; opacity: 0.4; } }
+:host([data-vc-item="placeholder"]) [data-deletions-count], :host([data-vc-item="placeholder"]) [data-additions-count],
+:host([data-vc-item="note"]) [data-deletions-count], :host([data-vc-item="note"]) [data-additions-count],
+:host([data-vc-item="note"]) [data-line-number-content], :host([data-vc-item="placeholder"]) [data-line-number-content] { visibility: hidden; }
+:host([data-vc-item="placeholder"]) pre { animation: vc-loading 1.2s ease-in-out infinite alternate; }
+:host([data-vc-item="placeholder"]) [data-line-type] { background: transparent !important; }
+:host([data-vc-item="note"]) [data-line-type] { background: transparent !important; font-style: italic; color: var(--diffs-fg-number, inherit); font-family: var(--diffs-header-font-family, inherit); }
+@keyframes vc-loading { from { opacity: 0.25; } to { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { :host([data-vc-item="placeholder"]) pre { animation: none; opacity: 0.4; } }
 `;
 
 /** What a collapsed unread file says it is, briefly, so its name keeps the header's room; its tooltip says expanding reads it. */
@@ -306,7 +306,7 @@ function headerSuffix(fileDiff: FileDiffMetadata, collapsed: ReadonlySet<string>
   const said = reason === null ? null : LARGE_SAYS[reason];
   const state = collapsed.has(kind.path) ? (said === null ? [] : [said]) : ['Loading…'];
 
-  span.className = 'sb-loading';
+  span.className = 'vc-loading';
 
   if (reason !== null && collapsed.has(kind.path)) {
     span.title = `${reason === 'large' ? 'More than 1,500 changed lines' : reason === 'generated' ? 'A generated file' : 'A binary file'}: expand it to read its diff.`;
@@ -385,7 +385,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
       onPostRender: (node: HTMLElement, instance: { fileDiff?: FileDiffMetadata }) => {
         const kind = instance.fileDiff === undefined ? undefined : kinds.get(instance.fileDiff);
 
-        node.setAttribute('data-sb-item', kind?.kind ?? 'diff');
+        node.setAttribute('data-vc-item', kind?.kind ?? 'diff');
       },
       onLineNumberClick: (props: { lineNumber: number; annotationSide?: 'deletions' | 'additions' }, context: { item: { id: string } }) => mount.onLine?.(context.item.id, props.annotationSide === 'deletions' ? 'old' : 'new', props.lineNumber),
       onSelectedLinesChange: (selection: { id: string; range: LineRange } | null) => mount.onSelect?.(selection?.id ?? null, selection?.range ?? null),

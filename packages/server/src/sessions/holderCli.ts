@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { HolderClient, PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import { HolderClient, PROTOCOL, parseHolderRecord, recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
 import { findHeld, heldFromHolder, heldTexts, isClientTerminal } from './held.js';
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 
-const USAGE = 'Usage:\n  holder list\n  holder stop <Switchboard session ID, agent session ID or its first 8 characters>\n  holder stop --all [--yes]\n';
+const USAGE = 'Usage:\n  holder list\n  holder stop <Volant Code session ID, agent session ID or its first 8 characters>\n  holder stop --all [--yes]\n';
 
 /** How long `stop --all` waits for the holder to exit after `shutdown` before it ends its process tree. */
 const HOLDER_EXIT_MS = 10_000;
@@ -35,7 +35,7 @@ export interface HolderCliDeps {
   post(path: '/holder/list' | '/holder/stop', body: unknown): Promise<{ status: number; error: string | null; body: unknown } | string>;
   /** The holder `holder.json` names, or null when there is none or it does not answer. */
   holder(): Promise<HolderControl | null>;
-  /** The holder build installed in the Switchboard folder (`<Switchboard folder>/holder/current.json`), or null when none is. */
+  /** The holder build installed in the Volant Code folder (`<Volant Code folder>/holder/current.json`), or null when none is. */
   installed(): string | null;
   now(): number;
   /** Whether a process runs with this pid. */
@@ -47,12 +47,12 @@ export interface HolderCliDeps {
   err(text: string): void;
 }
 
-/** Connects to the holder of a Switchboard folder with any protocol, checking that the process answering is the one the record names. */
-export async function connectHolder(switchboardFolder: string): Promise<HolderControl | null> {
+/** Connects to the holder of a Volant Code folder with any protocol, checking that the process answering is the one the record names. */
+export async function connectHolder(volantFolder: string): Promise<HolderControl | null> {
   let record;
 
   try {
-    record = parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8'));
+    record = parseHolderRecord(readFileSync(recordPath(volantFolder), 'utf8'));
   } catch {
     return null;
   }
@@ -77,7 +77,7 @@ export async function connectHolder(switchboardFolder: string): Promise<HolderCo
 }
 
 export { idleText } from './held.js';
-export { killTree as killProcessTree } from '@switchboard/holder';
+export { killTree as killProcessTree } from '@volant/holder';
 
 /**
  * Whether a holder is from an older build (architecture.md § Terminal holder): its build is not the installed one, `installed`, null when none is
@@ -104,7 +104,7 @@ export function heldTable(held: readonly HeldSession[], now: number): string {
   }
 
   const rows = [
-    ['Work item', 'Switchboard ID', 'Agent ID', 'Folder', 'State', 'Idle', 'Memory', 'Terminals'],
+    ['Work item', 'Volant Code ID', 'Agent ID', 'Folder', 'State', 'Idle', 'Memory', 'Terminals'],
     ...held.map((one) => {
       const texts = heldTexts(one, now);
 

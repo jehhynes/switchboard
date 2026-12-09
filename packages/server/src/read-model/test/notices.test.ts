@@ -124,7 +124,7 @@ describe('Notices dismiss', () => {
 
 describe('keptDismissals', () => {
   it('keeps a dismissal in the store, so a server that opens it again hides the notice, and reads anything else there as none', () => {
-    const path = join(mkdtempSync(join(tmpdir(), 'switchboard-notices-')), 'switchboard.db');
+    const path = join(mkdtempSync(join(tmpdir(), 'volant-notices-')), 'volant.db');
     const deps = (store: Store) => ({ now: () => 0, ...keptDismissals(store.pageState), pages: () => [], signIn: () => null, send: () => {} });
 
     migrated.write(path);

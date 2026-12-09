@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { ProviderEvent, SessionRunner, ResumeLaunch, SessionLanesPort, SessionOperation } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import type { ProviderEvent, SessionRunner, ResumeLaunch, SessionLanesPort, SessionOperation } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { HOOKS_REQUIRED } from './codeMode.js';
 import { NOT_HELD } from '../view.js';
-import type { HolderLookup } from '@switchboard/holder';
+import type { HolderLookup } from '@volant/holder';
 import { isHeld } from './record.js';
 
 /** The ports resuming a held Claude session uses. */

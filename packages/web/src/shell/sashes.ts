@@ -11,8 +11,8 @@ export const SIDE_MAX = 600;
 /** The conversation's sash sets it from `CHAT_MIN` (layout.ts) up; a narrower width lets the list and the column fit a narrower page. */
 export const CHAT_MAX = 1600;
 const SASH_STEP = 16;
-const SIDE_WIDTH = 'switchboard.sideWidth';
-const CHAT_WIDTH = 'switchboard.chatWidth';
+const SIDE_WIDTH = 'volant.sideWidth';
+const CHAT_WIDTH = 'volant.chatWidth';
 
 /**
  * Lets the work items' and the conversation's sashes set their widths: the work items' on their edge, or on the open drawer's, the

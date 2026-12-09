@@ -1,8 +1,8 @@
 import type { HistoryLine } from './historyLine.js';
-import { MARK_ICONS } from '@switchboard/shared/list/marks';
+import { MARK_ICONS } from '@volant/shared/list/marks';
 import type { WaitKind } from '../contract/provider.js';
 import type { LimitReading, SessionState } from '../model.js';
-import { timeAt } from '@switchboard/shared/time';
+import { timeAt } from '@volant/shared/time';
 
 // The facts a session's start, stop, usage limit and observed state record and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.
@@ -24,7 +24,7 @@ export type SessionFact =
   | { type: 'session-start-failed'; message: string }
   /** `message`: why the server could not confirm the start, which the work item shows as its error (PRD R43). */
   | { type: 'session-start-unconfirmed'; message: string }
-  /** `release`: Switchboard ended the session after its turn (PRD R95); `operator`: the operator's stop (PRD R34). */
+  /** `release`: Volant Code ended the session after its turn (PRD R95); `operator`: the operator's stop (PRD R34). */
   | { type: 'stopped'; reason: 'operator' | 'release' }
   | { type: 'stop-failed'; reason: 'operator' | 'release'; message: string }
   | { type: 'held-resumed' }
@@ -91,10 +91,10 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
     case 'session-start-failed':
       return { category: 'session', icon: 'error', text: 'The session failed to start', detail: fact.message, tone: 'error', says: ['state', 'outcome', 'outcomeDetail', 'released'] };
     case 'session-start-unconfirmed':
-      return { category: 'session', icon: 'warning', text: 'Switchboard could not confirm that the session started', detail: fact.message, tone: 'warning', says: ['error'] };
+      return { category: 'session', icon: 'warning', text: 'Volant Code could not confirm that the session started', detail: fact.message, tone: 'warning', says: ['error'] };
     case 'stopped':
       return fact.reason === 'release'
-        ? { category: 'session', icon: 'debug-disconnect', text: `Switchboard ended ${name} after its turn`, says: ['state', 'released'] }
+        ? { category: 'session', icon: 'debug-disconnect', text: `Volant Code ended ${name} after its turn`, says: ['state', 'released'] }
         : { category: 'session', icon: 'debug-stop', text: `${capital(name)} stopped`, says: ['state', 'released'] };
     case 'stop-failed':
       return { category: 'session', icon: 'error', text: fact.reason === 'release' ? 'Ending the session after its turn failed' : 'Stopping the session failed', detail: fact.message, tone: 'error', says: ['error'] };
@@ -104,10 +104,10 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
       return { category: 'session', icon: MARK_ICONS.limited, text: `${capital(name)} stopped at a usage limit`, detail: limitText(fact.limit, session.continues, now), tone: 'warning' };
     case 'limit-attempted':
       return fact.error === null
-        ? { category: 'session', icon: 'debug-continue', text: `Switchboard sent continue to ${name} after its usage limit`, detail: `Attempt ${fact.attempt}` }
-        : { category: 'session', icon: 'warning', text: `Switchboard could not continue ${name} after its usage limit`, detail: fact.error, tone: 'warning' };
+        ? { category: 'session', icon: 'debug-continue', text: `Volant Code sent continue to ${name} after its usage limit`, detail: `Attempt ${fact.attempt}` }
+        : { category: 'session', icon: 'warning', text: `Volant Code could not continue ${name} after its usage limit`, detail: fact.error, tone: 'warning' };
     case 'limit-skipped':
-      return { category: 'session', icon: 'circle-slash', text: `Switchboard left ${name} to you after its usage limit, because you typed in it`, says: ['status', 'error'] };
+      return { category: 'session', icon: 'circle-slash', text: `Volant Code left ${name} to you after its usage limit, because you typed in it`, says: ['status', 'error'] };
   }
 }
 

@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registry } from '@switchboard/shared/registry';
-import type { ProviderKind } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import { registry } from '@volant/shared/registry';
+import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { sessionResumes } from '../sessionOps.js';
 
 const roots: string[] = [];
@@ -15,7 +15,7 @@ afterEach(() => {
 
 /** A folder for the test, removed after it. */
 function folder(): string {
-  const root = mkdtempSync(join(tmpdir(), 'switchboard-resume-'));
+  const root = mkdtempSync(join(tmpdir(), 'volant-resume-'));
 
   roots.push(root);
   return root;

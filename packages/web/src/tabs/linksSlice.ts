@@ -1,7 +1,7 @@
 // The link tabs' slice (architecture.md § Embedded link tabs): the followed row's link tabs and each work item's as left, what the browser
 // extension answered, the pool ticket shown and what the extension's host asked to show. Only this module writes it.
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import type { Store } from '../shell/store.js';
 import { frameItem, frameLink, frameLinks, frameUrl } from './linkTab.js';
 import type { FrameLink, LinkSet } from './linkTab.js';
@@ -10,7 +10,7 @@ import type { FrameLink, LinkSet } from './linkTab.js';
 const LINK_SETS_KEPT = 30;
 const CONNECTING = 'Connecting to the browser extension…';
 
-/** A work item, and the link of it, the extension's host asked the page to show (`switchboard-iframe-select`). */
+/** A work item, and the link of it, the extension's host asked the page to show (`volant-iframe-select`). */
 export interface HostSelection {
   readonly workItemId: number;
   /** The link tab to show. */
@@ -50,7 +50,7 @@ interface Links {
   readonly extension: Extension;
   /** Whether the extension embedded the link tabs when it last answered, closed a tab or failed to open its host. */
   readonly embedded: boolean;
-  /** Whether this browser's extension answered that it opens the page's links in its Switchboard tab group (architecture.md § Browser extension). */
+  /** Whether this browser's extension answered that it opens the page's links in its Volant Code tab group (architecture.md § Browser extension). */
   readonly tabGroup: boolean;
   /** Whether embedded link tabs were enabled at the page's first `hello`; null before it. A change of the setting since takes a reload. */
   readonly atLoad: boolean | null;
@@ -152,7 +152,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     launchError: (): string | null => slice.get().extension.launchError,
     /** Whether the extension embedded the link tabs when it last answered, closed a tab or failed to open its host. */
     embedded: (): boolean => slice.get().embedded,
-    /** Whether the extension opens the page's links in its Switchboard tab group. */
+    /** Whether the extension opens the page's links in its Volant Code tab group. */
     tabGroup: (): boolean => slice.get().tabGroup,
     /** Whether embedded link tabs were enabled at the page's first `hello`; null before it. */
     atLoad: (): boolean | null => slice.get().atLoad,

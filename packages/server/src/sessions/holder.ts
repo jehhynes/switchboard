@@ -1,11 +1,11 @@
-import { rotateLog } from '@switchboard/core/log';
-import { answers } from '@switchboard/core/folders/answers';
-import type { LogLevel } from '@switchboard/domain/contract/log';
+import { rotateLog } from '@volant/core/log';
+import { answers } from '@volant/core/folders/answers';
+import type { LogLevel } from '@volant/domain/contract/log';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, killTree, parseHolderRecord, recordPath } from '@switchboard/holder';
-import type { ConnectOptions, HolderRecord, SessionEntry, SpawnRequest } from '@switchboard/holder';
+import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, killTree, parseHolderRecord, recordPath } from '@volant/holder';
+import type { ConnectOptions, HolderRecord, SessionEntry, SpawnRequest } from '@volant/holder';
 import { currentHolderBuild, reserveHolderBuild } from '../install/holderInstall.js';
 
 /** How long a started holder may take to answer (architecture.md § Terminal holder). */
@@ -38,8 +38,8 @@ export type HolderRestart = { holder: HolderConnection } | { live: string[] } | 
 const STARTING_WAIT_MS = 20_000;
 
 export interface HolderLinkDeps {
-  /** The Switchboard folder, which holds `holder.json` and the installed builds. */
-  switchboardFolder: string;
+  /** The Volant Code folder, which holds `holder.json` and the installed builds. */
+  volantFolder: string;
   /** Read at each start, so a change to `sessions.nodePath` applies to the next one. */
   nodePath(): string;
   log(line: string, level?: LogLevel): void;
@@ -75,7 +75,7 @@ function launchDetached(nodePath: string, args: string[], logPath: string): void
 }
 
 /**
- * The server's link to the terminal holder of its Switchboard folder (architecture.md § Terminal holder): one connection, kept while it lasts. `find(true)` starts
+ * The server's link to the terminal holder of its Volant Code folder (architecture.md § Terminal holder): one connection, kept while it lasts. `find(true)` starts
  * a holder when none runs, and replaces one of another protocol once it holds no live session.
  */
 export class HolderLink {
@@ -95,7 +95,7 @@ export class HolderLink {
   }
 
   get logPath(): string {
-    return join(this.deps.switchboardFolder, LOG_FILE);
+    return join(this.deps.volantFolder, LOG_FILE);
   }
 
   find(start: boolean): Promise<HolderFound> {
@@ -138,9 +138,9 @@ export class HolderLink {
     return this.#client?.holder ?? null;
   }
 
-  /** The holder build installed in the Switchboard folder, which the next start runs; null when none is. */
+  /** The holder build installed in the Volant Code folder, which the next start runs; null when none is. */
   installed(): string | null {
-    return currentHolderBuild(this.deps.switchboardFolder);
+    return currentHolderBuild(this.deps.volantFolder);
   }
 
   /**
@@ -359,14 +359,14 @@ export class HolderLink {
 
   #readRecord(): HolderRecord | null {
     try {
-      return parseHolderRecord(readFileSync(recordPath(this.deps.switchboardFolder), 'utf8'));
+      return parseHolderRecord(readFileSync(recordPath(this.deps.volantFolder), 'utf8'));
     } catch {
       return null;
     }
   }
 
   #lockHeld(): Promise<boolean> {
-    return this.deps.lockHeld?.() ?? answers(holderLockAddress(this.deps.switchboardFolder));
+    return this.deps.lockHeld?.() ?? answers(holderLockAddress(this.deps.volantFolder));
   }
 
   /** A holder of another protocol keeps its live sessions; once it holds none it is asked to exit, and this build starts. */
@@ -380,7 +380,7 @@ export class HolderLink {
     }
 
     if (live > 0) {
-      return { error: `The terminal holder is from another version of Switchboard; it is replaced once its ${live} session${live === 1 ? '' : 's'} end.` };
+      return { error: `The terminal holder is from another version of Volant Code; it is replaced once its ${live} session${live === 1 ? '' : 's'} end.` };
     }
 
     try {
@@ -405,14 +405,14 @@ export class HolderLink {
   }
 
   async #start(): Promise<HolderFound> {
-    const build = currentHolderBuild(this.deps.switchboardFolder);
+    const build = currentHolderBuild(this.deps.volantFolder);
 
-    if (build === null || !(await reserveHolderBuild(this.deps.switchboardFolder, build))) {
-      return { error: `The terminal holder is not installed in ${join(this.deps.switchboardFolder, 'holder')}; run server.js install (npm run install-local) to install it.` };
+    if (build === null || !(await reserveHolderBuild(this.deps.volantFolder, build))) {
+      return { error: `The terminal holder is not installed in ${join(this.deps.volantFolder, 'holder')}; run server.js install (npm run install-local) to install it.` };
     }
 
     try {
-      (this.deps.launch ?? launchDetached)(this.deps.nodePath(), [join(this.deps.switchboardFolder, 'holder', build, 'holder.js'), `--switchboard-folder=${this.deps.switchboardFolder}`, `--build=${build}`], this.logPath);
+      (this.deps.launch ?? launchDetached)(this.deps.nodePath(), [join(this.deps.volantFolder, 'holder', build, 'holder.js'), `--volant-folder=${this.deps.volantFolder}`, `--build=${build}`], this.logPath);
     } catch (error) {
       return { error: `The terminal holder could not start: ${(error as Error).message} Log: ${this.logPath}` };
     }

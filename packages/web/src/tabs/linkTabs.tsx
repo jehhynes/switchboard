@@ -3,7 +3,7 @@
 import type { IframeBrowser } from './iframeBrowser.js';
 import type { FrameLink } from './linkTab.js';
 import { SourceLogo } from '../list/listHeader.js';
-import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { linkColor } from '../list/list.js';
 import { fixedTab, MenuRow } from './strip.js';
 import { FIT_REST } from './tabs.js';

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CARD_DRAFT } from '@switchboard/shared/routes/questionRoutes';
-import { PROMPT } from '@switchboard/shared/routes/sessionRoutes';
-import { PROMPT_KEY } from '@switchboard/shared/routes/sessionInputRoutes';
+import { CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
+import { PROMPT } from '@volant/shared/routes/sessionRoutes';
+import { PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import { Store } from '../../shell/store.js';
 import { interactions } from '../interactions.js';
 import type { InteractionServer } from '../interactions.js';

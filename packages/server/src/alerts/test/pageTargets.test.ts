@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_FOCUS } from '@switchboard/shared/routes/selectionRoutes';
+import { PAGE_FOCUS } from '@volant/shared/routes/selectionRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { PageTargets, pageFocusRoute } from '../pageTargets.js';
 

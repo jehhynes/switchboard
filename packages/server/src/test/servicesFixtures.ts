@@ -3,29 +3,29 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { CODE_MODE_ON, conversationRules, markerState, projectSlug, readMarkers, claude, heldRecord, isHeld } from '@switchboard/claude';
-import { describeGithub, GithubSource, parseGithubConfig } from '@switchboard/github';
-import type { ClaudeProvider, Exec, ExecResult } from '@switchboard/claude';
-import { codex } from '@switchboard/codex';
-import type { AppServer } from '@switchboard/codex';
+import { CODE_MODE_ON, conversationRules, markerState, projectSlug, readMarkers, claude, heldRecord, isHeld } from '@volant/claude';
+import { describeGithub, GithubSource, parseGithubConfig } from '@volant/github';
+import type { ClaudeProvider, Exec, ExecResult } from '@volant/claude';
+import { codex } from '@volant/codex';
+import type { AppServer } from '@volant/codex';
 import type { Contributions } from '../contributions.js';
-import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { launchOptions } from '@switchboard/domain/transitions/sessionStart';
+import { BACKOFF_MS, CLI_MARGIN_MS } from '@volant/domain/transitions/limit';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { launchOptions } from '@volant/domain/transitions/sessionStart';
 import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
-import { reportTools } from '@switchboard/domain/reports/reports';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
-import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
-import type { ContextResult, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Session, Ticket } from '@switchboard/domain/model';
-import type { SessionRunner, StartAction } from '@switchboard/domain/contract/provider';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
+import { reportTools } from '@volant/domain/reports/reports';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import { HolderError, PROTOCOL, recordPath } from '@volant/holder';
+import type { SessionEntry, SpawnRequest } from '@volant/holder';
+import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Session, Ticket } from '@volant/domain/model';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { Git } from '../git/command.js';
@@ -65,7 +65,7 @@ const built: Services[] = [];
 /** Gives each test of the calling file a new home, and closes the services it built. A test file calls it, so a worker without isolation runs it per file. */
 export function useServicesHome(): void {
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), 'switchboard-services-'));
+    home = mkdtempSync(join(tmpdir(), 'volant-services-'));
   });
 
   afterEach(() => {
@@ -251,7 +251,7 @@ export class FakeCodex {
 
 /** Writes the marker Claude's hook writes for a held session's process, which carries its launch (PRD R93); `fields` adds or replaces fields. */
 export function writeMarker(session: { nativeSessionId: string | null; launchId?: string | null }, fields: Record<string, unknown>): void {
-  const dir = join(home, '.switchboard', 'activity');
+  const dir = join(home, '.volant', 'activity');
 
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${session.nativeSessionId}.json`), JSON.stringify({ sessionId: session.nativeSessionId, launch: session.launchId, startSource: null, cwd: null, promptTool: null, backgroundTypes: [], ...fields }));
@@ -263,7 +263,7 @@ export const CODE_MODE_BANNER = `Claude Code\n${CODE_MODE_ON}\n`;
 /**
  * The terminal holder with Claude in it, answering as the holder's `Host` does: a fake, since the runner reads its list across calls. A spawn
  * lists the terminal under the ID it gives, and a spawn of Claude's own process (owner role `agent`) starts Claude as observed: the Code Mode line under its banner (mechanics M63) and the SessionStart marker its hook
- * writes with the launch (`SWITCHBOARD_LAUNCH`). An exited session stays listed, as the holder keeps it until a spawn replaces it.
+ * writes with the launch (`VOLANT_LAUNCH`). An exited session stays listed, as the holder keeps it until a spawn replaces it.
  */
 export class FakeHolder implements HolderConnection {
   readonly welcome = { protocol: PROTOCOL, build: 'b', pid: 4243 };
@@ -319,7 +319,7 @@ export class FakeHolder implements HolderConnection {
 
     // Only Claude's own process writes hook markers; a client of a session, such as Codex's Console terminal, writes none.
     if (this.exitCode === null && request.owner?.role === 'agent') {
-      writeMarker({ nativeSessionId, launchId: request.env['SWITCHBOARD_LAUNCH'] ?? null }, { v: 1, event: 'SessionStart', at, cwd: request.cwd, source: resumed === -1 ? 'startup' : 'resume', startSource: resumed === -1 ? null : 'resume' });
+      writeMarker({ nativeSessionId, launchId: request.env['VOLANT_LAUNCH'] ?? null }, { v: 1, event: 'SessionStart', at, cwd: request.cwd, source: resumed === -1 ? 'startup' : 'resume', startSource: resumed === -1 ? null : 'resume' });
     }
 
     return { session: request.session, pid };
@@ -445,8 +445,8 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
 
   // The holder's record, which the server reads to connect to it; a test with its own holder writes its own.
   if (extra.holder === undefined) {
-    mkdirSync(join(home, '.switchboard'), { recursive: true });
-    writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: PROTOCOL, build: 'b', port: 4100, token: 'holder-token', pid: holder.welcome.pid, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(home, '.volant'), { recursive: true });
+    writeFileSync(recordPath(join(home, '.volant')), JSON.stringify({ protocol: PROTOCOL, build: 'b', port: 4100, token: 'holder-token', pid: holder.welcome.pid, startedAt: '2026-11-18T00:00:00.000Z' }));
   }
 
   const providers = testProviders(runners, codex, undefined, sleep);
@@ -514,7 +514,7 @@ export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunne
   };
 }
 
-/** A session s1 Switchboard does not hold, as an earlier server left one, and a held Code Mode session s2, both running. */
+/** A session s1 Volant Code does not hold, as an earlier server left one, and a held Code Mode session s2, both running. */
 export async function twoSessions(codeMode: SessionRunner) {
   const context = setup(config(), () => T0, { codeMode });
 
@@ -575,7 +575,7 @@ export function resume(context: { services: Services; store: Store }, sessionId:
   return sessionOpsOf(context.services.providers, context.store.sessions.session(sessionId)!).resume === undefined ? null : context.services.resumes.page(sessionId);
 }
 
-/** A client outside Switchboard resumed the session with this native ID, as a Codex resume hook reports (PRD R107). */
+/** A client outside Volant Code resumed the session with this native ID, as a Codex resume hook reports (PRD R107). */
 export function resumedElsewhere(context: { services: Services; store: Store }, nativeSessionId: string): void {
   const session = context.store.sessions.sessionByNativeId(nativeSessionId);
 

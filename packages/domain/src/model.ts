@@ -1,4 +1,4 @@
-import type { DoneReason } from '@switchboard/shared/list/marks';
+import type { DoneReason } from '@volant/shared/list/marks';
 
 /** Work item statuses (PRD R34). */
 export type WorkItemStatus = 'triaging' | 'unstarted' | 'queued' | 'setup' | 'running' | 'awaiting-approval' | 'finished' | 'blocked' | 'failed' | 'done';

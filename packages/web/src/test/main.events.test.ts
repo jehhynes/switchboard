@@ -1,7 +1,7 @@
 // The page stream's events (architecture.md § Web page): each is declared once, and the page decodes every frame by its declaration.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { decodePageEvent, PAGE_EVENTS } from '@switchboard/shared/routes/pageEvents';
-import type { NativeRequest, TerminalPrompt } from '@switchboard/shared/routes/sessionRoutes';
+import { decodePageEvent, PAGE_EVENTS } from '@volant/shared/routes/pageEvents';
+import type { NativeRequest, TerminalPrompt } from '@volant/shared/routes/sessionRoutes';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { artifact, FakeSource, listGroup, listRow, message, scope, session, serverAnswer } from './pageFixtures.js';
@@ -88,7 +88,7 @@ describe('the page stream events', () => {
       await rendered();
       source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 7 as unknown as string })])] });
       await rendered();
-      expect(warn.mock.calls).toEqual([['Switchboard: the server sent an event in another form: message: message: ord: Expected a number.'], ['Switchboard: the server sent an event in another form: list: groups: [0] rows: [0] title: Expected text.']]);
+      expect(warn.mock.calls).toEqual([['Volant Code: the server sent an event in another form: message: message: ord: Expected a number.'], ['Volant Code: the server sent an event in another form: list: groups: [0] rows: [0] title: Expected text.']]);
       // The form the web tests' setup watches for.
       expect(warn.mock.calls.filter(([text]) => UNDECLARED.test(String(text)))).toHaveLength(2);
       expect(shown()).toEqual(['m1']);

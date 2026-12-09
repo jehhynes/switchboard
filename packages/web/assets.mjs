@@ -1,15 +1,17 @@
 // The web page's files (architecture.md § Web page), which build.mjs writes to dist/index.js and source.mjs gives tests without a build.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extraIconCss, ICON_FONT, ICONS_DIR } from '@switchboard/core/list/icons';
+import { extraIconCss, ICON_FONT, ICONS_DIR } from '@volant/core/list/icons';
 
 const require = createRequire(import.meta.url);
 const DIR = dirname(fileURLToPath(import.meta.url));
 /** Reads a file by its path from this package's folder, whatever the working folder. */
 const read = (file, encoding) => readFileSync(resolve(DIR, file), encoding);
+/** The Volant Code icon set, kept whole (assets/brand/README.md). */
+const BRAND = '../../assets/brand';
 
 /**
  * The page's files by their name under /page/, and the CSP sources of its inline scripts. `bundle(entry, define)` answers the script an
@@ -20,31 +22,29 @@ export async function pageAssets(bundle, diffBuild) {
   const theme = read('src/theme.css', 'utf8');
   // The installed page's window and splash take the colour of the page's bars and header, the side bar's: 2026 Dark's, the default, and in
   // the pages' theme-color also 2026 Light's while the operating system is set to light. A manifest has no light variant.
-  const [, themeColorLight, themeColor] = /--sb-chrome:\s*light-dark\((#[0-9a-fA-F]{6}),\s*(#[0-9a-fA-F]{6})\)/.exec(theme);
+  const [, themeColorLight, themeColor] = /--vc-chrome:\s*light-dark\((#[0-9a-fA-F]{6}),\s*(#[0-9a-fA-F]{6})\)/.exec(theme);
   const html = (file) => read(file, 'utf8').replaceAll('{{themeColorLight}}', themeColorLight).replaceAll('{{themeColor}}', themeColor);
   const text = (mime, body) => ({ mime, body, base64: false });
   const binary = (mime, file) => ({ mime, body: read(file).toString('base64'), base64: true });
   const manifest = {
     id: '/page/',
-    name: 'Switchboard',
-    short_name: 'Switchboard',
-    description: "Switchboard's work items and conversations.",
+    name: 'Volant Code',
+    short_name: 'Volant Code',
+    description: "Volant Code's work items and conversations.",
     start_url: '/page/',
     scope: '/page/',
     display: 'standalone',
     background_color: themeColor,
     theme_color: themeColor,
-    icons: [
-      { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-    ],
+    // The icon set's own manifest icons, with its sizes and purposes: the pointed tile, pixel-fitted through 44 px, as `any` for Windows, macOS,
+    // Linux and ChromeOS, and the full-bleed tile as `maskable` for Android (assets/brand/README.md). Each is served under /page/icons/.
+    icons: JSON.parse(read(`${BRAND}/pwa/manifest.webmanifest`, 'utf8')).icons.map((icon) => ({ ...icon, src: icon.src.replace(/^\//, '') })),
   };
   const hashOf = (body) => createHash('sha256').update(body).digest('hex').slice(0, 16);
   /** A shell file's name with its content's hash, as `page-<hash>.js`: the server serves it gzipped for good under that name (architecture.md § Web page). */
   const hashedName = (name, body) => name.replace(/(\.[a-z]+)$/, `-${hashOf(body)}$1`);
   const ttf = read(join(codicons, 'codicon.ttf'));
-  // Switchboard's extra icons (architecture.md § Web page, Extra icons): their font is a second face of the codicon family, added to codicon.css.
+  // Volant Code's extra icons (architecture.md § Web page, Extra icons): their font is a second face of the codicon family, added to codicon.css.
   const extraTtf = read(join(ICONS_DIR, ICON_FONT));
   const shell = { 'codicon.ttf': hashedName('codicon.ttf', ttf), [ICON_FONT]: hashedName(ICON_FONT, extraTtf) };
   const codiconCss = read(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);
@@ -64,16 +64,14 @@ export async function pageAssets(bundle, diffBuild) {
   shell['page.js'] = hashedName('page.js', pageJs);
 
   // The boot script, inline in index.html so it runs before any file loads, which the page's CSP allows by its hash: it shows Can't reach
-  // Switchboard when page.js or a stylesheet fails to load, or the page has not started within 8 s.
+  // Volant Code when page.js or a stylesheet fails to load, or the page has not started within 8 s.
   const boot = read('src/pwa/boot.js', 'utf8').trim();
   const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), html('src/pwa/index.html').replace('{{boot}}', () => boot));
   // What the service worker keeps for each build (src/pwa/sw.ts): the page and its shell's files, the icons and the manifest.
+  // Every PNG of the set's installed-app folder, the manifest's icons and the Apple touch icons, and its favicon with 16, 32 and 48 px.
   const icons = {
-    'switchboard-small.svg': binary('image/svg+xml', '../../assets/brand/switchboard-small.svg'),
-    'icon-192.png': binary('image/png', 'src/pwa/icon-192.png'),
-    'icon-512.png': binary('image/png', 'src/pwa/icon-512.png'),
-    'icon-maskable-512.png': binary('image/png', 'src/pwa/icon-maskable-512.png'),
-    'apple-touch-icon.png': binary('image/png', 'src/pwa/apple-touch-icon.png'),
+    'favicon.ico': binary('image/x-icon', `${BRAND}/pwa/favicon.ico`),
+    ...Object.fromEntries(readdirSync(resolve(DIR, BRAND, 'pwa/icons')).sort().map((file) => [`icons/${file}`, binary('image/png', `${BRAND}/pwa/icons/${file}`)])),
   };
   const precache = ['/page/', ...[...Object.values(shell), 'manifest.webmanifest', ...Object.keys(icons)].map((name) => `/page/${name}`)];
   const shellVersion = hashOf(indexHtml + JSON.stringify(shell) + JSON.stringify(icons));

@@ -3,11 +3,11 @@ import { createServer } from 'node:net';
 import type { AddressInfo, Server, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HolderClient, HolderError, parseClientMessage, recordPath } from '@switchboard/holder';
-import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
-import type { Session, Ticket, WorkItem } from '@switchboard/domain/model';
-import type { SessionOps, SessionTerminal } from '@switchboard/domain/contract/provider';
+import { HolderClient, HolderError, parseClientMessage, recordPath } from '@volant/holder';
+import type { SessionEntry, TerminalOwner } from '@volant/holder';
+import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import type { Session, Ticket, WorkItem } from '@volant/domain/model';
+import type { SessionOps, SessionTerminal } from '@volant/domain/contract/provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeldSessions, ROSTER_WAIT_MS } from '../heldSessions.js';
 import type { HeldSessionsDeps } from '../heldSessions.js';
@@ -29,9 +29,9 @@ afterEach(async () => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
-const label = (key: string, native: string) => `switchboard · ad-hoc · ${key} ${native}`;
+const label = (key: string, native: string) => `volant · ad-hoc · ${key} ${native}`;
 
-/** A terminal the holder lists under the ID `terminal`, spawned for session `session`'s work item 1 in `role`, as Switchboard spawns every one. */
+/** A terminal the holder lists under the ID `terminal`, spawned for session `session`'s work item 1 in `role`, as Volant Code spawns every one. */
 function entry(terminal: string, exited = false, role = 'agent', session = terminal): SessionEntry {
   return { session: terminal, label: 'l', pid: 900, cwd: 'D:/git/widgets', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: exited ? T0 : null, exitCode: exited ? 0 : null, clients: 0, memoryBytes: null, starting: false, owner: { session, workItemId: 1, key: null, nativeSessionId: null, role } };
 }
@@ -92,7 +92,7 @@ const session = (patch: Partial<Session>): Session => ({ id: 's1', workItemId: 1
  * stop ends an active session under its lane, as the flow's stop does, and the orphan stop ends the process in the holder.
  */
 function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
-  const folder = join(mkdtempSync(join(tmpdir(), 'switchboard-held-')), '.switchboard');
+  const folder = join(mkdtempSync(join(tmpdir(), 'volant-held-')), '.volant');
   const entries: SessionEntry[] = [];
   const stored = new Map(sessions.map((one) => [one.id, one]));
   const items = new Map<number, WorkItem>(sessions.map((one) => [one.workItemId, { id: one.workItemId, ticketId: one.workItemId, error: null } as WorkItem]));
@@ -112,7 +112,7 @@ function harness(sessions: Session[] = [], options: { record?: boolean } = {}) {
   };
   const deps: HeldSessionsDeps = {
     holder: { connected: () => link.connected, installed: () => link.installed, find: async () => link.found, record: () => link.record, restart: () => link.restart() },
-    switchboardFolder: folder,
+    volantFolder: folder,
     nodePath: () => 'node',
     store: { sessions: { session: (id) => stored.get(id) ?? null }, work: { workItem: (id) => items.get(id) ?? null, ticket: (id) => (items.has(id) ? ({ source: 'adhoc', sourceKey: String(id) } as Ticket) : null) } },
     lanes,
@@ -385,7 +385,7 @@ describe('held sessions (PRD R94)', () => {
     });
   });
 
-  it('stops an active held session through the flow by its Switchboard ID, agent session ID, a retired ID or 8 characters of one', async () => {
+  it('stops an active held session through the flow by its Volant Code ID, agent session ID, a retired ID or 8 characters of one', async () => {
     for (const id of ['s1', CLAUDE, 'retired-claude-id', CLAUDE.slice(0, 8)]) {
       const h = harness([session({ nativeSessionId: CLAUDE, retiredIds: ['retired-claude-id'] })]);
 
@@ -532,7 +532,7 @@ describe("a held session in the page's console (architecture.md § Web page)", (
 
     const cannotType = h.held.cannotType();
 
-    expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Switchboard\. To update it, run \S+ "[^"]+\/\.switchboard\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
+    expect(cannotType).toMatch(/^The terminal holder is from an older build and cannot accept messages from Volant Code\. To update it, run \S+ "[^"]+\/\.volant\/server\.js" holder stop --all, review the sessions listed, then run it again with --yes; those sessions will stop\.$/);
     expect(h.held.holder()).toMatchObject({ protocol: 1 });
     await expect(h.held.write('s1', 'x')).rejects.toThrow(new NotWritten(cannotType!));
   });

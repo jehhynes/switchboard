@@ -2,22 +2,22 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { registry } from '@switchboard/shared/registry';
-import { reportTools } from '@switchboard/domain/reports/reports';
-import { RepeatedLog } from '@switchboard/core/log';
-import { spawnExec } from '@switchboard/core/exec';
+import { registry } from '@volant/shared/registry';
+import { reportTools } from '@volant/domain/reports/reports';
+import { RepeatedLog } from '@volant/core/log';
+import { spawnExec } from '@volant/core/exec';
 import { Store } from './db/store.js';
-import { switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import type { CodeHost } from '@switchboard/domain/contract/codeHost';
-import type { Exec } from '@switchboard/domain/contract/provider';
+import { volantFolderOf } from '@volant/core/folders/paths';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import type { CodeHost } from '@volant/domain/contract/codeHost';
+import type { Exec } from '@volant/domain/contract/provider';
 import type { FlowEvent, FlowResult } from './flow/flow.js';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { ReportTool } from '@switchboard/domain/reports/reports';
-import type { Source, SourcePlugin } from '@switchboard/domain/contract/source';
-import type { SourceSettings } from '@switchboard/domain/settings/settings';
-import type { Registry } from '@switchboard/shared/registry';
-import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { ReportTool } from '@volant/domain/reports/reports';
+import type { Source, SourcePlugin } from '@volant/domain/contract/source';
+import type { SourceSettings } from '@volant/domain/settings/settings';
+import type { Registry } from '@volant/shared/registry';
+import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { Activity, tracker } from './activity.js';
 import type { Contributions } from './contributions.js';
 import { pageApp } from './app.js';
@@ -96,7 +96,7 @@ import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { workItemActionRoutes } from './work-item-actions/rowCommands.js';
-import { NOTICE, VIEWED } from '@switchboard/shared/routes/pageEvents';
+import { NOTICE, VIEWED } from '@volant/shared/routes/pageEvents';
 import { PageHub } from './page/pageHub.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
@@ -109,7 +109,7 @@ const IDLE_MS = 60 * 60_000;
 
 /** What the session services are built from: the store, the settings in force, the OS and the root's contributions. */
 export interface ServiceParts {
-  /** The operator's home directory; the Switchboard folder is `<home>/.switchboard`. */
+  /** The operator's home directory; the Volant Code folder is `<home>/.volant`. */
   home: string;
   /** The providers the composition root registers, in order, which the snapshot worker takes too. */
   providers: Contributions['providers'];
@@ -122,7 +122,7 @@ export interface ServiceParts {
   store: Store;
   exec: Exec;
   git: Git;
-  /** Builds a polling source from its settings, or says why it cannot. Null for a source Switchboard does not know. */
+  /** Builds a polling source from its settings, or says why it cannot. Null for a source Volant Code does not know. */
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
   /** The source kind's plugin label; undefined for a kind with no plugin. */
   kindInfo(kind: string): { label: string; icon?: SourceIcon } | undefined;
@@ -161,7 +161,7 @@ export interface Services {
   limits: LimitContinue;
   config: ConfigService;
   minute: MinuteTimer;
-  /** The terminal holder of this Switchboard folder, connected on first use (PRD R94). */
+  /** The terminal holder of this Volant Code folder, connected on first use (PRD R94). */
   holder: HolderLink;
   /** Each session's lane of starts, resumes, stops and releases. */
   lanes: SessionLanes;
@@ -182,7 +182,7 @@ export interface Services {
 /** Builds and connects the session services: each is given the collaborators it uses. */
 export function composeServices(parts: ServiceParts): Services {
   const { store, config, changed, now, log } = parts;
-  const switchboardFolder = switchboardFolderOf(parts.home);
+  const volantFolder = volantFolderOf(parts.home);
   const sessions = () => config.current().settings.sessions;
   const nodePath = () => sessions().nodePath;
   const send = (event: FlowEvent): FlowResult => flow.send(event);
@@ -194,7 +194,7 @@ export function composeServices(parts: ServiceParts): Services {
   // Made now, so retention carries unresolved questions from the first item it deletes (`QuestionIndex`).
   questionIndex(store);
 
-  const holder = new HolderLink({ switchboardFolder, nodePath, log, now, sleep: parts.sleep, ...parts.holder });
+  const holder = new HolderLink({ volantFolder, nodePath, log, now, sleep: parts.sleep, ...parts.holder });
   // A resume can end before a worker build lands, so the page is given its start and end at once, for Stop to be offered while it runs.
   const lanes = new SessionLanes({ deadlines: parts.deadlines, changed: parts.changedNow, starting: (sessionId) => store.sessions.session(sessionId)?.state === 'starting' });
   // The root's contributions are the ones registered, so the main thread shows and checks what the snapshot worker does.
@@ -205,7 +205,7 @@ export function composeServices(parts: ServiceParts): Services {
       {
         osHome: parts.osHome,
         env: parts.env,
-        switchboardFolder,
+        volantFolder,
         exec: parts.exec,
         config: () => config.current(),
         run,
@@ -231,7 +231,7 @@ export function composeServices(parts: ServiceParts): Services {
   const checkFolder = parts.checkFolder ?? folderRefusal;
   const held = new HeldSessions({
     holder,
-    switchboardFolder,
+    volantFolder,
     nodePath,
     store,
     lanes,
@@ -249,7 +249,7 @@ export function composeServices(parts: ServiceParts): Services {
   const minute = new MinuteTimer({ send, providers, limits: { run: () => limits.run() }, track });
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, log });
   const starts = new SessionStarts({ providers, sessions: store.sessions, lanes, send, stopped, log, checkFolder });
-  const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, providers, sources, starts, git: parts.git, nodePath, switchboardFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, log });
+  const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, providers, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, log });
   const roster = new Roster({ sessions: store.sessions, work: store.work, providers, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
@@ -257,7 +257,7 @@ export function composeServices(parts: ServiceParts): Services {
     reports: parts.reports,
     providers,
     reportCommand: () => reports.reportCommand(),
-    triage: new TriageRunner({ sources, providers, sessions, cwd: switchboardFolder, send, stopped, now, log }),
+    triage: new TriageRunner({ sources, providers, sessions, cwd: volantFolder, send, stopped, now, log }),
     starts,
     lanes,
     findSetupWorktrees: () => roster.findSetupWorktrees(),
@@ -334,7 +334,7 @@ export interface AppOptions {
   codeHosts(sources: () => Record<string, SourceSettings>): readonly CodeHost[];
   /** The providers, link kinds and work item actions the composition root registers, which it gives its snapshot worker too. */
   contributions: Contributions;
-  /** The folder holding settings.json; the Switchboard folder when left out. */
+  /** The folder holding settings.json; the Volant Code folder when left out. */
   configDir?: string;
   log(line: string, level?: LogLevel): void;
   /** How long a session the server keeps stays idle before it is released (`--idle-release-ms`); 1 hour when left out. */
@@ -354,10 +354,10 @@ export interface AppOptions {
  * control port's routes and the page port, starts them, and stops and closes them in turn.
  */
 export async function createServerApp(options: AppOptions): Promise<ServerApp & { services: Services; store: Store; activity: Activity; routes: readonly RouteHandler[] }> {
-  const switchboardFolder = switchboardFolderOf(options.home);
-  const configDir = options.configDir ?? switchboardFolder;
+  const volantFolder = volantFolderOf(options.home);
+  const configDir = options.configDir ?? volantFolder;
   mkdirSync(configDir, { recursive: true });
-  const store = Store.open(join(switchboardFolder, 'switchboard.db'));
+  const store = Store.open(join(volantFolder, 'volant.db'));
   const activity = new Activity();
   const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
   const { providers, linkKinds, workActions } = options.contributions;
@@ -436,7 +436,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       notices.announce(built.model.info);
       alerts.published(built.snapshot);
     },
-    worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(switchboardFolder, 'switchboard.db'), windows } },
+    worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(volantFolder, 'volant.db'), windows } },
     now,
     log,
   });
@@ -506,7 +506,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageScopes: scopes,
     hub,
     questions,
-    switchboardFolder,
+    volantFolder,
     artifactTagged: (cwd, real) => {
       void learnExplorerFolder(explorer, cwd, real).then(
         (learned) => learned && log(`explorer: learned the ignored folder of ${real}`),
@@ -585,8 +585,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current() }),
     ...changeRoutes(pageChanges, pageStack, pageTree),
-    ...localFileRoutes(pageLocalFiles({ store, settings, model: () => views().model, providerRoots: (session) => providerRoots(registered, session), switchboardFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
-    serverLogRoute((lines, name) => readLog(switchboardFolder, name, lines)),
+    ...localFileRoutes(pageLocalFiles({ store, settings, model: () => views().model, providerRoots: (session) => providerRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real) })),
+    serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, providers: registered }),
   ];
 
@@ -595,7 +595,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     store,
     routes,
     activity,
-    ...pageApp({ access: store.access, now, remote, address, scopes, pageTargets, notices, hub, conversation, pageConsole, asset: (name) => pageAsset(name, switchboardFolder), switchboardFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+    ...pageApp({ access: store.access, now, remote, address, scopes, pageTargets, notices, hub, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), now }),
     busy: () => store.sessions.activeSessions().length > 0,

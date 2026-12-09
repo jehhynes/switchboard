@@ -1,6 +1,6 @@
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
-import type { ProviderContributions } from '@switchboard/domain/contract/provider';
-import type { HolderLookup } from '@switchboard/holder';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
+import type { ProviderContributions } from '@volant/domain/contract/provider';
+import type { HolderLookup } from '@volant/holder';
 import type { WorkActions } from './work-item-actions/workActions.js';
 
 /**

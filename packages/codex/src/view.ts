@@ -1,13 +1,13 @@
 import { CODEX_TERMINAL } from './sessions/terminal.js';
-import type { Session } from '@switchboard/domain/model';
-import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
+import type { ProviderSessionView } from '@volant/domain/contract/provider';
 import { threadOf } from './sessions/record.js';
 
 /** The state detail of a `waiting` thread that waits on an approval, which the page's card answers (PRD R107). */
 export const PERMISSION_PROMPT = 'permission-prompt';
 
 /** Why a Codex session an earlier server ran outside the app-server takes no messages and has no console. */
-export const NOT_THREAD = 'Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.';
+export const NOT_THREAD = 'Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.';
 
 /**
  * Whether a Codex session is a thread of the server's app-server (PRD R107); one an earlier server ran outside it shows in History and takes

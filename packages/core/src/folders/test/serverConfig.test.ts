@@ -7,7 +7,7 @@ import { serverConfigPath, readServerConfig, writeServerConfig } from '../server
 let home: string;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'switchboard-server-config-'));
+  home = mkdtempSync(join(tmpdir(), 'volant-server-config-'));
 });
 
 afterEach(() => {
@@ -16,7 +16,7 @@ afterEach(() => {
 
 describe('config.json', () => {
   it('reads as no file until written, and writes the resolved folder, keeping other keys', () => {
-    expect(serverConfigPath(home)).toBe(join(home, '.switchboard', 'config.json'));
+    expect(serverConfigPath(home)).toBe(join(home, '.volant', 'config.json'));
     expect(readServerConfig(home)).toBeNull();
 
     writeServerConfig(home, join(home, 'cfg', '..', 'cfg2'));
@@ -28,7 +28,7 @@ describe('config.json', () => {
   });
 
   it('reports a file that is not JSON, names no folder or names a relative one, rather than reading it as absent', () => {
-    mkdirSync(join(home, '.switchboard'));
+    mkdirSync(join(home, '.volant'));
 
     for (const [text, error] of [
       ['{', 'is not valid JSON'],

@@ -1,12 +1,12 @@
 // The web page's History tab (architecture.md § Web page): the ticket's head, the session's state pinned at the head of one timeline, and the
 // ticket's activity with every state a session wrote (PRD R59, R98), from the views the server builds, drawn by the page's own code.
 import type { VNode } from 'preact';
-import type { SourceIcon, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { StateView } from '@switchboard/shared/routes/conversationRoutes';
-import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView } from '@switchboard/shared/routes/historyRoutes';
+import type { SourceIcon, PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { StateView } from '@volant/shared/routes/conversationRoutes';
+import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView } from '@volant/shared/routes/historyRoutes';
 import { fullTime } from '../shell/formatTime.js';
 import { stripQuestionMarkup } from '../conversation/questionDisplay.js';
-import { timeAt, timeAgo as ago } from '@switchboard/shared/time';
+import { timeAt, timeAgo as ago } from '@volant/shared/time';
 import { UnreadDot } from '../tabs/strip.js';
 import { SourceLogo } from '../list/listHeader.js';
 import { renderMarkdown } from '../markdown/markdown.js';
@@ -152,7 +152,7 @@ export function historyUrl(link: HistoryLink): string | null {
 
 /**
  * What a link opens on the page: an http or https URL in a browser tab, another `openUrl` in a file tab, a folder with Open in VS Code on this
- * computer's page (`local`) only, since VS Code starts on this computer, and a session in the conversation by its work item and Switchboard
+ * computer's page (`local`) only, since VS Code starts on this computer, and a session in the conversation by its work item and Volant Code
  * session ID; null for a link the page cannot open.
  */
 export function historyTarget(link: HistoryLink, local = true): HistoryTarget | null {

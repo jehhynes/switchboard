@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/claude",
+  "name": "@volant/claude",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -21,10 +21,10 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/core": "*",
-    "@switchboard/domain": "*",
-    "@switchboard/holder": "*",
-    "@switchboard/shared": "*",
+    "@volant/core": "*",
+    "@volant/domain": "*",
+    "@volant/holder": "*",
+    "@volant/shared": "*",
     "@xterm/headless": "6.0.0"
   },
   "devDependencies": {

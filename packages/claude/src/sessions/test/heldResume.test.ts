@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Session } from '@switchboard/domain/model';
-import type { ProviderEvent, SessionRunner, ResumeLaunch } from '@switchboard/domain/contract/provider';
-import type { HolderLookup, SessionEntry } from '@switchboard/holder';
+import type { Session } from '@volant/domain/model';
+import type { ProviderEvent, SessionRunner, ResumeLaunch } from '@volant/domain/contract/provider';
+import type { HolderLookup, SessionEntry } from '@volant/holder';
 import { HOOKS_REQUIRED } from '../codeMode.js';
 import { HeldResume } from '../heldResume.js';
 import type { HeldResumePorts } from '../heldResume.js';
 import { NOT_HELD } from '../../view.js';
 import { heldRecord } from '../record.js';
 
-const LAUNCH: ResumeLaunch = { permissionMode: 'auto', model: 'haiku', label: 'Task 1 native-1', contract: 'Report to Switchboard.', name: 'Task 1' };
+const LAUNCH: ResumeLaunch = { permissionMode: 'auto', model: 'haiku', label: 'Task 1 native-1', contract: 'Report to Volant Code.', name: 'Task 1' };
 
 function session(patch: Partial<Session> = {}): Session {
   return {
@@ -251,7 +251,7 @@ describe('HeldResume resume (PRD R95)', () => {
   });
 });
 
-describe('HeldResume of a session Switchboard did not hold', () => {
+describe('HeldResume of a session Volant Code did not hold', () => {
   it('refuses to resume it, whatever its state, and starts nothing', async () => {
     for (const state of ['ended', 'running'] as const) {
       const h = ports(session({ state, providerRecord: null, launchId: null }));

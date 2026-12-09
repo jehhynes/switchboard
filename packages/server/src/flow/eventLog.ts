@@ -1,11 +1,11 @@
 import type { Actor, EventRecord, Store } from '../db/store.js';
-import { keptReport } from '@switchboard/domain/reports/reports';
-import type { CommandFact } from '@switchboard/domain/transitions/commandHistory';
-import type { HistoryFact, RecordFact } from '@switchboard/domain/transitions/facts';
+import { keptReport } from '@volant/domain/reports/reports';
+import type { CommandFact } from '@volant/domain/transitions/commandHistory';
+import type { HistoryFact, RecordFact } from '@volant/domain/transitions/facts';
 import type { FlowEvent } from './flow.js';
-import { limitFact } from '@switchboard/domain/transitions/sessionHistory';
-import type { SessionFact } from '@switchboard/domain/transitions/sessionHistory';
-import { editedPrompt, textOf } from '@switchboard/domain/transitions/workItemCommands';
+import { limitFact } from '@volant/domain/transitions/sessionHistory';
+import type { SessionFact } from '@volant/domain/transitions/sessionHistory';
+import { editedPrompt, textOf } from '@volant/domain/transitions/workItemCommands';
 
 // How the activity log records each event the flow handles: who caused it, what it names, and the History fact of a transition whose fact is
 // known before it applies or of a refused request (PRD R59).

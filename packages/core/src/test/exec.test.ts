@@ -38,7 +38,7 @@ describe('executableFile', () => {
 
 describe('onPath', () => {
   it('finds a bare name on PATH, with a PATHEXT extension on Windows, and a path as given', async () => {
-    const tempFolder = mkdtempSync(join(tmpdir(), 'switchboard-path-'));
+    const tempFolder = mkdtempSync(join(tmpdir(), 'volant-path-'));
 
     try {
       const bin = join(tempFolder, 'bin');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UNSNOOZED } from '../domain.js';
 import { comment, operatorActionLine, restore, snooze } from '../operatorActions.js';
-import { timeAt } from '@switchboard/shared/time';
+import { timeAt } from '@volant/shared/time';
 
 // The transitions run on records built here: no store, no settings, no harness.
 

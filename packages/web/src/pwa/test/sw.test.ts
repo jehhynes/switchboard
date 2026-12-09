@@ -104,7 +104,7 @@ describe('the service worker', () => {
     const worker = { location: { origin: ORIGIN }, skipWaiting: vi.fn(async () => {}), clients: { claim: vi.fn(async () => {}) }, addEventListener: (type: string, listener: (event: never) => void) => void listeners.set(type, listener) };
     const staged = new Map<string, Response>();
     const cache = { match: async (path: string) => staged.get(path), put: async (path: string, response: Response) => void (put.push(path), staged.set(path, response)) };
-    const store = { open: async () => cache, keys: async () => ['switchboard-shell-a', 'switchboard-shell-b', 'switchboard-shell-c-staging', SHELL_CACHE, 'other-app'], delete: async (name: string) => (deleted.push(name), true) } as unknown as CacheStorage;
+    const store = { open: async () => cache, keys: async () => ['volant-shell-a', 'volant-shell-b', 'volant-shell-c-staging', SHELL_CACHE, 'other-app'], delete: async (name: string) => (deleted.push(name), true) } as unknown as CacheStorage;
     const waits: Array<Promise<unknown>> = [];
     const install = async (answer: (path: string) => Response): Promise<unknown> => {
       waits.length = 0;
@@ -133,7 +133,7 @@ describe('the service worker', () => {
     listeners.get('activate')!({ waitUntil: (work: Promise<unknown>) => waits.push(work) } as never);
     await Promise.all(waits);
     // A staging cache an install left is never kept as the build before.
-    expect(deleted).toEqual(['switchboard-shell-c-staging', 'switchboard-shell-a']);
+    expect(deleted).toEqual(['volant-shell-c-staging', 'volant-shell-a']);
     expect(worker.clients.claim).toHaveBeenCalled();
   });
 

@@ -1,9 +1,9 @@
 // The built-in work item actions, each an operator event the flow runs (PRD R27), in the row menu's order.
-import { activeSession, groupOf, ownPrompt, retries } from '@switchboard/domain/list/group';
+import { activeSession, groupOf, ownPrompt, retries } from '@volant/domain/list/group';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';
-import type { RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { ActionForm, ActionOffer, ActionRow, FormField, WorkActionEntry } from './workActions.js';
 
 /** The fields an action's input sets on its event. */
@@ -112,7 +112,7 @@ const startEvent = (row: ActionRow): RowOperatorEvent => ('item' in row ? { type
 function guidance(playbook: string | null, playbooks: string[]): ActionForm {
   const choice: FormField[] = playbook !== null && playbooks.length > 1 ? [{ kind: 'choice', key: 'choice', sets: 'playbook', label: 'Playbook', value: playbook, values: playbooks }] : [];
 
-  return form({ question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", action: 'Start', fields: [...choice, mainText('guidance')] });
+  return form({ question: 'Start with guidance', detail: "Volant Code adds your guidance to the end of the session's prompt.", action: 'Start', fields: [...choice, mainText('guidance')] });
 }
 
 /** Snooze…'s form over the ticket's title: the wake time, which the snoozed row shows (PRD R49). */
@@ -148,7 +148,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const item = itemOf(row);
       const prompt = item?.status === 'unstarted' ? ownPrompt(item) : null;
 
-      return prompt === null ? null : { label: 'Start with prompt…', icon: 'edit', group: 'work', form: form({ question: 'Start with prompt', detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', action: 'Start', fields: [mainText('prompt', prompt)] }) };
+      return prompt === null ? null : { label: 'Start with prompt…', icon: 'edit', group: 'work', form: form({ question: 'Start with prompt', detail: 'The session runs this prompt. Volant Code keeps your changes for later starts.', action: 'Start', fields: [mainText('prompt', prompt)] }) };
     },
     startEvent,
   ),
@@ -159,12 +159,12 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     (row) => {
       const item = itemOf(row);
       const session = item === null ? null : activeSession(item);
-      // A session a message resumes is one Switchboard reaches in every state, so Stop ends it after a release too; a held session while it
+      // A session a message resumes is one Volant Code reaches in every state, so Stop ends it after a release too; a held session while it
       // starts, since its stop waits for the start and ends what it started; and an ended session while the server resumes it.
       const starting = session?.state === 'starting' && session.view.held;
       const stops = item !== null && (isStoppableSession(session) || starting || session?.view.messageResumes === true || (session === null && ((item.leftovers?.length ?? 0) > 0 || item.resuming === true)));
 
-      return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', form: form({ question: `Stop the session for ${row.ticket}?`, detail: "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.", action: 'Stop session', danger: true }) } : null;
+      return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', form: form({ question: `Stop the session for ${row.ticket}?`, detail: "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.", action: 'Stop session', danger: true }) } : null;
     },
     onItem('stop'),
   ),

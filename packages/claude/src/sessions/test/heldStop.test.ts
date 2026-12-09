@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ClaudeReportPorts } from '../reports.js';
-import type { MarkerReading, SessionRunner, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import type { MarkerReading, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { claudeProvider, claudeStopTarget } from '../../provider.js';
 import type { ClaudeRunnerPorts } from '../../provider.js';
 import type { HeldResumePorts } from '../heldResume.js';

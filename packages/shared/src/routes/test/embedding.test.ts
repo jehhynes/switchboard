@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { FRAME_HOLES_MAX, framePlacement, frameUrl, hostMessage } from '../embedding.js';
 
-const placement = { type: 'switchboard-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, holes: [], dim: 0, modal: false };
+const placement = { type: 'volant-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, holes: [], dim: 0, modal: false };
 
 describe('embedding frame URLs', () => {
-  it('takes bounded web URLs without credentials, and refuses the extension port and the Switchboard page under either loopback name', () => {
+  it('takes bounded web URLs without credentials, and refuses the extension port and the Volant Code page under either loopback name', () => {
     const server = 'http://localhost:4000/page/';
     for (const url of ['https://github.com/o/r', 'https://desk.zoho.com/agent/ticket/1', 'http://localhost:5000/', `https://github.com/${'x'.repeat(2048 - 'https://github.com/'.length)}`]) expect(frameUrl(url, server)).toBe(true);
     for (const url of [7, null, 'bad', 'javascript:alert(1)', 'file:///secret', 'https://u:p@github.com/', `https://github.com/${'x'.repeat(2048)}`, 'http://localhost:47615/', 'http://127.0.0.1:47615/', 'http://localhost:4000/page/', 'http://127.0.0.1:4000/x']) expect(frameUrl(url, server)).toBe(false);
@@ -68,23 +68,23 @@ describe('embedding frame placement', () => {
 describe('embedding host messages', () => {
   const server = 'http://localhost:4000/page/';
   it('reads each message the host sends', () => {
-    expect(hostMessage({ type: 'switchboard-iframe-resume' }, server)).toEqual({ type: 'switchboard-iframe-resume' });
-    expect(hostMessage({ type: 'switchboard-iframe-focus', focused: false }, server)).toEqual({ type: 'switchboard-iframe-focus', focused: false });
-    expect(hostMessage({ type: 'switchboard-iframe-select', workItemId: 3, url: 'https://github.com/o/r/pull/9' }, server)).toEqual({ type: 'switchboard-iframe-select', workItemId: 3, url: 'https://github.com/o/r/pull/9' });
+    expect(hostMessage({ type: 'volant-iframe-resume' }, server)).toEqual({ type: 'volant-iframe-resume' });
+    expect(hostMessage({ type: 'volant-iframe-focus', focused: false }, server)).toEqual({ type: 'volant-iframe-focus', focused: false });
+    expect(hostMessage({ type: 'volant-iframe-select', workItemId: 3, url: 'https://github.com/o/r/pull/9' }, server)).toEqual({ type: 'volant-iframe-select', workItemId: 3, url: 'https://github.com/o/r/pull/9' });
   });
   it('refuses a malformed message, and a selected link a frame may not load', () => {
     for (const data of [
       null,
-      { type: 'switchboard-iframe-holes' },
-      { type: 'switchboard-iframe' },
-      { type: 'switchboard-iframe-focus' },
-      { type: 'switchboard-iframe-focus', focused: 'yes' },
-      { type: 'switchboard-iframe-select', workItemId: 0, url: 'https://github.com/o/r/pull/9' },
-      { type: 'switchboard-iframe-select', workItemId: 1.5, url: 'https://github.com/o/r/pull/9' },
-      { type: 'switchboard-iframe-select', workItemId: 1 },
-      { type: 'switchboard-iframe-select', workItemId: 1, url: null },
-      { type: 'switchboard-iframe-select', workItemId: 1, url: 'javascript:alert(1)' },
-      { type: 'switchboard-iframe-select', workItemId: 1, url: 'http://127.0.0.1:4000/page/' },
+      { type: 'volant-iframe-holes' },
+      { type: 'volant-iframe' },
+      { type: 'volant-iframe-focus' },
+      { type: 'volant-iframe-focus', focused: 'yes' },
+      { type: 'volant-iframe-select', workItemId: 0, url: 'https://github.com/o/r/pull/9' },
+      { type: 'volant-iframe-select', workItemId: 1.5, url: 'https://github.com/o/r/pull/9' },
+      { type: 'volant-iframe-select', workItemId: 1 },
+      { type: 'volant-iframe-select', workItemId: 1, url: null },
+      { type: 'volant-iframe-select', workItemId: 1, url: 'javascript:alert(1)' },
+      { type: 'volant-iframe-select', workItemId: 1, url: 'http://127.0.0.1:4000/page/' },
     ])
       expect(hostMessage(data, server)).toBeNull();
   });

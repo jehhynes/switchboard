@@ -13,7 +13,7 @@ export type DeleteEvent = { type: 'delete'; workItemId: number };
 export interface DeleteRecords {
   /** The work item, or null when it does not exist. */
   item: Pick<WorkItem, 'id' | 'ticketId'> | null;
-  /** Its sessions, oldest first, each with the stop target its provider gave before the row goes; null when nothing of it runs that Switchboard ends. */
+  /** Its sessions, oldest first, each with the stop target its provider gave before the row goes; null when nothing of it runs that Volant Code ends. */
   sessions: readonly { session: Pick<Session, 'id' | 'state'>; stop: StopTarget | null }[];
   /** Its ticket, with whether the ticket has another work item; null with no work item. */
   ticket: (Pick<Ticket, 'id' | 'snoozed' | 'pool'> & { otherWorkItems: boolean }) | null;

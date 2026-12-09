@@ -26,7 +26,7 @@
         "key": "claudePath",
         "label": "Claude Code path",
         "type": "path",
-        "help": "Its full path, when Switchboard’s PATH does not include it.",
+        "help": "Its full path, when Volant Code’s PATH does not include it.",
         "default": "claude",
         "advanced": true
       },
@@ -58,7 +58,7 @@
         "key": "codexPath",
         "label": "Codex path",
         "type": "path",
-        "help": "Its full path, when Switchboard’s PATH does not include it, as for a Codex installed through nvm.",
+        "help": "Its full path, when Volant Code’s PATH does not include it, as for a Codex installed through nvm.",
         "default": "codex",
         "advanced": true
       },

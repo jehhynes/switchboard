@@ -1,8 +1,8 @@
-import type { Field } from '@switchboard/shared/settings/field';
-import type { SourceOptionsParse, SourceSettingsSchema } from '@switchboard/domain/contract/source';
+import type { Field } from '@volant/shared/settings/field';
+import type { SourceOptionsParse, SourceSettingsSchema } from '@volant/domain/contract/source';
 
 export interface ZohoConfig {
-  /** Prints a Desk access token on stdout, such as a runner script. Switchboard never reads the credentials. */
+  /** Prints a Desk access token on stdout, such as a runner script. Volant Code never reads the credentials. */
   tokenCommand: string;
   apiBase: string;
   orgId: string;

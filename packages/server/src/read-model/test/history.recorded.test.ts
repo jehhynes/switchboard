@@ -1,16 +1,16 @@
 import type { FlowEvent } from '../../flow/flow.js';
 import type { TicketHistory } from '../../db/store.js';
-import type { HistoryFact } from '@switchboard/domain/transitions/facts';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import type { HistoryFact } from '@volant/domain/transitions/facts';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 import { MESSAGES, handle } from '../../flow/flow.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { providerValues } from '@switchboard/domain/providers/provider';
-import { reportTools } from '@switchboard/domain/reports/reports';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/claude';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { providerValues } from '@volant/domain/providers/provider';
+import { reportTools } from '@volant/domain/reports/reports';
+import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@volant/claude';
 import { BUILT_IN_PROVIDERS, DEFAULT_SETTINGS } from '../../test/providers.js';
 import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';

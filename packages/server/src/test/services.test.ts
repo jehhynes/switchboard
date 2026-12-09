@@ -1,24 +1,24 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
 import { delimiter, join } from 'node:path';
-import { MARKER_MS, MARKER_SETTLE_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@switchboard/claude';
-import type { RosterEntry, Exec, ExecResult } from '@switchboard/claude';
-import { artifactsDir } from '@switchboard/core/folders/paths';
+import { MARKER_MS, MARKER_SETTLE_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@volant/claude';
+import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
+import { artifactsDir } from '@volant/core/folders/paths';
 import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
-import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { launchOptions } from '@switchboard/domain/transitions/sessionStart';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
-import type { ContextResult, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Session, Ticket } from '@switchboard/domain/model';
-import type { SessionRunner, StartAction } from '@switchboard/domain/contract/provider';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import { BACKOFF_MS, CLI_MARGIN_MS } from '@volant/domain/transitions/limit';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { launchOptions } from '@volant/domain/transitions/sessionStart';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
+import { recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
+import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Session, Ticket } from '@volant/domain/model';
+import type { SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { Settings } from '@volant/domain/settings/settings';
 import type { TicketHistory } from '../db/store.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
@@ -44,7 +44,7 @@ import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, fail, issue
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { WORK_ACTIONS } from './workActions.js';
-import { threadRecord } from '@switchboard/codex';
+import { threadRecord } from '@volant/codex';
 
 useServicesHome();
 
@@ -453,7 +453,7 @@ describe('Services', () => {
       await activity.settled();
 
       expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: why });
-      expect(entries(store, 1)).toContainEqual({ text: 'Switchboard could not confirm that the session started', detail: why, tone: 'warning' });
+      expect(entries(store, 1)).toContainEqual({ text: 'Volant Code could not confirm that the session started', detail: why, tone: 'warning' });
     });
 
     it('shows why a start past its deadline stays starting', async () => {
@@ -461,7 +461,7 @@ describe('Services', () => {
       const codeMode = fakeRunner();
       const start = codeMode.start;
       const { store, source, services, activity } = setup(config(), () => T0, { codeMode }, undefined, {}, { deadlines: { start: 5 } });
-      const why = 'The start did not finish within 0.005 seconds; Switchboard checks it again at each roster read.';
+      const why = 'The start did not finish within 0.005 seconds; Volant Code checks it again at each roster read.';
 
       codeMode.start = async (action) => {
         await started.promise;
@@ -472,7 +472,7 @@ describe('Services', () => {
       await activity.settled();
 
       expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: why });
-      expect(entries(store, 1)).toContainEqual({ text: 'Switchboard could not confirm that the session started', detail: why, tone: 'warning' });
+      expect(entries(store, 1)).toContainEqual({ text: 'Volant Code could not confirm that the session started', detail: why, tone: 'warning' });
       started.resolve();
       await activity.settled();
     });
@@ -689,7 +689,7 @@ describe('Services', () => {
     await activity.settled();
     services.close();
     const native = store.sessions.session('s1')!.nativeSessionId!;
-    const dir = join(home, '.switchboard', 'activity');
+    const dir = join(home, '.volant', 'activity');
     mkdirSync(dir, { recursive: true });
     const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
     for (const id of [native, 'stranger', 'other']) {
@@ -714,7 +714,7 @@ describe('Services', () => {
     try {
       // A prune every second, so the second passes run no 5 s marker or 30 s roster timer.
       const { services, logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { providers: testProviders({}, new FakeCodex(), 1_000) });
-      const dir = join(home, '.switchboard', 'activity');
+      const dir = join(home, '.volant', 'activity');
       const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
       const stale = (id: string) => {
         writeFileSync(join(dir, `${id}.json`), JSON.stringify({ sessionId: id, event: 'Stop' }));
@@ -820,7 +820,7 @@ describe('Services', () => {
     services.start();
 
     try {
-      const dir = join(home, '.switchboard', 'activity');
+      const dir = join(home, '.volant', 'activity');
       // Made again at once, so only the folder's identity shows the watch is stale.
       rmSync(dir, { recursive: true, force: true });
       mkdirSync(dir);

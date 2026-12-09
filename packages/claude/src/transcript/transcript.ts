@@ -1,5 +1,5 @@
-import { stripMessageTags } from '@switchboard/shared/conversation/messageTags';
-import type { SlashCommand } from '@switchboard/shared/routes/sessionRoutes';
+import { stripMessageTags } from '@volant/shared/conversation/messageTags';
+import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { TranscriptLine } from './file.js';
 
 /**
@@ -53,7 +53,7 @@ export function imageLines(pasted: string): string[] {
 
 /**
  * Whether a transcript line's text `said` is the `pasted` text after Claude Code took its image path lines as images: each such line removed
- * and an `[Image #N]` placeholder put in the text for it (mechanics M159). Spacing and the tags Switchboard typed are ignored, since the placeholders go where the paste began, before the tags.
+ * and an `[Image #N]` placeholder put in the text for it (mechanics M159). Spacing and the tags Volant Code typed are ignored, since the placeholders go where the paste began, before the tags.
  */
 export function imagePasted(said: string, pasted: string): boolean {
   const placeholders = said.match(IMAGE_PLACEHOLDER)?.length ?? 0;
@@ -94,7 +94,7 @@ export function unwrapPasted(text: string): string {
 
 /**
  * A slash command as the operator typed it, `/name args`, from the tags Claude Code records it with; the text itself otherwise, without the tags
- * Switchboard typed before it, such as `[voice]` (architecture.md § Dictation).
+ * Volant Code typed before it, such as `[voice]` (architecture.md § Dictation).
  */
 export function typedText(text: string): string {
   const name = /<command-name>([^<]*)<\/command-name>/.exec(text)?.[1];

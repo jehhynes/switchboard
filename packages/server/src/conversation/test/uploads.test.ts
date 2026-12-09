@@ -2,9 +2,9 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, s
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Session as StoredSession } from '@switchboard/domain/model';
-import { MAX_UPLOAD_BYTES, UPLOAD } from '@switchboard/shared/routes/sessionInputRoutes';
-import { heldRecord } from '@switchboard/claude';
+import type { Session as StoredSession } from '@volant/domain/model';
+import { MAX_UPLOAD_BYTES, UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
+import { heldRecord } from '@volant/claude';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';
@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe('files a web page attaches', () => {
   it.runIf(process.platform !== 'win32')('keeps the folder and its files private to the user, in a folder named for the user, tightening a folder others can read', () => {
-    expect(UPLOAD_DIR).toBe(join(tmpdir(), `switchboard-pasted-${process.getuid!()}`));
+    expect(UPLOAD_DIR).toBe(join(tmpdir(), `volant-pasted-${process.getuid!()}`));
     const fresh = join(dir, 'fresh');
     const notes = writeUpload('notes.txt', Buffer.from('hello'), NOW, fresh);
     expect(statSync(fresh).mode & 0o777).toBe(0o700);

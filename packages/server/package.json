@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/server",
+  "name": "@volant/server",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -32,15 +32,15 @@
     "check:transcript-load": "vitest run --config vitest.check.config.ts"
   },
   "dependencies": {
-    "@switchboard/claude": "*",
-    "@switchboard/codex": "*",
-    "@switchboard/core": "*",
-    "@switchboard/domain": "*",
-    "@switchboard/github": "*",
-    "@switchboard/holder": "*",
-    "@switchboard/shared": "*",
-    "@switchboard/web": "*",
-    "@switchboard/zoho": "*"
+    "@volant/claude": "*",
+    "@volant/codex": "*",
+    "@volant/core": "*",
+    "@volant/domain": "*",
+    "@volant/github": "*",
+    "@volant/holder": "*",
+    "@volant/shared": "*",
+    "@volant/web": "*",
+    "@volant/zoho": "*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { PERMISSION_PROMPT, heldRecord } from '@switchboard/claude';
+import { PERMISSION_PROMPT, heldRecord } from '@volant/claude';
 import { MESSAGES } from '../../flow/flow.js';
-import { QUESTION_CARD, turnOf } from '@switchboard/domain/list/group';
-import { wakeText } from '@switchboard/shared/list/snooze';
+import { QUESTION_CARD, turnOf } from '@volant/domain/list/group';
+import { wakeText } from '@volant/shared/list/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
 import type { PageRow } from '../readModel.js';
 import { CONTROL_GLYPHS } from '../rows.js';
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -15,7 +15,7 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 /** Where the tests' item windows keep their workspace files. */
-const W = 'C:\\Users\\op\\.switchboard\\windows';
+const W = 'C:\\Users\\op\\.volant\\windows';
 const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
 const row = (entry: WorkItemView): PageRow => readModel(snapshot([entry]), NOW, W, LINK_KINDS, WORK_ACTIONS).groups.flatMap((group) => group.rows)[0]!;
 /** A row's work item, or its pool ticket as `ticket <ID>`. */
@@ -114,7 +114,7 @@ describe('readModel', () => {
     expect(second.actions.map((action) => action.id).filter((id) => id.startsWith('move') || id === 'reset-position')).toEqual([]);
   });
 
-  it('lists configuration errors, then what an unconfigured Switchboard folder lacks, as notices that cannot be dismissed', () => {
+  it('lists configuration errors, then what an unconfigured Volant Code folder lacks, as notices that cannot be dismissed', () => {
     expect(readModel(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
       { id: 'setup:sources', class: 'action', text: 'No source is on. Turn one on in the list header.', dismiss: null },
@@ -252,7 +252,7 @@ describe('readModel', () => {
         label: 'Delete',
         icon: 'trash',
         group: 'asking',
-        form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Switchboard deletes the work item') as string, action: 'Delete', danger: true, fields: [] },
+        form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, fields: [] },
       },
     ]);
     expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
@@ -465,8 +465,8 @@ describe('readModel', () => {
           pool: [pool(4)],
           sourceStates: [{ name: 'github', kind: 'github', label: 'GitHub', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }],
           held: [
-            { terminal: 'o1', session: 'o1', role: 'agent', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', workItemId: null, key: 'adhoc 9', nativeSessionId: '9273f594-1111', cwd: 'D:/scratch', state: 'live', idleSince: NOW - 3 * 60_000, memoryBytes: 52_428_800, clients: 0, exitedAt: null, exitCode: null, orphan: true },
-            { terminal: 'cm15', session: 'cm15', role: 'agent', label: 'switchboard · dev:develop · gh 115 eeee5555-native', workItemId: 15, key: 'gh 115', nativeSessionId: 'eeee5555-native', cwd: 'D:/git/widgets', state: 'waiting', idleSince: NOW - 125 * 60_000, memoryBytes: 314_572_800, clients: 1, exitedAt: null, exitCode: null, orphan: false },
+            { terminal: 'o1', session: 'o1', role: 'agent', label: 'volant · ad-hoc · adhoc 9 9273f594-1111', workItemId: null, key: 'adhoc 9', nativeSessionId: '9273f594-1111', cwd: 'D:/scratch', state: 'live', idleSince: NOW - 3 * 60_000, memoryBytes: 52_428_800, clients: 0, exitedAt: null, exitCode: null, orphan: true },
+            { terminal: 'cm15', session: 'cm15', role: 'agent', label: 'volant · dev:develop · gh 115 eeee5555-native', workItemId: 15, key: 'gh 115', nativeSessionId: 'eeee5555-native', cwd: 'D:/git/widgets', state: 'waiting', idleSince: NOW - 125 * 60_000, memoryBytes: 314_572_800, clients: 1, exitedAt: null, exitCode: null, orphan: false },
           ],
           holder: { build: 'aaaaaaaaaaaaaaaa', installed: 'bbbbbbbbbbbbbbbb', older: true, restart: { state: 'done', at: NOW - 60_000, resumed: 1, failed: [{ session: 's9', key: 'gh 109', error: 'Claude Code did not start.' }], error: null } },
         },

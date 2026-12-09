@@ -14,7 +14,7 @@ const HOLE_RADIUS_MAX = 1000;
 
 /**
  * Whether a website frame may load `value`: a bounded HTTP or HTTPS URL without embedded credentials, neither the extension port nor the
- * Switchboard page at `server` (an address of its page), under either loopback name.
+ * Volant Code page at `server` (an address of its page), under either loopback name.
  */
 export function frameUrl(value: unknown, server?: string): value is string {
   if (typeof value !== 'string' || value.length > FRAME_URL_MAX) return false;
@@ -64,7 +64,7 @@ export interface FramePlacement extends FrameLayers {
  * `item` is the work item the tabs are of, null for none. With `url` the selected tab shows at the rectangle, under the page's layers.
  */
 export type FrameReport = {
-  type: 'switchboard-iframe';
+  type: 'volant-iframe';
   epoch: string;
   seq: number;
   title: string;
@@ -73,13 +73,13 @@ export type FrameReport = {
 } & ({ url?: undefined } | FramePlacement);
 
 /** What the page posts to its host: its tabs, or that embedded link tabs are off, so the host leaves. */
-export type PageMessage = FrameReport | { type: 'switchboard-iframe-disabled' };
+export type PageMessage = FrameReport | { type: 'volant-iframe-disabled' };
 
 /** What the host posts to the page: it came back to the foreground, its focus, or a work item and link the operator opened through it. */
 export type HostMessage =
-  | { type: 'switchboard-iframe-resume' }
-  | { type: 'switchboard-iframe-focus'; focused: boolean }
-  | { type: 'switchboard-iframe-select'; workItemId: number; url: string };
+  | { type: 'volant-iframe-resume' }
+  | { type: 'volant-iframe-focus'; focused: boolean }
+  | { type: 'volant-iframe-select'; workItemId: number; url: string };
 
 function frameHoles(value: unknown, width: number, height: number): FrameHole[] | null {
   if (!Array.isArray(value) || value.length > FRAME_HOLES_MAX) return null;
@@ -98,7 +98,7 @@ function frameHoles(value: unknown, width: number, height: number): FrameHole[] 
 export function framePlacement(value: unknown, width: number, height: number, server?: string): FramePlacement | null {
   if (typeof value !== 'object' || value === null) return null;
   const data = value as Record<string, unknown>;
-  if (data['type'] !== 'switchboard-iframe' || !frameUrl(data['url'], server)) return null;
+  if (data['type'] !== 'volant-iframe' || !frameUrl(data['url'], server)) return null;
   const { left, top, width: w, height: h } = data;
   if (
     ![left, top, w, h].every((n) => typeof n === 'number' && Number.isFinite(n)) ||
@@ -121,11 +121,11 @@ export function hostMessage(value: unknown, server: string): HostMessage | null 
   if (typeof value !== 'object' || value === null) return null;
   const data = value as Record<string, unknown>;
   switch (data['type']) {
-    case 'switchboard-iframe-resume':
+    case 'volant-iframe-resume':
       return { type: data['type'] };
-    case 'switchboard-iframe-focus':
+    case 'volant-iframe-focus':
       return typeof data['focused'] === 'boolean' ? { type: data['type'], focused: data['focused'] } : null;
-    case 'switchboard-iframe-select': {
+    case 'volant-iframe-select': {
       const { workItemId, url } = data;
       if (!Number.isSafeInteger(workItemId) || (workItemId as number) <= 0 || !frameUrl(url, server)) return null;
       return { type: data['type'], workItemId: workItemId as number, url };

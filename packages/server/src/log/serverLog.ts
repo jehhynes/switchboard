@@ -1,12 +1,12 @@
 import { open } from 'node:fs/promises';
 import type { BigIntStats } from 'node:fs';
 import { join } from 'node:path';
-import type { LogName, LogTail } from '@switchboard/shared/routes/logRoutes';
+import type { LogName, LogTail } from '@volant/shared/routes/logRoutes';
 
 /** Bound both the work and the response, even for a file with no newlines. */
 export const SERVER_LOG_MAX_BYTES = 4 * 1024 * 1024;
 
-/** Each log's fixed file in the Switchboard folder. */
+/** Each log's fixed file in the Volant Code folder. */
 const LOG_FILES: Record<LogName, string> = { server: 'server.log', holder: 'holder.log' };
 
 /**
@@ -19,8 +19,8 @@ function fileIdentity(stat: BigIntStats): string {
 }
 
 /** Reads only the tail of one of the fixed logs; no caller-supplied path or writes. */
-export async function readLog(switchboardFolder: string, name: LogName, lines: number): Promise<LogTail> {
-  return readTail(join(switchboardFolder, LOG_FILES[name]), lines);
+export async function readLog(volantFolder: string, name: LogName, lines: number): Promise<LogTail> {
+  return readTail(join(volantFolder, LOG_FILES[name]), lines);
 }
 
 /** Reads the last lines of a file, working backwards within the byte limit. */

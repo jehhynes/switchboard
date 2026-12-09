@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import type { Session } from '@switchboard/domain/model';
-import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
-import { CODEX_TERMINAL, NOT_THREAD, threadRecord } from '@switchboard/codex';
-import { CLAUDE_TERMINAL, NOT_HELD, heldRecord } from '@switchboard/claude';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import type { Session } from '@volant/domain/model';
+import type { ProviderSessionView } from '@volant/domain/contract/provider';
+import { CODEX_TERMINAL, NOT_THREAD, threadRecord } from '@volant/codex';
+import { CLAUDE_TERMINAL, NOT_HELD, heldRecord } from '@volant/claude';
 import { PageConsole } from '../console.js';
-import { CONSOLE_INPUT_CHARS } from '@switchboard/shared/routes/sessionInputRoutes';
+import { CONSOLE_INPUT_CHARS } from '@volant/shared/routes/sessionInputRoutes';
 import type { HeldViewHandlers } from '../heldSessions.js';
 import { SESSION_RELAUNCHED } from '../../sessions/heldSessions.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -223,7 +223,7 @@ describe('the page console stream', () => {
     expect(t.views).toEqual([]);
     expect(noConsole(held({ provider: 'codex', providerRecord: null }))).toBe(NOT_THREAD);
     expect(noConsole(held())).toBeNull();
-    // A Claude session Switchboard did not hold, such as one an earlier server ran in the background, has none, ended or not.
+    // A Claude session Volant Code did not hold, such as one an earlier server ran in the background, has none, ended or not.
     expect(noConsole(held({ providerRecord: null, state: 'ended', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
     expect(noConsole(held({ providerRecord: null, state: 'idle', provider: 'claude', nativeSessionId: 'n1' }))).toBe(NOT_HELD);
 

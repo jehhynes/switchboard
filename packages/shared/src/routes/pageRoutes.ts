@@ -60,20 +60,20 @@ const shortcutQuery: Schema<WindowsShortcut | LinuxShortcut> = {
 
 export const APP_SHORTCUT = {
   method: 'GET',
-  path: '/page/switchboard-shortcut.zip',
+  path: '/page/volant-shortcut.zip',
   input: shortcutQuery,
   response: 'download',
   mime: 'application/zip',
-  filename: 'switchboard-shortcut.zip',
+  filename: 'volant-shortcut.zip',
   access: { scope: 'none', localOnly: false },
 } satisfies DownloadRoute<WindowsShortcut | LinuxShortcut>;
 
 export const EXTENSION_DOWNLOAD = {
   method: 'GET',
-  path: '/page/switchboard-extension.zip',
+  path: '/page/volant-extension.zip',
   input: stringSchema,
   response: 'download',
   mime: 'application/zip',
-  filename: 'switchboard-extension.zip',
+  filename: 'volant-extension.zip',
   access: { scope: 'none', localOnly: false },
 } satisfies DownloadRoute<string>;

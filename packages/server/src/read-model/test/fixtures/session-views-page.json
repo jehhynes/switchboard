@@ -40,7 +40,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -101,7 +101,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -181,7 +181,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -242,7 +242,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -322,7 +322,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -383,7 +383,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -463,7 +463,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -524,7 +524,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -604,7 +604,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -665,7 +665,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -745,7 +745,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -806,7 +806,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -933,7 +933,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -999,7 +999,7 @@
         "details": [
           {
             "text": "Usage limit · resumes 8:00 AM",
-            "title": "The session stopped at a usage limit.\nClaude Code continues on its own after the reset; Switchboard continues it at 8:00 AM if it has not.",
+            "title": "The session stopped at a usage limit.\nClaude Code continues on its own after the reset; Volant Code continues it at 8:00 AM if it has not.",
             "tone": null
           }
         ],
@@ -1013,7 +1013,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -1074,7 +1074,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -1201,7 +1201,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -1281,7 +1281,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -1342,7 +1342,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -1469,7 +1469,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -1596,7 +1596,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -1676,7 +1676,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -1737,7 +1737,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -1817,7 +1817,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -1878,7 +1878,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -1958,7 +1958,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -2019,7 +2019,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -2099,7 +2099,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -2160,7 +2160,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -2240,7 +2240,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -2301,7 +2301,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -2381,7 +2381,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -2442,7 +2442,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -2508,7 +2508,7 @@
         "details": [
           {
             "text": "Usage limit · resumes 8:00 AM",
-            "title": "The session stopped at a usage limit.\nSwitchboard continues it at Thu, Nov 19, 8:00 AM.",
+            "title": "The session stopped at a usage limit.\nVolant Code continues it at Thu, Nov 19, 8:00 AM.",
             "tone": null
           }
         ],
@@ -2522,7 +2522,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -2583,7 +2583,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -2710,7 +2710,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -2837,7 +2837,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -2917,7 +2917,7 @@
             "group": "work",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+              "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
               "danger": true,
               "fields": [],
               "question": "Stop the session for gh 7?",
@@ -2978,7 +2978,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",
@@ -3105,7 +3105,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Codex's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 7?",

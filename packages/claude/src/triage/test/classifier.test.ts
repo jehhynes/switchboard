@@ -11,7 +11,7 @@ const CHOICES = [
   { name: 'dev:develop', description: 'Build a change', focus: null },
   { name: 'dev:question', description: 'Answer a question', focus: null },
 ];
-const INPUT: ClassifyInput = { claudePath: 'claude', settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json'), systemPrompt: 'Classify the issue.\n\nChoose one playbook:\n- dev:develop: Build a change\n- dev:question: Answer a question\n', choices: CHOICES, rates: false, focusIds: [], context: 'Issue #1 text', model: 'claude-sonnet-5', timeoutSeconds: 180, cwd: 'C:/home/.switchboard' };
+const INPUT: ClassifyInput = { claudePath: 'claude', settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), systemPrompt: 'Classify the issue.\n\nChoose one playbook:\n- dev:develop: Build a change\n- dev:question: Answer a question\n', choices: CHOICES, rates: false, focusIds: [], context: 'Issue #1 text', model: 'claude-sonnet-5', timeoutSeconds: 180, cwd: 'C:/home/.volant' };
 const SCHEMA =
   '{"type":"object","properties":{"playbook":{"type":"string","enum":["dev:develop","dev:question"]}},' +
   '"required":["playbook"],"additionalProperties":false}';
@@ -107,7 +107,7 @@ describe('classify', () => {
     const exec = vi.fn<Exec>(async () => ran({ stdout: OUTPUT }));
 
     expect(await classify(INPUT, exec)).toMatchObject({ playbook: 'dev:develop' });
-    expect(exec).toHaveBeenCalledWith('claude', classifierArgs(INPUT), { cwd: 'C:/home/.switchboard', stdin: 'Issue #1 text', timeoutMs: 180_000, env: {} });
+    expect(exec).toHaveBeenCalledWith('claude', classifierArgs(INPUT), { cwd: 'C:/home/.volant', stdin: 'Issue #1 text', timeoutMs: 180_000, env: {} });
   });
 
   it("runs an absolute claude path with its directory first on PATH", async () => {

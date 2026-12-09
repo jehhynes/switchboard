@@ -1,12 +1,12 @@
-import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/shared/list/marks';
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
-import type { Group } from '@switchboard/shared/list/marks';
-import { BOARD_TICKETS } from '@switchboard/shared/routes/extensionRoutes';
+import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
+import type { Group } from '@volant/shared/list/marks';
+import { BOARD_TICKETS } from '@volant/shared/routes/extensionRoutes';
 import { PROJECT, REFRESH_MS, issueKey, itemHref, tableRows } from './board.js';
 import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/server.js';
 import type { FetchWithSignal, ServerRoutes } from '../bridge/server.js';
 
-export const PILL = 'switchboard-pill';
+export const PILL = 'volant-pill';
 const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Ready for review', progress: 'In progress', unstarted: 'Unstarted', done: 'Done' };
 
 /**
@@ -41,31 +41,31 @@ function pill(doc: Document, ticket: BoardTicket): HTMLElement {
   const namespace = doc.createElement('span');
 
   element.className = PILL;
-  // A link to the ticket's work item in Switchboard, which open.ts follows on a click or Enter (PRD R69).
+  // A link to the ticket's work item in Volant Code, which open.ts follows on a click or Enter (PRD R69).
   element.tabIndex = 0;
   element.setAttribute('role', 'link');
-  element.dataset['switchboardGroup'] = ticket.snoozed ? 'snoozed' : ticket.group;
+  element.dataset['volantGroup'] = ticket.snoozed ? 'snoozed' : ticket.group;
 
   // The list row's stripe colour: error, warning or turn (PRD R27, R67).
   if (ticket.stripe != null) {
-    element.dataset['switchboardTone'] = ticket.stripe;
+    element.dataset['volantTone'] = ticket.stripe;
   }
 
   const group = ticket.snoozed ? 'Snoozed' : GROUPS[ticket.group];
   const mark = ticket.mark == null ? null : MARK_TITLES[ticket.mark];
 
-  element.title = `Switchboard: ${group}${mark === null ? '' : ` · ${mark}`}. Click to open in Switchboard.`;
+  element.title = `Volant Code: ${group}${mark === null ? '' : ` · ${mark}`}. Click to open in Volant Code.`;
   // Screen readers often skip the title, so the name says the group and the mark too.
-  element.setAttribute('aria-label', [...new Set([label, group]), ...(mark === null ? [] : [mark]), 'open in Switchboard'].join(', '));
-  namespace.className = 'switchboard-namespace';
+  element.setAttribute('aria-label', [...new Set([label, group]), ...(mark === null ? [] : [mark]), 'open in Volant Code'].join(', '));
+  namespace.className = 'volant-namespace';
   namespace.textContent = label.slice(0, colon + 1);
 
   if (ticket.mark != null) {
     const mark = doc.createElement('span');
 
-    mark.className = 'switchboard-mark';
+    mark.className = 'volant-mark';
     mark.setAttribute('aria-hidden', 'true');
-    mark.dataset['switchboardMark'] = ticket.mark;
+    mark.dataset['volantMark'] = ticket.mark;
     mark.textContent = MARK_GLYPHS[ticket.mark];
     element.append(mark);
   }
@@ -136,7 +136,7 @@ function update(pill: Element, wanted: Element): void {
 
 /**
  * Puts a pill after the issue reference in each loaded card's header and each table row's title, with the list row's mark and
- * the playbook Switchboard chose, coloured as the list row's stripe (PRD R67). A pill that matches its ticket is left alone, so a
+ * the playbook Volant Code chose, coloured as the list row's stripe (PRD R67). A pill that matches its ticket is left alone, so a
  * pass that changes nothing makes no mutation, and one whose ticket changed is updated in place.
  */
 export function applyPills(root: ParentNode, tickets: ReadonlyMap<string, BoardTicket>): void {

@@ -3,17 +3,17 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Menu, placeInView } from '../shell/menu.js';
 import { ProviderMark } from '../shell/providerIcons.js';
-import { sessionIcon } from '@switchboard/domain/list/group';
-import { SESSION_ICONS, SESSION_TONES } from '@switchboard/shared/list/marks';
-import type { IconTone, SessionIcon } from '@switchboard/shared/list/marks';
-import { timeAgo as ago, timeAt } from '@switchboard/shared/time';
+import { sessionIcon } from '@volant/domain/list/group';
+import { SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
+import type { IconTone, SessionIcon } from '@volant/shared/list/marks';
+import { timeAgo as ago, timeAt } from '@volant/shared/time';
 import { LINK_LABEL_MAX, ListShownContext, rowKey } from '../list/listState.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
-import type { PageHeader, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { PageAction } from '@switchboard/shared/routes/workItemActionRoutes';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
-import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
+import type { PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */

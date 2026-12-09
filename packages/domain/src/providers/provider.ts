@@ -1,6 +1,6 @@
 import type { ProviderContribution, ProviderDeclaration, ProviderSessionView, ProviderValues, ProviderDeclarations } from '../contract/provider.js';
-import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
-import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
+import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { Session } from '../model.js';
 import type { SessionSettings } from '../settings/settings.js';
 
@@ -28,9 +28,9 @@ export function sessionViewOf(providers: ProviderDeclarations, session: Session)
     return provider.view(session);
   }
 
-  const unknown = `Switchboard has no provider ${session.provider}, so this session takes no messages here.`;
+  const unknown = `Volant Code has no provider ${session.provider}, so this session takes no messages here.`;
 
-  return { displayId: session.shortId, messageResumes: false, waitsOn: session.state === 'waiting' ? 'question' : null, pending: [], held: false, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
+  return { displayId: session.shortId, messageResumes: false, waitsOn: session.state === 'waiting' ? 'question' : null, pending: [], held: false, noMessages: unknown, noConsole: `Volant Code has no provider ${session.provider}, so this session has no console here.` };
 }
 
 /** Why a message or resume cannot reach a session (architecture.md § Typing a message). */

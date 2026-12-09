@@ -2,9 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fieldDefaults } from '@switchboard/domain/settings/settings';
-import type { ClassifyInput, Exec, ProviderValues } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import { fieldDefaults } from '@volant/domain/settings/settings';
+import type { ClassifyInput, Exec, ProviderValues } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { CODEX_SETTINGS } from '../settings.js';
 import { CODEX, CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, codexStopTarget, withConfigured } from '../provider.js';
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../provider.js';
@@ -22,7 +22,7 @@ const consoles = { ensure: vi.fn(), end: vi.fn(), close: vi.fn(), unended: vi.fn
 const reads = {} as CodexReadPorts;
 const instructions = {} as CodexInstructionPorts;
 /** Codex's runners, given so the provider builds none; unused unless a test passes its own. */
-const runners = (given: object = {}) => ({ thread: {}, codexPath: () => 'codex', nodePath: () => 'node', switchboardFolder: tmpdir(), ...given }) as unknown as CodexRunnerPorts;
+const runners = (given: object = {}) => ({ thread: {}, codexPath: () => 'codex', nodePath: () => 'node', volantFolder: tmpdir(), ...given }) as unknown as CodexRunnerPorts;
 const INPUT: ClassifyInput = { systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: false, focusIds: [], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12, cwd: tmpdir() };
 
 afterEach(() => {
@@ -81,7 +81,7 @@ describe('codexProvider', () => {
   });
 
   it("runs triage with the configured CLI, its environment and Codex's config.toml, and is not available without the CLI", async () => {
-    const codexHome = mkdtempSync(join(tmpdir(), 'switchboard-codex-'));
+    const codexHome = mkdtempSync(join(tmpdir(), 'volant-codex-'));
 
     try {
       writeFileSync(join(codexHome, 'config.toml'), '');
@@ -149,7 +149,7 @@ describe('a new Codex session (PRD R107)', () => {
     expect(codexLaunch(() => 'uuid-2')).toEqual({ launchId: 'uuid-2', providerRecord: threadRecord(null) });
   });
 
-  it('starts, and has its turns followed from the app-server, without Switchboard hooks', () => {
+  it('starts, and has its turns followed from the app-server, without Volant Code hooks', () => {
     const provider = codexProvider({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
 
     expect(provider.interactiveRefusal()).toBeNull();
@@ -221,7 +221,7 @@ describe("a Codex session's session-start hook (PRD R23)", () => {
 describe('stop target (PRD R120)', () => {
   const session = (patch: Partial<Session>): Session => ({ id: 's1', provider: 'codex', state: 'running', shortId: 'thread-1', providerRecord: threadRecord(null), released: false, releasing: false, ...patch }) as Session;
 
-  it('stops an app-server thread, one still starting before Codex gave its thread ID included, and one Switchboard is releasing', () => {
+  it('stops an app-server thread, one still starting before Codex gave its thread ID included, and one Volant Code is releasing', () => {
     expect(codexStopTarget(session({}))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1' });
     expect(codexStopTarget(session({ state: 'starting', shortId: null }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: null });
     expect(codexStopTarget(session({ released: true, releasing: true }))).toEqual({ sessionId: 's1', provider: 'codex', shortId: 'thread-1' });

@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/zoho",
+  "name": "@volant/zoho",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -21,11 +21,11 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/domain": "*",
-    "@switchboard/shared": "*"
+    "@volant/domain": "*",
+    "@volant/shared": "*"
   },
   "devDependencies": {
-    "@switchboard/github": "*",
+    "@volant/github": "*",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^3.2.0",
     "typescript": "^5.9.0",

@@ -35,7 +35,7 @@ function forker(dir, messages, file) {
     projectRoot: dir,
     sessionFilePaths: new Map([[messages[0].sessionId, { filePath: file }]]),
     summaries: new Map(),
-    customTitles: new Map([[messages[0].sessionId, 'switchboard · dev:develop · github 1']]),
+    customTitles: new Map([[messages[0].sessionId, 'volant · dev:develop · github 1']]),
     fileHistorySnapshots: new Map(),
     copySessionPermissionModeToFork: async () => {},
     logger: { error: console.error, warn: console.warn },
@@ -57,7 +57,7 @@ const assistant = (uuid, parentUuid, requestId, text, at, extra = {}) => ({
 });
 
 const plain = [
-  user('u1', null, 'Fix the bug. Report to Switchboard with these commands: ...', '2026-10-13T14:00:00.000Z'),
+  user('u1', null, 'Fix the bug. Report to Volant Code with these commands: ...', '2026-10-13T14:00:00.000Z'),
   assistant('s1', 'u1', 'req_sidechain', 'subagent', '2026-10-13T14:00:01.000Z', { isSidechain: true }),
   assistant('a1', 'u1', 'req_first', 'Looking.', '2026-10-13T14:00:02.000Z'),
   user('u2', 'a1', 'Try another way.', '2026-10-13T14:01:00.000Z'),

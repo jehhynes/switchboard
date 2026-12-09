@@ -1,6 +1,6 @@
 ---
 name: update-docs
-description: Create, revise or retire Switchboard's documentation under docs/, or assess whether a change needs a documentation update; not for skills or agent rules.
+description: Create, revise or retire Volant Code's documentation under docs/, or assess whether a change needs a documentation update; not for skills or agent rules.
 ---
 
 # Maintain project documentation
@@ -23,27 +23,27 @@ description: Create, revise or retire Switchboard's documentation under docs/, o
 | Help, marketing and legal prose | Self-contained explanations, necessary wording and precise commitments for the audience, consistent with the governing decisions. |
 | Work plans and progress records | Tasks, dependencies, acceptance and rollout status. |
 
-## Switchboard's documents
+## Volant Code's documents
 
 Each document under `docs/` has one recorded purpose from the table in [Establish purpose](#establish-purpose); test its passages against that purpose.
 
 | Document | Purpose | Reader and task |
 |---|---|---|
-| [prd.md](../../../docs/prd.md) | Durable requirements, architecture and UX direction | The operator and sessions deciding what Switchboard must do: scope, goals, non-goals, design rules, terms and requirements (R IDs). |
-| [architecture.md](../../../docs/architecture.md) | Durable requirements, architecture and UX direction | A developer changing Switchboard: packages and components, their responsibilities, boundaries, data ownership, protocol contracts and the rationale for core decisions. |
+| [prd.md](../../../docs/prd.md) | Durable requirements, architecture and UX direction | The operator and sessions deciding what Volant Code must do: scope, goals, non-goals, design rules, terms and requirements (R IDs). |
+| [architecture.md](../../../docs/architecture.md) | Durable requirements, architecture and UX direction | A developer changing Volant Code: packages and components, their responsibilities, boundaries, data ownership, protocol contracts and the rationale for core decisions. |
 | [mechanics.md](../../../docs/mechanics.md) | Historical research and decision records | A developer relying on or re-verifying a behavior of Claude Code, Codex, VS Code, an operating system or a ticket source: dated experiments and source inspections (M IDs) with versions, method, limitations and later supersession. |
-| [delegate-design.md](../../../docs/delegate-design.md) | Proposals and exploratory research | The operator and a developer deciding whether and how Switchboard runs delegate sessions: concepts, routing rule, delivery, agent map, alternatives and open questions, until its decisions move into prd.md and architecture.md. |
+| [delegate-design.md](../../../docs/delegate-design.md) | Proposals and exploratory research | The operator and a developer deciding whether and how Volant Code runs delegate sessions: concepts, routing rule, delivery, agent map, alternatives and open questions, until its decisions move into prd.md and architecture.md. |
 | [testing.md](../../../docs/testing.md) | Current reference, procedures and troubleshooting | A developer adding or running tests: required checks, what earns a test, test layers, fixture and isolation rules and live acceptance. |
-| [install-linux.md](../../../docs/install-linux.md) | Current reference, procedures and troubleshooting | The operator installing, checking and troubleshooting Switchboard on Linux. |
+| [install-linux.md](../../../docs/install-linux.md) | Current reference, procedures and troubleshooting | The operator installing, checking and troubleshooting Volant Code on Linux. |
 | [install-browser-extension.md](../../../docs/install-browser-extension.md) | Current reference, procedures and troubleshooting | The operator installing the browser extension on another computer from the web page, and troubleshooting it. |
 
-### Switchboard conventions
+### Volant Code conventions
 
-- Keep each feature requirement in prd.md as an R ID stated as its required outcome, because prd.md is Switchboard's authoritative requirements catalog; this overrides the feature requirement catalog row of [Exclude from durable design documents](#exclude-from-durable-design-documents).
+- Keep each feature requirement in prd.md as an R ID stated as its required outcome, because prd.md is Volant Code's authoritative requirements catalog; this overrides the feature requirement catalog row of [Exclude from durable design documents](#exclude-from-durable-design-documents).
 - Keep each R ID and M ID with its meaning, and never renumber or reuse one, because code, tests, commits and other documents cite them.
 - Mark a withdrawn or replaced requirement with what replaced it instead of deleting its ID, so its citations still resolve.
 - Keep a heading that code comments or other documents cite, such as `architecture.md § Voice`, or update every citation in the same commit; find them with `git grep -n "<document>.md"`.
-- State only Switchboard's own behavior and constraints; skills that sessions run are outside Switchboard and change independently, so name one only as an example, such as a prompt in a sample setting, and never describe how it works.
+- State only Volant Code's own behavior and constraints; skills that sessions run are outside Volant Code and change independently, so name one only as an example, such as a prompt in a sample setting, and never describe how it works.
 - In prd.md and architecture.md, replace a superseded decision in place and omit discussion history, discarded proposals and changelog prose; in mechanics.md, keep the dated finding and mark it superseded.
 - Distinguish current behavior, future requirements and experimental evidence, because an experiment does not imply product support.
 

@@ -1,4 +1,4 @@
-import type { LinkKind, LinkKindEntry } from '@switchboard/domain/contract/linkKind';
+import type { LinkKind, LinkKindEntry } from '@volant/domain/contract/linkKind';
 
 // Browser-safe: the page and the extension bundle this entry, so it imports only types.
 

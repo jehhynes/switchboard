@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyedChanges } from '../../changes/test/keyed.js';
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { checkScope, PageScopes } from '../pageScopes.js';
 import type { PageScope, ScopeSource } from '../pageScopes.js';
@@ -124,8 +124,8 @@ describe('the select route', () => {
     const key = scopes.openPage();
 
     expect(await select('forged', { workItemId: 1 })).toEqual({ status: 403, body: { error: "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(await select(key, { workItemId: 9 })).toEqual({ status: 403, body: { error: 'Switchboard has no such work item, or that session is not one of its sessions.' } });
-    expect(await select(key, { workItemId: 1, sessionId: 's2' })).toEqual({ status: 403, body: { error: 'Switchboard has no such work item, or that session is not one of its sessions.' } });
+    expect(await select(key, { workItemId: 9 })).toEqual({ status: 403, body: { error: 'Volant Code has no such work item, or that session is not one of its sessions.' } });
+    expect(await select(key, { workItemId: 1, sessionId: 's2' })).toEqual({ status: 403, body: { error: 'Volant Code has no such work item, or that session is not one of its sessions.' } });
     expect(scopes.scope(key)).toBeNull();
     // A page's key ends with its stream.
     scopes.close(key);

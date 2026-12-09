@@ -3,9 +3,9 @@ import type { Tabs } from './tabs.js';
 import type { ServerRoutes } from '../bridge/server.js';
 import type { MessageHandler } from '../bridge/messages.js';
 import type { IframeSender } from '../embedding/iframe.js';
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
 
-/** Opens the page's links in the Switchboard tab group, one tab per kind of `linkKinds` or site. */
+/** Opens the page's links in the Volant Code tab group, one tab per kind of `linkKinds` or site. */
 export function tabGroupHandler(routes: Promise<ServerRoutes>, linkKinds: LinkKinds): MessageHandler<IframeSender> {
   const kinds = placedKinds(chrome.storage.session);
   const tabs: Tabs = {
@@ -61,7 +61,7 @@ export function tabGroupHandler(routes: Promise<ServerRoutes>, linkKinds: LinkKi
     return true;
   };
   chrome.tabs.onRemoved.addListener((tabId) => {
-    void kinds.forget(tabId).catch((error: unknown) => console.error('Switchboard could not forget a closed tab', error));
+    void kinds.forget(tabId).catch((error: unknown) => console.error('Volant Code could not forget a closed tab', error));
   });
   // A tab taken out of the group, or into another group, no longer has the kind it was opened for; dragged back in, it has its address's kind.
   chrome.tabs.onUpdated.addListener((tabId, change) => {
@@ -73,7 +73,7 @@ export function tabGroupHandler(routes: Promise<ServerRoutes>, linkKinds: LinkKi
 
     void (groupId === -1 ? Promise.resolve(true) : chrome.tabGroups.get(groupId).then((group) => group.title !== GROUP_TITLE))
       .then((left) => (left ? kinds.forget(tabId) : undefined))
-      .catch((error: unknown) => console.error('Switchboard could not forget a tab that left its group', error));
+      .catch((error: unknown) => console.error('Volant Code could not forget a tab that left its group', error));
   });
   return request;
 }

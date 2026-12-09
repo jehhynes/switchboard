@@ -7,10 +7,10 @@ import { cardNote, Prompt, TimelineActionsContext } from '../timeline.js';
 import { NOTHING, timelineHandlers } from '../../test/pageFixtures.js';
 import { renderEndedNote } from '../composer.js';
 import { html } from '../../test/html.js';
-import type { MessageView } from '@switchboard/shared/routes/conversationRoutes';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
-import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
-import { PAGE_ASSETS } from '@switchboard/web';
+import type { MessageView } from '@volant/shared/routes/conversationRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { PAGE_ASSETS } from '@volant/web';
 
 const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 const cardCss = stylesheet(readFileSync(join(import.meta.dirname, '../questionCard.css'), 'utf8'));
@@ -38,7 +38,7 @@ describe('a session that takes no answers', () => {
     const reason = 'This session runs in your own Claude window; talk to it there.';
 
     expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'none', reason }) })).toBe(reason);
-    expect(cardNote({ ...showing(null), session: session({ conversation: 'read-only', reason: 'Switchboard cannot track this session while Install hooks is off.' }) })).toBe('Switchboard cannot track this session while Install hooks is off.');
+    expect(cardNote({ ...showing(null), session: session({ conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' }) })).toBe('Volant Code cannot track this session while Install hooks is off.');
     expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'none' }) })).toBe('The session has ended.');
   });
 });
@@ -47,21 +47,21 @@ describe('the marks and buttons that compete', () => {
   it('draws group counts in a neutral chip instead of the unread colour', () => {
     const rule = /^\.group-count \{[^}]*\}/m.exec(css)![0];
 
-    expect(rule).toContain('background: color-mix(in srgb, var(--sb-foreground) 20%, transparent); color: var(--sb-foreground);');
+    expect(rule).toContain('background: color-mix(in srgb, var(--vc-foreground) 20%, transparent); color: var(--vc-foreground);');
     expect(rule).not.toContain('badge');
-    expect(rule).not.toContain('--sb-focus');
+    expect(rule).not.toContain('--vc-focus');
   });
 
   it('draws the Blocked on you count in the warning colour', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
-    expect(rules.filter((rule) => rule.includes('--sb-warning'))).toEqual(['.group[data-group="blocked"] .group-count { background: var(--sb-warning); color: var(--sb-content); }']);
+    expect(rules.filter((rule) => rule.includes('--vc-warning'))).toEqual(['.group[data-group="blocked"] .group-count { background: var(--vc-warning); color: var(--vc-content); }']);
   });
 
   it('draws a nonzero Ready for review count in the accent badge', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
-    expect(rules.filter((rule) => rule.includes('badge'))).toEqual(['.group[data-group="review"] .group-count:not(.zero) { background: var(--sb-badge); color: var(--sb-badge-foreground); }']);
+    expect(rules.filter((rule) => rule.includes('badge'))).toEqual(['.group[data-group="review"] .group-count:not(.zero) { background: var(--vc-badge); color: var(--vc-badge-foreground); }']);
   });
 
   it('keeps the unread reply dot as the muted bullet', () => {
@@ -72,8 +72,8 @@ describe('the marks and buttons that compete', () => {
   it('draws the session note button as secondary so the header control is the only primary button', () => {
     const rule = /^\.session-resume \{[^}]*\}/m.exec(css)![0];
 
-    expect(rule).toContain('background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground);');
-    expect(css).toMatch(/^\.header > button\.row-main \{[^}]*background: var\(--sb-button\)/m);
+    expect(rule).toContain('background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground);');
+    expect(css).toMatch(/^\.header > button\.row-main \{[^}]*background: var\(--vc-button\)/m);
   });
 });
 
@@ -119,8 +119,8 @@ describe('the conversation status row and question card', () => {
   });
 
   it('draws a question card\'s topic without a link and removes disabled buttons\' accent border', () => {
-    expect(rule(cardCss, '.qc-topic')).toMatch(/color: var\(--sb-muted\)/);
-    expect(rule(cardCss, '.qc-topic')).not.toMatch(/--sb-link/);
+    expect(rule(cardCss, '.qc-topic')).toMatch(/color: var\(--vc-muted\)/);
+    expect(rule(cardCss, '.qc-topic')).not.toMatch(/--vc-link/);
     expect(rule(cardCss, '.qc-primary:disabled, .qc-secondary:disabled')).toMatch(/border-color: transparent/);
   });
 });

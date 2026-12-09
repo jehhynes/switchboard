@@ -1,6 +1,6 @@
 // Files attached to a message from the composer (architecture.md § Web page): each work item's files in the attachments slice, which only this
 // module writes, kept over a reload; each one's upload to the server; and their chips above the box.
-import { UPLOAD } from '@switchboard/shared/routes/sessionInputRoutes';
+import { UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
 import { upload as post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { RequestDeps } from '../connection/request.js';
@@ -8,7 +8,7 @@ import { device } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 
 /** Where the page keeps each work item's attached files, over a reload. */
-const ATTACHMENTS = 'switchboard.attachments';
+const ATTACHMENTS = 'volant.attachments';
 /** The largest file the composer attaches, the server's limit. */
 export const MAX_ATTACH_BYTES = UPLOAD.maxBytes;
 /** The most files one message carries. */

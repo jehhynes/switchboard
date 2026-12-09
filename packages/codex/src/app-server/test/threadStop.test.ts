@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Session } from '@switchboard/domain/model';
-import type { ProviderEvent, SessionRunner, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
+import type { ProviderEvent, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/provider';
 import { codexProvider, codexStopTarget } from '../../provider.js';
 import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../../provider.js';
 import type { ThreadResumePorts } from '../threadResume.js';

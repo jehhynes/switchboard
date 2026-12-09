@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { serverRunning, stoppedFolders } from '@switchboard/core/folders/hookFolders';
+import { serverRunning, stoppedFolders } from '@volant/core/folders/hookFolders';
 import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE, planHooks } from './hooks.js';
 import type { Marker } from './hooks.js';
 
@@ -46,19 +46,19 @@ function writeAtomically(path: string, text: string): void {
 }
 
 /**
- * Writes `<Switchboard folder>/hook.mjs` and `contract.mjs`, adds their entries to Claude's settings, and removes the entries of other
- * Switchboard folders whose server does not run (`running`). Returns why settings were left alone, or null.
+ * Writes `<Volant Code folder>/hook.mjs` and `contract.mjs`, adds their entries to Claude's settings, and removes the entries of other
+ * Volant Code folders whose server does not run (`running`). Returns why settings were left alone, or null.
  */
 export async function installHooks(
-  switchboardFolder: string,
+  volantFolder: string,
   settingsPath: string,
   nodePath: string,
-  running: (switchboardFolder: string) => Promise<boolean> = serverRunning,
+  running: (volantFolder: string) => Promise<boolean> = serverRunning,
 ): Promise<string | null> {
-  const hookPath = join(switchboardFolder, 'hook.mjs').replaceAll('\\', '/');
-  const contractPath = join(switchboardFolder, 'contract.mjs').replaceAll('\\', '/');
+  const hookPath = join(volantFolder, 'hook.mjs').replaceAll('\\', '/');
+  const contractPath = join(volantFolder, 'contract.mjs').replaceAll('\\', '/');
 
-  mkdirSync(switchboardFolder, { recursive: true });
+  mkdirSync(volantFolder, { recursive: true });
 
   for (const [path, source] of [
     [hookPath, HOOK_SOURCE],
@@ -166,8 +166,8 @@ function readFolder(dir: string): Map<string, Marker> {
  * Hook markers by native session ID. An unreadable marker is skipped; the next hook event rewrites it. Only files whose stat changed are read
  * again, and inside a {@link markerPass} the folder is read once.
  */
-export function readMarkers(switchboardFolder: string): Map<string, Marker> {
-  const dir = join(switchboardFolder, 'activity');
+export function readMarkers(volantFolder: string): Map<string, Marker> {
+  const dir = join(volantFolder, 'activity');
   let markers = pass?.get(dir);
 
   if (markers === undefined) {
@@ -182,12 +182,12 @@ export function readMarkers(switchboardFolder: string): Map<string, Marker> {
 export const MARKER_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * Deletes each marker in `<Switchboard folder>/activity` last written more than `MARKER_KEEP_MS` before `now` whose session ID, by file name or content,
+ * Deletes each marker in `<Volant Code folder>/activity` last written more than `MARKER_KEEP_MS` before `now` whose session ID, by file name or content,
  * `known` does not hold. Every Claude session on the computer writes a marker, and only its `SessionEnd` deletes it, so a session that is killed
  * or crashes leaves its marker for good. Returns how many it deleted and how many it could not.
  */
-export function pruneMarkers(switchboardFolder: string, known: (sessionId: string) => boolean, now: number): { removed: number; failed: number } {
-  const dir = join(switchboardFolder, 'activity');
+export function pruneMarkers(volantFolder: string, known: (sessionId: string) => boolean, now: number): { removed: number; failed: number } {
+  const dir = join(volantFolder, 'activity');
   const result = { removed: 0, failed: 0 };
   let files: string[];
 

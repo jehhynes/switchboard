@@ -7,8 +7,8 @@ import { bundle, copiedSources, webExt, writeCopied } from './build.mjs';
 
 // Snap Firefox cannot read hidden folders in the home folder, so its profile goes in the snap's own folder.
 const profile =
-  process.env.SWITCHBOARD_FIREFOX_PROFILE ??
-  (existsSync('/snap/firefox/current') ? join(homedir(), 'snap/firefox/common/switchboard-dev') : join(homedir(), '.switchboard/firefox-dev'));
+  process.env.VOLANT_FIREFOX_PROFILE ??
+  (existsSync('/snap/firefox/current') ? join(homedir(), 'snap/firefox/common/volant-dev') : join(homedir(), '.volant/firefox-dev'));
 
 await writeCopied();
 

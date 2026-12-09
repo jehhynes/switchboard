@@ -1,7 +1,7 @@
-import { MAX_MESSAGE_CHARS } from '@switchboard/shared/routes/route';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Reservation } from '@switchboard/domain/contract/conversation';
-import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@switchboard/domain/providers/sessionWrites';
+import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Reservation } from '@volant/domain/contract/conversation';
+import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/providers/sessionWrites';
 /**
  * Typing a message into a held session (architecture.md § Typing a message), from claude-collab's `session.js`: one input transaction per
  * message, serialized per session, which a message queued while it waits to be pasted joins. It waits until no menu is open, the input box holds
@@ -33,14 +33,14 @@ export const CONFIRM_SENT_MS = 10_000;
 export const CLEAR_LINE = '\u0015';
 /** How long the screen gets to redraw after each clearing key. */
 export const CLEAR_SETTLE_MS = 150;
-/** A message not taken by Claude Code that Switchboard cleared from the input box. */
-export const NOT_TAKEN = 'Claude Code did not take the message, so Switchboard cleared it from the input box. Send it again.';
+/** A message not taken by Claude Code that Volant Code cleared from the input box. */
+export const NOT_TAKEN = 'Claude Code did not take the message, so Volant Code cleared it from the input box. Send it again.';
 /** A message not taken by Claude Code that is still in the input box. */
 export const NOT_CLEARED = 'Claude Code did not take the message, and it is still in the input box: send or clear it in the terminal.';
 /** How long a new server waits for the holder to show a session's screen before it settles a message a stopped server left being typed. */
 export const RESOLVE_WAIT_MS = 30_000;
 /** A typed message the transcript has not confirmed while the input box cannot be read. */
-export const UNREADABLE = 'Switchboard could not confirm that Claude Code received the message. Check the terminal before sending it again.';
+export const UNREADABLE = 'Volant Code could not confirm that Claude Code received the message. Check the terminal before sending it again.';
 /** How much of the transcript's end the confirmation reads: the message was written moments ago. */
 const TRANSCRIPT_TAIL_BYTES = 256 * 1024;
 
@@ -61,7 +61,7 @@ export function pasteText(text: string, command = false): string {
 }
 
 /**
- * The input box's prompt line: "❯", or ">" as Claude Code draws it without `TERM` (a session started before Switchboard set it); a line right under
+ * The input box's prompt line: "❯", or ">" as Claude Code draws it without `TERM` (a session started before Volant Code set it); a line right under
  * a rule, so a quoted line elsewhere is not taken for it.
  */
 const PROMPT = /^[❯>] ?(.*)$/;

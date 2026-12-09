@@ -57,14 +57,14 @@ if (blocked.length > 0) {
   process.exit(1);
 }
 
-const full = process.env.SWITCHBOARD_VERIFY === 'full';
+const full = process.env.VOLANT_VERIFY === 'full';
 if (staged.length === 0 && !full) process.exit(0);
 
 const { touched, outside } = touchedWorkspaces(workspaces, staged);
 
 if (full || outside.length > 0) {
   if (outside.length > 0) console.log(`pre-commit: ${outside.slice(0, 5).join(', ')}${outside.length > 5 ? ', ...' : ''} outside every workspace; running the full verify.`);
-  // SWITCHBOARD_VERIFY=full runs it even for a tree that already passed.
+  // VOLANT_VERIFY=full runs it even for a tree that already passed.
   run(['run', 'verify', ...(full ? ['--', '--force'] : [])]);
   process.exit(0);
 }
@@ -85,7 +85,7 @@ if (testDependencies.length > 0) {
 // dependency runs only these test files of the dependent, and its own dependents
 // run no tests for it unless listed here too. The full verify runs the rest.
 const narrow = {
-  '@switchboard/server': { '@switchboard/web': ['src/access/test/page.test.ts', 'src/install/test/pageAssets.test.ts', 'src/routes/test/http.page.test.ts'] },
+  '@volant/server': { '@volant/web': ['src/access/test/page.test.ts', 'src/install/test/pageAssets.test.ts', 'src/routes/test/http.page.test.ts'] },
 };
 
 const { affected, partial, checked, toBuild } = checkPlan(workspaces, touched, narrow);

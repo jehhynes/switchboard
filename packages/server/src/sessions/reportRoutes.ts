@@ -1,9 +1,9 @@
-import type { ProviderKind } from '@switchboard/domain/contract/provider';
-import type { ReportTool } from '@switchboard/domain/reports/reports';
+import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { ReportTool } from '@volant/domain/reports/reports';
 import type { SessionQueries } from '../db/sessions.js';
-import type { Registry } from '@switchboard/shared/registry';
+import type { Registry } from '@volant/shared/registry';
 import type { Activity } from '../activity.js';
-import { claimRoute, CONTRACT, reportRoute } from '@switchboard/shared/routes/controlRoutes';
+import { claimRoute, CONTRACT, reportRoute } from '@volant/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import type { ReportService } from './reportService.js';

@@ -1,10 +1,10 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { number } from './columns.js';
 import type { StoredRow } from './columns.js';
-import type { HistoryFact } from '@switchboard/domain/transitions/facts';
-import type { Link, Session, Ticket, Triage, WorkItem, Worktree } from '@switchboard/domain/model';
-import { ownPrompt } from '@switchboard/domain/list/group';
-import type { ConversationState } from '@switchboard/domain/conversation/conversation';
+import type { HistoryFact } from '@volant/domain/transitions/facts';
+import type { Link, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
+import { ownPrompt } from '@volant/domain/list/group';
+import type { ConversationState } from '@volant/domain/conversation/conversation';
 import { ConversationQueries } from './conversation.js';
 import { ClaimQueries } from './claims.js';
 import { ScheduleStateQueries } from './scheduleStates.js';

@@ -1,8 +1,8 @@
-# Switchboard
+# Volant Code
 
-Switchboard is a local software factory for one developer. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, runs the playbook in a background Claude Code session, and shows the work on the web page the server serves, its only interface (PRD R109). See [prd.md](docs/prd.md).
+Volant Code is a local software factory for one developer. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, runs the playbook in a background Claude Code session, and shows the work on the web page the server serves, its only interface (PRD R109). See [prd.md](docs/prd.md).
 
-Switchboard replaces Ground Control (`D:\git\ground-control`), which no longer runs. Its session and triage mechanics come from there: read its code and [mechanics.md](../ground-control/docs/mechanics.md) before re-deriving a mechanism it already verified.
+Volant Code replaces Ground Control (`D:\git\ground-control`), which no longer runs. Its session and triage mechanics come from there: read its code and [mechanics.md](../ground-control/docs/mechanics.md) before re-deriving a mechanism it already verified.
 
 ## Workflow
 
@@ -50,7 +50,7 @@ Read the document that covers the decision:
 | [mechanics.md](docs/mechanics.md) | Dated experiments and source inspections (M IDs) |
 | [delegate-design.md](docs/delegate-design.md) | A proposal, not adopted: delegation and messaging between sessions across CLIs, model providers and models |
 | [testing.md](docs/testing.md) | Required checks, test layers, fixture rules, isolation and live acceptance |
-| [install-linux.md](docs/install-linux.md) | Installing Switchboard on Linux |
+| [install-linux.md](docs/install-linux.md) | Installing Volant Code on Linux |
 | [install-browser-extension.md](docs/install-browser-extension.md) | Installing the browser extension on another computer from the web page |
 
 - Invoke the `update-docs` skill ([.claude/skills/update-docs/SKILL.md](.claude/skills/update-docs/SKILL.md)) to create, revise or retire a document under `docs/`, or to decide whether a change needs a documentation update; it owns what each document holds and leaves out.
@@ -65,7 +65,7 @@ Read the document that covers the decision:
 - After each push, watch the pushed commit's run until it ends (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status` in the background). When it fails, read the failed log (`gh run view <id> --log-failed`), fix the cause, push the fix, and watch that run too; on `main`, do this before other work.
 - Verify behavior directly instead of asking the developer to click through it.
 - Package logic and the web page's DOM belong in Vitest.
-- Use recorded, scrubbed fixtures and injected OS home folders and separate Switchboard and provider folders. No external network traffic, real Claude sessions, or developer services in tests; test-owned loopback listeners are allowed.
+- Use recorded, scrubbed fixtures and injected OS home folders and separate Volant Code and provider folders. No external network traffic, real Claude sessions, or developer services in tests; test-owned loopback listeners are allowed.
 - Assert failures and refusals as well as success. Each assertion must detect a possible implementation defect.
 - For documentation, check accuracy and links.
 
@@ -85,7 +85,7 @@ Run commands from the repository root:
 | `npm run verify:staged` | Build, typecheck and test the workspaces the staged files touch and their dependents; the pre-commit hook runs it |
 | `npm run verify` | Build, typechecks and unit tests; run before merging into `main` |
 | `npm run verify:full` | Build, typechecks, unit and integration tests with coverage; GitHub Actions runs it on every push |
-| `npm run check:transcript-load --workspace @switchboard/server` | On demand: how long reading a 500 MB Claude transcript backlog and thousands of stored replies holds up the event loop |
+| `npm run check:transcript-load --workspace @volant/server` | On demand: how long reading a 500 MB Claude transcript backlog and thousands of stored replies holds up the event loop |
 
 ### Reinstalling after a change
 
@@ -95,9 +95,9 @@ For executable changes to the server or the packages it carries (the holder, the
 npm run install-local
 ```
 
-It builds every workspace and runs `server.js install --wait` from apps/server's standalone build, `apps/server/dist/install`. That copies the server bundle, the holder build with its native modules, Mermaid, the diff viewer and the browser extension into the Switchboard folder, and waits while the running server restarts onto the new server build once it is quiet, printing the new build. `npm run install-local -- --home=<dir>` installs into another home instead.
+It builds every workspace and runs `server.js install --wait` from apps/server's standalone build, `apps/server/dist/install`. That copies the server bundle, the holder build with its native modules, Mermaid, the diff viewer and the browser extension into the Volant Code folder, and waits while the running server restarts onto the new server build once it is quiet, printing the new build. `npm run install-local -- --home=<dir>` installs into another home instead.
 
-For changes to the browser extension (`extensions/chrome` or `extensions/firefox`), run `npm run build` and `npm run lint --workspace @switchboard/firefox`, which must report no errors. Report that the operator can reload `extensions/chrome/dist` in `chrome://extensions` and load `extensions/firefox/dist/manifest.json` in `about:debugging`. `npm run sign --workspace @switchboard/firefox` signs and releases the Firefox build only from a pushed commit, so run it after the change is pushed when `~/.switchboard/amo.env` holds the operator's keys, without reading that file, and otherwise report that the operator can; they then install `extensions/firefox/switchboard-firefox-signed.xpi` from `about:addons`.
+For changes to the browser extension (`extensions/chrome` or `extensions/firefox`), run `npm run build` and `npm run lint --workspace @volant/firefox`, which must report no errors. Report that the operator can reload `extensions/chrome/dist` in `chrome://extensions` and load `extensions/firefox/dist/manifest.json` in `about:debugging`. `npm run sign --workspace @volant/firefox` signs and releases the Firefox build only from a pushed commit, so run it after the change is pushed when `~/.volant/amo.env` holds the operator's keys, without reading that file, and otherwise report that the operator can; they then install `extensions/firefox/volant-firefox-signed.xpi` from `about:addons`.
 
 ## Commit messages
 

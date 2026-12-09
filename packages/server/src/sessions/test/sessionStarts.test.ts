@@ -2,11 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { registry } from '@switchboard/shared/registry';
+import { registry } from '@volant/shared/registry';
 import type { FlowEvent } from '../../flow/flow.js';
-import type { ProviderKind, Reconciled, StartResult, StopFailure } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
-import type { StartSession } from '@switchboard/domain/transitions/sessionStart';
+import type { ProviderKind, Reconciled, StartResult, StopFailure } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
+import type { StartSession } from '@volant/domain/transitions/sessionStart';
 import { SessionLanes } from '../lanes.js';
 import { SessionStarts, folderRefusal } from '../sessionStarts.js';
 
@@ -73,7 +73,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
   });
 
   it('fails a start without the clone its folder names, one in a provider not registered, and one whose provider throws or refuses', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'switchboard-starts-'));
+    const root = mkdtempSync(join(tmpdir(), 'volant-starts-'));
     const throwing = provider({ start: vi.fn(() => Promise.reject(new Error('The holder record is unreadable.'))) });
     const refusing = provider({ start: vi.fn(async () => ({ error: 'No such model.' })) });
     const { subject, sent, logs, errorLines } = starts([session('s1'), session('s2', { provider: 'refusing' })], { acme: throwing.kind, refusing: refusing.kind });
@@ -106,7 +106,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
   });
 
   it('fails a start in a folder that no longer exists, naming it, before the provider makes anything under it', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'switchboard-starts-'));
+    const root = mkdtempSync(join(tmpdir(), 'volant-starts-'));
     const gone = join(root, 'deleted');
     const acme = provider();
     const { subject, sent, logs, errorLines } = starts([session('s1'), session('s2', { state: 'ended' })], { acme: acme.kind });
@@ -128,7 +128,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
   });
 
   it('fails a start in a file, saying it is not a folder', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'switchboard-starts-'));
+    const root = mkdtempSync(join(tmpdir(), 'volant-starts-'));
     const file = join(root, 'notes.txt');
     const acme = provider();
     const { subject, sent } = starts([session('s1')], { acme: acme.kind });
@@ -207,7 +207,7 @@ describe('SessionStarts.start (PRD R22, R41, R120)', () => {
     let finish: (result: StartResult) => void = () => {};
     const acme = provider({ start: vi.fn(() => new Promise<StartResult>((done) => (finish = done))) });
     const { subject, sent, unconfirmed, logs } = starts([session('s1')], { acme: acme.kind }, new SessionLanes({ deadlines: { start: 5 } }));
-    const why = 'The start did not finish within 0.005 seconds; Switchboard checks it again at each roster read.';
+    const why = 'The start did not finish within 0.005 seconds; Volant Code checks it again at each roster read.';
 
     await subject.start(action());
     expect(subject.unsettled('s1')).toBe(true);

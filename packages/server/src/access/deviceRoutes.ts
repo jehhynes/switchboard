@@ -1,6 +1,6 @@
-import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/shared/routes/deviceRoutes';
-import type { DeviceView, Pairing } from '@switchboard/shared/routes/deviceRoutes';
-import { PAGE_DEVICES, PAGE_PAIR, PAGE_REVOKE } from '@switchboard/shared/routes/controlRoutes';
+import { DEVICE_REVOKE, DEVICES, PAIR } from '@volant/shared/routes/deviceRoutes';
+import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
+import { PAGE_DEVICES, PAGE_PAIR, PAGE_REVOKE } from '@volant/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import { deviceId } from './pageAccess.js';

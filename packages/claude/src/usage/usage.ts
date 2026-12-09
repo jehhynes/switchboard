@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { UsageWindow } from '@switchboard/shared/routes/sessionRoutes';
+import type { UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
 import { claudeRouting } from '../routing.js';
@@ -39,7 +39,7 @@ export const USAGE_INPUT = [
 ].join('\n');
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const SHAPE = "Claude Code answered the usage request in a form Switchboard does not read; the request is experimental and may have changed.";
+const SHAPE = "Claude Code answered the usage request in a form Volant Code does not read; the request is experimental and may have changed.";
 
 /** A window from `get_usage`'s `{utilization, resets_at}`, null for an absent one, or `SHAPE` for one in another form. */
 function usageWindow(value: unknown, minutes: number, limit: string | null): UsageWindow | null | typeof SHAPE {
@@ -125,7 +125,7 @@ export async function readUsage(claudePath: string, settingsPath: string, exec: 
     return routing;
   }
 
-  const cwd = mkdtempSync(join(tmpdir(), 'switchboard-usage-'));
+  const cwd = mkdtempSync(join(tmpdir(), 'volant-usage-'));
 
   try {
     const result = await exec(claudePath, usageArgs(), { cwd, stdin: USAGE_INPUT, timeoutMs, env: { ...routing.env, ...claudeEnvironment(claudePath) } });

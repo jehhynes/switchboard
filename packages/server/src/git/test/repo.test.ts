@@ -18,7 +18,7 @@ describe('ticketRoot (PRD R16, R21)', () => {
   it('fills {owner} and {name} from the ticket, or from the default repository when the ticket records none', () => {
     expect(ticketRoot(withGithub('D:/git/{name}'), ticket(''))).toEqual({ root: 'D:/git/widgets' });
     expect(ticketRoot(withGithub('D:/git/{name}'), ticket('acme/widgets-dashboard'))).toEqual({ root: 'D:/git/widgets-dashboard' });
-    expect(ticketRoot(withGithub('D:/src/{owner}/{name}'), ticket('work-login/switchboard'))).toEqual({ root: 'D:/src/work-login/switchboard' });
+    expect(ticketRoot(withGithub('D:/src/{owner}/{name}'), ticket('work-login/volant'))).toEqual({ root: 'D:/src/work-login/volant' });
   });
 
   it('serves only the default repository from a root without {name}, so no other repository runs in its clone', () => {
@@ -37,7 +37,7 @@ describe('ticketRoot (PRD R16, R21)', () => {
 
   it("refuses a repository in another source that resolves to the same root, and allows the same repository in two sources", () => {
     const value = withGithub('D:/git/widgets');
-    value.sources['personal'] = { ...value.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'work-login/switchboard' }, identity: defaultRepositoryIdentity('work-login/switchboard') };
+    value.sources['personal'] = { ...value.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'work-login/volant' }, identity: defaultRepositoryIdentity('work-login/volant') };
 
     expect(ticketRoot(value, { source: 'personal', repo: 'bob/widgets', repoRoot: '' }, { personal: ['bob/widgets'] })).toEqual({ error: 'bob/widgets and acme/widgets both resolve to D:/git/widgets; add {owner} to the repo root patterns.' });
     expect(ticketRoot(value, ticket(''), { personal: ['bob/widgets'] })).toEqual({ error: 'acme/widgets and bob/widgets both resolve to D:/git/widgets; add {owner} to the repo root patterns.' });

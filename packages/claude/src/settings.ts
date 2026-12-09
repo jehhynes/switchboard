@@ -1,5 +1,5 @@
-import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
-import type { ProviderValues } from '@switchboard/domain/contract/provider';
+import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
+import type { ProviderValues } from '@volant/domain/contract/provider';
 
 /** Claude Code's `--permission-mode` choices. */
 export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'] as const;
@@ -9,7 +9,7 @@ export const CLAUDE_SETTINGS: ProviderSettings = {
   fields: [
     { key: 'model', label: 'Model', type: 'text', default: '', hint: "Claude's default" },
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
-    { key: 'claudePath', label: 'Claude Code path', type: 'path', help: 'Its full path, when Switchboard’s PATH does not include it.', default: 'claude', advanced: true },
+    { key: 'claudePath', label: 'Claude Code path', type: 'path', help: 'Its full path, when Volant Code’s PATH does not include it.', default: 'claude', advanced: true },
     {
       key: 'codeMode',
       label: 'Code Mode',

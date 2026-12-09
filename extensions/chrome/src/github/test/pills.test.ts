@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
-import { BOARD_TICKETS } from '@switchboard/shared/routes/extensionRoutes';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
+import { BOARD_TICKETS } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_MS } from '../board.js';
 import { applyPills, boardTicketsByIssue, readBoardTickets, watchPills } from '../pills.js';
@@ -14,12 +14,12 @@ const reply = (status: number, body: string) => async () => new Response(body, {
 
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-board-card-id="${id}"]`)!;
 const pills = () =>
-  [...document.querySelectorAll<HTMLElement>('.switchboard-pill')].map((pill) => ({
+  [...document.querySelectorAll<HTMLElement>('.volant-pill')].map((pill) => ({
     card: pill.closest('[data-board-card-id]')?.getAttribute('data-board-card-id'),
     after: pill.previousElementSibling?.id,
-    namespace: pill.querySelector('.switchboard-namespace')?.textContent,
+    namespace: pill.querySelector('.volant-namespace')?.textContent,
     text: pill.textContent,
-    group: pill.dataset['switchboardGroup'],
+    group: pill.dataset['volantGroup'],
     title: pill.title,
   }));
 
@@ -62,7 +62,7 @@ describe('readBoardTickets', () => {
     expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, links: 'https://github.com/o/r/pull/3' }] })))).toBeNull();
     // Every 200 body but the one that is not JSON.
     expect(warn).toHaveBeenCalledTimes(17);
-    expect(warn).toHaveBeenLastCalledWith('Switchboard: /v1/browser/cards answered in another form: cards: [0] links: Expected a list.');
+    expect(warn).toHaveBeenLastCalledWith('Volant Code: /v1/browser/cards answered in another form: cards: [0] links: Expected a list.');
     warn.mockRestore();
   });
 
@@ -109,7 +109,7 @@ describe('applyPills in a project table', () => {
 
     const cards = boardTicketsByIssue([needs, working]);
     const rowPills = () =>
-      [...document.querySelectorAll<HTMLElement>('[role="rowheader"] .switchboard-pill')].map((pill) => [pill.closest('[role="row"]')!.querySelector('a')!.getAttribute('href'), pill.previousElementSibling?.textContent, pill.textContent]);
+      [...document.querySelectorAll<HTMLElement>('[role="rowheader"] .volant-pill')].map((pill) => [pill.closest('[role="row"]')!.querySelector('a')!.getAttribute('href'), pill.previousElementSibling?.textContent, pill.textContent]);
 
     applyPills(document, cards);
 
@@ -137,9 +137,9 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([needs, working, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', snoozed: true, mark: null, stripe: null, links: [], workItemId: null }]));
 
     expect(pills()).toEqual([
-      { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr', group: 'blocked', title: 'Switchboard: Blocked on you. Click to open in Switchboard.' },
-      { card: '94970044', after: 'board-card-header-title-94970044', namespace: 'dev:', text: 'dev:new-dev', group: 'progress', title: 'Switchboard: In progress. Click to open in Switchboard.' },
-      { card: '126571572', after: 'board-card-header-title-126571572', namespace: '', text: 'Unstarted', group: 'snoozed', title: 'Switchboard: Snoozed. Click to open in Switchboard.' },
+      { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr', group: 'blocked', title: 'Volant Code: Blocked on you. Click to open in Volant Code.' },
+      { card: '94970044', after: 'board-card-header-title-94970044', namespace: 'dev:', text: 'dev:new-dev', group: 'progress', title: 'Volant Code: In progress. Click to open in Volant Code.' },
+      { card: '126571572', after: 'board-card-header-title-126571572', namespace: '', text: 'Unstarted', group: 'snoozed', title: 'Volant Code: Snoozed. Click to open in Volant Code.' },
     ]);
   });
 
@@ -148,7 +148,7 @@ describe('applyPills', () => {
     const ready: BoardTicket = { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:review-pr', group: 'review', mark: 'send', snoozed: false, stripe: 'turn', links: [], workItemId: null };
     applyPills(document, boardTicketsByIssue([{ ...needs, stripe: 'warning' }, working, ready]));
 
-    const colour = (id: string) => getComputedStyle(card(id).querySelector('.switchboard-pill')!).color;
+    const colour = (id: string) => getComputedStyle(card(id).querySelector('.volant-pill')!).color;
 
     expect(colour('88050488')).toBe('rgb(61, 68, 77)');
     expect(colour('94970044')).toBe('rgb(61, 68, 77)');
@@ -158,7 +158,7 @@ describe('applyPills', () => {
     expect(colour('88050488')).toBe('rgb(61, 68, 77)');
     expect(colour('126571572')).toBe('rgb(61, 68, 77)');
 
-    for (const part of document.querySelectorAll('.switchboard-pill, .switchboard-namespace, .switchboard-mark')) {
+    for (const part of document.querySelectorAll('.volant-pill, .volant-namespace, .volant-mark')) {
       expect(getComputedStyle(part).color).toBe('rgb(61, 68, 77)');
     }
 
@@ -180,7 +180,7 @@ describe('applyPills', () => {
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     applyPills(document, boardTicketsByIssue([{ ...needs, stripe: 'warning', mark: 'failed' }, working]));
 
-    const parts = document.querySelectorAll('.switchboard-pill, .switchboard-namespace, .switchboard-mark');
+    const parts = document.querySelectorAll('.volant-pill, .volant-namespace, .volant-mark');
     expect(parts.length).toBe(5);
     for (const part of parts) expect(getComputedStyle(part).color).toBe(colour);
     document.head.innerHTML = '';
@@ -199,10 +199,10 @@ describe('applyPills', () => {
 
     for (const stripe of ['error', 'warning', 'turn', null] as const) {
       applyPills(document, boardTicketsByIssue([{ ...needs, stripe }]));
-      const style = getComputedStyle(card('88050488').querySelector('.switchboard-pill')!);
+      const style = getComputedStyle(card('88050488').querySelector('.volant-pill')!);
       expect([style.height, style.boxSizing, style.fontSize, style.lineHeight]).toEqual(['20px', 'border-box', '12px', '1']);
       // jsdom does not resolve theme variables or color-mix; use the stylesheet's fallbacks.
-      const rule = rules.find((rule) => rule.selectorText === (stripe === null ? '.switchboard-pill' : `.switchboard-pill[data-switchboard-tone="${stripe}"]`))!;
+      const rule = rules.find((rule) => rule.selectorText === (stripe === null ? '.volant-pill' : `.volant-pill[data-volant-tone="${stripe}"]`))!;
       const background = rule.style.getPropertyValue('background');
       const hex = /#([a-f0-9]{6})/.exec(background)![1]!;
       expect((luminance(hex) + 0.05) / (luminance('3d444d') + 0.05)).toBeGreaterThanOrEqual(4.5);
@@ -219,25 +219,25 @@ describe('applyPills', () => {
       { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: true, stripe: null, links: [], workItemId: null },
     ]));
 
-    expect([...document.querySelectorAll('.switchboard-pill')].map((pill) => pill.getAttribute('aria-label'))).toEqual([
-      'dev:develop, Blocked on you, Failed, open in Switchboard',
-      'dev:new-dev, In progress, open in Switchboard',
-      'Unstarted, Snoozed, Triaging, open in Switchboard',
+    expect([...document.querySelectorAll('.volant-pill')].map((pill) => pill.getAttribute('aria-label'))).toEqual([
+      'dev:develop, Blocked on you, Failed, open in Volant Code',
+      'dev:new-dev, In progress, open in Volant Code',
+      'Unstarted, Snoozed, Triaging, open in Volant Code',
     ]);
   });
 
   it('updates a changed pill in place, so a focused pill keeps its focus', () => {
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'question', stripe: 'warning' }]));
-    const pill = card('88050488').querySelector<HTMLElement>('.switchboard-pill')!;
+    const pill = card('88050488').querySelector<HTMLElement>('.volant-pill')!;
 
     pill.focus();
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed', stripe: 'error' }]));
 
-    expect(card('88050488').querySelector('.switchboard-pill')).toBe(pill);
+    expect(card('88050488').querySelector('.volant-pill')).toBe(pill);
     expect(document.activeElement).toBe(pill);
-    expect(pill.dataset['switchboardTone']).toBe('error');
-    expect(pill.querySelector('.switchboard-mark')!.getAttribute('data-switchboard-mark')).toBe('failed');
-    expect(pill.getAttribute('aria-label')).toBe('dev:review-pr, Blocked on you, Failed, open in Switchboard');
+    expect(pill.dataset['volantTone']).toBe('error');
+    expect(pill.querySelector('.volant-mark')!.getAttribute('data-volant-mark')).toBe('failed');
+    expect(pill.getAttribute('aria-label')).toBe('dev:review-pr, Blocked on you, Failed, open in Volant Code');
 
     // A selection in the label that did not change stays.
     const label = pill.lastChild!;
@@ -250,8 +250,8 @@ describe('applyPills', () => {
     expect(pill.textContent).toBe('\u{eb32}dev:review-pr');
 
     applyPills(document, boardTicketsByIssue([needs]));
-    expect(pill.hasAttribute('data-switchboard-tone')).toBe(false);
-    expect(pill.querySelector('.switchboard-mark')).toBeNull();
+    expect(pill.hasAttribute('data-volant-tone')).toBe(false);
+    expect(pill.querySelector('.volant-mark')).toBeNull();
     expect(pill.lastChild).toBe(label);
     expect(selection.toString()).toBe('rev');
   });
@@ -263,36 +263,36 @@ describe('applyPills', () => {
       { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:sb-plan', group: 'blocked', mark: 'blocked', snoozed: true, stripe: null, links: [], workItemId: null },
     ]));
 
-    const marks = [...document.querySelectorAll('.switchboard-pill')].map((pill) => {
+    const marks = [...document.querySelectorAll('.volant-pill')].map((pill) => {
       const mark = pill.firstElementChild!;
 
-      return [mark.tagName, mark.getAttribute('class'), mark.getAttribute('data-switchboard-mark'), mark.getAttribute('aria-hidden'), pill.textContent, (pill as HTMLElement).title];
+      return [mark.tagName, mark.getAttribute('class'), mark.getAttribute('data-volant-mark'), mark.getAttribute('aria-hidden'), pill.textContent, (pill as HTMLElement).title];
     });
 
     expect(marks).toEqual([
-      ['SPAN', 'switchboard-mark', 'question', 'true', '\u{eb32}dev:review-pr', 'Switchboard: Blocked on you · Answer a question. Click to open in Switchboard.'],
-      ['SPAN', 'switchboard-mark', 'queued', 'true', '\u{ea82}dev:new-dev', 'Switchboard: Unstarted · Queued. Click to open in Switchboard.'],
-      ['SPAN', 'switchboard-mark', 'blocked', 'true', '\u{ead1}dev:sb-plan', 'Switchboard: Snoozed · Blocked. Click to open in Switchboard.'],
+      ['SPAN', 'volant-mark', 'question', 'true', '\u{eb32}dev:review-pr', 'Volant Code: Blocked on you · Answer a question. Click to open in Volant Code.'],
+      ['SPAN', 'volant-mark', 'queued', 'true', '\u{ea82}dev:new-dev', 'Volant Code: Unstarted · Queued. Click to open in Volant Code.'],
+      ['SPAN', 'volant-mark', 'blocked', 'true', '\u{ead1}dev:sb-plan', 'Volant Code: Snoozed · Blocked. Click to open in Volant Code.'],
     ]);
   });
 
   it('shows no mark for a null mark or a server that sends none', () => {
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: null }, working]));
 
-    expect(document.querySelectorAll('.switchboard-mark')).toHaveLength(0);
-    expect(pills().map((pill) => pill.title)).toEqual(['Switchboard: Blocked on you. Click to open in Switchboard.', 'Switchboard: In progress. Click to open in Switchboard.']);
+    expect(document.querySelectorAll('.volant-mark')).toHaveLength(0);
+    expect(pills().map((pill) => pill.title)).toEqual(['Volant Code: Blocked on you. Click to open in Volant Code.', 'Volant Code: In progress. Click to open in Volant Code.']);
   });
 
   it('colours a Failed mark with content.css and spins Running and Triaging', () => {
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed' }, { ...working, mark: 'running' }, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: false, stripe: null, links: [], workItemId: null }]));
 
-    const style = (id: string) => getComputedStyle(card(id).querySelector('.switchboard-mark')!);
+    const style = (id: string) => getComputedStyle(card(id).querySelector('.volant-mark')!);
 
     expect(style('88050488').color).toBe('rgb(61, 68, 77)');
     expect(style('88050488').animationName).toBe('none');
-    expect(style('94970044').animationName).toBe('switchboard-spin');
-    expect(style('126571572').animationName).toBe('switchboard-spin');
+    expect(style('94970044').animationName).toBe('volant-spin');
+    expect(style('126571572').animationName).toBe('volant-spin');
     document.head.innerHTML = '';
   });
 
@@ -300,7 +300,7 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([{ ...working, mark: 'setup' }]));
     applyPills(document, boardTicketsByIssue([{ ...working, mark: 'running' }]));
 
-    expect([...document.querySelectorAll('.switchboard-mark')].map((mark) => mark.getAttribute('data-switchboard-mark'))).toEqual(['running']);
+    expect([...document.querySelectorAll('.volant-mark')].map((mark) => mark.getAttribute('data-volant-mark'))).toEqual(['running']);
   });
 
   it('matches the title link, not an issue linked in the card fields', () => {
@@ -315,7 +315,7 @@ describe('applyPills', () => {
     applyPills(document, boardTicketsByIssue([{ ...needs, playbook: 'dev:review-pr-followup', group: 'progress' }]));
 
     expect(pills()).toEqual([
-      { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr-followup', group: 'progress', title: 'Switchboard: In progress. Click to open in Switchboard.' },
+      { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr-followup', group: 'progress', title: 'Volant Code: In progress. Click to open in Volant Code.' },
     ]);
 
     applyPills(document, new Map());
@@ -385,7 +385,7 @@ describe('watchPills', () => {
     // A card GitHub renders again gets its pill back without another read.
     const fresh = card('88050488').cloneNode(true) as Element;
 
-    fresh.querySelector('.switchboard-pill')!.remove();
+    fresh.querySelector('.volant-pill')!.remove();
     card('88050488').replaceWith(fresh);
     await vi.advanceTimersByTimeAsync(60);
     expect(pills().map((pill) => pill.card)).toEqual(['88050488']);

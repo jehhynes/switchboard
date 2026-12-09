@@ -1,4 +1,4 @@
-import type { SessionOperation } from '@switchboard/domain/contract/provider';
+import type { SessionOperation } from '@volant/domain/contract/provider';
 
 /** What a session's end or stop is doing, as a restart onto a new build names it while it waits (architecture.md § Server lifecycle). */
 export const ENDING = 'a session is being ended';

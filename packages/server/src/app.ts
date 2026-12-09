@@ -27,8 +27,8 @@ export interface PageAppDeps {
   pageConsole: Pick<PageConsole, 'open'>;
   /** A file of the page itself, by its name under `/page/`. */
   asset: PageRoutes['asset'];
-  /** The Switchboard folder, whose `web` folder holds the browser extension's builds. */
-  switchboardFolder: string;
+  /** The Volant Code folder, whose `web` folder holds the browser extension's builds. */
+  volantFolder: string;
   /** Whether the page lets the browser extension frame it (`web.iframeBrowser`). */
   iframeEnabled(): boolean;
 }
@@ -61,7 +61,7 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
       isPage: (key) => scopes.isPage(key),
       scopes,
       console: (scope, send, end) => deps.pageConsole.open(scope, send, end),
-      browser: { iframeEnabled: deps.iframeEnabled, download: (origin) => browserExtensionZip(join(deps.switchboardFolder, 'web'), origin) },
+      browser: { iframeEnabled: deps.iframeEnabled, download: (origin) => browserExtensionZip(join(deps.volantFolder, 'web'), origin) },
     },
     attachPageUrl: (url) => deps.address.attach(url),
     attachRemote: (changed) => deps.remote.onChange(changed),

@@ -7,7 +7,7 @@
  */
 
 import { dimCss, LightColors, readLightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
-import { CONSOLE_INPUT_CHARS } from '@switchboard/shared/routes/sessionInputRoutes';
+import { CONSOLE_INPUT_CHARS } from '@volant/shared/routes/sessionInputRoutes';
 
 /** The part of xterm.js's `Terminal` the console uses, so tests can pass a fake. */
 export interface ConsoleTerm {
@@ -351,7 +351,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
 
     if (next !== lift) {
       lift = next;
-      host.style.setProperty('--sb-keys-lift', `${lift}px`);
+      host.style.setProperty('--vc-keys-lift', `${lift}px`);
     }
   };
 
@@ -507,7 +507,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     typing = false;
     holdCtrl(false);
     lift = 0;
-    host.style.removeProperty('--sb-keys-lift');
+    host.style.removeProperty('--vc-keys-lift');
     drawState();
   };
 

@@ -3,7 +3,7 @@
 import { join } from 'node:path';
 import { jsonObject, readTail } from './fileTail.js';
 import type { Tail } from './fileTail.js';
-import type { Session } from '@switchboard/domain/model';
+import type { Session } from '@volant/domain/model';
 
 /** Codex's `session_index.jsonl`: one line per name it gives a thread, the latest a thread's name. */
 interface CodexIndex extends Tail {

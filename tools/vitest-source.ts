@@ -6,8 +6,8 @@ import type { Plugin } from 'vite';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * Each workspace export, such as `@switchboard/github/links`, mapped to the file its `source` entry names; a pattern export such as
- * `@switchboard/shared/*` is kept with its `*`, which a specifier's rest fills.
+ * Each workspace export, such as `@volant/github/links`, mapped to the file its `source` entry names; a pattern export such as
+ * `@volant/shared/*` is kept with its `*`, which a specifier's rest fills.
  */
 function sources(): Map<string, string> {
   const map = new Map<string, string>();
@@ -30,7 +30,7 @@ function sources(): Map<string, string> {
   return map;
 }
 
-/** The file a pattern export maps `id` to, such as `@switchboard/shared/routes/route` to that package's `src/routes/route.ts`; null for none. */
+/** The file a pattern export maps `id` to, such as `@volant/shared/routes/route` to that package's `src/routes/route.ts`; null for none. */
 function patterned(map: Map<string, string>, id: string): string | null {
   for (const [path, source] of map) {
     if (path.endsWith('/*') && id.startsWith(path.slice(0, -1))) return source.replace('*', id.slice(path.length - 1));
@@ -46,6 +46,6 @@ function patterned(map: Map<string, string>, id: string): string | null {
  */
 export const sourceResolution = {
   plugins: [
-    ((map): Plugin => ({ name: 'switchboard-source', enforce: 'pre', resolveId: (id) => map.get(id) ?? patterned(map, id) }))(sources()),
+    ((map): Plugin => ({ name: 'volant-source', enforce: 'pre', resolveId: (id) => map.get(id) ?? patterned(map, id) }))(sources()),
   ],
 };

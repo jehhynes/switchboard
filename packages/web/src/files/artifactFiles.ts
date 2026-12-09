@@ -1,5 +1,5 @@
-import { ARTIFACT } from '@switchboard/shared/routes/fileRoutes';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import { ARTIFACT } from '@volant/shared/routes/fileRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { ViewKind } from './fileRenderers.js';
 
 

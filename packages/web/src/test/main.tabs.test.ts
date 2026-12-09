@@ -177,7 +177,7 @@ describe('the page in use', () => {
     // Kept before the page loaded: work item 1 seen with chat/a5.md shown at the version that comes; another work item's shown path does not count.
     const before = { '1': { 'chat/plan.md': 1_500, 'chat/p.html': 1_500, 'chat/a5.md': 10_005 }, '2': { 'chat/a6.md': 10_006 } };
 
-    localStorage.setItem('switchboard.artifactsSeen', JSON.stringify(before));
+    localStorage.setItem('volant.artifactsSeen', JSON.stringify(before));
     onTestFinished(() => {
       vi.unstubAllGlobals();
     });
@@ -208,20 +208,20 @@ describe('the page in use', () => {
     expect(root.querySelector('#detail .tab-menu')!.textContent).not.toContain('Closed');
 
     // The hello of a work item seen before keeps what was kept.
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual(before);
+    expect(JSON.parse(localStorage.getItem('volant.artifactsSeen')!)).toEqual(before);
 
     // Opening one clears its dot and keeps its version for this device, merged with what another page kept meanwhile.
-    localStorage.setItem('switchboard.artifactsSeen', JSON.stringify({ '1': { ...before['1'], 'chat/a6.md': 10_006 }, '2': before['2'] }));
+    localStorage.setItem('volant.artifactsSeen', JSON.stringify({ '1': { ...before['1'], 'chat/a6.md': 10_006 }, '2': before['2'] }));
     await click('#detail .tab-menu [data-path="chat/a4.md"]');
     await click('#detail [data-action="tab-menu"]');
     expect(dotted()).toEqual(['chat/a7.md']);
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual({ '1': { ...before['1'], 'chat/a6.md': 10_006, 'chat/a4.md': 10_004 }, '2': before['2'] });
+    expect(JSON.parse(localStorage.getItem('volant.artifactsSeen')!)).toEqual({ '1': { ...before['1'], 'chat/a6.md': 10_006, 'chat/a4.md': 10_004 }, '2': before['2'] });
 
     // Another of this device's pages showing one clears it here too.
     const kept = JSON.stringify({ '1': { ...before['1'], 'chat/a6.md': 10_006, 'chat/a4.md': 10_004, 'chat/a7.md': 10_007 } });
 
-    localStorage.setItem('switchboard.artifactsSeen', kept);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'switchboard.artifactsSeen', newValue: kept }));
+    localStorage.setItem('volant.artifactsSeen', kept);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'volant.artifactsSeen', newValue: kept }));
     await rendered();
     expect(dotted()).toEqual([]);
 
@@ -239,12 +239,12 @@ describe('the page in use', () => {
     expect(root.querySelector('#detail .artifact-tab[data-path="chat/a7.md"] .tab-open')!.getAttribute('aria-label')).toBe('Note 7');
     await click('#detail .artifact-tab[data-path="chat/a4.md"] .tab-open');
     expect(tabDot('chat/a4.md')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)['1']['chat/a4.md']).toBe(20_000);
+    expect(JSON.parse(localStorage.getItem('volant.artifactsSeen')!)['1']['chat/a4.md']).toBe(20_000);
     // A new version that comes while its tab shows it is shown at once.
     source.emit('artifact', { artifact: { path: 'chat/a4.md', owner: 'chat', kind: 'note', title: 'Note 4', ext: 'md', type: 'markdown', updatedAt: 30_000 } });
     await rendered();
     expect(tabDot('chat/a4.md')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)['1']['chat/a4.md']).toBe(30_000);
+    expect(JSON.parse(localStorage.getItem('volant.artifactsSeen')!)['1']['chat/a4.md']).toBe(30_000);
     page.close();
   });
 
@@ -281,7 +281,7 @@ describe('the page in use', () => {
     const column = () => root.querySelector('#detail [role="tab"][aria-selected="true"] .tab-label')?.textContent;
     // Each opens another work item from its row, so its kept tab is read anew, with no tabs this device kept for it.
     const open = async (workItemId: number, patch: Record<string, unknown>) => {
-      localStorage.removeItem('switchboard.tabs');
+      localStorage.removeItem('volant.tabs');
       await click(`[data-work-item="${workItemId}"]`);
       await flush();
       await hello(source, { scope: { ...scope, workItem: workItemId === 2 ? { ...scope.workItem!, workItemId: 2, title: 'Side' } : scope.workItem, workItemId }, ...patch });
@@ -300,7 +300,7 @@ describe('the page in use', () => {
     expect(column()).toBe('Changes');
     window.dispatchEvent(new Event('pagehide'));
     await rendered();
-    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)['w1'].side).toBe('diff');
+    expect(JSON.parse(localStorage.getItem('volant.tabs')!)['w1'].side).toBe('diff');
     // Closed on every device, or gone from the work item.
     await open(2, { tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
     expect(column()).toBe('Changes');
@@ -318,7 +318,7 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     await hello(source);
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual({ '1': { 'chat/p.html': 1_500, 'chat/plan.md': 1_500 } });
+    expect(JSON.parse(localStorage.getItem('volant.artifactsSeen')!)).toEqual({ '1': { 'chat/p.html': 1_500, 'chat/plan.md': 1_500 } });
     source.emit('artifact', { artifact: { path: 'chat/new.md', owner: 'chat', kind: 'note', title: 'New', ext: 'md', type: 'markdown', updatedAt: 1 } });
     await rendered();
     vi.spyOn(root.querySelector('#detail .tabs')!, 'getBoundingClientRect').mockReturnValue({ width: 1 } as DOMRect);
@@ -331,14 +331,14 @@ describe('the page in use', () => {
     page.close();
 
     // A later page whose copy is stale, as when another page kept the work item first without this one hearing of it, adds nothing at its hello.
-    localStorage.setItem('switchboard.artifactsSeen', JSON.stringify({ '2': {} }));
+    localStorage.setItem('volant.artifactsSeen', JSON.stringify({ '2': {} }));
 
     const again = start();
     const fresh = JSON.stringify({ '1': { 'chat/p.html': 1_500, 'chat/plan.md': 1_500 }, '2': {} });
 
-    localStorage.setItem('switchboard.artifactsSeen', fresh);
+    localStorage.setItem('volant.artifactsSeen', fresh);
     await hello(again.source, { artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html'), { path: 'chat/new.md', owner: 'chat', kind: 'note', title: 'New', ext: 'md', type: 'markdown', updatedAt: 1 }] });
-    expect(localStorage.getItem('switchboard.artifactsSeen')).toBe(fresh);
+    expect(localStorage.getItem('volant.artifactsSeen')).toBe(fresh);
     again.page.close();
   });
 
@@ -445,11 +445,11 @@ describe('the page in use', () => {
     // History lies in its tab, not over the conversation: the conversation and its column stay.
     expect(root.classList.contains('history')).toBe(false);
     expect(root.querySelector('#panel .history-view')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual({ '1': {} });
+    expect(JSON.parse(localStorage.getItem('volant.artifactsSeen')!)).toEqual({ '1': {} });
     await click('#detail .artifact-tab[data-path="chat/new.md"] .tab-open');
     expect(root.querySelector('#detail .tab.selected')!.getAttribute('data-path')).toBe('chat/new.md');
     expect(root.querySelector('.history-view')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual({ '1': { 'chat/new.md': 1 } });
+    expect(JSON.parse(localStorage.getItem('volant.artifactsSeen')!)).toEqual({ '1': { 'chat/new.md': 1 } });
     // Chosen again from the menu while open, it is selected and stays one tab.
     await click('[data-action="actions"]');
     await click('.actions-menu [data-action="row-history"]');
@@ -791,12 +791,12 @@ describe('the page in use', () => {
       await rendered();
     }
 
-    // page.css's sizing: --sb-tab-pad is 14 px, or 9 px in a strip of 480 px or less. Each tab is drawn at its least width under the padding in
+    // page.css's sizing: --vc-tab-pad is 14 px, or 9 px in a strip of 480 px or less. Each tab is drawn at its least width under the padding in
     // force, its label 44 px: a closable tab's, an artifact's or History's, pad + 99 px, another 2 * pad + 67 px, Changes 2 * pad + 111 px, More 2 * pad + 43 px.
     let pad = 14;
     let strip = 600;
 
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ display: 'block', maxWidth: '', getPropertyValue: (name: string) => (name === '--sb-tab-pad' ? `${pad}px` : '') }) as unknown as CSSStyleDeclaration);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ display: 'block', maxWidth: '', getPropertyValue: (name: string) => (name === '--vc-tab-pad' ? `${pad}px` : '') }) as unknown as CSSStyleDeclaration);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       const width = this.matches('#detail .tabs')
         ? strip
@@ -1154,7 +1154,7 @@ describe('the page in use', () => {
   });
 
   it("keeps the conversation's text at fixed sizes: reads no old text size, leaves Ctrl+=, Ctrl+- and Ctrl+0 to the browser, and offers no View options in the header", async () => {
-    localStorage.setItem('switchboard.textScale', '1.25');
+    localStorage.setItem('volant.textScale', '1.25');
 
     const { page, source } = start();
 
@@ -1176,7 +1176,7 @@ describe('the page in use', () => {
   });
 
   it("resizes the work items from their sash by dragging and the arrow keys, within limits, keeps the width, and resets it on a double-click", async () => {
-    localStorage.setItem('switchboard.sideWidth', '300');
+    localStorage.setItem('volant.sideWidth', '300');
 
     const { page } = start();
     const side = root.querySelector<HTMLElement>('.side')!;
@@ -1196,7 +1196,7 @@ describe('the page in use', () => {
     await rendered();
     expect(width()).toBe('420px');
     // Kept only when the drag ends.
-    expect(localStorage.getItem('switchboard.sideWidth')).toBe('300');
+    expect(localStorage.getItem('volant.sideWidth')).toBe('300');
     sash.dispatchEvent(new MouseEvent('pointermove', { clientX: 5_000, bubbles: true }));
     await rendered();
     expect(width()).toBe(`${SIDE_MAX}px`);
@@ -1208,8 +1208,8 @@ describe('the page in use', () => {
     await rendered();
     expect(root.classList.contains('resizing')).toBe(false);
     expect(root.classList.contains('drawers')).toBe(false);
-    expect(localStorage.getItem('switchboard.sideWidth')).toBe(String(SIDE_MIN));
-    expect(localStorage.getItem('switchboard.listUnpinned')).toBeNull();
+    expect(localStorage.getItem('volant.sideWidth')).toBe(String(SIDE_MIN));
+    expect(localStorage.getItem('volant.listUnpinned')).toBeNull();
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await rendered();
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
@@ -1232,7 +1232,7 @@ describe('the page in use', () => {
     expect(width()).toBe(`${SIDE_MIN + 64}px`);
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await rendered();
-    expect(localStorage.getItem('switchboard.sideWidth')).toBe(String(SIDE_MAX));
+    expect(localStorage.getItem('volant.sideWidth')).toBe(String(SIDE_MAX));
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await rendered();
     expect(width()).toBe(`${SIDE_MAX}px`);
@@ -1251,12 +1251,12 @@ describe('the page in use', () => {
     await rendered();
     expect(width()).toBe('');
     expect(sash.hasAttribute('aria-valuenow')).toBe(false);
-    expect(localStorage.getItem('switchboard.sideWidth')).toBeNull();
+    expect(localStorage.getItem('volant.sideWidth')).toBeNull();
     page.close();
   });
 
   it("keeps the conversation's width set on its sash beside the Status and Artifacts column, and forgets it on a double-click", async () => {
-    localStorage.setItem('switchboard.chatWidth', '700');
+    localStorage.setItem('volant.chatWidth', '700');
 
     const { page } = start();
     const main = root.querySelector<HTMLElement>('.main')!;
@@ -1276,8 +1276,8 @@ describe('the page in use', () => {
     sash.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
     await rendered();
     expect(width()).toBe('900px');
-    expect(localStorage.getItem('switchboard.chatWidth')).toBe('900');
-    expect(localStorage.getItem('switchboard.sideWidth')).toBeNull();
+    expect(localStorage.getItem('volant.chatWidth')).toBe('900');
+    expect(localStorage.getItem('volant.sideWidth')).toBeNull();
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     await rendered();
     expect(width()).toBe(`${CHAT_MIN}px`);
@@ -1286,11 +1286,11 @@ describe('the page in use', () => {
     expect(width()).toBe(`${CHAT_MIN + 64}px`);
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await rendered();
-    expect(localStorage.getItem('switchboard.chatWidth')).toBe(String(CHAT_MAX));
+    expect(localStorage.getItem('volant.chatWidth')).toBe(String(CHAT_MAX));
     sash.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await rendered();
     expect(width()).toBe('');
-    expect(localStorage.getItem('switchboard.chatWidth')).toBeNull();
+    expect(localStorage.getItem('volant.chatWidth')).toBeNull();
     page.close();
   });
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issueKey } from '../board.js';
 import { menuCard, updateCardMenus } from '../menu.js';
@@ -27,7 +27,7 @@ describe('updateCardMenus in the page\'s pass', () => {
 
   const list = () => document.querySelector<HTMLElement>('#__primerPortalRoot__ ul[role="menu"]')!;
   const labels = () => [...list().querySelectorAll(':scope > li')].map((item) => (item.getAttribute('data-component') === 'ActionList.Divider' ? '---' : item.querySelector('[data-component="ActionList.Item.Label"]')?.textContent));
-  const item = (label: string) => [...list().querySelectorAll<HTMLElement>('.switchboard-menu-item')].find((element) => element.textContent === label)!;
+  const item = (label: string) => [...list().querySelectorAll<HTMLElement>('.volant-menu-item')].find((element) => element.textContent === label)!;
 
   /** GitHub opening the card's More actions menu in its portal. */
   async function openMenu(): Promise<void> {
@@ -47,17 +47,17 @@ describe('updateCardMenus in the page\'s pass', () => {
     expect(menuCard(document, list())).toBeNull();
   });
 
-  it('adds Open in Switchboard after a divider at the bottom, styled as GitHub\'s items', async () => {
+  it('adds Open in Volant Code after a divider at the bottom, styled as GitHub\'s items', async () => {
     start(card('blocked'));
     await openMenu();
 
-    expect(labels()).toEqual(['Open in new tab', 'Copy link', 'Copy link in project', '---', 'Move to top', 'Move to bottom', 'Move to column', '---', 'Archive', 'Remove from project', '---', 'Open in Switchboard']);
+    expect(labels()).toEqual(['Open in new tab', 'Copy link', 'Copy link in project', '---', 'Move to top', 'Move to bottom', 'Move to column', '---', 'Archive', 'Remove from project', '---', 'Open in Volant Code']);
 
-    const open = item('Open in Switchboard');
+    const open = item('Open in Volant Code');
     const copy = list().querySelector('li[role="menuitem"]')!;
 
-    expect(open.className).toBe(`${copy.className} switchboard-menu-item`);
-    expect([open.getAttribute('role'), open.getAttribute('tabindex'), open.getAttribute('aria-label')]).toEqual(['menuitem', '-1', 'Open in Switchboard']);
+    expect(open.className).toBe(`${copy.className} volant-menu-item`);
+    expect([open.getAttribute('role'), open.getAttribute('tabindex'), open.getAttribute('aria-label')]).toEqual(['menuitem', '-1', 'Open in Volant Code']);
     expect(open.querySelectorAll('[id]')).toHaveLength(0);
     expect(open.hasAttribute('aria-keyshortcuts')).toBe(false);
 
@@ -72,20 +72,20 @@ describe('updateCardMenus in the page\'s pass', () => {
     ]);
   });
 
-  it('offers only Open in Switchboard on a snoozed or Done card, and nothing on a card the server does not list', async () => {
+  it('offers only Open in Volant Code on a snoozed or Done card, and nothing on a card the server does not list', async () => {
     for (const found of [card('unstarted', true), card('done')]) {
       watch?.stop();
       document.body.innerHTML = FIXTURE;
       start(found);
       await openMenu();
-      expect(labels().slice(-3)).toEqual(['Remove from project', '---', 'Open in Switchboard']);
+      expect(labels().slice(-3)).toEqual(['Remove from project', '---', 'Open in Volant Code']);
     }
 
     watch!.stop();
     document.body.innerHTML = FIXTURE;
     start(undefined);
     await openMenu();
-    expect(list().querySelector('.switchboard-menu-item')).toBeNull();
+    expect(list().querySelector('.volant-menu-item')).toBeNull();
     expect(labels().at(-1)).toBe('Remove from project');
   });
 
@@ -109,14 +109,14 @@ describe('updateCardMenus in the page\'s pass', () => {
 
     watch = watchPage(document, { immediate: [() => updateCardMenus(document, () => found, (uri) => opened.push(uri))] });
     await openMenu();
-    expect(labels().slice(-2)).toEqual(['---', 'Open in Switchboard']);
+    expect(labels().slice(-2)).toEqual(['---', 'Open in Volant Code']);
 
     found = undefined;
     // A new cards read changes the card's pill.
     document.querySelector('[data-board-card-id]')!.append(document.createElement('span'));
     await new Promise((done) => setTimeout(done, 0));
     expect(labels().at(-1)).toBe('Remove from project');
-    expect(list().querySelectorAll('.switchboard-menu-item, .switchboard-menu-item-divider')).toHaveLength(0);
+    expect(list().querySelectorAll('.volant-menu-item, .volant-menu-item-divider')).toHaveLength(0);
   });
 
   it('closes GitHub\'s menu with Escape and opens the work item, keeping the click from GitHub', async () => {
@@ -128,7 +128,7 @@ describe('updateCardMenus in the page\'s pass', () => {
     list().addEventListener('keydown', (event) => keys.push(event.key));
     document.body.addEventListener('click', reachedGitHub);
 
-    item('Open in Switchboard').click();
+    item('Open in Volant Code').click();
     expect(opened).toEqual([ISSUE]);
     expect(keys).toEqual(['Escape']);
     expect(reachedGitHub).not.toHaveBeenCalled();
@@ -141,7 +141,7 @@ describe('updateCardMenus in the page\'s pass', () => {
     document.querySelector<HTMLAnchorElement>('[data-board-card-id] a[href$="/issues/1090"]')!.href = 'https://github.com/github/roadmap/issues/9999';
     document.body.append(document.createElement('div'));
     await new Promise((done) => setTimeout(done, 0));
-    item('Open in Switchboard').click();
+    item('Open in Volant Code').click();
     expect(opened).toEqual(['https://github.com/github/roadmap/issues/9999']);
   });
 
@@ -149,7 +149,7 @@ describe('updateCardMenus in the page\'s pass', () => {
     start(card('progress'));
     await openMenu();
 
-    const open = item('Open in Switchboard');
+    const open = item('Open in Volant Code');
 
     open.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(opened).toEqual([]);
@@ -170,7 +170,7 @@ describe('updateCardMenus in a project table', () => {
     document.body.innerHTML = '';
   });
 
-  it('adds Open in Switchboard to a table row\'s Row actions menu', async () => {
+  it('adds Open in Volant Code to a table row\'s Row actions menu', async () => {
     const opened: string[] = [];
 
     document.body.innerHTML = readFileSync(join(import.meta.dirname, 'fixtures', 'row-menu.html'), 'utf8');
@@ -184,9 +184,9 @@ describe('updateCardMenus in a project table', () => {
     const labels = [...list.querySelectorAll(':scope > li')].map((item) => (item.getAttribute('data-component') === 'ActionList.Divider' ? '---' : item.querySelector('[data-component="ActionList.Item.Label"]')?.textContent));
 
     expect(menuCard(document, list)).toBe(document.querySelector('[role="row"]'));
-    expect(labels).toEqual(['Archive', 'Remove from project', '---', 'Move item', '---', 'Open in Switchboard']);
+    expect(labels).toEqual(['Archive', 'Remove from project', '---', 'Move item', '---', 'Open in Volant Code']);
 
-    list.querySelector<HTMLElement>('.switchboard-menu-item')!.click();
+    list.querySelector<HTMLElement>('.volant-menu-item')!.click();
     expect(opened).toEqual([ISSUE]);
     watch.stop();
   });

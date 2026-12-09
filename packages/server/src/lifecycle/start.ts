@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, statSync } from 'node:fs';
-import { serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { rotateLog } from '@switchboard/core/log';
+import { serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
+import { rotateLog } from '@volant/core/log';
 import { spawnEnvironment } from './processEnvironment.js';
 
 /** The serving flags `server.js start` passes on to the server it starts (architecture.md § Server lifecycle). */
@@ -17,7 +17,7 @@ export const START_WAIT_MS = 15_000;
  * rotated (architecture.md § Server log).
  */
 export function startDetached(runtime: string, bundle: string, home: string, args: readonly string[], options: { rotate?: boolean } = {}): ChildProcess {
-  mkdirSync(switchboardFolderOf(home), { recursive: true });
+  mkdirSync(volantFolderOf(home), { recursive: true });
 
   // Only when no server holds the lock: a running server would go on writing to server.log.1 while the page reads the new server.log.
   if (options.rotate === true) {

@@ -1,8 +1,8 @@
 // Held sessions (PRD R94), from More actions or a notice's Review: the `held` slice, which holds what the dialog lists and asks, its commands, and
 // the dialog. Only this module writes the slice.
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { HeldView } from '@switchboard/shared/routes/heldRoutes';
-import { HELD_LIST, HELD_STOP } from '@switchboard/shared/routes/heldRoutes';
+import type { HeldView } from '@volant/shared/routes/heldRoutes';
+import { HELD_LIST, HELD_STOP } from '@volant/shared/routes/heldRoutes';
 import { ListDialogFrame as Frame } from '../list/listDialogFrame.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
 import { call } from '../connection/call.js';
@@ -135,7 +135,7 @@ export function HeldDialog({ held }: { held: HeldSessions }) {
   }, [stopping]);
 
   return <Frame title="Held sessions" wide="held-dialog" close dismiss={() => held.close()} focus=".dialog-close" buttons={<button type="button" class="dialog-button secondary" data-action="list-held-refresh" disabled={dialog.busy} onClick={() => held.refresh()}>Refresh</button>}>
-    <p class="dialog-detail">Sessions Switchboard keeps running in the background, with or without a work item. Stop ends a session's process.</p>
+    <p class="dialog-detail">Sessions Volant Code keeps running in the background, with or without a work item. Stop ends a session's process.</p>
     {dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>}
     {dialog.listError === null ? null : <p class="dialog-error" role="alert">{dialog.listError}</p>}
     {dialog.result === null ? null : <p role="status">{dialog.result}</p>}
@@ -146,7 +146,7 @@ export function HeldDialog({ held }: { held: HeldSessions }) {
     </div>}
     {dialog.rows === null ? (dialog.listError === null ? <p class="dialog-detail" role="status">Loading…</p> : null) : dialog.rows.length === 0 ? <p class="dialog-detail">No held sessions. They appear here while they run.</p> : <div class="held-rows">
       {dialog.rows.map((row) => <section class="held-row" key={row.session} aria-label={`${row.item}: ${row.session}`}>
-        <dl>{[['Work item', row.item], ['Switchboard ID', row.session], ['Agent ID', row.nativeSessionId], ['Folder', row.cwd], ['State', row.state], ['Idle', row.idle], ['Memory', row.memory], ['Terminals', String(row.clients)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
+        <dl>{[['Work item', row.item], ['Volant Code ID', row.session], ['Agent ID', row.nativeSessionId], ['Folder', row.cwd], ['State', row.state], ['Idle', row.idle], ['Memory', row.memory], ['Terminals', String(row.clients)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
         <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited} onClick={() => held.ask(row)}>Stop</button></div>
       </section>)}
     </div>}

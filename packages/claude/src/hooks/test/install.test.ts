@@ -8,7 +8,7 @@ import { claudeSettingsPath, installHooks, MARKER_KEEP_MS, markerPass, pruneMark
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'switchboard-install-'));
+  dir = mkdtempSync(join(tmpdir(), 'volant-install-'));
 });
 
 afterEach(() => {
@@ -24,49 +24,49 @@ describe('claudeSettingsPath', () => {
 
 describe('installHooks', () => {
   it('writes the hooks and adds entries, keeping existing settings', async () => {
-    const switchboardFolder = join(dir, '.switchboard');
+    const volantFolder = join(dir, '.volant');
     const settings = join(dir, '.claude', 'settings.json');
     mkdirSync(join(dir, '.claude'));
     writeFileSync(settings, JSON.stringify({ theme: 'dark' }));
 
-    expect(await installHooks(switchboardFolder, settings, 'node')).toBeNull();
-    expect(readFileSync(join(switchboardFolder, 'hook.mjs'), 'utf8')).toBe(HOOK_SOURCE);
-    expect(readFileSync(join(switchboardFolder, 'contract.mjs'), 'utf8')).toBe(CONTRACT_HOOK_SOURCE);
+    expect(await installHooks(volantFolder, settings, 'node')).toBeNull();
+    expect(readFileSync(join(volantFolder, 'hook.mjs'), 'utf8')).toBe(HOOK_SOURCE);
+    expect(readFileSync(join(volantFolder, 'contract.mjs'), 'utf8')).toBe(CONTRACT_HOOK_SOURCE);
 
     const written = JSON.parse(readFileSync(settings, 'utf8'));
     expect(written.theme).toBe('dark');
-    expect(written.hooks.Stop[0].hooks[0].args).toEqual([join(switchboardFolder, 'hook.mjs').replaceAll('\\', '/')]);
-    expect(written.hooks.SessionStart[1].hooks[0].args).toEqual([join(switchboardFolder, 'contract.mjs').replaceAll('\\', '/')]);
+    expect(written.hooks.Stop[0].hooks[0].args).toEqual([join(volantFolder, 'hook.mjs').replaceAll('\\', '/')]);
+    expect(written.hooks.SessionStart[1].hooks[0].args).toEqual([join(volantFolder, 'contract.mjs').replaceAll('\\', '/')]);
 
     const before = readFileSync(settings, 'utf8');
-    expect(await installHooks(switchboardFolder, settings, 'node')).toBeNull();
+    expect(await installHooks(volantFolder, settings, 'node')).toBeNull();
     expect(readFileSync(settings, 'utf8')).toBe(before);
   });
 
   it('creates missing settings, and leaves malformed settings untouched with the reason', async () => {
     const settings = join(dir, 'new', 'settings.json');
 
-    expect(await installHooks(join(dir, 'sb'), settings, 'node')).toBeNull();
+    expect(await installHooks(join(dir, 'vc'), settings, 'node')).toBeNull();
     expect(Object.keys(JSON.parse(readFileSync(settings, 'utf8')).hooks)).toHaveLength(13);
 
     writeFileSync(settings, '{ broken');
-    expect(await installHooks(join(dir, 'sb'), settings, 'node')).toBe('Claude settings.json is not valid JSON, so Switchboard did not add its hooks.');
+    expect(await installHooks(join(dir, 'vc'), settings, 'node')).toBe('Claude settings.json is not valid JSON, so Volant Code did not add its hooks.');
     expect(readFileSync(settings, 'utf8')).toBe('{ broken');
   });
 
-  it("removes the entries of a Switchboard folder whose server does not run, and keeps a running server's", async () => {
-    const switchboardFolder = join(dir, '.switchboard');
+  it("removes the entries of a Volant Code folder whose server does not run, and keeps a running server's", async () => {
+    const volantFolder = join(dir, '.volant');
     const settings = join(dir, '.claude', 'settings.json');
-    const stopped = 'C:/Temp/sb-live-home-a/.switchboard';
-    const running = 'C:/Temp/sb-live-home-b/.switchboard';
+    const stopped = 'C:/Temp/vc-live-home-a/.volant';
+    const running = 'C:/Temp/vc-live-home-b/.volant';
     const entry = (other: string) => ({ hooks: [{ type: 'command', command: 'node', args: [`${other}/hook.mjs`], async: true, timeout: 5 }] });
     const asked: string[] = [];
 
     mkdirSync(join(dir, '.claude'));
     writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry(stopped), entry(running)] } }));
 
-    expect(await installHooks(switchboardFolder, settings, 'node', async (other) => (asked.push(other), other === running))).toBeNull();
-    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([entry(running), entry(switchboardFolder.replaceAll('\\', '/'))]);
+    expect(await installHooks(volantFolder, settings, 'node', async (other) => (asked.push(other), other === running))).toBeNull();
+    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([entry(running), entry(volantFolder.replaceAll('\\', '/'))]);
     expect(asked.sort()).toEqual([running, stopped].sort());
   });
 });

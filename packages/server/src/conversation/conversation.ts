@@ -1,30 +1,30 @@
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer } from '@switchboard/domain/conversation/conversation';
-import type { Provider, Session } from '@switchboard/domain/model';
-import type { ProviderSessionView, TerminalPrompt, TitleReader } from '@switchboard/domain/contract/provider';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer } from '@volant/domain/conversation/conversation';
+import type { Provider, Session } from '@volant/domain/model';
+import type { ProviderSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/provider';
 import type { Store } from '../db/store.js';
-import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, SessionLog, TerminalPrompts, ConversationStore } from '@switchboard/domain/contract/conversation';
-import type { ArtifactTag } from '@switchboard/shared/conversation/replyTags';
-import { plainError, RepeatedLog } from '@switchboard/core/log';
-import { artifactsDir } from '@switchboard/core/folders/paths';
-import { SESSION_ENDED } from '@switchboard/domain/providers/provider';
-import { countsUnread, inTranscript, stateStale } from '@switchboard/domain/conversation/conversation';
-import { summarizeMessage } from '@switchboard/domain/transitions/adhoc';
-import { backgroundCounts } from '@switchboard/domain/list/group';
-import { waitsOnLimit } from '@switchboard/domain/transitions/limit';
-import { SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
-import { REFUSAL } from '@switchboard/shared/routes/route';
-import { messageTags } from '@switchboard/shared/conversation/messageTags';
-import type { BackgroundCounts, ContextView, ContextDetails, NativeRequest, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@switchboard/shared/routes/sessionRoutes';
+import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
+import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
+import { plainError, RepeatedLog } from '@volant/core/log';
+import { artifactsDir } from '@volant/core/folders/paths';
+import { SESSION_ENDED } from '@volant/domain/providers/provider';
+import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
+import { summarizeMessage } from '@volant/domain/transitions/adhoc';
+import { backgroundCounts } from '@volant/domain/list/group';
+import { waitsOnLimit } from '@volant/domain/transitions/limit';
+import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import { REFUSAL } from '@volant/shared/routes/route';
+import { messageTags } from '@volant/shared/conversation/messageTags';
+import type { BackgroundCounts, ContextView, ContextDetails, NativeRequest, SessionRead, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit } from './artifacts.js';
 import { ConversationLog } from './conversationLog.js';
 import type { ConversationDeps } from './conversationLog.js';
-import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@switchboard/shared/routes/pageEvents';
-import type { ArtifactChange, Hello } from '@switchboard/shared/routes/pageEvents';
+import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
+import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageHub, Send } from '../page/pageHub.js';
-import type { ConversationHistoryRequest, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@switchboard/shared/routes/conversationRoutes';
-import type { Seen, SEEN } from '@switchboard/shared/routes/selectionRoutes';
-import type { RequestAnswer, ANSWER } from '@switchboard/shared/routes/sessionInputRoutes';
+import type { ConversationHistoryRequest, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
+import type { Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
+import type { RequestAnswer, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { Artifact } from './artifacts.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
@@ -161,7 +161,7 @@ export function sessionView(session: Session, shown: ProviderSessionView, curren
           ? 'The session has ended. Resume it to send a message.'
           : SESSION_ENDED
         : conversation === 'read-only'
-          ? 'Switchboard cannot track this session while Install hooks is off.'
+          ? 'Volant Code cannot track this session while Install hooks is off.'
           : null;
 
   return {
@@ -306,8 +306,8 @@ export interface ConversationServiceDeps {
   listChanged?(): void;
   /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
   providerView(session: Session): ProviderSessionView;
-  /** The Switchboard folder, whose files an artifact tag never makes artifacts, since it holds the server's keys and sign-ins. */
-  switchboardFolder?: string;
+  /** The Volant Code folder, whose files an artifact tag never makes artifacts, since it holds the server's keys and sign-ins. */
+  volantFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
   artifactTagged?(cwd: string, real: string): void;
   log(line: string, level?: LogLevel): void;
@@ -702,14 +702,14 @@ export class ConversationService {
 
   /**
    * A file of an external artifact of the work item, or one it uses, while it is listed (architecture.md § Artifacts): by real path, never in
-   * a `.git` folder or the Switchboard folder, and at most `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to be the file found, so a
+   * a `.git` folder or the Volant Code folder, and at most `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to be the file found, so a
    * file swapped for a link after the check is not served; the caller streams from `fd` and the stream closes it.
    */
   #externalFile(workItemId: number, id: number, rest: string): ArtifactServed | null {
     const entry = this.#external.get(workItemId)?.entry(id) ?? null;
     const real = entry === null ? null : externalFile(entry, rest);
 
-    if (real === null || 'why' in taggedFile(real, null, [{ dir: this.deps.switchboardFolder, why: 'Switchboard folder' }])) {
+    if (real === null || 'why' in taggedFile(real, null, [{ dir: this.deps.volantFolder, why: 'Volant Code folder' }])) {
       return null;
     }
 
@@ -728,7 +728,7 @@ export class ConversationService {
 
   /**
    * Keeps the files a reply's artifact tags name as its session's work item's external artifacts (architecture.md § Artifacts): by real path, a
-   * relative path against the session's folder, only an existing file outside any `.git` folder and the Switchboard folder. A tag that names
+   * relative path against the session's folder, only an existing file outside any `.git` folder and the Volant Code folder. A tag that names
    * anything else is logged and dropped.
    */
   #tagged(sessionId: string, tags: ArtifactTag[]): void {
@@ -739,7 +739,7 @@ export class ConversationService {
     }
 
     const workItemId = session.workItemId;
-    const refused = [{ dir: this.deps.switchboardFolder, why: 'in the Switchboard folder' }, { dir: session.cwd ? artifactsDir(session.cwd, workItemId) : undefined, why: 'in the artifact folder, which lists it already' }];
+    const refused = [{ dir: this.deps.volantFolder, why: 'in the Volant Code folder' }, { dir: session.cwd ? artifactsDir(session.cwd, workItemId) : undefined, why: 'in the artifact folder, which lists it already' }];
     let changed = false;
 
     for (const tag of tags) {
@@ -1395,7 +1395,7 @@ export class ConversationService {
     const adapter = session === null ? undefined : this.#adapter(session);
 
     if (session === null || adapter?.details === undefined) {
-      return { status: 409, body: { error: 'Switchboard reads no details for this session.' } };
+      return { status: 409, body: { error: 'Volant Code reads no details for this session.' } };
     }
 
     try {
@@ -1435,7 +1435,7 @@ export function pastedTogether(messages: readonly ConversationMessage[]): Conver
   return [...groups.values()].map((group) => [...group].sort((a, b) => a.ord - b.ord));
 }
 
-/** The text a message was typed as, with the tags Switchboard put before it (architecture.md § Dictation), as its provider's adapter types it. */
+/** The text a message was typed as, with the tags Volant Code put before it (architecture.md § Dictation), as its provider's adapter types it. */
 export function typedText(message: ConversationMessage, adapter: Pick<ConversationAdapter, 'pasteText'> | undefined): string {
   return message.origin === 'voice' ? `${messageTags(true)}${adapter?.pasteText(message.text) ?? message.text}` : message.text;
 }

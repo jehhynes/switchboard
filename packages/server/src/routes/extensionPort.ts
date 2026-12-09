@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
-import { loopbackPath } from '@switchboard/shared/routes/extensionRoutes';
+import { loopbackPath } from '@volant/shared/routes/extensionRoutes';
 import { answerExtension } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
 

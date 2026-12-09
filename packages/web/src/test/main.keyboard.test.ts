@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import type { PageGroup, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { mainText, pageForm, serverAnswer, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { flatten } from './css.js';
@@ -126,7 +126,7 @@ it('acts on a row-menu control in place with the phone list still shown', async 
   // The focus goes back to the row in the list.
   expect(document.activeElement).toBe(el('.row[data-row="item:2"]'));
   // No history entry of a conversation, so the browser's back does not land in one.
-  expect(history.state).not.toEqual({ switchboardConversation: true });
+  expect(history.state).not.toEqual({ volantConversation: true });
   expect(location.hash).toBe('#list');
 
   // Mark done runs on its row's scope, the list still shown.
@@ -162,12 +162,12 @@ it('acts on a row-menu control in place with the phone list still shown', async 
   await choose(2, 'history');
   await flush();
   expect(listing()).toBe(false);
-  expect(history.state).toEqual({ switchboardConversation: true });
+  expect(history.state).toEqual({ volantConversation: true });
 });
 
 it('keeps the drawer open and shows a row-menu refusal in the toast', async () => {
   window.innerWidth = 1024;
-  localStorage.setItem('switchboard.listUnpinned', '1');
+  localStorage.setItem('volant.listUnpinned', '1');
   history.replaceState(null, '', '#w=1');
   const action = { id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null };
   const source = await start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action] }), row(3, { actions: [action] })])]);
@@ -385,7 +385,7 @@ it('fixes a row menu to the viewport at its row, inside it near its right edge, 
   expect([el('.row-menu-anchor').style.left, el('.row-menu-anchor').style.top]).toEqual(['1000px', '800px']);
   // page.css: the anchor is fixed, so the list's scroll box does not clip it, and the list rises to the header menus' layer while one is open.
   expect(css).toMatch(/\.row-menu-anchor \{ position: fixed;/);
-  expect(css).toContain('#list:has(.row-menu) { position: relative; z-index: var(--sb-z-bar-menu); }');
+  expect(css).toContain('#list:has(.row-menu) { position: relative; z-index: var(--vc-z-bar-menu); }');
 });
 
 it('walks headings, rows and Done bands, focusing and revealing each row without selecting it, with no wrap or modified arrows', async () => {
@@ -602,9 +602,9 @@ it('keeps the selection on the open work item while the focus, a hover or a row 
   await key(el('.row[data-row="item:3"]'), ' ');
   expect(marked()).toEqual([['item:3', 'true']]);
   // page.css: the focus is the theme's focus ring, which the selected row's rule neither draws nor hides.
-  expect(css).toContain('.row:focus-visible, .pill:focus-visible { outline: 1px solid var(--sb-focus); outline-offset: -1px; }');
+  expect(css).toContain('.row:focus-visible, .pill:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }');
   expect(css).not.toMatch(/\.row\.selected[^{]*\{[^}]*outline/);
-  expect(css).not.toMatch(/\.row:(hover|focus)[^{]*\{[^}]*--sb-row-selected/);
+  expect(css).not.toMatch(/\.row:(hover|focus)[^{]*\{[^}]*--vc-row-selected/);
 });
 
 it('keeps a phone list\'s selection on the open work item when Back returns to the list and the focus moves on', async () => {

@@ -1,13 +1,13 @@
 import { join } from 'node:path';
-import { claude } from '@switchboard/claude';
-import { AppServer, codex } from '@switchboard/codex';
-import type { Json } from '@switchboard/codex';
+import { claude } from '@volant/claude';
+import { AppServer, codex } from '@volant/codex';
+import type { Json } from '@volant/codex';
 import { Store } from '../db/store.js';
-import type { SessionRunner, SessionTarget, StartAction } from '@switchboard/domain/contract/provider';
-import { NEW_SESSION } from '@switchboard/shared/routes/newSessionRoutes';
-import { ROW_ACTION } from '@switchboard/shared/routes/workItemActionRoutes';
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
-import { PAGE_LIST } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { SessionRunner, SessionTarget, StartAction } from '@volant/domain/contract/provider';
+import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
+import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
+import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { appServerRunner } from './helpers.js';
@@ -89,7 +89,7 @@ async function heldStart(provider: Provider, phase: Phase) {
   // A start the test leaves held would hold the server's close.
   closers.push(() => hold.resolve());
 
-  const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+  const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
   closers.push(() => store.close());
 
@@ -229,7 +229,7 @@ async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
 
   closers.push(() => app.close());
 
-  const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+  const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
   closers.push(() => store.close());
 

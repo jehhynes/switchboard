@@ -3,7 +3,7 @@ import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Store } from '../db/store.js';
-import type { SessionRunner } from '@switchboard/domain/contract/provider';
+import type { SessionRunner } from '@volant/domain/contract/provider';
 import { createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,10 +18,10 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, systemAlerts, routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
-import { NEW_SESSION } from '@switchboard/shared/routes/newSessionRoutes';
-import { PAGE_FOCUS, SELECT } from '@switchboard/shared/routes/selectionRoutes';
-import { NOTICE_DISMISS, PAGE_LIST } from '@switchboard/shared/routes/listHeaderRoutes';
-import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@switchboard/shared/routes/heldRoutes';
+import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
+import { PAGE_FOCUS, SELECT } from '@volant/shared/routes/selectionRoutes';
+import { NOTICE_DISMISS, PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
+import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
@@ -58,7 +58,7 @@ describe('createServerApp', () => {
 
     const second = await needing('Rename the field');
 
-    expect(pageNeeds()).toEqual([expect.objectContaining({ type: 'needs', items: [{ workItemId: second, message: 'Switchboard: Rename the field — Review, then approve' }], sound: true })]);
+    expect(pageNeeds()).toEqual([expect.objectContaining({ type: 'needs', items: [{ workItemId: second, message: 'Volant Code: Rename the field — Review, then approve' }], sound: true })]);
     expect(systemAlerts).toHaveLength(2);
   });
 
@@ -148,7 +148,7 @@ describe('createServerApp', () => {
 
     const hello = JSON.parse(frames[0]!.slice(frames[0]!.indexOf('data: ') + 6)) as { header: { notices: Array<Record<string, unknown>> } };
 
-    // An unconfigured Switchboard folder: no source and no playbook, each an error the bell counts, which × cannot dismiss.
+    // An unconfigured Volant Code folder: no source and no playbook, each an error the bell counts, which × cannot dismiss.
     expect(hello.header.notices.map((one) => one['id'])).toEqual(['setup:sources', 'setup:playbooks']);
     expect(hello.header.notices[0]).toMatchObject({ class: 'action', dismissible: false, at: expect.any(Number) });
     expect(await dismiss({ pageKey: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice clears once its cause is fixed, so it cannot be dismissed.' } });
@@ -161,7 +161,7 @@ describe('createServerApp', () => {
   it('lists and stops held sessions through the server, refusing a request without the token, a bad body and an unknown ID (PRD R94)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const kills: string[] = [];
-    const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
+    const entry = { session: 'orphan-1', label: 'volant · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
     const connection = {
       welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
@@ -183,13 +183,13 @@ describe('createServerApp', () => {
     };
     let lock = true;
 
-    writeFileSync(join(temp.home, '.switchboard', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
-    mkdirSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc'), { recursive: true });
-    writeFileSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc', 'holder.js'), '');
-    writeFileSync(join(temp.home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
+    writeFileSync(join(temp.home, '.volant', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc'), { recursive: true });
+    writeFileSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc', 'holder.js'), '');
+    writeFileSync(join(temp.home, '.volant', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
-    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
+    const socketServer = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());
     const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 
@@ -216,7 +216,7 @@ describe('createServerApp', () => {
   it("answers Held sessions' page routes as the holder routes do, listing only the rows, and refuses a stale or malformed restart confirmation (PRD R94)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const kills: string[] = [];
-    const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
+    const entry = { session: 'orphan-1', label: 'volant · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
     const connection = {
       welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
@@ -238,10 +238,10 @@ describe('createServerApp', () => {
     };
     let lock = true;
 
-    writeFileSync(join(temp.home, '.switchboard', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
-    mkdirSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc'), { recursive: true });
-    writeFileSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc', 'holder.js'), '');
-    writeFileSync(join(temp.home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
+    writeFileSync(join(temp.home, '.volant', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc'), { recursive: true });
+    writeFileSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc', 'holder.js'), '');
+    writeFileSync(join(temp.home, '.volant', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
     const page = { pageKey: 'page-1' };
@@ -266,7 +266,7 @@ describe('createServerApp', () => {
   it('answers posts through the server', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
-    const socketServer = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
+    const socketServer = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());
     const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: socketServer.port, token: socketServer.token, pid: 1, startedAt: '' };
 

@@ -30,7 +30,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null
       },
@@ -109,7 +109,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null
       },
@@ -179,7 +179,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null
       },
@@ -263,7 +263,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null
       },
@@ -347,7 +347,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null
       },
@@ -426,7 +426,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null
       },
@@ -505,7 +505,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null
       },
@@ -559,7 +559,7 @@
       "limit": [
         {
           "text": "Usage limit · resumes 8:00 AM",
-          "title": "The session stopped at a usage limit.\nClaude Code continues on its own after the reset; Switchboard continues it at 8:00 AM if it has not."
+          "title": "The session stopped at a usage limit.\nClaude Code continues on its own after the reset; Volant Code continues it at 8:00 AM if it has not."
         }
       ]
     },
@@ -592,7 +592,7 @@
         "launch": null,
         "current": true,
         "conversation": "read-only",
-        "reason": "Switchboard cannot track this session while Install hooks is off.",
+        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": {
           "until": 1795093200000,
           "retry": false
@@ -727,7 +727,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -739,7 +739,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -753,7 +753,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -785,7 +785,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -797,7 +797,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -811,7 +811,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -843,7 +843,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+    "console": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "claude",
@@ -855,7 +855,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -869,7 +869,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not hold this session in its terminal holder, so it cannot reach it.",
+        "reason": "Volant Code did not hold this session in its terminal holder, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1278,7 +1278,7 @@
       "limit": [
         {
           "text": "Usage limit · resumes 8:00 AM",
-          "title": "The session stopped at a usage limit.\nSwitchboard continues it at Thu, Nov 19, 8:00 AM."
+          "title": "The session stopped at a usage limit.\nVolant Code continues it at Thu, Nov 19, 8:00 AM."
         }
       ]
     },
@@ -1483,7 +1483,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+    "console": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "codex",
@@ -1495,7 +1495,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1509,7 +1509,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1541,7 +1541,7 @@
       "startPrompt": [],
       "limit": []
     },
-    "console": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+    "console": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
     "conversation": {
       "hooks": {
         "provider": "codex",
@@ -1553,7 +1553,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
         "background": null
       },
@@ -1567,7 +1567,7 @@
         "launch": null,
         "current": true,
         "conversation": "none",
-        "reason": "Switchboard did not run this session as a thread of its Codex app-server, so it cannot reach it.",
+        "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
         "limit": null,
         "background": null
       },

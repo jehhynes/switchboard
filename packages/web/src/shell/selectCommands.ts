@@ -2,7 +2,7 @@
 // still waiting, then takes its steps while the page still shows what it leaves, its places and tabs kept before the selection slice
 // (selection.ts) takes the choice, and draws.
 import type { WorkItemTabs } from './workItemTabs.js';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { CardLinks } from '../conversation/cardLinks.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { Interactions } from '../conversation/interactions.js';

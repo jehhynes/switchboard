@@ -14,11 +14,11 @@ const O_EXLOCK = 0x20;
  */
 export function lockAddress(dir: string, name: string, platform: NodeJS.Platform = process.platform): string {
   if (platform === 'win32') {
-    return `\\\\.\\pipe\\switchboard-${name}-${createHash('sha256').update(win32.resolve(dir).toLowerCase()).digest('hex').slice(0, 16)}`;
+    return `\\\\.\\pipe\\volant-${name}-${createHash('sha256').update(win32.resolve(dir).toLowerCase()).digest('hex').slice(0, 16)}`;
   }
 
   if (platform === 'linux') {
-    return `\0switchboard-${name}-${createHash('sha256').update(realFolder(dir)).digest('hex').slice(0, 16)}`;
+    return `\0volant-${name}-${createHash('sha256').update(realFolder(dir)).digest('hex').slice(0, 16)}`;
   }
 
   return join(resolve(dir), `${name}.lock`);

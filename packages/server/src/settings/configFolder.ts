@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
-import { serverConfigPath, readServerConfig, writeServerConfig } from '@switchboard/core/folders/serverConfig';
-import { resolveConfigDir, switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { serverConfigPath, readServerConfig, writeServerConfig } from '@volant/core/folders/serverConfig';
+import { resolveConfigDir, volantFolderOf } from '@volant/core/folders/paths';
 
 /**
  * Parses JSON with comments and trailing commas, as VS Code's settings.json allows; null when it is not that. Commas and comment marks
@@ -53,9 +53,9 @@ export function parseJsonc(text: string): unknown {
 }
 
 export interface ConfigFolderDeps {
-  /** The directory holding `.switchboard`, resolved. */
+  /** The directory holding `.volant`, resolved. */
   home: string;
-  /** The user's own home folder: only its Switchboard folder imports from the environment's VS Code settings, so a test Switchboard folder never reads the operator's. */
+  /** The user's own home folder: only its Volant Code folder imports from the environment's VS Code settings, so a test Volant Code folder never reads the operator's. */
   osHome: string;
   platform: NodeJS.Platform;
   env: NodeJS.ProcessEnv;
@@ -98,7 +98,7 @@ function readText(path: string): string | null {
 /**
  * The config folder the server uses (architecture.md § Config folder). config.json wins, so a `--config` that differs is ignored with a notice; a
  * config.json that cannot be used is an error, so the server never falls back to a folder without the operator's playbooks. Without config.json the
- * folder is imported once, from `--config`, the running server's folder (which a login entry or an earlier start chose), VS Code's `switchboard.configDir` (read only), else the Switchboard folder,
+ * folder is imported once, from `--config`, the running server's folder (which a login entry or an earlier start chose), VS Code's `switchboard.configDir` (read only), else the Volant Code folder,
  * and written to config.json unless \`persist\` is false, as for a dry run.
  */
 export function loadConfigFolder(deps: ConfigFolderDeps, flag: string | null, options: { persist?: boolean; running?: string | null } = {}): LoadedConfigFolder {
@@ -147,7 +147,7 @@ export function loadConfigFolder(deps: ConfigFolderDeps, flag: string | null, op
       }
     }
 
-    return { dir: resolve(switchboardFolderOf(deps.home)), source: 'default' };
+    return { dir: resolve(volantFolderOf(deps.home)), source: 'default' };
   })();
 
   try {
@@ -166,7 +166,7 @@ const SOURCES: Record<ConfigSource, string> = {
   flag: 'imported from --config',
   server: 'imported from the running server',
   vscode: "imported from VS Code's switchboard.configDir",
-  default: 'the Switchboard folder, since nothing named another',
+  default: 'the Volant Code folder, since nothing named another',
 };
 
 export const CONFIG_USAGE = 'Usage: server.js config [get configDir | set configDir <folder>]\n';

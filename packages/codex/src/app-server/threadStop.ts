@@ -1,5 +1,5 @@
-import type { ProviderEvent, SessionRunner, StopAction, StopFailure } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import type { ProviderEvent, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { isThread } from '../view.js';
 
 /** The ports stopping and releasing Codex sessions use. */

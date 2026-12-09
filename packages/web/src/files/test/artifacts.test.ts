@@ -6,7 +6,7 @@ import { Store } from '../../shell/store.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { markdownBody } from '../../markdown/markdown.js';
 import type { Markup } from '../../markdown/markdown.js';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import { html } from '../../test/html.js';
 import { artifact as pageArtifact, showPane } from '../../test/pageFixtures.js';
 

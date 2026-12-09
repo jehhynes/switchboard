@@ -15,7 +15,7 @@ export interface ConnectionScreen {
 export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners' | 'connection' | 'panel' | 'composer'>, link: Pick<ConnectionSlice, 'view' | 'local' | 'reload' | 'retryNow'>, now: () => number): ConnectionScreen {
   /** Retry and Try now: the connection tries at once. */
   const retryNow = (): void => link.retryNow();
-  /** Room at the panes' ends for the Update ready card (--sb-update-space): how far it reaches above the conversation pane's bottom, plus a gap. */
+  /** Room at the panes' ends for the Update ready card (--vc-update-space): how far it reaches above the conversation pane's bottom, plus a gap. */
   const fitUpdateSpace = (): void => {
     const { panel } = hosts;
     const card = hosts.connection.querySelector<HTMLElement>('.conn-update');
@@ -23,11 +23,11 @@ export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners'
 
     const space = `${covered <= 0 ? 0 : Math.ceil(covered) + 8}px`;
 
-    if (root.style.getPropertyValue('--sb-update-space') === space) return;
+    if (root.style.getPropertyValue('--vc-update-space') === space) return;
     // A pane read at its end stays there, so the card's room shows its last item clear of it.
     const atEnd = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 2;
 
-    root.style.setProperty('--sb-update-space', space);
+    root.style.setProperty('--vc-update-space', space);
     if (atEnd) panel.scrollTop = panel.scrollHeight;
   };
 

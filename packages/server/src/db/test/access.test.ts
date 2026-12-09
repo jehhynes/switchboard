@@ -62,7 +62,7 @@ describe('Store.access', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-access-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-access-'));
   });
 
   afterEach(() => {

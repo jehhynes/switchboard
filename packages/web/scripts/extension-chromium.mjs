@@ -7,8 +7,8 @@ function version(file) {
   if (process.platform === 'win32') {
     // chrome.exe --version can open the user's browser on Windows. Read the executable's metadata instead.
     return spawnSync('pwsh', ['-NoProfile', '-Command',
-      '$v=(Get-Item -LiteralPath $env:SB_BROWSER_FILE).VersionInfo; "$($v.ProductName) $($v.ProductVersion)"'],
-    { env: { ...process.env, SB_BROWSER_FILE: file }, encoding: 'utf8' }).stdout?.trim();
+      '$v=(Get-Item -LiteralPath $env:VC_BROWSER_FILE).VersionInfo; "$($v.ProductName) $($v.ProductVersion)"'],
+    { env: { ...process.env, VC_BROWSER_FILE: file }, encoding: 'utf8' }).stdout?.trim();
   }
   return spawnSync(file, ['--version'], { encoding: 'utf8' }).stdout?.trim();
 }
@@ -18,7 +18,7 @@ export function extensionChromium() {
   let revision = dirname(pinned);
   while (!/[/\\]chromium-\d+$/.test(revision) && dirname(revision) !== revision) revision = dirname(revision);
   const cache = dirname(revision);
-  const candidates = [process.env.SWITCHBOARD_CHROME, pinned];
+  const candidates = [process.env.VOLANT_CHROME, pinned];
   if (dirname(revision) !== revision && existsSync(cache)) {
     for (const dir of readdirSync(cache).filter((name) => /^chromium-\d+$/.test(name)).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))) {
       candidates.push(join(cache, dir, relative(revision, pinned)));
@@ -37,6 +37,6 @@ export function extensionChromium() {
     if (major && Number(major[1]) >= 145) return file;
     found.push(file + ' (' + (product || 'unknown version') + ')');
   }
-  throw new Error('The extension check needs Chrome for Testing or Chromium 145+. Branded Chrome ignores --load-extension. Set SWITCHBOARD_CHROME or run npx playwright-core install --no-shell chromium.' +
+  throw new Error('The extension check needs Chrome for Testing or Chromium 145+. Branded Chrome ignores --load-extension. Set VOLANT_CHROME or run npx playwright-core install --no-shell chromium.' +
     (found.length ? '\nRejected: ' + found.join(', ') : ''));
 }

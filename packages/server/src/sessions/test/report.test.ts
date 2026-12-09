@@ -1,7 +1,7 @@
-import { reportTools, reportUsage } from '@switchboard/domain/reports/reports';
-import type { ReportTool } from '@switchboard/domain/reports/reports';
+import { reportTools, reportUsage } from '@volant/domain/reports/reports';
+import type { ReportTool } from '@volant/domain/reports/reports';
 import { describe, expect, it } from 'vitest';
-import { parseReport } from '@switchboard/shared/routes/controlRoutes';
+import { parseReport } from '@volant/shared/routes/controlRoutes';
 import { historyView } from '../../read-model/history.js';
 import { reportBody } from '../report.js';
 import { useServicesHome, T0, issue, setup } from '../../test/servicesFixtures.js';

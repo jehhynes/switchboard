@@ -1,5 +1,5 @@
-import type { CodeHost, StackQuery, StackResult } from '@switchboard/domain/contract/codeHost';
-import type { SourceSettings } from '@switchboard/domain/settings/settings';
+import type { CodeHost, StackQuery, StackResult } from '@volant/domain/contract/codeHost';
+import type { SourceSettings } from '@volant/domain/settings/settings';
 import { spawnGh } from '../gh.js';
 import type { Gh } from '../gh.js';
 import { readPullNumberStack, readPullStack } from './stack.js';

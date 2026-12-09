@@ -1,9 +1,9 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { number, readRow, text } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
-import type { ScheduleState } from '@switchboard/domain/transitions/domain';
+import type { ScheduleState } from '@volant/domain/transitions/domain';
 
-export type { ScheduleState } from '@switchboard/domain/transitions/domain';
+export type { ScheduleState } from '@volant/domain/transitions/domain';
 
 const SCHEDULE_STATE: Columns<ScheduleState> = {
   name: text,

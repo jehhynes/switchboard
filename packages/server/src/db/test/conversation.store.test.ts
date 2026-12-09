@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { storeOwners } from './owners.js';
-import { CONVERSATION_RETENTION, TURN_SLACK_MS } from '@switchboard/domain/conversation/conversation';
+import { CONVERSATION_RETENTION, TURN_SLACK_MS } from '@volant/domain/conversation/conversation';
 import { Store } from '../store.js';
 import { SCHEMA_VERSION } from '../schema.js';
-import type { ConversationReply } from '@switchboard/domain/conversation/conversation';
+import type { ConversationReply } from '@volant/domain/conversation/conversation';
 import { migrated } from './migrated.js';
 
 const dirs: string[] = [];
@@ -428,7 +428,7 @@ describe('conversation store', () => {
 
     dirs.push(dir);
 
-    const path = join(dir, 'switchboard.db');
+    const path = join(dir, 'volant.db');
 
     migrated.write(path);
 

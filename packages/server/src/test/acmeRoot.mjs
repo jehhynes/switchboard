@@ -1,8 +1,8 @@
-// A composition root that registers one provider Switchboard does not ship, Acme, and no built-in provider, link kind or source, for the test that
+// A composition root that registers one provider Volant Code does not ship, Acme, and no built-in provider, link kind or source, for the test that
 // drives every consumer of a provider through it. A test gives the server these contributions, its runtime built by the test, and names this file as
 // the snapshot worker script, which, run as the worker, gives the worker the same declaration.
-import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
-import { BUILT_IN_ACTIONS, isSnapshotWorker, runSnapshotWorker, workActionRegistry } from '@switchboard/server';
+import { linkKindRegistry } from '@volant/domain/links/linkKinds';
+import { BUILT_IN_ACTIONS, isSnapshotWorker, runSnapshotWorker, workActionRegistry } from '@volant/server';
 
 /** The state detail of a session waiting on one of Acme's approvals. */
 export const ACME_APPROVAL = 'acme-approval';

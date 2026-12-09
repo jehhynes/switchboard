@@ -9,7 +9,7 @@ describe('trustHooks', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-codex-trust-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-codex-trust-'));
   });
 
   afterEach(() => {
@@ -45,7 +45,7 @@ process.stdin.setEncoding('utf8').on('data', (chunk) => {
 
   const received = () => readFileSync(join(dir, 'received.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { method: string; params: unknown });
 
-  it("writes the hashes of Switchboard's hooks through the app-server", async () => {
+  it("writes the hashes of Volant Code's hooks through the app-server", async () => {
     const script = server({ initialize: { result: {} }, 'hooks/list': { result: LISTED }, 'config/batchWrite': { result: { status: 'ok' } } });
 
     expect(await trustHooks(process.execPath, OURS, {}, 10_000, [script])).toBeNull();
@@ -54,9 +54,9 @@ process.stdin.setEncoding('utf8').on('data', (chunk) => {
   });
 
   it('reports a server that refuses, exits or does not answer as a trust failure', async () => {
-    expect(await trustHooks(process.execPath, OURS, {}, 10_000, [server({ initialize: { error: { message: 'no' } } })])).toBe("Codex did not trust Switchboard's hooks: no");
-    expect(await trustHooks(process.execPath, OURS, {}, 10_000, [server({ initialize: 'exit' })])).toBe("Codex did not trust Switchboard's hooks: Codex stopped before it answered the hook trust request.");
-    expect(await trustHooks(process.execPath, OURS, {}, 300, [server({ initialize: 'silent' })])).toBe("Codex did not trust Switchboard's hooks: Codex did not answer the hook trust request within 0.3 seconds.");
+    expect(await trustHooks(process.execPath, OURS, {}, 10_000, [server({ initialize: { error: { message: 'no' } } })])).toBe("Codex did not trust Volant Code's hooks: no");
+    expect(await trustHooks(process.execPath, OURS, {}, 10_000, [server({ initialize: 'exit' })])).toBe("Codex did not trust Volant Code's hooks: Codex stopped before it answered the hook trust request.");
+    expect(await trustHooks(process.execPath, OURS, {}, 300, [server({ initialize: 'silent' })])).toBe("Codex did not trust Volant Code's hooks: Codex did not answer the hook trust request within 0.3 seconds.");
   });
 
   it('reports a Codex CLI that is not found as missing, not as a trust failure', async () => {

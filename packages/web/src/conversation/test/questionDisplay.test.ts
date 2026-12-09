@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BATCH, cardSteps, currentStep, parseQuestions, questionLedger } from '@switchboard/shared/conversation/questions';
-import type { LedgerItem } from '@switchboard/shared/conversation/questions';
+import { BATCH, cardSteps, currentStep, parseQuestions, questionLedger } from '@volant/shared/conversation/questions';
+import type { LedgerItem } from '@volant/shared/conversation/questions';
 import { answerBrief, draftAnswers, moveStep, pickLetter, questionBrief, questionSegments, sendLabel, setComment, stripQuestionMarkup, withoutEndingQuestions, withoutMultiAsk } from '../questionDisplay.js';
 
 /** The shape the new rules ask for: ids, topics, context and options with descriptions. */

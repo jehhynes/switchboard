@@ -1,6 +1,6 @@
-import type { PageAction, PageForm, RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
-import { snoozeChoices } from '@switchboard/shared/list/snooze';
-import type { SnoozeChoice } from '@switchboard/shared/list/snooze';
+import type { PageAction, PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
+import { snoozeChoices } from '@volant/shared/list/snooze';
+import type { SnoozeChoice } from '@volant/shared/list/snooze';
 
 /**
  * A dialog: a control's form, with what is entered in each field (a text, the chosen value, or a wake field's choice: a day's index or `date`

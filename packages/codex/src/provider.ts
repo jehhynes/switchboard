@@ -1,12 +1,12 @@
 import { join } from 'node:path';
-import { artifactsDir } from '@switchboard/core/folders/paths';
-import { onPath } from '@switchboard/core/exec';
-import { observeRunners } from '@switchboard/domain/providers/runner';
-import { conversationRules } from '@switchboard/domain/conversation/conversationRules';
-import type { Exec, ProviderDeclaration, Reconciled, Restored, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@switchboard/domain/contract/provider';
-import type { RepeatedWarnings } from '@switchboard/domain/contract/log';
-import type { Session } from '@switchboard/domain/model';
-import type { ModelChoice } from '@switchboard/shared/routes/newSessionRoutes';
+import { artifactsDir } from '@volant/core/folders/paths';
+import { onPath } from '@volant/core/exec';
+import { observeRunners } from '@volant/domain/providers/runner';
+import { conversationRules } from '@volant/domain/conversation/conversationRules';
+import type { Exec, ProviderDeclaration, Reconciled, Restored, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, ProviderContribution, ProviderPorts, ProviderRuntime, TitleReader } from '@volant/domain/contract/provider';
+import type { RepeatedWarnings } from '@volant/domain/contract/log';
+import type { Session } from '@volant/domain/model';
+import type { ModelChoice } from '@volant/shared/routes/newSessionRoutes';
 import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
 import { CodexStop } from './app-server/threadStop.js';
@@ -17,7 +17,7 @@ import { CODEX_SETTINGS, codexOwnsModel, codexSettings } from './settings.js';
 import { codexView, isThread } from './view.js';
 import { installCodexHooks } from './hooks/install.js';
 import type { CodexHookDeps } from './hooks/install.js';
-import type { HolderLookup } from '@switchboard/holder';
+import type { HolderLookup } from '@volant/holder';
 import { AppServer } from './app-server/appServer.js';
 import { AppServerRunner } from './app-server/appServerRunner.js';
 import { CodexTerminals, consoleTerminalId } from './sessions/console.js';
@@ -98,7 +98,7 @@ export interface CodexRunnerPorts {
   codexPath(): string;
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
-  switchboardFolder: string;
+  volantFolder: string;
   /** Has Codex trust the hook commands; a test gives it in place of Codex's own trust exchange. */
   trust?: CodexHookDeps['trust'];
 }
@@ -153,7 +153,7 @@ export interface CodexReadPorts {
  * through; each part takes the runners from here. The model list is asked once per server start; a failed or slow answer is asked again next time (PRD R122).
  */
 export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): ProviderRuntime {
-  const { thread, codexPath, nodePath, switchboardFolder, trust } = deps.runners;
+  const { thread, codexPath, nodePath, volantFolder, trust } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
   let listed: Promise<ModelChoice[]> | null = null;
@@ -189,7 +189,7 @@ export function codexProvider(deps: { exec: Exec; appServer: Pick<AppServer, 're
     // Leaves the daemon and its threads running.
     close: () => deps.appServer.close(),
     titles: deps.titles,
-    installHooks: () => installCodexHooks({ codexPath, nodePath, switchboardFolder, codexHome: deps.codexHome, env: deps.env, ...(trust === undefined ? {} : { trust }) }),
+    installHooks: () => installCodexHooks({ codexPath, nodePath, volantFolder, codexHome: deps.codexHome, env: deps.env, ...(trust === undefined ? {} : { trust }) }),
     instructions: CODEX_INSTRUCTIONS,
     restore: (session) => codexRestore(session, deps.instructions),
   };
@@ -245,7 +245,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
     limitFound: (sessionId, limit) => ports.send({ type: 'limit-found', sessionId, limit }),
     now: ports.now,
   });
-  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: (session) => ports.resumeLaunch(session)?.label ?? `switchboard ${session.nativeSessionId ?? ''}`, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), lanes, log: ports.log });
+  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: (session) => ports.resumeLaunch(session)?.label ?? `volant ${session.nativeSessionId ?? ''}`, workItemKey: ports.workItemKey, codexPath, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), lanes, log: ports.log });
   const thread = options.thread ?? runner;
 
   return codexProvider({
@@ -258,7 +258,7 @@ function createCodex(ports: ProviderPorts<HolderLookup>, options: CodexOptions):
     reads: { repeated: ports.repeated },
     consoles,
     instructions,
-    runners: { thread, codexPath, nodePath: ports.nodePath, switchboardFolder: ports.switchboardFolder, ...(options.trust === undefined ? {} : { trust: options.trust }) },
+    runners: { thread, codexPath, nodePath: ports.nodePath, volantFolder: ports.volantFolder, ...(options.trust === undefined ? {} : { trust: options.trust }) },
     conversation: { appServer, runner, sessionByNativeId: sessions.byNativeId },
     titles: new CodexTitles({ codexHome }),
   });

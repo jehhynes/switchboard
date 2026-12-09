@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import MarkdownIt from 'markdown-it';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { describe, expect, it, vi } from 'vitest';
 import { KEPT_LONGEST } from '../lru.js';
 import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, slug } from '../markdown.js';
@@ -28,8 +28,8 @@ const rule = (selector: string): string => {
 
 describe('GitHub-flavoured Markdown', () => {
   it('draws every link in Markdown in the link colour, visited or not, always underlined, with the focus ring on keyboard focus', () => {
-    expect(rule('.body a, .body a:visited')).toBe('.body a, .body a:visited { color: var(--sb-link); text-decoration: underline; }');
-    expect(rule('.body a:focus-visible')).toContain('outline: 1px solid var(--sb-focus);');
+    expect(rule('.body a, .body a:visited')).toBe('.body a, .body a:visited { color: var(--vc-link); text-decoration: underline; }');
+    expect(rule('.body a:focus-visible')).toContain('outline: 1px solid var(--vc-focus);');
     // A path link to a file the page may not open is the one exception (changes.css).
     expect(css).not.toMatch(/\.body a(?! code|\.path-link\.denied)[^{]*\{[^}]*(text-decoration: (none|underline dotted)|color: inherit)/);
     // Code in a link takes the link's colour.
@@ -59,7 +59,7 @@ describe('GitHub-flavoured Markdown', () => {
       '.hist-now-body { padding-left: 16px; }',
       '.hist-now-body.md-doc > :first-child, .hist-state-body.md-doc > :first-child { margin-top: 0; }',
       '.hist-now-body.md-doc > :last-child, .hist-state-body.md-doc > :last-child { margin-bottom: 0; }',
-      '.hist-now.stale .hist-now-headline, .hist-now.stale .hist-now-body { color: var(--sb-muted); }',
+      '.hist-now.stale .hist-now-headline, .hist-now.stale .hist-now-body { color: var(--vc-muted); }',
       '  .hist-now-headline, .hist-now-body, .hist-now-foot { padding-left: 12px; }',
     ]);
   });
@@ -141,7 +141,7 @@ describe('GitHub-flavoured Markdown', () => {
     expect(dom('> [!NOTE] same line').querySelector('.markdown-alert')).toBeNull();
     expect(dom('> [!OTHER]\n> x').querySelector('.markdown-alert')).toBeNull();
     expect(dom('> A quote').querySelector('blockquote')!.className).toBe('');
-    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/--sb-alert-note: light-dark\(#0969da, #4493f8\);[^}]*--sb-alert-caution: light-dark\(#d1242f, #f85149\);/);
+    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/--vc-alert-note: light-dark\(#0969da, #4493f8\);[^}]*--vc-alert-caution: light-dark\(#d1242f, #f85149\);/);
   });
 
   it('draws task list items with a read-only checkbox, only in a list', () => {

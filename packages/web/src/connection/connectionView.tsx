@@ -1,7 +1,7 @@
 // What the page shows of its connection (architecture.md § Web page, Connection): a dot in the heads, a banner once offline, a screen in the
 // page's place when it never connected or is signed out, and the Update ready card. Nothing changes during the grace period.
 import type { VNode } from 'preact';
-import { timeAt } from '@switchboard/shared/time';
+import { timeAt } from '@volant/shared/time';
 import type { ConnectionState } from './connection.js';
 
 /** How long offline before the dot turns from amber to grey. */
@@ -66,7 +66,7 @@ export function renderBanner(view: ConnectionView, now: number, retry: () => voi
 }
 
 /**
- * In the page's place: Can't reach Switchboard while a page that never connected is offline, with Start Switchboard on this computer only, which
+ * In the page's place: Can't reach Volant Code while a page that never connected is offline, with Start Volant Code on this computer only, which
  * can start it; Signed out once the server says this browser's sign-in is gone. No work items show on either, since the page keeps none.
  */
 export function renderScreen(view: ConnectionView, local: boolean, now: number, retry: () => void): VNode | null {
@@ -74,9 +74,9 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number, 
     return (
       <div class="conn-screen" role="alert">
         <div class="conn-screen-body">
-          <img class="conn-screen-icon" src="icon-192.png" alt="" width="48" height="48" />
+          <img class="conn-screen-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="48" height="48" />
           <h2>Signed out</h2>
-          <p>{local ? 'This browser is signed out. Run node ~/.switchboard/server.js web on this computer and open the link it prints.' : 'This device is signed out. Pair it again to continue.'}</p>
+          <p>{local ? 'This browser is signed out. Run node ~/.volant/server.js web on this computer and open the link it prints.' : 'This device is signed out. Pair it again to continue.'}</p>
           {local ? null : (
             <a class="conn-primary" href="/page/">
               Pair again
@@ -94,7 +94,7 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number, 
   return (
     <div class="conn-screen" role="alert">
       <div class="conn-screen-body">
-        <img class="conn-screen-icon" src="icon-192.png" alt="" width="48" height="48" />
+        <img class="conn-screen-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="48" height="48" />
         <h2>The server is not reachable</h2>
         <p class="conn-screen-status">{retryText(view, now)}</p>
         <button type="button" class="conn-primary" data-action="conn-retry" onClick={retry}>
@@ -102,7 +102,7 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number, 
         </button>
         {local ? (
           <p class="conn-screen-start">
-            <a href="switchboard:start">Start Switchboard</a>
+            <a href="volant:start">Start Volant Code</a>
           </p>
         ) : null}
       </div>
@@ -117,7 +117,7 @@ export function renderUpdate(view: ConnectionView, reload: () => void): VNode | 
       <span class="codicon codicon-sync conn-update-icon" aria-hidden="true"></span>
       <span class="conn-update-text">
         <strong>Update ready</strong>
-        <span>Reload to use the new version of Switchboard.</span>
+        <span>Reload to use the new version of Volant Code.</span>
       </span>
       <button type="button" class="conn-reload" data-action="conn-reload" onClick={reload}>
         Reload

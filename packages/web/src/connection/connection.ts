@@ -2,7 +2,7 @@
 // paired device. The page owns its stream: it closes it on any error and opens a new one with backoff, never leaving it to the browser's own
 // reconnect, so a refused connection and the 502 `tailscale serve` answers for a stopped server behave the same. It never reloads the page.
 
-import { PAGE_PING } from '@switchboard/shared/routes/pageRoutes';
+import { PAGE_PING } from '@volant/shared/routes/pageRoutes';
 
 /**
  * - `connecting`: no `hello` yet since the page started.

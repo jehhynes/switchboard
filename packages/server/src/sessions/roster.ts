@@ -1,11 +1,11 @@
 import type { FlowEvent } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import type { IdentityChange, ObservedSession, Observations, ProviderKind } from '@switchboard/domain/contract/provider';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Session } from '@switchboard/domain/model';
-import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
-import type { Registry } from '@switchboard/shared/registry';
+import type { IdentityChange, ObservedSession, Observations, ProviderKind } from '@volant/domain/contract/provider';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Session } from '@volant/domain/model';
+import type { StopSession } from '@volant/domain/transitions/sessionStop';
+import type { Registry } from '@volant/shared/registry';
 import { MESSAGES } from '../flow/flow.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity, Track } from '../activity.js';

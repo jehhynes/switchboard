@@ -6,12 +6,12 @@ import { rm } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { lockAddress } from '@switchboard/core/folders/hookFolders';
-import { serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
-import type { ServerRecord } from '@switchboard/shared/folders/serverRecord';
-import { holderLockAddress } from '@switchboard/holder';
-import { supervisorAddress } from '@switchboard/server';
+import { lockAddress } from '@volant/core/folders/hookFolders';
+import { serverLogPath, serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
+import { parseServerRecord } from '@volant/shared/folders/serverRecord';
+import type { ServerRecord } from '@volant/shared/folders/serverRecord';
+import { holderLockAddress } from '@volant/holder';
+import { supervisorAddress } from '@volant/server';
 import { afterEach, beforeEach } from 'vitest';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 
@@ -60,7 +60,7 @@ export function writeBuildFolder(dist: string, server: string, holderBuild = '01
  */
 export function homeLocks(folder: string): string[] {
   // A supervisor runs on Windows and Linux only.
-  return [lockAddress(folder), ...(process.platform === 'win32' || process.platform === 'linux' ? [supervisorAddress(folder)] : []), holderLockAddress(switchboardFolderOf(folder))];
+  return [lockAddress(folder), ...(process.platform === 'win32' || process.platform === 'linux' ? [supervisorAddress(folder)] : []), holderLockAddress(volantFolderOf(folder))];
 }
 
 /** The temporary OS home folder of the test that runs now. */
@@ -73,7 +73,7 @@ const children: ChildProcess[] = [];
  */
 export function useTestHome(): void {
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), 'switchboard-app-'));
+    home = mkdtempSync(join(tmpdir(), 'volant-app-'));
   });
 
   afterEach(async ({ task }) => {
@@ -172,7 +172,7 @@ export function record(): ServerRecord | null {
   }
 }
 
-/** The test Switchboard folder's server log, or a note that there is none, for a failure message. */
+/** The test Volant Code folder's server log, or a note that there is none, for a failure message. */
 export function serverLog(): string {
   try {
     return `server.log:\n${readFileSync(serverLogPath(home), 'utf8')}`;
@@ -224,7 +224,7 @@ export async function until<T>(check: () => T | null, within = 10_000): Promise<
   throw new Error('condition not met in time');
 }
 
-/** Stop the server and wait for its process to release the test Switchboard folder. */
+/** Stop the server and wait for its process to release the test Volant Code folder. */
 export async function stopAndWait(): Promise<void> {
   const pid = record()?.pid;
 

@@ -1,7 +1,7 @@
 import { readdir, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import type { Session } from '@switchboard/domain/model';
+import type { Session } from '@volant/domain/model';
 
 /** Claude Code's temporary folder name on each platform. */
 export function claudeTempName(platform: NodeJS.Platform = process.platform, uid: number | undefined = process.getuid?.()): string {

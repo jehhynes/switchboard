@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
-import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, PROVIDERS, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';

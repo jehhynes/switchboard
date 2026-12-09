@@ -1,8 +1,8 @@
 // The browser extension's declared routes (packages/shared/src/routes/extensionRoutes.ts) with their handlers, which the extension port
 // and the web page's origin both serve (architecture.md § Browser extension).
 import type { IncomingMessage } from 'node:http';
-import { REFUSAL } from '@switchboard/shared/routes/route';
-import type { ExtensionRoute } from '@switchboard/shared/routes/extensionRoutes';
+import { REFUSAL } from '@volant/shared/routes/route';
+import type { ExtensionRoute } from '@volant/shared/routes/extensionRoutes';
 import type { Reply, RouteReply } from './routeHandler.js';
 
 /** Where an extension route's request came: the extension port, or the web page's origin. */

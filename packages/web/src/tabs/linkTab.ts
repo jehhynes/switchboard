@@ -1,9 +1,9 @@
 // What a link tab is (architecture.md § Embedded link tabs): a web link the website frame may load, named and drawn by the link kinds, a row's
 // link tabs, and a work item's link tabs as the operator left them.
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import { frameUrl as sharedFrameUrl } from '@switchboard/shared/routes/embedding';
-import { knownLinkView, type LinkKinds } from '@switchboard/domain/links/linkKinds';
-import type { LinkContext } from '@switchboard/domain/contract/linkKind';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import { frameUrl as sharedFrameUrl } from '@volant/shared/routes/embedding';
+import { knownLinkView, type LinkKinds } from '@volant/domain/links/linkKinds';
+import type { LinkContext } from '@volant/domain/contract/linkKind';
 
 /** Whether a website frame may load `url` beside this page ({@link sharedFrameUrl}). */
 export function frameUrl(url: string): boolean {

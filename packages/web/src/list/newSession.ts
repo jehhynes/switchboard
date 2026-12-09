@@ -1,7 +1,7 @@
 // The New session form (PRD R122): the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
 // it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
-import type { ProviderDescriptor, FolderPlaces } from '@switchboard/shared/routes/newSessionRoutes';
-import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/shared/routes/newSessionRoutes';
+import type { ProviderDescriptor, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import { device } from '../shell/deviceStorage.js';
@@ -27,7 +27,7 @@ export const RUN_AS: ReadonlyArray<{ value: RunAs; label: string }> = [
 ];
 
 /** Where this device keeps the Run as chosen last, which the form offers next time. */
-export const RUN_AS_KEY = 'switchboard.newSession.run';
+export const RUN_AS_KEY = 'volant.newSession.run';
 
 /** The Model list's value for Other…, which shows a text box. */
 export const OTHER_MODEL = ':other';
@@ -127,7 +127,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
 
       void call(post, FOLDERS, { path }).then((answer) => {
         if (run === folderCheck && live(opId)) {
-          update({ folderError: 'failed' in answer ? String(answer.failed.body['error'] ?? 'Switchboard did not check the folder.') : null });
+          update({ folderError: 'failed' in answer ? String(answer.failed.body['error'] ?? 'Volant Code did not check the folder.') : null });
         }
       });
     }, FOLDER_CHECK_MS);
@@ -152,7 +152,7 @@ export function newSession(store: Store, post: Post, dialogs: HeaderDialog, list
     }
 
     if ('failed' in answer) {
-      updateBrowser({ busy: false, error: String(answer.failed.body['error'] ?? 'Switchboard did not list the folder.') });
+      updateBrowser({ busy: false, error: String(answer.failed.body['error'] ?? 'Volant Code did not list the folder.') });
     } else if ('folders' in answer.value) {
       updateBrowser({ busy: false, path: answer.value.path, parent: answer.value.parent, folders: answer.value.folders, more: answer.value.more });
     } else {

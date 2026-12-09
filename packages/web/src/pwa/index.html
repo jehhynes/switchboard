@@ -7,13 +7,17 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="{{themeColorLight}}">
 <meta name="theme-color" content="{{themeColor}}">
 <meta name="color-scheme" content="dark light">
-<meta name="switchboard-build" content="{{build}}">
-<title>Switchboard</title>
+<meta name="volant-build" content="{{build}}">
+<title>Volant Code</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" sizes="192x192" href="icon-192.png">
-<link rel="icon" type="image/svg+xml" sizes="any" href="switchboard-small.svg">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="Switchboard">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icons/apple-touch-icon-167.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/apple-touch-icon-152.png">
+<link rel="apple-touch-icon" sizes="120x120" href="icons/apple-touch-icon-120.png">
+<meta name="apple-mobile-web-app-title" content="Volant Code">
 <style>
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; background: {{themeColor}}; }
 html, body { height: 100%; margin: 0; }
@@ -23,19 +27,18 @@ html, body { height: 100%; margin: 0; }
 #boot .boot-failed, #boot.failed .boot-wait { display: none; }
 #boot.failed .boot-failed { display: block; }
 #incomplete { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 12px; right: 12px; z-index: 1002; width: fit-content; margin: 0 auto; box-sizing: border-box; padding: 8px 12px; border: 1px solid #454545; border-radius: 8px; background: #202020; color: #cccccc; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; }
-#boot button, #incomplete button { font: inherit; border: 0; border-radius: 2px; padding: 6px 14px; color: #ffffff; background: #297aa0; }
+#boot button, #incomplete button { font: inherit; border: 0; border-radius: 2px; padding: 6px 14px; color: #ffffff; background: #2f5eea; }
 #incomplete button { margin-left: 8px; }
 @media (prefers-color-scheme: light) {
   html { color-scheme: light; background: {{themeColorLight}}; }
   #boot { background: {{themeColorLight}}; color: #606060; }
   #boot h2 { color: #202020; }
-  #boot button, #incomplete button { background: #0069cc; }
   #incomplete { border-color: #e5e5e5; background: #ffffff; color: #3b3b3b; }
 }
 </style>
 </head>
 <body>
-<div id="boot" role="status"><div><img src="icon-192.png" alt=""><p class="boot-wait">Connecting…</p><div class="boot-failed"><h2>The server is not reachable</h2><button type="button">Try now</button></div></div></div>
+<div id="boot" role="status"><div><img src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt=""><p class="boot-wait">Connecting…</p><div class="boot-failed"><h2>The server is not reachable</h2><button type="button">Try now</button></div></div></div>
 <script>{{boot}}</script>
 <div id="safe-top" aria-hidden="true"></div>
 <div id="root"></div>

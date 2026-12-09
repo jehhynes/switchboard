@@ -12,7 +12,7 @@ export interface HistoryCategory {
 
 /**
  * Something a History entry names. The page opens an http or https `openUrl` in a browser tab,
- * another `openUrl` in a file tab, an `openFolder` with Open in VS Code, and an `open` session, by its `workItemId` and Switchboard `session`
+ * another `openUrl` in a file tab, an `openFolder` with Open in VS Code, and an `open` session, by its `workItemId` and Volant Code `session`
  * ID, in the conversation.
  */
 export interface HistoryLink {

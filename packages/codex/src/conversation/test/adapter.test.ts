@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
-import type { Session } from '@switchboard/domain/model';
-import type { ConversationPorts, ConversationSink, DeliveryOutcome } from '@switchboard/domain/contract/conversation';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { Session } from '@volant/domain/model';
+import type { ConversationPorts, ConversationSink, DeliveryOutcome } from '@volant/domain/contract/conversation';
 import { AppServerError } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
@@ -168,7 +168,7 @@ describe("Codex's conversation adapter (architecture.md § Codex runner)", () =>
     expect(c.changed()).toBeGreaterThan(0);
   });
 
-  it("measures the thread's context from its token usage, answers its details, and notes a settings change made outside Switchboard and its return", async () => {
+  it("measures the thread's context from its token usage, answers its details, and notes a settings change made outside Volant Code and its return", async () => {
     const c = setup();
 
     // A live item counts once the thread is followed.
@@ -184,8 +184,8 @@ describe("Codex's conversation adapter (architecture.md § Codex runner)", () =>
     expect(c.adapter.context(thread())).toEqual({ used: 62_000, window: 258_400, compactAt: null, model: null });
     expect(c.adapter.details(thread())).toEqual({ provider: 'codex', model: 'gpt-a', effort: 'high', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, compacted: { at: 5_000, trigger: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: expect.any(String) as string });
     expect(c.written).toEqual([
-      's1 note The session\'s Codex settings changed outside Switchboard: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
-      's1 note The session\'s Codex settings are back to those Switchboard started it with.',
+      's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
+      's1 note The session\'s Codex settings are back to those Volant Code started it with.',
     ]);
   });
 
@@ -227,7 +227,7 @@ describe("Codex's conversation adapter (architecture.md § Codex runner)", () =>
     expect(c.written).toEqual([`s1 message native-message m2 ${(userItem['content'] as Json[])[0]!['text'] as string}`]);
 
     c.runner.send.mockRejectedValueOnce(new Error('lost connection'));
-    expect(await c.send(thread(), c.message('m3'), 'hello')).toEqual({ delivery: 'uncertain', error: 'Codex did not confirm delivery. Switchboard will check its history; check the terminal before resending.' });
+    expect(await c.send(thread(), c.message('m3'), 'hello')).toEqual({ delivery: 'uncertain', error: 'Codex did not confirm delivery. Volant Code will check its history; check the terminal before resending.' });
 
     // A message a stopped server left before writing it was never sent; one it may have written is settled the same way.
     const restarted = await new Promise<DeliveryOutcome>((done) => c.adapter.resolve(c.message('m4'), 'x', done, { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) }));

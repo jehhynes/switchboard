@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { registry } from '@switchboard/shared/registry';
+import { registry } from '@volant/shared/registry';
 import type { FlowEvent } from '../../flow/flow.js';
-import type { Observations, ProviderKind } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import type { Observations, ProviderKind } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { Activity } from '../../activity.js';
 import { Roster } from '../roster.js';
 

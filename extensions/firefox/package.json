@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/firefox",
+  "name": "@volant/firefox",
   "version": "0.0.1",
   "license": "MIT",
   "private": true,
@@ -10,13 +10,13 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --coverage",
     "dev": "node dev.mjs",
-    "sign": "npm run build --workspace @switchboard/core && node esbuild.mjs && node sign-and-release.mjs",
+    "sign": "npm run build --workspace @volant/core && node esbuild.mjs && node sign-and-release.mjs",
     "lint": "web-ext lint --source-dir dist",
     "release": "node release.mjs"
   },
   "devDependencies": {
-    "@switchboard/chrome": "*",
-    "@switchboard/core": "*",
+    "@volant/chrome": "*",
+    "@volant/core": "*",
     "@vitest/coverage-v8": "^3.2.7",
     "@vscode/codicons": "^0.0.46-24",
     "esbuild": "^0.25.0",

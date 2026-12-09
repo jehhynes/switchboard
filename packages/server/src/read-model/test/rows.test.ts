@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@switchboard/claude';
-import { PERMISSION_PROMPT as CODEX_APPROVAL, threadRecord } from '@switchboard/codex';
-import { groupOf } from '@switchboard/domain/list/group';
-import { SETUP_AT_LIMIT } from '@switchboard/domain/transitions/limit';
+import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@volant/claude';
+import { PERMISSION_PROMPT as CODEX_APPROVAL, threadRecord } from '@volant/codex';
+import { groupOf } from '@volant/domain/list/group';
+import { SETUP_AT_LIMIT } from '@volant/domain/transitions/limit';
 import {
   clockOf,
   listGroups,
@@ -131,7 +131,7 @@ describe('the built-in work item actions', () => {
       icon: 'comment',
       group: 'work',
       main: false,
-      form: { question: 'Start with guidance', subtitle: null, detail: "Switchboard adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'guidance', text: null }] },
+      form: { question: 'Start with guidance', subtitle: null, detail: "Volant Code adds your guidance to the end of the session's prompt.", action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'guidance', text: null }] },
     });
     expect(sends(rowOf(unstarted), 'start-with-guidance', { text: ' Be brief. ' })).toEqual({ type: 'start', workItemId: 7, guidance: 'Be brief.' });
     expect(sends(rowOf(unstarted), 'start-with-guidance')).toBe('Type the guidance first.');
@@ -160,7 +160,7 @@ describe('the built-in work item actions', () => {
       icon: 'edit',
       group: 'work',
       main: true,
-      form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'prompt', text: 'Write hello.txt' }] },
+      form: { question: 'Start with prompt', subtitle: null, detail: 'The session runs this prompt. Volant Code keeps your changes for later starts.', action: 'Start', danger: false, fields: [{ kind: 'text', key: 'text', sets: 'prompt', text: 'Write hello.txt' }] },
     });
     expect(labels(adhoc)).not.toContain('Start with guidance…');
     expect(labels(adhoc)).toContain('Start');
@@ -184,7 +184,7 @@ describe('the built-in work item actions', () => {
 
   it('asks before Delete, naming the session it stops, and offers no Delete while a session starts (PRD R120)', () => {
     const confirm = (entry: WorkItemView) => offered(entry, 'delete')?.form ?? null;
-    const kept = "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.";
+    const kept = "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.";
     const returns = 'The ticket gets a new work item only when it is assigned to you again.';
 
     expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete', danger: true, fields: [] });
@@ -220,7 +220,7 @@ describe('the built-in work item actions', () => {
 
   it('offers Stop session until a release stop finishes, Retry on a failed work item and Reopen on a done one (PRD R28)', () => {
 
-    // Switchboard no longer attaches to a session in Claude's background service (PRD R93).
+    // Volant Code no longer attaches to a session in Claude's background service (PRD R93).
     // An ended Claude session resumes in the holder, so a Codex exec run's is the CLI's own resume.
     // Released and not ended: the roster lists it as interactive, as for a terminal or a VS Code tab.
     // Its release stop has not finished, so its background process may still hold it.
@@ -469,7 +469,7 @@ describe('waitTexts', () => {
         }),
       ),
     ).toEqual([
-      { text: 'Waits to start · 2 of 2 sessions running', title: 'Switchboard starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.' },
+      { text: 'Waits to start · 2 of 2 sessions running', title: 'Volant Code starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.' },
       { text: "Waits for the ad-hoc session to finish its turn", title: 'Session s2 on this ticket is running or waiting on a question. This starts when its turn ends.' },
       { text: 'Starts after the snooze ends', title: 'The ticket is snoozed.' },
       { text: 'Starts when #12 closes', title: 'Open issues that block this one:\n#12 Migrate the schema' },
@@ -496,7 +496,7 @@ describe('priorityTitle', () => {
 });
 
 describe('errorNotices and setupNotices', () => {
-  it('lists every configuration error by a stable ID, none dismissible, and what an unconfigured Switchboard folder lacks', () => {
+  it('lists every configuration error by a stable ID, none dismissible, and what an unconfigured Volant Code folder lacks', () => {
     expect(errorNotices(snapshot([], { errors: { settings: 'bad JSON', playbooks: ['dev/x.md: no description'], hooks: 'malformed', sources: { zoho: 'no token' } } }))).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
       { id: 'playbook:dev/x.md', class: 'action', text: 'Playbook dev/x.md: no description', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
@@ -507,10 +507,10 @@ describe('errorNotices and setupNotices', () => {
     expect(setupNotices(snapshot([]))).toEqual([]);
     expect(setupNotices(snapshot([], { sources: [], playbooks: [] })).map(({ id, text, action }) => ({ id, text, action }))).toEqual([
       { id: 'setup:sources', text: 'No source is on. Turn one on in the list header.', action: undefined },
-      { id: 'setup:playbooks', text: 'No task playbooks are loaded. Add them under playbooks in C:\\Users\\me\\.claude\\switchboard\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
+      { id: 'setup:playbooks', text: 'No task playbooks are loaded. Add them under playbooks in C:\\Users\\me\\.claude\\volant\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
     ]);
-    expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is configured. Add one in C:\\Users\\me\\.claude\\switchboard\\settings.json.']);
-    expect(setupNotices(snapshot([], { sources: [], sourceStates: [], configDir: '/home/me/.claude/switchboard' })).map((one) => one.text)).toEqual(['No source is configured. Add one in /home/me/.claude/switchboard/settings.json.']);
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is configured. Add one in C:\\Users\\me\\.claude\\volant\\settings.json.']);
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [], configDir: '/home/me/.claude/volant' })).map((one) => one.text)).toEqual(['No source is configured. Add one in /home/me/.claude/volant/settings.json.']);
     expect(setupNotices(snapshot([], { sources: [], playbooks: [] })).every((one) => one.dismiss === null)).toBe(true);
   });
 });
@@ -520,10 +520,10 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
   const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: RESET + 180_000 };
   const time = (at: number) => limitTime(at, NOW);
 
-  it("shows the reset Claude Code waits for itself, with Switchboard's own attempt in the tooltip", () => {
+  it("shows the reset Claude Code waits for itself, with Volant Code's own attempt in the tooltip", () => {
     const [text] = limitTexts(item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW);
 
-    expect(text).toEqual({ text: `Usage limit · resumes ${time(RESET)}`, title: `${limit.message}\nClaude Code continues on its own after the reset; Switchboard continues it at ${time(RESET + 180_000)} if it has not.` });
+    expect(text).toEqual({ text: `Usage limit · resumes ${time(RESET)}`, title: `${limit.message}\nClaude Code continues on its own after the reset; Volant Code continues it at ${time(RESET + 180_000)} if it has not.` });
   });
 
   it("shows the server's next attempt: resumes before the first, retries after one or without a reset time", () => {
@@ -555,7 +555,7 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ providerRecord: heldRecord(true), state: 'idle' })] }), NOW)).toEqual([]);
   });
 
-  it("reads whether Switchboard holds the session from its view's held fact, not from whether it takes messages", () => {
+  it("reads whether Volant Code holds the session from its view's held fact, not from whether it takes messages", () => {
     const shown = (held: boolean, noMessages: string | null) => {
       const stored = session({ providerRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit });
 

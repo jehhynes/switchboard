@@ -79,7 +79,7 @@ const ROWS = `
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'switchboard-owned-'));
+  dir = mkdtempSync(join(tmpdir(), 'volant-owned-'));
 });
 
 afterEach(() => {

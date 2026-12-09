@@ -1,7 +1,7 @@
 // Diffs and file views share this device's Wrap choice, and the Changes tab's diffs its layout choice.
 import { device } from '../shell/deviceStorage.js';
 
-export const WRAP_KEY = 'switchboard.diffWrap';
+export const WRAP_KEY = 'volant.diffWrap';
 
 /** The choice made where local storage refused it, which holds until the page reloads. */
 let unkept: 'on' | 'off' | null = null;
@@ -22,7 +22,7 @@ export function keepWrap(choice: 'on' | 'off'): void {
 }
 
 /** This device's diff layout, Auto, Split or Stacked, kept as Wrap is; Auto follows the pane's width. */
-export const LAYOUT_KEY = 'switchboard.diffLayoutChoice';
+export const LAYOUT_KEY = 'volant.diffLayoutChoice';
 
 /** The layout this device chose on the Changes bar's `⋯` menu, or null for Auto. */
 export function storedLayout(): 'split' | 'stacked' | null {

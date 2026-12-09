@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = defaults.settings;
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
-export const REPORT = 'node "C:/home/.switchboard/server.js" report';
+export const REPORT = 'node "C:/home/.volant/server.js" report';
 
 const PLAYBOOKS: Record<string, unknown> = {
   'triage:github': { description: 'GitHub triage', kind: 'triage', template: 'Classify the GitHub issue.' },
@@ -152,7 +152,7 @@ export class Harness {
     return action.sessionId;
   }
 
-  /** Makes a started Claude session one Switchboard does not hold in its terminal holder, as an earlier server ran it. */
+  /** Makes a started Claude session one Volant Code does not hold in its terminal holder, as an earlier server ran it. */
   legacy(sessionId: string): string {
     this.store.sessions.updateSession(sessionId, { providerRecord: null, launchId: null });
 

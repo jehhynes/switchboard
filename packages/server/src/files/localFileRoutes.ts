@@ -1,12 +1,12 @@
 // The page's local file routes (architecture.md § Web page, Local files): a file's or folder's view, and a picture's, PDF's, recording's or
 // video's bytes, read for the page key's selected conversation.
 import { createHash } from 'node:crypto';
-import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/shared/routes/fileRoutes';
+import { LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
 import { handleFileRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
-import { ticketRoot } from '@switchboard/domain/git/repo';
-import type { Session } from '@switchboard/domain/model';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import { ticketRoot } from '@volant/domain/git/repo';
+import type { Session } from '@volant/domain/model';
+import type { Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
 import { listedRow } from '../read-model/readModel.js';
@@ -28,8 +28,8 @@ export interface PageLocalFilesDeps {
   model(): Pick<ReadModel, 'groups'>;
   /** The folders a session's provider keeps its files in, such as its scratchpad. */
   providerRoots(session: Session): Promise<readonly string[]>;
-  /** The Switchboard folder, which no link reaches. */
-  switchboardFolder: string;
+  /** The Volant Code folder, which no link reaches. */
+  volantFolder: string;
   /** The artifact the page's work item has at a real path, which opens as that artifact's tab; null for none. */
   artifactAt(scope: WorkItemScope, real: string): string | null;
 }
@@ -40,7 +40,7 @@ export interface PageLocalFilesDeps {
  * session's working folder and those checkouts (architecture.md § Remote access). Open report's draft, which may lie outside them, opens as that one
  * file, and a file that is one of the work item's artifacts as that artifact.
  */
-export function pageLocalFiles({ store, settings, model, providerRoots, switchboardFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {
+export function pageLocalFiles({ store, settings, model, providerRoots, volantFolder, artifactAt }: PageLocalFilesDeps): OpenLocal {
   return async (scope, target, paired) => {
     const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
     const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
@@ -51,7 +51,7 @@ export function pageLocalFiles({ store, settings, model, providerRoots, switchbo
     const row = listedRow(model(), { workItemId: scope.workItemId });
     const report = row === null ? null : pageReportOf(row);
 
-    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, providerRoots), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => artifactAt(scope, real));
+    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, providerRoots), files: report === null ? [] : [report], never: [volantFolder] }, target, (real) => artifactAt(scope, real));
   };
 }
 

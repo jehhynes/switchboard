@@ -3,10 +3,10 @@
 import type { VNode } from 'preact';
 import type { Markup } from '../markdown/markdown.js';
 import { ArtifactIcon } from './artifactIcon.js';
-import { timeAgo as ago } from '@switchboard/shared/time';
+import { timeAgo as ago } from '@volant/shared/time';
 import { artifactKind, artifactUrl } from './artifactFiles.js';
 import type { FileSpec } from './fileView.js';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 
 /** The Artifacts tab: the work item's artifacts newest first, each by its type's icon, its title and when it changed; a click opens one in the page. */
 export function renderArtifacts(artifacts: readonly ArtifactView[], now: number, open: (path: string) => void): VNode {

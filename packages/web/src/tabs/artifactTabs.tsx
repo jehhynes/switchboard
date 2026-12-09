@@ -1,10 +1,10 @@
 // The artifacts' kind of tab (architecture.md § Web page, Tabs): a tab per artifact not closed, newest first, and More's rows for the closed ones.
 import type { VNode } from 'preact';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import { artifactType } from '../files/artifactIcon.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { FileTab } from '../files/localFiles.js';
-import { timeAgo as ago } from '@switchboard/shared/time';
+import { timeAgo as ago } from '@volant/shared/time';
 import { MenuRow } from './strip.js';
 import { FIT_REST } from './tabs.js';
 import type { PaneContext, StripKind, TabKind, TabPane, TabView } from './tabs.js';

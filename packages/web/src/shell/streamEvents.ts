@@ -1,7 +1,7 @@
 // The page's stream (architecture.md § Web page, State): each event it sends, applied to the page's slices in the order the page needs, then
 // announced as the `event` moment, once every slice it changes is written and a `hello`'s work item has its kept tabs and its route's tab back.
 import type { WebSettingsSlice } from '../settings/webSettings.js';
-import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/shared/routes/pageEvents';
+import { decodePageEvent, PAGE_EVENTS, TICK } from '@volant/shared/routes/pageEvents';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Documents } from '../documents/documents.js';
@@ -67,7 +67,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     }
 
     if ('error' in decoded) {
-      console.warn(`Switchboard: the server sent an event in another form: ${decoded.error}`);
+      console.warn(`Volant Code: the server sent an event in another form: ${decoded.error}`);
       return false;
     }
 

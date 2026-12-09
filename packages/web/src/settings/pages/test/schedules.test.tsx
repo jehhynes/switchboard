@@ -1,4 +1,4 @@
-import type { Issue } from '@switchboard/shared/routes/settingsRoutes';
+import type { Issue } from '@volant/shared/routes/settingsRoutes';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import { providerSettings } from '../../test/providerSettings.js';
@@ -6,7 +6,7 @@ import { providerSettings } from '../../test/providerSettings.js';
 type Answer = { status: number; body: Record<string, unknown> };
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
-  settings: { path: 'C:/home/.switchboard/settings.json', version: 'v1', value, error: null },
+  settings: { path: 'C:/home/.volant/settings.json', version: 'v1', value, error: null },
   providerSettings: providerSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
   providers: ['claude', 'codex'],
   providerLabels: { claude: 'Claude', codex: 'Codex' },
@@ -14,7 +14,7 @@ const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   sourceKinds: ['github', 'zoho', 'forum'],
   inUse: {},
   enabled: {},
-  configDir: 'C:/home/.switchboard',
+  configDir: 'C:/home/.volant',
   ...patch,
 });
 

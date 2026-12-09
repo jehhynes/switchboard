@@ -1,4 +1,4 @@
-import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 
 
 /**

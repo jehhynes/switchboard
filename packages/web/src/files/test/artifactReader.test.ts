@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { artifactReader } from '../artifactReader.js';
 import { artifactUrl } from '../artifactFiles.js';
 import { FileViews } from '../fileView.js';

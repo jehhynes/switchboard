@@ -8,7 +8,7 @@ import { REPORTER_ARGV0 } from './test-processes.mjs';
 // Recorded fixtures use America/New_York local times.
 export const TEST_TIME_ZONE = 'America/New_York';
 
-const ROOT_NAME = 'switchboard-tests';
+const ROOT_NAME = 'volant-tests';
 /** Claude's and Codex's test configuration folders, which every run shares. */
 const PROVIDER_FOLDERS = ['claude-config', 'codex-config'];
 /** A folder no run owns, or one a crashed run left, is removed this long after it last changed. */
@@ -58,7 +58,7 @@ export function testTemp(given = tmpdir()): Record<string, string> {
  * Vitest bundles each config with its own copy of this module, so deduplicate on the process.
  */
 function endAfterRun(root: string): void {
-  const started = ((process as unknown as { switchboardRunEnds?: string[] }).switchboardRunEnds ??= []);
+  const started = ((process as unknown as { volantRunEnds?: string[] }).volantRunEnds ??= []);
 
   if (started.includes(root)) return;
 

@@ -1,7 +1,7 @@
-import { BOARD_TICKETS, IFRAME, SNOOZED, loopbackPath } from '@switchboard/shared/routes/extensionRoutes';
-import type { ExtensionRoute } from '@switchboard/shared/routes/extensionRoutes';
+import { BOARD_TICKETS, IFRAME, SNOOZED, loopbackPath } from '@volant/shared/routes/extensionRoutes';
+import type { ExtensionRoute } from '@volant/shared/routes/extensionRoutes';
 
-/** The server's extension port; equal to `EXTENSION_PORT` in @switchboard/core and the manifest's host permission. */
+/** The server's extension port; equal to `EXTENSION_PORT` in @volant/core and the manifest's host permission. */
 export const EXTENSION_PORT = 47615;
 
 /** An extension route's address on this computer's extension port. */
@@ -17,7 +17,7 @@ export function parsedAnswer<O>(route: ExtensionRoute<unknown, O>, body: unknown
   const parsed = route.response.parse(body);
 
   if ('error' in parsed) {
-    console.warn(`Switchboard: ${route.path} answered in another form: ${parsed.error}`);
+    console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);
     return null;
   }
 

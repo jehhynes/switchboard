@@ -22,18 +22,18 @@ describe('host offline shell', () => {
   it('refuses unknown offline origins and forgets trust on an explicit rejection', async () => {
     const r = rig(); r.access('offline'); await r.hostAccess.refresh();
     expect(r.shell).toHaveBeenLastCalledWith(false); expect(r.authority).toHaveBeenLastCalledWith(false);
-    expect(r.note).toHaveBeenLastCalledWith('Cannot reach Switchboard. Connect once to verify this server, then retry.');
+    expect(r.note).toHaveBeenLastCalledWith('Cannot reach Volant Code. Connect once to verify this server, then retry.');
     r.access('enabled'); await r.hostAccess.refresh();
     r.access('refused'); await r.hostAccess.refresh(); expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false);
     r.access('offline'); await r.hostAccess.refresh(); expect(r.shell).toHaveBeenLastCalledWith(false);
   });
   it('shows a refusal’s cause, or the general note without one, and forgets trust either way', async () => {
     const r = rig(); await r.hostAccess.refresh(); expect(r.remembered()).toBe(true);
-    r.access({ refused: 'Switchboard refused: The page is not served as this name.' }); await r.hostAccess.refresh();
-    expect(r.note).toHaveBeenLastCalledWith('Switchboard refused: The page is not served as this name.');
+    r.access({ refused: 'Volant Code refused: The page is not served as this name.' }); await r.hostAccess.refresh();
+    expect(r.note).toHaveBeenLastCalledWith('Volant Code refused: The page is not served as this name.');
     expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false); expect(r.authority).toHaveBeenLastCalledWith(false);
     r.access('refused'); await r.hostAccess.refresh();
-    expect(r.note).toHaveBeenLastCalledWith('Sign in to Switchboard and enable Embedded browser tabs, then retry.');
+    expect(r.note).toHaveBeenLastCalledWith('Sign in to Volant Code and enable Embedded browser tabs, then retry.');
   });
   it('clears offline trust before leaving through a settings message, even with a save in flight', async () => {
     let saved = false, finish!: () => void;
@@ -50,7 +50,7 @@ describe('host offline shell', () => {
       }, authority: (value) => value ? controller.allow() : controller.block(), shell: vi.fn(), note: vi.fn(), leave: navigate });
     const checking = hostAccess.refresh();
     await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
-    expect(controller.message({ source, origin: 'https://pc.tail.ts.net', data: { type: 'switchboard-iframe-disabled' } })).toBe(true);
+    expect(controller.message({ source, origin: 'https://pc.tail.ts.net', data: { type: 'volant-iframe-disabled' } })).toBe(true);
     expect(navigate).not.toHaveBeenCalled();
     finish(); await checking; await exiting;
     expect(saved).toBe(false); expect(navigate).toHaveBeenCalledTimes(1);
@@ -82,8 +82,8 @@ describe('host access probe', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     for (const body of ['bad JSON', 'null', '{}', '{"enabled":false}']) expect(await iframeAccess(async () => new Response(body), origin, origin)).toBe('refused');
     expect(warn.mock.calls).toEqual([
-      ['Switchboard: /v1/browser/iframe answered in another form: Expected an object.'],
-      ['Switchboard: /v1/browser/iframe answered in another form: enabled: Expected true or false.'],
+      ['Volant Code: /v1/browser/iframe answered in another form: Expected an object.'],
+      ['Volant Code: /v1/browser/iframe answered in another form: enabled: Expected true or false.'],
     ]);
     warn.mockRestore();
     expect(await iframeAccess(async () => new Response('{"enabled":true}'), origin, origin)).toBe('enabled');
@@ -98,9 +98,9 @@ describe('host access probe', () => {
   });
   it('names the cause of a refusal the server explains, and no cause for another', async () => {
     const off = { refused: 'Embedded browser tabs is off. Turn it on in Settings › Advanced, then retry.' };
-    expect(await iframeProbe(async () => new Response('{"error":"unauthorized"}', { status: 401 }), origin, origin)).toEqual({ refused: 'This browser is not signed in to Switchboard. Sign in, then retry.' });
-    expect(await iframeProbe(async () => new Response('{"error":"The page is not served as this name."}', { status: 403 }), origin, origin)).toEqual({ refused: 'Switchboard refused: The page is not served as this name.' });
-    expect(await iframeProbe(async () => new Response(JSON.stringify({ error: 'x'.repeat(400) }), { status: 403 }), origin, origin)).toEqual({ refused: `Switchboard refused: ${'x'.repeat(300)}` });
+    expect(await iframeProbe(async () => new Response('{"error":"unauthorized"}', { status: 401 }), origin, origin)).toEqual({ refused: 'This browser is not signed in to Volant Code. Sign in, then retry.' });
+    expect(await iframeProbe(async () => new Response('{"error":"The page is not served as this name."}', { status: 403 }), origin, origin)).toEqual({ refused: 'Volant Code refused: The page is not served as this name.' });
+    expect(await iframeProbe(async () => new Response(JSON.stringify({ error: 'x'.repeat(400) }), { status: 403 }), origin, origin)).toEqual({ refused: `Volant Code refused: ${'x'.repeat(300)}` });
     for (const body of ['', 'null', '{}', '{"error":""}', '{"error":3}']) expect(await iframeProbe(async () => new Response(body, { status: 403 }), origin, origin)).toBe('refused');
     expect(await iframeProbe(async () => new Response('{"error":"not found"}', { status: 404 }), origin, origin)).toBe('refused');
     expect(await iframeProbe(async () => new Response('{"enabled":false}'), origin, origin)).toEqual(off);

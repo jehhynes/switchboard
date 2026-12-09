@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findServer, readServerRecord } from '../discover.js';
 import { listenHttp } from '../../routes/http.js';
@@ -12,7 +12,7 @@ let remove: () => void;
 
 beforeEach(() => {
   ({ home, remove } = tempHome());
-  mkdirSync(switchboardFolderOf(home), { recursive: true });
+  mkdirSync(volantFolderOf(home), { recursive: true });
 });
 
 afterEach(() => remove());
@@ -34,7 +34,7 @@ describe('findServer', () => {
   });
 
   it('accepts only a server that answers with the recorded token and pid', async () => {
-    const http = await listenHttp({ identity: { server: 'switchboard', protocol: 1, version: '0.1.0', pid: 4321 }, onShutdown: () => {} });
+    const http = await listenHttp({ identity: { server: 'volant', protocol: 1, version: '0.1.0', pid: 4321 }, onShutdown: () => {} });
 
     try {
       const record = { protocol: 1, version: '0.1.0', build: 'b1', configDir: 'C:/cfg', execPath: '', port: http.port, token: http.token, pid: 4321, startedAt: 'now' };
@@ -52,7 +52,7 @@ describe('findServer', () => {
     }
   });
 
-  it('rejects a server that is not a Switchboard server', async () => {
+  it('rejects a server that is not a Volant Code server', async () => {
     const http = await listenHttp({ identity: { server: 'something-else', protocol: 1, version: '0.1.0', pid: 4321 }, onShutdown: () => {} });
 
     try {
@@ -65,7 +65,7 @@ describe('findServer', () => {
 
   it('waits for a slow server as long as the caller allows', async () => {
     // Each answer comes 250 ms after its request, longer than the first call allows and well inside the second's 5 s.
-    const http = createServer((_request, response) => void setTimeout(() => response.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.1.0', pid: 4321 })), 250));
+    const http = createServer((_request, response) => void setTimeout(() => response.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.1.0', pid: 4321 })), 250));
 
     await new Promise<void>((done) => http.listen(0, '127.0.0.1', done));
 

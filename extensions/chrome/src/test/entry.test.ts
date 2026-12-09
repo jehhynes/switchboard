@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { tabKind } from '../tab-group/tabs.js';
 
 /** The link kinds the entry file started the tab group with. */

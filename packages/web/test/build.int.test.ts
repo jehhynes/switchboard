@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as built from '../dist/index.js';
-import * as source from '@switchboard/web';
+import * as source from '@volant/web';
 
 // Unit tests read the page's files from source.mjs, whose scripts substitute for their bundles (docs/testing.md); this checks the build's.
 const SCRIPTS = ['page.js', 'console.js', 'sw.js'];
@@ -43,7 +43,7 @@ describe('the built page', () => {
     const kept = [
       '/page/',
       ...Object.entries(built.PAGE_ASSETS).filter(([name, one]) => one.hashed !== undefined && name !== 'console.js' && name !== 'xterm.css').map(([, one]) => `/page/${one.hashed}`),
-      ...['manifest.webmanifest', 'switchboard-small.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'].map((name) => `/page/${name}`),
+      ...['manifest.webmanifest', 'favicon.ico', ...Object.keys(built.PAGE_ASSETS).filter((name) => name.startsWith('icons/'))].map((name) => `/page/${name}`),
     ];
 
     for (const path of kept) expect(worker, path).toContain(JSON.stringify(path));

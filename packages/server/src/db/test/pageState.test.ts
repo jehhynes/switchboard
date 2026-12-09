@@ -103,7 +103,7 @@ describe('Store.pageState', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-page-state-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-page-state-'));
   });
 
   afterEach(() => {

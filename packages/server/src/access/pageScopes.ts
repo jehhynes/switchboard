@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import type { Session, WorkItem } from '@switchboard/domain/model';
-import { REFUSAL } from '@switchboard/shared/routes/route';
-import type { RefusalCode } from '@switchboard/shared/routes/route';
+import type { Session, WorkItem } from '@volant/domain/model';
+import { REFUSAL } from '@volant/shared/routes/route';
+import type { RefusalCode } from '@volant/shared/routes/route';
 import { windowFolders } from './workspaces.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
@@ -12,7 +12,7 @@ export const NOTHING_OPEN = 'This page has no work item open, so that was not do
 /** Why the server refuses a request about a work item, session or message outside what the page shows, as after it opened another (403). */
 export const NOT_SHOWN = 'This page now shows another work item or session, so that was not done. Check what it shows and try again.';
 /** Why the server refuses to select a work item it does not have, as after it was deleted, or a session that is not that work item's (403). */
-export const GONE_ITEM = 'Switchboard has no such work item, or that session is not one of its sessions.';
+export const GONE_ITEM = 'Volant Code has no such work item, or that session is not one of its sessions.';
 /** Why the server refuses to mark seen a reply or status that is not in the session the page shows (403). */
 export const NOT_IN_SESSION = 'That reply or status is not in the session this page shows.';
 /** Why the server refuses a page key that another browser sign-in or origin holds (403). */

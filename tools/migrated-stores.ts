@@ -10,7 +10,7 @@ export function migratedStores<T extends { close(): void }>(open: (path: string)
   let template: DatabaseSync | undefined;
 
   // A named in-memory database with a shared cache lasts while any connection to it is open, so one connection can fill it for another.
-  const memory = (): string => `file:switchboard-test-${randomUUID()}?mode=memory&cache=shared`;
+  const memory = (): string => `file:volant-test-${randomUUID()}?mode=memory&cache=shared`;
 
   const write = (target: string): void => {
     if (template === undefined) {

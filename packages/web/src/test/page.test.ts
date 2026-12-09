@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { awaitingReply, inTurn, timeline } from '../conversation/timelineModel.js';
-import { parseQuestions, resolveAnswers } from '@switchboard/shared/conversation/questions';
+import { parseQuestions, resolveAnswers } from '@volant/shared/conversation/questions';
 import { listGroups } from '../list/listGroups.js';
 import { Store } from '../shell/store.js';
 import { markdownBody, Markup, renderMarkdown } from '../markdown/markdown.js';
@@ -15,9 +15,9 @@ import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { renderList } from '../list/list.js';
 import { html } from './html.js';
 import { DETAIL_MIN } from '../shell/layout.js';
-import type { MessageView, ReplyView, StateView } from '@switchboard/shared/routes/conversationRoutes';
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
+import type { MessageView, ReplyView, StateView } from '@volant/shared/routes/conversationRoutes';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { artifact, GITHUB_ICON, listGroup, listRow, message, NOTHING, PROVIDERS, questionsOf, reply, scope, session, timelineOf, timelineUi, ZOHO_ICON } from './pageFixtures.js';
 import { stylesheet } from './css.js';
 
@@ -134,12 +134,12 @@ describe('question cards in replies', () => {
     const page = stylesheet(readFileSync(join(__dirname, '../tabs/tabs.css'), 'utf8'));
     const shell = stylesheet(readFileSync(join(__dirname, '../shell/shell.css'), 'utf8'));
 
-    expect(page).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 calc(4px - 6px - var(--sb-unread-dot)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
-    expect(page).toContain('.tab:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--sb-tab-surface); }');
+    expect(page).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 calc(4px - 6px - var(--vc-unread-dot)); box-shadow: 0 0 0 1.5px var(--vc-tab-strip); }');
+    expect(page).toContain('.tab:is(.selected, :hover, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); }');
     expect(page).not.toContain('.tab-label + .unread-dot');
     expect(page).not.toMatch(/\.tab(:has\([^)]*\))? > \.unread-dot/);
     expect(page).not.toContain('.status-new');
-    expect(shell).toMatch(/^\.unread-dot \{[^}]*--sb-unread-dot: 7px; flex: none; display: inline-block; width: var\(--sb-unread-dot\); height: var\(--sb-unread-dot\); border-radius: 50%; background: var\(--sb-badge\);/m);
+    expect(shell).toMatch(/^\.unread-dot \{[^}]*--vc-unread-dot: 7px; flex: none; display: inline-block; width: var\(--vc-unread-dot\); height: var\(--vc-unread-dot\); border-radius: 50%; background: var\(--vc-badge\);/m);
   });
 
   it('leaves a card answerable under a provisional message queued before the reply, and answered by one queued after it', () => {
@@ -623,7 +623,7 @@ describe('drawing', () => {
     expect([...line2!.querySelector('.row-links')!.children].map((child) => child.className)).toEqual(['pill link pr link-color', 'pill link issue mentioned', 'pill returned']);
     // Line 3: the mark, then each detail in its tone with a muted separator between them, never before the first.
     expect(line3!.className).toBe('row-line row-details');
-    expect(line3!.firstElementChild!.className).toBe('codicon codicon-sb-hourglass mark');
+    expect(line3!.firstElementChild!.className).toBe('codicon codicon-vc-hourglass mark');
     expect([...line3!.querySelectorAll('.row-detail')].map((one) => [one.className, one.textContent, one.getAttribute('title')])).toEqual([
       ['row-detail warning', 'Usage limit · resumes 1:20 PM', 'Resets at 1:20 PM'],
       ['row-detail error', 'Setup <failed>', null],
@@ -683,7 +683,7 @@ describe('drawing', () => {
     expect(root.querySelectorAll('[data-group="done"] .row')).toHaveLength(0);
     root.innerHTML = html(renderList(groups, 6, collapsed));
     expect([...root.querySelectorAll('[data-group="done"] .row')].map((row) => row.getAttribute('data-work-item'))).toEqual(['6']);
-    expect(html(renderList([listGroup('progress', [])], null, new Set()))).toBe('<p class="empty">No work items yet. They appear here when Switchboard starts one.</p>');
+    expect(html(renderList([listGroup('progress', [])], null, new Set()))).toBe('<p class="empty">No work items yet. They appear here when Volant Code starts one.</p>');
   });
 
   it('puts the waiting questions after the title on line 1 as an icon alone, a button named by their count, on any row that has them', () => {
@@ -803,14 +803,14 @@ describe("the list's CSS", () => {
     const selected = declarationsOf((selector) => selector === '.row.selected');
 
     expect(selected).toHaveLength(1);
-    expect(selected[0]).toContain('background: var(--sb-row-selected)');
+    expect(selected[0]).toContain('background: var(--vc-row-selected)');
     // The selection colours: the theme's in Dark Modern and #E4E6F1 in Light Modern.
-    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*--sb-row-selected: light-dark\(#E4E6F1, var\(--sb-selection\)\);/);
+    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*--vc-row-selected: light-dark\(#E4E6F1, var\(--vc-selection\)\);/);
     expect(selected[0]).not.toMatch(/box-shadow|outline|border/);
-    expect(declarationsOf((selector) => selector === 'button:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--sb-focus)')]);
+    expect(declarationsOf((selector) => selector === 'button:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--vc-focus)')]);
     // A keyboard-focused row, selected or not, shows the theme's focus ring and never the selection colour, which marks only the open work item.
-    expect(declarationsOf((selector) => selector === '.row:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--sb-focus)')]);
-    expect(declarationsOf((selector) => /^\.row:(focus|hover)/.test(selector)).join(' ')).not.toContain('--sb-row-selected');
+    expect(declarationsOf((selector) => selector === '.row:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--vc-focus)')]);
+    expect(declarationsOf((selector) => /^\.row:(focus|hover)/.test(selector)).join(' ')).not.toContain('--vc-row-selected');
     // The selected row keeps the row's text colours: no foreground and no faded muted texts.
     expect(selected[0]).not.toMatch(/(^|[ ;])color:/);
     expect(css).not.toMatch(/\.row\.selected [^{]*\{[^}]*opacity/);
@@ -846,9 +846,9 @@ describe("the list's CSS", () => {
     // Marks in the foreground at 14 px, Failed in the error colour; the muted texts in the theme's description colour, in both schemes.
     expect(one('.row-details .mark')).toContain('font-size: 14px');
     expect(one('.row-details .mark')).not.toMatch(/(^|[ ;])color:/);
-    expect(one('.row-details .mark.failed')).toContain('color: var(--sb-failed)');
-    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/^:root \{[^}]*--sb-row-muted: var\(--sb-muted\);/m);
-    expect(one('.row-time')).toContain('color: var(--sb-row-muted)');
+    expect(one('.row-details .mark.failed')).toContain('color: var(--vc-failed)');
+    expect(PAGE_ASSETS['theme.css']!.body).toMatch(/^:root \{[^}]*--vc-row-muted: var\(--vc-muted\);/m);
+    expect(one('.row-time')).toContain('color: var(--vc-row-muted)');
   });
 
   it('hides Back and shows the work items\' sash outside the phone\'s layout alone, with no kept list toggle', () => {
@@ -862,31 +862,31 @@ describe("the list's CSS", () => {
   it('stacks the page\'s layers by one scale: the sashes over the top bars, a bar\'s open menu over the sashes, the drawer and its backdrop over all of them, and Update ready and the toast over every sheet and dialog', () => {
     const order = ['bar', 'sash', 'bar-menu', 'sliver', 'drawer-backdrop', 'drawer', 'maximized', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
     const parts = ['menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
-    const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--sb-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
+    const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
 
     expect(Object.keys(layers).sort()).toEqual([...order, ...parts].sort());
     expect(order.map((name) => scale[name])).toEqual(order.map((name) => scale[name]).sort((a, b) => a! - b!));
     expect(new Set(Object.values(scale)).size).toBe(order.length);
-    expect(declarationsOf((selector) => selector === '.header')).toContainEqual(expect.stringContaining('z-index: var(--sb-z-bar)'));
-    expect(declarationsOf((selector) => selector === '.sash')).toEqual([expect.stringContaining('z-index: var(--sb-z-sash)')]);
-    expect(css).toContain(':is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--sb-z-bar-menu); }');
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side')).toEqual([expect.stringContaining('z-index: var(--sb-z-drawer)')]);
-    expect(declarationsOf((selector) => selector === '.drawer-backdrop')).toEqual([expect.stringContaining('z-index: var(--sb-z-drawer-backdrop)')]);
+    expect(declarationsOf((selector) => selector === '.header')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-bar)'));
+    expect(declarationsOf((selector) => selector === '.sash')).toEqual([expect.stringContaining('z-index: var(--vc-z-sash)')]);
+    expect(css).toContain(':is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--vc-z-bar-menu); }');
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer)')]);
+    expect(declarationsOf((selector) => selector === '.drawer-backdrop')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer-backdrop)')]);
     // The backdrop shows only under a drawer opened by its button, a key or a swipe, not one a resting pointer showed.
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-held:not(.listing) > .drawer-backdrop')).toEqual(['display: block;']);
     // Update ready stays clickable while Settings or a dialog is open, as #connection stays live over them (layers.ts).
-    expect(declarationsOf((selector) => selector === '.conn-update')).toEqual([expect.stringContaining('z-index: var(--sb-z-update)')]);
+    expect(declarationsOf((selector) => selector === '.conn-update')).toEqual([expect.stringContaining('z-index: var(--vc-z-update)')]);
     // No page-level layer keeps a number of its own outside the scale.
     expect(css).not.toMatch(/\.(sash|sliver|dialog-backdrop|composer-menu|conn-update)\b[^{]*\{[^}]*z-index: \d/);
     // A part's layers above its own 1 to 3 are named too.
     expect(css.match(/z-index: \d+/g)!.filter((value) => !/^z-index: [1-3]$/.test(value))).toEqual([]);
-    expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--sb-z-menu)'));
+    expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-menu)'));
   });
 
   it('makes every box in a scrolling pane a touch target, so a drag starting just under a tab strip scrolls the pane, not the strip', () => {
     // Chrome's touch adjustment moves a touch onto a nearby box with a :hover style; with one on every box in the pane, the touch stays put.
-    expect(declarationsOf((selector) => selector === '.scroll :hover')).toEqual(['--sb-touch-target: 1;']);
+    expect(declarationsOf((selector) => selector === '.scroll :hover')).toEqual(['--vc-touch-target: 1;']);
   });
 
   it('hides the list\'s pin in the phone\'s layout, and drops the snap a drag once had', () => {
@@ -910,8 +910,8 @@ describe("the list's CSS", () => {
     expect(note).toContain('max-width: var(--chat-width, 940px)');
     expect(composer).toContain('max-width: var(--chat-width, 940px)');
     expect(note).toContain('padding: 0 20px');
-    expect(composer).toContain('padding: 0 var(--sb-composer-pad) 16px');
-    expect(css).toContain('.main { --sb-composer-pad: 20px; }');
+    expect(composer).toContain('padding: 0 var(--vc-composer-pad) 16px');
+    expect(css).toContain('.main { --vc-composer-pad: 20px; }');
     expect(declarationsOf((selector) => selector === '.session-note').join(' ')).toMatch(/margin: 0 0 8px;.*border-radius: 8px;/);
     // The composer stylesheet sets its corners.
     expect(stylesheet(readFileSync(join(__dirname, '../conversation/composer.css'), 'utf8'))).toMatch(/\n\.composer \{[^}]*border-radius: 8px;/);
@@ -921,10 +921,10 @@ describe("the list's CSS", () => {
     const head = declarationsOf((selector) => selector === '.group-head').join(' ');
 
     expect(head).toMatch(/position: sticky; top: 0; z-index: 2;/);
-    expect(head).toContain('min-height: var(--sb-target, var(--group-head-height))');
+    expect(head).toContain('min-height: var(--vc-target, var(--group-head-height))');
     // Mixed with the list's background, never with transparent, so rows do not show through.
     for (const rule of [head, declarationsOf((selector) => selector === '.group-head:hover').join(' ')]) {
-      expect(rule).toMatch(/background: color-mix\(in srgb, var\(--sb-focus\) \d+%, var\(--sb-content\)\)/);
+      expect(rule).toMatch(/background: color-mix\(in srgb, var\(--vc-focus\) \d+%, var\(--vc-content\)\)/);
     }
     // A margin outside the section would unpin the header 8 px before the next one arrives.
     expect(declarationsOf((selector) => selector === '.group')).toEqual([]);
@@ -941,7 +941,7 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '#list').join(' ')).toMatch(/overflow-y: auto; isolation: isolate;/);
     expect(declarationsOf((selector) => selector === '.group-head').join(' ')).toContain('width: 100%;');
     expect(css).not.toMatch(/\.group-head \{[^}]*width: calc/);
-    expect(css).not.toContain('--sb-overlay-scrollbar');
+    expect(css).not.toContain('--vc-overlay-scrollbar');
   });
 
   it("draws our messages and a reply's primary response at 110% and its details at the theme's size from the shared bubbles.css, and the composer at the theme's size", () => {
@@ -955,10 +955,10 @@ describe("the list's CSS", () => {
     const bubbles = stylesheet(readFileSync(join(__dirname, '../conversation/bubbles.css'), 'utf8'));
 
     expect(bubbles).toContain('\n.message .box { font-size: 110%; }');
-    // A reply's text is at --sb-reply-scale (1.1) of the theme's size and its details at --sb-details-scale (1), each set in one place.
-    expect(bubbles).toMatch(/\n:root \{\n  --sb-reply-scale: 1\.1;\n  --sb-details-scale: 1;\n\}/);
-    expect(bubbles).toContain('\n.reply:not(.aside) > .body { font-size: calc(var(--sb-reply-scale) * 100%); }');
-    expect(bubbles).toContain('\n.reply-details { font-size: calc(var(--sb-details-scale) / var(--sb-reply-scale) * 1em); }');
+    // A reply's text is at --vc-reply-scale (1.1) of the theme's size and its details at --vc-details-scale (1), each set in one place.
+    expect(bubbles).toMatch(/\n:root \{\n  --vc-reply-scale: 1\.1;\n  --vc-details-scale: 1;\n\}/);
+    expect(bubbles).toContain('\n.reply:not(.aside) > .body { font-size: calc(var(--vc-reply-scale) * 100%); }');
+    expect(bubbles).toContain('\n.reply-details { font-size: calc(var(--vc-details-scale) / var(--vc-reply-scale) * 1em); }');
     expect(bubbles).not.toContain('speech-bubble');
     // A slash command's bubble keeps that 110%: the page's own command rule sets only the font.
     expect(bubbles).not.toContain('.message .box.command');
@@ -992,13 +992,13 @@ describe("the list's CSS", () => {
     expect(css).not.toMatch(/off-conversation:not\(:has\(#composer:focus-within\)\)/);
     // The class's one other use gives the other tabs' scrollers back the home indicator's inset at their end, which a shown composer takes away.
     expect(css.match(/off-conversation/g)).toHaveLength(3);
-    expect(css).toContain(`\n${rule} > .main { --sb-end: env(safe-area-inset-bottom); }\n`);
+    expect(css).toContain(`\n${rule} > .main { --vc-end: env(safe-area-inset-bottom); }\n`);
   });
 
   it('ends the maximized column above the composer while the mic is on, at the composer\'s measured height', () => {
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.dictating > .detail')).toEqual(['bottom: var(--sb-composer-height, 0px); border-bottom: 1px solid var(--sb-border);']);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.dictating > .detail')).toEqual(['bottom: var(--vc-composer-height, 0px); border-bottom: 1px solid var(--vc-border);']);
     // The column's own rule still runs it to the page's bottom while the mic is off.
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > .detail').join(' ')).toMatch(/inset: var\(--sb-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > .detail').join(' ')).toMatch(/inset: var\(--vc-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
   });
 
   it('puts Status and Artifacts beside the conversation only where #root.wide says they fit, never on a phone', () => {
@@ -1125,10 +1125,10 @@ describe('the highlight an answer link gives', () => {
     }
 
     // With motion, the fading ring and no outline: the focused card's focus ring stays off, or it would ring twice.
-    expect(rings(box, false)).toEqual([expect.stringMatching(/^animation: sb-linked 1\.6s ease-out;/)]);
-    expect(rings(card, false)).toEqual([expect.stringMatching(/^animation: sb-linked 1\.6s ease-out;/)]);
+    expect(rings(box, false)).toEqual([expect.stringMatching(/^animation: vc-linked 1\.6s ease-out;/)]);
+    expect(rings(card, false)).toEqual([expect.stringMatching(/^animation: vc-linked 1\.6s ease-out;/)]);
     expect([outline(box, false), outline(card, false)]).toEqual(['', 'none']);
-    expect([animation(box, false), animation(card, false)]).toEqual(['sb-linked 1.6s ease-out', 'sb-linked 1.6s ease-out']);
+    expect([animation(box, false), animation(card, false)]).toEqual(['vc-linked 1.6s ease-out', 'vc-linked 1.6s ease-out']);
     // With reduced motion, a still outline in place of the ring, which the card's focus rule does not take away.
     expect([animation(box, true), animation(card, true)]).toEqual(['none', 'none']);
     // No still shadow beside either ring: the moving ring is the animation's alone.

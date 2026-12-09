@@ -142,8 +142,8 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     // Install hooks shows the file's false over its default true.
     expect(field<HTMLInputElement>('sessions.installHooks').checked).toBe(false);
     // The server keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
-    expect(texts('[data-key="settings-file"] .settings-file')).toEqual(['C:/home/.switchboard/settings.json']);
-    expect(texts('[data-key="settings-config-folder"] .settings-help')).toEqual(['C:/home/.switchboard', 'Change it with server.js config set configDir <folder>; Settings then reads the new folder.']);
+    expect(texts('[data-key="settings-file"] .settings-file')).toEqual(['C:/home/.volant/settings.json']);
+    expect(texts('[data-key="settings-config-folder"] .settings-help')).toEqual(['C:/home/.volant', 'Change it with server.js config set configDir <folder>; Settings then reads the new folder.']);
     expect(host.querySelector('.settings-note')).toBeNull();
     await go('sessions');
     expect(host.querySelector('.settings-file')).toBeNull();
@@ -285,7 +285,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
 
     expect(texts('.settings-bar .settings-warning')).toEqual([warning]);
 
-    answers['page-settings-check'] = { status: 503, body: { error: 'Switchboard is restarting.' } };
+    answers['page-settings-check'] = { status: 503, body: { error: 'Volant Code is restarting.' } };
     answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage' } } }) };
     await pane.reload();
     await settle();
@@ -302,7 +302,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     answers['page-settings-check'] = () => new Promise<Answer>((resolve) => (answerCheck = resolve)) as never;
     const { pane } = await opened();
 
-    answers['page-settings-read'] = { status: 200, body: config(null, { settings: { path: 'C:/home/.switchboard/settings.json', version: 'v2', value: null, error: 'settings.json is not valid JSON.' } }) };
+    answers['page-settings-read'] = { status: 200, body: config(null, { settings: { path: 'C:/home/.volant/settings.json', version: 'v2', value: null, error: 'settings.json is not valid JSON.' } }) };
     await pane.reload();
     answerCheck({ status: 200, body: { issues: [{ path: 'playbooks.dev:triage.provider', message: warning, scope: 'warning' }] } });
     await settle();
@@ -427,7 +427,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     const { pane, closed } = await opened();
 
     answers['page-settings-save'] = (body) => {
-      answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.switchboard/settings.json', version: 'v2', value: body['value'], error: null } }) };
+      answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.volant/settings.json', version: 'v2', value: body['value'], error: null } }) };
       return { status: 200, body: { saved: true, version: 'v2' } };
     };
     await go('advanced');
@@ -435,7 +435,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     await settle();
     host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
     await settle();
-    expect(named('page-settings-save')).toEqual([{ name: 'page-settings-save', body: { value: { sessions: { installHooks: false, codeMode: true } }, version: 'v1', configDir: 'C:/home/.switchboard' } }]);
+    expect(named('page-settings-save')).toEqual([{ name: 'page-settings-save', body: { value: { sessions: { installHooks: false, codeMode: true } }, version: 'v1', configDir: 'C:/home/.volant' } }]);
     expect(pane.isOpen()).toBe(true);
     expect(host.querySelector('.settings-status')?.textContent).toBe('Saved');
 
@@ -533,7 +533,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     let release: (answer: Answer) => void = () => {};
 
     answers['page-settings-save'] = (body) => {
-      answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.switchboard/settings.json', version: 'v2', value: body['value'], error: null } }) };
+      answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.volant/settings.json', version: 'v2', value: body['value'], error: null } }) };
       return new Promise<Answer>((resolve) => (release = resolve)) as never;
     };
     type('sessions.model', 'opus');
@@ -566,7 +566,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     const releases: Array<(answer: Answer) => void> = [];
 
     answers['page-settings-save'] = (body) => {
-      answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.switchboard/settings.json', version: `v${releases.length + 2}`, value: body['value'], error: null } }) };
+      answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.volant/settings.json', version: `v${releases.length + 2}`, value: body['value'], error: null } }) };
       return new Promise<Answer>((resolve) => releases.push(resolve)) as never;
     };
     type('sessions.model', 'opus');
@@ -672,7 +672,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
     await settle(CHECK_DELAY_MS);
     // The save went to the folder the draft was read from.
-    expect(named('page-settings-save').map((one) => one.body['configDir'])).toEqual(['C:/home/.switchboard']);
+    expect(named('page-settings-save').map((one) => one.body['configDir'])).toEqual(['C:/home/.volant']);
     expect(pane.isOpen()).toBe(true);
     expect(closed).not.toHaveBeenCalled();
     expect(pane.state()?.config.configDir).toBe('D:/other');
@@ -721,11 +721,11 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     answers['page-settings-check'] = { status: 200, body: { issues: [issue('extra', 'settings.extra is not a setting.'), issue('triage.timeoutSeconds', 'triage.timeoutSeconds must be a whole number of at least 1.'), issue('sessions.nodePath', 'sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.')] } };
     await opened();
 
-    expect(texts('.settings-page > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.switchboard/settings.json']);
+    expect(texts('.settings-page > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
     // Each field's error marks its own page: Triage and Advanced, not Sessions, though nodePath sits in the sessions object.
     expect(texts('.settings-nav-entry:has(.settings-errors) .settings-nav-label')).toEqual(['Triage', 'Advanced']);
     await go('triage');
-    expect(texts('.settings-page > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.switchboard/settings.json']);
+    expect(texts('.settings-page > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
     expect(host.querySelector('.settings-toggle')?.getAttribute('aria-expanded')).toBe('true');
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-field-error')?.textContent).toBe('triage.timeoutSeconds must be a whole number of at least 1.');
     // The operator can close it again.

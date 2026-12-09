@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Anchor } from '@switchboard/domain/contract/source';
-import type { Ticket, TicketBlocker } from '@switchboard/domain/model';
+import type { Anchor } from '@volant/domain/contract/source';
+import type { Ticket, TicketBlocker } from '@volant/domain/model';
 import { describe, expect, it, vi } from 'vitest';
 import { parseGithubConfig } from '../../config.js';
 import type { GithubConfig } from '../../config.js';
@@ -808,7 +808,7 @@ describe('GithubSource on the whole board (PRD R44)', () => {
     ]);
   });
 
-  it('keeps an issue in another repository with the same number apart from the Switchboard folder one, across pages', async () => {
+  it('keeps an issue in another repository with the same number apart from the Volant Code folder one, across pages', async () => {
     const node = (repo: string, number: number) => ({ ...LISTS, number, title: `Issue ${number}`, url: `https://github.com/${repo}/issues/${number}`, repository: { nameWithOwner: repo }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } });
     const page = (nodes: unknown[], next: string | null): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } } } });
     const result = await new GithubSource(config(), fakeGh(SINGLE_SELECT, page([node('acme/widgets', 63)], 'c1'), page([node('Acme/Widgets-Dashboard', 63)], null))).poll();
@@ -904,7 +904,7 @@ describe('GithubSource.checkLink', () => {
     const source = new GithubSource(config(), gh);
     const other = 'https://github.com/acme/widgets-dashboard/pull/70';
 
-    // The branch names the Switchboard folder issue's number, but in another repository it names that repository's issue.
+    // The branch names the Volant Code folder issue's number, but in another repository it names that repository's issue.
     expect(await source.checkLink(ticket('19953'), other)).toMatchObject({ refused: expect.stringContaining('does not close #19953') });
     expect(gh).toHaveBeenCalledWith(PULL_REQUEST_QUERY, { owner: 'acme', name: 'widgets-dashboard', number: 70 });
     expect(await source.checkLink(ticket('19953'), other)).toEqual({ refused: null });

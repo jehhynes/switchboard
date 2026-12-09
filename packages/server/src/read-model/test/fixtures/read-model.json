@@ -92,7 +92,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 108?",
@@ -196,7 +196,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 107?",
@@ -308,7 +308,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 104?",
@@ -365,7 +365,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
                 "fields": [],
                 "question": "Stop the session for gh 105?",
@@ -426,7 +426,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 105?",
@@ -524,7 +524,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
                 "fields": [],
                 "question": "Stop the session for gh 101?",
@@ -585,7 +585,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 101?",
@@ -701,7 +701,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 103?",
@@ -828,7 +828,7 @@
               "group": "main",
               "form": {
                 "subtitle": null,
-                "detail": "The session runs this prompt. Switchboard keeps your changes for later starts.",
+                "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
                 "danger": false,
                 "fields": [
                   {
@@ -902,7 +902,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete scratch 1?",
@@ -1013,7 +1013,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 110?",
@@ -1117,7 +1117,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 106?",
@@ -1171,7 +1171,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard adds your guidance to the end of the session's prompt.",
+                "detail": "Volant Code adds your guidance to the end of the session's prompt.",
                 "danger": false,
                 "fields": [
                   {
@@ -1249,7 +1249,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 102?",
@@ -1316,7 +1316,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard adds your guidance to the end of the session's prompt.",
+                "detail": "Volant Code adds your guidance to the end of the session's prompt.",
                 "danger": false,
                 "fields": [
                   {
@@ -1472,7 +1472,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 109?",
@@ -1623,7 +1623,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 102?",
@@ -1941,7 +1941,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 102?",
@@ -2030,7 +2030,7 @@
             "group": "asking",
             "form": {
               "subtitle": null,
-              "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+              "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
               "danger": true,
               "fields": [],
               "question": "Delete gh 130?",

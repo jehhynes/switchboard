@@ -1,17 +1,17 @@
 // Each session's questions (PRD R103): its ledger, shared by the runtime and the page, and the questions as the page sees and answers them.
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { MAX_MESSAGE_CHARS } from '@switchboard/shared/routes/route';
-import type { ConversationMessage, ConversationReply, MessageAnswer } from '@switchboard/domain/conversation/conversation';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
+import type { ConversationMessage, ConversationReply, MessageAnswer } from '@volant/domain/conversation/conversation';
 import type { ConversationQueries } from '../db/conversation.js';
 import type { Store } from '../db/store.js';
-import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
-import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@switchboard/shared/conversation/questions';
-import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@switchboard/shared/conversation/questions';
-import type { CardDraft, QuestionsView, CardDismissal, CardDraftChange } from '@switchboard/shared/routes/questionRoutes';
-import { QUESTIONS } from '@switchboard/shared/routes/pageEvents';
-import type { Hello } from '@switchboard/shared/routes/pageEvents';
-import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/shared/routes/questionRoutes';
+import type { ProviderSessionView } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
+import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@volant/shared/conversation/questions';
+import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@volant/shared/conversation/questions';
+import type { CardDraft, QuestionsView, CardDismissal, CardDraftChange } from '@volant/shared/routes/questionRoutes';
+import { QUESTIONS } from '@volant/shared/routes/pageEvents';
+import type { Hello } from '@volant/shared/routes/pageEvents';
+import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { pageClosed } from '../access/pageScopes.js';
 import type { PageScopes, SessionScope } from '../access/pageScopes.js';
 import type { HelloPart, PageHub } from '../page/pageHub.js';

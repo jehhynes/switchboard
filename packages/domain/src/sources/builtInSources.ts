@@ -1,4 +1,4 @@
-// Switchboard's built-in sources (PRD R3, R6, R82): the ad-hoc source, whose tickets prompts and New session make, and
+// Volant Code's built-in sources (PRD R3, R6, R82): the ad-hoc source, whose tickets prompts and New session make, and
 // schedules, with one ticket per schedule. Neither polls or is configured under `sources`. Their names are stored as a ticket's source and show in its key, its workspace file's name and `{{ticket.source}}`, so they never change; only this module names them.
 
 /** The ad-hoc source's name. */

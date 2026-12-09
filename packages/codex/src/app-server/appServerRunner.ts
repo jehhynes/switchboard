@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
-import type { LimitReading, ProviderRecord, Session } from '@switchboard/domain/model';
-import type { LiveState, MarkerReading, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@switchboard/domain/contract/provider';
-import { artifactsDir } from '@switchboard/core/folders/paths';
+import type { LimitReading, ProviderRecord, Session } from '@volant/domain/model';
+import type { LiveState, MarkerReading, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@volant/domain/contract/provider';
+import { artifactsDir } from '@volant/core/folders/paths';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';
 import { AppServer, AppServerError, object } from './appServer.js';
@@ -211,7 +211,7 @@ export class AppServerRunner implements SessionRunner {
           if (found !== undefined) attachments.push({ type: 'skill', name: skill, path: found['path'] });
         }
         attempted = true;
-        await this.send(native, `sb-start-${action.sessionId}`, codexPrompt(action.prompt), attachments, action.cwd);
+        await this.send(native, `vc-start-${action.sessionId}`, codexPrompt(action.prompt), attachments, action.cwd);
       }
       return { nativeSessionId: native, shortId: native };
     } catch (error) {
@@ -219,9 +219,9 @@ export class AppServerRunner implements SessionRunner {
         // A start whose response was lost may already be running. Never start its prompt a second time.
         try {
           const turns = await this.history(threadId);
-          if (turns.some(turn => items(turn).some(item => item['clientId'] === `sb-start-${action.sessionId}`))) return { nativeSessionId: threadId, shortId: threadId };
+          if (turns.some(turn => items(turn).some(item => item['clientId'] === `vc-start-${action.sessionId}`))) return { nativeSessionId: threadId, shortId: threadId };
         } catch { /* Keep the start pending until the daemon can confirm it. */ }
-        return { nativeSessionId: threadId, shortId: threadId, pending: 'The first Codex message is unconfirmed. Switchboard will check again; Stop session or Delete before retrying.' };
+        return { nativeSessionId: threadId, shortId: threadId, pending: 'The first Codex message is unconfirmed. Volant Code will check again; Stop session or Delete before retrying.' };
       }
       return { error: `Codex app-server start failed: ${String(error)}` };
     }
@@ -355,7 +355,7 @@ export class AppServerRunner implements SessionRunner {
     return options === undefined ? null : startSettings(options.permissionMode, options.model);
   }
 
-  /** Keeps the first settings the daemon answered for a thread; a later answer can already hold a change made outside Switchboard. */
+  /** Keeps the first settings the daemon answered for a thread; a later answer can already hold a change made outside Volant Code. */
   #answered(threadId: string, answer: Json): void {
     const settings = answeredSettings(answer);
     if (settings !== null && !this.#started.has(threadId)) this.#started.set(threadId, settings);
@@ -435,7 +435,7 @@ export class AppServerRunner implements SessionRunner {
         this.#states.set(session.id, state);
         this.#stateGeneration.set(session.id, this.deps.appServer.generation);
         const replayed = state.state === 'failed' && state.detail === 'rate_limit' ? this.#limits.get(session.id) : undefined;
-        // An ended thread that runs again, as after a client outside Switchboard resumed it, is held again under a new launch (PRD R107).
+        // An ended thread that runs again, as after a client outside Volant Code resumed it, is held again under a new launch (PRD R107).
         observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }), ...(session.state === 'ended' ? { launchId: randomUUID() } : {}) });
         } catch (error) {
           // A new thread whose rollout Codex has not written yet cannot be read: its state is not known yet, not failed.
@@ -540,7 +540,7 @@ export class AppServerRunner implements SessionRunner {
       try {
         await this.follow(session);
         const history = await this.history(session.nativeSessionId);
-        if (session.promptless !== true && !history.some(t => items(t).some(i => i['clientId'] === `sb-start-${session.id}`))) {
+        if (session.promptless !== true && !history.some(t => items(t).some(i => i['clientId'] === `vc-start-${session.id}`))) {
           results.push({ sessionId: session.id, pending: 'The first Codex message is unconfirmed. Stop session or Delete before retrying.' });
         } else results.push({ sessionId: session.id, started: { shortId: session.nativeSessionId, nativeSessionId: session.nativeSessionId } });
       } catch (error) { results.push({ sessionId: session.id, pending: String(error) }); }

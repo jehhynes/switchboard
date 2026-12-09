@@ -1,5 +1,5 @@
-import type { Field } from '@switchboard/shared/settings/field';
-import type { Issue } from '@switchboard/shared/settings/issue';
+import type { Field } from '@volant/shared/settings/field';
+import type { Issue } from '@volant/shared/settings/issue';
 import type { ProviderDeclarations } from '../contract/provider.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
@@ -11,7 +11,7 @@ export interface SessionSettings extends Readonly<Record<string, unknown>> {
   /** The agent playbook sessions run in unless the playbook names its own. */
   provider: Provider;
   concurrency: number;
-  /** The Node.js that Switchboard's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
+  /** The Node.js that Volant Code's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
   installHooks: boolean;
 }
@@ -305,7 +305,7 @@ class Reader {
   /**
    * A Node.js executable that hook commands and the report command name as their first word, run by bash, PowerShell or cmd. Those shells
    * agree only on a word with no whitespace, quotes or shell characters, written with forward slashes, so a path is refused otherwise and its
-   * backslashes are turned to slashes. Its name must be `node` or `node.exe`, which is how Switchboard tells its own hook entries apart.
+   * backslashes are turned to slashes. Its name must be `node` or `node.exe`, which is how Volant Code tells its own hook entries apart.
    */
   nodePath(section: Json, key: string, path: string, fallback: string): string {
     const value = this.path(section, key, path, fallback).replaceAll('\\', '/');

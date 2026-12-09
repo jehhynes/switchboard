@@ -1,10 +1,10 @@
 import type { Immediacy, LimitReading, ProviderRecord, Session, SessionState, Severity, PermissionMode, Provider } from '../model.js';
-import type { Field } from '@switchboard/shared/settings/field';
+import type { Field } from '@volant/shared/settings/field';
 import type { ConversationProvider } from './conversation.js';
 import type { LogLevel, RepeatedWarnings } from './log.js';
-import type { ModelChoice, ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
-import type { TerminalColorMap } from '@switchboard/shared/routes/sessionInputRoutes';
-import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
+import type { ModelChoice, ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes';
+import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import type { FocusPage } from './source.js';
 
 /**
@@ -34,7 +34,7 @@ export type ProviderValues = Readonly<Record<string, unknown>>;
 export interface TerminalDescriptor {
   lightColors: TerminalColorMap;
   /**
-   * The terminal is the session's own process, which the terminal holder holds under its Switchboard session ID (PRD R95): the page's Resume
+   * The terminal is the session's own process, which the terminal holder holds under its Volant Code session ID (PRD R95): the page's Resume
    * resumes it when it has ended, and its tooltips and History name `mode`, such as `Code Mode`, or no mode; absent when its terminal is its CLI's own.
    */
   session?: { mode: string | null };
@@ -77,11 +77,11 @@ export interface ProviderSessionView {
   /** What it waits on the operator to answer now. */
   pending: readonly PendingInteraction[];
   /**
-   * Switchboard holds it: it types into it, stops it in every active state and continues it after a usage limit (PRD R95, R107, R111), so
+   * Volant Code holds it: it types into it, stops it in every active state and continues it after a usage limit (PRD R95, R107, R111), so
    * every send to it goes through `HeldSessions.reserve`. It has nothing to do with the terminal holder: a Codex app-server session is held too.
    */
   held: boolean;
-  /** Why the page never sends it a message, such as one Switchboard never held; null when it takes messages. */
+  /** Why the page never sends it a message, such as one Volant Code never held; null when it takes messages. */
   noMessages: string | null;
   /** Why the page has no console for it; null when it has one. */
   noConsole: string | null;
@@ -131,7 +131,7 @@ export type SessionTerminal = { kind: 'session'; id: string } | { kind: 'client'
 export interface SessionOps {
   /** Resumes the ended session without a terminal (PRD R95, R107): why not, or null. */
   resume?(): Promise<string | null>;
-  /** A client outside Switchboard resumed the ended session, so Switchboard follows it (PRD R107). */
+  /** A client outside Volant Code resumed the ended session, so Volant Code follows it (PRD R107). */
   resumedElsewhere?(): void;
   /** The terminal the Console shows for the session; none for a session the terminal holder never holds. */
   terminal?(): SessionTerminal;
@@ -156,7 +156,7 @@ export interface ProviderKind extends ProviderDeclaration {
   localRoots?(session: Session): Promise<readonly string[]>;
   /**
    * What stops the session, read before Delete removes its row, so a session still starting is ended too (PRD R120); null when nothing of it runs
-   * that Switchboard ends.
+   * that Volant Code ends.
    */
   stopTarget(session: Session): StopTarget | null;
   /**
@@ -195,7 +195,7 @@ export interface ProviderKind extends ProviderDeclaration {
    * (PRD R95). It answers for the starting ones only.
    */
   reconcile(sessions: Session[]): Promise<Reconciled[]>;
-  /** Installs Switchboard's hooks for it, and has its CLI trust them where it must; the error to show, or null. */
+  /** Installs Volant Code's hooks for it, and has its CLI trust them where it must; the error to show, or null. */
   installHooks(): Promise<string | null>;
   /** Why an interactive session cannot start in it now, such as while Install hooks is off; null when it can. */
   interactiveRefusal(): string | null;
@@ -220,7 +220,7 @@ export interface ClassifyInput {
   context: string;
   model: string | null;
   timeoutSeconds: number;
-  /** A directory with no project instructions, such as the Switchboard folder. */
+  /** A directory with no project instructions, such as the Volant Code folder. */
   cwd: string;
 }
 
@@ -228,7 +228,7 @@ export type ClassifyResult = { playbook: string; immediacy: Immediacy | null; se
 
 export type LiveState = Exclude<SessionState, 'starting' | 'ended'>;
 
-/** A Switchboard session on a successful read of its provider's sessions, with the state its provider's fast signal gives, or the read's. */
+/** A Volant Code session on a successful read of its provider's sessions, with the state its provider's fast signal gives, or the read's. */
 export interface ObservedSession {
   sessionId: string;
   state: LiveState;
@@ -237,7 +237,7 @@ export interface ObservedSession {
   tree?: Array<{ pid: number; created: string }>;
   /** The usage or rate limit the turn the read found ended at (architecture.md § Rate limits). */
   limit?: LimitReading;
-  /** The ended session runs again under this new launch, as when a client outside Switchboard resumed it (PRD R107). */
+  /** The ended session runs again under this new launch, as when a client outside Volant Code resumed it (PRD R107). */
   launchId?: string;
 }
 
@@ -364,7 +364,7 @@ export interface SessionRunner {
   stop(target: SessionTarget, reason: StopReason): Promise<StopFailure | null>;
   /** Settles the sessions a server that stopped left `starting`, after a restart (PRD R43). */
   reconcile(sessions: Session[]): Promise<Reconciled[]>;
-  /** Installs Switchboard's hooks for the provider, and has the provider trust them when it must; returns the error to show, or null. */
+  /** Installs Volant Code's hooks for the provider, and has the provider trust them when it must; returns the error to show, or null. */
   installHooks(): Promise<string | null>;
 }
 
@@ -458,7 +458,7 @@ export interface ProviderPorts<Holder> {
   osHome: string;
   /** The server's environment variables, such as one that moves a CLI's own folder. */
   env: Readonly<Record<string, string | undefined>>;
-  switchboardFolder: string;
+  volantFolder: string;
   exec: Exec;
   /** The provider's own settings, as settings.json holds them now. */
   values(): ProviderValues;
@@ -481,7 +481,7 @@ export interface ProviderPorts<Holder> {
     nativeIds(): Set<string>;
     /** Whether the session is its work item's latest, which alone continues the work. */
     latest(session: Session): boolean;
-    /** Whether the session is its work item's latest and the work item is not done, so a client outside Switchboard may continue it. */
+    /** Whether the session is its work item's latest and the work item is not done, so a client outside Volant Code may continue it. */
     revivable(session: Session): boolean;
     /** Stores the native IDs a running session gave and the provider's own record of it; nothing for a deleted session. */
     update(id: string, fields: Partial<Pick<Session, 'nativeSessionId' | 'shortId' | 'providerRecord'>>): void;

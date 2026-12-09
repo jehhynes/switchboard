@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import { TICKET_HISTORY } from '@switchboard/shared/routes/historyRoutes';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';

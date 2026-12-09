@@ -1,24 +1,24 @@
-import type { ProviderDeclarations, ProviderSessionView } from '@switchboard/domain/contract/provider';
-import type { Approval, Comment, Link, Provider, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@switchboard/domain/model';
-import type { ConversationState } from '@switchboard/domain/conversation/conversation';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import type { ProviderDeclarations, ProviderSessionView } from '@volant/domain/contract/provider';
+import type { Approval, Comment, Link, Provider, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
+import type { ConversationState } from '@volant/domain/conversation/conversation';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
-import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
-import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 /**
  * The snapshot every window and the read model are built from (architecture.md § Server lifecycle): a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
-import { builtInSource } from '@switchboard/domain/sources/builtInSources';
-import { effectiveFocus } from '@switchboard/domain/transitions/focus';
-import { defaultRepository, repoRoots } from '@switchboard/domain/git/repo';
-import { itemProvider, queueWaits } from '@switchboard/domain/transitions/starts';
-import { playbookChoices, taskPlaybook } from '@switchboard/domain/settings/playbook';
+import { builtInSource } from '@volant/domain/sources/builtInSources';
+import { effectiveFocus } from '@volant/domain/transitions/focus';
+import { defaultRepository, repoRoots } from '@volant/domain/git/repo';
+import { itemProvider, queueWaits } from '@volant/domain/transitions/starts';
+import { playbookChoices, taskPlaybook } from '@volant/domain/settings/playbook';
 import { queueRecords } from '../transitions/startsStore.js';
-import { reopenRefusal } from '@switchboard/domain/transitions/workItemCommands';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
+import { reopenRefusal } from '@volant/domain/transitions/workItemCommands';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import type { HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
 import type { KeyLabels, RepoKeys } from './rows.js';

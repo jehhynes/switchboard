@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Attachment, HolderClient, parseHolderRecord, recordPath } from '@switchboard/holder';
-import type { HolderRecord } from '@switchboard/holder';
+import { Attachment, HolderClient, parseHolderRecord, recordPath } from '@volant/holder';
+import type { HolderRecord } from '@volant/holder';
 import { withoutRealAgents } from './serverProcess.js';
 
 /**
@@ -48,8 +48,8 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
     throw new Error(`No ${what}.`);
   }
 
-  function holderRecord(switchboardFolder: string): HolderRecord | null {
-    return existsSync(recordPath(switchboardFolder)) ? parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8')) : null;
+  function holderRecord(volantFolder: string): HolderRecord | null {
+    return existsSync(recordPath(volantFolder)) ? parseHolderRecord(readFileSync(recordPath(volantFolder), 'utf8')) : null;
   }
 
   const program = {
@@ -85,11 +85,11 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
     });
 
     it('spawns, resizes and kills a pseudo-terminal', async () => {
-      const switchboardFolder = join(scratch(), 'switchboard-spawn');
+      const volantFolder = join(scratch(), 'volant-spawn');
 
-      run(join(holderDir(), 'holder.js'), [`--switchboard-folder=${switchboardFolder}`, '--build=package-test']);
+      run(join(holderDir(), 'holder.js'), [`--volant-folder=${volantFolder}`, '--build=package-test']);
 
-      const record = await until(() => holderRecord(switchboardFolder), 'holder record');
+      const record = await until(() => holderRecord(volantFolder), 'holder record');
       const client = await HolderClient.connect({ port: record.port, token: record.token });
       const shows = async (text: string): Promise<void> => {
         for (const deadline = Date.now() + 10_000; !(await client.screen('s1')).head.includes(text); await new Promise((resolve) => setTimeout(resolve, 100))) {
@@ -124,11 +124,11 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
         CLAUDE_CONFIG_DIR: join(home, '.claude'),
         CODEX_HOME: join(home, '.codex'),
       });
-      await until(() => (existsSync(join(home, '.switchboard', 'server.json')) ? true : null), 'server record');
+      await until(() => (existsSync(join(home, '.volant', 'server.json')) ? true : null), 'server record');
 
-      const holderFolder = join(scratch(), 'switchboard-native');
+      const holderFolder = join(scratch(), 'volant-native');
 
-      run(join(holderDir(), 'holder.js'), [`--switchboard-folder=${holderFolder}`, '--build=package-test']);
+      run(join(holderDir(), 'holder.js'), [`--volant-folder=${holderFolder}`, '--build=package-test']);
 
       const record = await until(() => holderRecord(holderFolder), 'holder record');
       const client = await HolderClient.connect({ port: record.port, token: record.token });

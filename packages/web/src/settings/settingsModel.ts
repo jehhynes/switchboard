@@ -1,4 +1,4 @@
-import { type EditorConfig, type Issue, type Json, type JsonObject, clone } from '@switchboard/shared/routes/settingsRoutes';
+import { type EditorConfig, type Issue, type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
 import { isObject, SEGMENT } from './fields.js';
 import { ADVANCED } from './pages/advanced.js';
 import { DEVICES } from './pages/devices.js';

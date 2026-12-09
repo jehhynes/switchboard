@@ -7,7 +7,7 @@
 import { createRef } from 'preact';
 import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
-import type { MessageView } from '@switchboard/shared/routes/conversationRoutes';
+import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { mount } from '../shell/island.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';

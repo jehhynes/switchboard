@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { registry } from '@switchboard/shared/registry';
-import type { ClassifyInput, ProviderDeclaration, ProviderKind } from '@switchboard/domain/contract/provider';
+import { registry } from '@volant/shared/registry';
+import type { ClassifyInput, ProviderDeclaration, ProviderKind } from '@volant/domain/contract/provider';
 import type { FlowAction, FlowEvent } from '../../flow/flow.js';
-import type { Settings } from '@switchboard/domain/settings/settings';
-import type { Source } from '@switchboard/domain/contract/source';
-import type { Ticket } from '@switchboard/domain/model';
+import type { Settings } from '@volant/domain/settings/settings';
+import type { Source } from '@volant/domain/contract/source';
+import type { Ticket } from '@volant/domain/model';
 import { TriageRunner } from '../triageRunner.js';
 
 const T0 = Date.UTC(2026, 10, 18, 9, 30);
@@ -27,7 +27,7 @@ function triage(source: Partial<Source> | undefined, options: { now?: () => numb
     sources: { source: (name) => (name === 'github' && source !== undefined ? (source as Source) : undefined) },
     providers,
     sessions: () => ({ provider: 'acme' }) as Settings['sessions'],
-    cwd: 'D:/switchboard',
+    cwd: 'D:/volant',
     send: (event) => sent.push(event),
     stopped: () => false,
     now: options.now ?? (() => T0),

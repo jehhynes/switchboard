@@ -21,7 +21,7 @@ describe('iframe host launch', () => {
     const create = vi.fn(async (_url: string) => {});
     const launcher = new IframeLauncher({ host, remote: 'https://pc.tail.ts.net', tabs: async () => [{ id: 1, url: `${host}?origin=https%3A%2F%2Fpc.tail.ts.net.evil.test` }], create, update: vi.fn(), focus: vi.fn() });
     for (const item of [0, -1, 1.5, '12', Infinity, undefined]) await expect(launcher.open('https://pc.tail.ts.net', item, 'https://github.com/o/r/issues/1')).rejects.toThrow('Invalid work item');
-    await expect(launcher.open('https://evil.test', 1, 'https://github.com/o/r/issues/1')).rejects.toThrow('Invalid Switchboard origin');
+    await expect(launcher.open('https://evil.test', 1, 'https://github.com/o/r/issues/1')).rejects.toThrow('Invalid Volant Code origin');
     await launcher.open('https://pc.tail.ts.net', null, 'https://github.com/o/r/issues/1');
     expect(create).toHaveBeenCalledTimes(1);
     await launcher.open('https://pc.tail.ts.net', 3, 'https://github.com/o/r/pull/8');

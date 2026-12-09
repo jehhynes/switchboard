@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 
 /**
  * The built page, with its boot script running, in a frame of its own. jsdom loads no file, so each failure is the error event a browser fires

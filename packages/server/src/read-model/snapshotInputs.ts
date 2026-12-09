@@ -1,7 +1,7 @@
-import { providerDescriptor } from '@switchboard/domain/providers/provider';
-import type { ProviderKind } from '@switchboard/domain/contract/provider';
-import type { Registry } from '@switchboard/shared/registry';
-import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
+import { providerDescriptor } from '@volant/domain/providers/provider';
+import type { ProviderKind } from '@volant/domain/contract/provider';
+import type { Registry } from '@volant/shared/registry';
+import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { Config } from '../settings/config.js';
 import type { HeldSessions } from '../sessions/heldSessions.js';
 import type { HookInstalls } from '../sessions/hookInstalls.js';

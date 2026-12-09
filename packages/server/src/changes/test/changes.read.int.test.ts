@@ -221,7 +221,7 @@ describe('readChanges', gitTimeout, () => {
 
   it('hashes no file a junction leads to, and still hashes the rest', async () => {
     const repo = makeRepo({ 'dir/a.txt': 'a\n', 'b.txt': 'b\n' });
-    const outside = mkdtempSync(join(tmpdir(), 'sb-hash-out-'));
+    const outside = mkdtempSync(join(tmpdir(), 'vc-hash-out-'));
 
     writeFileSync(join(outside, 'a.txt'), 'outside\n');
     rmSync(join(repo.root, 'dir'), { recursive: true });
@@ -236,7 +236,7 @@ describe('readChanges', gitTimeout, () => {
   });
 
   it('says why for a folder outside any repository', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'sb-no-repo-'));
+    const folder = mkdtempSync(join(tmpdir(), 'vc-no-repo-'));
 
     expect(await readChanges(folder)).toEqual({ error: `${folder} is not in a git repository.` });
   });
@@ -297,7 +297,7 @@ describe('paths the page names', () => {
 
   it('resolves a file inside the worktree and refuses one a link or junction leads out of', async () => {
     const repo = makeRepo({ 'in.txt': 'in\n' });
-    const outside = mkdtempSync(join(tmpdir(), 'sb-outside-'));
+    const outside = mkdtempSync(join(tmpdir(), 'vc-outside-'));
 
     expect(await fileInside(repo.root, 'in.txt')).not.toBeNull();
     expect(await fileInside(repo.root, 'missing.txt')).toBeNull();

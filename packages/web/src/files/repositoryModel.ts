@@ -1,7 +1,7 @@
 // What the Changes and Files tabs draw the conversation's repository with (architecture.md § Web page, Changes and Files): the trees' reads and
 // choices, ranges, the file view's file, and the plain functions over them. The reads themselves are the repository slice's (repository.ts).
 import type { ReadAnswer } from '../connection/call.js';
-import type { Range, FileData, ChangesList, SearchData, StackData, TreeData } from '@switchboard/shared/routes/changeRoutes';
+import type { Range, FileData, ChangesList, SearchData, StackData, TreeData } from '@volant/shared/routes/changeRoutes';
 
 /** A range of the change routes: from `base`, `HEAD` or a commit, to `worktree`, `HEAD` or a commit. */
 export interface TreeRange {
@@ -159,8 +159,8 @@ export interface ChangeRange {
 export const ALL_CHANGES: ChangeRange = { from: 'base', to: 'worktree' };
 export const UNCOMMITTED: ChangeRange = { from: 'HEAD', to: 'worktree' };
 /** Whether this device pins the Changes tree beside the diffs, and how wide it keeps it. */
-export const TREE_PIN_KEY = 'switchboard.changesTreePinned';
-export const TREE_WIDTH_KEY = 'switchboard.changesTreeWidth';
+export const TREE_PIN_KEY = 'volant.changesTreePinned';
+export const TREE_WIDTH_KEY = 'volant.changesTreeWidth';
 /** The narrowest tab the tree starts pinned in, and under which it is always a flyout. */
 export const TREE_PIN_MIN_WIDTH = 1100;
 export const TREE_FLYOUT_MAX_WIDTH = 720;

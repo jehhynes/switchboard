@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
 import { Store } from '../../db/store.js';
-import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import { parseServerRecord } from '@volant/shared/folders/serverRecord';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findServer } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
@@ -55,7 +55,7 @@ describe('runServer restart onto a new build', () => {
 
     expect(await serve({ takeover: 1 })).toEqual({ existing: first.record });
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     await first.stop('test');
 
     const lock = await holdServerLock(home);
@@ -70,10 +70,10 @@ describe('runServer restart onto a new build', () => {
   it('ends the successor instead of handing over when the server was asked to stop while the successor loaded', async () => {
     const lines: string[] = [];
     const cancelled: string[] = [];
-    const bundle = join(switchboardFolderOf(home), 'server.js');
+    const bundle = join(volantFolderOf(home), 'server.js');
     let server: Served | null = null;
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     server = served(
       await serve({
         log: (line) => lines.push(line),
@@ -96,7 +96,7 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('makes a server started during a handover wait for the successor the handover names, rather than take the lock first', async () => {
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     writeHandover(home, process.pid);
 
     // In one process the successor has this pid too.
@@ -112,7 +112,7 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('starts at once over a handover whose successor no longer runs', async () => {
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
 
     // A successor that died leaves a handover naming a pid that no longer runs, which a start ignores.
     writeFileSync(handoverPath(home), JSON.stringify({ pid: 2 ** 22 + 12345, at: Date.now() }));
@@ -124,12 +124,12 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('withdraws the handover when the successor exits before it takes over, though another process now has its pid', async () => {
-    const bundle = join(switchboardFolderOf(home), 'server.js');
+    const bundle = join(volantFolderOf(home), 'server.js');
     const lines: string[] = [];
     const exit = vi.fn();
     let die: () => void = () => {};
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     served(
       await serve({
         log: (line) => lines.push(line),
@@ -156,14 +156,14 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('waits while a request is answered or the app is busy, then hands its lock, port and record to the successor and exits', async () => {
-    const bundle = join(switchboardFolderOf(home), 'server.js');
+    const bundle = join(volantFolderOf(home), 'server.js');
     const lines: string[] = [];
     const exit = vi.fn();
     let busy: string | null = 'a session is starting';
     let release: (() => void) | null = null;
     let successor: Promise<ServeResult> | null = null;
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
 
     const old = served(
       await serve({
@@ -211,10 +211,10 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('records no deliberate stop when it stops to hand over, so the supervisor waits for the successor', async () => {
-    const bundle = join(switchboardFolderOf(home), 'server.js');
+    const bundle = join(volantFolderOf(home), 'server.js');
     const exit = vi.fn();
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     served(await serve({ exit, browserPort: null, app: async () => app(() => null), restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel: () => {}, exited: new Promise<void>(() => {}) }) } }));
     writeFileSync(bundle, 'the new build');
     // The old server has stopped and removed its record; the successor has not started yet.
@@ -227,7 +227,7 @@ describe('runServer restart onto a new build', () => {
   });
 
   it('keeps running when the handover cannot be written', async () => {
-    const bundle = join(switchboardFolderOf(home), 'server.js');
+    const bundle = join(volantFolderOf(home), 'server.js');
     const exit = vi.fn();
     const lines: string[] = [];
     const cancel = vi.fn();

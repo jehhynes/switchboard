@@ -1,19 +1,19 @@
 /* The conversation's column and its header bar (header.tsx): the provider's mark, the work item's main control and Actions, Back and the
    session state icons; the session dropdown is picker.css's. */
 /* The conversation's pane is a size container (conversation), so its timeline fits its own width, whatever the page's (timeline.css). */
-.main { flex: 1; min-width: 0; display: flex; flex-direction: column; container: conversation / inline-size; background: var(--sb-chat-background); }
-.header { display: flex; align-items: center; gap: var(--sb-space-4); padding: var(--sb-space-6) var(--sb-space-6) var(--sb-space-6) var(--sb-space-12); border-bottom: 1px solid var(--sb-border); background: var(--sb-bar-background); user-select: none;
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; container: conversation / inline-size; background: var(--vc-chat-background); }
+.header { display: flex; align-items: center; gap: var(--vc-space-4); padding: var(--vc-space-6) var(--vc-space-6) var(--vc-space-6) var(--vc-space-12); border-bottom: 1px solid var(--vc-border); background: var(--vc-bar-background); user-select: none;
   & > button.icon { flex: none; }
   /* Every icon button in the header, inside a menu's anchor or not, is 26 px square, as Actions is. */
   & button.icon { justify-content: center; min-width: 26px; height: 26px; }
   /* The selected work item's row actions (architecture.md § Web page): the row's main control as a small button and the rest under an ellipsis. */
-  & > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--sb-space-4); height: 26px; padding: 0 var(--sb-space-8); border: 1px solid var(--sb-button-border, transparent); border-radius: var(--sb-radius-4); background: var(--sb-button); color: var(--sb-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
-    &:hover { background: var(--sb-button-hover); }
+  & > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--vc-space-4); height: 26px; padding: 0 var(--vc-space-8); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-4); background: var(--vc-button); color: var(--vc-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+    &:hover { background: var(--vc-button-hover); }
     &:disabled { opacity: 0.5; cursor: default; }
   }
 }
 .picker-anchor { flex: 1 1 0; min-width: 6em; }
-.provider { flex: none; display: inline-flex; align-items: center; color: var(--sb-foreground); font-size: var(--sb-text-16); }
+.provider { flex: none; display: inline-flex; align-items: center; color: var(--vc-foreground); font-size: var(--vc-text-16); }
 :is(.provider, .provider-option-mark)[style] { color: var(--provider-color); }
 [aria-pressed="true"] :is(.provider, .provider-option-mark)[style] { color: inherit; }
 /* On a phone the conversation's header is one row as tall as its 44 px targets, with no padding above or below them. */
@@ -25,14 +25,14 @@
   }
 }
 .actions-anchor { flex: none; }
-button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--sb-muted); padding: 0; border-radius: var(--sb-radius-4); cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
-  &:hover { background: var(--sb-toolbar-hover); }
+button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--vc-muted); padding: 0; border-radius: var(--vc-radius-4); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
+  &:hover { background: var(--vc-toolbar-hover); }
 }
 /* Session state icons (architecture.md § Conversation view): one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
    muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/shared/src/list/marks.ts). */
-.codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; font-size: var(--sb-text-13); line-height: 1; color: var(--sb-muted);
-  &.tone-attention { color: var(--sb-warning); }
-  &.tone-error { color: var(--sb-error); }
+.codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; font-size: var(--vc-text-13); line-height: 1; color: var(--vc-muted);
+  &.tone-attention { color: var(--vc-warning); }
+  &.tone-error { color: var(--vc-error); }
 }
 /* Back to the work items, only on a phone, where the list and the conversation are separate views (architecture.md § Web page). */
 /* .header > raises it over button.icon's display. */
@@ -48,8 +48,8 @@ button.actions { display: flex; align-items: center; justify-content: center; wi
 }
 /* On a touch screen the header's buttons, inside a menu's anchor or not, and Actions' rows are at least 44 px, its icons' glyphs 20 px, centred. */
 @media (hover: none), (pointer: coarse) {
-  .header :is(button.icon, a.icon, button.actions) { min-width: var(--sb-target); min-height: var(--sb-target); align-items: center; justify-content: center;
-    & > .codicon { font-size: var(--sb-text-20); line-height: 1; }
+  .header :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
+    & > .codicon { font-size: var(--vc-text-20); line-height: 1; }
   }
-  .actions-menu .menu-row { min-height: var(--sb-target); height: auto; }
+  .actions-menu .menu-row { min-height: var(--vc-target); height: auto; }
 }

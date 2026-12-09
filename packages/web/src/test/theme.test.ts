@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { schemeVariables } from './schemes.js';
 import { stylesheet } from './css.js';
 
@@ -75,9 +75,9 @@ describe('the theme copy', () => {
 
     expect(colours.length).toBeGreaterThan(60);
     expect(colours.filter((name) => dark.get(name) === '' || light.get(name) === '')).toEqual([]);
-    expect([light.get('--sb-chrome'), dark.get('--sb-chrome')]).toEqual(['#FAFAFD', '#191A1B']);
-    expect([light.get('--sb-foreground'), dark.get('--sb-foreground')]).toEqual(['#202020', '#BFBFBF']);
-    expect(PAGE_ASSETS['theme.css']!.body).toContain('--sb-chrome: light-dark(#FAFAFD, #191A1B);');
+    expect([light.get('--vc-chrome'), dark.get('--vc-chrome')]).toEqual(['#FAFAFD', '#191A1B']);
+    expect([light.get('--vc-foreground'), dark.get('--vc-foreground')]).toEqual(['#202020', '#BFBFBF']);
+    expect(PAGE_ASSETS['theme.css']!.body).toContain('--vc-chrome: light-dark(#FAFAFD, #191A1B);');
   });
 
   it('switches with the operating system by color-scheme, with no media query of its own in any stylesheet', () => {
@@ -89,47 +89,47 @@ describe('the theme copy', () => {
 
   it('keeps text and marks readable on the side bar and the editor in both schemes', () => {
     for (const [scheme, colours] of Object.entries(blocks())) {
-      for (const surface of ['--sb-chrome', '--sb-content']) {
-        for (const text of ['--sb-foreground', '--sb-muted', '--sb-error', '--sb-warning', '--sb-link', '--sb-success', '--sb-failed']) {
+      for (const surface of ['--vc-chrome', '--vc-content']) {
+        for (const text of ['--vc-foreground', '--vc-muted', '--vc-error', '--vc-warning', '--vc-link', '--vc-success', '--vc-failed']) {
           expect(contrast(colours.get(text)!, colours.get(surface)!), `${text} on ${surface} in ${scheme}`).toBeGreaterThanOrEqual(4.5);
         }
       }
 
-      expect(contrast(colours.get('--sb-button-foreground')!, colours.get('--sb-button')!), `button in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--sb-placeholder')!, colours.get('--sb-input')!), `placeholder in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--vc-button-foreground')!, colours.get('--vc-button')!), `button in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--vc-placeholder')!, colours.get('--vc-input')!), `placeholder in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       // 2026's selections are translucent, so each is read over what it lies on: the list over the editor's colour, a menu over its own.
-      expect(contrast(colours.get('--sb-selection-foreground')!, colours.get('--sb-selection')!, colours.get('--sb-content')), `selected row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--sb-foreground')!, colours.get('--sb-menu-selection')!, colours.get('--sb-raised')), `menu row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--vc-selection-foreground')!, colours.get('--vc-selection')!, colours.get('--vc-content')), `selected row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--vc-foreground')!, colours.get('--vc-menu-selection')!, colours.get('--vc-raised')), `menu row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
   it("draws the console's terminal on the editor's background, with readable text, selection and cursor, in both schemes", () => {
     for (const [scheme, colours] of Object.entries(blocks())) {
-      const background = colours.get('--sb-terminal-background')!;
+      const background = colours.get('--vc-terminal-background')!;
 
-      expect(background, scheme).toBe(colours.get('--sb-content'));
-      expect(contrast(colours.get('--sb-terminal-foreground')!, background), `text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--sb-terminal-foreground')!, colours.get('--sb-terminal-selection')!, background), `selected text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--sb-terminal-cursor')!, background), `cursor in ${scheme}`).toBeGreaterThanOrEqual(3);
+      expect(background, scheme).toBe(colours.get('--vc-content'));
+      expect(contrast(colours.get('--vc-terminal-foreground')!, background), `text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--vc-terminal-foreground')!, colours.get('--vc-terminal-selection')!, background), `selected text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colours.get('--vc-terminal-cursor')!, background), `cursor in ${scheme}`).toBeGreaterThanOrEqual(3);
     }
 
     // VS Code's light terminal palette: its white is a mid grey, so white text stays visible on a light background.
-    expect(blocks().light.get('--sb-terminal-white')).toBe('#555555');
+    expect(blocks().light.get('--vc-terminal-white')).toBe('#555555');
   });
 
   it('gives row stripes status colours that show on every row background and stay apart in hue, lightness and with protanopia or deuteranopia', () => {
     const page = stylesheet(PAGE_ASSETS['page.css']!.body);
-    const status = (colours: Map<string, string>) => new Map([...colours].filter(([name]) => name.startsWith('--sb-status-')).map(([name, value]) => [name.slice('--sb-status-'.length), value]));
+    const status = (colours: Map<string, string>) => new Map([...colours].filter(([name]) => name.startsWith('--vc-status-')).map(([name, value]) => [name.slice('--vc-status-'.length), value]));
     const pageColours = schemeVariables(PAGE_ASSETS['theme.css']!.body + page);
     const { dark, light } = blocks();
     const schemes = {
       // The list lies on the editor's colour; its hover and selection are translucent over it.
-      dark: { status: status(dark), backgrounds: [dark.get('--sb-content')!, dark.get('--sb-hover')!, dark.get('--sb-selection')!].map((one) => over(one, dark.get('--sb-content')!)) },
-      light: { status: status(light), backgrounds: [light.get('--sb-content')!, light.get('--sb-hover')!, pageColours.light.get('--sb-row-selected')!].map((one) => over(one, light.get('--sb-content')!)) },
+      dark: { status: status(dark), backgrounds: [dark.get('--vc-content')!, dark.get('--vc-hover')!, dark.get('--vc-selection')!].map((one) => over(one, dark.get('--vc-content')!)) },
+      light: { status: status(light), backgrounds: [light.get('--vc-content')!, light.get('--vc-hover')!, pageColours.light.get('--vc-row-selected')!].map((one) => over(one, light.get('--vc-content')!)) },
     };
 
     // The dark selected row is the list's selection colour; the light one is the page's own.
-    expect([pageColours.dark.get('--sb-row-selected'), pageColours.light.get('--sb-row-selected')]).toEqual(['var(--sb-selection)', '#E4E6F1']);
+    expect([pageColours.dark.get('--vc-row-selected'), pageColours.light.get('--vc-row-selected')]).toEqual(['var(--vc-selection)', '#E4E6F1']);
 
     for (const [scheme, { status: colours, backgrounds }] of Object.entries(schemes)) {
       expect([...colours.keys()].sort(), scheme).toEqual(['error', 'turn', 'warning']);
@@ -160,23 +160,23 @@ describe('the theme copy', () => {
     }
 
     for (const tone of ['warning', 'error', 'turn']) {
-      expect(page).toContain(`.row.stripe-${tone}::before { background: var(--sb-status-${tone}); }`);
-      expect(page).toContain(`.sliver > .stripe-${tone} { background: var(--sb-status-${tone}); }`);
+      expect(page).toContain(`.row.stripe-${tone}::before { background: var(--vc-status-${tone}); }`);
+      expect(page).toContain(`.sliver > .stripe-${tone} { background: var(--vc-status-${tone}); }`);
     }
 
     // Returned's outline and fill take the warning status colour; warning text keeps the readable editorWarning colour.
-    expect(page).toContain('.row-line .pill.returned { border-color: var(--sb-status-warning); background: color-mix(in srgb, var(--sb-status-warning) 18%, transparent); color: var(--sb-warning); }');
-    expect(page).toContain('.row-details .row-detail.warning { color: var(--sb-warning); }');
+    expect(page).toContain('.row-line .pill.returned { border-color: var(--vc-status-warning); background: color-mix(in srgb, var(--vc-status-warning) 18%, transparent); color: var(--vc-warning); }');
+    expect(page).toContain('.row-details .row-detail.warning { color: var(--vc-warning); }');
 
     // A row's waiting questions: the question icon in the warning text colour, no fill, 3:1 or more on every row background and kept out of a
     // dimmed row's opacity.
-    expect(page).toContain('.row-head .questions { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; color: var(--sb-warning); cursor: pointer; }');
-    expect(page).toContain('.row-head .questions:hover { background: var(--sb-toolbar-hover); }');
+    expect(page).toContain('.row-head .questions { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 3px; color: var(--vc-warning); cursor: pointer; }');
+    expect(page).toContain('.row-head .questions:hover { background: var(--vc-toolbar-hover); }');
     expect(page).toContain('.row.dim > :not(.row-head), .row.dim > .row-head > :not(.questions) { opacity: 0.6; }');
     for (const [scheme, { backgrounds }] of Object.entries(schemes)) {
-      const warning = (scheme === 'dark' ? dark : light).get('--sb-warning')!;
+      const warning = (scheme === 'dark' ? dark : light).get('--vc-warning')!;
 
-      const hover = (scheme === 'dark' ? dark : light).get('--sb-toolbar-hover')!;
+      const hover = (scheme === 'dark' ? dark : light).get('--vc-toolbar-hover')!;
 
       for (const background of backgrounds) {
         expect(contrast(warning, background), `editorWarning on ${background} in ${scheme}`).toBeGreaterThanOrEqual(3);
@@ -190,13 +190,13 @@ describe('the theme copy', () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { dark, light } = schemeVariables(PAGE_ASSETS['theme.css']!.body + css);
 
-    for (const name of ['--sb-source-off', '--sb-composer-background']) {
+    for (const name of ['--vc-source-off', '--vc-composer-background']) {
       expect(light.get(name), name).not.toBe(dark.get(name));
     }
     // The surfaces take the side bar's colour, which follows the scheme, so light needs none of its own.
-    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
-    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/);
-    expect([light.get('--sb-chat-background'), light.get('--sb-bar-background')]).toEqual(['var(--sb-chrome)', 'var(--sb-chrome)']);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--vc-chat-background: var\(--vc-chrome\);/);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--vc-bar-background: var\(--vc-chrome\);/);
+    expect([light.get('--vc-chat-background'), light.get('--vc-bar-background')]).toEqual(['var(--vc-chrome)', 'var(--vc-chrome)']);
 
     expect(css).not.toMatch(/#f0f6fc;\s*\}|#a371f7 18%/);
     // A link's colour comes with its view for each scheme.
@@ -204,23 +204,23 @@ describe('the theme copy', () => {
     // So do a source kind's logo colour and key colour, from its declaration.
     expect(css).toContain('.source-color { --source-color: light-dark(var(--source-light), var(--source-dark)); }');
     expect(css).toContain('.key-color { --key-color: light-dark(var(--key-light), var(--key-dark)); }');
-    expect(css).toMatch(/\.main \{[^}]*background: var\(--sb-chat-background\)/);
-    expect(css).toMatch(/\.row\.selected \{[^}]*background: var\(--sb-row-selected\)/);
-    expect(css).toMatch(/\.header \{[^}]*background: var\(--sb-bar-background\)/);
+    expect(css).toMatch(/\.main \{[^}]*background: var\(--vc-chat-background\)/);
+    expect(css).toMatch(/\.row\.selected \{[^}]*background: var\(--vc-row-selected\)/);
+    expect(css).toMatch(/\.header \{[^}]*background: var\(--vc-bar-background\)/);
     // The tab strip is a shade of the surface under it, in both schemes, and the chosen tab is that surface.
-    expect(css).toMatch(/\.tabs \{[^}]*background: var\(--sb-tab-strip\)/);
-    expect([dark.get('--sb-tab-strip'), light.get('--sb-tab-strip')]).toEqual(['color-mix(in srgb, var(--sb-tab-surface), var(--sb-shade) 25%)', 'color-mix(in srgb, var(--sb-tab-surface), var(--sb-shade) 3.5%)']);
-    expect(dark.get('--sb-shade')).toBe('#000');
-    expect(css).toMatch(/\.tab\.selected \{[^}]*background: var\(--sb-tab-surface\)/);
+    expect(css).toMatch(/\.tabs \{[^}]*background: var\(--vc-tab-strip\)/);
+    expect([dark.get('--vc-tab-strip'), light.get('--vc-tab-strip')]).toEqual(['color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) 25%)', 'color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) 3.5%)']);
+    expect(dark.get('--vc-shade')).toBe('#000');
+    expect(css).toMatch(/\.tab\.selected \{[^}]*background: var\(--vc-tab-surface\)/);
     // The line between tabs has its own colour in light, where the panel border is lost on the strip.
-    expect([dark.get('--sb-tab-divider'), light.get('--sb-tab-divider')]).toEqual(['var(--sb-border)', '#CBCCD1']);
-    expect(css).toMatch(/\.tab \{[^}]*border-right: 1px solid var\(--sb-tab-divider\);/);
+    expect([dark.get('--vc-tab-divider'), light.get('--vc-tab-divider')]).toEqual(['var(--vc-border)', '#CBCCD1']);
+    expect(css).toMatch(/\.tab \{[^}]*border-right: 1px solid var\(--vc-tab-divider\);/);
     // The column's strip starts at its top with no band above, its tabs at their own height, the chosen tab's top edge one pixel down, in the accent.
     expect(css).toMatch(/\.detail-head \{[^}]*align-items: flex-start;[^}]*padding-top: 1px;/);
     expect(css).not.toMatch(/\.detail-head \{[^}]*min-height/);
     expect(css).not.toMatch(/\.detail-head \.tab \{/);
     expect(css).toMatch(/\.tab \{[^}]*height: 35px;[^}]*border-top: 1px solid transparent;/);
-    expect(css).toMatch(/\.tab\.selected \{[^}]*border-top-color: var\(--sb-tab-accent\);/);
+    expect(css).toMatch(/\.tab\.selected \{[^}]*border-top-color: var\(--vc-tab-accent\);/);
     // The tabs are one group: only More and the maximize button sit apart, at the strip's end, with no border of their own, so the last tab's
     // right border is the one line before them whether or not they touch it; no tab is pushed there or borders its left.
     expect(css).toMatch(/\.tab-more \{[^}]*margin-left: auto;/);
@@ -232,53 +232,53 @@ describe('the theme copy', () => {
     expect(css).not.toMatch(/\.tab\.push|\.tab:is\(\[data-tab="console"\]|\.tab\.(?:changes-tab|diff-tab\.selected) \{[^}]*(?:border-left|margin-left)/);
     // The console's typing border is drawn inside its own box, dimmed, on all four sides, above xterm.js's layers.
     expect(css).toMatch(/\.console \{[^}]*position: relative;[^}]*isolation: isolate;/);
-    expect(css).toMatch(/\.console\.typing::after \{[^}]*inset: 0;[^}]*z-index: var\(--sb-z-terminal-ring\);[^}]*border: 1px solid color-mix\(in srgb, var\(--sb-focus\) 45%, transparent\);/);
+    expect(css).toMatch(/\.console\.typing::after \{[^}]*inset: 0;[^}]*z-index: var\(--vc-z-terminal-ring\);[^}]*border: 1px solid color-mix\(in srgb, var\(--vc-focus\) 45%, transparent\);/);
     expect(css).not.toMatch(/\.console\.typing \{[^}]*outline/);
   });
 
-  it("tints our messages' bubble with Modern's button blue, not 2026's grey-teal, readable in both schemes", () => {
+  it("tints our messages' bubble with the icon's cobalt, readable in both schemes", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { dark, light } = blocks();
 
     // light-dark() follows theme.css's color-scheme, which follows the operating system's setting.
-    expect(css).toContain('--sb-message-bubble: color-mix(in srgb, var(--sb-message-blue) 15%, transparent);');
-    expect(PAGE_ASSETS['theme.css']!.body).toContain('--sb-message-blue: light-dark(#005fb8, #0078d4);');
+    expect(css).toContain('--vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) 15%, transparent);');
+    expect(PAGE_ASSETS['theme.css']!.body).toContain('--vc-message-blue: light-dark(#2F5EEA, #3B6CF6);');
     expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*color-scheme: light dark;/);
     // 15% of the blue over the conversation's side bar colour, under the foreground.
-    expect(contrast(dark.get('--sb-foreground')!, '#0078d426', dark.get('--sb-chrome')!)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(light.get('--sb-foreground')!, '#005fb826', light.get('--sb-chrome')!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark.get('--vc-foreground')!, '#3b6cf626', dark.get('--vc-chrome')!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light.get('--vc-foreground')!, '#2f5eea26', light.get('--vc-chrome')!)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("makes content the scheme's deepest colour, the editor's, and the conversation and bars the side bar's, as VS Code's 2026 themes do", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { dark: darkColours, light: lightColours } = blocks();
 
-    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
-    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/);
-    expect(css).toContain('.detail { --sb-tab-surface: var(--sb-content); }');
-    expect(css).toMatch(/#root\.wide > \.detail \{[^}]*background: var\(--sb-content\)/);
-    expect(css).toMatch(/\.side \{[^}]*background: var\(--sb-content\)/);
-    expect(css).toMatch(/\.main \{[^}]*background: var\(--sb-chat-background\)/);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--vc-chat-background: var\(--vc-chrome\);/);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--vc-bar-background: var\(--vc-chrome\);/);
+    expect(css).toContain('.detail { --vc-tab-surface: var(--vc-content); }');
+    expect(css).toMatch(/#root\.wide > \.detail \{[^}]*background: var\(--vc-content\)/);
+    expect(css).toMatch(/\.side \{[^}]*background: var\(--vc-content\)/);
+    expect(css).toMatch(/\.main \{[^}]*background: var\(--vc-chat-background\)/);
     // 2026 Dark and 2026 Light.
-    expect([darkColours.get('--sb-content'), darkColours.get('--sb-chrome')]).toEqual(['#121314', '#191A1B']);
-    expect([lightColours.get('--sb-content'), lightColours.get('--sb-chrome')]).toEqual(['#FFFFFF', '#FAFAFD']);
+    expect([darkColours.get('--vc-content'), darkColours.get('--vc-chrome')]).toEqual(['#121314', '#191A1B']);
+    expect([lightColours.get('--vc-content'), lightColours.get('--vc-chrome')]).toEqual(['#FFFFFF', '#FAFAFD']);
   });
 
   it("gives light its 2026 Light surfaces: content white, the conversation and its bars grey, and a selected row of its own that shows and stays readable", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { light } = schemeVariables(PAGE_ASSETS['theme.css']!.body + css);
     const { light: colours } = blocks();
-    const white = colours.get('--sb-content')!;
-    const selected = light.get('--sb-row-selected')!;
+    const white = colours.get('--vc-content')!;
+    const selected = light.get('--vc-row-selected')!;
 
     // The conversation and its bars keep the side bar's colour, the scheme's grey.
-    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-chat-background: var\(--sb-chrome\);/);
-    expect(css).toMatch(/(^|\n):root \{[^}]*--sb-bar-background: var\(--sb-chrome\);/);
-    expect([light.get('--sb-chat-background'), light.get('--sb-bar-background')]).toEqual(['var(--sb-chrome)', 'var(--sb-chrome)']);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--vc-chat-background: var\(--vc-chrome\);/);
+    expect(css).toMatch(/(^|\n):root \{[^}]*--vc-bar-background: var\(--vc-chrome\);/);
+    expect([light.get('--vc-chat-background'), light.get('--vc-bar-background')]).toEqual(['var(--vc-chrome)', 'var(--vc-chrome)']);
     expect(white).toBe('#FFFFFF');
     expect(contrast(selected, white)).toBeGreaterThan(1.2);
 
-    for (const text of ['--sb-foreground', '--sb-selection-foreground']) {
+    for (const text of ['--vc-foreground', '--vc-selection-foreground']) {
       expect(contrast(colours.get(text)!, selected), text).toBeGreaterThanOrEqual(4.5);
     }
   });

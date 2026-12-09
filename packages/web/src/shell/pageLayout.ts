@@ -7,7 +7,7 @@ import type { SelectionSlice } from './selection.js';
 import type { Store } from './store.js';
 
 /** Where this device keeps the list unpinned, in the drawer: '1'. */
-const LIST_UNPINNED = 'switchboard.listUnpinned';
+const LIST_UNPINNED = 'volant.listUnpinned';
 
 export interface PageLayout {
   /** The operator chose the list over the work item on a narrow screen: by Back, or by a control acting behind the phone's list. */

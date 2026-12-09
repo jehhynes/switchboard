@@ -1,6 +1,6 @@
 import { chromeManifest as manifest } from '../../manifest.mjs';
-import { EXTENSION_PORT as SERVER_EXTENSION_PORT } from '@switchboard/shared/folders/serverRecord';
-import { IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
+import { EXTENSION_PORT as SERVER_EXTENSION_PORT } from '@volant/shared/folders/serverRecord';
+import { IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
 import { describe, expect, it, vi } from 'vitest';
 import { EXTENSION_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../server.js';
 import { atDeadline, hungServer, stalledServer } from '../../test/deadline.js';
@@ -25,9 +25,9 @@ describe('readSnoozed', () => {
     expect(await readSnoozed(reply(200, '{"urls":[1]}'))).toBeNull();
     expect(await readSnoozed(reply(200, '{}'))).toBeNull();
     expect(warn.mock.calls).toEqual([
-      ['Switchboard: /v1/browser/snoozed answered in another form: Expected an object.'],
-      ['Switchboard: /v1/browser/snoozed answered in another form: urls: [0] Expected text.'],
-      ['Switchboard: /v1/browser/snoozed answered in another form: urls: Expected a list.'],
+      ['Volant Code: /v1/browser/snoozed answered in another form: Expected an object.'],
+      ['Volant Code: /v1/browser/snoozed answered in another form: urls: [0] Expected text.'],
+      ['Volant Code: /v1/browser/snoozed answered in another form: urls: Expected a list.'],
     ]);
     warn.mockRestore();
   });

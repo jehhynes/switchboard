@@ -52,7 +52,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
                 "fields": [],
                 "question": "Stop the session for gh 77?",
@@ -113,7 +113,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete gh 77?",
@@ -175,7 +175,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
                 "fields": [],
                 "question": "Stop the session for schedule review?",
@@ -236,7 +236,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
+                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete schedule review?",
@@ -297,7 +297,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
                 "fields": [],
                 "question": "Stop the session for scratch 3?",
@@ -358,7 +358,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete scratch 3?",
@@ -417,7 +417,7 @@
               "group": "main",
               "form": {
                 "subtitle": null,
-                "detail": "The session runs this prompt. Switchboard keeps your changes for later starts.",
+                "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
                 "danger": false,
                 "fields": [
                   {
@@ -491,7 +491,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete app 1?",
@@ -534,7 +534,7 @@
           "details": [
             {
               "text": "Waits to start · 3 of 2 sessions running",
-              "title": "Switchboard starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
+              "title": "Volant Code starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
               "tone": null
             },
             {
@@ -600,7 +600,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete schedule cleanup?",
@@ -646,7 +646,7 @@
               "group": "main",
               "form": {
                 "subtitle": null,
-                "detail": "The session runs this prompt. Switchboard keeps your changes for later starts.",
+                "detail": "The session runs this prompt. Volant Code keeps your changes for later starts.",
                 "danger": false,
                 "fields": [
                   {
@@ -720,7 +720,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete scratch 4?",
@@ -762,7 +762,7 @@
           "details": [
             {
               "text": "Waits to start · 3 of 2 sessions running",
-              "title": "Switchboard starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
+              "title": "Volant Code starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
               "tone": null
             }
           ],
@@ -823,7 +823,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
+                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete app 5?",
@@ -888,7 +888,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
                 "danger": true,
                 "fields": [],
                 "question": "Stop the session for schedule cleanup?",
@@ -922,7 +922,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
+                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. Its schedule makes the next work item at its next time or Run now.",
                 "danger": true,
                 "fields": [],
                 "question": "Delete schedule cleanup?",

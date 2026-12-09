@@ -1,46 +1,46 @@
 /* Files and artifacts (files/): the file viewer, the artifact list, an artifact's or a file's head and body, and a Markdown artifact in a window of its own. */
 /* The file viewer (fileView.tsx): its head names the file, its title then its path cut from the start, muted, so the name stays; its body fills
    the rest, code edge to edge. */
-.file-name { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: var(--sb-space-8); overflow: hidden;
+.file-name { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: var(--vc-space-8); overflow: hidden;
   & > .artifact-title { flex: 0 1 auto; }
 }
-.file-path { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--sb-muted); font-size: 0.92em;
+.file-path { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--vc-muted); font-size: 0.92em;
   & > * { direction: ltr; }
 }
-.file-tools { flex: none; display: inline-flex; align-items: center; gap: var(--sb-space-2); }
+.file-tools { flex: none; display: inline-flex; align-items: center; gap: var(--vc-space-2); }
 .file-viewer > .file-body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .file-body > .diff-view.local-code { flex: 1; height: auto; min-height: 0; }
-.file-body > .empty { padding: 0 var(--sb-space-12); }
+.file-body > .empty { padding: 0 var(--vc-space-12); }
 /* Why a file does not show, such as a paired device's refusal, in line with the head. */
 /* The artifact list. */
 .artifact-list { max-width: 900px; margin: 0 auto; }
-.artifact-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--sb-space-4); }
-.artifact-open { display: flex; align-items: center; gap: var(--sb-space-6); width: 100%; border: 1px solid var(--sb-raised-border); border-radius: var(--sb-radius-6); padding: var(--sb-space-4) var(--sb-space-8); background: transparent; color: inherit; text-align: left; cursor: pointer; min-height: var(--sb-target, auto);
-  &:hover { background: var(--sb-hover); }
+.artifact-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--vc-space-4); }
+.artifact-open { display: flex; align-items: center; gap: var(--vc-space-6); width: 100%; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-6); padding: var(--vc-space-4) var(--vc-space-8); background: transparent; color: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
+  &:hover { background: var(--vc-hover); }
 }
 .artifact-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.artifact-age { flex: none; color: var(--sb-muted); font-size: 0.92em; }
+.artifact-age { flex: none; color: var(--vc-muted); font-size: 0.92em; }
 .artifact-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* The head of an artifact of every type, and of a file's tab, is one bar: the tab surface, 30 px tall (52 px on a touch screen, for its 44 px
    button), and Open in new window as an icon button, a link or not, its glyph 14 px as the tab strip's. */
-.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: var(--sb-space-6); min-height: 30px; padding: var(--sb-space-4) var(--sb-space-12); border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-surface, transparent);
-  & .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--sb-target, 22px); height: var(--sb-target, 22px); padding: 0; text-decoration: none;
-    & > .codicon { font-size: var(--sb-text-14); line-height: 1; }
+.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: var(--vc-space-6); min-height: 30px; padding: var(--vc-space-4) var(--vc-space-12); border-bottom: 1px solid var(--vc-border); background: var(--vc-tab-surface, transparent);
+  & .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--vc-target, 22px); height: var(--vc-target, 22px); padding: 0; text-decoration: none;
+    & > .codicon { font-size: var(--vc-text-14); line-height: 1; }
   }
   @media (hover: none), (pointer: coarse) { min-height: 52px; }
   /* The head shows the type's icon before the title and when it changed after it. A file's tab shows what it is as a badge. A Markdown document, a state's and an artifact's or a file's alike (`md-doc`), is
      typeset in the theme's colours. */
   & .artifact-title { font-weight: 600; }
 }
-.artifact-frame { flex: 1; width: 100%; border: 0; background: var(--sb-artifact-background);
+.artifact-frame { flex: 1; width: 100%; border: 0; background: var(--vc-artifact-background);
   /* Text, data and code shown as they are, wrapped at the pane's width. */
   &.artifact-pdf { background: none; }
 }
-.artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--sb-space-8) var(--sb-space-20) calc(var(--sb-space-48) + var(--sb-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.artifact-doc { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--vc-space-8) var(--vc-space-20) calc(var(--vc-space-48) + var(--vc-end)); max-width: 900px; width: 100%; box-sizing: border-box; margin: 0 auto; }
 /* A Markdown artifact opened in a window of its own. */
-body.artifact-window { display: flex; flex-direction: column; background: var(--sb-chrome);
+body.artifact-window { display: flex; flex-direction: column; background: var(--vc-chrome);
   & > .artifact-view { height: 100%; }
 }
-.media { display: block; max-width: 100%; margin: var(--sb-space-16) auto; }
+.media { display: block; max-width: 100%; margin: var(--vc-space-16) auto; }
 :where(html:not(.phone)) .detail .artifact-list, :where(html:not(.phone)) .detail .artifact-doc { max-width: none; }
-.scroll.framed { display: flex; flex-direction: column; padding: 0 0 var(--sb-end); }
+.scroll.framed { display: flex; flex-direction: column; padding: 0 0 var(--vc-end); }

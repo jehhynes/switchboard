@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { h } from 'preact';
@@ -18,14 +18,14 @@ import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { TimelineActions } from '../conversation/timeline.js';
 import type { CardActions } from '../conversation/questionCard.js';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
-import { questionLedger, questionsProjection } from '@switchboard/shared/conversation/questions';
-import type { CarriedQuestion, LedgerItem } from '@switchboard/shared/conversation/questions';
-import type { ItemView, MessageView, ReplyView, StateView } from '@switchboard/shared/routes/conversationRoutes';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
-import type { CardDraft, QuestionsView, StoredAnswer } from '@switchboard/shared/routes/questionRoutes';
-import type { FormField, PageForm } from '@switchboard/shared/routes/workItemActionRoutes';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
-import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
+import { questionLedger, questionsProjection } from '@volant/shared/conversation/questions';
+import type { CarriedQuestion, LedgerItem } from '@volant/shared/conversation/questions';
+import type { ItemView, MessageView, ReplyView, StateView } from '@volant/shared/routes/conversationRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import type { CardDraft, QuestionsView, StoredAnswer } from '@volant/shared/routes/questionRoutes';
+import type { FormField, PageForm } from '@volant/shared/routes/workItemActionRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 
 /**
  * What a test draws part of the page over, together: the connection's page key and whether it is connected, the list slice's groups and
@@ -165,7 +165,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
     case 'commands':
       return { commands: [] };
     case 'upload':
-      return { path: 'C:/Temp/switchboard-pasted/attached-1-notes.txt', image: false };
+      return { path: 'C:/Temp/volant-pasted/attached-1-notes.txt', image: false };
     case 'changes': {
       const query = new URLSearchParams(url.split('?')[1] ?? '');
 

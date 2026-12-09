@@ -1,4 +1,4 @@
-import type { LogLevel } from '@switchboard/domain/contract/log';
+import type { LogLevel } from '@volant/domain/contract/log';
 import { spawn } from 'node:child_process';
 import { win32 } from 'node:path';
 import { browserCommand, launchEnvironment } from '../launch.js';
@@ -58,8 +58,10 @@ export const NOTIFY_SCRIPT = [
   'exec notify-send "$@"',
 ].join('\n');
 
-/** The app ID the Windows toasts show as, registered under HKCU so Windows shows them as Switchboard's without a Start menu shortcut. */
-export const TOAST_APP_ID = 'Switchboard';
+/** The app ID the Windows toasts show as, registered under HKCU so Windows shows them as Volant Code's without a Start menu shortcut. */
+export const TOAST_APP_ID = 'VolantCode';
+/** The name Windows shows on the toasts; an app ID cannot hold a space. */
+export const TOAST_APP_NAME = 'Volant Code';
 
 const xml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
@@ -79,7 +81,7 @@ export function toastXml(alert: SystemAlert, sound: boolean): string {
 export const TOAST_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
   `$key = 'HKCU:\\Software\\Classes\\AppUserModelId\\${TOAST_APP_ID}'`,
-  `if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null; Set-ItemProperty -Path $key -Name DisplayName -Value '${TOAST_APP_ID}' }`,
+  `if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null; Set-ItemProperty -Path $key -Name DisplayName -Value '${TOAST_APP_NAME}' }`,
   '$toasts = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())) | ConvertFrom-Json',
   '[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]',
   '[void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]',
@@ -137,10 +139,10 @@ export function systemNotifier(
       if (platform === 'linux') {
         for (const alert of alerts) {
           const { file, args } = browserCommand(alert.url, platform);
-          const notify = ['--app-name=Switchboard', ...(sound ? [] : ['--hint=boolean:suppress-sound:true']), '--', alert.title, alert.reason];
+          const notify = ['--app-name=Volant Code', ...(sound ? [] : ['--hint=boolean:suppress-sound:true']), '--', alert.title, alert.reason];
 
           // Its exit is not seen, since the helper outlives the server; only a shell that cannot start is logged.
-          detach('sh', ['-c', NOTIFY_SCRIPT, 'switchboard-notify', file, ...args, ...notify], clean, failed('notify-send'));
+          detach('sh', ['-c', NOTIFY_SCRIPT, 'volant-notify', file, ...args, ...notify], clean, failed('notify-send'));
         }
 
         return;

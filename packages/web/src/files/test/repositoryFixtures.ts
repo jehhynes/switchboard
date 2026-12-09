@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { patchLines } from '../../changes/changes.js';
 import { quoteText } from '../fileView.js';
 import { treePinned, folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
-import type { ChangesList, StackData, StackLink } from '@switchboard/shared/routes/changeRoutes';
+import type { ChangesList, StackData, StackLink } from '@volant/shared/routes/changeRoutes';
 import { linkInfo } from '../../changes/changesTree.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';

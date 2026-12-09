@@ -4,8 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serverBundlePath, serverLogPath, serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { buildOf, runServer, vscodeSettingsPath } from '@switchboard/server';
+import { serverBundlePath, serverLogPath, serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
+import { buildOf, runServer, vscodeSettingsPath } from '@volant/server';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, writeBuildFolder, start, launch, record, recorded, until, stopAndWait, pageStreamStatus, pageCookie, get, serverLog } from './serverProcess.js';
 
@@ -17,7 +17,7 @@ describe('server entry point', () => {
     const bundle = serverBundlePath(home);
     const shim = `import(${JSON.stringify(pathToFileURL(main).href)});\n`;
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     writeFileSync(bundle, shim);
 
     const first = launch(bundle, {}, ['--idle-ms=60000']);
@@ -73,7 +73,7 @@ describe('server entry point', () => {
   it('waits on server.js install --wait through a restart the server begins by itself, when no server answers its restart request', async () => {
     // A fake for the old server answers the command's lookup, then, as a server that restarts onto the new bundle the moment it is copied, answers
     // nothing more: it drops a restart request unanswered and is gone once the bundle changes. The successor starts only once the command waits.
-    const board = switchboardFolderOf(home);
+    const board = volantFolderOf(home);
     const bundle = serverBundlePath(home);
     const dist = join(home, 'build');
 
@@ -91,7 +91,7 @@ describe('server entry point', () => {
         return;
       }
 
-      res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
+      res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid }));
     });
 
     await new Promise<void>((done) => fakeServer.listen(0, '127.0.0.1', done));
@@ -139,9 +139,9 @@ describe('server entry point', () => {
     const none = await start('restart').exited;
 
     expect(none.code).toBe(2);
-    expect(none.stderr).toBe('The Switchboard server is not running.\n');
+    expect(none.stderr).toBe('The Volant Code server is not running.\n');
 
-    // A server run from the built entry point, with nothing installed in its Switchboard folder, has no bundle to restart onto.
+    // A server run from the built entry point, with nothing installed in its Volant Code folder, has no bundle to restart onto.
     start('--idle-ms=60000');
 
     const plain = await recorded();
@@ -182,7 +182,7 @@ describe('server entry point', () => {
     const refused = await start('install').exited;
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toBe(`Run the server.js of a Switchboard build folder, such as apps/server/dist/install; ${dirname(main)} carries no release manifest.\n`);
+    expect(refused.stderr).toBe(`Run the server.js of a Volant Code build folder, such as apps/server/dist/install; ${dirname(main)} carries no release manifest.\n`);
     expect(await start('install', '--now').exited).toMatchObject({ code: 1, stderr: 'Usage: <build folder>/server.js install [--wait] [--home=<dir>]\n' });
 
     const dist = join(home, 'extension', 'dist');
@@ -190,17 +190,17 @@ describe('server entry point', () => {
 
     writeBuildFolder(dist, `import(${JSON.stringify(pathToFileURL(main).href)});\n`, holderBuild);
 
-    // A scratch VS Code setting under the test Switchboard folder, and a running server on another folder: the install imports the running server's folder, which
+    // A scratch VS Code setting under the test Volant Code folder, and a running server on another folder: the install imports the running server's folder, which
     // its restart onto the new build then reads, rather than the setting.
     const vscode = vscodeSettingsPath({ home: resolve(home), osHome: homedir(), platform: process.platform, env: process.env });
 
     mkdirSync(dirname(vscode), { recursive: true });
     writeFileSync(vscode, JSON.stringify({ 'switchboard.configDir': '~/cfg' }));
 
-    const httpServer = createServer((_req, res) => res.end(JSON.stringify({ server: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid })));
+    const httpServer = createServer((_req, res) => res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid })));
 
     await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'old', configDir: resolve(home, 'running'), execPath: process.execPath, port: (httpServer.address() as AddressInfo).port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     let installed: Awaited<ReturnType<typeof launch>['exited']>;
@@ -215,9 +215,9 @@ describe('server entry point', () => {
     expect(installed.stderr).toBe('');
     expect(installed.code).toBe(0);
     expect(installed.stdout).toBe(`Installed server build ${buildOf(join(dist, 'server.js'))} in ${serverBundlePath(home)}.\nConfig folder: ${resolve(home, 'running')}.\nThe running server (pid ${process.pid}, build old) restarts onto it once it is quiet; server.js restart waits for that.\n`);
-    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(home, 'running') });
+    expect(JSON.parse(readFileSync(join(volantFolderOf(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(home, 'running') });
     expect(readFileSync(serverBundlePath(home), 'utf8')).toBe(readFileSync(join(dist, 'server.js'), 'utf8'));
-    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: holderBuild });
+    expect(JSON.parse(readFileSync(join(volantFolderOf(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: holderBuild });
 
     const again = await launch(join(dist, 'server.js'), {}, ['install']).exited;
 
@@ -235,7 +235,7 @@ describe('server entry point', () => {
     const first = await launch(join(dist, 'server.js'), {}, ['install', '--wait']).exited;
 
     // No server runs, so there is nothing to wait for.
-    expect(first).toMatchObject({ code: 0, stderr: '', stdout: `Installed server build ${buildOf(join(dist, 'server.js'))} in ${serverBundlePath(home)}.\nConfig folder: ${switchboardFolderOf(home)}.\n` });
+    expect(first).toMatchObject({ code: 0, stderr: '', stdout: `Installed server build ${buildOf(join(dist, 'server.js'))} in ${serverBundlePath(home)}.\nConfig folder: ${volantFolderOf(home)}.\n` });
 
     launch(serverBundlePath(home), {}, ['--idle-ms=60000']);
 
@@ -244,7 +244,7 @@ describe('server entry point', () => {
     try {
       const same = await launch(join(dist, 'server.js'), {}, ['install', '--wait']).exited;
 
-      expect(same).toMatchObject({ code: 0, stdout: `Already installed: server build ${before.build} in ${serverBundlePath(home)}.\nConfig folder: ${switchboardFolderOf(home)}.\n` });
+      expect(same).toMatchObject({ code: 0, stdout: `Already installed: server build ${before.build} in ${serverBundlePath(home)}.\nConfig folder: ${volantFolderOf(home)}.\n` });
       expect(record()?.token).toBe(before.token);
 
       writeBuildFolder(dist, `${shim}// another build\n`);

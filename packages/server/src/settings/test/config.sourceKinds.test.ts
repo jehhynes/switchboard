@@ -2,8 +2,8 @@ import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Issue } from '@switchboard/shared/settings/issue';
-import type { SourcePlugin } from '@switchboard/domain/contract/source';
+import type { Issue } from '@volant/shared/settings/issue';
+import type { SourcePlugin } from '@volant/domain/contract/source';
 import { checkErrors, loadConfig } from '../config.js';
 import { PluginRegistry } from '../../sources/plugins.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -83,7 +83,7 @@ const loaded = (made: { source: unknown } | { error: string } | null): unknown =
 describe('source kinds’ own keys', () => {
   it.each(Object.keys(CASES))('%s: loads the recorded values and gives the recorded issues at the recorded paths', async (name) => {
     const value = CASES[name]!;
-    const dir = join(temp.home, '.switchboard');
+    const dir = join(temp.home, '.volant');
     const registry = new PluginRegistry(temp.home, async () => ({ default: FORUM }), BUILT_IN_PLUGINS);
     const plugins = await registry.use((value['plugins'] as string[] | undefined) ?? []);
 

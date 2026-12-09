@@ -46,7 +46,7 @@ describe('empty standalone sessions (PRD R122)', () => {
     h.act({ type: 'conversation-title', workItemId: 1, text: '\n  Why does the build fail?\nIt says…' });
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Second message' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'switchboard · ad-hoc · adhoc 1', origin: 'provider-manual' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'volant · ad-hoc · adhoc 1', origin: 'provider-manual' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'provider-auto' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');

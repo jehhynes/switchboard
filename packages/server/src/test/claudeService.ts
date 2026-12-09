@@ -1,5 +1,5 @@
-import { ClaudeConversationAdapter, ClaudeTitles, ClaudeTranscripts } from '@switchboard/claude';
-import type { ClaudeConversationDeps } from '@switchboard/claude';
+import { ClaudeConversationAdapter, ClaudeTitles, ClaudeTranscripts } from '@volant/claude';
+import type { ClaudeConversationDeps } from '@volant/claude';
 import type { Store } from '../db/store.js';
 import { ConversationService } from '../conversation/conversation.js';
 import type { ConversationServiceDeps } from '../conversation/conversation.js';

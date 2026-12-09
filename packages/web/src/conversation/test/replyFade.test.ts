@@ -68,7 +68,7 @@ describe("Fold reply details' fade", () => {
     document.body.append(fade);
     layOut(() => lines(count.lines));
     expect(fitFade(fade)).toBe(true);
-    expect([fade.style.getPropertyValue('--sb-fade-height'), fade.style.getPropertyValue('--sb-fade-solid')]).toEqual(['56px', '36px']);
+    expect([fade.style.getPropertyValue('--vc-fade-height'), fade.style.getPropertyValue('--vc-fade-solid')]).toEqual(['56px', '36px']);
 
     count.lines = 3;
     expect(fitFade(fade)).toBe(false);

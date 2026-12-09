@@ -1,4 +1,4 @@
-import type { NeedsItem } from '@switchboard/shared/routes/pageEvents';
+import type { NeedsItem } from '@volant/shared/routes/pageEvents';
 
 /** The two tones of the needs-you chime, in hertz and seconds. */
 const CHIME = [
@@ -51,7 +51,7 @@ export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: numb
   }
 
   for (const item of items) {
-    const notice = new Notice('Switchboard', { body: item.message.replace(/^Switchboard: /, ''), tag: `switchboard-needs-${item.workItemId}`, silent: true });
+    const notice = new Notice('Volant Code', { body: item.message.replace(/^Volant Code: /, ''), tag: `volant-needs-${item.workItemId}`, silent: true });
 
     notice.onclick = () => {
       window.focus();

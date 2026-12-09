@@ -1,5 +1,5 @@
-import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
-import { githubLinkKinds } from '@switchboard/github/links';
+import { linkKindRegistry } from '@volant/domain/links/linkKinds';
+import { githubLinkKinds } from '@volant/github/links';
 import { startBackground } from './background.js';
 import { githubHandlers } from './github/background.js';
 import { startExternal } from './external.js';

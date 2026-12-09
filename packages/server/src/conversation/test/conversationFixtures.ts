@@ -2,24 +2,24 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail } from '@switchboard/domain/list/group';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
+import { backgroundDetail } from '@volant/domain/list/group';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { sessionViewOf } from '@volant/domain/providers/provider';
 import { Store } from '../../db/store.js';
-import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
-import type { Session as StoredSession } from '@switchboard/domain/model';
-import type { ConversationAdapter, ConversationChanged, Reservation } from '@switchboard/domain/contract/conversation';
-import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, heldRecord } from '@switchboard/claude';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { Session as StoredSession } from '@volant/domain/model';
+import type { ConversationAdapter, ConversationChanged, Reservation } from '@volant/domain/contract/conversation';
+import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug, heldRecord } from '@volant/claude';
 import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { InputOutcome } from '@switchboard/claude';
+import type { InputOutcome } from '@volant/claude';
 import { readModel, pageList } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
 import { checkScope, PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemScope, PageScope } from '../../access/pageScopes.js';
 import { selectWorkItem } from '../../access/select.js';
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { declared } from '../../routes/test/declared.js';
 import type { ReplyTo } from '../../routes/routeHandler.js';
 import type { ConversationService } from '../conversation.js';
@@ -52,7 +52,7 @@ export function useTempDir(): void {
   });
 }
 
-export const WINDOWS = 'C:/sb/windows';
+export const WINDOWS = 'C:/vc/windows';
 export const worktree = (path: string) => ({ id: 1, ticketId: 1, path, branch: null, linkedBy: 'report' as const });
 
 /** Work items 1 (done) and 2 share a worktree, so one item window; 3 has its own. */

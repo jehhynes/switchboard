@@ -1,32 +1,32 @@
 import { isAbsolute, join, resolve } from 'node:path';
 
-/** The Switchboard folder holds state, the server bundle and its log, and settings and playbooks unless a config folder is set. */
-export function switchboardFolderOf(home: string): string {
-  return join(home, '.switchboard');
+/** The Volant Code folder holds state, the server bundle and its log, and settings and playbooks unless a config folder is set. */
+export function volantFolderOf(home: string): string {
+  return join(home, '.volant');
 }
 
 export function serverRecordPath(home: string): string {
-  return join(switchboardFolderOf(home), 'server.json');
+  return join(volantFolderOf(home), 'server.json');
 }
 
 export function serverLogPath(home: string): string {
-  return join(switchboardFolderOf(home), 'server.log');
+  return join(volantFolderOf(home), 'server.log');
 }
 
 export function serverBundlePath(home: string): string {
-  return join(switchboardFolderOf(home), 'server.js');
+  return join(volantFolderOf(home), 'server.js');
 }
 
 
 /**
  * The folder holding settings.json from a typed path, such as the `switchboard.configDir` setting, with a leading `~` meaning
- * `osHome`, or the Switchboard folder when the path is empty. A relative path is an error, which names the path as `name`.
+ * `osHome`, or the Volant Code folder when the path is empty. A relative path is an error, which names the path as `name`.
  */
 export function resolveConfigDir(setting: string, home: string, osHome: string, name = 'switchboard.configDir'): { dir: string } | { error: string } {
   const value = setting.trim();
 
   if (value === '') {
-    return { dir: resolve(switchboardFolderOf(home)) };
+    return { dir: resolve(volantFolderOf(home)) };
   }
 
   const expanded = value === '~' || /^~[\\/]/.test(value) ? join(osHome, value.slice(1)) : value;

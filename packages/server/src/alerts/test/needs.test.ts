@@ -3,7 +3,7 @@ import { needsMessage, needsReason, newlyNeeding } from '../needs.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
 import { approvalOf, session as shown } from '../../test/viewFixtures.js';
-import { heldRecord } from '@switchboard/claude';
+import { heldRecord } from '@volant/claude';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 const NOW = Date.UTC(2026, 9, 7, 12);
@@ -84,7 +84,7 @@ function snapshot(items: WorkItemView[]): Snapshot {
     sources: ['github'],
     sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],
     namespaces: { github: 'dev' },
-    configDir: 'C:\\Users\\me\\.switchboard',
+    configDir: 'C:\\Users\\me\\.volant',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
     repoKeys: { labels: BUILT_IN_KEY_LABELS, defaultRepositories: {}, prefixes: {} },
   };
@@ -158,11 +158,11 @@ describe('needsMessage', () => {
   it('names the ticket and what the operator must do', () => {
     const ended = session({ state: 'ended', endedAt: NOW, released: true });
 
-    expect(needsMessage(item(1, 'awaiting-approval', { sessions: [ended] }))).toBe('Switchboard: Issue 1 — Review, then approve');
-    expect(needsMessage(item(2, 'running', { sessions: [session({ state: 'waiting' })] }))).toBe('Switchboard: Issue 2 — Answer a question');
-    expect(needsMessage(item(3, 'blocked', { sessions: [ended] }))).toBe('Switchboard: Issue 3 — Blocked');
+    expect(needsMessage(item(1, 'awaiting-approval', { sessions: [ended] }))).toBe('Volant Code: Issue 1 — Review, then approve');
+    expect(needsMessage(item(2, 'running', { sessions: [session({ state: 'waiting' })] }))).toBe('Volant Code: Issue 2 — Answer a question');
+    expect(needsMessage(item(3, 'blocked', { sessions: [ended] }))).toBe('Volant Code: Issue 3 — Blocked');
     // A held turn that ended on an unanswered question card (PRD R103).
-    expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', providerRecord: heldRecord(true) })] }))).toBe('Switchboard: Issue 4 — Answer a question');
+    expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', providerRecord: heldRecord(true) })] }))).toBe('Volant Code: Issue 4 — Answer a question');
     // A system notification shows the title and the reason apart.
     expect(needsReason(item(1, 'awaiting-approval', { sessions: [ended] }))).toBe('Review, then approve');
   });

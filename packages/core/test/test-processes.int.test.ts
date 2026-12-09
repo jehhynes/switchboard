@@ -36,7 +36,7 @@ function folder(name: string): string {
 
 /** A named pipe on Windows, and a socket file in `dir` elsewhere, as a holder's lock is. */
 function lockAddress(dir: string): string {
-  return process.platform === 'win32' ? `\\\\.\\pipe\\switchboard-test-${randomBytes(8).toString('hex')}` : join(dir, 'lock.sock');
+  return process.platform === 'win32' ? `\\\\.\\pipe\\volant-test-${randomBytes(8).toString('hex')}` : join(dir, 'lock.sock');
 }
 
 /**

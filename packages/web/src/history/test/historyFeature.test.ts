@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { StateView } from '@switchboard/shared/routes/conversationRoutes';
-import type { HistoryEntry, HistoryView } from '@switchboard/shared/routes/historyRoutes';
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { StateView } from '@volant/shared/routes/conversationRoutes';
+import type { HistoryEntry, HistoryView } from '@volant/shared/routes/historyRoutes';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { historyFeature } from '../historyFeature.js';
 import type { Answer } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';

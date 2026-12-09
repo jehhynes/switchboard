@@ -7,12 +7,12 @@ import { handlersContext } from '../shell/handlersContext.js';
 import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
-import type { ItemView, MessageView, ReplyView } from '@switchboard/shared/routes/conversationRoutes';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
-import type { PageHeader } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { CardDraft as SharedDraft, LedgerCard, LedgerQuestion, QuestionsView } from '@switchboard/shared/routes/questionRoutes';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
-import type { NativeRequest, SessionView, ScreenPrompt } from '@switchboard/shared/routes/sessionRoutes';
+import type { ItemView, MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
+import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
+import type { CardDraft as SharedDraft, LedgerCard, LedgerQuestion, QuestionsView } from '@volant/shared/routes/questionRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { NativeRequest, SessionView, ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
 import { CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
@@ -22,13 +22,13 @@ import { renderMarkdown } from '../markdown/markdown.js';
 import { pageQuestions } from './pageQuestions.js';
 import type { PageQuestions } from './pageQuestions.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
-import { timeAgo as ago } from '@switchboard/shared/time';
+import { timeAgo as ago } from '@volant/shared/time';
 import { dayLabel, withoutQuestions } from './timelineText.js';
 import type { CardDraft } from './cardDraft.js';
 import type { ShownPrompt } from './interactions.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
-import { backgroundLabel } from '@switchboard/domain/list/group';
+import { backgroundLabel } from '@volant/domain/list/group';
 
 /** What the timeline's controls do, given by the conversation that draws it; the cards' own are `CardActions`. */
 export interface TimelineActions {

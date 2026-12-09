@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { cliEnvironment } from '@switchboard/core/exec';
+import { cliEnvironment } from '@volant/core/exec';
 import { codexNotFound } from '../sessions/cliErrors.js';
 
 /** One step of the trust exchange: send the next request, finish with an error or null, or ignore the message. */
@@ -13,7 +13,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The `hooks.state` edit that trusts Switchboard's untrusted or modified hooks, and how many of Switchboard's hooks Codex listed. */
+/** The `hooks.state` edit that trusts Volant Code's untrusted or modified hooks, and how many of Volant Code's hooks Codex listed. */
 export function trustEdit(listResult: unknown, commands: ReadonlySet<string>): { value: Record<string, { trusted_hash: string }>; ours: number } {
   const value: Record<string, { trusted_hash: string }> = {};
   let ours = 0;
@@ -40,11 +40,11 @@ export function trustEdit(listResult: unknown, commands: ReadonlySet<string>): {
 
 /**
  * Codex runs a new or changed hook only once it is trusted, and only Codex computes the hash it trusts, so the server asks Codex's
- * app-server for the hooks and writes back the hashes of Switchboard's own (mechanics M31, GC M41). Other hooks keep their trust.
+ * app-server for the hooks and writes back the hashes of Volant Code's own (mechanics M31, GC M41). Other hooks keep their trust.
  */
 export function trustExchange(commands: ReadonlySet<string>): { start(): unknown; take(reply: unknown): TrustStep } {
   return {
-    start: () => ({ id: INITIALIZE, method: 'initialize', params: { clientInfo: { name: 'switchboard', version: '0.0.0' }, capabilities: { experimentalApi: true } } }),
+    start: () => ({ id: INITIALIZE, method: 'initialize', params: { clientInfo: { name: 'volant', version: '0.0.0' }, capabilities: { experimentalApi: true } } }),
     take(reply) {
       if (!isRecord(reply) || ![INITIALIZE, LIST, WRITE].includes(reply['id'] as number)) {
         return null;
@@ -62,7 +62,7 @@ export function trustExchange(commands: ReadonlySet<string>): { start(): unknown
         const edit = trustEdit(reply['result'], commands);
 
         if (edit.ours === 0) {
-          return { done: "Codex listed none of Switchboard's hooks, so it may read another hooks.json." };
+          return { done: "Codex listed none of Volant Code's hooks, so it may read another hooks.json." };
         }
 
         return Object.keys(edit.value).length === 0
@@ -77,7 +77,7 @@ export function trustExchange(commands: ReadonlySet<string>): { start(): unknown
 
 const TRUST_TIMEOUT_MS = 20_000;
 
-const failed = (reason: string) => `Codex did not trust Switchboard's hooks: ${reason}`;
+const failed = (reason: string) => `Codex did not trust Volant Code's hooks: ${reason}`;
 
 /**
  * Runs the trust exchange with `codex app-server` over stdio; resolves with the error to show, or null. A missing executable is reported as such,

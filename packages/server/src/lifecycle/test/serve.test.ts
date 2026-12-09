@@ -3,11 +3,11 @@ import { dirname, join } from 'node:path';
 import { createServer as createHttpServer } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { BOARD_TICKETS, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { parseServerRecord } from '@switchboard/shared/folders/serverRecord';
-import { SETTINGS_CHECK } from '@switchboard/shared/routes/settingsRoutes';
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
+import { BOARD_TICKETS, SNOOZED } from '@volant/shared/routes/extensionRoutes';
+import { serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
+import { parseServerRecord } from '@volant/shared/folders/serverRecord';
+import { SETTINGS_CHECK } from '@volant/shared/routes/settingsRoutes';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findServer } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
@@ -81,7 +81,7 @@ describe('runServer', () => {
   });
 
   it('refuses when another process holds the lock but no server answers', async () => {
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
 
     const lock = await holdServerLock(home);
 

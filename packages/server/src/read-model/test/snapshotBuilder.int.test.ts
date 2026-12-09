@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe('SnapshotBuilder', () => {
   it('builds in a worker thread from a read-only store the same snapshot and read model the main thread would', async () => {
-    const path = join(dir, 'switchboard.db');
+    const path = join(dir, 'volant.db');
     const store = storeWithItem(path);
     const built: Built[] = [];
     const logs: string[] = [];

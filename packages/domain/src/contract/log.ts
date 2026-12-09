@@ -1,6 +1,6 @@
 /**
  * Log levels (architecture.md § Server log): error, something failed and needs the operator; warn, something degraded or was skipped but
- * Switchboard carried on; info, an event worth seeing; debug, timing and internals, hidden on the page by default.
+ * Volant Code carried on; info, an event worth seeing; debug, timing and internals, hidden on the page by default.
  */
 export type LogLevel = 'error' | 'warn' | 'info' | 'debug';
 

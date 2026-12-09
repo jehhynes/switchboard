@@ -57,7 +57,7 @@ describe('log rotation (architecture.md § Server log)', () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
   it('keeps a missing or small log, and renames one at the limit to .1, replacing the previous one', () => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-rotate-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-rotate-'));
     const path = join(dir, 'server.log');
     expect(rotateLog(path, 10)).toBe('kept');
     writeFileSync(path, '123456789');
@@ -70,7 +70,7 @@ describe('log rotation (architecture.md § Server log)', () => {
   });
 
   it('renames a log another process holds open for appending, which goes on writing to the renamed file', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-rotate-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-rotate-'));
     const path = join(dir, 'server.log');
     writeFileSync(path, 'x'.repeat(20));
     // The server's own output: a detached child appending to the file through its inherited stdout, as server.js start runs it.
@@ -90,7 +90,7 @@ describe('log rotation (architecture.md § Server log)', () => {
   });
 
   it('appends a warning and keeps the log when the rename fails', () => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-rotate-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-rotate-'));
     const path = join(dir, 'server.log');
     writeFileSync(path, 'x'.repeat(20));
     // A folder in the way of server.log.1 makes the rename fail on every platform.

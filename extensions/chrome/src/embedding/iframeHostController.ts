@@ -1,5 +1,5 @@
-import { FRAME_EPOCH_MAX, FRAME_TITLE_MAX, framePlacement, frameUrl } from '@switchboard/shared/routes/embedding';
-import type { FramePlacement, PageMessage } from '@switchboard/shared/routes/embedding';
+import { FRAME_EPOCH_MAX, FRAME_TITLE_MAX, framePlacement, frameUrl } from '@volant/shared/routes/embedding';
+import type { FramePlacement, PageMessage } from '@volant/shared/routes/embedding';
 
 export interface HostControllerDeps {
   origin: string;
@@ -11,7 +11,7 @@ export interface HostControllerDeps {
   leave(): void;
   viewport(): { width: number; height: number };
 }
-/** Only the authenticated Switchboard child can control the sibling frame. */
+/** Only the authenticated Volant Code child can control the sibling frame. */
 export class IframeHostController {
   #allowed = false;
   #reported = 0;
@@ -40,12 +40,12 @@ export class IframeHostController {
       return false;
     const data = event.data as Record<string, unknown>;
     const is = (type: PageMessage['type']): boolean => data['type'] === type;
-    if (is('switchboard-iframe-disabled')) {
+    if (is('volant-iframe-disabled')) {
       this.deps.show(null);
       this.deps.leave();
       return true;
     }
-    if (!is('switchboard-iframe')) return false;
+    if (!is('volant-iframe')) return false;
     const seq = data['seq'], epoch = data['epoch'];
     if (typeof epoch !== 'string' || epoch.length < 1 || epoch.length > FRAME_EPOCH_MAX || this.#oldEpochs.has(epoch) || !Number.isSafeInteger(seq) || (epoch === this.#epoch && (seq as number) <= this.#seq)) return false;
     // The message's `item` field is the work item the page shows.

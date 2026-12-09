@@ -2,18 +2,18 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail } from '@switchboard/domain/list/group';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
+import { backgroundDetail } from '@volant/domain/list/group';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
 import { Store } from '../../db/store.js';
-import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
-import type { Session as StoredSession } from '@switchboard/domain/model';
-import type { ConversationAdapter, ConversationChanged } from '@switchboard/domain/contract/conversation';
-import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@switchboard/claude';
-import { HolderError } from '@switchboard/holder';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { Session as StoredSession } from '@volant/domain/model';
+import type { ConversationAdapter, ConversationChanged } from '@volant/domain/contract/conversation';
+import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@volant/claude';
+import { HolderError } from '@volant/holder';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { PageHub } from '../../page/pageHub.js';
-import type { InputOutcome } from '@switchboard/claude';
+import type { InputOutcome } from '@volant/claude';
 import { readModel, pageList } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
@@ -28,9 +28,9 @@ import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { busyWith } from '../../test/helpers.js';
 import { ServerRestart } from '../../lifecycle/restart.js';
-import { decodePageEvent, SETTINGS } from '@switchboard/shared/routes/pageEvents';
+import { decodePageEvent, SETTINGS } from '@volant/shared/routes/pageEvents';
 import { sendVia } from './sessionRouteCalls.js';
-import { threadRecord } from '@switchboard/codex';
+import { threadRecord } from '@volant/codex';
 
 useTempDir();
 
@@ -292,7 +292,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(await refused({})).toEqual({ status: 409, body: { error: held.cannotType_ } });
     held.cannotType_ = null;
     setHooks(false);
-    expect(await refused({})).toEqual({ status: 409, body: { error: 'Switchboard cannot track this session while Install hooks is off.' } });
+    expect(await refused({})).toEqual({ status: 409, body: { error: 'Volant Code cannot track this session while Install hooks is off.' } });
     setHooks(true);
     store.sessions.updateSession('s2', { state: 'ended' });
     expect(await refused({})).toEqual({ status: 409, body: { error: 'The session has ended. Resume it to send a message.' } });
@@ -499,7 +499,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.reservations.at(-1)).toEqual({ sessionId: 's2', launch: 'launch-1' });
     expect(given(frames)).toMatchObject([
       { id: 'm-untyped', delivery: 'not-sent', error: 'The server restarted before typing the message. Send it again.', giveBack: true },
-      { id: 'm-held', delivery: 'not-sent', error: 'Claude Code did not take the message, so Switchboard cleared it from the input box. Send it again.', giveBack: true },
+      { id: 'm-held', delivery: 'not-sent', error: 'Claude Code did not take the message, so Volant Code cleared it from the input box. Send it again.', giveBack: true },
     ]);
     expect(logs).toContain('session s2: message m-held left open by a stopped server is settled from the transcript and the screen');
 
@@ -563,7 +563,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.writes).toEqual(['\u0015']);
     expect(held.box).toBe('');
     expect(logs).toContain('session s2: messages m-first, m-second left open by a stopped server are settled from the transcript and the screen');
-    expect(logs.filter((line) => line.includes('not-sent: Claude Code did not take the message, so Switchboard cleared it'))).toHaveLength(2);
+    expect(logs.filter((line) => line.includes('not-sent: Claude Code did not take the message, so Volant Code cleared it'))).toHaveLength(2);
   });
 
   it("settles another provider's messages a stopped server left open one by one, whatever their paste time", async () => {

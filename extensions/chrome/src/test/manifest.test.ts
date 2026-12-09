@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
+import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import { describe, expect, it } from 'vitest';
 
 import { chromeManifest, chromeManifestText } from '../manifest.mjs';

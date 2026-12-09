@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Session as StoredSession } from '@switchboard/domain/model';
-import { RESUME } from '@switchboard/shared/routes/sessionInputRoutes';
-import { heldRecord } from '@switchboard/claude';
+import type { Session as StoredSession } from '@volant/domain/model';
+import { RESUME } from '@volant/shared/routes/sessionInputRoutes';
+import { heldRecord } from '@volant/claude';
 import { PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { declared } from '../../routes/test/declared.js';

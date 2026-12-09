@@ -13,7 +13,7 @@ function fake(change: Partial<SignSteps> & { releasesList?: Release[]; recordAtS
   const steps: SignSteps = {
     env,
     platform: 'linux',
-    keysPath: '/home/op/.switchboard/amo.env',
+    keysPath: '/home/op/.volant/amo.env',
     fileMode: () => null,
     loadEnvFile: (path) => void calls.push(`load ${path}`),
     uncommitted: () => false,
@@ -26,7 +26,7 @@ function fake(change: Partial<SignSteps> & { releasesList?: Release[]; recordAtS
     files: () => ['2170cace57234e8a8e3f-0.0.1.441399.xpi', `2170cace57234e8a8e3f-${VERSION}.xpi`],
     copy: (from, to) => void calls.push(`copy ${from} ${to}`),
     remove: (dir) => void calls.push(`remove ${dir}`),
-    signedFile: '/repo/extensions/firefox/switchboard-firefox-signed.xpi',
+    signedFile: '/repo/extensions/firefox/volant-firefox-signed.xpi',
     writeRecord: (signed) => {
       record = signed;
       calls.push(`record ${signed.version} ${signed.commit}`);
@@ -48,14 +48,14 @@ describe('signAndRelease', () => {
   it('signs, keeps the signed file with its record, removes the temporary folder and releases at the commit', () => {
     const { steps, calls } = fake();
 
-    expect(signAndRelease(steps)).toBe(`Signed version ${VERSION}: /repo/extensions/firefox/switchboard-firefox-signed.xpi, released as firefox-v${VERSION}.`);
+    expect(signAndRelease(steps)).toBe(`Signed version ${VERSION}: /repo/extensions/firefox/volant-firefox-signed.xpi, released as firefox-v${VERSION}.`);
     expect(calls).toEqual([
       'sign /tmp/sign-1',
       'forget',
-      `copy /tmp/sign-1/2170cace57234e8a8e3f-${VERSION}.xpi /repo/extensions/firefox/switchboard-firefox-signed.xpi`,
+      `copy /tmp/sign-1/2170cace57234e8a8e3f-${VERSION}.xpi /repo/extensions/firefox/volant-firefox-signed.xpi`,
       `record ${VERSION} ${COMMIT}`,
       'remove /tmp/sign-1',
-      `release firefox-v${VERSION} /repo/extensions/firefox/switchboard-firefox-signed.xpi ${COMMIT} | Firefox extension ${VERSION} | Signed by addons.mozilla.org as an unlisted add-on, built from ${COMMIT}.`,
+      `release firefox-v${VERSION} /repo/extensions/firefox/volant-firefox-signed.xpi ${COMMIT} | Firefox extension ${VERSION} | Signed by addons.mozilla.org as an unlisted add-on, built from ${COMMIT}.`,
     ]);
   });
 
@@ -63,17 +63,17 @@ describe('signAndRelease', () => {
     const loaded = fake({ fileMode: () => 0o100600 });
 
     signAndRelease(loaded.steps);
-    expect(loaded.calls[0]).toBe('load /home/op/.switchboard/amo.env');
+    expect(loaded.calls[0]).toBe('load /home/op/.volant/amo.env');
 
     const open = fake({ fileMode: () => 0o100644 });
 
-    expect(() => signAndRelease(open.steps)).toThrow('Other users can read /home/op/.switchboard/amo.env. Run: chmod 600 /home/op/.switchboard/amo.env');
+    expect(() => signAndRelease(open.steps)).toThrow('Other users can read /home/op/.volant/amo.env. Run: chmod 600 /home/op/.volant/amo.env');
     expect(open.calls).toEqual([]);
 
     const windows = fake({ fileMode: () => 0o100666, platform: 'win32' });
 
     signAndRelease(windows.steps);
-    expect(windows.calls[0]).toBe('load /home/op/.switchboard/amo.env');
+    expect(windows.calls[0]).toBe('load /home/op/.volant/amo.env');
   });
 
   it('refuses without keys, with uncommitted changes, an unpushed commit, or a version already released, before signing', () => {
@@ -120,7 +120,7 @@ describe('signAndRelease', () => {
     });
 
     expect(() => signAndRelease(readOnly.steps)).toThrow(
-      `Version ${VERSION} is signed in /tmp/sign-1/2170cace57234e8a8e3f-${VERSION}.xpi, but it could not be kept as /repo/extensions/firefox/switchboard-firefox-signed.xpi: EACCES: permission denied`,
+      `Version ${VERSION} is signed in /tmp/sign-1/2170cace57234e8a8e3f-${VERSION}.xpi, but it could not be kept as /repo/extensions/firefox/volant-firefox-signed.xpi: EACCES: permission denied`,
     );
     expect(readOnly.calls).toEqual(['sign /tmp/sign-1', 'forget']);
 
@@ -149,7 +149,7 @@ describe('signAndRelease', () => {
     const waiting = { version: '0.0.1.441300', commit: 'old' };
     const pending = fake({ recordAtStart: waiting, releasesList: [{ tag: 'firefox-v0.0.1.441300', draft: true }] });
 
-    expect(() => signAndRelease(pending.steps)).toThrow('Version 0.0.1.441300 is signed but not released. Release it first: npm run release --workspace @switchboard/firefox');
+    expect(() => signAndRelease(pending.steps)).toThrow('Version 0.0.1.441300 is signed but not released. Release it first: npm run release --workspace @volant/firefox');
     expect(pending.calls).toEqual([]);
 
     const released = fake({ recordAtStart: waiting, releasesList: [{ tag: 'firefox-v0.0.1.441300', draft: false }] });
@@ -165,7 +165,7 @@ describe('signAndRelease', () => {
       },
     });
 
-    expect(() => signAndRelease(failed.steps)).toThrow(`Version ${VERSION} is signed in /repo/extensions/firefox/switchboard-firefox-signed.xpi, but the release failed; gh's output above says why. To try again, run: npm run release --workspace @switchboard/firefox`);
+    expect(() => signAndRelease(failed.steps)).toThrow(`Version ${VERSION} is signed in /repo/extensions/firefox/volant-firefox-signed.xpi, but the release failed; gh's output above says why. To try again, run: npm run release --workspace @volant/firefox`);
     expect(failed.calls).toContain(`record ${VERSION} ${COMMIT}`);
     expect(failed.steps.readRecord()).toEqual({ version: VERSION, commit: COMMIT });
   });
@@ -177,8 +177,8 @@ describe('release', () => {
   it('releases the recorded version at its commit, replacing a draft a failed release left', () => {
     const fresh = recorded();
 
-    expect(release(fresh.steps)).toBe(`Signed version ${VERSION}: /repo/extensions/firefox/switchboard-firefox-signed.xpi, released as firefox-v${VERSION}.`);
-    expect(fresh.calls).toEqual([`release firefox-v${VERSION} /repo/extensions/firefox/switchboard-firefox-signed.xpi ${COMMIT} | Firefox extension ${VERSION} | Signed by addons.mozilla.org as an unlisted add-on, built from ${COMMIT}.`]);
+    expect(release(fresh.steps)).toBe(`Signed version ${VERSION}: /repo/extensions/firefox/volant-firefox-signed.xpi, released as firefox-v${VERSION}.`);
+    expect(fresh.calls).toEqual([`release firefox-v${VERSION} /repo/extensions/firefox/volant-firefox-signed.xpi ${COMMIT} | Firefox extension ${VERSION} | Signed by addons.mozilla.org as an unlisted add-on, built from ${COMMIT}.`]);
 
     const draft = recorded({ releasesList: [{ tag: `firefox-v${VERSION}`, draft: true }] });
 
@@ -192,7 +192,7 @@ describe('release', () => {
     expect(release(done.steps)).toBe(`Version ${VERSION} is already released as firefox-v${VERSION}.`);
     expect(done.calls).toEqual([]);
 
-    expect(() => release(fake().steps)).toThrow('/repo/extensions/firefox/switchboard-firefox-signed.xpi has no record of its version. Sign it with npm run sign');
+    expect(() => release(fake().steps)).toThrow('/repo/extensions/firefox/volant-firefox-signed.xpi has no record of its version. Sign it with npm run sign');
 
     const failing = recorded({
       releasesList: [{ tag: `firefox-v${VERSION}`, draft: true }],
@@ -201,7 +201,7 @@ describe('release', () => {
       },
     });
 
-    expect(() => release(failing.steps)).toThrow('To try again, run: npm run release --workspace @switchboard/firefox');
+    expect(() => release(failing.steps)).toThrow('To try again, run: npm run release --workspace @volant/firefox');
   });
 });
 

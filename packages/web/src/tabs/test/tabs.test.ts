@@ -15,7 +15,7 @@ import type { LocalTab } from '../../files/localFiles.js';
 import { mount } from '../../shell/island.js';
 import { act } from 'preact/test-utils';
 import { frameLink } from '../linkTab.js';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 const artifact = (n: number): ArtifactView => ({ path: `chat/a${n}.md`, owner: 'o', kind: 'notes', title: `A ${n}`, ext: 'md', type: 'markdown', updatedAt: n });

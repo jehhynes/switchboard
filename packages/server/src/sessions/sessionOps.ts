@@ -1,8 +1,8 @@
-import { SESSION_ENDED, sessionViewOf } from '@switchboard/domain/providers/provider';
-import type { ProviderDeclarations, ProviderKind, SessionOps } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import { SESSION_ENDED, sessionViewOf } from '@volant/domain/providers/provider';
+import type { ProviderDeclarations, ProviderKind, SessionOps } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import type { SessionQueries } from '../db/sessions.js';
-import type { Registry } from '@switchboard/shared/registry';
+import type { Registry } from '@volant/shared/registry';
 import { folderRefusal } from './sessionStarts.js';
 
 /** The operations the session's provider can run on it now; none for a provider that is not registered. */
@@ -54,5 +54,5 @@ export function sessionResumes(
 
 /** Why the page cannot resume a session its provider has no resume for: the reason its view gives for taking no messages. */
 function cannotResume(providers: ProviderDeclarations, session: Session): string {
-  return sessionViewOf(providers, session).noMessages ?? 'Switchboard cannot resume this session from the page.';
+  return sessionViewOf(providers, session).noMessages ?? 'Volant Code cannot resume this session from the page.';
 }

@@ -50,7 +50,7 @@ describe('verified trees', gitTimeout, () => {
     const tree = cleanTree(dir, key)!;
     const file = verifiedFile(dir);
 
-    expect(file.replaceAll('\\', '/')).toBe(join(dir, '.git', 'switchboard-verified').replaceAll('\\', '/'));
+    expect(file.replaceAll('\\', '/')).toBe(join(dir, '.git', 'volant-verified').replaceAll('\\', '/'));
     expect(passed(file, tree)).toBe(false);
     recordPass(file, tree);
     expect(passed(file, tree)).toBe(true);
@@ -111,7 +111,7 @@ describe('verified trees', gitTimeout, () => {
     const git = (...args: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } }).trim();
     const file = verifiedFile(dir);
     const other = checkKey('verify', { version: 'v0.0.0', platform: process.platform, arch: process.arch });
-    const staged = checkKey(verifyProfile({ SWITCHBOARD_NAMES_STAGED: '1' }));
+    const staged = checkKey(verifyProfile({ VOLANT_NAMES_STAGED: '1' }));
 
     expect(checkKey(verifyProfile({}))).toBe(key);
     expect(staged).not.toBe(key);

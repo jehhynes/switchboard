@@ -15,7 +15,7 @@ const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'w
 describe('the pre-commit hook with only workspace files staged', gitTimeout, () => {
   const PRECOMMIT = fileURLToPath(new URL('../../../tools/precommit.mjs', import.meta.url));
   // The hook's `narrow` list names web and server.
-  const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/server': '@switchboard/server', 'packages/claude': '@switchboard/claude' };
+  const WORKSPACES = { 'packages/core': '@volant/core', 'packages/web': '@volant/web', 'packages/server': '@volant/server', 'packages/claude': '@volant/claude' };
 
   /**
    * A scratch repository with four workspaces that have no build, typecheck or test scripts, committed, and `files` written and staged.
@@ -50,11 +50,11 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
   }
 
   it('fails on the boundary rule when a staged workspace file imports a module', () => {
-    const { status, output } = commitHook({ 'packages/web/src/a.ts': "import { claudeFile } from '@switchboard/claude';\nexport const a = claudeFile;\n" });
+    const { status, output } = commitHook({ 'packages/web/src/a.ts': "import { claudeFile } from '@volant/claude';\nexport const a = claudeFile;\n" });
 
     expect(status).toBe(1);
     expect(output).toContain('pre-commit: code that breaks the boundary rule');
-    expect(output).toContain("packages/web/src/a.ts imports @switchboard/claude: only a composition root imports a module: apps/server, and the page's and the extension's entry files");
+    expect(output).toContain("packages/web/src/a.ts imports @volant/claude: only a composition root imports a module: apps/server, and the page's and the extension's entry files");
   });
 
   it('fails on the boundary rule when a staged workspace file compares with an implementation name', () => {
@@ -79,10 +79,10 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
   });
 
   it('refuses a core test importing a workspace outside its declared dependencies', () => {
-    const { status, output } = commitHook({ 'packages/core/test/new.test.ts': "import '@switchboard/web';\n" });
+    const { status, output } = commitHook({ 'packages/core/test/new.test.ts': "import '@volant/web';\n" });
 
     expect(status).toBe(1);
     expect(output).toContain('pre-commit: undeclared core test dependencies');
-    expect(output).toContain('packages/core/test/new.test.ts imports @switchboard/web, absent from packages/core/package.json dependencies and switchboard.testDependencies');
+    expect(output).toContain('packages/core/test/new.test.ts imports @volant/web, absent from packages/core/package.json dependencies and volant.testDependencies');
   });
 });

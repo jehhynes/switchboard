@@ -1,4 +1,4 @@
-import { TRIAGE_FIELDS } from '@switchboard/domain/settings/sections';
+import { TRIAGE_FIELDS } from '@volant/domain/settings/sections';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
 
@@ -10,4 +10,4 @@ function triageFields(): Section[] {
   ];
 }
 
-export const TRIAGE = fixedPage('Work', 'triage', 'Triage', 'How Switchboard chooses a playbook for each new ticket.', triageFields, ['triage']);
+export const TRIAGE = fixedPage('Work', 'triage', 'Triage', 'How Volant Code chooses a playbook for each new ticket.', triageFields, ['triage']);

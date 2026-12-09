@@ -1,4 +1,4 @@
-import type { LimitReading } from '@switchboard/domain/model';
+import type { LimitReading } from '@volant/domain/model';
 import type { TranscriptFile } from '../transcript/file.js';
 
 /** How much of a transcript's end is read for the current turn's limit lines (mechanics M100). */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { linkKindRegistry } from '@switchboard/domain/links/linkKinds';
-import { githubLinkKinds } from '@switchboard/github/links';
+import { linkKindRegistry } from '@volant/domain/links/linkKinds';
+import { githubLinkKinds } from '@volant/github/links';
 import { startBackground } from '../../background.js';
 import { startExternal } from '../../external.js';
 import { githubHandlers } from '../../github/background.js';
@@ -66,10 +66,10 @@ describe('background handlers', () => {
     expect(runtime[0]!({ type: 'snooze', url: 'https://github.com/acme/project/issues/1', until: null }, {}, () => {})).toBe(false);
     expect(runtime[0]!({ type: 'unsnooze', url: 'https://github.com/acme/project/issues/1' }, {}, () => {})).toBe(false);
     expect(await request(external[0]!, { type: 'links' }, { origin: 'https://server.example.com' })).toEqual({ links: true });
-    expect(await request(external[0]!, { type: 'links' }, { origin: 'https://other.example.com' })).toEqual({ error: 'Only the Switchboard page can ask this.' });
+    expect(await request(external[0]!, { type: 'links' }, { origin: 'https://other.example.com' })).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(await request(external[0]!, { type: 'unknown' })).toBeNull();
     for (const type of ['iframe-enable', 'iframe-disable', 'iframe-check', 'iframe-launch']) {
-      expect(await request(external[0]!, { type })).toEqual({ error: 'Only the Switchboard page can enable the iframe experiment.' });
+      expect(await request(external[0]!, { type })).toEqual({ error: 'Only the Volant Code page can enable the iframe experiment.' });
     }
   });
 });

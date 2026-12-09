@@ -1,37 +1,37 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { adhocIdentity } from '@switchboard/domain/sources/builtInSources';
-import { switchboardFolderOf } from '@switchboard/core/folders/paths';
+import { adhocIdentity } from '@volant/domain/sources/builtInSources';
+import { volantFolderOf } from '@volant/core/folders/paths';
 import { ticketKey } from '../read-model/rows.js';
 import type { KeyLabels } from '../read-model/rows.js';
 import type { WorkItemView } from '../read-model/snapshot.js';
 
 /**
- * A work item's VS Code window (PRD R71). `name` names the workspace file and ends the window title, as `sb:<name>`, which tells the
+ * A work item's VS Code window (PRD R71). `name` names the workspace file and ends the window title, as `vc:<name>`, which tells the
  * window apart; `title` is the ticket title, which starts it. The first folder never changes for a name.
  */
 export interface CodeWindow {
   name: string;
   title: string;
   folders: string[];
-  /** The window's `.code-workspace` file, `<Switchboard folder>/windows/<name>.code-workspace`; null for a folder window, which has none. */
+  /** The window's `.code-workspace` file, `<Volant Code folder>/windows/<name>.code-workspace`; null for a folder window, which has none. */
   file: string | null;
 }
 
-/** Where the item windows' workspace files are, `<Switchboard folder>/windows`. */
+/** Where the item windows' workspace files are, `<Volant Code folder>/windows`. */
 export function windowsDir(home: string): string {
-  return join(switchboardFolderOf(home), 'windows');
+  return join(volantFolderOf(home), 'windows');
 }
 
 /**
- * The workspace file's text: the folders, a `window.title` of the ticket title, the active editor and `sb:<name>`, and
+ * The workspace file's text: the folders, a `window.title` of the ticket title, the active editor and `vc:<name>`, and
  * `extensions.ignoreRecommendations`, because VS Code keeps a dismissed recommendation prompt per workspace, so each new item window would
  * ask again (M50). VS Code reads every `$` in a title as the start of a variable and drops the text up to a later `}`, so the ticket title's
  * `$` becomes a fullwidth `＄`.
  */
 export function workspaceText(window: CodeWindow): string {
-  const title = `${window.title.replaceAll('$', '＄')}\${separator}\${activeEditorShort}\${separator}sb:${window.name}`;
+  const title = `${window.title.replaceAll('$', '＄')}\${separator}\${activeEditorShort}\${separator}vc:${window.name}`;
 
   return `${JSON.stringify({ folders: window.folders.map((path) => ({ path })), settings: { 'window.title': title, 'window.titleSeparator': ' · ', 'extensions.ignoreRecommendations': true } }, null, 2)}\n`;
 }

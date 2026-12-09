@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { EXTENSION_PORT } from '@switchboard/shared/folders/serverRecord';
+import { EXTENSION_PORT } from '@volant/shared/folders/serverRecord';
 import { waitForExtension, withExtensionBrowser } from './extension-browser.mjs';
 
 const extensions = resolve(import.meta.dirname, '../../../extensions');
@@ -59,7 +59,7 @@ async function run(socket, onClose) {
       return result.result.value;
     };
     await go(board);
-    const toggle = "document.querySelector('.switchboard-snoozed-toggle')";
+    const toggle = "document.querySelector('.volant-snoozed-toggle')";
     const card = "document.querySelector('[data-board-card-id=\"88050488\"]')";
     await waitForExtension('Snoozed card toggle', () => evaluate(toggle + "?.textContent === 'Show 1 snoozed card'"));
     assert.equal(await evaluate('getComputedStyle(' + card + ').display'), 'none');
@@ -68,7 +68,7 @@ async function run(socket, onClose) {
     console.log('Firefox shows the snoozed card when its board toggle is pressed.');
 
     await go(issue);
-    const toggleSidebar = "document.querySelector('[data-switchboard-layout=\"sidebarHidden\"]')";
+    const toggleSidebar = "document.querySelector('[data-volant-layout=\"sidebarHidden\"]')";
     const sidebar = "getComputedStyle(document.querySelector('[data-testid=\"issue-viewer-metadata-container\"]')).display";
     await waitForExtension('Sidebar toggle', () => evaluate('!!' + toggleSidebar));
     assert.notEqual(await evaluate(sidebar), 'none');
@@ -85,7 +85,7 @@ async function run(socket, onClose) {
   await Promise.race([smoke(), failure]);
 }
 await withExtensionBrowser({
-  command: process.env.SWITCHBOARD_FIREFOX || 'firefox',
+  command: process.env.VOLANT_FIREFOX || 'firefox',
   args(profile, port) {
     const prefs = {
       'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': port,

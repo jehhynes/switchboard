@@ -1,4 +1,4 @@
-import type { TerminalDescriptor } from '@switchboard/domain/contract/provider';
+import type { TerminalDescriptor } from '@volant/domain/contract/provider';
 
 /** A provider's terminal as the server describes it: some of its CLI's dark theme colours, each with its light theme colour. */
 export const TERMINAL: TerminalDescriptor = {

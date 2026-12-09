@@ -1,9 +1,9 @@
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { ConversationReply } from '@switchboard/domain/conversation/conversation';
-import type { ConversationChange, ConversationSink, SessionLog, Via } from '@switchboard/domain/contract/conversation';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { ConversationReply } from '@volant/domain/conversation/conversation';
+import type { ConversationChange, ConversationSink, SessionLog, Via } from '@volant/domain/contract/conversation';
 import type { ConversationQueries } from '../db/conversation.js';
-import { parseReply } from '@switchboard/shared/conversation/replyTags';
-import type { ArtifactTag, ReplyState } from '@switchboard/shared/conversation/replyTags';
+import { parseReply } from '@volant/shared/conversation/replyTags';
+import type { ArtifactTag, ReplyState } from '@volant/shared/conversation/replyTags';
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
 export interface ConversationDeps {
@@ -195,7 +195,7 @@ export class ConversationLog implements ConversationSink, SessionLog {
     }
   }
 
-  /** A note of Switchboard's own in the conversation, such as a change it found in the session's settings. */
+  /** A note of Volant Code's own in the conversation, such as a change it found in the session's settings. */
   note(text: string): void {
     const id = `r-${this.deps.newId()}`;
 

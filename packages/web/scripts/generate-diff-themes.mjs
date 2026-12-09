@@ -1,4 +1,4 @@
-// Writes the diff viewer's Shiki (TextMate) themes, src/diff/themes/sb-*.json, from VS Code's own Dark Modern and Light Modern theme files,
+// Writes the diff viewer's Shiki (TextMate) themes, src/diff/themes/vc-*.json, from VS Code's own Dark Modern and Light Modern theme files,
 // following their "include" chain, so its syntax colours are VS Code's (architecture.md § Web page). Run it again after a VS Code upgrade:
 // node scripts/generate-diff-themes.mjs "<VS Code>/resources/app/extensions/theme-defaults/themes"
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -29,7 +29,7 @@ const git = {
   light: { 'gitDecoration.addedResourceForeground': '#587c0c', 'gitDecoration.deletedResourceForeground': '#ad0707', 'gitDecoration.modifiedResourceForeground': '#895503' },
 };
 mkdirSync('src/diff/themes', { recursive: true });
-for (const [name, file, type] of [['sb-dark-modern', 'dark_modern.json', 'dark'], ['sb-light-modern', 'light_modern.json', 'light']]) {
+for (const [name, file, type] of [['vc-dark-modern', 'dark_modern.json', 'dark'], ['vc-light-modern', 'light_modern.json', 'light']]) {
   const t = load(file);
   const theme = { name, type, colors: { ...git[type], ...t.colors }, tokenColors: t.tokenColors };
   theme.fg = theme.colors['editor.foreground'];

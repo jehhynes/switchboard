@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChangesList, CommitInfo, StackData, StackLink } from '@switchboard/shared/routes/changeRoutes';
+import type { ChangesList, CommitInfo, StackData, StackLink } from '@volant/shared/routes/changeRoutes';
 import { branchCommits, comparePoints, compareRange } from '../rangeModel.js';
 
 const BASE = '0123456789abcdef0123456789abcdef01234567';

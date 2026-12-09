@@ -3,7 +3,7 @@ import type { Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createConnection } from 'node:net';
-import { answers } from '@switchboard/core/folders/answers';
+import { answers } from '@volant/core/folders/answers';
 import { Host } from './host.js';
 import { closePseudoTerminal, releasePseudoTerminal } from './close.js';
 import { loadNodePty } from './nodePty.js';
@@ -21,7 +21,7 @@ function option(name: string): string | undefined {
   return process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
 }
 
-/** One holder.log line in the server log's format (as logLine in @switchboard/core writes it): time, level, text. */
+/** One holder.log line in the server log's format (as logLine in @volant/core writes it): time, level, text. */
 function log(message: string, level: 'error' | 'warn' | 'info' = 'info'): void {
   process.stdout.write(`${new Date().toISOString()} ${level.padEnd(5)} ${message}\n`);
 }
@@ -36,8 +36,8 @@ function listen(address: string): Promise<Server | null> {
 }
 
 /** Holds the single-instance lock, or null when another live holder holds it. */
-async function holdLock(switchboardFolder: string): Promise<Server | null> {
-  const address = holderLockAddress(switchboardFolder);
+async function holdLock(volantFolder: string): Promise<Server | null> {
+  const address = holderLockAddress(volantFolder);
   const held = await listen(address);
 
   if (held !== null || process.platform === 'win32') {
@@ -55,9 +55,9 @@ async function holdLock(switchboardFolder: string): Promise<Server | null> {
 }
 
 /** Whether the holder named by the record accepts connections. */
-async function recordAnswers(switchboardFolder: string): Promise<boolean> {
+async function recordAnswers(volantFolder: string): Promise<boolean> {
   try {
-    const record = parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8'));
+    const record = parseHolderRecord(readFileSync(recordPath(volantFolder), 'utf8'));
 
     return (
       record !== null &&
@@ -76,10 +76,10 @@ async function recordAnswers(switchboardFolder: string): Promise<boolean> {
 }
 
 /** Removes the record only while it is this process's, so a successor's record stays. */
-function removeRecord(switchboardFolder: string): void {
+function removeRecord(volantFolder: string): void {
   try {
-    if (parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8'))?.pid === process.pid) {
-      rmSync(recordPath(switchboardFolder), { force: true });
+    if (parseHolderRecord(readFileSync(recordPath(volantFolder), 'utf8'))?.pid === process.pid) {
+      rmSync(recordPath(volantFolder), { force: true });
     }
   } catch {
     // No record to remove.
@@ -87,28 +87,28 @@ function removeRecord(switchboardFolder: string): void {
 }
 
 async function main(): Promise<void> {
-  const switchboardFolder = option('switchboard-folder');
+  const volantFolder = option('volant-folder');
 
-  if (switchboardFolder === undefined || switchboardFolder === '') {
-    console.error('Usage: holder.js --switchboard-folder=<Switchboard folder> [--build=<build>]');
+  if (volantFolder === undefined || volantFolder === '') {
+    console.error('Usage: holder.js --volant-folder=<Volant Code folder> [--build=<build>]');
     process.exit(2);
   }
 
-  mkdirSync(switchboardFolder, { recursive: true });
+  mkdirSync(volantFolder, { recursive: true });
 
   // A holder ended by force can hold its pipe for a moment after its exit.
-  let lock = await holdLock(switchboardFolder);
+  let lock = await holdLock(volantFolder);
 
   for (let attempt = 0; lock === null && attempt < 10; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 200));
 
-    if (!(await recordAnswers(switchboardFolder))) {
-      lock = await holdLock(switchboardFolder);
+    if (!(await recordAnswers(volantFolder))) {
+      lock = await holdLock(volantFolder);
     }
   }
 
   if (lock === null) {
-    log('Another terminal holder holds the lock of this Switchboard folder; exiting.');
+    log('Another terminal holder holds the lock of this Volant Code folder; exiting.');
     process.exit(0);
   }
 
@@ -127,7 +127,7 @@ async function main(): Promise<void> {
     log(`Exiting: ${reason}`);
     sampler.stop();
     await host?.endAll();
-    removeRecord(switchboardFolder);
+    removeRecord(volantFolder);
     await host?.close();
     lock.close();
     process.exit(0);
@@ -166,7 +166,7 @@ async function main(): Promise<void> {
 
   const port = await host.listen();
 
-  await writeRecord(switchboardFolder, { protocol: PROTOCOL, build, port, token, pid: process.pid, startedAt: new Date().toISOString() });
+  await writeRecord(volantFolder, { protocol: PROTOCOL, build, port, token, pid: process.pid, startedAt: new Date().toISOString() });
   sampler.start();
   idle(0);
 
@@ -174,7 +174,7 @@ async function main(): Promise<void> {
     process.on(signal, () => void exit(`it received ${signal}`));
   }
 
-  log(`Listening on 127.0.0.1:${port} for ${switchboardFolder} (protocol ${PROTOCOL}, Node.js ${process.version}).`);
+  log(`Listening on 127.0.0.1:${port} for ${volantFolder} (protocol ${PROTOCOL}, Node.js ${process.version}).`);
 }
 
 // A crash would end every held session, so an unexpected error is logged and the holder keeps running.

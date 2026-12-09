@@ -1,9 +1,9 @@
-import type { ProviderSessionView } from '@switchboard/domain/contract/provider';
-import type { ReportTool } from '@switchboard/domain/reports/reports';
-import type { Session } from '@switchboard/domain/model';
+import type { ProviderSessionView } from '@volant/domain/contract/provider';
+import type { ReportTool } from '@volant/domain/reports/reports';
+import type { Session } from '@volant/domain/model';
 import type { TicketHistory } from '../db/store.js';
-import type { Registry } from '@switchboard/shared/registry';
-import { TICKET_HISTORY } from '@switchboard/shared/routes/historyRoutes';
+import type { Registry } from '@volant/shared/registry';
+import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { CATEGORIES, historyView } from './history.js';

@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 import { build } from 'esbuild';
-import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/list/icons';
+import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@volant/core/list/icons';
 
 import { chromeManifestText } from './src/manifest.mjs';
 
@@ -15,14 +15,17 @@ for (const file of ['github/content.css', 'embedding/iframeHost.html']) {
 }
 
 copyFileSync(createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.ttf'), 'dist/codicon.ttf');
-// Switchboard's extra icons, a second face of the codicon family in content.css, with their licence.
+// Volant Code's extra icons, a second face of the codicon family in content.css, with their licence.
 copyFileSync(join(ICONS_DIR, ICON_FONT), `dist/${ICON_FONT}`);
-copyFileSync(join(ICONS_DIR, ICON_LICENSE), 'dist/switchboard-icons-LICENSE.txt');
+copyFileSync(join(ICONS_DIR, ICON_LICENSE), 'dist/volant-icons-LICENSE.txt');
 
-copyFileSync('assets/switchboard.ico', 'dist/switchboard.ico');
+// The Volant Code icon set (assets/brand/README.md): its Windows icon, with 16 to 256 px, and its PNGs, pixel-fitted through 44 px.
+const BRAND = '../../assets/brand';
+
+copyFileSync(`${BRAND}/pwa/volant-code.ico`, 'dist/volant.ico');
 
 for (const size of [16, 32, 48, 128, 256]) {
-  copyFileSync(`assets/icon-${size}.png`, `dist/icon-${size}.png`);
+  copyFileSync(`${BRAND}/png/icon-${size}.png`, `dist/icon-${size}.png`);
 }
 
 await build({

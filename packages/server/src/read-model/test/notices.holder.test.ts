@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readModel } from '../readModel.js';
 import type { Notice } from '../notices.js';
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import { item, NOW, session, snapshot } from '../../test/viewFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 
 /** Where the tests' item windows keep their workspace files. */
-const W = 'C:\\Users\\op\\.switchboard\\windows';
+const W = 'C:\\Users\\op\\.volant\\windows';
 describe('readModel holder notice (architecture.md § Restarting the holder)', () => {
   const held = (session: string, patch: Partial<HeldSession> = {}): HeldSession => ({ terminal: session, session, role: 'agent', label: '', workItemId: 7, key: 'gh 107', nativeSessionId: null, cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false, ...patch });
   const older = { build: 'aaaaaaaaaaaaaaaa', installed: 'bbbbbbbbbbbbbbbb', older: true, restart: null };
@@ -33,7 +33,7 @@ describe('readModel holder notice (architecture.md § Restarting the holder)', (
     expect(holderOf(view)).toEqual({
       id: 'holder-older:bbbbbbbbbbbbbbbb',
       class: 'action',
-      text: 'Switchboard runs held sessions on an older build. Restart to update; the 3 sessions stop and resume.',
+      text: 'Volant Code runs held sessions on an older build. Restart to update; the 3 sessions stop and resume.',
       dismiss: 'kept',
       action: {
         kind: 'holder-restart',
@@ -50,12 +50,12 @@ describe('readModel holder notice (architecture.md § Restarting the holder)', (
 
     const one = readModel(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(one)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update; the session stops and resumes.');
+    expect(holderOf(one)?.text).toBe('Volant Code runs held sessions on an older build. Restart to update; the session stops and resumes.');
     expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the held session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
 
     const none = readModel(snapshot([], { holder: older }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(none)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update.');
+    expect(holderOf(none)?.text).toBe('Volant Code runs held sessions on an older build. Restart to update.');
     expect(confirmOf(holderOf(none))?.detail).toBe('No held session is running.');
     expect(confirmOf(holderOf(readModel(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS)))?.detail).toBe('1 held session ends and is not resumed.');
     expect(holderOf(readModel(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W, LINK_KINDS, WORK_ACTIONS))?.id).toBe('holder-older:cccccccccccccccc');
@@ -65,12 +65,12 @@ describe('readModel holder notice (architecture.md § Restarting the holder)', (
     const items = [item(7, { sessions: [session({ id: 's1', state: 'idle' })] }), item(8, { sessions: [session({ id: 's2', workItemId: 8, state: 'running' })] })];
     const view = readModel(snapshot(items, { holder: older, held: [held('s1'), held('s2/console', { session: 's2', role: 'console', workItemId: 8, key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(view)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update; the session stops and resumes.');
+    expect(holderOf(view)?.text).toBe('Volant Code runs held sessions on an older build. Restart to update; the session stops and resumes.');
     expect(confirmOf(holderOf(view))?.detail).toBe('Restarting stops the held session and resumes it on the installed build. 1 Console terminal ends; its session keeps running.');
 
     const consoles = readModel(snapshot([items[1]!], { holder: older, held: [held('s2/console', { session: 's2', role: 'console', workItemId: 8 }), held('s3/console', { session: 's3', role: 'console', workItemId: 9 })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(consoles)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update.');
+    expect(holderOf(consoles)?.text).toBe('Volant Code runs held sessions on an older build. Restart to update.');
     expect(confirmOf(holderOf(consoles))?.detail).toBe('2 Console terminals end; their sessions keep running.');
   });
 

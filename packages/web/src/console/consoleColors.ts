@@ -4,34 +4,34 @@
  * console drawn in light colours (mechanics M106, M126).
  */
 
-import type { TerminalColorMap } from '@switchboard/shared/routes/sessionInputRoutes';
+import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes';
 
 /** xterm.js's theme options and the page's terminal variables for them, which theme.css sets in both schemes. */
 export const TERMINAL_VARIABLES: Readonly<Record<string, string>> = {
-  background: '--sb-terminal-background',
-  foreground: '--sb-terminal-foreground',
-  cursor: '--sb-terminal-cursor',
-  cursorAccent: '--sb-terminal-background',
-  selectionBackground: '--sb-terminal-selection',
-  black: '--sb-terminal-black',
-  red: '--sb-terminal-red',
-  green: '--sb-terminal-green',
-  yellow: '--sb-terminal-yellow',
-  blue: '--sb-terminal-blue',
-  magenta: '--sb-terminal-magenta',
-  cyan: '--sb-terminal-cyan',
-  white: '--sb-terminal-white',
-  brightBlack: '--sb-terminal-bright-black',
-  brightRed: '--sb-terminal-bright-red',
-  brightGreen: '--sb-terminal-bright-green',
-  brightYellow: '--sb-terminal-bright-yellow',
-  brightBlue: '--sb-terminal-bright-blue',
-  brightMagenta: '--sb-terminal-bright-magenta',
-  brightCyan: '--sb-terminal-bright-cyan',
-  brightWhite: '--sb-terminal-bright-white',
-  scrollbarSliderBackground: '--sb-scrollbar',
-  scrollbarSliderHoverBackground: '--sb-scrollbar-hover',
-  scrollbarSliderActiveBackground: '--sb-scrollbar-active',
+  background: '--vc-terminal-background',
+  foreground: '--vc-terminal-foreground',
+  cursor: '--vc-terminal-cursor',
+  cursorAccent: '--vc-terminal-background',
+  selectionBackground: '--vc-terminal-selection',
+  black: '--vc-terminal-black',
+  red: '--vc-terminal-red',
+  green: '--vc-terminal-green',
+  yellow: '--vc-terminal-yellow',
+  blue: '--vc-terminal-blue',
+  magenta: '--vc-terminal-magenta',
+  cyan: '--vc-terminal-cyan',
+  white: '--vc-terminal-white',
+  brightBlack: '--vc-terminal-bright-black',
+  brightRed: '--vc-terminal-bright-red',
+  brightGreen: '--vc-terminal-bright-green',
+  brightYellow: '--vc-terminal-bright-yellow',
+  brightBlue: '--vc-terminal-bright-blue',
+  brightMagenta: '--vc-terminal-bright-magenta',
+  brightCyan: '--vc-terminal-bright-cyan',
+  brightWhite: '--vc-terminal-bright-white',
+  scrollbarSliderBackground: '--vc-scrollbar',
+  scrollbarSliderHoverBackground: '--vc-scrollbar-hover',
+  scrollbarSliderActiveBackground: '--vc-scrollbar-active',
 };
 
 /**

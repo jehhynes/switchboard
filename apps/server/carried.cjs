@@ -1,4 +1,4 @@
-// The builds server.js install copies into the Switchboard folder (architecture.md § Server lifecycle): the server bundle, the terminal holder with its
+// The builds server.js install copies into the Volant Code folder (architecture.md § Server lifecycle): the server bundle, the terminal holder with its
 // native module, Mermaid, the web page's diff viewer and the browser extension, listed in release.json. apps/server/build.cjs writes them to
 // apps/server/dist/install for npm run install-local.
 const crypto = require('node:crypto');
@@ -97,7 +97,7 @@ function writeRelease(outdir) {
 }
 
 /**
- * Copies the files the Switchboard folder's web folder takes: Mermaid's self-contained build, which sets `globalThis.mermaid`, so diagrams draw offline;
+ * Copies the files the Volant Code folder's web folder takes: Mermaid's self-contained build, which sets `globalThis.mermaid`, so diagrams draw offline;
  * the web page's diff viewer, built by packages/web into its own folder with a manifest; and the browser extension's unpacked build, which the
  * web page offers for download.
  */
@@ -135,7 +135,7 @@ function carriedConfigs(outdir, version) {
   const release = after('release', () => writeRelease(out));
 
   return [
-    { ...common, entryPoints: { server: 'src/main.ts' }, define: { __SWITCHBOARD_VERSION__: JSON.stringify(version) }, outdir: out, sourcemap: true, plugins: [release] },
+    { ...common, entryPoints: { server: 'src/main.ts' }, define: { __VOLANT_VERSION__: JSON.stringify(version) }, outdir: out, sourcemap: true, plugins: [release] },
     // The terminal holder runs on the operator's Node.js because node-pty is a native module (mechanics M76).
     // node-pty stays outside the bundle: it loads its binaries, a worker script and a console-list agent from its own folder.
     // After each build, watch mode included, the folder gets node-pty and a new manifest, so it can be installed.

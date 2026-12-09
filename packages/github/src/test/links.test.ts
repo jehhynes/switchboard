@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { knownLinkView, linkKindRegistry, linksIn, linkView } from '@switchboard/domain/links/linkKinds';
-import type { LinkContext } from '@switchboard/domain/contract/linkKind';
+import { knownLinkView, linkKindRegistry, linksIn, linkView } from '@volant/domain/links/linkKinds';
+import type { LinkContext } from '@volant/domain/contract/linkKind';
 import { githubLinkKinds } from '../links.js';
 
 const kinds = linkKindRegistry(githubLinkKinds);

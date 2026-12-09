@@ -1,15 +1,15 @@
-import { awaitsRecheck } from '@switchboard/domain/list/group';
-import type { ApprovalState, Session, WorkItem } from '@switchboard/domain/model';
-import type { StopReason, StopTarget } from '@switchboard/domain/contract/provider';
+import { awaitsRecheck } from '@volant/domain/list/group';
+import type { ApprovalState, Session, WorkItem } from '@volant/domain/model';
+import type { StopReason, StopTarget } from '@volant/domain/contract/provider';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
-import { keptWhenDone, returnsToApproval } from '@switchboard/domain/transitions/approval';
-import { statusChangePatch } from '@switchboard/domain/transitions/domain';
-import type { StatusPatch } from '@switchboard/domain/transitions/domain';
-import { TURN_ENDED } from '@switchboard/domain/transitions/observation';
-import { waitsOnLimit } from '@switchboard/domain/transitions/limit';
-import { stopSession } from '@switchboard/domain/transitions/sessionStop';
-import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
+import { keptWhenDone, returnsToApproval } from '@volant/domain/transitions/approval';
+import { statusChangePatch } from '@volant/domain/transitions/domain';
+import type { StatusPatch } from '@volant/domain/transitions/domain';
+import { TURN_ENDED } from '@volant/domain/transitions/observation';
+import { waitsOnLimit } from '@volant/domain/transitions/limit';
+import { stopSession } from '@volant/domain/transitions/sessionStop';
+import type { StopSession } from '@volant/domain/transitions/sessionStop';
 
 // A work item's status changes and the held-session ends they cause. Each area that settles a work item calls these after its own writes
 // (architecture.md § Transitions).

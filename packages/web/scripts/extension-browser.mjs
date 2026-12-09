@@ -65,7 +65,7 @@ export async function withExtensionBrowser({ command, args, respond, portFile, r
     const connection = await startTwice(command, async () => {
       interrupted.signal.throwIfAborted();
       launch = undefined;
-      profile = mkdtempSync(join(tmpdir(), 'switchboard-extension-'));
+      profile = mkdtempSync(join(tmpdir(), 'volant-extension-'));
       try {
         launch = launchBrowser(command, args(profile, proxy.address().port));
         const port = await checkWait(command + ' startup', async (signal) => {

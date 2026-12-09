@@ -1,9 +1,9 @@
 import { ADHOC_COMMANDS } from '../transitions/adhocStore.js';
 import type { AdhocStore, PromptContext } from '../transitions/adhocStore.js';
-import type { PromptEvent } from '@switchboard/domain/transitions/adhoc';
-import type { CommandFact } from '@switchboard/domain/transitions/commandHistory';
-import type { SourceCommand, SourceCommands } from '@switchboard/domain/transitions/domain';
-import type { RunScheduleEvent } from '@switchboard/domain/transitions/schedule';
+import type { PromptEvent } from '@volant/domain/transitions/adhoc';
+import type { CommandFact } from '@volant/domain/transitions/commandHistory';
+import type { SourceCommand, SourceCommands } from '@volant/domain/transitions/domain';
+import type { RunScheduleEvent } from '@volant/domain/transitions/schedule';
 import { SCHEDULE_COMMANDS } from '../transitions/scheduleStore.js';
 import type { ScheduleContext, ScheduleStore } from '../transitions/scheduleStore.js';
 

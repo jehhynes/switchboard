@@ -1,22 +1,22 @@
-import type { BoardTicket } from '@switchboard/shared/routes/extensionRoutes';
-import type { ProviderDescriptor } from '@switchboard/shared/routes/newSessionRoutes';
-import type { Provider } from '@switchboard/domain/model';
-import type { LinkView } from '@switchboard/domain/contract/linkKind';
-import type { SourceIcon } from '@switchboard/shared/routes/listHeaderRoutes';
-import { stateStale } from '@switchboard/domain/conversation/conversation';
-import { markOf, turnOf } from '@switchboard/domain/list/group';
-import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/shared/list/marks';
-import type { Mark } from '@switchboard/shared/list/marks';
-import { wakeText } from '@switchboard/shared/list/snooze';
-import { linkKey, linkView, type LinkKinds } from '@switchboard/domain/links/linkKinds';
+import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
+import type { ProviderDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import type { Provider } from '@volant/domain/model';
+import type { LinkView } from '@volant/domain/contract/linkKind';
+import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import { stateStale } from '@volant/domain/conversation/conversation';
+import { markOf, turnOf } from '@volant/domain/list/group';
+import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
+import type { Mark } from '@volant/shared/list/marks';
+import { wakeText } from '@volant/shared/list/snooze';
+import { linkKey, linkView, type LinkKinds } from '@volant/domain/links/linkKinds';
 import { heldTexts } from '../sessions/held.js';
 import { offersOn } from '../work-item-actions/workActions.js';
 import type { ActionRow, WorkActions } from '../work-item-actions/workActions.js';
 import { pageActions } from '../work-item-actions/pageActions.js';
-import type { PageAction } from '@switchboard/shared/routes/workItemActionRoutes';
+import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import { pageOpens } from '../work-item-actions/pageOpens.js';
 import type { PageOpen } from '../work-item-actions/pageOpens.js';
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import { boardTicketsOf } from './boardTickets.js';
 import { noticesOf } from './notices.js';
 import type { InfoNotice, Notice, PageNotice } from './notices.js';
@@ -158,7 +158,7 @@ export interface PageHeader {
 export interface ReadModel extends Omit<PageHeader, 'notices'> {
   groups: PageListGroup[];
   /**
-   * The bell's notices (architecture.md § Web page, List header): settings, playbook, hook and source errors, what an unconfigured Switchboard
+   * The bell's notices (architecture.md § Web page, List header): settings, playbook, hook and source errors, what an unconfigured Volant Code
    * folder lacks, held sessions without a work item, and the terminal holder's.
    */
   notices: Notice[];

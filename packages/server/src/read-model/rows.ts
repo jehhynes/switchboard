@@ -1,18 +1,18 @@
-import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@switchboard/domain/list/group';
+import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, reviewOrder, triageLabel, turnOf, waitsOnQuestion } from '@volant/domain/list/group';
 import type { FlowEvent } from '../flow/flow.js';
-import type { SourcePlugin } from '@switchboard/domain/contract/source';
-import type { TicketBlocker } from '@switchboard/domain/model';
-import type { LinkContext } from '@switchboard/domain/contract/linkKind';
-import { builtInSource, folderKey } from '@switchboard/domain/sources/builtInSources';
-import { waitsOnLimit } from '@switchboard/domain/transitions/limit';
-import { knownLinkView } from '@switchboard/domain/links/linkKinds';
-import type { LinkKinds } from '@switchboard/domain/links/linkKinds';
-import { timeAt } from '@switchboard/shared/time';
-import type { Group } from '@switchboard/shared/list/marks';
+import type { SourcePlugin } from '@volant/domain/contract/source';
+import type { TicketBlocker } from '@volant/domain/model';
+import type { LinkContext } from '@volant/domain/contract/linkKind';
+import { builtInSource, folderKey } from '@volant/domain/sources/builtInSources';
+import { waitsOnLimit } from '@volant/domain/transitions/limit';
+import { knownLinkView } from '@volant/domain/links/linkKinds';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
+import { timeAt } from '@volant/shared/time';
+import type { Group } from '@volant/shared/list/marks';
 import type { Notice, NoticeAction } from './notices.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 
-// Imports only types and browser-safe core modules, so a browser bundle can import it through `@switchboard/server/rows`.
+// Imports only types and browser-safe core modules, so a browser bundle can import it through `@volant/server/rows`.
 
 /** A short age such as `40s`, `5m`, `2h` or `3d`. */
 export function age(since: number, now: number): string {
@@ -73,7 +73,7 @@ export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKe
   const builtIn = builtInSource(item.ticket.source);
   const detail = [
     stops ? 'Its running session is stopped.' : null,
-    `Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and ${item.providerLabels[item.latestProvider] ?? item.latestProvider}'s session files stay.`,
+    `Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and ${item.providerLabels[item.latestProvider] ?? item.latestProvider}'s session files stay.`,
     builtIn === null ? 'The ticket gets a new work item only when it is assigned to you again.' : builtIn.nextWorkItem,
   ];
 
@@ -83,7 +83,7 @@ export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKe
 type ShownSession = WorkItemView['sessions'][number];
 
 /**
- * A session Switchboard runs, held in the terminal holder or on Codex's app-server, including one whose end has not finished or failed, so Stop session
+ * A session Volant Code runs, held in the terminal holder or on Codex's app-server, including one whose end has not finished or failed, so Stop session
  * stays offered.
  */
 export function isStoppableSession(session: ShownSession | null): session is ShownSession & { shortId: string } {
@@ -380,7 +380,7 @@ export function waitTexts(item: WorkItemView): { text: string; title: string }[]
   return item.waits.map((wait) => {
     switch (wait.kind) {
       case 'slot':
-        return { text: `Waits to start · ${wait.used} of ${wait.limit} sessions running`, title: `Switchboard starts at most ${wait.limit} sessions at once (Settings › Sessions); this one starts when fewer are running.` };
+        return { text: `Waits to start · ${wait.used} of ${wait.limit} sessions running`, title: `Volant Code starts at most ${wait.limit} sessions at once (Settings › Sessions); this one starts when fewer are running.` };
       case 'session': {
         const owner = wait.ownItem ? 'its session' : wait.playbook ?? 'the ad-hoc session';
 
@@ -420,7 +420,7 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
 
   const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The provider is limiting requests.' : 'The session stopped at a usage limit.')];
 
-  // A session Switchboard does not hold, such as one an earlier server ran outside the holder, has nothing to continue; its blocked setup shows the
+  // A session Volant Code does not hold, such as one an earlier server ran outside the holder, has nothing to continue; its blocked setup shows the
   // reset until it passes, for Retry.
   if (!session.view.held) {
     return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, 'Retry setup after the reset.'].join('\n') }];
@@ -430,15 +430,15 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
     return [];
   }
 
-  const attempts = limit.attempts === 0 ? [] : [`Switchboard sent continue ${limit.attempts} ${limit.attempts === 1 ? 'time' : 'times'}.`];
+  const attempts = limit.attempts === 0 ? [] : [`Volant Code sent continue ${limit.attempts} ${limit.attempts === 1 ? 'time' : 'times'}.`];
 
   if (limit.cli && item.limitContinues !== null && limit.resetsAt !== null && limit.attempts === 0) {
-    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${item.limitContinues} after the reset; Switchboard continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
+    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${item.limitContinues} after the reset; Volant Code continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
   }
 
   const verb = limit.resetsAt === null || limit.attempts > 0 ? 'retries' : 'resumes';
 
-  return [{ text: `${limitWord(limit)} · ${verb} ${limitTime(limit.nextAt, now)}`, title: [...lines, `Switchboard continues it at ${limitTime(limit.nextAt, now, true)}.`, ...attempts].join('\n') }];
+  return [{ text: `${limitWord(limit)} · ${verb} ${limitTime(limit.nextAt, now)}`, title: [...lines, `Volant Code continues it at ${limitTime(limit.nextAt, now, true)}.`, ...attempts].join('\n') }];
 }
 
 /** The open issues blocking a ticket whose work has not queued, for line 3 of an open work item's or pool ticket's row (PRD R90). */
@@ -597,7 +597,7 @@ export function errorNotices(snapshot: Snapshot): Notice[] {
   ];
 }
 
-/** What an unconfigured Switchboard folder is missing, said plainly, as the bell's notices; each clears once configured. */
+/** What an unconfigured Volant Code folder is missing, said plainly, as the bell's notices; each clears once configured. */
 export function setupNotices(snapshot: Snapshot): Notice[] {
   // The path is joined with the separator the folder already uses.
   const settings = `${snapshot.configDir}${snapshot.configDir.includes('\\') ? '\\' : '/'}settings.json`;

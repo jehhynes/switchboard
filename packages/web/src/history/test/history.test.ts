@@ -4,9 +4,9 @@ import { startPage } from '../../main.js';
 import { earlierLabel, EMPTY_HISTORY_UI, entryShown, expandable, historyAction, historyStates, historyUrl, needsYou, renderHistory, renderStatesDialog, stateIndex, stateOption, stateStep, RUN_LIMIT } from '../history.js';
 import type { HistoryHead, HistoryOpen } from '../history.js';
 import { html } from '../../test/html.js';
-import type { StateView } from '@switchboard/shared/routes/conversationRoutes';
-import type { HistoryCategory, HistoryEntry, HistoryView } from '@switchboard/shared/routes/historyRoutes';
-import type { PageGroup, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import type { StateView } from '@volant/shared/routes/conversationRoutes';
+import type { HistoryCategory, HistoryEntry, HistoryView } from '@volant/shared/routes/historyRoutes';
+import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, resizeTo, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -65,7 +65,7 @@ const view = (patch: Partial<HistoryView> = {}): HistoryView => ({
         entry('c', T0 + 24 * 60 * MINUTE, { refused: 'Not now.', lines: ['gh 78 moved'] }),
       ],
     },
-    { key: 'ticket', workItemId: null, title: 'Ticket', status: '', tone: null, facts: [], prompt: 'Fix the badge', entries: [entry('t', T0, { category: 'ticket', text: 'Switchboard first saw the ticket' })] },
+    { key: 'ticket', workItemId: null, title: 'Ticket', status: '', tone: null, facts: [], prompt: 'Fix the badge', entries: [entry('t', T0, { category: 'ticket', text: 'Volant Code first saw the ticket' })] },
   ],
   ...patch,
 });
@@ -275,7 +275,7 @@ describe("the page's History (architecture.md § Web page)", () => {
     expect(root.querySelector('[data-entry="b"] button.hist-link')?.getAttribute('data-action')).toBe('history-folder');
     expect(root.querySelector('[data-entry="b"] button.hist-link')?.getAttribute('title')).toBe('D:/w1\nOpens the work item in VS Code.');
     expect(historyUrl({ label: 'f', icon: 'file', title: '', open: { type: 'openUrl', url: 'D:/report.md' } })).toBeNull();
-    // A file opens in a file tab, a session in the conversation by its work item and Switchboard ID; a session without them opens nowhere.
+    // A file opens in a file tab, a session in the conversation by its work item and Volant Code ID; a session without them opens nowhere.
     expect(historyAction({ label: 'f', icon: 'file', title: '', open: { type: 'openUrl', url: 'D:/report.md' } })).toEqual({ 'data-action': 'history-file', 'data-path': 'D:/report.md' });
     // A web link carries its label, which names its link tab.
     expect(historyAction({ label: 'PR #9', icon: 'git-pull-request', title: '', open: { type: 'openUrl', url: 'https://x.test/9' } })).toEqual({ 'data-action': 'history-open', 'data-url': 'https://x.test/9', 'data-label': 'PR #9' });
@@ -501,7 +501,7 @@ describe("the page's History tab in use", () => {
     await rendered();
     expect(histories()).toEqual([77, 77]);
     expect(root.querySelector('.hist-error')?.textContent).toBe('That did not work. Try again.');
-    expect(warn.mock.calls).toEqual([['Switchboard: /v1/conversation/page-history answered in another form: view: sections: [0] entries: [0] body: Expected text.']]);
+    expect(warn.mock.calls).toEqual([['Volant Code: /v1/conversation/page-history answered in another form: view: sections: [0] entries: [0] body: Expected text.']]);
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
     page.close();
   });
@@ -516,7 +516,7 @@ describe("the page's History tab in use", () => {
     await rendered();
     await vi.waitFor(() => expect(root.querySelector('.opening-failed')?.textContent).toContain('That did not work. Try again.'));
     // The page's first open, of work item 1, got the same answer.
-    expect(warn.mock.calls).toEqual(Array(2).fill(['Switchboard: /v1/conversation/select answered in another form: scopeGen: Expected a number.']));
+    expect(warn.mock.calls).toEqual(Array(2).fill(['Volant Code: /v1/conversation/select answered in another form: scopeGen: Expected a number.']));
     warn.mockRestore();
     answers['/select'] = { status: 200, body: { scopeGen: 2 } };
     root.querySelector<HTMLElement>('.opening-failed [data-action="open-retry"]')!.click();
@@ -685,7 +685,7 @@ describe("the page's History tab in use", () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     let { page, source } = start();
-    const kept = () => JSON.parse(localStorage.getItem('switchboard.tabs') ?? '{}') as Record<string, { parts: { history?: unknown }; tab?: string }>;
+    const kept = () => JSON.parse(localStorage.getItem('volant.tabs') ?? '{}') as Record<string, { parts: { history?: unknown }; tab?: string }>;
 
     await hello(source);
     await openTab();
@@ -790,7 +790,7 @@ describe("the page's History tab in use", () => {
     await flush();
     // Back on work item 1, History shows again, and Changes, open only as the fallback before, is neither kept open nor read.
     expect(root.querySelector('#detail [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
-    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)['w1']).toMatchObject({ parts: { repository: { changes: false }, history: { history: true } } });
+    expect(JSON.parse(localStorage.getItem('volant.tabs')!)['w1']).toMatchObject({ parts: { repository: { changes: false }, history: { history: true } } });
     expect(changesReads()).toBe(reads);
     page.close();
   });

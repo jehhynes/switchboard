@@ -21,7 +21,7 @@ export interface QuestionOption {
 export interface Question {
   number: number | null;
   slug: string;
-  /** Whether the session wrote the slug, rather than Switchboard deriving it. */
+  /** Whether the session wrote the slug, rather than Volant Code deriving it. */
   written: boolean;
   topic: string | null;
   text: string;

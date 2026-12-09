@@ -62,7 +62,7 @@ describe('parseLine on messages', () => {
     expect(enqueue('Your claude.ai usage is available again before the usage-limit reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.')).toMatchObject({ entry: null });
     expect(enqueue('/rate-limit-options please')).toMatchObject({ entry: { kind: 'sent', text: '/rate-limit-options please' } });
     expect(enqueue(`${resumed} Then push.`)).toMatchObject({ entry: { kind: 'sent' } });
-    // Switchboard's own continue text, which it types as a message of its own (architecture.md § Rate limits).
+    // Volant Code's own continue text, which it types as a message of its own (architecture.md § Rate limits).
     expect(enqueue('Your usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.')).toMatchObject({ entry: { kind: 'sent' } });
     // Received as a slash command from the operator, it is theirs.
     expect(parseLine(JSON.stringify({ type: 'user', uuid: 'u', timestamp: at, origin: { kind: 'human' }, message: { content: '<command-name>/rate-limit-options</command-name>\n<command-args></command-args>' } }))).toMatchObject({ entry: { kind: 'message', text: '/rate-limit-options' } });

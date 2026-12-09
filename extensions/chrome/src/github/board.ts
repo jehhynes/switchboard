@@ -1,12 +1,12 @@
 /** How often an open board reads the snoozed tickets again. */
 export const REFRESH_MS = 60_000;
 
-const SNOOZED = 'data-switchboard-snoozed';
-const SHOWN = 'data-switchboard-shown';
-const LIST = 'data-switchboard-rows';
-const HOLDER = 'data-switchboard-toggle';
-const HIDDEN_ROWS = '--switchboard-hidden-rows';
-const TOGGLE = 'switchboard-snoozed-toggle';
+const SNOOZED = 'data-volant-snoozed';
+const SHOWN = 'data-volant-shown';
+const LIST = 'data-volant-rows';
+const HOLDER = 'data-volant-toggle';
+const HIDDEN_ROWS = '--volant-hidden-rows';
+const TOGGLE = 'volant-snoozed-toggle';
 
 /** Elements that show a project, as a board's columns or a table's rows; the content script acts only while one is on the page. */
 export const PROJECT = '[data-board-column], #project-items-region';
@@ -84,15 +84,15 @@ function setToggle(list: Element, name: string, count: number, noun: string, sho
     // The group is read on click, because GitHub keeps a group's list when the group is renamed.
     button.addEventListener('click', (event) => {
       event.stopPropagation();
-      onToggle(button.dataset['switchboardGroup'] ?? '');
+      onToggle(button.dataset['volantGroup'] ?? '');
     });
     // A table's header row sorts, collapses or drags on GitHub's own pointer handlers.
     button.addEventListener('pointerdown', (event) => event.stopPropagation());
     toggle = button;
   }
 
-  if ((toggle as HTMLElement).dataset['switchboardGroup'] !== name) {
-    (toggle as HTMLElement).dataset['switchboardGroup'] = name;
+  if ((toggle as HTMLElement).dataset['volantGroup'] !== name) {
+    (toggle as HTMLElement).dataset['volantGroup'] = name;
   }
 
   if (list.lastElementChild !== toggle) {

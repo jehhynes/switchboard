@@ -166,7 +166,7 @@ describe('triage', () => {
       cwd: 'D:/git/widgets',
       prompt: 'Answer Issue 1.\nContext 1',
       contract: CONTRACT('s1', QUESTION_REPORTS),
-      name: 'switchboard · dev:question · github 1',
+      name: 'volant · dev:question · github 1',
       permissionMode: 'plan',
       model: 'opus',
       providerRecord: heldRecord(false),
@@ -367,7 +367,7 @@ describe('setup', () => {
     const [triage] = h.poll(issue('15619'));
     const start = only(h.triaged(triage, 'dev:develop'), 'start-session');
 
-    expect(start).toMatchObject({ kind: 'setup', cwd: 'D:/git/widgets', name: 'switchboard · setup · github 15619', permissionMode: 'auto', model: null });
+    expect(start).toMatchObject({ kind: 'setup', cwd: 'D:/git/widgets', name: 'volant · setup · github 15619', permissionMode: 'auto', model: null });
     expect(start).toMatchObject({ prompt: '/init-worktree 15619', contract: CONTRACT(start.sessionId, FINISHING_REPORTS) });
     expect(h.item(1)).toMatchObject({ status: 'setup', taskPrompt: null });
 
@@ -401,7 +401,7 @@ describe('setup', () => {
 
     expect(release).toMatchObject({ type: 'stop-session', sessionId: setup, reason: 'release' });
 
-    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619', prompt: '/sb-plan 15619', contract: CONTRACT(task.sessionId, FINISHING_REPORTS), name: 'switchboard · dev:develop · github 15619' });
+    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619', prompt: '/sb-plan 15619', contract: CONTRACT(task.sessionId, FINISHING_REPORTS), name: 'volant · dev:develop · github 15619' });
     expect(h.status(1)).toBe('running');
   });
 

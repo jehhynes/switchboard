@@ -50,8 +50,8 @@ describe('takeLock', () => {
   });
 
   it('keeps the named pipe older builds lock on Windows', () => {
-    expect(lockAddress('C:/Users/Ada/.switchboard', 'holder-install', 'win32')).toBe(
-      `\\\\.\\pipe\\switchboard-holder-install-${createHash('sha256').update(win32.resolve('c:\\users\\ada\\.switchboard')).digest('hex').slice(0, 16)}`,
+    expect(lockAddress('C:/Users/Ada/.volant', 'holder-install', 'win32')).toBe(
+      `\\\\.\\pipe\\volant-holder-install-${createHash('sha256').update(win32.resolve('c:\\users\\ada\\.volant')).digest('hex').slice(0, 16)}`,
     );
   });
 });

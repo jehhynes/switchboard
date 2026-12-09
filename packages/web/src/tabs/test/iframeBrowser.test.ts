@@ -3,8 +3,8 @@ import { IframeBrowser, canInstallExtension, colorAlpha, frameCover } from '../i
 import { frameLink, frameUrl, frameLinks } from '../linkTab.js';
 import { linksSlice } from '../linksSlice.js';
 import { Store } from '../../shell/store.js';
-import { FRAME_HOLES_MAX } from '@switchboard/shared/routes/embedding';
-import type { PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
+import { FRAME_HOLES_MAX } from '@volant/shared/routes/embedding';
+import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { h } from 'preact';
 import { BrowserPane } from '../browserPane.js';
@@ -168,7 +168,7 @@ describe('embedded browser tabs', () => {
     expect(r.browser.select('https://not-a-tab.example.com/')).toBe(false);
     expect(r.browser.selected).toBe('https://example.com/');
     r.draw(row(), false);
-    expect(r.host.textContent).toContain('Install the Switchboard browser extension');
+    expect(r.host.textContent).toContain('Install the Volant Code browser extension');
     const buttons = (): HTMLButtonElement[] => [...r.host.querySelectorAll('button')];
     expect(buttons().map((button) => button.textContent)).toEqual(['Open in a browser tab', 'Get the browser extension', 'Retry']);
     buttons()[0]!.click(); buttons()[1]!.click();

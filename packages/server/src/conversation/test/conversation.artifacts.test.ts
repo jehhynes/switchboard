@@ -2,20 +2,20 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail } from '@switchboard/domain/list/group';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
-import type { Session as StoredSession } from '@switchboard/domain/model';
-import { BACKGROUND_DETAIL, ClaudeTitles, ClaudeTranscripts, PERMISSION_PROMPT, projectSlug, START_PROMPT, heldRecord } from '@switchboard/claude';
-import { CodexTitles, threadRecord } from '@switchboard/codex';
-import { HolderClient } from '@switchboard/holder';
-import { Host } from '@switchboard/holder/host';
+import { backgroundDetail } from '@volant/domain/list/group';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { Session as StoredSession } from '@volant/domain/model';
+import { BACKGROUND_DETAIL, ClaudeTitles, ClaudeTranscripts, PERMISSION_PROMPT, projectSlug, START_PROMPT, heldRecord } from '@volant/claude';
+import { CodexTitles, threadRecord } from '@volant/codex';
+import { HolderClient } from '@volant/holder';
+import { Host } from '@volant/holder/host';
 import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
-import type { ConversationAdapter, ConversationChanged } from '@switchboard/domain/contract/conversation';
-import type { TitleReader } from '@switchboard/domain/contract/provider';
-import type { InputOutcome } from '@switchboard/claude';
+import type { ConversationAdapter, ConversationChanged } from '@volant/domain/contract/conversation';
+import type { TitleReader } from '@volant/domain/contract/provider';
+import type { InputOutcome } from '@volant/claude';
 import { readModel, pageList } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
@@ -74,7 +74,7 @@ describe('ConversationService artifacts', () => {
       tracked: () => true,
       now: () => NOW,
       newId: () => 'id',
-      switchboardFolder: join(dir, '.switchboard'),
+      volantFolder: join(dir, '.volant'),
       artifactTagged: (cwd, real) => tagged.push([cwd, real]),
       log: (line) => logged.push(line),
     }));
@@ -119,7 +119,7 @@ describe('ConversationService artifacts', () => {
     const report = join(real, 'research', 'report', 'summary.md');
     const page = join(real, 'w12', 'plans', 'page.html');
 
-    for (const [path, text] of [[report, '---\nkind: research\ntitle: Speech engines\n---\n'], [page, '<title>Page</title>'], [join(real, 'w12', 'plans', 'page', 'a.png'), ''], [join(real, 'w12', 'plans', 'secret.txt'), ''], [join(real, 'w12', '.git', 'config'), ''], [join(real, '.switchboard', 'server.json'), '{}'], [join(real, 'w12', '.wip', 'artifacts', 'w2', 'chat', 'copy.md'), '']] as const) {
+    for (const [path, text] of [[report, '---\nkind: research\ntitle: Speech engines\n---\n'], [page, '<title>Page</title>'], [join(real, 'w12', 'plans', 'page', 'a.png'), ''], [join(real, 'w12', 'plans', 'secret.txt'), ''], [join(real, 'w12', '.git', 'config'), ''], [join(real, '.volant', 'server.json'), '{}'], [join(real, 'w12', '.wip', 'artifacts', 'w2', 'chat', 'copy.md'), '']] as const) {
       mkdirSync(join(path, '..'), { recursive: true });
       writeFileSync(path, text);
     }
@@ -131,7 +131,7 @@ describe('ConversationService artifacts', () => {
     const mine = openPage(2);
     const others = openPage(3);
 
-    tag('s2', [{ path: report.replaceAll('\\', '/') }, { path: 'plans/page.html', title: 'The page', kind: 'demo' }, { path: 'plans/missing.md' }, { path: '.git/config' }, { path: join(real, '.switchboard', 'server.json') }, { path: '.wip/artifacts/w2/chat/copy.md' }, { path: 'plans' }]);
+    tag('s2', [{ path: report.replaceAll('\\', '/') }, { path: 'plans/page.html', title: 'The page', kind: 'demo' }, { path: 'plans/missing.md' }, { path: '.git/config' }, { path: join(real, '.volant', 'server.json') }, { path: '.wip/artifacts/w2/chat/copy.md' }, { path: 'plans' }]);
 
     expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page]);
     // Each file a tag named is offered to Explore with its session's folder, which learns its folder when git ignores it; refused tags are not.
@@ -142,7 +142,7 @@ describe('ConversationService artifacts', () => {
     expect(logged).toEqual(expect.arrayContaining([
       'session s2: artifact tag "plans/missing.md" ignored: no such file',
       'session s2: artifact tag ".git/config" ignored: in a .git folder',
-      `session s2: artifact tag ${JSON.stringify(join(real, '.switchboard', 'server.json'))} ignored: in the Switchboard folder`,
+      `session s2: artifact tag ${JSON.stringify(join(real, '.volant', 'server.json'))} ignored: in the Volant Code folder`,
       'session s2: artifact tag ".wip/artifacts/w2/chat/copy.md" ignored: in the artifact folder, which lists it already',
       'session s2: artifact tag "plans" ignored: not a file',
     ]));
@@ -170,7 +170,7 @@ describe('ConversationService artifacts', () => {
     expect(served('@1/summary.md')).toEqual({ path: report, mime: 'text/markdown; charset=utf-8', sandboxed: false, fd: expect.any(Number), size: readFileSync(report).length });
     expect(served('@2/page.html')).toMatchObject({ path: page, sandboxed: true });
     expect(served('@2/page/a.png')).toMatchObject({ path: join(real, 'w12', 'plans', 'page', 'a.png'), mime: 'image/png', size: 0 });
-    // The operator's decision: any file under the tagged file's folder, never .git, the Switchboard folder, or a parent segment.
+    // The operator's decision: any file under the tagged file's folder, never .git, the Volant Code folder, or a parent segment.
     expect(served('@2/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
     expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@2/page/../secret.txt'))).toBeNull();
     expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@2/../.git/config'))).toBeNull();
@@ -178,7 +178,7 @@ describe('ConversationService artifacts', () => {
     tag('s2', [{ path: join(real, 'top.md') }]);
     expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page, join(real, 'top.md')]);
     expect(served('@3/w12/plans/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
-    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@3/.switchboard/server.json'))).toBeNull();
+    expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@3/.volant/server.json'))).toBeNull();
     expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@3/w12/.git/config'))).toBeNull();
     expect(onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@9/summary.md'))).toBeNull();
     expect(onWorkItem(scopes, others.key, (scope) => service.artifactFile(scope, '@1/summary.md'))).toBeNull();

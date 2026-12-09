@@ -3,8 +3,8 @@
 import type { ComponentChildren, RefObject, VNode } from 'preact';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import type { Markup } from '../markdown/markdown.js';
-import type { ChangesList } from '@switchboard/shared/routes/changeRoutes';
-import { FILE_RAW } from '@switchboard/shared/routes/changeRoutes';
+import type { ChangesList } from '@volant/shared/routes/changeRoutes';
+import { FILE_RAW } from '@volant/shared/routes/changeRoutes';
 import { routeUrl } from '../connection/call.js';
 import { rendererOf } from './fileRenderers.js';
 import { CodeView, diffLoader, FileBody, FileHead } from './fileView.js';

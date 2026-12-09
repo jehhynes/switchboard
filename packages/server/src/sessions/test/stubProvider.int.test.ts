@@ -1,18 +1,18 @@
-import type { ClassifyInput, ProviderValues, StartAction, StopAction, ProviderContribution, ProviderPorts, ProviderRuntime } from '@switchboard/domain/contract/provider';
-import type { PolledTicket, SourcePlugin } from '@switchboard/domain/contract/source';
-import type { Session } from '@switchboard/domain/model';
-import type { ConversationPorts } from '@switchboard/domain/contract/conversation';
-import type { NativeRequest } from '@switchboard/shared/routes/sessionRoutes';
-import type { HolderLookup } from '@switchboard/holder';
-import { ROW_ACTION } from '@switchboard/shared/routes/workItemActionRoutes';
-import { ANSWER } from '@switchboard/shared/routes/sessionInputRoutes';
-import { NEW_SESSION, PROVIDER_LIST } from '@switchboard/shared/routes/newSessionRoutes';
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
-import { LOCAL_FILE } from '@switchboard/shared/routes/fileRoutes';
-import { PAGE_LIST } from '@switchboard/shared/routes/listHeaderRoutes';
-import { decodePageEvent } from '@switchboard/shared/routes/pageEvents';
-import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
-import { SEND } from '@switchboard/shared/routes/conversationRoutes';
+import type { ClassifyInput, ProviderValues, StartAction, StopAction, ProviderContribution, ProviderPorts, ProviderRuntime } from '@volant/domain/contract/provider';
+import type { PolledTicket, SourcePlugin } from '@volant/domain/contract/source';
+import type { Session } from '@volant/domain/model';
+import type { ConversationPorts } from '@volant/domain/contract/conversation';
+import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
+import type { HolderLookup } from '@volant/holder';
+import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
+import { ANSWER } from '@volant/shared/routes/sessionInputRoutes';
+import { NEW_SESSION, PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
+import { LOCAL_FILE } from '@volant/shared/routes/fileRoutes';
+import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
+import { decodePageEvent } from '@volant/shared/routes/pageEvents';
+import type { PageEvent } from '@volant/shared/routes/pageEvents';
+import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -124,7 +124,7 @@ function acmeRuntime(ports: ProviderPorts<HolderLookup>, script: AcmeScript): Pr
   };
 }
 
-/** A help desk of Acme's that Switchboard does not ship either: one assigned ticket, whose context is its title. */
+/** A help desk of Acme's that Volant Code does not ship either: one assigned ticket, whose context is its title. */
 const DESK_TICKET: PolledTicket = { sourceKey: '7', ref: 'D-7', repo: '', sourceId: null, title: 'Printer jams', url: 'https://desk.example.com/tickets/7', assigned: true, pool: false, sortAt: null, enteredAt: null };
 const DESK: SourcePlugin = {
   kind: 'acme-desk',
@@ -148,7 +148,7 @@ function decoded(frames: readonly string[]): PageEvent[] {
   });
 }
 
-describe('a provider Switchboard does not ship, with no built-in provider registered', () => {
+describe('a provider Volant Code does not ship, with no built-in provider registered', () => {
   it('drives New session, triage, a start, conversation, a local file, the minute timer, an approval and Stop through the routes, the snapshot worker and the page stream', async () => {
     const folder = temp.home;
 
@@ -222,7 +222,7 @@ describe('a provider Switchboard does not ship, with no built-in provider regist
 
     const row = async () => (await rows()).find((one) => one.workItemId === workItemId);
 
-    // Acme's view says Switchboard holds the session, so the row offers Stop session and shows it running.
+    // Acme's view says Volant Code holds the session, so the row offers Stop session and shows it running.
     await vi.waitFor(async () => expect((await row())?.actions.map((action) => action.id)).toContain('stop'));
     expect((await row())?.mark?.kind).toBe('running');
     expect((app.services.snapshot() as Snapshot).providers.map(({ id: one, label }) => [one, label])).toEqual([['acme', 'Acme']]);

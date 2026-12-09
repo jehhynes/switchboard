@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import { AppServerError, CodexConversationAdapter, threadRecord } from '@switchboard/codex';
-import type { AppServer, AppServerRunner, Json } from '@switchboard/codex';
-import { SUPERSEDED } from '@switchboard/domain/providers/sessionWrites';
-import type { Reservation } from '@switchboard/domain/contract/conversation';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import { AppServerError, CodexConversationAdapter, threadRecord } from '@volant/codex';
+import type { AppServer, AppServerRunner, Json } from '@volant/codex';
+import { SUPERSEDED } from '@volant/domain/providers/sessionWrites';
+import type { Reservation } from '@volant/domain/contract/conversation';
 import { Activity } from '../../activity.js';
 import { sessionView } from '../conversation.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
@@ -351,7 +351,7 @@ describe('Codex context details (architecture.md § Context meter)',()=>{
   });
 });
 
-describe("Codex settings changed outside Switchboard (mechanics M108)",()=>{
+describe("Codex settings changed outside Volant Code (mechanics M108)",()=>{
   const update=(patch:Json={}):Json=>({method:'thread/settings/updated',params:{threadId:'thread-1',threadSettings:{model:'gpt-a',approvalPolicy:'never',approvalsReviewer:'user',sandboxPolicy:{type:'dangerFullAccess'},collaborationMode:{mode:'default',settings:{developer_instructions:'# Collaboration Mode: Default'}},serviceTier:'default',...patch}}});
   const notes=(p:ReturnType<typeof setup>)=>p.store.conversations.latestReplies('s1',50).filter(r=>r.kind==='note').map(r=>r.opening).reverse();
 
@@ -361,16 +361,16 @@ describe("Codex settings changed outside Switchboard (mechanics M108)",()=>{
     p.emit(update());
     expect(notes(p)).toEqual([]);
     p.emit(update({model:'gpt-b'}));
-    expect(notes(p)).toEqual(["The session's Codex settings changed outside Switchboard: model gpt-b (was gpt-a). Every later turn uses them, messages sent from here included."]);
+    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a). Every later turn uses them, messages sent from here included."]);
     p.emit(update({model:'gpt-b'}));
     expect(notes(p)).toHaveLength(1);
     p.emit(update({model:'gpt-b',sandboxPolicy:{type:'workspaceWrite'},approvalPolicy:'on-request',collaborationMode:{mode:'plan',settings:{}}}));
-    expect(notes(p).at(-1)).toBe("The session's Codex settings changed outside Switchboard: model gpt-b (was gpt-a); approvals on-request, reviewed by user (started with never, reviewed by user); sandbox workspace-write (started with danger-full-access); Plan mode. Every later turn uses them, messages sent from here included.");
+    expect(notes(p).at(-1)).toBe("The session's Codex settings changed outside Volant Code: model gpt-b (was gpt-a); approvals on-request, reviewed by user (started with never, reviewed by user); sandbox workspace-write (started with danger-full-access); Plan mode. Every later turn uses them, messages sent from here included.");
     p.emit(update());
-    expect(notes(p).at(-1)).toBe("The session's Codex settings are back to those Switchboard started it with.");
+    expect(notes(p).at(-1)).toBe("The session's Codex settings are back to those Volant Code started it with.");
     // Another session's thread is noted in its own conversation only; an ended session and a runner that cannot tell the start's settings note nothing.
     p.emit({method:'thread/settings/updated',params:{threadId:'thread-2',threadSettings:{model:'gpt-z',approvalPolicy:'untrusted',sandboxPolicy:{type:'dangerFullAccess'}}}});
-    expect(p.store.conversations.latestReplies('s2',50).filter(r=>r.kind==='note').map(r=>r.opening)).toEqual(["The session's Codex settings changed outside Switchboard: approvals untrusted, reviewed by user (started with never, reviewed by user). Every later turn uses them, messages sent from here included."]);
+    expect(p.store.conversations.latestReplies('s2',50).filter(r=>r.kind==='note').map(r=>r.opening)).toEqual(["The session's Codex settings changed outside Volant Code: approvals untrusted, reviewed by user (started with never, reviewed by user). Every later turn uses them, messages sent from here included."]);
     expect(notes(p)).toHaveLength(3);
     p.start(null);
     p.emit(update({sandboxPolicy:{type:'readOnly'}}));
@@ -380,10 +380,10 @@ describe("Codex settings changed outside Switchboard (mechanics M108)",()=>{
     expect(notes(p)).toHaveLength(3);
   });
 
-  it('compares the model with the one Switchboard set',async()=>{
+  it('compares the model with the one Volant Code set',async()=>{
     const p=setup();await p.service.poll();
     p.start({model:'gpt-a',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
     p.emit(update({model:'gpt-c'}));
-    expect(notes(p)).toEqual(["The session's Codex settings changed outside Switchboard: model gpt-c (started with gpt-a). Every later turn uses them, messages sent from here included."]);
+    expect(notes(p)).toEqual(["The session's Codex settings changed outside Volant Code: model gpt-c (started with gpt-a). Every later turn uses them, messages sent from here included."]);
   });
 });

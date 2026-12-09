@@ -5,7 +5,7 @@ import { HostFocus } from './hostFocus.js';
 import { consumeSelection, selectionOf } from './iframeSelection.js';
 import { IframeFrames } from './iframeFrames.js';
 import { IframeHostController } from './iframeHostController.js';
-import type { HostMessage } from '@switchboard/shared/routes/embedding';
+import type { HostMessage } from '@volant/shared/routes/embedding';
 const app = document.querySelector<HTMLIFrameElement>('#app')!;
 const frames = new IframeFrames(document.body);
 const note = document.querySelector<HTMLElement>('#note')!;
@@ -27,7 +27,7 @@ const controller = new IframeHostController({
 let appLoaded = false;
 function selectFromHash(): void {
   if (origin === null || !appLoaded) return;
-  consumeSelection(location.href, (selection) => post({ type: 'switchboard-iframe-select', ...selection }), (url) => history.replaceState(null, '', url));
+  consumeSelection(location.href, (selection) => post({ type: 'volant-iframe-select', ...selection }), (url) => history.replaceState(null, '', url));
 }
 app.addEventListener('load', () => {
   if (app.getAttribute('src') === null) return;
@@ -40,7 +40,7 @@ window.addEventListener('message', (event) => controller.message(event));
 setInterval(() => controller.tick(), 5_000);
 const focus = new HostFocus(
   () => appLoaded && !app.hidden && document.visibilityState !== 'hidden' && document.hasFocus(),
-  (focused) => post({ type: 'switchboard-iframe-focus', focused }),
+  (focused) => post({ type: 'volant-iframe-focus', focused }),
 );
 const reportFocus = (force = false): void => focus.report(force);
 setInterval(() => reportFocus(), 250);
@@ -48,14 +48,14 @@ window.addEventListener('focus', () => reportFocus());
 window.addEventListener('blur', () => setTimeout(() => reportFocus(), 0));
 document.addEventListener('visibilitychange', () => reportFocus());
 const resume = (): void => {
-  if (document.visibilityState !== 'hidden') post({ type: 'switchboard-iframe-resume' });
+  if (document.visibilityState !== 'hidden') post({ type: 'volant-iframe-resume' });
 };
 window.addEventListener('focus', resume);
 document.addEventListener('visibilitychange', resume);
 void (async () => {
   const routes = await readRoutes((url) => fetch(url), chrome.runtime.getURL(REMOTE_FILE));
   if (origin === null || iframePage(`${origin}/page/`, routes.origin) !== origin) {
-    note.textContent = 'This is not a configured Switchboard server. Open the app from its signed-in page.';
+    note.textContent = 'This is not a configured Volant Code server. Open the app from its signed-in page.';
     return;
   }
   const saved = `iframe-host:${origin}`;

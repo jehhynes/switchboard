@@ -1,5 +1,5 @@
 {
-  "name": "@switchboard/core",
+  "name": "@volant/core",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -34,7 +34,7 @@
     "vitest": "^3.2.0"
   },
   "dependencies": {
-    "@switchboard/domain": "*",
-    "@switchboard/shared": "*"
+    "@volant/domain": "*",
+    "@volant/shared": "*"
   }
 }

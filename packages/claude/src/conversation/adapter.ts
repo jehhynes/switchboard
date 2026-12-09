@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { builtInSource } from '@switchboard/domain/sources/builtInSources';
-import { seconds } from '@switchboard/core/log';
-import { sessionName } from '@switchboard/domain/transitions/sessionStart';
-import type { ConversationMessage } from '@switchboard/domain/conversation/conversation';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { Session, Ticket, WorkItem } from '@switchboard/domain/model';
-import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@switchboard/domain/contract/conversation';
-import type { ContextView, ProviderContextDetails, SlashCommand, UsageWindow } from '@switchboard/shared/routes/sessionRoutes';
+import { builtInSource } from '@volant/domain/sources/builtInSources';
+import { seconds } from '@volant/core/log';
+import { sessionName } from '@volant/domain/transitions/sessionStart';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { Session, Ticket, WorkItem } from '@volant/domain/model';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { ContextView, ProviderContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import { joinMessages, pasteText, SessionInput, stepsText } from '../terminal/input.js';
 import type { InputSteps } from '../terminal/input.js';
 import { promptInput, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
@@ -25,7 +25,7 @@ const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send 
  * What the context meter's details say under Usage limit while no window and no limit shows: Claude Code answers every usage read with its
  * windows or fails it, so this shows only where the adapter reads no plan usage (`claudeUsage` left out).
  */
-const CLAUDE_USAGE_NOTE = "Switchboard does not read Claude's plan usage here.";
+const CLAUDE_USAGE_NOTE = "Volant Code does not read Claude's plan usage here.";
 /** How often, and how many times, a turn end waits for Claude Code to write the turn's last lines. */
 const TURN_END_POLL_MS = 50;
 const TURN_END_TRIES = 40;

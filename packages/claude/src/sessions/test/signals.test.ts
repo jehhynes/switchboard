@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MarkerReading, ObservedSession, ProviderEvent, SessionRunner } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
-import { HOLDER_STOPPED } from '@switchboard/domain/transitions/observation';
+import type { MarkerReading, ObservedSession, ProviderEvent, SessionRunner } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
+import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
 import { ClaudeSignals, LIMIT_READ_MS } from '../signals.js';
 import type { ClaudeSignalPorts } from '../signals.js';
 import { projectSlug } from '../transcript.js';
@@ -35,7 +35,7 @@ afterEach(() => {
  * unless a test gives its own, and a projects folder of its own.
  */
 function signals(sessions: Session[], markers: { held?: Record<string, MarkerReading> } = {}, reads: { held?: SessionRunner['observe'] } = {}) {
-  const projects = mkdtempSync(join(tmpdir(), 'switchboard-signals-'));
+  const projects = mkdtempSync(join(tmpdir(), 'volant-signals-'));
   const sent: ProviderEvent[] = [];
   const logs: string[] = [];
   const gone: Array<() => void> = [];
@@ -91,7 +91,7 @@ describe("Claude's signals (PRD R93, R94)", () => {
     expect(s.ports.readRoster).not.toHaveBeenCalled();
   });
 
-  it("asks for no marker of a session Switchboard does not hold, nor of another provider's session", () => {
+  it("asks for no marker of a session Volant Code does not hold, nor of another provider's session", () => {
     const unheld = session({ providerRecord: null });
     const other = session({ id: 's2', provider: 'codex', nativeSessionId: 'thread-2', providerRecord: null });
     const s = signals([unheld, other], { held: { 'native-1': marker('idle'), 'thread-2': marker('idle') } });

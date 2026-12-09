@@ -1,5 +1,5 @@
-import type { Restored } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import type { Restored } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { isHeld } from './record.js';
 
 /** The variable Claude Code sets in its sessions' shells to the ID of the copy that runs (mechanics M63). */
@@ -31,7 +31,7 @@ export class ClaudeReports {
 
     void this.ports.readRoster();
 
-    return `Session ${copy.slice(0, 8)} is not the session Switchboard started, so the report was not recorded.`;
+    return `Session ${copy.slice(0, 8)} is not the session Volant Code started, so the report was not recorded.`;
   }
 
   /** The report contract and the conversation rules after a compaction, and the rules alone after a resume, which keeps the prompt the session started with. */

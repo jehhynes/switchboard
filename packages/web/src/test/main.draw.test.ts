@@ -3,7 +3,7 @@ import MarkdownIt from 'markdown-it';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startPage } from '../main.js';
 import { ARTIFACT_DOCS_KEPT } from '../files/artifactReader.js';
-import type { MessageView, ReplyView } from '@switchboard/shared/routes/conversationRoutes';
+import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
 import { countRenders, rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, questionsOf, serverAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';

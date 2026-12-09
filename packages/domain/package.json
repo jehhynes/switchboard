@@ -1,10 +1,10 @@
 {
-  "name": "@switchboard/domain",
+  "name": "@volant/domain",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Switchboard's domain: tickets, work items, sessions, transitions, playbooks, settings, report tools and the contracts implementations import. Pure: no Node, SQL or implementation names.",
+  "description": "Volant Code's domain: tickets, work items, sessions, transitions, playbooks, settings, report tools and the contracts implementations import. Pure: no Node, SQL or implementation names.",
   "exports": {
     "./*": {
       "source": "./src/*.ts",
@@ -19,12 +19,12 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@switchboard/shared": "*"
+    "@volant/shared": "*"
   },
-  "switchboard": {
+  "volant": {
     "testDependencies": [
-      "@switchboard/claude",
-      "@switchboard/codex"
+      "@volant/claude",
+      "@volant/codex"
     ]
   },
   "devDependencies": {

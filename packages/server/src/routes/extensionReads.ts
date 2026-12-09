@@ -1,4 +1,4 @@
-import { BOARD_TICKETS, IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
+import { BOARD_TICKETS, IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
 import type { Store } from '../db/store.js';
 import type { ReadModel } from '../read-model/readModel.js';
 import { handleExtensionRoute } from './extension.js';

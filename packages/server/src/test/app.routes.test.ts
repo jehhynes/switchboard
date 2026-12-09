@@ -1,10 +1,10 @@
-import { reportTools } from '@switchboard/domain/reports/reports';
+import { reportTools } from '@volant/domain/reports/reports';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import * as extensionRoutes from '@switchboard/shared/routes/extensionRoutes';
-import * as sessionInputRoutes from '@switchboard/shared/routes/sessionInputRoutes';
+import * as extensionRoutes from '@volant/shared/routes/extensionRoutes';
+import * as sessionInputRoutes from '@volant/shared/routes/sessionInputRoutes';
 import { describe, expect, it } from 'vitest';
-import * as controlRoutes from '@switchboard/shared/routes/controlRoutes';
+import * as controlRoutes from '@volant/shared/routes/controlRoutes';
 import { listenHttp } from '../routes/http.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { useAppHome, start, writeSettings } from './appFixtures.js';
@@ -16,7 +16,7 @@ async function routeModules(): Promise<Record<string, unknown>[]> {
   const folder = fileURLToPath(new URL('../../../shared/src/routes', import.meta.url));
   const files = readdirSync(folder).filter((name) => name.endsWith('.ts'));
 
-  return Promise.all(files.map(async (name) => (await import(`@switchboard/shared/routes/${name.replace(/\.ts$/, '')}`)) as Record<string, unknown>));
+  return Promise.all(files.map(async (name) => (await import(`@volant/shared/routes/${name.replace(/\.ts$/, '')}`)) as Record<string, unknown>));
 }
 
 /** Every route the declaration modules declare, by path: each exported route, and the report and claim routes the report tools declare. */
@@ -41,7 +41,7 @@ describe('createServerApp', () => {
       const extra = { route, answer: async () => ({ status: 200, body: {} }) } as unknown as RouteHandler;
 
       try {
-        void listenHttp({ identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, onRestart: () => ({ status: 409, body: { error: 'no' } }), routes: [...app.routes, extra], page: app.page!, conversation: app.conversation!, windowClosed: app.windowClosed! }).then((server) => server.close());
+        void listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, onRestart: () => ({ status: 409, body: { error: 'no' } }), routes: [...app.routes, extra], page: app.page!, conversation: app.conversation!, windowClosed: app.windowClosed! }).then((server) => server.close());
         return false;
       } catch (error) {
         return String(error).includes('declared twice');

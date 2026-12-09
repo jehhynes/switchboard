@@ -3,11 +3,11 @@
 import { device } from '../shell/deviceStorage.js';
 
 /** Where the page keeps each work item's draft. */
-const DRAFTS = 'switchboard.drafts';
+const DRAFTS = 'volant.drafts';
 /** Where the page keeps the work items whose draft holds dictated words. */
-const DICTATED = 'switchboard.dictated';
+const DICTATED = 'volant.dictated';
 /** Where the page keeps New session in this work item…'s draft, by work item, with its provider and opId. */
-const NEW_DRAFTS = 'switchboard.newDrafts';
+const NEW_DRAFTS = 'volant.newDrafts';
 
 /** New session in this work item…'s draft as kept: its provider, its text and the opId its send keeps. */
 export interface KeptNewDraft {

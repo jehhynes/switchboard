@@ -8,14 +8,14 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONTRACT_HOOK_SOURCE, CONTRACT_HOOK_WAIT_MS, contractHookSource, HOOK_SOURCE } from '../hooks.js';
 
-/** The test's environment without the variables the hook reads, so a run inside a Switchboard session's terminal, which sets SWITCHBOARD_LAUNCH, gives the same result. */
-const HOOK_ENV: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'SWITCHBOARD_LAUNCH'));
+/** The test's environment without the variables the hook reads, so a run inside a Volant Code session's terminal, which sets VOLANT_LAUNCH, gives the same result. */
+const HOOK_ENV: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'VOLANT_LAUNCH'));
 
 describe('hook writer', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-hook-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-hook-'));
     writeFileSync(join(dir, 'hook.mjs'), HOOK_SOURCE);
   });
 
@@ -53,7 +53,7 @@ describe('hook writer', () => {
 
   it("records a Code Mode process's launch, and keeps a clear, fork or resume start source across later events of the session ID (mechanics M73, M77)", () => {
     const written = () => JSON.parse(readFileSync(markerPath(), 'utf8'));
-    const held = { ...HOOK_ENV, SWITCHBOARD_LAUNCH: 'launch-1' };
+    const held = { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' };
 
     run({ session_id: 'abc-123', hook_event_name: 'SessionStart', source: 'startup' }, held);
     expect(written()).toMatchObject({ event: 'SessionStart', launch: 'launch-1', startSource: null });
@@ -75,12 +75,12 @@ describe('hook writer', () => {
     }
   });
 
-  it('records no launch or start source for a session without SWITCHBOARD_LAUNCH', () => {
+  it('records no launch or start source for a session without VOLANT_LAUNCH', () => {
     const env = { ...HOOK_ENV };
 
-    delete env['SWITCHBOARD_LAUNCH'];
+    delete env['VOLANT_LAUNCH'];
     run({ session_id: 'abc-123', hook_event_name: 'SessionStart', source: 'clear' }, env);
-    run({ session_id: 'abc-123', hook_event_name: 'Stop' }, { ...env, SWITCHBOARD_LAUNCH: '' });
+    run({ session_id: 'abc-123', hook_event_name: 'Stop' }, { ...env, VOLANT_LAUNCH: '' });
 
     const marker = JSON.parse(readFileSync(markerPath(), 'utf8'));
 
@@ -136,10 +136,10 @@ describe('contract hook', () => {
   let reply: { status: number; body: unknown } | null;
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'switchboard-contract-'));
+    dir = mkdtempSync(join(tmpdir(), 'volant-contract-'));
     writeFileSync(join(dir, 'contract.mjs'), CONTRACT_HOOK_SOURCE);
     requests = [];
-    reply = { status: 200, body: { contract: 'Report to Switchboard with these commands:\n- R stage s1 <stage>' } };
+    reply = { status: 200, body: { contract: 'Report to Volant Code with these commands:\n- R stage s1 <stage>' } };
     httpServer = createServer((request, response) => {
       let text = '';
 
@@ -184,7 +184,7 @@ describe('contract hook', () => {
     const result = await run(compact);
 
     expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'Report to Switchboard with these commands:\n- R stage s1 <stage>' } });
+    expect(JSON.parse(result.stdout)).toEqual({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'Report to Volant Code with these commands:\n- R stage s1 <stage>' } });
     expect(requests).toEqual([{ authorization: 'Bearer t0k', path: '/contract', body: { nativeSessionId: 'native-1', source: 'compact' } }]);
   });
 

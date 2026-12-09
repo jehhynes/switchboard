@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { IFRAME } from '@switchboard/shared/routes/extensionRoutes';
+import { IFRAME } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IframeRules, iframePage, iframeRule, iframePageRule, iframeTab, iframeEnabled, iframeWorkerRule, IFRAME_LEASE_MS } from '../iframe.js';
 import type { IframeLease, IframeRule, IframeSender } from '../iframe.js';
@@ -323,7 +323,7 @@ describe('iframe server checks', () => {
     await vi.waitFor(() => expect(r.state.answers).toHaveLength(1));
     r.state.url = 'https://pc.tail.ts.net/page/';
     r.state.answers[0]!(true);
-    expect(await enabling).toEqual({ error: 'The Switchboard tab navigated away.' });
+    expect(await enabling).toEqual({ error: 'The Volant Code tab navigated away.' });
     expect(r.state.rules).toEqual([]);
     expect(r.state.leases).toEqual({});
   });
@@ -469,7 +469,7 @@ describe('iframe host authentication', () => {
       vi.useRealTimers();
     }
   });
-  it('accepts only the fixed extension host page and its verified Switchboard child', async () => {
+  it('accepts only the fixed extension host page and its verified Volant Code child', async () => {
     const host = 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije/iframeHost.html?origin=https%3A%2F%2Fpc.tail.ts.net';
     expect(iframeTab(host, 'https://pc.tail.ts.net')).toEqual({ origin: 'https://pc.tail.ts.net', hosted: true });
     for (const url of [

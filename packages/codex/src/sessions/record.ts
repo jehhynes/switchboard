@@ -1,4 +1,4 @@
-import type { ProviderRecord, Session } from '@switchboard/domain/model';
+import type { ProviderRecord, Session } from '@volant/domain/model';
 
 /** The developer instructions delivered to a thread: their hash, and the native compaction they were delivered after, if any. */
 export interface DeliveredInstructions {

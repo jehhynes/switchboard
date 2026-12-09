@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { patchLines } from '../changes.js';
 import { quoteText } from '../../files/fileView.js';
 import { treePinned, folderEntries, ignoredSet, isIgnored, newTree } from '../../files/repositoryModel.js';
-import type { ChangesList, StackData, StackLink } from '@switchboard/shared/routes/changeRoutes';
+import type { ChangesList, StackData, StackLink } from '@volant/shared/routes/changeRoutes';
 import { linkInfo } from '../changesTree.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
@@ -401,7 +401,7 @@ describe('the Changes tree', () => {
     fixture.tree().querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
     await rendered();
     expect(view().classList.contains('tree-pinned')).toBe(false);
-    expect(localStorage.getItem('switchboard.changesTreePinned')).toBe('0');
+    expect(localStorage.getItem('volant.changesTreePinned')).toBe('0');
     fixture.root.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
     await rendered();
     expect(view().classList.contains('tree-open')).toBe(true);
@@ -409,11 +409,11 @@ describe('the Changes tree', () => {
     view().dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true }));
     await rendered();
     expect(view().classList.contains('tree-pinned')).toBe(true);
-    expect(localStorage.getItem('switchboard.changesTreePinned')).toBe('1');
+    expect(localStorage.getItem('volant.changesTreePinned')).toBe('1');
   });
 
   it('opens the unpinned tree on Ctrl+P and focuses its search box once the flyout shows', async () => {
-    localStorage.setItem('switchboard.changesTreePinned', '0');
+    localStorage.setItem('volant.changesTreePinned', '0');
     await fixture.start();
     await fixture.openTab();
 
@@ -432,7 +432,7 @@ describe('the Changes tree', () => {
   });
 
   it('never pins on a phone, and Escape in the flyout gives the focus to the tree button', async () => {
-    localStorage.setItem('switchboard.changesTreePinned', '1');
+    localStorage.setItem('volant.changesTreePinned', '1');
     // A phone in landscape: a wide window on a screen whose short side is a phone's.
     vi.spyOn(window.screen, 'width', 'get').mockReturnValue(1400);
     vi.spyOn(window.screen, 'height', 'get').mockReturnValue(400);
@@ -460,7 +460,7 @@ describe('the Changes tree', () => {
   });
 
   it('is a flyout on a narrow tab, whatever the device chose', async () => {
-    localStorage.setItem('switchboard.changesTreePinned', '1');
+    localStorage.setItem('volant.changesTreePinned', '1');
     await fixture.start(600);
     await fixture.openTab();
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-pinned')).toBe(false);
@@ -508,7 +508,7 @@ describe('the Changes tree', () => {
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     await rendered();
-    expect(localStorage.getItem('switchboard.diffLayoutChoice')).toBe('stacked');
+    expect(localStorage.getItem('volant.diffLayoutChoice')).toBe('stacked');
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('.changes-more-menu')).toBeNull();
@@ -530,7 +530,7 @@ describe('the Changes tree', () => {
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-pressed')).toBe('false');
-    expect(localStorage.getItem('switchboard.commitDate')).toBeNull();
+    expect(localStorage.getItem('volant.commitDate')).toBeNull();
   });
 
   it('shows committer dates everywhere when chosen and keeps the choice on the device', async () => {
@@ -556,7 +556,7 @@ describe('the Changes tree', () => {
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('.changes-more-menu')).toBeNull();
-    expect(localStorage.getItem('switchboard.commitDate')).toBe('committed');
+    expect(localStorage.getItem('volant.commitDate')).toBe('committed');
     expect(fixture.rows().find(([label]) => label === 'query the match pool by exact distance')![1]).toBe('1 h ago');
     expect(fixture.row('query the match pool by exact distance').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C3}\nquery the match pool by exact distance\nCommitted ${at(NOW - 3600)} · Authored ${at(NOW - 3 * 3600)}`);
     expect(fixture.row('drop HNSW rebuild job').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C2}\ndrop HNSW rebuild job\nCommitted ${at(NOW - 4 * 3600)}`);
@@ -581,7 +581,7 @@ describe('the Changes tree', () => {
     await rendered();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click());
     await rendered();
-    expect(localStorage.getItem('switchboard.commitDate')).toBe('authored');
+    expect(localStorage.getItem('volant.commitDate')).toBe('authored');
     expect(fixture.rows().find(([label]) => label === 'query the match pool by exact distance')![1]).toBe('3 h ago');
     expect(fixture.rows().find(([label]) => label === 'add match table')![1]).toBe('5 h ago');
   });
@@ -603,7 +603,7 @@ describe('the Changes tree', () => {
   });
 
   it('starts the next page with committer dates when that choice is stored', async () => {
-    localStorage.setItem('switchboard.commitDate', 'committed');
+    localStorage.setItem('volant.commitDate', 'committed');
     await fixture.start();
     await fixture.openTab();
     expect(fixture.rows().find(([label]) => label === 'query the match pool by exact distance')![1]).toBe('1 h ago');

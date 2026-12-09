@@ -1,4 +1,4 @@
-import { SESSIONS_FIELDS } from '@switchboard/domain/settings/sections';
+import { SESSIONS_FIELDS } from '@volant/domain/settings/sections';
 import { type Section, declaredAt, defaultProvider, providerFields, providerName } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { fixedPage } from '../settingsPage.js';

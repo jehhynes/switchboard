@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { NOT_LATEST, SESSION_ENDED } from '@switchboard/domain/providers/provider';
-import type { ProviderEvent, SessionRunner, SessionLanesPort, SessionOperation } from '@switchboard/domain/contract/provider';
-import type { Session } from '@switchboard/domain/model';
+import { NOT_LATEST, SESSION_ENDED } from '@volant/domain/providers/provider';
+import type { ProviderEvent, SessionRunner, SessionLanesPort, SessionOperation } from '@volant/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
 import { isThread } from '../view.js';
 
 /** The ports resuming an ended Codex app-server session uses. */
@@ -60,7 +60,7 @@ export class ThreadResume {
 
   /**
    * A Codex SessionStart hook with source `resume` for an ended session: a client such as `codex resume --remote` resumed its
-   * thread in the daemon, so Switchboard resumes the session too.
+   * thread in the daemon, so Volant Code resumes the session too.
    */
   resumedElsewhere(sessionId: string): void {
     // A join that wrote its resume, a Stop may have taken the lane from it since, hears its own SessionStart hook first.
@@ -77,7 +77,7 @@ export class ThreadResume {
     if (session?.state === 'ended' && !this.ports.lanes.resuming(sessionId)) {
       this.ports.track(() => this.resume(sessionId).then((refused) => {
         if (refused !== null) {
-          this.ports.log(`session ${sessionId} was resumed in Codex, but Switchboard could not follow it: ${refused}`, 'warn');
+          this.ports.log(`session ${sessionId} was resumed in Codex, but Volant Code could not follow it: ${refused}`, 'warn');
         }
       }));
     }
@@ -167,14 +167,14 @@ export class ThreadResume {
   }
 
   /**
-   * Leaves the thread a join no longer holds, logging a failure, after which Switchboard may still follow the thread; with `launchId`, only while
+   * Leaves the thread a join no longer holds, logging a failure, after which Volant Code may still follow the thread; with `launchId`, only while
    * the session still runs under it, so a resume made meanwhile keeps the thread.
    */
   async #leave(sessionId: string, threadId: string | null, reason: 'operator' | 'release', launchId: string | null = null): Promise<void> {
     const failure = await this.ports.runner.stop({ sessionId, shortId: threadId, ...(launchId === null ? {} : { launchId }) }, reason);
 
     if (failure !== null) {
-      this.ports.log(`session ${sessionId} changed while it resumed, and leaving its Codex thread failed, so Switchboard may still follow it: ${failure.error}`, 'warn');
+      this.ports.log(`session ${sessionId} changed while it resumed, and leaving its Codex thread failed, so Volant Code may still follow it: ${failure.error}`, 'warn');
     }
   }
 }

@@ -2,24 +2,24 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { CODE_MODE_IDLE_MS, INPUT_SETTLE_MS, conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@switchboard/claude';
-import type { RosterEntry, Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS } from '@switchboard/domain/transitions/limit';
-import { CONVERSATION_RETENTION } from '@switchboard/domain/conversation/conversation';
-import { launchOptions } from '@switchboard/domain/transitions/sessionStart';
+import { CODE_MODE_IDLE_MS, INPUT_SETTLE_MS, conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@volant/claude';
+import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
+import { BACKOFF_MS, CLI_MARGIN_MS } from '@volant/domain/transitions/limit';
+import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
+import { launchOptions } from '@volant/domain/transitions/sessionStart';
 import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
-import { parsePlaybook } from '@switchboard/domain/settings/playbook';
-import { QUESTION_CARD, markOf } from '@switchboard/domain/list/group';
-import { sessionViewOf } from '@switchboard/domain/providers/provider';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
-import { NotWritten } from '@switchboard/domain/providers/sessionWrites';
-import type { ContextResult, PolledTicket, PollResult, Source } from '@switchboard/domain/contract/source';
-import type { MarkerReading, SessionRunner, StartAction } from '@switchboard/domain/contract/provider';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Session, Ticket } from '@switchboard/domain/model';
-import type { Settings } from '@switchboard/domain/settings/settings';
+import { parsePlaybook } from '@volant/domain/settings/playbook';
+import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
+import { sessionViewOf } from '@volant/domain/providers/provider';
+import { recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
+import { NotWritten } from '@volant/domain/providers/sessionWrites';
+import type { ContextResult, PolledTicket, PollResult, Source } from '@volant/domain/contract/source';
+import type { MarkerReading, SessionRunner, StartAction } from '@volant/domain/contract/provider';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Session, Ticket } from '@volant/domain/model';
+import type { Settings } from '@volant/domain/settings/settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -41,7 +41,7 @@ import { useServicesHome, T0, home, claudeCopy, config, fail, issue, deferred, s
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { migrated } from './migrated.js';
-import { threadRecord } from '@switchboard/codex';
+import { threadRecord } from '@volant/codex';
 
 useServicesHome();
 
@@ -55,7 +55,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     vi.spyOn(holder, 'spawn').mockImplementation(async (request) => {
       const result = await spawn(request);
-      rmSync(join(home, '.switchboard', 'activity'), { recursive: true, force: true });
+      rmSync(join(home, '.volant', 'activity'), { recursive: true, force: true });
       return result;
     });
     try {
@@ -503,14 +503,14 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     expect(context.services.reports.contract(session.nativeSessionId!, 'resume')).toBe(conversationRules(join(session.cwd, '.wip', 'artifacts', `w${session.workItemId}`)));
     expect(context.services.reports.contract(session.nativeSessionId!, 'resume')).toContain(`artifact folder, \`${join(session.cwd, '.wip', 'artifacts', `w${session.workItemId}`)}\``);
-    expect(context.services.reports.contract(session.nativeSessionId!, 'compact')).toMatch(/^Report to Switchboard with these commands:\n[\s\S]*\n\n## Conversation view\n/);
+    expect(context.services.reports.contract(session.nativeSessionId!, 'compact')).toMatch(/^Report to Volant Code with these commands:\n[\s\S]*\n\n## Conversation view\n/);
     // The rules carry the dictation section, after a resume and after a compaction.
     expect(context.services.reports.contract(session.nativeSessionId!, 'resume')).toContain('## Dictated messages');
     expect(context.services.reports.contract(session.nativeSessionId!, 'compact')).toContain('## Dictated messages');
     context.services.stop();
   });
 
-  it('gives a session Switchboard does not hold nothing after a resume or a compaction', async () => {
+  it('gives a session Volant Code does not hold nothing after a resume or a compaction', async () => {
     const { source, services, activity, store } = setup();
 
     source.result = { tickets: [issue('8')] };
@@ -532,7 +532,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     await services.roster.read();
 
     expect(codeMode.stops).toEqual([]);
-    // No runner reads a session Switchboard does not hold, so the read ends it whatever the holder answers, without a failure.
+    // No runner reads a session Volant Code does not hold, so the read ends it whatever the holder answers, without a failure.
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: null });
     expect(store.sessions.session('s2')).toMatchObject({ state: 'running', released: false });
     expect(logs).toContain('sessions: could not list running Code Mode sessions: The terminal holder did not answer; trying again');
@@ -598,7 +598,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     store.sessions.updateSession('s1', { providerRecord: heldRecord(true), state: 'starting' });
     // The holder exits: its record goes and its lock is free.
-    rmSync(recordPath(join(home, '.switchboard')));
+    rmSync(recordPath(join(home, '.volant')));
     services.holder['deps'].lockHeld = async () => false;
     expect(await services.holder.find(false)).toEqual({ gone: true });
 
@@ -865,7 +865,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
 
-    const why = 'The start did not finish within 0.005 seconds; Switchboard checks it again at each roster read.';
+    const why = 'The start did not finish within 0.005 seconds; Volant Code checks it again at each roster read.';
 
     expect(store.sessions.session('s1')).toMatchObject({ state: 'starting' });
     expect(store.work.workItem(1)!.error).toBe(why);
@@ -1054,7 +1054,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it('refuses a report from another Claude session ID than the held session\'s', async () => {
     const { services, store } = await twoSessions(fakeRunner());
 
-    expect(await services.reports.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('other-native-uuid'))).toEqual({ refused: 'Session other-na is not the session Switchboard started, so the report was not recorded.' });
+    expect(await services.reports.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('other-native-uuid'))).toEqual({ refused: 'Session other-na is not the session Volant Code started, so the report was not recorded.' });
     expect(await services.reports.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('s2-native'))).toEqual({ refused: null });
     expect(store.conversations.workItemState(store.sessions.session('s2')!.workItemId)?.headline).toBe('testing');
     services.stop();

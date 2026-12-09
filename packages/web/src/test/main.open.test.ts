@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeAt } from '@switchboard/shared/time';
+import { timeAt } from '@volant/shared/time';
 import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
@@ -164,7 +164,7 @@ describe('the page in use', () => {
     await flush();
     await flush();
     expect(sends().map((post) => post.body['opId'])).toEqual([sends()[0]!.body['opId'], sends()[0]!.body['opId']]);
-    expect(localStorage.getItem('switchboard.sendOps')).toBe('{}');
+    expect(localStorage.getItem('volant.sendOps')).toBe('{}');
 
     // A refusal for a scope generation the page had not caught up with leaves it unsettled; another message replaces it.
     await vi.waitFor(() => expect(box().value).toBe(''));
@@ -176,7 +176,7 @@ describe('the page in use', () => {
     await vi.waitFor(() => expect(root.querySelector('#toast .toast-text')?.textContent).toBe('You switched to another session, so that was not done. Try again.'));
     const stale = sends().at(-1)!.body['opId'];
 
-    expect(JSON.parse(localStorage.getItem('switchboard.sendOps')!)).toEqual({ '1': { key: expect.stringContaining('Next'), opId: stale } });
+    expect(JSON.parse(localStorage.getItem('volant.sendOps')!)).toEqual({ '1': { key: expect.stringContaining('Next'), opId: stale } });
     await type('Something else');
     answers['/send'] = { status: 200, body: sendAnswer('m10') };
     await click('button.send');
@@ -191,10 +191,10 @@ describe('the page in use', () => {
     answers['/send'] = { status: 200, body: sendAnswer('m11'), wait: new Promise<void>((resolve) => void (release = resolve)) };
     await click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Third'));
-    localStorage.setItem('switchboard.sendOps', JSON.stringify({ '1': { key: 'other', opId: 'newer' } }));
+    localStorage.setItem('volant.sendOps', JSON.stringify({ '1': { key: 'other', opId: 'newer' } }));
     release();
     await vi.waitFor(() => expect(box().value).toBe(''));
-    expect(JSON.parse(localStorage.getItem('switchboard.sendOps')!)).toEqual({ '1': { key: 'other', opId: 'newer' } });
+    expect(JSON.parse(localStorage.getItem('volant.sendOps')!)).toEqual({ '1': { key: 'other', opId: 'newer' } });
     again.page.close();
   });
 
@@ -319,7 +319,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("shows Can't reach Switchboard in the page's place when it never connected, tries at once on Try now, and goes once a hello comes", async () => {
+  it("shows Can't reach Volant Code in the page's place when it never connected, tries at once on Try now, and goes once a hello comes", async () => {
     vi.useFakeTimers();
     answers['/page/ping'] = { status: 503, body: {} };
 
@@ -335,7 +335,7 @@ describe('the page in use', () => {
     expect(screen.querySelector('h2')?.textContent).toBe("The server is not reachable");
     expect(screen.querySelector('.conn-screen-status')?.textContent).toMatch(/^Trying again in \d+ s\.$/);
     // Only this computer can start the server.
-    expect(screen.querySelector('a[href="switchboard:start"]')?.textContent).toBe('Start Switchboard');
+    expect(screen.querySelector('a[href="volant:start"]')?.textContent).toBe('Start Volant Code');
     expect(root.classList.contains('unreachable')).toBe(true);
 
     const pings = posts.filter((post) => post.url === '/page/ping').length;
@@ -366,7 +366,7 @@ describe('the page in use', () => {
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
     await rendered();
     expect(root.querySelector('.conn-screen h2')?.textContent).toBe('Signed out');
-    expect(root.querySelector('.conn-screen')?.textContent).toContain('This browser is signed out. Run node ~/.switchboard/server.js web on this computer and open the link it prints.');
+    expect(root.querySelector('.conn-screen')?.textContent).toContain('This browser is signed out. Run node ~/.volant/server.js web on this computer and open the link it prints.');
     expect(root.querySelector('.header .conn-dot')?.getAttribute('aria-label')).toBe('Signed out');
 
     const pings = posts.filter((post) => post.url === '/page/ping').length;

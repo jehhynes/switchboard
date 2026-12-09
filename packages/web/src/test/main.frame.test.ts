@@ -114,7 +114,7 @@ describe('the page in use', () => {
     boxes['side-switch'] = { left: 1000, top: 85, right: 1001, bottom: 120 };
     await click('#detail .link-tab.selected [data-action="iframe-open"]');
     await flush();
-    const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1);
+    const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe').at(-1);
     expect(last()).toMatchObject({ left: 1000, holes: [], dim: 0, modal: false });
 
     // The More menu over the Browser tab is cut out of the frame, which stays.
@@ -226,7 +226,7 @@ describe('the page in use', () => {
     narrow = true;
     await click('#detail .link-tab.selected [data-action="iframe-open"]');
     await flush();
-    const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1);
+    const last = (): Record<string, unknown> | undefined => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe').at(-1);
 
     await toggleMenu('#detail [data-action="tab-menu"]');
     expect(root.querySelector('#detail .tab-menu')!.classList.contains('flip-x')).toBe(true);

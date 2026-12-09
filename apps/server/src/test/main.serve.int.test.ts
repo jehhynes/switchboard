@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { holdServerLock, releaseServerLock } from '@switchboard/server';
+import { volantFolderOf } from '@volant/core/folders/paths';
+import { holdServerLock, releaseServerLock } from '@volant/server';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './serverProcess.js';
 
@@ -18,7 +18,7 @@ describe('server entry point', () => {
     const found = await recorded();
 
     expect(found.pid).toBe(first.child.pid);
-    expect(found.configDir).toBe(resolve(home, '.switchboard'));
+    expect(found.configDir).toBe(resolve(home, '.volant'));
     expect(await status(found)).toBe(200);
 
     const second = await start().exited;
@@ -51,7 +51,7 @@ describe('server entry point', () => {
     pending.destroy();
   });
   it('creates the --config folder, and records it', async () => {
-    const configDir = join(home, 'repo', 'switchboard');
+    const configDir = join(home, 'repo', 'volant');
     const first = start('--idle-ms=60000', `--config=${configDir}`);
     const found = await recorded();
 
@@ -68,7 +68,7 @@ describe('server entry point', () => {
     const first = start('--idle-ms=60000', `--config=${imported}`);
 
     expect((await recorded()).configDir).toBe(resolve(imported));
-    expect(JSON.parse(readFileSync(join(switchboardFolderOf(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(imported) });
+    expect(JSON.parse(readFileSync(join(volantFolderOf(home), 'config.json'), 'utf8'))).toEqual({ configDir: resolve(imported) });
     await stopAndWait();
     expect((await first.exited).code).toBe(0);
 
@@ -86,12 +86,12 @@ describe('server entry point', () => {
     expect((await second.exited).code).toBe(0);
     await until(() => (record() === null ? true : null));
 
-    writeFileSync(join(switchboardFolderOf(home), 'config.json'), '{');
+    writeFileSync(join(volantFolderOf(home), 'config.json'), '{');
 
     const refused = await start('--idle-ms=60000').exited;
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toMatch(stamped('error', `server: did not start: ${join(switchboardFolderOf(home), 'config.json')} is not valid JSON; fix it, or run server.js config set configDir <folder>`));
+    expect(refused.stderr).toMatch(stamped('error', `server: did not start: ${join(volantFolderOf(home), 'config.json')} is not valid JSON; fix it, or run server.js config set configDir <folder>`));
     expect(record()).toBeNull();
   }, 60_000);
 
@@ -99,9 +99,9 @@ describe('server entry point', () => {
     [111, 'Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
     [113, 'A newer build wrote it: install that build or a newer one.'],
   ])('does not start on a database at schema version %i, saying how to reach this build\'s version, without a stack', async (version, how) => {
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
 
-    const db = new DatabaseSync(join(switchboardFolderOf(home), 'switchboard.db'));
+    const db = new DatabaseSync(join(volantFolderOf(home), 'volant.db'));
 
     db.exec(`CREATE TABLE notes (text TEXT); PRAGMA user_version = ${version}`);
     db.close();
@@ -109,7 +109,7 @@ describe('server entry point', () => {
     const refused = await start('--idle-ms=60000').exited;
 
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toMatch(stamped('error', `server: did not start: The database is schema version ${version}, and this build needs version 112. ${how} Keep switchboard.db: it holds every work item.`));
+    expect(refused.stderr).toMatch(stamped('error', `server: did not start: The database is schema version ${version}, and this build needs version 112. ${how} Keep volant.db: it holds every work item.`));
     expect(record()).toBeNull();
   }, 60_000);
 
@@ -117,11 +117,11 @@ describe('server entry point', () => {
     const stop = await start('--stop').exited;
 
     expect(stop.code).toBe(0);
-    expect(stop.stdout).toBe('No server is running for this Switchboard folder.\n');
+    expect(stop.stdout).toBe('No server is running for this Volant Code folder.\n');
   });
 
   it('exits 1 when another process holds the lock and no server answers', async () => {
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
 
     const lock = await holdServerLock(home);
 
@@ -145,7 +145,7 @@ describe('server entry point', () => {
 
     const noServer = await start('report', 'stage', 's1', 'Planning').exited;
 
-    expect(noServer).toMatchObject({ code: 2, stderr: 'The Switchboard server is not running, so the report was not recorded.\n' });
+    expect(noServer).toMatchObject({ code: 2, stderr: 'The Volant Code server is not running, so the report was not recorded.\n' });
 
     const server = start('--idle-ms=60000');
     await recorded();

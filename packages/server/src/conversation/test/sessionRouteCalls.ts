@@ -1,11 +1,11 @@
 // The conversation service's, the questions' and the terminal prompts' routes as the router answers a page that owns its page key, through their
 // route handlers and the router's scope check, and each 200 answer of the real service held to its route's declared response (`declared`).
-import type { Route } from '@switchboard/shared/routes/route';
-import { SEEN } from '@switchboard/shared/routes/selectionRoutes';
-import { ANSWER, CONSOLE_INPUT, PROMPT_KEY } from '@switchboard/shared/routes/sessionInputRoutes';
-import { SEND, CONVERSATION_HISTORY } from '@switchboard/shared/routes/conversationRoutes';
-import { CARD_DISMISS, CARD_DRAFT } from '@switchboard/shared/routes/questionRoutes';
-import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@switchboard/shared/routes/sessionRoutes';
+import type { Route } from '@volant/shared/routes/route';
+import { SEEN } from '@volant/shared/routes/selectionRoutes';
+import { ANSWER, CONSOLE_INPUT, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
+import { SEND, CONVERSATION_HISTORY } from '@volant/shared/routes/conversationRoutes';
+import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
+import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@volant/shared/routes/sessionRoutes';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
 import { declared, declaredMethods } from '../../routes/test/declared.js';
 import type { Reply, RouteHandler } from '../../routes/routeHandler.js';

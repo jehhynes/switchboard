@@ -63,7 +63,7 @@ describe("the diff viewer's file header", () => {
     expect(view.options.map((options) => header(options, 'renderHeaderMetadata'))).toEqual([meta, meta]);
     expect(view.options.map((options) => options['diffStyle'])).toEqual(['split', 'unified']);
     // The page's editor background, in both schemes, over the theme's.
-    expect(view.options.every((options) => String(options['unsafeCSS']).includes('--diffs-dark-bg: var(--sb-content)') && String(options['unsafeCSS']).includes('--diffs-light-bg: var(--sb-content)'))).toBe(true);
+    expect(view.options.every((options) => String(options['unsafeCSS']).includes('--diffs-dark-bg: var(--vc-content)') && String(options['unsafeCSS']).includes('--diffs-light-bg: var(--vc-content)'))).toBe(true);
   });
 
   it("puts the file view's Back before the name and its line after it, and keeps them when the wrapping changes", () => {

@@ -7,7 +7,7 @@ describe('sessionFolderKey (architecture.md § Server lifecycle, Platforms)', ()
 
     try {
       Object.defineProperty(process, 'platform', { value: 'linux' });
-      expect(sessionFolderKey('/home/op/.switchboard/windows/GH-7.code-workspace')).toBe('/home/op/.switchboard/windows/gh-7.code-workspace');
+      expect(sessionFolderKey('/home/op/.volant/windows/GH-7.code-workspace')).toBe('/home/op/.volant/windows/gh-7.code-workspace');
       expect(sessionFolderKey('/repo/Foo/')).toBe('/repo/Foo');
       expect(sessionFolderKey('/repo/Foo')).not.toBe(sessionFolderKey('/repo/foo'));
       expect(sessionFolderKey('/tmp/a\\b')).not.toBe(sessionFolderKey('/tmp/a/b'));

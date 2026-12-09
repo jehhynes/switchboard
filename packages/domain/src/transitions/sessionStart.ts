@@ -2,10 +2,10 @@ import type { Session, SessionKind, Ticket, WorkItem, PermissionMode } from '../
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
 import type { TemplateVariable } from '../settings/template.js';
-import type { Registry } from '@switchboard/shared/registry';
+import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '../reports/reports.js';
 import type { StartAction } from '../contract/provider.js';
-import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
+import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
 import { status } from './observation.js';
 import type { SessionStep } from './observation.js';
 
@@ -152,5 +152,5 @@ export function templateValues(ticket: Ticket, repo: string, context: string, re
 
 /** The name a session starts with, which a Code Mode session's holder label also carries. */
 export function sessionName(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, ticket: Pick<Ticket, 'source' | 'sourceKey'>): string {
-  return `switchboard · ${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
+  return `volant · ${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
 }

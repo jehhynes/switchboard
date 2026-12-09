@@ -39,7 +39,7 @@ export type RoutingSlice = ReturnType<typeof routing>;
 /** The phone's list, an address of its own, so a reload after Back to the list shows the list. */
 export const LIST_HASH = '#list';
 /** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list (architecture.md § Web page). */
-export const CONVERSATION_ENTRY = 'switchboardConversation';
+export const CONVERSATION_ENTRY = 'volantConversation';
 
 /** Whether a history entry's state carries the conversation's mark (`CONVERSATION_ENTRY`). */
 export function conversationEntry(state: unknown): boolean {
@@ -47,9 +47,9 @@ export function conversationEntry(state: unknown): boolean {
 }
 
 /** Where this device keeps the route for a start with no hash. */
-export const ROUTE_KEY = 'switchboard.route';
+export const ROUTE_KEY = 'volant.route';
 /** Where this tab keeps each work item's and tab's scroll place for a reload. */
-export const SCROLL_KEY = 'switchboard.scroll';
+export const SCROLL_KEY = 'volant.scroll';
 /** How many places it keeps, the latest. */
 export const SCROLLS_KEPT = 40;
 

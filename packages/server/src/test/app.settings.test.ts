@@ -1,14 +1,14 @@
-import { zohoPlugin } from '@switchboard/zoho';
+import { zohoPlugin } from '@volant/zoho';
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Exec } from '@switchboard/claude';
-import { IFRAME, SNOOZED } from '@switchboard/shared/routes/extensionRoutes';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/shared/routes/settingsRoutes';
+import type { Exec } from '@volant/claude';
+import { IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
+import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../db/store.js';
-import type { ExtensionRoute } from '@switchboard/shared/routes/extensionRoutes';
-import type { SessionRunner } from '@switchboard/domain/contract/provider';
+import type { ExtensionRoute } from '@volant/shared/routes/extensionRoutes';
+import type { SessionRunner } from '@volant/domain/contract/provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
@@ -24,7 +24,7 @@ import type { ServerApp } from '../lifecycle/serve.js';
 import type { Reply } from '../routes/routeHandler.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
-import { SEND } from '@switchboard/shared/routes/conversationRoutes';
+import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
@@ -176,8 +176,8 @@ describe('createServerApp', () => {
     });
   });
 
-  it('reads, reloads and writes settings and playbooks in a configDir outside the Switchboard folder', async () => {
-    const configDir = join(temp.home, 'repo', 'switchboard');
+  it('reads, reloads and writes settings and playbooks in a configDir outside the Volant Code folder', async () => {
+    const configDir = join(temp.home, 'repo', 'volant');
     mkdirSync(configDir, { recursive: true });
     writeFileSync(join(configDir, 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } } }));
     writeSettings({ sessions: { installHooks: false } });
@@ -195,12 +195,12 @@ describe('createServerApp', () => {
 
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
-    expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false } });
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false } });
   });
 
   it('lists the URLs of tickets snoozed now, leaving out woken, unsnoozed and URL-less tickets (PRD R56)', async () => {
     writeSettings({ sessions: { installHooks: false } });
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
     const ticket = (sourceKey: string, url: string, snoozed: boolean, snoozedUntil: number | null) =>
       store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url, assigned: true, pool: false, snoozed, snoozedUntil, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
@@ -259,7 +259,7 @@ describe('createServerApp', () => {
     const app = await start();
     const playbook = { description: 'Build it', reports: ['done'], template: 'Build {{ticket.title}}.' };
     const read = async () => (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string | null; value: unknown }; sourceKinds: string[]; inUse: Record<string, number> };
-    const file = () => JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'));
+    const file = () => JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
 
     const first = await read();
 
@@ -268,7 +268,7 @@ describe('createServerApp', () => {
     expect(first.sourceKinds).toEqual(['github', 'zoho']);
     expect((first as unknown as { sourceLabels: unknown }).sourceLabels).toEqual({ github: 'GitHub', zoho: 'Zoho Desk' });
     expect(first.inUse).toEqual({});
-    expect((first as unknown as { configDir: string }).configDir).toBe(join(temp.home, '.switchboard'));
+    expect((first as unknown as { configDir: string }).configDir).toBe(join(temp.home, '.volant'));
 
     expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { concurrency: 11 } } })).toEqual({ status: 200, body: { issues: [{ path: 'sessions.concurrency', message: 'sessions.concurrency must be a whole number from 1 to 10.', scope: 'file' }] } });
     expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { playbooks: { 'dev:develop': { ...playbook, template: '{{nope}}' } } } })).toEqual({
@@ -294,7 +294,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version}.', code: 'invalid-input' } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: {}, version: null, configDir: 'D:/old' })).toEqual({
       status: 409,
-      body: { errors: [`The config folder is now ${join(temp.home, '.switchboard')}, not D:/old. Settings reads it again; make your change there.`] },
+      body: { errors: [`The config folder is now ${join(temp.home, '.volant')}, not D:/old. Settings reads it again; make your change there.`] },
     });
     expect(app.routes.find((one) => one.route.path === '/config/delete')).toBeUndefined();
     // The Settings routes are page commands only.
@@ -309,7 +309,7 @@ describe('createServerApp', () => {
     const app = await start();
     let key = '';
     const http = await listenHttp({
-      identity: { server: 'switchboard', protocol: 1, version: 't', pid: 1 },
+      identity: { server: 'volant', protocol: 1, version: 't', pid: 1 },
       onShutdown: () => {},
       routes: app.routes,
       page: { ...app.page!, opened: (...args) => (key = app.page!.opened(...args)) },
@@ -336,13 +336,13 @@ describe('createServerApp', () => {
     const config = SETTINGS_READ.response.parse(read.body);
 
     expect(read.status).toBe(200);
-    expect(config).toMatchObject({ value: { settings: { value: { sessions: { installHooks: false } } }, configDir: join(temp.home, '.switchboard') } });
+    expect(config).toMatchObject({ value: { settings: { value: { sessions: { installHooks: false } } }, configDir: join(temp.home, '.volant') } });
 
     const version = 'value' in config ? config.value.settings.version : null;
 
     expect(await post(SETTINGS_CHECK.path, { settings: { sessions: { concurrency: 11 } } })).toMatchObject({ status: 200, body: { issues: [{ path: 'sessions.concurrency', scope: 'file' }] } });
     expect(await post(SETTINGS_SAVE.path, { value: { sessions: { installHooks: false, concurrency: 3 } }, version })).toMatchObject({ status: 200, body: { saved: true } });
-    expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false, concurrency: 3 } });
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false, concurrency: 3 } });
     expect(await post(SETTINGS_SAVE.path, { value: {}, version: 'stale' })).toMatchObject({ status: 409, body: { errors: [expect.stringContaining('changed on disk')] } });
   });
 

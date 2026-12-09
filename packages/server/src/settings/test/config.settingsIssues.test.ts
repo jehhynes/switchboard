@@ -2,8 +2,8 @@ import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Issue } from '@switchboard/shared/settings/issue';
-import type { SourcePlugin } from '@switchboard/domain/contract/source';
+import type { Issue } from '@volant/shared/settings/issue';
+import type { SourcePlugin } from '@volant/domain/contract/source';
 import { checkErrors, loadConfig, sourceIssues } from '../config.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
 import { pluginSet } from '../../sources/plugins.js';
@@ -63,7 +63,7 @@ afterEach(() => {
 
 describe('settings.json issues with their paths and scopes', () => {
   it.each(CASES.map((entry) => [entry.name, entry]))('gives %s the recorded values, warnings, disabled sources and issues', (_name, entry) => {
-    const dir = join(temp.home, '.switchboard');
+    const dir = join(temp.home, '.volant');
     const plugins = entry.plugins === undefined ? pluginSet(undefined, BUILT_IN_PLUGINS) : PLUGINS[entry.plugins]();
     const recorded = entry.recorded ?? {};
 

@@ -1,7 +1,7 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { html } from './html.js';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { loadMermaid, startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
@@ -385,7 +385,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     // A file tab restored on a narrow page waits for the column while Chat shows; read as an artifact, the artifact waits there instead.
     window.innerWidth = 1000;
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'file', tab: 'conversation', parts: { documents: { artifact: null, files: [{ target: plan, line: null }], file: 0 }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
+    localStorage.setItem('volant.tabs', JSON.stringify({ w1: { side: 'file', tab: 'conversation', parts: { documents: { artifact: null, files: [{ target: plan, line: null }], file: 0 }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
     answers['local-file'] = artifactRead;
 
     const keptBefore = kept();
@@ -600,7 +600,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     const plan = '.wip/artifacts/w1/chat/plan.md';
     const tabs = (target: string) => ({ side: 'file', tab: 'conversation', parts: { documents: { artifact: null, files: [{ target, line: null }], file: 0 }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } });
 
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: tabs(plan) }));
+    localStorage.setItem('volant.tabs', JSON.stringify({ w1: tabs(plan) }));
     answers['local-file'] = { status: 200, body: { path: `D:/w/${plan}`, name: 'plan.md', kind: 'markdown', contents: '# Plan', tooLarge: false, size: 6, entries: null, more: false, modified: 1_000, artifact: 'chat/plan.md' } };
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
 
@@ -616,7 +616,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     page.close();
 
     // Closed on every device, it stays closed: Changes shows.
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: tabs(plan) }));
+    localStorage.setItem('volant.tabs', JSON.stringify({ w1: tabs(plan) }));
     const again = start();
 
     await hello(again.source, { tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });

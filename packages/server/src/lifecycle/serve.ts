@@ -1,13 +1,13 @@
-import { logLine } from '@switchboard/core/log';
-import { serverRecordPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import type { LogLevel } from '@switchboard/domain/contract/log';
+import { logLine } from '@volant/core/log';
+import { serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
+import type { LogLevel } from '@volant/domain/contract/log';
 import { PAUSED } from '../activity.js';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { EXTENSION_PORT, SERVER_NAME, PROTOCOL } from '@switchboard/shared/folders/serverRecord';
-import type { ServerRecord } from '@switchboard/shared/folders/serverRecord';
+import { EXTENSION_PORT, SERVER_NAME, PROTOCOL } from '@volant/shared/folders/serverRecord';
+import type { ServerRecord } from '@volant/shared/folders/serverRecord';
 import { listenExtension } from '../routes/extensionPort.js';
 import type { ExtensionPort } from '../routes/extensionPort.js';
 import type { ExtensionRouteHandler } from '../routes/extension.js';
@@ -74,7 +74,7 @@ export interface ServeOptions {
 }
 
 export interface RestartOptions {
-  /** The installed bundle, `<home folder>/.switchboard/server.js`. */
+  /** The installed bundle, `<home folder>/.volant/server.js`. */
   bundle: string;
   /** Starts the installed bundle as the successor and resolves once it is ready. */
   successor(): Promise<Successor | { error: string }>;
@@ -117,7 +117,7 @@ async function waitForServer(home: string, waitMs: number, wanted: (found: Serve
 }
 
 /**
- * Serve the server for a Switchboard folder, or report the server already serving it. Only the holder of the server lock writes or removes
+ * Serve the server for a Volant Code folder, or report the server already serving it. Only the holder of the server lock writes or removes
  * `server.json`, so concurrent starts leave one server. Runs until it is stopped, or with `idleMs` until that long passes with no connected client.
  */
 export async function runServer(options: ServeOptions): Promise<ServeResult> {
@@ -127,7 +127,7 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
   const log = options.log ?? ((line: string, level: LogLevel = 'info') => process.stdout.write(logLine(new Date(), level, line)));
   const idleMs = options.idleMs;
 
-  mkdirSync(switchboardFolderOf(home), { recursive: true });
+  mkdirSync(volantFolderOf(home), { recursive: true });
 
   // A server restarting onto a new build hands over to its successor; a server that starts meanwhile waits for that one, since it could
   // take the lock first, and stops waiting once the handover names no running successor.
@@ -239,7 +239,7 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
   let extension: ExtensionPort | null = null;
 
   if (app !== undefined && extensionPort !== null) {
-    // A taken port, such as one held by a second server for another Switchboard folder, costs only the Chrome extension.
+    // A taken port, such as one held by a second server for another Volant Code folder, costs only the Chrome extension.
     extension = await listenExtension(extensionPort, app.extensionRoutes ?? []).catch((error: unknown) => {
       log(`server: extension port not served on 127.0.0.1:${extensionPort}: ${String(error)}`, 'warn');
 

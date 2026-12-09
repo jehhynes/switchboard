@@ -1,4 +1,4 @@
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 
 
 /**
@@ -17,7 +17,7 @@ export function closedArtifacts(artifacts: readonly ArtifactView[], closed: Read
  */
 export type ArtifactsSeen = Record<string, Record<string, number>>;
 
-export const ARTIFACTS_SEEN = 'switchboard.artifactsSeen';
+export const ARTIFACTS_SEEN = 'volant.artifactsSeen';
 
 /** The kept {@link ArtifactsSeen}, its readable entries, or none when nothing readable was kept. */
 export function parseArtifactsSeen(text: string | null): ArtifactsSeen {

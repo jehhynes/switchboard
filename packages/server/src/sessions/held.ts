@@ -1,5 +1,5 @@
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
-import type { SessionEntry } from '@switchboard/holder';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
+import type { SessionEntry } from '@volant/holder';
 
 /** A restart of the terminal holder to the installed build, as the web page shows it (architecture.md § Restarting the holder). */
 export type HolderRestartState =
@@ -37,7 +37,7 @@ export function isClientTerminal(one: Pick<HeldSession, 'role'>): boolean {
   return one.role !== null && one.role !== 'agent';
 }
 
-/** The Switchboard session a held terminal belongs to, from its owner data; null for one spawned without owner data, which belongs to none. */
+/** The Volant Code session a held terminal belongs to, from its owner data; null for one spawned without owner data, which belongs to none. */
 export function ownerOf(one: Pick<HeldSession, 'session' | 'role'>): string | null {
   return one.role === null ? null : one.session;
 }
@@ -64,7 +64,7 @@ export function heldFromHolder(entry: SessionEntry): HeldSession {
 }
 
 /**
- * The held terminal `id` names: its holder ID, its Switchboard session ID, an agent session ID, current or one of `retired`, or its first 8
+ * The held terminal `id` names: its holder ID, its Volant Code session ID, an agent session ID, current or one of `retired`, or its first 8
  * characters. Refuses an ID that names none, or a prefix that names several.
  */
 export function findHeld<T extends Pick<HeldSession, 'terminal' | 'session' | 'nativeSessionId'>>(held: readonly T[], id: string, retired: (entry: T) => readonly string[] = () => []): T | { refused: string; status: 404 | 409 } {

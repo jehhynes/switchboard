@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkSettings, fileVersion, loadConfig, readSettingsFile, saveSettings, sourceIssues } from '../config.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_PROVIDERS } from '../../test/providers.js';
-import type { SourcePlugin } from '@switchboard/domain/contract/source';
+import type { SourcePlugin } from '@volant/domain/contract/source';
 import { tempHome } from '../../test/helpers.js';
 
 let temp: ReturnType<typeof tempHome>;
@@ -18,8 +18,8 @@ afterEach(() => {
   temp.remove();
 });
 
-const configDir = () => join(temp.home, '.switchboard');
-const settingsFile = () => join(temp.home, '.switchboard', 'settings.json');
+const configDir = () => join(temp.home, '.volant');
+const settingsFile = () => join(temp.home, '.volant', 'settings.json');
 
 function write(path: string, text: string): void {
   mkdirSync(join(path, '..'), { recursive: true });
@@ -99,7 +99,7 @@ describe('checkSettings', () => {
       'sources.github.repo must be set to owner/name.',
       'sources.forum.setupPrompt: Unknown template variable: x.',
       'sources.forum.userId must be set.',
-      'sources.jira: Switchboard has no source kind jira.',
+      'sources.jira: Volant Code has no source kind jira.',
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('checkSettings', () => {
 
     expect(checkSettings({ sources: { jira: {} } }, BUILT_IN_PROVIDERS, new Set(['jira']), {}, plugins)).toEqual([
       'plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
-      'sources.jira: Switchboard has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
+      'sources.jira: Volant Code has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
     ]);
   });
 
@@ -171,7 +171,7 @@ describe('sourceIssues', () => {
     ]);
     expect(sourceIssues('forum', 'forum', { userId: '7' }, FORUM_PLUGINS)).toEqual([]);
     expect(sourceIssues('forum', 'forum', {}, FORUM_PLUGINS)).toEqual([{ message: 'sources.forum.userId must be set.', path: 'sources.forum.userId', scope: 'source' }]);
-    expect(sourceIssues('forum', 'forum', { userId: '7' }, TEST_PLUGINS)).toEqual([{ message: 'sources.forum: Switchboard has no source kind forum.', path: 'sources.forum', scope: 'source' }]);
+    expect(sourceIssues('forum', 'forum', { userId: '7' }, TEST_PLUGINS)).toEqual([{ message: 'sources.forum: Volant Code has no source kind forum.', path: 'sources.forum', scope: 'source' }]);
   });
 
   it('gives every issue a parse gives', () => {

@@ -1,6 +1,6 @@
-import type { AlertSurface } from '@switchboard/domain/settings/sections';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import { NEEDS } from '@switchboard/shared/routes/pageEvents';
+import type { AlertSurface } from '@volant/domain/settings/sections';
+import type { LogLevel } from '@volant/domain/contract/log';
+import { NEEDS } from '@volant/shared/routes/pageEvents';
 import type { PageHub } from '../page/pageHub.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { listsWorkItem } from '../read-model/rowTarget.js';

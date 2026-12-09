@@ -5,8 +5,8 @@ import { join, resolve } from 'node:path';
 import { webExt } from './build.mjs';
 
 const run = (command, args) => execFileSync(command, args, { encoding: 'utf8' }).trim();
-const signedFile = resolve('switchboard-firefox-signed.xpi');
-const record = resolve('switchboard-firefox-signed.json');
+const signedFile = resolve('volant-firefox-signed.xpi');
+const record = resolve('volant-firefox-signed.json');
 
 /**
  * The real commands for src/release.mjs. The keys file outside the repository serves every checkout and worktree; web-ext reads
@@ -16,7 +16,7 @@ const record = resolve('switchboard-firefox-signed.json');
 export const steps = {
   env: process.env,
   platform: process.platform,
-  keysPath: process.env.SWITCHBOARD_AMO_KEYS ?? join(homedir(), '.switchboard', 'amo.env'),
+  keysPath: process.env.VOLANT_AMO_KEYS ?? join(homedir(), '.volant', 'amo.env'),
   fileMode: (path) => (existsSync(path) ? statSync(path).mode : null),
   loadEnvFile: (path) => process.loadEnvFile(path),
   uncommitted: () => run('git', ['status', '--porcelain']) !== '',
@@ -35,7 +35,7 @@ export const steps = {
       .filter((line) => line !== '')
       .map((line) => ({ tag: line.split('\t')[0], draft: line.split('\t')[1] === 'true' })),
   builtVersion: () => JSON.parse(readFileSync('dist/manifest.json', 'utf8')).version,
-  tempDir: () => mkdtempSync(join(tmpdir(), 'switchboard-sign-')),
+  tempDir: () => mkdtempSync(join(tmpdir(), 'volant-sign-')),
   sign: (dir) => void execFileSync(process.execPath, [webExt, 'sign', '--channel', 'unlisted', '--source-dir', 'dist', '--artifacts-dir', dir], { stdio: 'inherit' }),
   files: (dir) => readdirSync(dir),
   copy: (from, to) => copyFileSync(from, to),

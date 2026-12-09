@@ -210,7 +210,7 @@ describe('the page in use', () => {
 
   it('starts on the work item and tab this device kept when the address has none, as an installed app started again, and keeps each tab change', async () => {
     window.innerWidth = 375;
-    localStorage.setItem('switchboard.route', '#w=1&t=history');
+    localStorage.setItem('volant.route', '#w=1&t=history');
 
     const { page, source } = start();
 
@@ -231,10 +231,10 @@ describe('the page in use', () => {
 
     await click('#head [data-action="artifact"][data-path="chat/plan.md"]');
     expect(location.hash).toBe('#w=1&t=artifact%3Achat%2Fplan.md');
-    expect(localStorage.getItem('switchboard.route')).toBe('#w=1&t=artifact%3Achat%2Fplan.md');
+    expect(localStorage.getItem('volant.route')).toBe('#w=1&t=artifact%3Achat%2Fplan.md');
     await click('#head [data-tab="conversation"]');
     expect(location.hash).toBe('#w=1');
-    expect(localStorage.getItem('switchboard.route')).toBe('#w=1');
+    expect(localStorage.getItem('volant.route')).toBe('#w=1');
     page.close();
     window.innerWidth = 1024;
   });
@@ -261,7 +261,7 @@ describe('the page in use', () => {
     await rendered();
     window.dispatchEvent(new Event('pagehide'));
     await rendered();
-    expect(JSON.parse(sessionStorage.getItem('switchboard.scroll')!)).toEqual({ '1 conversation s': { id: 'r1', offset: -20, pinned: false, top: 40 } });
+    expect(JSON.parse(sessionStorage.getItem('volant.scroll')!)).toEqual({ '1 conversation s': { id: 'r1', offset: -20, pinned: false, top: 40 } });
     first.page.close();
     vi.restoreAllMocks();
 
@@ -373,7 +373,7 @@ describe('the page in use', () => {
     await flush();
     expect(posts.some((post) => post.url.includes('/local-file') && post.url.includes(encodeURIComponent('D:/w/README.md')))).toBe(true);
     expect(location.hash).toBe('#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4');
-    expect(localStorage.getItem('switchboard.route')).toBe('#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4');
+    expect(localStorage.getItem('volant.route')).toBe('#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4');
     second.page.close();
 
     // The Files tab at a file of the worktree, at its line, reads it through the Changes routes.
@@ -419,10 +419,10 @@ describe('the page in use', () => {
 
     // Started on a conversation, the page puts the list's entry under it.
     expect(history.length).toBe(entries + 1);
-    expect(history.state).toEqual({ switchboardConversation: true });
+    expect(history.state).toEqual({ volantConversation: true });
     expect(location.hash).toBe('#w=1');
     await hello(first.source);
-    expect(localStorage.getItem('switchboard.route')).toBe('#w=1');
+    expect(localStorage.getItem('volant.route')).toBe('#w=1');
     first.page.close();
 
     // A reload of that entry adds none, and the browser's back still goes to the list.
@@ -451,7 +451,7 @@ describe('the page in use', () => {
     expect(root.classList.contains('listing')).toBe(true);
     expect(posts.some((post) => post.url.endsWith('/select'))).toBe(false);
     expect(location.hash).toBe('#list');
-    expect(localStorage.getItem('switchboard.route')).toBe('#w=1');
+    expect(localStorage.getItem('volant.route')).toBe('#w=1');
     third.page.close();
 
     // An empty hash, as an installed app starts at its start URL, opens the route this device kept.
@@ -485,7 +485,7 @@ describe('the page in use', () => {
     await click('.header > button.back-toggle');
     expect(root.classList.contains('listing')).toBe(true);
     expect(location.hash).toBe('#list');
-    expect(localStorage.getItem('switchboard.route')).toMatch(/^#w=1\b/);
+    expect(localStorage.getItem('volant.route')).toMatch(/^#w=1\b/);
     page.close();
     window.innerWidth = 1024;
   });
@@ -493,7 +493,7 @@ describe('the page in use', () => {
   it("applies a phone's conversation entry's route on the browser's forward, showing the Chat tab with the route's tab kept for the column", async () => {
     window.innerWidth = 375;
     history.replaceState(null, '', '#list');
-    history.pushState({ switchboardConversation: true }, '', '#w=2&t=history');
+    history.pushState({ volantConversation: true }, '', '#w=2&t=history');
 
     const popped = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
     let pop = popped();
@@ -566,7 +566,7 @@ describe('the page in use', () => {
   it("gives the column's fallback for an artifact kept as shown and closed on another device before a reload, once the work item's kept tabs and its hello are back", async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'artifacts', tab: 'conversation', parts: { documents: { artifact: 'chat/plan.md', files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
+    localStorage.setItem('volant.tabs', JSON.stringify({ w1: { side: 'artifacts', tab: 'conversation', parts: { documents: { artifact: 'chat/plan.md', files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
 
     const { page, source } = start();
 
@@ -679,7 +679,7 @@ describe('the page in use', () => {
     history.replaceState(null, '', '#w=1');
     sessionStorage.clear();
     // Only the earlier session's place.
-    sessionStorage.setItem('switchboard.scroll', JSON.stringify({ '1 conversation old': { id: 'r1', offset: -20, pinned: false, top: 40 } }));
+    sessionStorage.setItem('volant.scroll', JSON.stringify({ '1 conversation old': { id: 'r1', offset: -20, pinned: false, top: 40 } }));
 
     const first = start();
     const panel = root.querySelector<HTMLElement>('#panel')!;
@@ -705,7 +705,7 @@ describe('the page in use', () => {
     root.querySelector<HTMLElement>('#detail .hist-body')!.scrollTop = 180;
     window.dispatchEvent(new Event('pagehide'));
     await rendered();
-    expect(JSON.parse(sessionStorage.getItem('switchboard.scroll')!)['1 history']).toMatchObject({ top: 180 });
+    expect(JSON.parse(sessionStorage.getItem('volant.scroll')!)['1 history']).toMatchObject({ top: 180 });
     second.page.close();
 
     const third = start();
@@ -862,7 +862,7 @@ describe('the page in use', () => {
     await rendered();
     await hello(source, { scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     // Where A was when it was left, as the operator had scrolled it.
-    sessionStorage.setItem('switchboard.scroll', JSON.stringify({ '1 conversation s': { id: 'r1', offset: 0, pinned: false, top: 0 } }));
+    sessionStorage.setItem('volant.scroll', JSON.stringify({ '1 conversation s': { id: 'r1', offset: 0, pinned: false, top: 0 } }));
     vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 600 } as DOMRect);
     Object.defineProperty(panel, 'scrollHeight', { value: 2000, configurable: true });
     const realQuery = panel.querySelectorAll.bind(panel);
@@ -904,7 +904,7 @@ describe('the page in use', () => {
   it("keeps an artifact document's place over a reload", async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1&t=artifact%3Achat%2Fplan.md');
-    sessionStorage.setItem('switchboard.scroll', JSON.stringify({ '1 artifact:chat/plan.md': { id: null, offset: 0, pinned: false, top: 240 } }));
+    sessionStorage.setItem('volant.scroll', JSON.stringify({ '1 artifact:chat/plan.md': { id: null, offset: 0, pinned: false, top: 240 } }));
     answers['/v1/conversation/artifact/'] = { status: 200, body: {}, text: '# Plan\n\nLong.' };
 
     const { page, source } = start();
@@ -915,7 +915,7 @@ describe('the page in use', () => {
     root.querySelector<HTMLElement>('#detail .artifact-doc')!.scrollTop = 300;
     window.dispatchEvent(new Event('pagehide'));
     await rendered();
-    expect(JSON.parse(sessionStorage.getItem('switchboard.scroll')!)['1 artifact:chat/plan.md']).toMatchObject({ top: 300 });
+    expect(JSON.parse(sessionStorage.getItem('volant.scroll')!)['1 artifact:chat/plan.md']).toMatchObject({ top: 300 });
     page.close();
     window.innerWidth = 1024;
   });
@@ -933,7 +933,7 @@ describe('the page in use', () => {
     // History scrolls its own body.
     panel.querySelector<HTMLElement>('.hist-body')!.scrollTop = 120;
     await click('#head [data-tab="conversation"]');
-    expect(JSON.parse(sessionStorage.getItem('switchboard.scroll')!)['1 history']).toMatchObject({ top: 120 });
+    expect(JSON.parse(sessionStorage.getItem('volant.scroll')!)['1 history']).toMatchObject({ top: 120 });
     await click('#head [data-tab="history"]');
     expect(panel.querySelector<HTMLElement>('.hist-body')!.scrollTop).toBe(120);
     page.close();
@@ -1007,7 +1007,7 @@ describe('the page in use', () => {
     await helloFor(source, 1);
     await flush();
     expect(fileTabs()).toEqual(['src/b.ts']);
-    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)).toMatchObject({ w1: { parts: { documents: { files: [{ target: 'src/b.ts', line: null }] }, repository: { changes: true } } } });
+    expect(JSON.parse(localStorage.getItem('volant.tabs')!)).toMatchObject({ w1: { parts: { documents: { files: [{ target: 'src/b.ts', line: null }] }, repository: { changes: true } } } });
     page.close();
   });
 
@@ -1062,11 +1062,11 @@ describe('the page in use', () => {
     expect(root.querySelector('#detail .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/p.html');
 
     // Another page of this device keeps work item 2's tabs meanwhile; this page's next change keeps them.
-    const other = JSON.parse(localStorage.getItem('switchboard.tabs')!) as Record<string, unknown>;
+    const other = JSON.parse(localStorage.getItem('volant.tabs')!) as Record<string, unknown>;
 
-    localStorage.setItem('switchboard.tabs', JSON.stringify({ ...other, w2: { side: 'console', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
+    localStorage.setItem('volant.tabs', JSON.stringify({ ...other, w2: { side: 'console', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null } } } }));
     await click('#detail [data-side="console"]');
-    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)).toMatchObject({ w2: { side: 'console' }, w1: { side: 'console' } });
+    expect(JSON.parse(localStorage.getItem('volant.tabs')!)).toMatchObject({ w2: { side: 'console' }, w1: { side: 'console' } });
     page.close();
   });
 

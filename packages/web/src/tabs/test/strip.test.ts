@@ -4,11 +4,11 @@ import { drawSideSwitch, drawTabs } from './strips.js';
 import { artifactUrl } from '../../files/artifactFiles.js';
 import { closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../../files/artifactState.js';
 import type { TabFit } from '../tabs.js';
-import type { ArtifactView } from '@switchboard/shared/routes/fileRoutes';
+import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import { html } from '../../test/html.js';
 import { frameLink } from '../linkTab.js';
 import { changesTab, newChanges } from '../../changes/changes.js';
-import { PAGE_ASSETS } from '@switchboard/web';
+import { PAGE_ASSETS } from '@volant/web';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { stylesheet } from '../../test/css.js';
 
@@ -142,7 +142,7 @@ describe('the artifact tabs', () => {
     expect(strip.querySelector('.tab-more-button')!.textContent).toBe('');
     expect(strip.querySelector('.tab-more-button .codicon-chevron-down')).toBeNull();
     expect(strip.querySelector('.tab-more-button')!.getAttribute('aria-haspopup')).toBe('menu');
-    expect(css).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 calc(4px - 6px - var(--sb-unread-dot)); box-shadow: 0 0 0 1.5px var(--sb-tab-strip); }');
+    expect(css).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 calc(4px - 6px - var(--vc-unread-dot)); box-shadow: 0 0 0 1.5px var(--vc-tab-strip); }');
     expect(strip.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('8 more tabs, 1 unread');
     // A hidden unread History marks More too; with nothing unread hidden, no dot.
     const status = parse(html(drawSideSwitch('artifacts', { ...state, state: { id: 's', sessionId: 's', at: 1, headline: 'x', body: null, stale: null, unread: true } }, false, { history: true, openArtifactPath: 'chat/a3.md', fit: { ...room(1), width: 140 }, now: 0 }), '.tab-more-button'));
@@ -173,8 +173,8 @@ describe("an artifact view's head", () => {
   const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
   it('is one bar for every type: the tab surface, a fixed height, and Open in new window as a 14 px icon, a link drawn as the button is', () => {
-    expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--sb-border); background: var(--sb-tab-surface, transparent); }');
-    expect(css).toContain('.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--sb-target, 22px); height: var(--sb-target, 22px); padding: 0; text-decoration: none; }');
+    expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-bottom: 1px solid var(--vc-border); background: var(--vc-tab-surface, transparent); }');
+    expect(css).toContain('.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--vc-target, 22px); height: var(--vc-target, 22px); padding: 0; text-decoration: none; }');
     expect(css).toContain('.artifact-head .icon > .codicon { font-size: 14px; line-height: 1; }');
     expect(css).toContain('@media (hover: none), (pointer: coarse) { .artifact-head { min-height: 52px; } }');
     // No other rule sizes its button or glyph, as the bars' touch rule did.
@@ -190,8 +190,8 @@ describe('the tab strip on a narrow screen', () => {
     expect(css).toMatch(/\.tabs \{ position: relative; z-index: 3; display: flex; flex-wrap: nowrap; container-type: inline-size;/);
     // No container rule hides a tab, its label or a close mark: tabs that do not fit go into More instead.
     expect(css).not.toMatch(/@container[^{]*\{[^@]*\.tab[^{]*\{[^}]*display: (?:none|var)/);
-    expect(css).not.toContain('--sb-tab-label-display');
-    expect(css).toContain('@container (max-width: 480px) { .tab { --sb-tab-pad: 9px; } }');
+    expect(css).not.toContain('--vc-tab-label-display');
+    expect(css).toContain('@container (max-width: 480px) { .tab { --vc-tab-pad: 9px; } }');
   });
 
   it('puts the Changes bar\'s note on its own row on a touch screen under 480 px', () => {
@@ -204,10 +204,10 @@ describe('the tab strip on a narrow screen', () => {
   });
 
   it('keeps the strip background on a focused or pressed maximize button instead of the chosen tab\'s', () => {
-    expect(css).toContain('.tab.panel-max, .tab.panel-max:hover, .tab.panel-max:focus, .tab.panel-max:active { background: var(--sb-tab-strip); }');
-    expect(css).toContain('@media (hover: hover) { .tab.panel-max:hover { background: var(--sb-toolbar-hover); } }');
+    expect(css).toContain('.tab.panel-max, .tab.panel-max:hover, .tab.panel-max:focus, .tab.panel-max:active { background: var(--vc-tab-strip); }');
+    expect(css).toContain('@media (hover: hover) { .tab.panel-max:hover { background: var(--vc-toolbar-hover); } }');
     // The keyboard's focus shows as the outline every tab has.
-    expect(css).toContain('.tab:focus-visible { outline: 1px solid var(--sb-focus);');
+    expect(css).toContain('.tab:focus-visible { outline: 1px solid var(--vc-focus);');
   });
 
   it('lines up More menu ages in a column and has no kind column', () => {
@@ -252,6 +252,6 @@ describe('the Changes tab on a narrow pane', () => {
 
     expect(changesCss).toContain('container-type: inline-size;');
     expect(changesCss).toContain('@container (max-width: 599px) { .diff-viewed-label { display: none; } }');
-    expect(changesCss).toMatch(/\n\.diff-viewed \{[^}]*min-width: var\(--sb-target, auto\); min-height: var\(--sb-target, auto\); \}/);
+    expect(changesCss).toMatch(/\n\.diff-viewed \{[^}]*min-width: var\(--vc-target, auto\); min-height: var\(--vc-target, auto\); \}/);
   });
 });

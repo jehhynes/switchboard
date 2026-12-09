@@ -11,7 +11,7 @@ export const MIC_OFF_TIP = 'Start dictation: what you say goes into the box, and
 /** The mic button's tooltip from the click until the browser listens. */
 export const MIC_STARTING_TIP = 'Starting the microphone… Click to stop dictation.';
 /** The mic button's tooltip while it listens. */
-export const MIC_LISTENING_TIP = 'Switchboard is taking dictation into the box. Click to stop dictation.';
+export const MIC_LISTENING_TIP = 'Volant Code is taking dictation into the box. Click to stop dictation.';
 
 const LOOK: Record<MicState, { tip: string; name: string }> = {
   off: { tip: MIC_OFF_TIP, name: 'Mic off' },

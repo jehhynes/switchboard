@@ -2,29 +2,29 @@
    terminal prompt. */
 /* The conversation is as wide as the width set on its sash (--chat-width), 940 px by default, less the pane's padding. */
 .timeline { list-style: none; margin: 0 auto; padding: 0; max-width: calc(var(--chat-width, 940px) - 40px);
-  & > li { --pad-top: 8px; position: relative; padding-top: var(--pad-top); padding-bottom: var(--sb-space-8);
+  & > li { --pad-top: 8px; position: relative; padding-top: var(--pad-top); padding-bottom: var(--vc-space-8);
     &:first-child { --pad-top: 0px; }
-    &.message { padding-bottom: var(--sb-space-4); }
+    &.message { padding-bottom: var(--vc-space-4); }
     &.reply:has(> .meta) { padding-bottom: 0; }
-    &.artifact { padding-left: var(--sb-indent); list-style: none; }
+    &.artifact { padding-left: var(--vc-indent); list-style: none; }
   }
 }
 .stamp { white-space: nowrap; cursor: default; }
 /* The one line under a message or a reply: its marks from the text's left edge, the copy button first on a reply, its time at the right end. */
-.meta { display: flex; align-items: center; gap: var(--sb-space-8); min-height: 16px; margin-top: var(--sb-space-4); color: var(--sb-muted); font-size: 0.85em; line-height: 16px;
+.meta { display: flex; align-items: center; gap: var(--vc-space-8); min-height: 16px; margin-top: var(--vc-space-4); color: var(--vc-muted); font-size: 0.85em; line-height: 16px;
   & .stamp { flex: none; margin-left: auto; }
-  & .codicon { font-size: var(--sb-text-12); }
-  & .voice-mark, & .delivery { display: inline-flex; flex: none; align-items: center; gap: var(--sb-space-4); white-space: nowrap; cursor: default; }
+  & .codicon { font-size: var(--vc-text-12); }
+  & .voice-mark, & .delivery { display: inline-flex; flex: none; align-items: center; gap: var(--vc-space-4); white-space: nowrap; cursor: default; }
   & .copy { flex: none; width: 14px; height: 16px; padding: 0; margin: 0;
-    & .codicon { font-size: var(--sb-text-14); }
+    & .codicon { font-size: var(--vc-text-14); }
   }
 }
-.meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sb-space-8); min-width: 0; overflow: hidden; }
-.delivery.uncertain { color: var(--sb-warning); }
-.meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--sb-link); font: inherit; cursor: pointer; min-width: var(--sb-target, auto); min-height: var(--sb-target, auto);
+.meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: var(--vc-space-8); min-width: 0; overflow: hidden; }
+.delivery.uncertain { color: var(--vc-warning); }
+.meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   &:hover { text-decoration: underline; }
 }
-.day { display: flex; align-items: center; gap: var(--sb-space-10); color: var(--sb-muted); font-size: 0.9em;
+.day { display: flex; align-items: center; gap: var(--vc-space-10); color: var(--vc-muted); font-size: 0.9em;
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 }
 .message { display: flex; flex-direction: column; align-items: flex-end;
@@ -32,88 +32,88 @@
     & > .meta { align-self: stretch; }
   }
   & .meta-marks { justify-content: flex-end; }
-  & .box { max-width: 100%; margin: 0; border-radius: var(--sb-radius-12) var(--sb-radius-12) var(--sb-radius-4) var(--sb-radius-12); background: var(--sb-message-bubble); padding: var(--sb-space-6) var(--sb-space-12); white-space: pre-wrap; overflow-wrap: anywhere;
-    &.command { font-family: var(--sb-code-font); }
+  & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-12) var(--vc-radius-12) var(--vc-radius-4) var(--vc-radius-12); background: var(--vc-message-bubble); padding: var(--vc-space-6) var(--vc-space-12); white-space: pre-wrap; overflow-wrap: anywhere;
+    &.command { font-family: var(--vc-code-font); }
   }
   &.provisional .box { opacity: 0.7; }
 }
-/* --sb-indent: a reply's text, an artifact and the Still open section's cards start this far in from the timeline's left edge. */
-:where(.reply, .still-open, .timeline > li.artifact) { --sb-indent: 30px; }
-.reply { padding-left: var(--sb-indent);
-  & .dot { position: absolute; left: 9px; top: calc(var(--pad-top) + 7px + var(--dot-shift, 0px)); width: 7px; height: 7px; border-radius: 50%; background: var(--sb-muted);
+/* --vc-indent: a reply's text, an artifact and the Still open section's cards start this far in from the timeline's left edge. */
+:where(.reply, .still-open, .timeline > li.artifact) { --vc-indent: 30px; }
+.reply { padding-left: var(--vc-indent);
+  & .dot { position: absolute; left: 9px; top: calc(var(--pad-top) + 7px + var(--dot-shift, 0px)); width: 7px; height: 7px; border-radius: 50%; background: var(--vc-muted);
     @container conversation (max-width: 600px) { left: 4px; }
   }
-  &.aside { color: var(--sb-muted); font-size: 0.92em; }
+  &.aside { color: var(--vc-muted); font-size: 0.92em; }
   /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it opens it. */
-  &.folded > .body { cursor: pointer; border-radius: var(--sb-radius-4);
-    &:has(.reply-fade:focus-visible) { outline: 1px solid var(--sb-focus); outline-offset: 2px; }
+  &.folded > .body { cursor: pointer; border-radius: var(--vc-radius-4);
+    &:has(.reply-fade:focus-visible) { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
     @media (hover: hover) {
       /* The highlight reaches a little past the text without moving it. */
-      &:hover { background: var(--sb-hover); box-shadow: 0 0 0 4px var(--sb-hover); }
+      &:hover { background: var(--vc-hover); box-shadow: 0 0 0 4px var(--vc-hover); }
     }
   }
 }
-.note { text-align: center; color: var(--sb-muted); font-size: 0.92em; }
-.working { display: flex; align-items: center; gap: var(--sb-space-6); padding-left: var(--sb-space-4); font-weight: 500;
-  & .codicon { color: var(--sb-progress); font-size: var(--sb-text-16); }
+.note { text-align: center; color: var(--vc-muted); font-size: 0.92em; }
+.working { display: flex; align-items: center; gap: var(--vc-space-6); padding-left: var(--vc-space-4); font-weight: 500;
+  & .codicon { color: var(--vc-progress); font-size: var(--vc-text-16); }
 }
 /* The details after a folded reply's primary response draw in one box, opened or not, which only its height and mask tell apart, so opening a
    reply moves none of its lines. The box holds its details' margins and its first block has none, so the fade starts on text. The page measures
-   the lines drawn (replyFade.ts) and sets where the first two end (--sb-fade-solid); 2lh holds until then. */
+   the lines drawn (replyFade.ts) and sets where the first two end (--vc-fade-solid); 2lh holds until then. */
 .reply-more { display: flow-root; }
 .reply-more-text > .reply-details:first-child > :first-child { margin-top: 0; }
 .reply-more-text > .reply-details:last-child > :last-child { margin-bottom: 0; }
-/* The fade keeps the first two lines whole (--sb-fade-solid) and fades over the next three on an ease-out curve: the opacity drops fast at
+/* The fade keeps the first two lines whole (--vc-fade-solid) and fades over the next three on an ease-out curve: the opacity drops fast at
    the start of the faded part, then holds a low tail that fades slowly through all three lines, so the faded lines are clearly dimmer than the
    text above them yet still show that more follows. The stops are measured from the end of the solid lines. A mask reads only its colours'
    alpha, so its black is no colour of the theme's. */
 /* stylelint-disable-next-line color-no-hex, function-disallowed-list */
-.reply-fade { --sb-fade-from: var(--sb-fade-solid, 2lh); --sb-fade-curve: linear-gradient(to bottom, #000 var(--sb-fade-from), rgb(0 0 0 / 0.55) calc(var(--sb-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--sb-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--sb-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--sb-fade-from) + 2.5lh), transparent calc(var(--sb-fade-from) + 3lh)); max-height: calc(var(--sb-fade-from) + 3lh); overflow: hidden; outline: none; -webkit-mask-image: var(--sb-fade-curve); mask-image: var(--sb-fade-curve); }
+.reply-fade { --vc-fade-from: var(--vc-fade-solid, 2lh); --vc-fade-curve: linear-gradient(to bottom, #000 var(--vc-fade-from), rgb(0 0 0 / 0.55) calc(var(--vc-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--vc-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--vc-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--vc-fade-from) + 2.5lh), transparent calc(var(--vc-fade-from) + 3lh)); max-height: calc(var(--vc-fade-from) + 3lh); overflow: hidden; outline: none; -webkit-mask-image: var(--vc-fade-curve); mask-image: var(--vc-fade-curve); }
 .reply-fade-text { user-select: none; }
-.fold > summary { cursor: pointer; color: var(--sb-muted); font-size: 0.92em; }
-.fold .was { color: var(--sb-muted); }
-.earlier-items { display: block; margin: 0 auto var(--sb-space-8); border: 1px solid var(--sb-button-border); border-radius: var(--sb-radius-10); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); padding: var(--sb-space-1) var(--sb-space-10); cursor: pointer; min-height: var(--sb-target, auto); }
+.fold > summary { cursor: pointer; color: var(--vc-muted); font-size: 0.92em; }
+.fold .was { color: var(--vc-muted); }
+.earlier-items { display: block; margin: 0 auto var(--vc-space-8); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-10); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: var(--vc-space-1) var(--vc-space-10); cursor: pointer; min-height: var(--vc-target, auto); }
 /* Questions carried past retention, at the top of the conversation with no reply above them, set off from the timeline under them (PRD R103). */
-.still-open { box-sizing: border-box; max-width: calc(var(--chat-width, 940px) - 40px); margin: 0 auto var(--sb-space-12); padding: 0 0 var(--sb-space-12) var(--sb-indent); border-bottom: 1px solid var(--sb-raised-border); }
+.still-open { box-sizing: border-box; max-width: calc(var(--chat-width, 940px) - 40px); margin: 0 auto var(--vc-space-12); padding: 0 0 var(--vc-space-12) var(--vc-indent); border-bottom: 1px solid var(--vc-raised-border); }
 .still-open-title { margin: 0; font-size: 0.9em; font-weight: 600; }
-.still-open-note { margin: var(--sb-space-2) 0 0; color: var(--sb-muted); font-size: 0.85em; }
-.working { display: flex; align-items: center; gap: var(--sb-space-6); flex-wrap: wrap;
-  &.waiting .codicon { color: var(--sb-warning); }
+.still-open-note { margin: var(--vc-space-2) 0 0; color: var(--vc-muted); font-size: 0.85em; }
+.working { display: flex; align-items: center; gap: var(--vc-space-6); flex-wrap: wrap;
+  &.waiting .codicon { color: var(--vc-warning); }
   &.waiting .working-label { font-weight: 500; }
   /* Background work after the turn ended: a quieter line than Thinking. */
-  &.background { color: var(--sb-muted); font-weight: normal; }
+  &.background { color: var(--vc-muted); font-weight: normal; }
 }
-.working-detail { color: var(--sb-muted); font-size: 0.92em; }
+.working-detail { color: var(--vc-muted); font-size: 0.92em; }
 /* A session's pending question or approval. */
-.request { margin: var(--sb-space-8) auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: var(--sb-space-8); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-8); background: var(--sb-input); }
-.request-title { display: flex; align-items: center; gap: var(--sb-space-6); font-weight: 500; margin-bottom: var(--sb-space-8);
-  & .codicon { color: var(--sb-warning); }
+.request { margin: var(--vc-space-8) auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: var(--vc-space-8); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-8); background: var(--vc-input); }
+.request-title { display: flex; align-items: center; gap: var(--vc-space-6); font-weight: 500; margin-bottom: var(--vc-space-8);
+  & .codicon { color: var(--vc-warning); }
 }
-.request-actions { display: flex; gap: var(--sb-space-8); flex-wrap: wrap; }
-.request-button { padding: var(--sb-space-4) var(--sb-space-12); border: 1px solid var(--sb-button-border); border-radius: var(--sb-radius-4); background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); cursor: pointer;
-  &:hover { background: var(--sb-button-secondary-hover); }
+.request-actions { display: flex; gap: var(--vc-space-8); flex-wrap: wrap; }
+.request-button { padding: var(--vc-space-4) var(--vc-space-12); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-4); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
+  &:hover { background: var(--vc-button-secondary-hover); }
 }
 /* A conversation under 600 px wide, on a phone or in a narrow column, gives its text the width: 8 px at its sides, a 20 px gutter for the
    replies' dots, a shallower list indent, and our messages' bubbles that stop 24 px short of the left side. A wider one keeps the room messaging
    apps leave. */
 @container conversation (max-width: 600px) {
-  .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --sb-scroll-pad: 8px; padding-left: var(--sb-scroll-pad); padding-right: var(--sb-scroll-pad); }
+  .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --vc-scroll-pad: 8px; padding-left: var(--vc-scroll-pad); padding-right: var(--vc-scroll-pad); }
   .timeline { max-width: calc(var(--chat-width, 940px) - 16px); }
-  .reply, .still-open, .timeline > li.artifact { --sb-indent: 20px; }
+  .reply, .still-open, .timeline > li.artifact { --vc-indent: 20px; }
   .still-open { max-width: calc(var(--chat-width, 940px) - 16px); }
   .message .bubble { max-width: calc(100% - 24px); }
 }
 /* A prompt a session waits on in its terminal (architecture.md § Web page): the screen's lines as the terminal draws them, then a button per option. */
-.prompt-screen { margin: var(--sb-space-6) 0 var(--sb-space-8); padding: var(--sb-space-8) var(--sb-space-10); max-height: 40vh; overflow: auto; border-radius: var(--sb-radius-4); background: var(--sb-terminal-background); color: var(--sb-terminal-foreground); font-family: var(--sb-code-font, monospace); font-size: var(--sb-text-12); line-height: 1.35; white-space: pre; }
-.prompt-options { display: flex; flex-direction: column; gap: var(--sb-space-4); }
-.prompt-option { display: flex; align-items: center; gap: var(--sb-space-6); min-height: var(--sb-target, 28px); padding: var(--sb-space-4) var(--sb-space-10); border: 1px solid var(--sb-input-border); border-radius: var(--sb-radius-4); background: var(--sb-input); color: var(--sb-foreground); text-align: left; cursor: pointer;
-  &:hover { background: var(--sb-hover); }
-  &.current { border-color: var(--sb-focus); }
-  &.secondary { display: inline-flex; background: var(--sb-button-secondary); color: var(--sb-button-secondary-foreground); }
+.prompt-screen { margin: var(--vc-space-6) 0 var(--vc-space-8); padding: var(--vc-space-8) var(--vc-space-10); max-height: 40vh; overflow: auto; border-radius: var(--vc-radius-4); background: var(--vc-terminal-background); color: var(--vc-terminal-foreground); font-family: var(--vc-code-font, monospace); font-size: var(--vc-text-12); line-height: 1.35; white-space: pre; }
+.prompt-options { display: flex; flex-direction: column; gap: var(--vc-space-4); }
+.prompt-option { display: flex; align-items: center; gap: var(--vc-space-6); min-height: var(--vc-target, 28px); padding: var(--vc-space-4) var(--vc-space-10); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-4); background: var(--vc-input); color: var(--vc-foreground); text-align: left; cursor: pointer;
+  &:hover { background: var(--vc-hover); }
+  &.current { border-color: var(--vc-focus); }
+  &.secondary { display: inline-flex; background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); }
   &:disabled { opacity: 0.5; cursor: default; }
 }
-.prompt-card .question-footer { flex-wrap: wrap; gap: var(--sb-space-6); }
-.prompt-note { color: var(--sb-muted); font-size: var(--sb-text-12); }
+.prompt-card .question-footer { flex-wrap: wrap; gap: var(--vc-space-6); }
+.prompt-note { color: var(--vc-muted); font-size: var(--vc-text-12); }
 @media (hover: none), (pointer: coarse) {
   /* A reply's copy button on the metadata line is left out, since the reply's text is selected and copied as the system does. */
   .meta .copy { display: none; }

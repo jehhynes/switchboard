@@ -77,7 +77,7 @@ describe('the page', () => {
     await rendered();
     // No reload for the new build: the page offers one.
     expect(reload).not.toHaveBeenCalled();
-    expect(root.querySelector('.conn-update')?.textContent).toBe('Update readyReload to use the new version of Switchboard.Reload');
+    expect(root.querySelector('.conn-update')?.textContent).toBe('Update readyReload to use the new version of Volant Code.Reload');
     expect(root.querySelector('.conn-update .codicon-sync')?.getAttribute('aria-hidden')).toBe('true');
     root.querySelector<HTMLElement>('[data-action="conn-reload"]')!.click();
     await rendered();
@@ -135,7 +135,7 @@ describe('the page', () => {
     // Separate views, no drawer, and the conversation a history entry of its own, as in portrait.
     expect(root.classList.contains('listing')).toBe(false);
     expect(root.classList.contains('drawers')).toBe(false);
-    expect(history.state).toEqual({ switchboardConversation: true });
+    expect(history.state).toEqual({ volantConversation: true });
     // Back leaves the work item, so dictation for it stops.
     root.querySelector<HTMLElement>('.composer-mic button.mic')!.click();
     await rendered();
@@ -172,7 +172,7 @@ describe('the page', () => {
     await rendered();
     expect(root.classList.contains('drawers')).toBe(false);
     expect(root.querySelector('.list-pin')).not.toBeNull();
-    expect(history.state).not.toEqual({ switchboardConversation: true });
+    expect(history.state).not.toEqual({ volantConversation: true });
     await swipe(root.querySelector('#panel .timeline')!);
     expect(root.classList.contains('listing')).toBe(false);
 
@@ -276,7 +276,7 @@ describe('the page', () => {
     await rendered();
     source.emit('hello', { key: 'pk', groups, scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
     await rendered();
-    expect(history.state).toEqual({ switchboardConversation: true });
+    expect(history.state).toEqual({ volantConversation: true });
 
     const target = root.querySelector<HTMLElement>('#panel .timeline')!;
 
@@ -295,7 +295,7 @@ describe('the page', () => {
     await drag();
     history.replaceState(null, '', '#w=1');
     await drag();
-    history.replaceState({ switchboardConversation: true }, '', '#w=1');
+    history.replaceState({ volantConversation: true }, '', '#w=1');
 
     expect(root.querySelector<HTMLElement>('.main')!.style.transform).toBe('');
     const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
@@ -377,7 +377,7 @@ it("makes a phone's conversation a history entry, which the browser's back leave
     await pop;
     await rendered();
     expect(root.classList.contains('listing')).toBe(false);
-    expect(history.state).toEqual({ switchboardConversation: true });
+    expect(history.state).toEqual({ volantConversation: true });
     expect(location.hash).toBe('#w=2');
     page.close();
   });
@@ -385,7 +385,7 @@ it("makes a phone's conversation a history entry, which the browser's back leave
 it('steps back through history once for Back, select and Back in quick succession, and drops a refused row\'s entry, and keeps a reloaded conversation\'s entry', async () => {
     // The entries a phone's page made before the reload: the list's, and the conversation's over it.
     history.replaceState(null, '', '#list');
-    history.pushState({ switchboardConversation: true }, '', '#w=1');
+    history.pushState({ volantConversation: true }, '', '#w=1');
 
     const entries = history.length;
 
@@ -400,7 +400,7 @@ it('steps back through history once for Back, select and Back in quick successio
     const groups = [listGroup('progress', [listRow(1), listRow(2)])];
 
     // A reload keeps the conversation's entry over the list's, adding none, so Back steps back to the list's.
-    expect(history.state).toEqual({ switchboardConversation: true });
+    expect(history.state).toEqual({ volantConversation: true });
     expect(history.length).toBe(entries);
     source.emit('hello', { key: 'pk', groups, scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
     await rendered();
@@ -418,7 +418,7 @@ it('steps back through history once for Back, select and Back in quick successio
     expect(location.hash).toBe('#list');
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
     await rendered();
-    expect(history.state).toEqual({ switchboardConversation: true });
+    expect(history.state).toEqual({ volantConversation: true });
 
     pop = popped();
 
@@ -439,7 +439,7 @@ it('steps back through history once for Back, select and Back in quick successio
     refuse = true;
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
     await rendered();
-    expect(history.state).toEqual({ switchboardConversation: true });
+    expect(history.state).toEqual({ volantConversation: true });
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
     expect(root.querySelector('#panel .opening-why')?.textContent).toBe('That work item is gone.');
@@ -701,7 +701,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     root.querySelector<HTMLElement>('.band-head[data-band="done:Two weeks ago"]')!.click();
     await rendered();
     expect(root.querySelector('[data-work-item="6"]')).not.toBeNull();
-    expect(JSON.parse(localStorage.getItem('switchboard.groups')!)).toEqual({ done: true, progress: false });
+    expect(JSON.parse(localStorage.getItem('volant.groups')!)).toEqual({ done: true, progress: false });
     first.page.close();
 
     const second = start();
@@ -735,7 +735,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     input.value = 'hello there';
     input.dispatchEvent(new Event('input'));
     await rendered();
-    expect(JSON.parse(localStorage.getItem('switchboard.drafts')!)).toEqual({ 1: 'hello there' });
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)).toEqual({ 1: 'hello there' });
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await rendered();
     await flush();
@@ -745,7 +745,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     expect(sent?.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', text: 'hello there' });
     await flush();
     expect(input.value).toBe('');
-    expect(localStorage.getItem('switchboard.drafts')).toBe('{}');
+    expect(localStorage.getItem('volant.drafts')).toBe('{}');
     page.close();
   });
 

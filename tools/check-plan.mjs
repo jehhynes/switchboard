@@ -40,7 +40,7 @@ export function loadWorkspaces(root) {
     const pkg = read(dir);
     const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies });
 
-    return { dir, name: pkg.name, deps, testDeps: pkg.switchboard?.testDependencies ?? [], scripts: pkg.scripts ?? {} };
+    return { dir, name: pkg.name, deps, testDeps: pkg.volant?.testDependencies ?? [], scripts: pkg.scripts ?? {} };
   }));
 }
 

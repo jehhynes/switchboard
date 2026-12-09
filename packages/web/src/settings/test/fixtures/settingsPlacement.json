@@ -389,8 +389,8 @@
   {
     "name": "unknown kind",
     "value": {"sources": {"helpdesk": {"kind": "nokind"}}},
-    "issues": [{"path": "sources.helpdesk", "message": "sources.helpdesk: Switchboard has no source kind nokind.", "scope": "source"}],
-    "placed": [{"message": "sources.helpdesk: Switchboard has no source kind nokind.", "field": "sources.helpdesk.repoRoot", "page": "source:helpdesk"}]
+    "issues": [{"path": "sources.helpdesk", "message": "sources.helpdesk: Volant Code has no source kind nokind.", "scope": "source"}],
+    "placed": [{"message": "sources.helpdesk: Volant Code has no source kind nokind.", "field": "sources.helpdesk.repoRoot", "page": "source:helpdesk"}]
   },
   {
     "name": "forum plugin errors",
@@ -412,14 +412,14 @@
       {"path": "plugins", "message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "scope": "file"},
       {
         "path": "sources.forum",
-        "message": "sources.forum: Switchboard has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
+        "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
         "scope": "source"
       }
     ],
     "placed": [
       {"message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "field": null, "page": null},
       {
-        "message": "sources.forum: Switchboard has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
+        "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
         "field": "sources.forum.repoRoot",
         "page": "source:forum"
       }

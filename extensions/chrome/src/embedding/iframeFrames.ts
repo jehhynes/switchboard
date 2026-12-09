@@ -1,4 +1,4 @@
-import type { FrameHole, FramePlacement } from '@switchboard/shared/routes/embedding';
+import type { FrameHole, FramePlacement } from '@volant/shared/routes/embedding';
 
 /**
  * The clip-path that cuts `holes` (viewport pixels) out of a frame at `left`, `top` sized `width` by `height`, or '' with none. The even-odd

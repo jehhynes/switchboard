@@ -1,21 +1,21 @@
-import type { Session, SessionKind, Ticket, WorkItem, PermissionMode, Provider } from '@switchboard/domain/model';
-import type { Playbook } from '@switchboard/domain/settings/playbook';
-import type { Settings } from '@switchboard/domain/settings/settings';
-import type { ProviderInstructions, SessionLaunch } from '@switchboard/domain/contract/provider';
-import type { ProviderSettings } from '@switchboard/shared/routes/settingsRoutes';
-import type { Registry } from '@switchboard/shared/registry';
-import type { ReportTool } from '@switchboard/domain/reports/reports';
-import { isRootPattern, repoOf, ticketRoot } from '@switchboard/domain/git/repo';
-import { renderTaskPrompt, sessionContract, sessionPrompt } from '@switchboard/domain/settings/template';
-import { itemProvider, nextStart } from '@switchboard/domain/transitions/starts';
-import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@switchboard/domain/transitions/starts';
-import { HOLDER_STOPPED } from '@switchboard/domain/transitions/observation';
-import { Refusal } from '@switchboard/domain/transitions/domain';
-import { launchOptions, sessionName, sessionReports, templateValues } from '@switchboard/domain/transitions/sessionStart';
-import type { StartSession } from '@switchboard/domain/transitions/sessionStart';
+import type { Session, SessionKind, Ticket, WorkItem, PermissionMode, Provider } from '@volant/domain/model';
+import type { Playbook } from '@volant/domain/settings/playbook';
+import type { Settings } from '@volant/domain/settings/settings';
+import type { ProviderInstructions, SessionLaunch } from '@volant/domain/contract/provider';
+import type { ProviderSettings } from '@volant/shared/routes/settingsRoutes';
+import type { Registry } from '@volant/shared/registry';
+import type { ReportTool } from '@volant/domain/reports/reports';
+import { isRootPattern, repoOf, ticketRoot } from '@volant/domain/git/repo';
+import { renderTaskPrompt, sessionContract, sessionPrompt } from '@volant/domain/settings/template';
+import { itemProvider, nextStart } from '@volant/domain/transitions/starts';
+import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volant/domain/transitions/starts';
+import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
+import { Refusal } from '@volant/domain/transitions/domain';
+import { launchOptions, sessionName, sessionReports, templateValues } from '@volant/domain/transitions/sessionStart';
+import type { StartSession } from '@volant/domain/transitions/sessionStart';
 import { endHeldSessions, fail, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
-import type { StopSession } from '@switchboard/domain/transitions/sessionStop';
+import type { StopSession } from '@volant/domain/transitions/sessionStop';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 
@@ -57,7 +57,7 @@ export function startRecords(store: QueueStore, concurrency: number, providerOf:
 export interface StartConfig {
   settings: Settings;
   playbooks: ReadonlyMap<string, Playbook>;
-  /** The report command prefix, `<sessions.nodePath> "<Switchboard folder>/server.js" report`. */
+  /** The report command prefix, `<sessions.nodePath> "<Volant Code folder>/server.js" report`. */
   report: string;
   /** The report tools, which decide the reports a session offers and apply those with a transition. */
   reports: Registry<ReportTool>;

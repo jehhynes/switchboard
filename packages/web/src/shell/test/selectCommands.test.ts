@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { scope } from '../../test/pageFixtures.js';
 import { pageLayout } from '../pageLayout.js';
 import { selectCommands } from '../selectCommands.js';
@@ -105,7 +105,7 @@ describe('the selection commands', () => {
     await phone.commands.select(2);
     expect(phone.entries).toEqual([
       { how: 'replace', state: null, url: '#list' },
-      { how: 'push', state: { switchboardConversation: true }, url: '#w=2' },
+      { how: 'push', state: { volantConversation: true }, url: '#w=2' },
     ]);
     expect([phone.layout.listChosen(), phone.layout.listing()]).toEqual([false, false]);
 

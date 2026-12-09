@@ -5,7 +5,7 @@ function downloads(state: 'complete' | 'in_progress' | 'interrupted' | 'missing'
   let listener: ((change: { id: number }) => void) | null = null;
   const api = {
     download: vi.fn(async () => 7),
-    search: vi.fn(async () => state === 'missing' ? [] : [{ filename: 'D:\\My downloads\\Switchboard\\switchboard.ico', state } as chrome.downloads.DownloadItem]),
+    search: vi.fn(async () => state === 'missing' ? [] : [{ filename: 'D:\\My downloads\\Volant Code\\volant.ico', state } as chrome.downloads.DownloadItem]),
     onChanged: { addListener: vi.fn((next) => { listener = next; }), removeListener: vi.fn(() => { listener = null; }) },
   } satisfies Pick<typeof chrome.downloads, 'download' | 'search' | 'onChanged'>;
   return { api, change: (id: number) => listener?.({ id }) };
@@ -15,21 +15,21 @@ afterEach(() => vi.useRealTimers());
 describe('shortcut icon download', () => {
   it('uses the browser-reported path, not an assumed Downloads folder, and removes its listener', async () => {
     const { api } = downloads();
-    expect(await downloadedIcon(api, 'chrome-extension://test/switchboard.ico')).toBe('D:\\My downloads\\Switchboard\\switchboard.ico');
-    expect(api.download).toHaveBeenCalledWith({ url: 'chrome-extension://test/switchboard.ico', filename: 'Switchboard/switchboard.ico', conflictAction: 'overwrite', saveAs: false });
+    expect(await downloadedIcon(api, 'chrome-extension://test/volant.ico')).toBe('D:\\My downloads\\Volant Code\\volant.ico');
+    expect(api.download).toHaveBeenCalledWith({ url: 'chrome-extension://test/volant.ico', filename: 'Volant Code/volant.ico', conflictAction: 'overwrite', saveAs: false });
     expect(api.onChanged.removeListener).toHaveBeenCalledOnce();
   });
   it('saves a named icon, such as the Linux launcher PNG, in the same Downloads folder', async () => {
     const { api } = downloads();
-    await downloadedIcon(api, 'data:image/png;base64,AA==', 'switchboard.png');
-    expect(api.download).toHaveBeenCalledWith({ url: 'data:image/png;base64,AA==', filename: 'Switchboard/switchboard.png', conflictAction: 'overwrite', saveAs: false });
+    await downloadedIcon(api, 'data:image/png;base64,AA==', 'volant.png');
+    expect(api.download).toHaveBeenCalledWith({ url: 'data:image/png;base64,AA==', filename: 'Volant Code/volant.png', conflictAction: 'overwrite', saveAs: false });
   });
   it('waits for its own download and handles completion after the first search', async () => {
     const { api, change } = downloads('in_progress');
     const pending = downloadedIcon(api, 'icon');
     await vi.waitFor(() => expect(api.search).toHaveBeenCalledOnce());
     change(8); expect(api.search).toHaveBeenCalledOnce();
-    api.search.mockResolvedValue([{ state: 'complete', filename: 'C:\\Downloads\\Switchboard\\switchboard.ico' }]);
+    api.search.mockResolvedValue([{ state: 'complete', filename: 'C:\\Downloads\\Volant Code\\volant.ico' }]);
     change(7);
     await expect(pending).resolves.toContain('C:\\Downloads');
     expect(api.onChanged.removeListener).toHaveBeenCalledOnce();
@@ -54,8 +54,8 @@ describe('shortcut icon download', () => {
 
 describe('shortcut icon choice', () => {
   it('saves the PNG for a Linux request and the ICO for a Windows one, and nothing for a request without either format', () => {
-    expect(shortcutIconFile({ type: 'iframe-shortcut', format: 'png' })).toEqual({ asset: 'icon-256.png', type: 'image/png', filename: 'switchboard.png' });
-    expect(shortcutIconFile({ type: 'iframe-shortcut', format: 'ico' })).toEqual({ asset: 'switchboard.ico', type: 'image/x-icon', filename: 'switchboard.ico' });
+    expect(shortcutIconFile({ type: 'iframe-shortcut', format: 'png' })).toEqual({ asset: 'icon-256.png', type: 'image/png', filename: 'volant.png' });
+    expect(shortcutIconFile({ type: 'iframe-shortcut', format: 'ico' })).toEqual({ asset: 'volant.ico', type: 'image/x-icon', filename: 'volant.ico' });
     for (const message of [{ type: 'iframe-shortcut' }, { type: 'iframe-shortcut', format: 'PNG' }, null]) {
       expect(shortcutIconFile(message)).toBeNull();
     }
@@ -86,7 +86,7 @@ describe('shortcut request authorization', () => {
   it('refuses without downloading when the server check misses its deadline', async () => {
     const sender = { origin: 'http://127.0.0.1:64926', url: 'http://127.0.0.1:64926/page/' };
     const save = vi.fn(async () => 'icon');
-    expect(await shortcutRequest(sender, null, async () => { throw new Error('The server did not answer.'); }, save)).toEqual({ error: 'Open the signed-in Switchboard page with Embedded browser tabs enabled.' });
+    expect(await shortcutRequest(sender, null, async () => { throw new Error('The server did not answer.'); }, save)).toEqual({ error: 'Open the signed-in Volant Code page with Embedded browser tabs enabled.' });
     expect(save).not.toHaveBeenCalled();
   });
 });

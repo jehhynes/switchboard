@@ -1,4 +1,4 @@
-import { splitRewrite } from '@switchboard/shared/conversation/replyTags';
+import { splitRewrite } from '@volant/shared/conversation/replyTags';
 
 /**
  * An ordered list item's number at the start of its line. Claude Code numbers a list nested in another "a.", "b.", … and one nested deeper "i.",

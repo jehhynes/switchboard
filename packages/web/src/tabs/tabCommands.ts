@@ -2,11 +2,11 @@
 // once built), choosing, showing and closing a tab, and the tab kept for the shown work item in the server for every device. Its `savedTabs`
 // slice holds the tabs the server keeps for the shown work item, from its `hello` and each `tabs` event, with this page's choice over them
 // until the server echoes it. Only this module writes it.
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
-import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
-import type { PageTabs } from '@switchboard/shared/routes/tabRoutes';
-import { PAGE_TABS } from '@switchboard/shared/routes/tabRoutes';
-import type { Route as Declared } from '@switchboard/shared/routes/route';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { PageEvent } from '@volant/shared/routes/pageEvents';
+import type { PageTabs } from '@volant/shared/routes/tabRoutes';
+import { PAGE_TABS } from '@volant/shared/routes/tabRoutes';
+import type { Route as Declared } from '@volant/shared/routes/route';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';

@@ -11,8 +11,8 @@ import { nodeGit } from '../git/command.js';
 import type { Git, GitResult } from '../git/command.js';
 import type { PageScope, WorkItemScope } from '../access/pageScopes.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/routeHandler.js';
-import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@switchboard/shared/routes/changeRoutes';
-import type { ViewedTick } from '@switchboard/shared/routes/changeRoutes';
+import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@volant/shared/routes/changeRoutes';
+import type { ViewedTick } from '@volant/shared/routes/changeRoutes';
 
 /**
  * The web page's Changes list (PRD R118, architecture.md § Web page): a worktree's changes from its merge base to disk, read with the git CLI

@@ -1,14 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { heldRecord } from '@switchboard/claude';
+import { heldRecord } from '@volant/claude';
 import { Store } from '../db/store.js';
-import type { SessionRunner } from '@switchboard/domain/contract/provider';
-import { ROW_ACTION } from '@switchboard/shared/routes/workItemActionRoutes';
-import { PAGE_LIST } from '@switchboard/shared/routes/listHeaderRoutes';
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
-import { RESUME } from '@switchboard/shared/routes/sessionInputRoutes';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import type { SessionRunner } from '@volant/domain/contract/provider';
+import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
+import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
+import { RESUME } from '@volant/shared/routes/sessionInputRoutes';
+import { recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -50,8 +50,8 @@ describe('Stop while a resume runs, through the page with the snapshot worker (a
       close: () => {},
     } as unknown as HolderConnection;
 
-    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
-    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(temp.home, '.volant'), { recursive: true });
+    writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     // The worker builds the page's views from the composition root, as in production; this thread's Claude resumes through the fake runner.
     const { script, contributions } = await testRoot('builtInRoot.mjs');
@@ -69,7 +69,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker (a
     // A resume the test leaves hung would hold the server's close.
     closers.push(() => spawn.resolve());
 
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     closers.push(() => store.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
@@ -151,8 +151,8 @@ describe('Stop while a resume checks the session before its spawn, through the p
       close: () => {},
     } as unknown as HolderConnection;
 
-    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
-    writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(temp.home, '.volant'), { recursive: true });
+    writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
@@ -168,7 +168,7 @@ describe('Stop while a resume checks the session before its spawn, through the p
     closers.push(() => app.close());
     closers.push(() => hold.resolve());
 
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     closers.push(() => store.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });

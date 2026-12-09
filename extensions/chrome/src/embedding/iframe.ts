@@ -1,12 +1,12 @@
-import { frameUrl } from '@switchboard/shared/routes/embedding';
+import { frameUrl } from '@volant/shared/routes/embedding';
 import { loopbackUrl, parsedAnswer, withinDeadline } from '../bridge/server.js';
 import type { HostAccess, HostRefusal } from './iframeHostAccess.js';
-import { BROWSER_EXTENSION_ID } from '@switchboard/shared/folders/serverRecord';
-import { IFRAME } from '@switchboard/shared/routes/extensionRoutes';
+import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
+import { IFRAME } from '@volant/shared/routes/extensionRoutes';
 export const IFRAME_HOST_PATH = '/iframeHost.html';
 export const IFRAME_EXTENSION_ORIGIN = `chrome-extension://${BROWSER_EXTENSION_ID}`;
 
-/** A host page is fixed extension code, and names only the Switchboard origin it contains. */
+/** A host page is fixed extension code, and names only the Volant Code origin it contains. */
 export function iframeTab(url: string | undefined, remote: string | null): { origin: string; hosted: boolean } | null {
   const origin = iframePage(url, remote);
   if (origin !== null) return { origin, hosted: false };
@@ -27,7 +27,7 @@ export function iframeTab(url: string | undefined, remote: string | null): { ori
   return null;
 }
 
-const SIGNED_OUT = 'This browser is not signed in to Switchboard. Sign in, then retry.';
+const SIGNED_OUT = 'This browser is not signed in to Volant Code. Sign in, then retry.';
 const DISABLED = 'Embedded browser tabs is off. Turn it on in Settings › Advanced, then retry.';
 export const REASON_MS = 2_000;
 
@@ -55,7 +55,7 @@ async function probe(fetchUrl: (url: string) => Promise<Response>, origin: strin
         new Promise<undefined>((done) => { timer = setTimeout(() => done(undefined), REASON_MS); }),
       ]);
       clearTimeout(timer);
-      return typeof error === 'string' && error !== '' ? { refused: `Switchboard refused: ${error.slice(0, 300)}` } : 'refused';
+      return typeof error === 'string' && error !== '' ? { refused: `Volant Code refused: ${error.slice(0, 300)}` } : 'refused';
     }
     if (!response.ok) return 'refused';
     try { return { body: await response.json() }; } catch { return 'refused'; }
@@ -86,7 +86,7 @@ export async function iframeEnabled(fetchUrl: (url: string, signal: AbortSignal)
   return (await withinDeadline(IFRAME, (signal) => iframeAccess((url) => fetchUrl(url, signal), origin, remote))) === 'enabled';
 }
 
-/** Header changes stay inside a verified extension host, except the service-worker rule for IFRAME_WORKER_HOSTS; its Switchboard child keeps its CSP. */
+/** Header changes stay inside a verified extension host, except the service-worker rule for IFRAME_WORKER_HOSTS; its Volant Code child keeps its CSP. */
 export interface IframeRule {
   id: number;
   priority: number;
@@ -207,7 +207,7 @@ export class IframeRules {
     const id = sender.tab?.id;
     const origin = iframePage(sender.url, this.deps.origin);
     if ((type !== 'iframe-enable' && type !== 'iframe-disable' && type !== 'iframe-launch' && type !== 'iframe-check') || !Number.isInteger(id) || id! < 0 || origin === null || origin !== sender.origin) {
-      return Promise.resolve({ error: 'Only the Switchboard page can enable the iframe experiment.' });
+      return Promise.resolve({ error: 'Only the Volant Code page can enable the iframe experiment.' });
     }
     const enable = {};
     if (type === 'iframe-enable') this.#enabling.set(id!, enable);
@@ -217,7 +217,7 @@ export class IframeRules {
     return (async () => {
       const tab = iframeTab(await this.deps.tab(id!), this.deps.origin);
       if (tab?.origin !== origin || (tab.hosted ? !(typeof sender.frameId === 'number' && sender.frameId > 0) : sender.frameId !== 0))
-        return { error: 'Not in the Switchboard tab.' };
+        return { error: 'Not in the Volant Code tab.' };
       if (type === 'iframe-disable') {
         // A newer enable sets #enabling again and decides; an enable already past its guard is removed here after it installs.
         await this.#run(async () => { if (!this.#enabling.has(id!)) await this.#remove(id!); });
@@ -232,10 +232,10 @@ export class IframeRules {
           return { error };
         };
         if (enabled === undefined) return refuse('The server did not answer. Check that it is running, then retry.');
-        if (!enabled) return refuse('The iframe experiment is off or this browser is signed out of Switchboard.');
+        if (!enabled) return refuse('The iframe experiment is off or this browser is signed out of Volant Code.');
         // The page may navigate while its sign-in is checked.
         const current = iframeTab(await this.deps.tab(id!), this.deps.origin);
-        if (current?.origin !== origin || current.hosted !== tab.hosted) return refuse('The Switchboard tab navigated away.');
+        if (current?.origin !== origin || current.hosted !== tab.hosted) return refuse('The Volant Code tab navigated away.');
         const leases = await this.deps.leases();
         if (type === 'iframe-launch' || type === 'iframe-check') return { ok: true as const };
         if (!tab.hosted) return refuse("Website tabs show only in the extension's host page.");

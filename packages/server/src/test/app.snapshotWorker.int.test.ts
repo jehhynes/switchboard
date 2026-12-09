@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../db/store.js';
-import type { Session } from '@switchboard/domain/model';
+import type { Session } from '@volant/domain/model';
 import { createServerApp } from '../root.js';
 import { windowsDir } from '../access/workspaces.js';
 import { readModel } from '../read-model/readModel.js';
@@ -14,8 +14,8 @@ import { useAppHome, closers, noCli, temp, writeSettings } from './appFixtures.j
 import { until } from './helpers.js';
 import { testRoot } from './roots.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
-import { heldRecord } from '@switchboard/claude';
-import { threadRecord } from '@switchboard/codex';
+import { heldRecord } from '@volant/claude';
+import { threadRecord } from '@volant/codex';
 
 useAppHome();
 
@@ -45,7 +45,7 @@ describe('the snapshot worker', () => {
     const { script, contributions } = await testRoot('selectedRoot.mjs');
     const app = await createServerApp({ contributions, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: script });
     closers.push(() => app.close());
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const store = Store.open(join(temp.home, '.volant', 'volant.db'));
     closers.push(() => store.close());
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Two sessions', repoRoot: temp.home, start: false });

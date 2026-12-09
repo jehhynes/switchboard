@@ -5,8 +5,8 @@
 // (artifactReader.ts) and the file viewer's choices (fileView.tsx). The page reaches them through what `documents` returns.
 import { h } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
-import type { SessionView } from '@switchboard/shared/routes/sessionRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import type { Post } from '../connection/call.js';
 import { READ_MS, timedFetch } from '../connection/request.js';
 import type { Answer, RequestDeps } from '../connection/request.js';

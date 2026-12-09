@@ -17,7 +17,7 @@ import type { ChangeRange } from '../files/repositoryModel.js';
 import { newTabView, tabCommands } from '../files/repositoryTab.js';
 import type { TabDeps, TabView } from '../files/repositoryTab.js';
 import type { Store } from '../shell/store.js';
-import type { ChangeRow, CommitInfo } from '@switchboard/shared/routes/changeRoutes';
+import type { ChangeRow, CommitInfo } from '@volant/shared/routes/changeRoutes';
 import type { LineRange } from '../diff/types.js';
 
 interface ChangesTabView extends TabView {

@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serverBundlePath, serverLogPath, switchboardFolderOf } from '@switchboard/core/folders/paths';
-import { buildOf, stopSupervisor, supervisorAddress, supervisorOffPath } from '@switchboard/server';
+import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
+import { buildOf, stopSupervisor, supervisorAddress, supervisorOffPath } from '@volant/server';
 import { describe, expect, it } from 'vitest';
 import { main, home, useTestHome, start, startWith, launch, record, recorded, status, until, stopAndWait } from './serverProcess.js';
 
@@ -15,7 +15,7 @@ describe('server entry point', () => {
     const lines = (): { argv: string[]; NO_COLOR: string | null; FORCE_COLOR: string | null }[] => (existsSync(seen) ? readFileSync(seen, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
     const clean = (from: number): boolean => lines().slice(from).every((line) => line.NO_COLOR === null && line.FORCE_COLOR === null);
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     // The installed bundle notes the environment each process it runs was started with, servers and their snapshot workers, then runs the server.
     writeFileSync(
       serverBundlePath(home),
@@ -53,7 +53,7 @@ describe('server entry point', () => {
     } finally {
       await stopSupervisor(home).catch(() => false);
       await stopAndWait();
-      // The stopped server may still hold server.log for a moment; the Switchboard folder is deleted after the test.
+      // The stopped server may still hold server.log for a moment; the Volant Code folder is deleted after the test.
       await until(() => (record() === null ? true : null));
     }
   }, 60_000);
@@ -65,7 +65,7 @@ describe('server entry point', () => {
     expect(missing.stderr).toBe(`No server is installed in ${serverBundlePath(home)}; run npm run install-local in the repository, or server.js install from a build folder, first.\n`);
     expect((await start('start', '--takeover=1').exited).code).toBe(1);
 
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+    mkdirSync(volantFolderOf(home), { recursive: true });
     writeFileSync(serverBundlePath(home), `import(${JSON.stringify(pathToFileURL(main).href)});\n`);
 
     const configDir = join(home, 'config');
@@ -105,8 +105,8 @@ describe('server entry point', () => {
     }
   }, 60_000);
 
-  it('starts the server again on server.js supervise when it is killed, not when it restarts onto a new build or is stopped with --stop, runs one supervisor per Switchboard folder, and stops when asked', async () => {
-    mkdirSync(switchboardFolderOf(home), { recursive: true });
+  it('starts the server again on server.js supervise when it is killed, not when it restarts onto a new build or is stopped with --stop, runs one supervisor per Volant Code folder, and stops when asked', async () => {
+    mkdirSync(volantFolderOf(home), { recursive: true });
     const ready = join(home, 'allow-server-start');
     const cancel = join(home, 'cancel-server-start');
     const crash = join(home, 'crash-server');
@@ -186,7 +186,7 @@ globalThis.setTimeout = (callback, ms, ...args) => {
 
       const second = await start('supervise').exited;
 
-      expect(second).toMatchObject({ code: 0, stdout: `A supervisor is already running for this Switchboard folder on ${supervisorAddress(home)}.\n` });
+      expect(second).toMatchObject({ code: 0, stdout: `A supervisor is already running for this Volant Code folder on ${supervisorAddress(home)}.\n` });
 
       // A forced exit is a crash: the supervisor starts the server again. A new server is told by its record's token, since Windows can give it the
       // killed server's pid.

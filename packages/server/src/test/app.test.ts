@@ -1,19 +1,19 @@
-import { zohoPlugin } from '@switchboard/zoho';
+import { zohoPlugin } from '@volant/zoho';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, TEST_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Exec } from '@switchboard/claude';
-import { reportTools } from '@switchboard/domain/reports/reports';
+import type { Exec } from '@volant/claude';
+import { reportTools } from '@volant/domain/reports/reports';
 import { Store } from '../db/store.js';
-import type { Issue } from '@switchboard/shared/settings/issue';
-import type { SessionRunner } from '@switchboard/domain/contract/provider';
-import { GithubCodeHost } from '@switchboard/github';
+import type { Issue } from '@volant/shared/settings/issue';
+import type { SessionRunner } from '@volant/domain/contract/provider';
+import { GithubCodeHost } from '@volant/github';
 import { describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
 import { createServerApp } from '../root.js';
 import { noneInstalled } from '../new-session/providerList.js';
 import { parseAction as parseOperatorAction } from '../work-item-actions/operatorEvents.js';
-import { parseReport } from '@switchboard/shared/routes/controlRoutes';
+import { parseReport } from '@volant/shared/routes/controlRoutes';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -25,12 +25,12 @@ import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_PROVIDERS } from './providers.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
-import { PROVIDER_LIST } from '@switchboard/shared/routes/newSessionRoutes';
-import { SOURCES_POLL } from '@switchboard/shared/routes/listHeaderRoutes';
+import { PROVIDER_LIST } from '@volant/shared/routes/newSessionRoutes';
+import { SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
-import { SERVER_LOG } from '@switchboard/shared/routes/logRoutes';
-import { heldRecord } from '@switchboard/claude';
+import { SERVER_LOG } from '@volant/shared/routes/logRoutes';
+import { heldRecord } from '@volant/claude';
 
 useAppHome();
 
@@ -159,7 +159,7 @@ describe('parseReport and reportBody', () => {
     expect(parseAction({ type: 'poll', source: 'github', tickets: [] })).toBeNull();
   });
 
-  it('refuses Open in Claude or Codex, which Switchboard no longer offers (PRD R93), and an answer', () => {
+  it('refuses Open in Claude or Codex, which Volant Code no longer offers (PRD R93), and an answer', () => {
     for (const body of [
       { type: 'answer', workItemId: 3, nativeSessionId: 'native-3', question: 'Which tree?', answer: 'Birch' },
       { type: 'open-question', workItemId: 3, nativeSessionId: 'native-3' },
@@ -179,9 +179,9 @@ describe('session provider metadata', () => {
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     expect(await routeOf(app, PROVIDER_LIST.path)({})).toMatchObject({ status: 200, body: { defaultProvider: 'codex', providers: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([{ id: 'opus', label: 'opus' }]) } } });
-    const before = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
+    const before = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
     expect(await routeOf(app, PROVIDER_LIST.path)({})).toMatchObject({ body: { defaultProvider: 'codex' } });
-    expect(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8')).toBe(before);
+    expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe(before);
   });
 
   it('registers the providers the composition root gives, in its order', async () => {
@@ -255,21 +255,21 @@ describe('session provider metadata', () => {
 
 describe('loadConfig', () => {
   it('uses defaults without a settings file, keeps the previous settings on an invalid file, and lists playbook errors', () => {
-    const fresh = loadConfig(join(temp.home, '.switchboard'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
+    const fresh = loadConfig(join(temp.home, '.volant'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
     expect(fresh.settingsError).toBeNull();
     expect(fresh.settings.sessions.concurrency).toBe(2);
 
     writeSettings({ sessions: { concurrency: 3 } });
-    const valid = loadConfig(join(temp.home, '.switchboard'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
+    const valid = loadConfig(join(temp.home, '.volant'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS);
     expect(valid.settings.sessions.concurrency).toBe(3);
 
     writeSettings({ sessions: { concurrency: 11 } });
-    const invalid = loadConfig(join(temp.home, '.switchboard'), BUILT_IN_PROVIDERS, valid, undefined, TEST_PLUGINS);
+    const invalid = loadConfig(join(temp.home, '.volant'), BUILT_IN_PROVIDERS, valid, undefined, TEST_PLUGINS);
     expect(invalid.settings.sessions.concurrency).toBe(3);
     expect(invalid.settingsError).toBe('sessions.concurrency must be a whole number from 1 to 10.');
 
     writeSettings({ playbooks: { 'dev:bad': { description: 'Bad' } } });
-    expect(loadConfig(join(temp.home, '.switchboard'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS).playbookErrors).toEqual([{ name: 'dev:bad', error: 'The prompt template is empty.' }]);
+    expect(loadConfig(join(temp.home, '.volant'), BUILT_IN_PROVIDERS, undefined, undefined, TEST_PLUGINS).playbookErrors).toEqual([{ name: 'dev:bad', error: 'The prompt template is empty.' }]);
   });
 });
 
@@ -295,7 +295,7 @@ describe('createServerApp', () => {
     { label: 'with an old marker', contents: '{"cleanSince":"2026-11-30T12:00:00Z"}' },
   ])('serves the active log after startup $label', async ({ contents }) => {
     writeSettings({ sessions: { installHooks: false } });
-    const folder = join(temp.home, '.switchboard');
+    const folder = join(temp.home, '.volant');
     const active = 'Current log line\n';
     const previous = 'Rotated log line\n';
     const marker = join(folder, 'server-log.json');
@@ -454,7 +454,7 @@ describe('createServerApp', () => {
     const value = { ...settings, playbooks: { 'dev:triage': { ...triage, autoStart: false } } };
 
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: read.settings.version, configDir: read.configDir })).toMatchObject({ status: 200 });
-    expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual(value);
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual(value);
   });
 
   it('reports no warning for a triage playbook with only triage keys', async () => {
@@ -487,7 +487,7 @@ describe('createServerApp', () => {
     expect(settingsLogs()).toEqual([]);
   });
 
-  it('has no route for VS Code windows or the dock, which no longer connect: no open, window command, Claude background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
+  it('has no route for VS Code windows or the dock, which no longer connect: no open, window command, Claude background session, Open in Volant Code, window History, Expand replies, action, source toggle or poll', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
 
@@ -495,7 +495,7 @@ describe('createServerApp', () => {
       expect(app.routes.find((one) => one.route.path === route), route).toBeUndefined();
     }
 
-    expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
+    expect(existsSync(join(temp.home, '.volant', 'window-queue.json'))).toBe(false);
   });
   it("answers a held session's contract after a compaction, and serves no ticket route (PRD R23, R83)", async () => {
     writeSettings({ sessions: { installHooks: false } });
@@ -504,7 +504,7 @@ describe('createServerApp', () => {
 
     const native = `${runningSession(app, 'D:/git/widgets')}-native`;
 
-    expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: expect.stringContaining('Report to Switchboard with these commands:') } });
+    expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: expect.stringContaining('Report to Volant Code with these commands:') } });
 
     // The ticket report is withdrawn (PRD R83), so no route takes it.
     expect(app.routes.find((one) => one.route.path === '/ticket')).toBeUndefined();
@@ -581,7 +581,7 @@ describe('createServerApp', () => {
 
   it('turns a source on and off in the store, leaving settings.json alone, and refuses an unknown source', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' }, adhoc: { repoRoot: 'D:/scratch' } } });
-    const text = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
+    const text = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
     const app = await createServerApp({ notifier, contributions: { providers: BUILT_IN_PROVIDERS, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const states = () => (app.services.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
@@ -593,7 +593,7 @@ describe('createServerApp', () => {
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
     expect(await enabled()).toEqual({ zoho: true });
-    expect(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8')).toBe(text);
+    expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe(text);
 
     expect(await toggleSource(app, { name: 'forum', kind: 'forum', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named forum.' } });
     expect(await toggleSource(app, { name: 'zoho', enabled: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, name, enabled}.', code: 'invalid-input' } });
@@ -691,7 +691,7 @@ describe('createServerApp', () => {
     expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } } })).body).toEqual({ issues: [{ path: 'sources.forum.userId', message: 'sources.forum.userId must be set.', scope: 'source' }] });
     expect(await check({ plugins: ['~/plugins/gone.mjs'], sources: { forum: {} } })).toEqual([
       expect.stringMatching(/^plugins: ~\/plugins\/gone\.mjs: it could not be loaded: /),
-      expect.stringMatching(/^sources\.forum: Switchboard has no source kind forum\. plugins: ~\/plugins\/gone\.mjs: /),
+      expect.stringMatching(/^sources\.forum: Volant Code has no source kind forum\. plugins: ~\/plugins\/gone\.mjs: /),
     ]);
     // The draft's plugins are not put in force by a check.
     expect(((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);
@@ -725,7 +725,7 @@ describe('createServerApp', () => {
       status: 409,
       body: { errors: ['sources.second.board: sources.board already reads board acme/1.'] },
     });
-    expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual(value);
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual(value);
   });
 
   it("gives a source plugin the server's link finder, which finds only links of a known kind (PRD R61)", async () => {

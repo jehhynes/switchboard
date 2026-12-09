@@ -31,7 +31,7 @@ export const TURN_ENDED: readonly SessionState[] = ['idle', 'failed'];
 
 export const SETUP_WITHOUT_WORKTREE = 'Setup ended without a worktree.';
 export const HOLDER_STOPPED = 'The terminal holder stopped.';
-export const LIMIT_SKIPPED = 'You typed in the session during its usage-limit wait, so Switchboard did not continue it.';
+export const LIMIT_SKIPPED = 'You typed in the session during its usage-limit wait, so Volant Code did not continue it.';
 export const LIMIT_GAVE_UP = `The session stopped at a usage limit, and ${MAX_ATTEMPTS} attempts to continue it did not start a turn.`;
 
 /** A turn that failed with `rate_limit` when the provider read nothing more about the limit. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_TABS } from '@switchboard/shared/routes/tabRoutes';
+import { PAGE_TABS } from '@volant/shared/routes/tabRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';

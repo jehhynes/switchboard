@@ -13,7 +13,7 @@ afterEach(() => {
   }
 });
 
-function switchboardFolderWithRecord(): string {
+function volantFolderWithRecord(): string {
   const folder = mkdtempSync(join(tmpdir(), 'holder-record-'));
 
   folders.push(folder);
@@ -26,7 +26,7 @@ const next = { protocol: 1, build: 'b', port: 5000, token: 'ab', pid: 7, started
 
 describe('writeRecord', () => {
   it('replaces the record of a holder ended by force while a reader holds that record open, once the reader closes it', async () => {
-    const folder = switchboardFolderWithRecord();
+    const folder = volantFolderWithRecord();
     // A client polling for the record, as the server does while it starts a holder; Windows refuses to replace a file open for reading.
     const reader = openSync(recordPath(folder), 'r');
     let open = true;
@@ -49,7 +49,7 @@ describe('writeRecord', () => {
 
   // Elsewhere a rename replaces a file that is open.
   it.skipIf(process.platform !== 'win32')('gives up when a reader holds the record open past the retry time, leaving that record and no temporary file', async () => {
-    const folder = switchboardFolderWithRecord();
+    const folder = volantFolderWithRecord();
     const reader = openSync(recordPath(folder), 'r');
     let now = 0;
 

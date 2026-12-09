@@ -2,11 +2,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { AddressInfo, Server } from 'node:net';
 import { join } from 'node:path';
-import { HolderError, recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import { HolderError, recordPath } from '@volant/holder';
+import type { SessionEntry } from '@volant/holder';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHeld, heldFromHolder } from '../held.js';
-import type { HeldSession } from '@switchboard/shared/routes/controlRoutes';
+import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import { connectHolder, heldTable, idleText, runHolder } from '../holderCli.js';
 import type { HolderCliDeps, HolderControl } from '../holderCli.js';
 import { tempHome } from '../../test/helpers.js';
@@ -15,7 +15,7 @@ const NOW = Date.UTC(2026, 10, 18, 12);
 const CLAUDE = '9273f594-1111-4222-8333-444455556666';
 
 function entry(session: string, fields: Partial<SessionEntry> = {}): SessionEntry {
-  return { session, label: `switchboard · ad-hoc · adhoc 1 ${CLAUDE}`, pid: 9, cwd: 'D:/git/acme', startedAt: NOW - 3 * 60_000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, starting: false, owner: { session, workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, role: 'agent' }, ...fields };
+  return { session, label: `volant · ad-hoc · adhoc 1 ${CLAUDE}`, pid: 9, cwd: 'D:/git/acme', startedAt: NOW - 3 * 60_000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, starting: false, owner: { session, workItemId: 1, key: 'adhoc 1', nativeSessionId: CLAUDE, role: 'agent' }, ...fields };
 }
 
 function serverSession(session: string, fields: Partial<HeldSession> = {}): HeldSession {
@@ -81,7 +81,7 @@ function cli(reply: Reply | ((path: string, body: unknown) => Reply), entries: S
 }
 
 describe('held session IDs and labels', () => {
-  it('finds a session by its Switchboard ID, agent session ID, a retired ID or 8 characters of one, never by a Switchboard ID prefix', () => {
+  it('finds a session by its Volant Code ID, agent session ID, a retired ID or 8 characters of one, never by a Volant Code ID prefix', () => {
     const held = [serverSession('s1', { nativeSessionId: CLAUDE }), serverSession('session-2', { nativeSessionId: 'aaaabbbb-2' })];
     const retired = (one: HeldSession) => (one.session === 's1' ? ['old-id'] : []);
 
@@ -112,7 +112,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(state.posts).toEqual([{ path: '/holder/list', body: {} }]);
     expect(state.out).toBe(
       [
-        'Work item     Switchboard ID  Agent ID                              Folder       State   Idle  Memory  Terminals',
+        'Work item     Volant Code ID  Agent ID                              Folder       State   Idle  Memory  Terminals',
         'No work item  o1              -                                     D:/git/acme  live    3m    -       0',
         `adhoc 1       s1              ${CLAUDE}  D:/git/acme  idle    3m    300 MB  2`,
         `No work item  s2              ${CLAUDE}  D:/git/acme  exited  -     -       0`,
@@ -123,13 +123,13 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
   });
 
   it("lists the holder's own view while the server is down, and says when no holder runs", async () => {
-    const down = cli('The Switchboard server is not running', [entry('s1', { lastOutputAt: NOW - 60_000 }), entry('s2', { exitedAt: NOW, exitCode: 1 })]);
+    const down = cli('The Volant Code server is not running', [entry('s1', { lastOutputAt: NOW - 60_000 }), entry('s2', { exitedAt: NOW, exitCode: 1 })]);
 
     expect(await down.run('list')).toBe(0);
     expect(down.state.out).toBe(
       [
-        "The Switchboard server is not running, so this is the terminal holder's own list.",
-        'Work item  Switchboard ID  Agent ID                              Folder       State   Idle  Memory  Terminals',
+        "The Volant Code server is not running, so this is the terminal holder's own list.",
+        'Work item  Volant Code ID  Agent ID                              Folder       State   Idle  Memory  Terminals',
         `adhoc 1    s1              ${CLAUDE}  D:/git/acme  live    1m    -       0`,
         `adhoc 1    s2              ${CLAUDE}  D:/git/acme  exited  -     -       0`,
         '',
@@ -137,7 +137,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     );
     expect(down.state.closed).toBe(true);
 
-    const none = cli('The Switchboard server is not running', null);
+    const none = cli('The Volant Code server is not running', null);
 
     expect(await none.run('list')).toBe(0);
     expect(none.state.out).toBe('No terminal holder is running.\n');
@@ -160,25 +160,25 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(bad.state.err).toBe('Refused: status 400\n');
   });
 
-  it("stops through the holder while the server is down, by the Switchboard ID or the owner's agent session ID or 8 characters of it", async () => {
+  it("stops through the holder while the server is down, by the Volant Code ID or the owner's agent session ID or 8 characters of it", async () => {
     for (const id of ['s1', CLAUDE, CLAUDE.slice(0, 8)]) {
-      const { state, run } = cli('The Switchboard server is not running', [entry('s1'), entry('s2', { owner: null })]);
+      const { state, run } = cli('The Volant Code server is not running', [entry('s1'), entry('s2', { owner: null })]);
 
       expect(await run('stop', id)).toBe(0);
       expect(state).toMatchObject({ out: 'Stopped held session s1.\n', kills: ['s1'], closed: true });
     }
   });
 
-  it("lists and stops through the holder while the server is down by a session's owner data, and by the Switchboard ID without owner data", async () => {
+  it("lists and stops through the holder while the server is down by a session's owner data, and by the Volant Code ID without owner data", async () => {
     const OTHER = 'aaaabbbb-0000-4000-8000-000000000000';
     const owned = entry('s1', { label: 'display text', owner: { session: 's1', workItemId: 7, key: 'gh 7', nativeSessionId: OTHER, role: 'agent' } });
-    const { state, run } = cli('The Switchboard server is not running', [owned, entry('s2', { owner: null })]);
+    const { state, run } = cli('The Volant Code server is not running', [owned, entry('s2', { owner: null })]);
 
     expect(await run('list')).toBe(0);
     expect(state.out.split('\n').slice(2, 4).map((line) => line.split(/ {2,}/).slice(0, 3))).toEqual([['gh 7', 's1', OTHER], ['No work item', 's2', '-']]);
 
     for (const [id, session] of [[OTHER.slice(0, 8), 's1'], ['s2', 's2']] as const) {
-      const stopping = cli('The Switchboard server is not running', [owned, entry('s2', { owner: null })]);
+      const stopping = cli('The Volant Code server is not running', [owned, entry('s2', { owner: null })]);
 
       expect(await stopping.run('stop', id)).toBe(0);
       expect(stopping.state).toMatchObject({ out: `Stopped held session ${session}.\n`, kills: [session] });
@@ -194,21 +194,21 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     ];
 
     for (const [id, error] of cases) {
-      const { state, run } = cli('The Switchboard server is not running', entries);
+      const { state, run } = cli('The Volant Code server is not running', entries);
 
       expect(await run('stop', id)).toBe(3);
       expect(state).toMatchObject({ err: error, kills: [] });
     }
 
-    const failed = cli('The Switchboard server is not running', entries, async () => Promise.reject(new Error('No session s1 is held.')));
+    const failed = cli('The Volant Code server is not running', entries, async () => Promise.reject(new Error('No session s1 is held.')));
 
     expect(await failed.run('stop', 's1')).toBe(3);
     expect(failed.state).toMatchObject({ err: 'The terminal holder failed: No session s1 is held.\n', closed: true });
 
-    const nothing = cli('The Switchboard server (pid 7) did not answer', null);
+    const nothing = cli('The Volant Code server (pid 7) did not answer', null);
 
     expect(await nothing.run('stop', 's1')).toBe(2);
-    expect(nothing.state.err).toBe('The Switchboard server (pid 7) did not answer, and no terminal holder is running.\n');
+    expect(nothing.state.err).toBe('The Volant Code server (pid 7) did not answer, and no terminal holder is running.\n');
   });
 
   it('marks a holder from an older build in the list, from the server or the holder, and names no current one', async () => {
@@ -224,10 +224,10 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(await current.run('list')).toBe(0);
     expect(current.state.out).toBe('No held sessions.\n');
 
-    const down = cli('The Switchboard server is not running', [entry('s1')], undefined, OLDER);
+    const down = cli('The Volant Code server is not running', [entry('s1')], undefined, OLDER);
 
     expect(await down.run('list')).toBe(0);
-    expect(down.state.out).toMatch(/^The Switchboard server is not running, so this is the terminal holder's own list\.\nTerminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build .*\nWork item +Switchboard ID/);
+    expect(down.state.out).toMatch(/^The Volant Code server is not running, so this is the terminal holder's own list\.\nTerminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build .*\nWork item +Volant Code ID/);
   });
 
   it('marks a holder whose build is not the installed one, by the server\'s installed build or its own, and none when no build is installed', async () => {
@@ -239,13 +239,13 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
       'Terminal holder: pid 34000, build bbbbbbbbbbbbbbbb, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa, and `holder stop --all` ends it so the next session starts the installed build.\nNo held sessions.\n',
     );
 
-    // A server from before `installed` sends none, so the CLI reads the Switchboard folder's.
+    // A server from before `installed` sends none, so the CLI reads the Volant Code folder's.
     const local = cli({ status: 200, error: null, body: { sessions: [], holder: otherBuild } }, null);
 
     expect(await local.run('list')).toBe(0);
     expect(local.state.out).toContain('build bbbbbbbbbbbbbbbb, protocol 3; it is from an older build than the installed aaaaaaaaaaaaaaaa,');
 
-    const down = cli('The Switchboard server is not running', [], undefined, otherBuild);
+    const down = cli('The Volant Code server is not running', [], undefined, otherBuild);
 
     expect(await down.run('list')).toBe(0);
     expect(down.state.out).toContain('it is from an older build than the installed aaaaaaaaaaaaaaaa,');
@@ -261,7 +261,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     const { state, run } = cli({ status: 200, error: null, body: { sessions, holder: OLDER } }, [entry('s1')], undefined, OLDER);
 
     expect(await run('stop', '--all')).toBe(0);
-    expect(state.out).toMatch(/^Terminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build[^\n]*\nThis held session ends with it; each can be resumed afterwards:\nWork item +Switchboard ID[^\n]*\nadhoc 1 +s1 [^\n]*\nRun `holder stop --all --yes` to end them and the terminal holder\.\n$/);
+    expect(state.out).toMatch(/^Terminal holder: pid 34000, build 61663226176fa458, protocol 1; it is from an older build[^\n]*\nThis held session ends with it; each can be resumed afterwards:\nWork item +Volant Code ID[^\n]*\nadhoc 1 +s1 [^\n]*\nRun `holder stop --all --yes` to end them and the terminal holder\.\n$/);
     expect(state).toMatchObject({ posts: [{ path: '/holder/list', body: {} }], kills: [], shutdowns: 0, killedTrees: [], closed: true });
   });
 
@@ -280,7 +280,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(yes.state.out).toContain('This Console terminal ends with it; its session keeps running:\n');
     expect(yes.state.out).toContain('Ended the Console terminal of session s3; the session keeps running.\n');
 
-    const down = cli('The Switchboard server is not running', [entry('s3/console', { owner: { session: 's3', workItemId: 3, key: 'adhoc 3', nativeSessionId: 'thread-3', role: 'console' } })], undefined, OLDER);
+    const down = cli('The Volant Code server is not running', [entry('s3/console', { owner: { session: 's3', workItemId: 3, key: 'adhoc 3', nativeSessionId: 'thread-3', role: 'console' } })], undefined, OLDER);
 
     expect(await down.run('stop', '--all')).toBe(0);
     expect(down.state.out).not.toContain('resumed');
@@ -302,7 +302,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
   });
 
   it('stop --all --yes kills through the holder while the server is down, and ends its process tree when it does not exit', async () => {
-    const { state, run } = cli('The Switchboard server is not running', [entry('s1'), entry('s2', { exitedAt: NOW })], async () => Promise.reject(new Error('No session s1 is held.')), OLDER);
+    const { state, run } = cli('The Volant Code server is not running', [entry('s1'), entry('s2', { exitedAt: NOW })], async () => Promise.reject(new Error('No session s1 is held.')), OLDER);
 
     state.shutdownRefused = true;
 
@@ -310,7 +310,7 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(state).toMatchObject({ kills: ['s1'], shutdowns: 1, killedTrees: [34000], err: 'Held session s1 did not stop: No session s1 is held.\n' });
     expect(state.out).toContain('The terminal holder did not exit, so its process tree was ended.\nEnded the terminal holder (pid 34000).');
 
-    const stuck = cli('The Switchboard server is not running', [], undefined, OLDER);
+    const stuck = cli('The Volant Code server is not running', [], undefined, OLDER);
 
     stuck.state.exitsOnShutdown = false;
     stuck.state.treeError = 'Access is denied.';
@@ -318,14 +318,14 @@ describe('server.js holder (architecture.md § Visibility of held sessions)', ()
     expect(stuck.state.err).toBe('The terminal holder (pid 34000) did not exit and could not be ended: Access is denied.\n');
 
     // A holder that stops answering `shutdown` is ended once the client's deadline passes rather than hang the command.
-    const silent = cli('The Switchboard server is not running', [], undefined, OLDER);
+    const silent = cli('The Volant Code server is not running', [], undefined, OLDER);
 
     silent.state.shutdownHangs = true;
     silent.state.exitsOnShutdown = false;
     expect(await silent.run('stop', '--all', '--yes')).toBe(0);
     expect(silent.state.killedTrees).toEqual([34000]);
 
-    const none = cli('The Switchboard server is not running', null);
+    const none = cli('The Volant Code server is not running', null);
 
     expect(await none.run('stop', '--all', '--yes')).toBe(0);
     expect(none.state.out).toBe('No terminal holder is running.\n');
@@ -348,7 +348,7 @@ describe('connectHolder', () => {
 
   beforeEach(() => {
     temp = tempHome();
-    mkdirSync(join(temp.home, '.switchboard'), { recursive: true });
+    mkdirSync(join(temp.home, '.volant'), { recursive: true });
   });
 
   afterEach(async () => {
@@ -377,30 +377,30 @@ describe('connectHolder', () => {
     return (socketServer!.address() as AddressInfo).port;
   }
 
-  const writeRecord = (port: number, pid: number) => writeFileSync(recordPath(join(temp.home, '.switchboard')), JSON.stringify({ protocol: 7, build: 'old', port, token: 't', pid, startedAt: '2026-11-18T00:00:00.000Z' }));
+  const writeRecord = (port: number, pid: number) => writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 7, build: 'old', port, token: 't', pid, startedAt: '2026-11-18T00:00:00.000Z' }));
 
   it('lists through a holder of another protocol whose pid matches the record', async () => {
     writeRecord(await holder(4243), 4243);
 
-    const control = await connectHolder(join(temp.home, '.switchboard'));
+    const control = await connectHolder(join(temp.home, '.volant'));
 
     expect(await control!.list()).toEqual([entry('s1')]);
     control!.close();
   });
 
   it('answers null without a record, for a record that does not parse, for another pid and for a closed port', async () => {
-    expect(await connectHolder(join(temp.home, '.switchboard'))).toBeNull();
+    expect(await connectHolder(join(temp.home, '.volant'))).toBeNull();
 
-    writeFileSync(recordPath(join(temp.home, '.switchboard')), '{');
-    expect(await connectHolder(join(temp.home, '.switchboard'))).toBeNull();
+    writeFileSync(recordPath(join(temp.home, '.volant')), '{');
+    expect(await connectHolder(join(temp.home, '.volant'))).toBeNull();
 
     const port = await holder(1);
 
     writeRecord(port, 4243);
-    expect(await connectHolder(join(temp.home, '.switchboard'))).toBeNull();
+    expect(await connectHolder(join(temp.home, '.volant'))).toBeNull();
 
     await new Promise<void>((done) => socketServer!.close(() => done()));
     socketServer = null;
-    expect(await connectHolder(join(temp.home, '.switchboard'))).toBeNull();
+    expect(await connectHolder(join(temp.home, '.volant'))).toBeNull();
   });
 });

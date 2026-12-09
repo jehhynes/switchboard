@@ -1,9 +1,9 @@
-import { SESSIONS_FIELDS, WEB_FIELDS } from '@switchboard/domain/settings/sections';
+import { SESSIONS_FIELDS, WEB_FIELDS } from '@volant/domain/settings/sections';
 import { type Section, declaredAt, providerFields } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { fixedPage } from '../settingsPage.js';
 
-/** The Advanced page: experiments, the programs Switchboard runs, a developer's setting, and where settings.json is. */
+/** The Advanced page: experiments, the programs Volant Code runs, a developer's setting, and where settings.json is. */
 function advancedFields(state: EditorState): Section[] {
   return [
     { heading: 'Experiments', fields: [...providerFields(state, 'experiments'), declaredAt(WEB_FIELDS, 'web', 'iframeBrowser')] },
@@ -12,7 +12,7 @@ function advancedFields(state: EditorState): Section[] {
   ];
 }
 
-export const ADVANCED = fixedPage('App', 'advanced', 'Advanced', 'Experiments, the programs Switchboard runs, and where settings.json is.', advancedFields, ['web']);
+export const ADVANCED = fixedPage('App', 'advanced', 'Advanced', 'Experiments, the programs Volant Code runs, and where settings.json is.', advancedFields, ['web']);
 
 /** Where settings.json and the config folder are, which the server keeps outside settings.json (architecture.md § Config folder). */
 export function FileBlock({ state }: { state: EditorState }) {

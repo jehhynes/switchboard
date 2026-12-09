@@ -5,11 +5,11 @@ import { runAction } from '../../work-item-actions/workActions.js';
 import type { RowOperatorEvent } from '../rows.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
-import { heldRecord } from '@switchboard/claude';
+import { heldRecord } from '@volant/claude';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
 describe('pageList', () => {
-  const WINDOWS = 'C:/sb/windows';
+  const WINDOWS = 'C:/vc/windows';
 
   it.each([
     ['idle', 'idle', 'Idle'],
@@ -56,7 +56,7 @@ describe('pageHeader', () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
     const view = snapshot([]);
     const broken = { ...view, errors: { ...view.errors, settings: 'settings.json is not valid JSON.' } };
-    const projection = readModel(broken, NOW, 'C:/sb/windows', LINK_KINDS, WORK_ACTIONS);
+    const projection = readModel(broken, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);
 
     expect(pageHeader(projection, notices)).toEqual({ notices, sources: projection.sources, repoRoots: projection.repoRoots, schedules: projection.schedules, providers: projection.providers });
     // The read model's own notices reach the page only through `Notices`, which stamps and filters them.
@@ -71,7 +71,7 @@ describe('pageList pool rows', () => {
     const picked = { ticket, triage: triage({ ticketId: 9, workItemId: null, playbook: 'dev:build' }), focus: null, links: [], returned: 0, playbookChoices: ['dev:build', 'dev:fix'] };
     const failed = { ...picked, ticket: { ...ticket, id: 10 }, triage: triage({ ticketId: 10, workItemId: null, playbook: null, error: 'Triage failed' } as never) };
     const view = snapshot([], { pool: [picked, failed] } as never);
-    const projection = readModel(view, NOW, 'C:/sb/windows', LINK_KINDS, WORK_ACTIONS);
+    const projection = readModel(view, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);
     const rows = pageList(projection, view).flatMap((group) => group.rows);
     const nine = rows.find((row) => row.ticketId === 9)!;
 
@@ -134,7 +134,7 @@ describe('pageList recorded rows', () => {
         ],
       },
     );
-    const rows = pageList(readModel(view, NOW, 'C:/sb/windows', LINK_KINDS, WORK_ACTIONS), view);
+    const rows = pageList(readModel(view, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS), view);
 
     await expect(`${JSON.stringify(rows, null, 2)}\n`).toMatchFileSnapshot('./fixtures/page-rows.json');
   });

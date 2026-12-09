@@ -33,7 +33,7 @@ describe('watchPillClicks', () => {
     watch = watchPillClicks(document, (uri) => opened.push(uri));
     document.body.addEventListener('click', reachedGitHub);
 
-    const pill = document.querySelector<HTMLElement>('.switchboard-pill .switchboard-namespace')!;
+    const pill = document.querySelector<HTMLElement>('.volant-pill .volant-namespace')!;
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
 
     pill.dispatchEvent(click);
@@ -52,7 +52,7 @@ describe('watchPillClicks', () => {
     document.body.innerHTML = readFileSync(join(import.meta.dirname, 'fixtures', 'table.html'), 'utf8');
     applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1040', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null }]));
     watch = watchPillClicks(document, (uri) => opened.push(uri));
-    document.querySelector('[role="rowheader"] .switchboard-pill')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    document.querySelector('[role="rowheader"] .volant-pill')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
     expect(opened).toEqual(['https://github.com/github/roadmap/issues/1040']);
   });
@@ -66,7 +66,7 @@ describe('watchPillClicks', () => {
     watch = watchPillClicks(document, (uri) => opened.push(uri));
     document.body.addEventListener('keydown', reachedGitHub);
 
-    const pill = document.querySelector<HTMLElement>('.switchboard-pill')!;
+    const pill = document.querySelector<HTMLElement>('.volant-pill')!;
 
     expect([pill.tabIndex, pill.getAttribute('role')]).toEqual([0, 'link']);
     pill.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));

@@ -24,7 +24,7 @@ describe('heldSessions', () => {
     // Labelled as `server.js holder list` heads its columns, naming no provider, since a held terminal can be any provider's.
     expect([...root.querySelectorAll('.held-row')[1]!.querySelectorAll('dl > div')].map((pair) => [pair.querySelector('dt')?.textContent, pair.querySelector('dd')?.textContent])).toEqual([
       ['Work item', 'gh 8'],
-      ['Switchboard ID', 'owned'],
+      ['Volant Code ID', 'owned'],
       ['Agent ID', 'native-8'],
       ['Folder', 'D:/scratch/<folder>'],
       ['State', 'idle'],

@@ -1,6 +1,6 @@
 import { Store } from '../../db/store.js';
-import type { LogLevel } from '@switchboard/domain/contract/log';
-import type { NewTicket } from '@switchboard/domain/transitions/domain';
+import type { LogLevel } from '@volant/domain/contract/log';
+import type { NewTicket } from '@volant/domain/transitions/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../../activity.js';
 import type { Config } from '../../settings/config.js';
@@ -324,7 +324,7 @@ describe('SourcesService', () => {
     cfg.settings.sources = { jira: { ...cfg.settings.sources['github']!, kind: 'jira' } };
     const { service } = setup(cfg);
 
-    expect(service.pollNow()).toBe('jira: Switchboard has no source kind jira.');
+    expect(service.pollNow()).toBe('jira: Volant Code has no source kind jira.');
   });
 
   it('links a worktree by branch only for a ticket without one, and none for a source without keyOfBranch (PRD R25)', async () => {

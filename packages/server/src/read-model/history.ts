@@ -1,21 +1,21 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
-// bundle can import it through `@switchboard/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter
+// bundle can import it through `@volant/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter
 // (architecture.md § Store), and each change it recorded is worded by `changeLines`.
 import type { Change, PlainField } from '../db/changes.js';
 import type { HistoryEvent, TicketHistory } from '../db/store.js';
-import type { ConversationState } from '@switchboard/domain/conversation/conversation';
-import type { HistoryCategory, HistoryLine } from '@switchboard/domain/transitions/historyLine';
-import type { HistoryFact } from '@switchboard/domain/transitions/facts';
-import type { Session, WorkItemStatus } from '@switchboard/domain/model';
-import type { ProviderSessionView, WaitKind } from '@switchboard/domain/contract/provider';
-import { factLine } from '@switchboard/domain/transitions/facts';
-import { builtInSource } from '@switchboard/domain/sources/builtInSources';
-import { adhocLabel } from '@switchboard/domain/list/group';
-import { DONE_WORDS } from '@switchboard/shared/list/marks';
-import { reportTools } from '@switchboard/domain/reports/reports';
-import type { Registry } from '@switchboard/shared/registry';
-import type { ReportTool } from '@switchboard/domain/reports/reports';
-import { timeAt } from '@switchboard/shared/time';
+import type { ConversationState } from '@volant/domain/conversation/conversation';
+import type { HistoryCategory, HistoryLine } from '@volant/domain/transitions/historyLine';
+import type { HistoryFact } from '@volant/domain/transitions/facts';
+import type { Session, WorkItemStatus } from '@volant/domain/model';
+import type { ProviderSessionView, WaitKind } from '@volant/domain/contract/provider';
+import { factLine } from '@volant/domain/transitions/facts';
+import { builtInSource } from '@volant/domain/sources/builtInSources';
+import { adhocLabel } from '@volant/domain/list/group';
+import { DONE_WORDS } from '@volant/shared/list/marks';
+import { reportTools } from '@volant/domain/reports/reports';
+import type { Registry } from '@volant/shared/registry';
+import type { ReportTool } from '@volant/domain/reports/reports';
+import { timeAt } from '@volant/shared/time';
 import { shownKey } from './rows.js';
 import type { KeyLabels } from './rows.js';
 
@@ -218,7 +218,7 @@ export interface HistoryProviders {
 
 /**
  * What a click on a session opens: the session in its provider, unless it still runs unreleased, its provider cannot resume it, or it has no
- * native ID yet; then null. A session the terminal holder holds opens in every state, by its Switchboard session ID (PRD R93, R95).
+ * native ID yet; then null. A session the terminal holder holds opens in every state, by its Volant Code session ID (PRD R93, R95).
  */
 export function sessionOpen(session: Session, shown: ProviderSessionView): EntryLink['open'] | null {
   if (shown.console?.session !== undefined) {
@@ -229,7 +229,7 @@ export function sessionOpen(session: Session, shown: ProviderSessionView): Entry
     return null;
   }
 
-  // A session Switchboard never held opens nowhere.
+  // A session Volant Code never held opens nowhere.
   return session.nativeSessionId === null || !shown.held ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
 }
 
@@ -356,7 +356,7 @@ class Builder {
 
     switch (change.type) {
       case 'ticket-added':
-        return all ? [] : [`Switchboard first saw the ticket${change.assigned ? ', assigned to you' : change.pool ? ', in the pool' : ''}`, ...blockerLines([], change.blockers)];
+        return all ? [] : [`Volant Code first saw the ticket${change.assigned ? ', assigned to you' : change.pool ? ', in the pool' : ''}`, ...blockerLines([], change.blockers)];
       case 'work-item-added':
         return all ? [] : [`Work item created: ${STATUS_WORDS[change.status] ?? change.status}${change.playbook ? `, ${change.playbook}` : ''}`];
       case 'session-added':

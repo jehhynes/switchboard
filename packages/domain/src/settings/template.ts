@@ -1,6 +1,6 @@
 import { contractLines } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
-import type { Registry } from '@switchboard/shared/registry';
+import type { Registry } from '@volant/shared/registry';
 import type { FocusPage } from '../contract/source.js';
 import type { PlaybookChoice } from '../contract/provider.js';
 
@@ -86,7 +86,7 @@ export function sessionContract(sessionId: string, report: string, reports: read
   const lines = contractLines(tools, reports);
   const finish = reports.includes('done') || reports.includes('approval') ? '' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
 
-  return `Report to Switchboard with these commands:
+  return `Report to Volant Code with these commands:
 ${lines.join('\n')}${finish}${ask === null ? '' : `\n\n${ask}`}`
     .replaceAll('{{report}}', report)
     .replace(SESSION_ID, sessionId);

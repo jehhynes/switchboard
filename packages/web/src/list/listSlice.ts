@@ -1,8 +1,8 @@
 // The list slice (architecture.md § Web page, State): the list the server sends the page, its groups of rows and its header, from the stream's
 // `hello` and `list` events, and the row selectors other features read. Only this module writes it.
-import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@switchboard/shared/routes/listHeaderRoutes';
-import type { ScopeView } from '@switchboard/shared/routes/selectionRoutes';
-import type { PageEvent } from '@switchboard/shared/routes/pageEvents';
+import type { SourceIcon, PageGroup, PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
+import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';
@@ -46,11 +46,11 @@ export function listSlice(store: Store, connection: { local(): boolean }, sessio
     rowByKey: (key: string): Readonly<PageRow> | null => rows().find((one) => rowKey(one) === key) ?? null,
     /** The source kinds' declared logos by kind, from the list's header. */
     icons: (): Readonly<Record<string, SourceIcon>> => sourceIcons(slice.get().header),
-    /** The page's title: "(2) Switchboard" while the Blocked on you group holds two work items, else "Switchboard". */
+    /** The page's title: "(2) Volant Code" while the Blocked on you group holds two work items, else "Volant Code". */
     title: (): string => {
       const needs = slice.get().groups.find((group) => group.key === 'blocked')?.rows.length ?? 0;
 
-      return needs === 0 ? 'Switchboard' : `(${needs}) Switchboard`;
+      return needs === 0 ? 'Volant Code' : `(${needs}) Volant Code`;
     },
     /** The first row waiting on you in Blocked on you, which the empty conversation pane offers. */
     firstBlocked: (): { workItemId: number; title: string } | null => {

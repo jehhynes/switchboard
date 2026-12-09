@@ -87,3 +87,4 @@ export function deviceStorage(area: () => Storage | undefined): DeviceStorage {
 export const device = deviceStorage(() => globalThis.localStorage);
 /** This tab's session storage, kept over its reloads only. */
 export const tabStorage = deviceStorage(() => globalThis.sessionStorage);
+

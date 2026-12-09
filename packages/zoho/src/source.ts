@@ -1,5 +1,5 @@
-import type { ContextResult, PolledTicket, PollResult, Source, SourcePluginContext } from '@switchboard/domain/contract/source';
-import type { Ticket } from '@switchboard/domain/model';
+import type { ContextResult, PolledTicket, PollResult, Source, SourcePluginContext } from '@volant/domain/contract/source';
+import type { Ticket } from '@volant/domain/model';
 import type { ZohoConfig } from './config.js';
 import type { DeskGet, DeskResult } from './desk.js';
 import { clip, stripHtml } from './text.js';
@@ -410,7 +410,7 @@ export class ZohoSource implements Source {
   /**
    * When the ticket last entered scope (PRD R27): the later of its last change of the scope field to the scope value and its last change to
    * its current Open status, such as back from a deferral. A history that ends without either gives its creation; one longer than 1,000
-   * events gives null, so Switchboard keeps the time it has.
+   * events gives null, so Volant Code keeps the time it has.
    */
   private async enteredScope(ticket: SearchTicket): Promise<number | null> {
     const cached = this.entered.get(ticket.id);

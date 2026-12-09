@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Store } from '../../db/store.js';
-import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@switchboard/shared/routes/workItemActionRoutes';
-import type { ControlName, RowControl } from '@switchboard/shared/routes/workItemActionRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
+import type { ControlName, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';
 import { useTempDir, WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
 import { RowCommands, workItemActionRoutes } from '../rowCommands.js';
-import type { Route } from '@switchboard/shared/routes/route';
+import type { Route } from '@volant/shared/routes/route';
 import type { RowTarget } from '../../read-model/rowTarget.js';
 import { migrated } from '../../test/migrated.js';
 

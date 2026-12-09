@@ -3,8 +3,8 @@ import { AppServer, AppServerError, object, writeSocket } from '../appServer.js'
 import type WebSocket from 'ws';
 import type { Json } from '../appServer.js';
 import { AppServerRunner, permissionOptions, threadState } from '../appServerRunner.js';
-import type { Session } from '@switchboard/domain/model';
-import type { StartAction } from '@switchboard/domain/contract/provider';
+import type { Session } from '@volant/domain/model';
+import type { StartAction } from '@volant/domain/contract/provider';
 import { PERMISSION_PROMPT } from '../../view.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -101,7 +101,7 @@ describe('Codex app-server connection', () => {
 
 describe('Codex app-server runner', () => {
   function setup(handler?: (method: string, params: Json) => unknown) {
-    const dir = mkdtempSync(join(tmpdir(), 'sb-appserver-')); cleanup.push(() => rmSync(dir, { force: true, recursive: true }));
+    const dir = mkdtempSync(join(tmpdir(), 'vc-appserver-')); cleanup.push(() => rmSync(dir, { force: true, recursive: true }));
     const session = { id: 's1', provider: 'codex', nativeSessionId: null, state: 'starting', providerRecord: threadRecord(null), released: false, cwd: dir, workItemId: 1 } as Session;
     const state = vi.fn();
     const limitFound = vi.fn();
@@ -116,7 +116,7 @@ describe('Codex app-server runner', () => {
     expect(await p.runner.start({ ...p.action, model: 'test-model', prompt: '/skill 12' })).toEqual({ nativeSessionId: 'thread-1', shortId: 'thread-1' });
     expect(p.session.nativeSessionId).toBe('thread-1');
     expect(p.sent.find(m => m['method'] === 'thread/start')?.['params']).toMatchObject({ cwd: p.action.cwd, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only', model: 'test-model', developerInstructions: 'contract and rules' });
-    expect(p.sent.find(m => m['method'] === 'turn/start')?.['params']).toEqual({ threadId: 'thread-1', clientUserMessageId: 'sb-start-s1', input: [{ type: 'text', text: '$skill 12' }] });
+    expect(p.sent.find(m => m['method'] === 'turn/start')?.['params']).toEqual({ threadId: 'thread-1', clientUserMessageId: 'vc-start-s1', input: [{ type: 'text', text: '$skill 12' }] });
     expect(await p.runner.installHooks()).toBeNull(); expect(p.runner.markers([]).size).toBe(0);
   });
 
@@ -208,7 +208,7 @@ describe('Codex app-server runner', () => {
         stopped = true;
         void p.runner.stop({ sessionId: 's2', shortId: 'thread-2' }, 'operator');
       }
-      return method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'sb-start-s1' }] }] } : { thread: { status: { type: 'idle' } } };
+      return method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'vc-start-s1' }] }] } : { thread: { status: { type: 'idle' } } };
     });
     const a = { ...p.session, nativeSessionId: 'thread-1' };
     const b = { ...a, id: 's2', nativeSessionId: 'thread-2' };
@@ -218,7 +218,7 @@ describe('Codex app-server runner', () => {
   });
 
   it('reconciles a confirmed start, refuses to resend an unconfirmed first prompt, and waits on unavailable history', async () => {
-    const p = setup(method => method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'sb-start-s1' }] }] } : { thread: { status: { type: 'idle' } } });
+    const p = setup(method => method === 'thread/turns/list' ? { data: [{ items: [{ type: 'userMessage', clientId: 'vc-start-s1' }] }] } : { thread: { status: { type: 'idle' } } });
     expect(await p.runner.reconcile([p.session])).toEqual([{ sessionId: 's1', failed: 'The server stopped before Codex returned its thread ID.' }]);
     p.session.nativeSessionId = 'thread-1';
     expect(await p.runner.reconcile([p.session])).toEqual([{ sessionId: 's1', started: { shortId: 'thread-1', nativeSessionId: 'thread-1' } }]);
@@ -383,12 +383,12 @@ describe('Codex app-server runner', () => {
 
   it('injects changed developer instructions once on a loaded thread and preserves the report contract', async () => {
     const p=setup();await p.runner.start(p.action);p.session.state='idle';
-    p.runner.deps.currentInstructions=()=> 'Report to Switchboard with these commands: stage s1\nUpdated rules';
+    p.runner.deps.currentInstructions=()=> 'Report to Volant Code with these commands: stage s1\nUpdated rules';
     p.disconnect();
     await Promise.all([p.runner.configure(p.session),p.runner.follow(p.session)]);
     const injections=p.sent.filter(m=>m['method']==='thread/inject_items');
     expect(injections).toHaveLength(1);
-    expect(object(injections[0]!['params'])['items']).toEqual([{type:'message',role:'developer',content:[{type:'input_text',text:'Report to Switchboard with these commands: stage s1\nUpdated rules'}]}]);
+    expect(object(injections[0]!['params'])['items']).toEqual([{type:'message',role:'developer',content:[{type:'input_text',text:'Report to Volant Code with these commands: stage s1\nUpdated rules'}]}]);
     const restarted = new AppServerRunner(p.runner.deps);
     await restarted.follow(p.session);
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(1);

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { POOL_ACTION, ROW_OPEN } from '@switchboard/shared/routes/workItemActionRoutes';
+import { POOL_ACTION, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
 import { readModel } from '../../read-model/readModel.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import { declaredMethods } from '../../routes/test/declared.js';
@@ -9,7 +9,7 @@ import { WORK_ACTIONS } from '../../test/workActions.js';
 import { listedRowCommands } from '../listedRowCommands.js';
 
 function rowCommands(current: () => Snapshot, ports: Partial<Pick<Parameters<typeof listedRowCommands>[0], 'send' | 'launch'>>) {
-  const windows = 'C:/sb/windows';
+  const windows = 'C:/vc/windows';
   const unexpected = () => { throw new Error('Unexpected row command side effect'); };
 
   return declaredMethods(listedRowCommands({

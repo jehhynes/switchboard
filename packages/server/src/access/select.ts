@@ -1,6 +1,6 @@
 // The `select` route: a page shows a work item, or an earlier session of it (architecture.md § Window scope).
-import { SELECT } from '@switchboard/shared/routes/selectionRoutes';
-import type { Select } from '@switchboard/shared/routes/selectionRoutes';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
+import type { Select } from '@volant/shared/routes/selectionRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import { GONE_ITEM, pageClosed } from './pageScopes.js';

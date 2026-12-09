@@ -21,7 +21,7 @@ export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', '
   const finish = reports.includes('done') || reports.includes('approval') ? [] : ['', 'When the work is finished, end your turn; the operator reviews it.'];
 
   return [
-    `Report to Switchboard with these commands:`,
+    `Report to Volant Code with these commands:`,
     ...Object.keys(lines).filter((kind) => reports.includes(kind)).flatMap((kind) => lines[kind]!),
     `- ${REPORT} claim ${id} <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.`,
     ...finish,

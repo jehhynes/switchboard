@@ -1,10 +1,10 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
-import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from '@switchboard/domain/conversation/conversation';
-import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageDelivery, TranscriptCheckpoint } from '@switchboard/domain/conversation/conversation';
+import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from '@volant/domain/conversation/conversation';
+import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageDelivery, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
 import type { SessionQueries } from './sessions.js';
-import type { ConversationStore, ReplyBlock } from '@switchboard/domain/contract/conversation';
+import type { ConversationStore, ReplyBlock } from '@volant/domain/contract/conversation';
 
 /** A file outside a work item's artifact folder that an artifact tag named (architecture.md § Artifacts): `path` is its real path. */
 export interface ExternalArtifact {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseServerIdentity, parseServerRecord } from '../serverRecord.js';
 
-const record = { protocol: 1, version: '0.1.0', build: 'abc123', configDir: 'C:/Users/me/.switchboard', execPath: '/usr/share/code/code', port: 51234, token: 'abc', pid: 4321, startedAt: '2026-10-02T12:00:00.000Z' };
+const record = { protocol: 1, version: '0.1.0', build: 'abc123', configDir: 'C:/Users/me/.volant', execPath: '/usr/share/code/code', port: 51234, token: 'abc', pid: 4321, startedAt: '2026-10-02T12:00:00.000Z' };
 
 describe('parseServerRecord', () => {
   it('reads a complete record', () => {
@@ -37,8 +37,8 @@ describe('parseServerRecord', () => {
 
 describe('parseServerIdentity', () => {
   it('reads an identity', () => {
-    expect(parseServerIdentity('{"server":"switchboard","protocol":1,"version":"0.1.0","pid":7}')).toEqual({
-      server: 'switchboard',
+    expect(parseServerIdentity('{"server":"volant","protocol":1,"version":"0.1.0","pid":7}')).toEqual({
+      server: 'volant',
       protocol: 1,
       version: '0.1.0',
       pid: 7,
@@ -48,8 +48,8 @@ describe('parseServerIdentity', () => {
   it.each([
     ['text', 'not json'],
     ['a missing server', '{"protocol":1,"version":"0.1.0","pid":7}'],
-    ['a zero pid', '{"server":"switchboard","protocol":1,"version":"0.1.0","pid":0}'],
-    ['a missing version', '{"server":"switchboard","protocol":1,"pid":7}'],
+    ['a zero pid', '{"server":"volant","protocol":1,"version":"0.1.0","pid":0}'],
+    ['a missing version', '{"server":"volant","protocol":1,"pid":7}'],
   ])('rejects %s', (_, text) => {
     expect(parseServerIdentity(text)).toBeNull();
   });
