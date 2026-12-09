@@ -19,7 +19,7 @@
     "@volant/chrome": "*",
     "@volant/core": "*",
     "@vscode/codicons": "^0.0.46-24",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.0",
     "vitest": "^3.2.7",
     "web-ext": "^10.8.0",
