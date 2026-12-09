@@ -1,5 +1,5 @@
-// The page's root component (architecture.md § Web page, Drawing): it draws the frame, the hosts each region and island of the page is drawn
-// into, which the page's tree fills through portals (pageTree.tsx).
+// The page's root component (architecture.md § Web page, Drawing): it draws the frame and its hosts. The page's tree fills the regions' hosts
+// through portals (pageTree.tsx); the composer, Settings and the toast draw into hosts of their own (island.ts).
 import type { ComponentChild, VNode } from 'preact';
 import { mount, unmount } from './island.js';
 

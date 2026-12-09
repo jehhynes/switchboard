@@ -3,7 +3,7 @@ import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
 import { baseName, dirName, matches, isOpen } from '../files/repositoryModel.js';
 import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js';
-// The trees of the Changes and Files tabs (PRD R118, R128; architecture.md § Web page, Changes and Files): the repository and worktree and a
+// The trees of the Changes and Files tabs (PRD R118, R128; architecture.md § Web page, Changes tree): the repository and worktree and a
 // search box, then, in the Changes tab, modelled on VS Code's Source Control, CHANGES (the uncommitted files with their Viewed ticks) and COMMITS
 // (this branch's commits, then each branch it is stacked on, collapsed, then the remote default branch), and in the Files tab, modelled on its
 // Explorer, every file of the worktree as folders, and text search. Rows toggle; links choose what the diffs compare. Pinned beside the view or

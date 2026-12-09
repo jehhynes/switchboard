@@ -1,4 +1,4 @@
-// The file view of the Changes and Files tabs (architecture.md § Web page, Changes and Files): a file at a line under the tab's bar, its head on
+// The file view of the Changes and Files tabs (PRD R129; architecture.md § Web page, Files): a file at a line under the tab's bar, its head on
 // the bar, its code through the diff viewer, and Markdown, pictures and PDFs drawn by the page.
 import type { ComponentChildren, RefObject, VNode } from 'preact';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';

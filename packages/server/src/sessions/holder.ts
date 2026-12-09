@@ -8,7 +8,7 @@ import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, killT
 import type { ConnectOptions, HolderRecord, SessionEntry, SpawnRequest } from '@volant/holder';
 import { currentHolderBuild, reserveHolderBuild } from '../install/holderInstall.js';
 
-/** How long a started holder may take to answer (architecture.md § Terminal holder). */
+/** How long the server waits for a started holder to answer, and for a holder it stops to exit and free its lock. */
 export const HOLDER_START_MS = 10_000;
 const POLL_MS = 100;
 

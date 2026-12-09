@@ -1,4 +1,4 @@
-/* The composer (composer.tsx; architecture.md § Conversation view): its box and footer, attachments, the mic, the @ and / menu, the
+/* The composer (composer.tsx; architecture.md § Conversation view, Composer): its box and footer, attachments, the mic, the @ and / menu, the
    questions-waiting chip, and the notes above it. The fill is lifted off the side bar by 7% of the foreground in dark themes,
    halfway between the side bar and the input colour of Dark Modern and level with neither, and takes the input colour in light ones, white on the
    conversation's grey, as 2026 Light's chat input is. */

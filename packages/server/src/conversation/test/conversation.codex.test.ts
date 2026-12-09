@@ -129,7 +129,7 @@ describe('Codex conversation adapter and shared service',()=>{
     await p.service.poll();
     expect(reads()).toBe(2);
     expect(p.store.conversations.conversation('s1',null,10).items.map(i=>i.type)).toEqual(['message','reply']);
-    // A rollout still empty 3 seconds (architecture.md, Codex lifetime) after the first refusal says the conversation is unavailable.
+    // A rollout still empty 3 seconds (`ROLLOUT_WAIT_MS`) after the first refusal says the conversation is unavailable.
     refusals=3;
     ++p.appServer.generation;p.advance();await p.service.poll();
     expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toBeNull();

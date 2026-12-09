@@ -1,4 +1,4 @@
-// The Changes tab's slice (PRD R118, architecture.md § Web page, Changes tab): what the tab shows of the repository's list, its toggles
+// The Changes tab's slice (PRD R118, architecture.md § Web page, Diffs): what the tab shows of the repository's list, its toggles
 // and the Compare picker, which files are collapsed, the file the diffs go to next, and the commands its controls run, with the diff reads
 // that outlast a mount of the viewer. Only this module writes the slice; the tab's components draw it (changesPane.tsx) and mount the diff
 // viewer over it (changesDiffs.tsx), and the Viewed ticks (viewedTicks.ts) collapse files through its commands.

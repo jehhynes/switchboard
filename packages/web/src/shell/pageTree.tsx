@@ -1,7 +1,7 @@
-// The page's one Preact tree (architecture.md § Web page, Drawing): what it draws into each host for the state, drawn again at most once a
-// frame after a change of any slice but the composer's own. What a part does once drawn is its own component's layout effect; the tree orders
-// only two: the root's classes first, which lay out what the others measure, and the focus a command named before the panes, so a pane that
-// focuses what it drew has the last word.
+// The page's one Preact tree (architecture.md § Web page, Drawing): what it draws into the regions' hosts for the state, drawn again at most
+// once a frame after a change of any slice but the composer's own; the composer, Settings and the toast draw into hosts of their own. What a
+// part does once drawn is its own component's layout effect; the tree orders only two: the root's classes first, which lay out what the
+// others measure, and the focus a command named before the panes, so a pane that focuses what it drew has the last word.
 import type { Post } from '../connection/call.js';
 import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';

@@ -1,4 +1,4 @@
-// What the Changes and Files tabs draw the conversation's repository with (architecture.md § Web page, Changes and Files): the trees' reads and
+// What the Changes and Files tabs draw the conversation's repository with (PRD R129; architecture.md § Web page, Files): the trees' reads and
 // choices, ranges, the file view's file, and the plain functions over them. The reads themselves are the repository slice's (repository.ts).
 import type { ReadAnswer } from '../connection/call.js';
 import type { Range, FileData, ChangesList, SearchData, StackData, TreeData } from '@volant/shared/routes/changeRoutes';

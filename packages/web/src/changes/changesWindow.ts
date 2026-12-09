@@ -1,4 +1,4 @@
-// Which files' diffs the Changes tab reads and holds (architecture.md § Web page, Changes tab): the files on screen and the next three, three
+// Which files' diffs the Changes tab reads and holds (architecture.md § Web page, Diffs): the files on screen and the next three, three
 // reads at a time, nothing before the view has a size, and at most DIFF_BUDGET characters of patch and side text cached, the furthest from the
 // view given up first.
 

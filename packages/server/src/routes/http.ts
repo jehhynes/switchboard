@@ -113,7 +113,10 @@ export interface HttpServer {
 /** A control-port route's caller, which holds the server token rather than a page key. */
 const CONTROL_CONTEXT: RouteContext = { key: '', remote: false };
 
-/** How often each stream hears from the server: a comment, or for a web page's stream a `tick` event, which its watchdog sees (architecture.md § Web page). */
+/**
+ * How often each stream hears from the server: a comment, or for a web page's stream a `tick` event, which its watchdog sees (architecture.md
+ * § Web page, Connection).
+ */
 const HEARTBEAT_MS = 15_000;
 /** How long the page's fixed port is tried again while taken. */
 const PAGE_PORT_WAIT_MS = 3_000;

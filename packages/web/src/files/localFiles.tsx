@@ -257,8 +257,8 @@ export class LocalFiles {
   }
 
   /**
-   * Reads the tab shown again while it is in view, so a file changed on disk shows its new version (architecture.md § Web page, Local files): after
-   * a turn ends, on a reconnect and when the page shows, so a failed read tries again; and on every `poll`, which leaves a read on its way to
+   * Reads the tab shown again while it is in view, so a file changed on disk shows its new version: after a turn
+   * ends, on a reconnect and when the page shows, so a failed read tries again; and on every `poll`, which leaves a read on its way to
    * answer rather than asking for a newer one, so a slow server still answers.
    */
   refresh(poll = false): void {

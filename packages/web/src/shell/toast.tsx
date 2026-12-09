@@ -1,5 +1,6 @@
-// The page's toast (architecture.md § Web page, Toast): one message at a time at the page's top, a refusal or failure in
-// the warning colours, any other message, such as a copy that worked or a work item that started needing the operator, in neutral ones.
+// The page's toast (architecture.md § Web page, Toast): one message at a time, near the page's bottom or, on a touch screen, under the top
+// bars (toast.css), a refusal or failure in the warning colours, any other message, such as a copy that worked or a work item that started
+// needing the operator, in neutral ones.
 import type { VNode } from 'preact';
 import { mount, unmount } from './island.js';
 

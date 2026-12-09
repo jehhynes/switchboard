@@ -1,4 +1,4 @@
-// The Changes tab's diff reads (architecture.md § Web page, Changes tab): which files' diffs are read and held for the viewer, through the
+// The Changes tab's diff reads (architecture.md § Web page, Diffs): which files' diffs are read and held for the viewer, through the
 // window changesWindow.ts sets, each read against the list's range and dropped when the range, the list's row or the conversation changes.
 // The viewer's component gives it the rows in view at each pump, and draws each answer it announces and a placeholder for each diff given up.
 import { DIFF_BUDGET, evictions, MAX_IN_FLIGHT, rowKey, wantedIndexes } from './changesWindow.js';

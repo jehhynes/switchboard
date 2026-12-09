@@ -1,4 +1,4 @@
-// The Changes and Files tabs (architecture.md § Web page, Changes and Files): the repository slice both read, each tab's own slice and
+// The Changes and Files tabs (PRD R129; architecture.md § Web page, Files): the repository slice both read, each tab's own slice and
 // component, kept following the page's work item and read again when the worktree may have changed. It builds the three slices in the page's
 // store, which it hands to their owners and keeps no further.
 import { MARK_VIEWED } from '@volant/shared/routes/changeRoutes';
