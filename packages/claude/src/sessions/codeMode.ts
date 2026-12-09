@@ -337,7 +337,7 @@ export function heldIdleSince(entry: Pick<SessionEntry, 'startedAt' | 'lastInput
   return (state === 'idle' || state === 'failed') && marker?.at !== undefined ? Math.max(since, marker.at) : Math.max(since, entry.lastOutputAt ?? 0);
 }
 
-/** Code Mode sessions, held in the terminal holder (architecture.md § Code Mode sessions). */
+/** Claude sessions held in the terminal holder, with or without Code Mode (architecture.md § Held Claude sessions). */
 export class CodeModeRunner implements SessionRunner {
   constructor(private readonly deps: CodeModeRunnerDeps) {}
 
@@ -440,7 +440,7 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   /**
-   * The start check (architecture.md § Code Mode sessions): Claude's refusal line, or a marker of the launch without the `is on` line, fails
+   * The start check (architecture.md § Held Claude sessions): Claude's refusal line, or a marker of the launch without the `is on` line, fails
    * the start and ends the process; an exit fails it with the screen's last lines; a dialog on screen, or no marker past the start-prompt wait,
    * starts it waiting on that prompt. A session without Code Mode (`codeMode` false) has no line to look for, so its launch's first marker
    * starts it (mechanics M148).

@@ -44,7 +44,7 @@ interface Spawning {
 }
 
 /**
- * Resumes held Claude sessions (architecture.md § Code Mode sessions): a resume finds a session the holder still runs live, and refuses while
+ * Resumes held Claude sessions (architecture.md § Held Claude sessions): a resume finds a session the holder still runs live, and refuses while
  * processes of the session's last run still run. The whole resume, its checks included, runs in the session's lane from the request on, so it
  * waits for an end in progress, Stop ends it at any point, and concurrent resumes spawn the session once: a later one finds it live.
  */
