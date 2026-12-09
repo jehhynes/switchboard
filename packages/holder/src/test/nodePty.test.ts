@@ -136,4 +136,73 @@ describe('ptyFactory', () => {
     await expect(second).rejects.toThrow('without a process ID');
     expect(nameless.freed).toEqual(['kill', 'inSocket', 'outSocket']);
   });
+
+  describe("a Windows exit node-pty reports before ConPTY's exit callback gives its code", () => {
+    /**
+     * A started node-pty 1.2 terminal whose agent takes the exit code from the native callback, as node-pty's does, with `onExit` a getter on
+     * its class, as node-pty's is.
+     */
+    function windowsPty() {
+      const fake = fakePty(1234, false);
+      const native: number[] = [];
+      const agent = { _$onProcessExit: (exitCode: number) => void native.push(exitCode) };
+      const { onExit, ...rest } = fake.pty;
+      const terminal = class {
+        get onExit() {
+          return onExit;
+        }
+      };
+      const pty = Object.assign(new terminal(), rest, { _agent: agent }) as typeof fake.pty & { _agent: typeof agent };
+      // node-pty passes the agent's exit code, undefined until the native callback came.
+      const exit = (exitCode: number | undefined) => fake.exits.forEach((listener) => listener({ exitCode: exitCode as number }));
+
+      return { pty, agent, native, exit };
+    }
+
+    it('reports the exit with the code once the callback gives it', async () => {
+      const fake = windowsPty();
+      const pty = (await ptyFactory(module(fake.pty))('claude', [], OPTIONS)) as Pty;
+      const exits: Array<number | null> = [];
+
+      pty.onExit(({ exitCode }) => exits.push(exitCode));
+      fake.exit(undefined);
+      expect(exits).toEqual([]);
+      fake.agent._$onProcessExit(7);
+      expect(exits).toEqual([7]);
+      expect(fake.native).toEqual([7]);
+    });
+
+    it('reports an exit that comes after the callback at once, with its code', async () => {
+      const fake = windowsPty();
+      const pty = (await ptyFactory(module(fake.pty))('claude', [], OPTIONS)) as Pty;
+      const exits: Array<number | null> = [];
+
+      pty.onExit(({ exitCode }) => exits.push(exitCode));
+      fake.agent._$onProcessExit(7);
+      fake.exit(7);
+      expect(exits).toEqual([7]);
+    });
+
+    it('reports the exit without a code when the callback does not come within the wait, and nothing to a disposed listener', async () => {
+      vi.useFakeTimers();
+
+      const fake = windowsPty();
+      const pty = (await ptyFactory(module(fake.pty), 15_000, 300)('claude', [], OPTIONS)) as Pty;
+      const exits: Array<number | null> = [];
+      const disposed: Array<number | null> = [];
+
+      pty.onExit(({ exitCode }) => exits.push(exitCode));
+      const registration = pty.onExit(({ exitCode }) => disposed.push(exitCode));
+
+      fake.exit(undefined);
+      registration.dispose();
+      await vi.advanceTimersByTimeAsync(299);
+      expect(exits).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(exits).toEqual([null]);
+      fake.agent._$onProcessExit(7);
+      expect(exits).toEqual([null]);
+      expect(disposed).toEqual([]);
+    });
+  });
 });

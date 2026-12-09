@@ -28,7 +28,8 @@ export interface Disposable {
 export interface Pty {
   readonly pid: number;
   onData(listener: (data: string) => void): Disposable;
-  onExit(listener: (exit: { exitCode: number }) => void): Disposable;
+  /** `exitCode` is null when the exit came without its code. */
+  onExit(listener: (exit: { exitCode: number | null }) => void): Disposable;
   write(data: string): void;
   resize(cols: number, rows: number): void;
 }
@@ -596,7 +597,7 @@ export class Host {
     }
   }
 
-  #exited(held: Held, exitCode: number): void {
+  #exited(held: Held, exitCode: number | null): void {
     if (held.exitedAt !== null) {
       return;
     }

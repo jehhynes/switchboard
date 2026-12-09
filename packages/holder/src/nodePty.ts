@@ -10,13 +10,16 @@ interface Socket {
   destroy?: () => void;
 }
 
-/** The part of node-pty 1.2's Windows terminal that tells when its program has started; node-pty's own, so checked before use. */
+/** The parts of node-pty 1.2's Windows terminal that tell when its program has started and how it exited; node-pty's own, so checked before use. */
 interface StartingPty {
-  _agent?: { outSocket?: Socket; _inSocket?: Socket; kill?: () => void };
+  _agent?: { outSocket?: Socket; _inSocket?: Socket; kill?: () => void; _$onProcessExit?: (exitCode: number) => void };
 }
 
 /** How long a program has, once node-pty spawned it, to connect its output and get a process ID. */
 export const START_TIMEOUT_MS = 15_000;
+
+/** How long after node-pty reports a Windows exit without its code the code may still come (mechanics M183). */
+export const EXIT_CODE_WAIT_MS = 5_000;
 
 /**
  * Pseudo-terminals from node-pty, a native module, which only the holder's entry point loads. node-pty is optional: on a platform where npm
@@ -43,13 +46,15 @@ export async function loadNodePty(): Promise<PtyFactory> {
  * worker thread is ready, so `pid` is 0 until the output pipe connects, and a program that cannot start ends with an exit instead of a throw
  * (mechanics M169).
  */
-export function ptyFactory(loaded: NodePtyModule | Error, startTimeoutMs = START_TIMEOUT_MS): PtyFactory {
+export function ptyFactory(loaded: NodePtyModule | Error, startTimeoutMs = START_TIMEOUT_MS, exitCodeWaitMs = EXIT_CODE_WAIT_MS): PtyFactory {
   return (file, args, options) => {
     if (loaded instanceof Error) {
       throw loaded;
     }
 
     const pty = loaded.spawn(file, args, { name: 'xterm-256color', cols: options.cols, rows: options.rows, cwd: options.cwd, env: options.env });
+
+    waitForExitCode(pty, exitCodeWaitMs);
 
     if (pty.pid > 0) {
       return pty;
@@ -100,6 +105,63 @@ export function ptyFactory(loaded: NodePtyModule | Error, startTimeoutMs = START
       });
     });
   };
+}
+
+/**
+ * node-pty's Windows terminal reports the exit when its output pipe closes, and takes the code from ConPTY's exit callback, which can come
+ * after it under load (mechanics M183): the exit then has no code. This makes such an exit wait for the code, up to `waitMs`, then report
+ * none (`null`).
+ */
+function waitForExitCode(pty: Pty, waitMs: number): void {
+  const agent = (pty as StartingPty)._agent;
+  const onProcessExit = agent?._$onProcessExit;
+
+  if (typeof onProcessExit !== 'function') {
+    return;
+  }
+
+  let code: number | undefined;
+  const coded = new Set<(exitCode: number) => void>();
+
+  // node-pty's native exit callback calls this method by name on the agent.
+  agent!._$onProcessExit = (exitCode: number) => {
+    code = exitCode;
+    coded.forEach((resolve) => resolve(exitCode));
+    onProcessExit.call(agent, exitCode);
+  };
+
+  const onExit = pty.onExit.bind(pty);
+  const wrapped: Pty['onExit'] = (listener) => {
+    let disposed = false;
+    const registration = onExit(({ exitCode }) => {
+      if (exitCode !== undefined || code !== undefined) {
+        listener({ exitCode: exitCode ?? code! });
+        return;
+      }
+
+      const timer = setTimeout(() => settle(null), waitMs);
+      const settle = (late: number | null): void => {
+        clearTimeout(timer);
+        coded.delete(settle);
+
+        if (!disposed) {
+          listener({ exitCode: late });
+        }
+      };
+
+      coded.add(settle);
+    });
+
+    return {
+      dispose: () => {
+        disposed = true;
+        registration.dispose();
+      },
+    };
+  };
+
+  // node-pty's `onExit` is a getter on its class, so an assignment throws.
+  Object.defineProperty(pty, 'onExit', { value: wrapped, configurable: true });
 }
 
 /**

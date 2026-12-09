@@ -2197,3 +2197,13 @@ The offline startup limitation below is superseded by M145's verified-origin she
 - **Result:** Chrome gave the zip a `Zone.Identifier` stream with `ZoneId=3`, though it came from `http://127.0.0.1`, and extraction copied the stream to the shortcut. Windows drew a blank page for that shortcut, on the desktop and pinned to the taskbar. A byte-identical shortcut without the stream, written in place or after `Unblock-File`, drew the Volant Code icon. The icon file itself loaded at every size.
 - **Not established:** whether earlier Windows builds also drop the icon of a marked shortcut; the Switchboard shortcut downloaded the same way had shown its icon.
 - **Current use:** the install steps have the user unblock the extracted shortcut (install-browser-extension.md § App shortcut on Windows).
+
+## M183. A Windows exit that node-pty reports before its code, 2026-12-09
+
+- **Versions:** node-pty 1.2.0-beta.18, Node.js v24.14.0, on Windows 11 Pro 10.0.26300, 24 logical processors.
+- **Source:** node-pty's `lib/windowsTerminal.js` and `lib/windowsPtyAgent.js`, and a scratch harness, not committed, that spawned `node -e` with a `SIGHUP` handler exiting with 7 after 1.5 s, closed its pseudo-console with the holder's `closePseudoTerminal` after its first line, and recorded node-pty's `exit` event and the agent's `_$onProcessExit` native callback. Load: 36 busy Node.js processes.
+- **Result:**
+  - node-pty emits `exit` with `_agent.exitCode` when its output socket closes; only `_$onProcessExit`, called from ConPTY's exit callback, sets that code. The two race.
+  - Without load, the callback came 54 to 58 ms before `exit` in 5 of 5 runs. Under load, `exit` came first, with an undefined code, in 2 of 30 and 5 of 40 runs; the program had already exited each time, and the callback gave 7 28 to 45 ms after `exit`.
+  - The holder passed the undefined code on, so a `kill` was answered `killed` with no `exitCode`, the built-holder test's "expected undefined to be 7".
+- **Current use:** the holder's node-pty adapter holds an exit that comes without its code until the callback gives it, up to 5 s, then reports a null code (`EXIT_CODE_WAIT_MS`, `packages/holder/src/nodePty.ts`).
