@@ -30,7 +30,7 @@ describe('the installable page', () => {
 
     for (const icon of manifest.icons) {
       expect(size(icon.src), icon.src).toEqual(icon.sizes.split('x').map(Number));
-      // Served as the set made it, so the pixel-fitted drawings at 16 to 44 px stay as drawn.
+      // Served as the set made it, so each size keeps the drawing made for it.
       expect(Buffer.from(PAGE_ASSETS[icon.src]!.body, 'base64')).toEqual(readFileSync(new URL(`../../../../../assets/brand/pwa/${icon.src}`, import.meta.url)));
     }
   });
@@ -100,10 +100,10 @@ describe('the installable page', () => {
     expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: 16px !important; }\n}');
     expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  .composer-input { font-size: 16px; }\n');
 
-    // iPhone and iPad take the full-bleed tile, with no points, at each size they ask for; 180 px is the default.
-    expect(page).toContain('<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">\n<link rel="apple-touch-icon" sizes="167x167" href="icons/apple-touch-icon-167.png">\n<link rel="apple-touch-icon" sizes="152x152" href="icons/apple-touch-icon-152.png">\n<link rel="apple-touch-icon" sizes="120x120" href="icons/apple-touch-icon-120.png">\n<meta name="apple-mobile-web-app-title" content="Volant Code">');
+    // iPhone and iPad take the full-bleed tile, with no points: 180 px by default and 152 px for iPad; iOS scales them for other devices.
+    expect(page).toContain('<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">\n<link rel="apple-touch-icon" sizes="152x152" href="icons/apple-touch-icon-152.png">\n<meta name="apple-mobile-web-app-title" content="Volant Code">');
 
-    for (const px of [180, 167, 152, 120]) {
+    for (const px of [180, 152]) {
       expect(size(`icons/apple-touch-icon-${px}.png`)).toEqual([px, px]);
       // Colour type 2 is RGB with no alpha: iOS fills a transparent icon's corners with black.
       expect(Buffer.from(PAGE_ASSETS[`icons/apple-touch-icon-${px}.png`]!.body, 'base64')[25]).toBe(2);
@@ -123,7 +123,7 @@ describe('the installable page', () => {
   it('links the manifest from the page, with the theme colour, light first while the system is light, and has the worker keep every shell file the page loads', () => {
     const html = PAGE_ASSETS['index.html']!.body;
 
-    // The tab icon: the set's favicon, with 16, 32 and 48 px, and its pixel-fitted 32 and 16 px PNGs.
+    // The tab icon: the set's favicon, with 16, 32 and 48 px, and its 32 and 16 px PNGs.
     expect(html).toContain('<link rel="icon" href="favicon.ico" sizes="48x48">\n<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">\n<link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">');
     const favicon = PAGE_ASSETS['favicon.ico']!;
     expect(favicon.mime).toBe('image/x-icon');

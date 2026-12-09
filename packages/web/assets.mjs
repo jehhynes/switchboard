@@ -36,7 +36,7 @@ export async function pageAssets(bundle, diffBuild) {
     display: 'standalone',
     background_color: themeColor,
     theme_color: themeColor,
-    // The icon set's own manifest icons, with its sizes and purposes: the pointed tile, pixel-fitted through 44 px, as `any` for Windows, macOS,
+    // The icon set's own manifest icons, with its sizes and purposes: the pointed tile, drawn for each size, as `any` for Windows, macOS,
     // Linux and ChromeOS, and the full-bleed tile as `maskable` for Android (assets/brand/README.md). Each is served under /page/icons/.
     icons: JSON.parse(read(`${BRAND}/pwa/manifest.webmanifest`, 'utf8')).icons.map((icon) => ({ ...icon, src: icon.src.replace(/^\//, '') })),
   };

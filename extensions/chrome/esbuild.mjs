@@ -19,13 +19,13 @@ copyFileSync(createRequire(import.meta.url).resolve('@vscode/codicons/dist/codic
 copyFileSync(join(ICONS_DIR, ICON_FONT), `dist/${ICON_FONT}`);
 copyFileSync(join(ICONS_DIR, ICON_LICENSE), 'dist/volant-icons-LICENSE.txt');
 
-// The Volant Code icon set (assets/brand/README.md): its Windows icon, with 16 to 256 px, and its PNGs, pixel-fitted through 44 px.
+// The Volant Code icon set (assets/brand/README.md): its Windows icon, with 16 to 256 px, and its PNGs.
 const BRAND = '../../assets/brand';
 
 copyFileSync(`${BRAND}/pwa/volant-code.ico`, 'dist/volant.ico');
 
 for (const size of [16, 32, 48, 128, 256]) {
-  copyFileSync(`${BRAND}/png/icon-${size}.png`, `dist/icon-${size}.png`);
+  copyFileSync(`${BRAND}/pwa/icons/icon-${size}.png`, `dist/icon-${size}.png`);
 }
 
 await build({

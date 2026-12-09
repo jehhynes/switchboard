@@ -12,7 +12,7 @@ const chrome = '../chrome';
 const brand = '../../assets/brand';
 
 /** The folders and names of the Chrome files that are copied rather than bundled. */
-export const copiedSources = { [`${chrome}/src`]: ['manifestDetails.json'], 'src': ['manifest.mjs'], [`${chrome}/src/github`]: ['content.css'], [`${brand}/png`]: [16, 32, 48, 128].map((size) => `icon-${size}.png`) };
+export const copiedSources = { [`${chrome}/src`]: ['manifestDetails.json'], 'src': ['manifest.mjs'], [`${chrome}/src/github`]: ['content.css'], [`${brand}/pwa/icons`]: [16, 32, 48, 128].map((size) => `icon-${size}.png`) };
 
 /** web-ext's command line script, which runs with Node itself, so no shell splits its arguments. */
 export const webExt = join(dirname(fileURLToPath(import.meta.resolve('web-ext'))), 'bin/web-ext.js');
@@ -28,7 +28,7 @@ export async function writeCopied() {
   copyFileSync(join(ICONS_DIR, ICON_LICENSE), 'dist/volant-icons-LICENSE.txt');
 
   for (const size of [16, 32, 48, 128]) {
-    copyFileSync(`${brand}/png/icon-${size}.png`, `dist/icon-${size}.png`);
+    copyFileSync(`${brand}/pwa/icons/icon-${size}.png`, `dist/icon-${size}.png`);
   }
 }
 

@@ -89,7 +89,7 @@ describe('pageAsset', () => {
       ...(JSON.parse(String(pageAsset('manifest.webmanifest', dir)!.body)) as { icons: Array<{ src: string }> }).icons.map((icon) => icon.src),
       ...[...String(pageAsset('index.html', dir)!.body).matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]* href="([^"]+)"/g)].map((match) => match[1]!),
     ];
-    expect(named.length).toBeGreaterThan(26);
+    expect(named).toEqual(expect.arrayContaining(['icons/icon-16.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'favicon.ico', 'icons/apple-touch-icon-180.png']));
     expect(named.filter((name) => !publicPageFile(name) || pageAsset(name, dir) === null)).toEqual([]);
     expect(publicPageFile('icons/../page.js')).toBe(false);
     expect(publicPageFile('page.js')).toBe(false);
