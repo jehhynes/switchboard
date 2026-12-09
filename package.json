@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "license": "MIT",
-  "description": "Local software factory: triages assigned tickets into playbooks and runs them in Claude Code sessions.",
+  "description": "Control plane for coding agents: runs on your machine, accessible locally or remotely, triaging tickets into playbooks and launching sessions in provider CLIs.",
   "engines": {
     "node": ">=26"
   },

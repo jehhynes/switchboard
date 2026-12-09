@@ -139,7 +139,7 @@ A minimal setup for one GitHub project:
 
 ## Get started
 
-You need Windows or Linux, Node.js 22.13 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude` or `codex`), signed in. The GitHub source also needs `gh`, signed in. On Linux, install the system packages in [docs/install-linux.md](docs/install-linux.md) first.
+You need Windows or Linux, Node.js 26 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude` or `codex`), signed in. The GitHub source also needs `gh`, signed in. See [docs/install-windows.md](docs/install-windows.md) or [docs/install-linux.md](docs/install-linux.md) for platform setup.
 
 ```bash
 git clone https://github.com/jehhynes/switchboard.git
@@ -181,9 +181,9 @@ Then finish by hand, since Volant Code reads nothing of Switchboard's:
 
 | Document | Covers |
 |---|---|
-| [prd.md](docs/prd.md) | Scope, goals, design rules, terms and requirements |
-| [architecture.md](docs/architecture.md) | Components, settings, playbooks, protocols and the web page |
-| [mechanics.md](docs/mechanics.md) | Dated experiments on Claude Code, Codex and the ticket sources |
+| [product.md](docs/product.md) | Vision, scope, goals, design rules and terms |
+| [architecture.md](docs/architecture.md) | System design, boundaries, extension points and ownership |
+| [docs/research/](docs/research/README.md) | Dated experiments on Claude Code, Codex, browsers and ticket sources |
 | [testing.md](docs/testing.md) | Required checks, test layers and live acceptance |
 
 ## Develop
@@ -193,7 +193,7 @@ Then finish by hand, since Volant Code reads nothing of Switchboard's:
 | `npm run build` | Build every workspace |
 | `npm run watch` | Rebuild on change |
 | `npm run verify:staged` | Build, typecheck and test what the staged files touch; the pre-commit hook runs it |
-| `npm run verify` | Build, typecheck, tests and coverage |
+| `npm run verify` | Build, typecheck and unit tests |
 | `npm run install-local` | Rebuild and install; the running server moves to the new build once it is quiet |
 
 [AGENTS.md](AGENTS.md) holds the workflow, wording and commit rules.

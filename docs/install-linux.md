@@ -4,7 +4,7 @@ This guide covers a source build on Ubuntu 26.04 x86_64 with GNOME on Wayland an
 
 ## System dependencies
 
-Use Node.js 22.13 or newer, npm, Git and the CLI of each provider you use, and VS Code if you use the web page's Open in VS Code. Older Codex CLIs may lack the app-server protocol Volant Code uses; [mechanics.md](mechanics.md) M112 to M115 record the versions tested on Linux.
+Use Node.js 26 or newer, npm, Git and the CLI of each provider you use, and VS Code if you use the web page's Open in VS Code. Older Codex CLIs may lack the app-server protocol Volant Code uses; [docs/research/acceptance-runs.md](research/acceptance-runs.md) records the versions tested on Linux.
 
 On Ubuntu 26.04 the distribution repositories provide:
 
@@ -53,15 +53,15 @@ For browser integration:
 npm run lint --workspace @volant/firefox
 ```
 
-Load `extensions/chrome/dist` unpacked in Chrome, or `extensions/firefox/dist/manifest.json` temporarily from Firefox's `about:debugging`. A permanent Firefox install needs the signed build ([architecture.md § Browser extension](architecture.md#browser-extension)).
+Load `extensions/chrome/dist` unpacked in Chrome, or `extensions/firefox/dist/manifest.json` temporarily from Firefox's `about:debugging`. A permanent Firefox install needs the signed build ([AGENTS.md § Reinstalling after a change](../AGENTS.md#reinstalling-after-a-change)).
 
 ## Dictation
 
-Dictation uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web page in Google Chrome or Edge, whose recognition may send the audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button ([prd.md](prd.md) R108). An earlier build's voice models, voiceprints and logs under `~/.volant/voice/` are no longer used and can be deleted.
+Dictation uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web page in Google Chrome or Edge, whose recognition may send the audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button. An earlier build's voice models, voiceprints and logs under `~/.volant/voice/` are no longer used and can be deleted.
 
 ## Verification and troubleshooting
 
 - `npm run verify` checks builds, types and isolated tests.
 - Missing native library: run `ldd` on the failing `.node` or `.so` file and install the distribution package for each `not found` entry. Do not copy Windows DLLs into a Linux build.
 
-See [testing.md](testing.md) and [mechanics.md](mechanics.md) for the recorded checks and their limits.
+See [testing.md](testing.md) and [docs/research/](research/README.md) for the recorded checks and their limits.

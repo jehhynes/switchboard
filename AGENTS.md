@@ -1,28 +1,28 @@
 # Volant Code
 
-Volant Code is a local software factory for one developer. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, runs the playbook in a background Claude Code session, and shows the work on the web page the server serves, its only interface (PRD R109). See [prd.md](docs/prd.md).
+Volant Code is a control plane for one developer's coding agents. Its server runs on the operator's machine, and its web page is accessible locally or remotely from paired devices. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, launches and observes background sessions in the provider CLIs (Claude Code and Codex — the agent harnesses), and shows the work on the web page, its only interface. See [product.md](docs/product.md).
 
 Volant Code replaces Ground Control (`D:\git\ground-control`), which no longer runs. Its session and triage mechanics come from there: read its code and [mechanics.md](../ground-control/docs/mechanics.md) before re-deriving a mechanism it already verified.
 
 ## Workflow
 
 1. Read the relevant docs and implementation. Write a plan, including verification, before coding.
-2. Implement the change and, in the same task, update the documents it affects as [Documentation](#documentation) directs. Test new behavior according to [testing.md](docs/testing.md).
+2. Implement the change and test new behavior according to [testing.md](docs/testing.md).
 3. Complete the required checks. For executable changes to the server or the packages it carries, [rebuild and reinstall](#reinstalling-after-a-change).
 4. Review a change to executable code with the `cross-check` skill, so the other provider reviews it, before you report the task as done or ask for acceptance. A change to documentation or CSS only, or of a few lines that adds no behavior, needs no review. Cover requirements, correctness, regressions, and UI behavior where applicable, and give the reviewer the check results from step 3 so it does not run them again. Review once: fix or answer each finding before you report the task as done, and ask for a second round only when you dispute a finding or a fix changed behavior the finding did not name.
 5. Commit each self-contained story or task after review, verification, and acceptance by the operator or the product manager session.
 
-Settle product questions with the Goals, Non-goals and Design rules in [prd.md](docs/prd.md#goals), and record each new decision in the document that owns it. Escalate only what those rules do not settle.
+Settle product questions with the Goals, Non-goals and Design rules in [product.md](docs/product.md#goals). Escalate only what those rules do not settle.
 
 ### Roles
 
 When the operator appoints a product manager session:
 
-- The product manager session owns product decisions and the docs, accepts work against the PRD, and writes no code and runs no tests.
+- The product manager session owns product decisions and the docs, accepts work against [product.md](docs/product.md), and writes no code and runs no tests.
 - The developer session builds and tests, itself or through subagents, and asks the product manager session the product questions that the Goals, Non-goals and Design rules do not settle.
-- The developer session sends the product manager session readable evidence when it asks for acceptance: the `cross-check` findings and the fix or answer for each, test names and counts, check output or its file path, live acceptance results, and the R IDs implemented.
+- The developer session sends the product manager session readable evidence when it asks for acceptance: the `cross-check` findings and the fix or answer for each, test names and counts, check output or its file path, and live acceptance results.
 
-Continue until the task is complete or blocked. Ask for clarification when required intent is unresolved, credentials are missing, the work would deviate from the PRD, or verification is inadequate.
+Continue until the task is complete or blocked. Ask for clarification when required intent is unresolved, credentials are missing, the work would deviate from [product.md](docs/product.md), or verification is inadequate.
 
 ## Wording
 
@@ -30,7 +30,7 @@ Use concise, direct wording everywhere in this repository, including code, ident
 
 - Use familiar words and concrete names. State the action, fact, or constraint directly.
 - Remove filler, repetition, boilerplate, metaphors, personification, and unnecessary detail. Avoid invented jargon and vague or cryptic names.
-- Use the terms defined in [prd.md](docs/prd.md#terms) — ticket, work item, playbook, triage, session — with one word per concept in code, settings and UI.
+- Use the terms defined in [product.md](docs/product.md#terms) — ticket, work item, playbook, triage, session — with one word per concept in code, settings and UI.
 - Keep code simple. Comments should explain non-obvious behavior or constraints, not restate the code or narrate change history.
 - Preserve meaning, technical precision, uncertainty, diagnostic details, and recovery steps. Brevity must not hide relevant information or change behavior, required syntax, or external contracts.
 
@@ -45,16 +45,17 @@ Read the document that covers the decision:
 
 | Document | Covers |
 |---|---|
-| [prd.md](docs/prd.md) | Product scope, goals, design rules, terms and requirements (R IDs) |
-| [architecture.md](docs/architecture.md) | Components, their responsibilities, boundaries, data ownership, protocols and the rationale for core decisions |
-| [mechanics.md](docs/mechanics.md) | Dated experiments and source inspections (M IDs) |
+| [product.md](docs/product.md) | Product vision, scope, goals, non-goals, design rules and terms |
+| [architecture.md](docs/architecture.md) | System design, package boundaries, extension points, state ownership and core contracts |
+| [docs/research/](docs/research/README.md) | Dated experiments and source inspections by area |
 | [delegate-design.md](docs/delegate-design.md) | A proposal, not adopted: delegation and messaging between sessions across CLIs, model providers and models |
-| [testing.md](docs/testing.md) | Required checks, test layers, fixture rules, isolation and live acceptance |
+| [multi-environment.md](docs/multi-environment.md) | Design notes for multi-environment support |
+| [testing.md](docs/testing.md) | Required checks, test layers, isolation and live acceptance |
+| [install-windows.md](docs/install-windows.md) | Installing Volant Code on Windows |
 | [install-linux.md](docs/install-linux.md) | Installing Volant Code on Linux |
 | [install-browser-extension.md](docs/install-browser-extension.md) | Installing the browser extension on another computer from the web page |
 
-- Invoke the `update-docs` skill ([.claude/skills/update-docs/SKILL.md](.claude/skills/update-docs/SKILL.md)) to create, revise or retire a document under `docs/`, or to decide whether a change needs a documentation update; it owns what each document holds and leaves out.
-- Re-verify the version-fragile mechanisms in mechanics.md after upgrading Claude Code or the Codex CLI.
+- Re-verify the version-fragile mechanisms in [docs/research/](docs/research/README.md) after upgrading Claude Code or the Codex CLI.
 - Re-run the two tests in [frame.test.tsx](packages/web/src/shell/test/frame.test.tsx) that pin Preact's scheduling, the same-frame redraw and `useAfterDraw`, after upgrading Preact.
 
 ## Verification
