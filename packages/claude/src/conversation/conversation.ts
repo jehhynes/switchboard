@@ -89,6 +89,12 @@ function sameFile(a: string, b: string): boolean {
   return a.replaceAll('\\', '/') === b.replaceAll('\\', '/');
 }
 
+/** How many lines a reply's walk up its chain passes at most before it gives up, which also ends a chain that loops. */
+const CHAIN_STEPS = 100_000;
+
+/** The message a line's chain reaches, null for none, and how many lines lie between. */
+type Reach = { message: string | null; steps: number };
+
 /** Where the session's transcript is now: its file, or null while it has none. */
 export interface TranscriptState {
   path: string | null;
@@ -296,6 +302,7 @@ export class SessionConversation {
     // Chains do not cross transcripts.
     this.#parents.clear();
     this.#messageLines.clear();
+    this.#forgetWalks();
     this.#indexed = true;
 
     if (offset > 0) {
@@ -419,15 +426,60 @@ export class SessionConversation {
    * reply checked (claude-collab findings 2026-11-19); null when the chain leaves the lines this server has read, such as after a restart.
    */
   #answered(parent: string | null): string | null {
-    for (let uuid = parent, steps = 0; uuid !== null && steps < 100_000; uuid = this.#parents.get(uuid) ?? null, steps++) {
+    const walked: string[] = [];
+    let found: Reach | null = null;
+
+    for (let uuid = parent; uuid !== null && walked.length < CHAIN_STEPS; ) {
       const message = this.#messageLines.get(uuid);
 
       if (message !== undefined) {
-        return message;
+        found = { message, steps: 0 };
+        break;
+      }
+
+      found = this.#reaches.get(uuid) ?? null;
+
+      if (found !== null) {
+        break;
+      }
+
+      walked.push(uuid);
+
+      const next = this.#parents.get(uuid);
+
+      // A chain that leaves the lines read may reach a message once its missing line is read.
+      if (next === undefined) {
+        this.#openEnds.add(uuid);
+      }
+
+      uuid = next ?? null;
+
+      if (uuid === null) {
+        found = { message: null, steps: 0 };
       }
     }
 
-    return null;
+    // A walk cut off at the step limit found nothing for the lines it passed.
+    if (found === null) {
+      return null;
+    }
+
+    const end = found;
+
+    walked.forEach((uuid, index) => this.#reaches.set(uuid, { message: end.message, steps: end.steps + walked.length - index }));
+
+    return walked.length + end.steps < CHAIN_STEPS ? end.message : null;
+  }
+
+  /** Names a message line, which can change what a walked chain reaches. */
+  #messageLine(uuid: string, id: string): void {
+    this.#messageLines.set(uuid, id);
+    this.#forgetWalks();
+  }
+
+  #forgetWalks(): void {
+    this.#reaches.clear();
+    this.#openEnds.clear();
   }
 
   /** Adds a line to the index `#answered` follows; a message line already stored names its message. A queue line names the typed messages it queued. */
@@ -442,13 +494,17 @@ export class SessionConversation {
       return;
     }
 
+    if (this.#openEnds.has(uuid) || (this.#parents.has(uuid) && this.#parents.get(uuid) !== parent)) {
+      this.#forgetWalks();
+    }
+
     this.#parents.set(uuid, parent);
 
     if (entry?.kind === 'message' && !this.#messageLines.has(uuid)) {
       const stored = this.deps.store.messageByTranscriptUuid(this.sessionId, uuid);
 
       if (stored !== null) {
-        this.#messageLines.set(uuid, stored.id);
+        this.#messageLine(uuid, stored.id);
       }
     }
   }
@@ -456,6 +512,13 @@ export class SessionConversation {
   /** Each line's parent, and the operator's message lines, by line UUID, of the current transcript, for `#answered`. */
   readonly #parents = new Map<string, string | null>();
   readonly #messageLines = new Map<string, string>();
+  /**
+   * What each line's chain reached when a reply's walk passed it, so the next reply's walk stops there instead of walking the whole chain again;
+   * forgotten when a message line or a line a walk missed is read.
+   */
+  readonly #reaches = new Map<string, Reach>();
+  /** The lines walks went past without having read them. */
+  readonly #openEnds = new Set<string>();
   #indexed = false;
   /**
    * Typed messages whose queue line was read: Claude Code has them and takes them later, however long its turn runs, so time alone never makes
@@ -575,7 +638,7 @@ export class SessionConversation {
         this.#lastMessage = last.id;
 
         if (entry.uuid !== null) {
-          this.#messageLines.set(entry.uuid, last.id);
+          this.#messageLine(entry.uuid, last.id);
         }
 
         for (const message of typed) {
@@ -608,7 +671,7 @@ export class SessionConversation {
       this.#lastMessage = id;
 
       if (entry.uuid !== null) {
-        this.#messageLines.set(entry.uuid, id);
+        this.#messageLine(entry.uuid, id);
       }
 
       this.deps.onChange({ type: 'message', message: this.deps.store.message(id)! });

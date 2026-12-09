@@ -942,6 +942,84 @@ it('confirms messages typed as one by their shared line, each in order with its 
     ]);
   });
 
+  it('links each reply to the same message after a restart, read in small batches, as in one read from the start', () => {
+    // Two turns on one chain with tool calls between, a message sent mid-turn and a reply on a branch back to the first message.
+    const tools = (from: number, count: number, parent: string): string[] =>
+      Array.from({ length: count }, (_, n) => chained(JSON.stringify({ type: 'assistant', uuid: `t${from + n}`, timestamp: iso(T0 + from + n), message: { role: 'assistant', model: 'claude', content: [{ type: 'tool_use', id: `x${from + n}` }] } }), n === 0 ? parent : `t${from + n - 1}`));
+    const before = [chained(user('m1', T0, 'First?'), null), ...tools(1, 30, 'm1'), chained(assistant('r1', T0 + 40, 'Still on the first.'), 't30'), enqueue(T0 + 41, 'Second?')];
+    const after = [
+      ...tools(50, 30, 'r1'),
+      chained(queued('m2', T0 + 90, 'Second?'), 't79'),
+      ...tools(100, 30, 'm2'),
+      chained(assistant('r2', T0 + 140, 'On the second.'), 't129'),
+      chained(assistant('r3', T0 + 141, 'Back to the first.'), 't20'),
+      chained(user('m3', T0 + 150, 'Third?'), 'r2'),
+      chained(assistant('r4', T0 + 151, 'Lost its chain.'), 'gone'),
+      ...tools(200, 30, 'm3'),
+      chained(assistant('r5', T0 + 240, 'On the third.'), 't229'),
+    ];
+    const path = join(dir, 'native-1.jsonl');
+    const answers = (store: MemoryConversations): string[] =>
+      store.items('s1').flatMap((item) => (item.type === 'reply' ? [`${item.opening} < ${item.answers === null ? null : store.message(item.answers)!.text}`] : []));
+    const deps = { now: () => T0, newId: (() => { let n = 0; return () => String(++n); })(), onChange: () => {}, log: () => {} };
+
+    writeFileSync(path, [...before, ...after].map((line) => `${line}\n`).join(''));
+    const once = new MemoryConversations();
+
+    const whole = new TranscriptFile(path);
+    const first = reader(once, 's1', 7, deps).conversation;
+
+    while (first.readTranscript(whole));
+
+    writeFileSync(path, before.map((line) => `${line}\n`).join(''));
+    const restarted = new MemoryConversations();
+
+    reader(restarted, 's1', 7, deps).conversation.readTranscript(new TranscriptFile(path));
+    appendFileSync(path, after.map((line) => `${line}\n`).join(''));
+    const small = new TranscriptFile(path, 300, 3);
+    const again = reader(restarted, 's1', 7, deps).conversation;
+
+    while (again.readTranscript(small));
+
+    expect(answers(once)).toEqual(['Still on the first. < First?', 'On the second. < Second?', 'Back to the first. < First?', 'Lost its chain. < Third?', 'On the third. < Third?']);
+    expect(answers(restarted)).toEqual(answers(once));
+  });
+
+  it('links a reply through a line read after an earlier reply that named it', () => {
+    const { conversation, path, append, items } = setup();
+
+    append(chained(user('m1', T0, 'First?'), null), chained(user('m2', T0 + 1, 'Second?'), null));
+    // r1's parent t1 is written after it; r2 reaches m1 through r1 and t1 once t1 is read.
+    append(chained(assistant('r1', T0 + 2, 'Early.'), 't1'), chained(JSON.stringify({ type: 'assistant', uuid: 't1', timestamp: iso(T0 + 3), message: { role: 'assistant', model: 'claude', content: [{ type: 'tool_use', id: 'x' }] } }), 'm1'));
+    append(chained(assistant('r2', T0 + 4, 'Late.'), 'r1'));
+    conversation.readTranscript(fileOf(path));
+
+    const [m1, m2, r1, r2] = items();
+
+    expect(r1).toMatchObject({ opening: 'Early.', answers: m2!.id });
+    expect(r2).toMatchObject({ opening: 'Late.', answers: m1!.id });
+  });
+
+  it('gives up on a chain longer than its step limit, also for a later reply on a shorter part of the same chain', () => {
+    const path = join(dir, 'native-1.jsonl');
+    const store = new MemoryConversations();
+    const tool = (n: number): string =>
+      chained(JSON.stringify({ type: 'assistant', uuid: `t${n}`, timestamp: iso(T0 + 1), message: { role: 'assistant', model: 'claude', content: [{ type: 'tool_use', id: 'x' }] } }), n === 0 ? 'mA' : `t${n - 1}`);
+    const lines = [chained(user('mA', T0, 'First?'), null), ...Array.from({ length: 100_000 }, (_, n) => tool(n)), chained(user('mB', T0 + 2, 'Second?'), null)];
+
+    lines.push(chained(assistant('r1', T0 + 3, 'From far down.'), 't99999'), chained(assistant('r2', T0 + 4, 'From near the top.'), 't0'));
+    writeFileSync(path, lines.map((line) => `${line}\n`).join(''));
+    const { conversation } = reader(store, 's1', 7, { now: () => T0, newId: (() => { let n = 0; return () => String(++n); })(), onChange: () => {}, log: () => {} });
+    const file = new TranscriptFile(path, 64 * 1024 * 1024, 200_000);
+
+    while (conversation.readTranscript(file));
+
+    const text = (id: string | null): string | undefined => (id === null ? undefined : store.message(id)?.text);
+
+    // The first message is 100,000 lines up r1's chain, past the limit, so r1 answers the latest message.
+    expect(store.items('s1').flatMap((item) => (item.type === 'reply' ? [`${item.opening} < ${text(item.answers)}`] : []))).toEqual(['From far down. < Second?', 'From near the top. < First?']);
+  });
+
   it('names a sent message by its session as well, and links replies past lines read before a server restart', () => {
     const { store, conversation, path, append, items } = setup();
 

@@ -151,3 +151,89 @@ it(`stores thousands of short replies without holding up other work longer than 
   expect(store.conversations.conversation('s1', null, 1).items.map((item) => (item.type === 'message' ? item.text : item.opening))).toEqual([`Reply ${replies - 1}.`]);
   adapter.close();
 }, 600_000);
+
+it(`rebuilds the reply index after a restart from the transcript's last 8 MB and links replies far down a chain without holding up other work longer than ${BLOCK_BOUND_MS} ms at a time`, async () => {
+  dir = mkdtempSync(join(tmpdir(), 'transcript-restart-'));
+  const store = migrated.open();
+  storeOwners(store, [7], { s1: 7 });
+  const session: Session = { ...store.sessions.session('s1')!, nativeSessionId: 'native-1', providerRecord: heldRecord(true) };
+  const folder = join(dir, 'projects', projectSlug(session.cwd));
+  const path = join(folder, 'native-1.jsonl');
+  const at = (ms: number): string => new Date(Date.UTC(2026, 11, 5, 12) + ms).toISOString();
+  // A long turn's lines as one parentUuid chain, as Claude Code writes it: short tool calls with a message every 20,000 lines, 100,000 lines in all.
+  const lines = 100_000;
+  let parent: string | null = null;
+  const chain = (entry: Record<string, unknown>): string => {
+    const line = JSON.stringify({ ...entry, parentUuid: parent }) + '\n';
+
+    parent = entry['uuid'] as string;
+    return line;
+  };
+  const line = (n: number): string =>
+    n % 20_000 === 0
+      ? chain({ type: 'user', uuid: `l${n}`, timestamp: at(n), message: { content: `Message ${n}.` } })
+      : chain({ type: 'assistant', uuid: `l${n}`, timestamp: at(n), message: { model: 'claude', content: [{ type: 'tool_use', id: `t${n}`, name: 'Read', input: {} }] } });
+
+  mkdirSync(folder, { recursive: true });
+  const fd = openSync(path, 'w');
+  for (let n = 0; n < lines; n++) writeSync(fd, line(n));
+  closeSync(fd);
+
+  let id = 0;
+  const adapterOf = (): ClaudeConversationAdapter =>
+    new ClaudeConversationAdapter(
+      {
+        store,
+        transcripts: new ClaudeTranscripts(join(dir, 'projects')),
+        claudeConfig: join(dir, '.claude.json'),
+        screen: async () => null,
+        input: { reserve: async () => ({ current: () => true, release: () => {} }), write: async () => ({ rev: 0 }), cannotType: () => null },
+        now: () => Date.now(),
+        newId: () => String(++id),
+        log: () => {},
+        sessionLog: (session) => new ConversationLog(session.id, session.workItemId, { store: store.conversations, now: () => Date.now(), newId: () => String(++id), log: () => {}, onChange: () => {} }),
+      },
+      () => {},
+    );
+  const before = adapterOf();
+
+  await before.poll([session]);
+  before.close();
+
+  // The server restarts, and the turn goes on: a message on a chain of its own, then replies on the turn's chain, which answer the turn's last
+  // message only through the rebuilt index.
+  const answered = store.conversations.latestMessageId('s1');
+  const restarted = adapterOf();
+  const more = openSync(path, 'a');
+  writeSync(more, JSON.stringify({ type: 'user', uuid: 'aside', parentUuid: null, timestamp: at(lines), message: { content: 'Aside.' } }) + '\n');
+  for (let n = 0; n < 1000; n++) {
+    writeSync(more, chain({ type: 'assistant', uuid: `r${n}`, timestamp: at(lines + n), message: { id: `msg-r${n}`, model: 'claude', content: [{ type: 'text', text: `Reply ${n}.` }] } }));
+  }
+  closeSync(more);
+
+  let longest = 0;
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+
+    longest = Math.max(longest, now - last);
+    last = now;
+  }, 5);
+
+  try {
+    const start = performance.now();
+
+    restarted.readNow(session);
+    expect(performance.now() - start).toBeLessThan(BLOCK_BOUND_MS);
+    await restarted.poll([session]);
+  } finally {
+    clearInterval(timer);
+    // Printed also when a read the server needs at once fails its bound first.
+    longest = Math.max(longest, performance.now() - last);
+    console.log(`longest hold: ${Math.round(longest)} ms`);
+  }
+
+  expect(longest).toBeLessThan(BLOCK_BOUND_MS);
+  expect(store.conversations.latestReplies('s1', 1)[0]).toMatchObject({ opening: 'Reply 999.', answers: answered });
+  restarted.close();
+}, 600_000);
