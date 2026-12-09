@@ -384,7 +384,14 @@ describe('the list header (architecture.md § Web page)', () => {
     await settle();
     expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “4”.');
     expect([...root.querySelectorAll('.search-links button')].map((button) => button.textContent)).toEqual(['Clear search']);
+    // Clear search sets the range back.
+    await click('.search-links [data-action="list-search-clear"]');
+    expect(root.querySelector('.search-range')?.textContent).toBe('Last 2 weeks');
+    expect(document.activeElement).toBe(root.querySelector('.search-box'));
     // Closing the search drops its range.
+    await click('.search-range');
+    await click('.range-menu [data-range="3"]');
+    expect(root.querySelector('.search-range')?.textContent).toBe('All time');
     await click('.search-toggle');
     await click('.search-toggle');
     expect(root.querySelector('.search-range')?.textContent).toBe('Last 2 weeks');

@@ -44,7 +44,7 @@ describe("the list's search (PRD R63)", () => {
     one.setRange(1);
     await vi.waitFor(() => expect(shown(one)).toEqual([['progress', [1]], ['done', [3, 9]]]));
     expect(asked).toEqual([{ text: 'inbox', since: new Date(2026, 9, 21, 12).getTime() }]);
-    one.clearAll();
+    one.clear();
     expect(one.get()).toMatchObject({ open: true, query: '', filter: '', range: 0, older: [] });
     expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3]]]);
   });

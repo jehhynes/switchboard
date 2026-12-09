@@ -145,13 +145,13 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get'>, post: Pos
   const applyFilter = (text: string): void => {
     if (slice.get().filter !== text) apply({ filter: text });
   };
-  /** Empties the box and the filter, and sets the range when given. */
-  const clear = (range?: number): void => {
+  /** Empties the box and the filter and sets the range back to the first, so every row shows. */
+  const clear = (): void => {
     cancelTimer();
     update({ query: '' });
 
-    if (range !== undefined && range !== slice.get().range) {
-      apply({ filter: '', range });
+    if (slice.get().range !== 0) {
+      apply({ filter: '', range: 0 });
     } else {
       applyFilter('');
     }
@@ -170,7 +170,7 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get'>, post: Pos
     setOpen: (open: boolean): void => {
       update({ open });
 
-      if (!open) clear(0);
+      if (!open) clear();
     },
     /**
      * The box's text: searched `SEARCH_DELAY_MS` after the last key from `SEARCH_MINIMUM` characters, at once for a key of a row of the list or
@@ -197,10 +197,8 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get'>, post: Pos
         }, SEARCH_DELAY_MS);
       }
     },
-    /** Empties the box and the filter, keeping the range. */
-    clear: (): void => clear(),
-    /** Empties the box and the filter and searches the first range again, so every row shows. */
-    clearAll: (): void => clear(0),
+    /** Empties the box and the filter and sets the range back (PRD R63). */
+    clear,
     /** Searches the range at `range` of `RANGES`, kept within them. */
     setRange: (range: number): void => {
       const next = Math.max(0, Math.min(RANGES.length - 1, range));
