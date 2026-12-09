@@ -8,6 +8,7 @@ import { ticketRoot } from '@volant/domain/git/repo';
 import type { Session } from '@volant/domain/model';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
+import { readInScope } from '../access/pageScopes.js';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
 import { listedRow } from '../read-model/readModel.js';
 import type { ReadModel } from '../read-model/readModel.js';
@@ -63,19 +64,14 @@ const notFound = (remote: boolean) => ({ status: 404 as const, body: { error: re
 const outside = (_why: unknown, { remote }: { remote: boolean }) => notFound(remote);
 
 /**
- * Opens the target for the scope the router checked; the recheck's refusal, with the file closed, once that scope or the session it shows,
- * which decides where a paired device may read, moved while it opened.
+ * Opens the target for the scope the router checked, and once more in the page's scope now when that scope or the session it shows, which
+ * decides where a paired device may read, moved while it opened but the page still shows the work item (`readInScope`); a file not answered is
+ * closed.
  */
 async function openChecked(open: OpenLocal, scope: WorkItemScope, target: string, paired: boolean): Promise<LocalOpened | ScopeRefusal | null> {
-  const found = await open(scope, target, paired);
-  const moved = scope.recheck(true);
+  const opened = await readInScope(scope, (now) => open(now, target, paired), { session: true, drop: (found) => void found?.handle?.close() });
 
-  if (moved !== null) {
-    void found?.handle?.close();
-    return moved;
-  }
-
-  return found;
+  return 'value' in opened ? opened.value : opened;
 }
 
 export function localFileRoutes(open: OpenLocal): RouteHandler[] {

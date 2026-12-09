@@ -539,6 +539,34 @@ describe('the Changes list', () => {
     expect(listGets()).toHaveLength(2);
   });
 
+  it("reads an opened Changes tab's list again when the work item's first session starts in another folder", async () => {
+    const { source } = await start();
+    const before = { ...scope(4), cwd: 'D:/repo', folder: 'D:/repo', sessionId: null };
+
+    source.emit('hello', { key: 'pk', groups: [], scope: before, sessions: [], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    button().click();
+    await rendered();
+    await flush();
+    expect(listGets()).toHaveLength(1);
+
+    // The server sends the new scope, then its hello.
+    source.emit('scope', { scope: { ...scope(5), cwd: 'D:/wt' } });
+    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope(5), cwd: 'D:/wt' }, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    await flush();
+    expect(listGets()).toHaveLength(2);
+
+    // A later session in another folder reads it once, though its scope and its hello each change what the page shows.
+    const next = { ...scope(6), cwd: 'D:/wt2', sessionId: 's2', workItem: { ...scope(6).workItem, sessionId: 's2' } };
+
+    source.emit('scope', { scope: next });
+    source.emit('hello', { key: 'pk', groups: [], scope: next, sessions: [{ ...session, id: 's2' }], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    await flush();
+    expect(listGets()).toHaveLength(3);
+  });
+
   const openRow = async (index: number) => {
     await openList();
     root.querySelectorAll<HTMLElement>('.change-row')[index]!.click();
@@ -631,6 +659,60 @@ describe('the Changes list', () => {
     }
 
     expect(gets.filter((one) => one.startsWith('VIEWED'))).toEqual(['VIEWED docs/a.md h-a true 3', 'VIEWED docs/a.md h-a false 3']);
+  });
+
+  it('sends a tick clicked again while the first is on its way with the page key it was ticked under, after a new page key shows another work item at the same scope generation', async () => {
+    let release = () => {};
+    const { source } = await start();
+
+    await openList();
+    ticksGate = new Promise<void>((done) => (release = done));
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
+    await flush();
+    // A new stream's key, whose scope generation 3 is another work item's: the server would take the untick for that work item's worktree.
+    source.emit('hello', { key: 'pk2', groups: [], scope: { ...scope(3, 2), key: 'pk2' }, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    release();
+    for (let index = 0; index < 6; index++) {
+      await flush();
+    }
+
+    expect(ticks.map((one) => [one['pageKey'], one['scopeGen'], one['viewed']])).toEqual([
+      ['pk', 3, true],
+      ['pk', 3, false],
+    ]);
+  });
+
+  it('sends a click under a new page key for the same work item after the tick on its way, with that key', async () => {
+    let release = () => {};
+    const { source } = await start();
+
+    await openList();
+    ticksGate = new Promise<void>((done) => (release = done));
+    root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
+    await rendered();
+    await flush();
+    // A new stream's key showing the same work item, and the file's box clicked under it before the tick answers.
+    source.emit('hello', { key: 'pk2', groups: [], scope: { ...scope(3, 1), key: 'pk2' }, sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
+    await rendered();
+    await flush();
+    const box = root.querySelectorAll<HTMLInputElement>('.change-viewed input')[0]!;
+    const wanted = !box.checked;
+
+    box.click();
+    await rendered();
+    release();
+    for (let index = 0; index < 6; index++) {
+      await flush();
+    }
+
+    expect(ticks.map((one) => [one['pageKey'], one['scopeGen'], one['viewed']])).toEqual([
+      ['pk', 3, true],
+      ['pk2', 3, wanted],
+    ]);
   });
 
   it('sends a click in a later scope of the same work item after the tick on its way, in place of the click queued in the earlier scope', async () => {

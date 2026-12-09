@@ -205,30 +205,57 @@ describe('a read that answers after an await', () => {
     ['nothing moved', null],
   ];
 
-  it.each(scopeMoves)('answers a local file and its bytes only while the scope held: %s while it opened', async (_name, move) => {
+  it.each(scopeMoves)('answers a local file and its bytes in the scope the page shows now: %s while it opened', async (name, move) => {
     for (const raw of [false, true]) {
       const t = setup();
+      const opened: Array<string | null> = [];
       const closed: string[] = [];
       const [file, bytes] = localFileRoutes(async (scope, target) => {
-        move?.(t, 'D:/w3b');
+        const real = `${scope.cwd}/${target}`;
+
+        if (opened.push(scope.cwd) === 1) {
+          move?.(t, 'D:/w3b');
+        }
+
         await Promise.resolve();
         return {
-          real: `${scope.cwd}/${target}`,
-          view: { path: `${scope.cwd}/${target}`, name: target, kind: 'image', contents: null, tooLarge: false, size: 3, entries: null, more: false, modified: 1 },
-          handle: { close: async () => void closed.push(target) } as unknown as LocalOpened['handle'],
+          real,
+          view: { path: real, name: target, kind: 'image', contents: null, tooLarge: false, size: 3, entries: null, more: false, modified: 1 },
+          handle: { close: async () => void closed.push(real) } as unknown as LocalOpened['handle'],
         };
       });
       const answer = await (raw ? bytes! : file!).answer({ path: 'a.png' }, { key: t.page, remote: false, scopes: t.scopes });
 
-      if (move === null) {
-        expect(answer).toMatchObject(raw ? { status: 200, body: null, file: { mime: 'image/png', size: 3 } } : { status: 200, body: { path: 'D:/w3/a.png' } });
-        // The bytes are sent from the open handle, so only the view's is closed.
-        expect(closed).toEqual(raw ? [] : ['a.png']);
-      } else {
+      if (name === 'it opened another work item') {
         expect(answer).toEqual(changed);
-        expect(closed).toEqual(['a.png']);
+        expect(opened).toEqual(['D:/w3']);
+        expect(closed).toEqual(['D:/w3/a.png']);
+        continue;
       }
+
+      // A new session or folder of the same work item opens the file once more, in the scope now.
+      const cwd = name === 'its folder changed' ? 'D:/w3b' : 'D:/w3';
+      const again = move === null ? [] : ['D:/w3/a.png'];
+
+      expect(answer).toMatchObject(raw ? { status: 200, body: null, file: { mime: 'image/png', size: 3 } } : { status: 200, body: { path: `${cwd}/a.png` } });
+      expect(opened).toEqual(move === null ? ['D:/w3'] : ['D:/w3', cwd]);
+      // The first open's handle is closed; the bytes are sent from the answered open's handle, so only the view's is closed.
+      expect(closed).toEqual(raw ? again : [...again, `${cwd}/a.png`]);
     }
+  });
+
+  it('refuses a local file whose folder moved again while it was opened once more, and opens it no third time', async () => {
+    const t = setup();
+    const opened: Array<string | null> = [];
+    const [file] = localFileRoutes(async (scope) => {
+      opened.push(scope.cwd);
+      t.store.sessions.updateSession(t.store.sessions.sessionsFor(3).at(-1)!.id, { cwd: `D:/w3-${opened.length}` });
+      t.scopes.update(t.view.view);
+      return null;
+    });
+
+    expect(await file!.answer({ path: 'a.png' }, { key: t.page, remote: false, scopes: t.scopes })).toEqual(changed);
+    expect(opened).toEqual(['D:/w3', 'D:/w3-1']);
   });
 
   it('declares the local file routes it answers', () => {

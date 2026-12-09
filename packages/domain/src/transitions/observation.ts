@@ -118,6 +118,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   // A new turn after the last one ended, as one the operator typed in the session's terminal.
   const resumed = (state === 'running' || state === 'waiting') && (session.state === 'ended' || TURN_ENDED.includes(session.state));
   const observations: SessionObservation[] = [{ sessionId: session.id, workItemId: session.workItemId, state: [session.state, state], ...(session.stateDetail === detail ? {} : { detail: [session.stateDetail, detail] }) }];
+  // stateAt must stay the `now` the work item steps below are applied at: limitFound tells a status this turn end wrote by statusAt === stateAt.
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { state, stateAt: now, stateDetail: detail, endedAt: null, ...(resumed ? { turnAt: now } : {}), ...reopened, ...limited } }];
   const current: Session = { ...session, state, stateDetail: detail, ...reopened, ...limited };
   const atLimit = waitsOnLimit(current);
@@ -286,6 +287,7 @@ export function sessionEnded({ session, item, approval }: EndRecords, event: Ext
   }
 
   const turnEnded = TURN_ENDED.includes(session.state);
+  // endedAt must stay the `now` the work item steps below are applied at: limitFound tells a failure this end wrote by statusAt === endedAt.
   const steps: SessionStep[] = [
     {
       type: 'session',

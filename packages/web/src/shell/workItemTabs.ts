@@ -39,7 +39,7 @@ export interface WorkItemTabs {
 }
 
 /** Puts back each work item's tabs as it opens (`opened`), from `kept` into `choice` and each of `kinds`. */
-export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>, choice: Pick<TabChoice, 'chosen' | 'fold'>, kinds: readonly TabKind[], owners: WorkItemTabsOwners): WorkItemTabs {
+export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>, choice: Pick<TabChoice, 'by' | 'fold'>, kinds: readonly TabKind[], owners: WorkItemTabsOwners): WorkItemTabs {
   const { session, opened, routing, selection, layout, tabs } = owners;
   /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no tab set is kept meanwhile. */
   let restoring = false;
@@ -58,7 +58,6 @@ export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>
 
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
   opened.subscribe((item) => {
-    choice.chosen = false;
     tabs.openTabs();
     restoring = true;
 
@@ -87,6 +86,8 @@ export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>
         return;
       }
 
+      const by = choice.by;
+
       restoring = true;
 
       try {
@@ -96,13 +97,14 @@ export function workItemTabs(kept: Pick<TabSets, 'current' | 'keep' | 'restore'>
         restoring = false;
       }
 
+      // No choice of the operator's: the tab a route names is kept as a kept tab set's is, and a route naming none leaves the opening's choice, so a
+      // kind ready later still opens by it (`TabCommands.ready`).
+      if (choice.by === 'operator') {
+        choice.by = route.t === null ? by : 'kept';
+      }
+
       if (!layout.wide()) {
         choice.fold();
-
-        // A route that names no tab chose none, so the extension answering later still opens a work item with no session on Browser (`openTabs`).
-        if (route.t === null) {
-          choice.chosen = false;
-        }
       }
     },
   };

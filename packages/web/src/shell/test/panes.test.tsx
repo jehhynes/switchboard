@@ -72,14 +72,17 @@ describe('the pane hosts (panes.tsx)', () => {
 
     draw(main, column, null, shown('a', <Doc id="1 a" />));
     scrolled(column.querySelector<HTMLElement>('.doc')!, 300);
-    // Moved, the browser starts what scrolls in it at its top.
-    const move = main.replaceChildren.bind(main);
+    // Moved by a browser without `moveBefore`, which starts what scrolls in it at its top.
+    const move = main.append.bind(main);
+    let moves = 0;
 
-    main.replaceChildren = (...nodes) => {
+    main.append = (...nodes) => {
+      moves++;
       move(...nodes);
       main.querySelectorAll<HTMLElement>('.doc').forEach((doc) => (doc.scrollTop = 0));
     };
     draw(main, column, shown('a', <Doc id="1 a" />));
+    expect(moves).toBe(1);
     expect(main.querySelector<HTMLElement>('.doc')!.scrollTop).toBe(300);
 
     draw(main, column, shown('b', <Doc id="1 b" />));
@@ -176,16 +179,46 @@ describe('the pane hosts (panes.tsx)', () => {
     draw(main, column, null, shown('code', code()));
     column.querySelector<HTMLElement>('.code')!.scrollTop = 7906;
     column.querySelector<HTMLElement>('input')!.focus();
-    const move = main.replaceChildren.bind(main);
+    const move = main.append.bind(main);
+    let moves = 0;
 
-    main.replaceChildren = (...nodes) => {
+    main.append = (...nodes) => {
+      moves++;
       move(...nodes);
       main.querySelectorAll<HTMLElement>('.code').forEach((one) => (one.scrollTop = 0));
       (document.activeElement as HTMLElement | null)?.blur();
     };
     draw(main, column, shown('code', code()));
+    expect(moves).toBe(1);
     expect(main.querySelector<HTMLElement>('.code')!.scrollTop).toBe(7906);
     expect(document.activeElement).toBe(main.querySelector('input'));
+  });
+
+  it("moves a pane's box with the browser's atomic move where it has one, which keeps a frame in it loaded, in place of the pane before", () => {
+    const [main, column] = hosts();
+    const page = (): VNode => <iframe srcdoc="<p>page</p>" />;
+
+    draw(main, column, shown('conversation', <p>chat</p>), shown('artifact', page()));
+    const box = column.firstElementChild;
+    const moves: Array<[Node, HTMLElement]> = [];
+
+    // jsdom has no `moveBefore`: this one puts the node where the browser's does, which jsdom cannot do without taking it out of the page.
+    for (const host of [main, column]) {
+      (host as HTMLElement & { moveBefore(node: Node, child: Node | null): void }).moveBefore = (node, child) => {
+        moves.push([node, host]);
+        host.insertBefore(node, child);
+      };
+    }
+
+    draw(main, column, shown('artifact', page()));
+    expect(moves).toEqual([[box, main]]);
+    expect([...main.childNodes]).toEqual([box]);
+    expect(column.childElementCount).toBe(0);
+    // Back in the column, with the conversation's new box put in the first host before the frame's box leaves it.
+    draw(main, column, shown('conversation', <p>chat</p>), shown('artifact', page()));
+    expect(moves).toEqual([[box, main], [box, column]]);
+    expect([...column.childNodes]).toEqual([box]);
+    expect(main.textContent).toBe('chat');
   });
 
   it('keeps the place it had for a pane whose host the page hid before it ended, and reads a moved pane in its new host', () => {

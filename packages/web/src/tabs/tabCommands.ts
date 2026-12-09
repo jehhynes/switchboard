@@ -167,12 +167,12 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
         focusAfterDraw(() => strip().querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`));
       }
     },
-    /** Runs `change`, which shows a kind's tab as the column's fallback, keeping whether the operator chose a tab as it was. */
+    /** Runs `change`, which shows a kind's tab as the column's fallback, keeping what chose the tabs as it was. */
     asFallback(change: () => void): void {
-      const chosen = choice().chosen;
+      const by = choice().by;
 
       change();
-      choice().chosen = chosen;
+      choice().by = by;
     },
     /** Chooses the tab of a kind that opens one of its documents; the page draws once the kind's own state changes. */
     open(kind: TabKind): void {
@@ -225,10 +225,17 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
       }
     },
     openTabs,
-    /** A kind whose tabs came late, as the link tabs once the extension answers, opens the work item's tabs again while the operator chose none. */
+    /**
+     * A kind whose tabs came late, as the link tabs once the extension answers, while the operator chose no tab: tabs the opening rules chose are
+     * chosen again, and tabs kept or routed keep the column's tab, but where the column folds the page shows the tab every opening shows there.
+     */
     ready(): void {
-      if (!choice().chosen) {
+      const by = choice().by;
+
+      if (by === 'rules') {
         openTabs();
+      } else if (by === 'kept' && !layout.wide()) {
+        choice().fold();
       }
     },
 

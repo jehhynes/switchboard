@@ -102,8 +102,9 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const ticks = viewedTicks({
     repository: repo,
     changes,
-    scopeGen: () => session.scope()?.scopeGen ?? -1,
-    markViewed: (tick) => call(ports.post, MARK_VIEWED, { opId: ports.newOp(), ...tick }),
+    scope: () => ({ pageKey: connection.key(), scopeGen: session.scope()?.scopeGen ?? -1 }),
+    // With the page key the tick was clicked under, not the one the page has when a queued tick goes.
+    markViewed: ({ pageKey, ...tick }) => call((name, body, options) => ports.post(name, { ...body, pageKey }, options), MARK_VIEWED, { opId: ports.newOp(), ...tick }),
     workItemId: () => session.scope()?.workItemId ?? null,
   });
   const files = filesSlice(store, {
@@ -156,14 +157,22 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   // The page shows again: a failed read tries again.
   document.addEventListener('visibilitychange', () => refreshFile(false), { signal: ports.signal });
 
+  /** The shown scope's folder and current session when the tabs last saw them; null before a scope shows. */
+  let placed: string | null = null;
+
   for (const stop of [
     // The tabs follow the work item shown, by the page key and the scope.
     connection.subscribe(() => void followItem()),
-    // A turn's end, or another session of the work item, can have changed the worktree: an open tab reads its list again, and the Files tab its
-    // file. Another work item's tabs read anew instead.
+    // A turn's end, another session of the work item, or a new folder, as when its first session starts in its worktree, can have changed the
+    // worktree: an open tab reads its list again, and the Files tab its file. Another work item's tabs read anew instead.
+    // A new session's `scope` and `hello` events each change what the page shows, so the scope's folder and session are compared with those
+    // last seen rather than with the event's before, and the tabs read once.
     session.subscribe((next, before) => {
       const turnEnded = before.session?.state === 'running' && next.session?.state !== 'running';
-      const moved = before.session != null && next.session?.id !== before.session.id;
+      const place = next.scope === null ? null : `${next.scope.cwd ?? ''}\n${next.scope.sessionId ?? ''}`;
+      const moved = place !== null && placed !== null && place !== placed;
+
+      placed = place ?? placed;
 
       if (followItem() || !(turnEnded || moved)) {
         return;

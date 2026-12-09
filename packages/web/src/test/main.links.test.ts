@@ -883,22 +883,38 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('keeps History on reload where the column folds when the extension answers after the hello', async () => {
+  it("restores the kept tabs where the column folds, whichever of the hello and the extension's answer comes first", async () => {
     const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])];
-    const reload = async (sessions: unknown[]) => {
+    // `route` is the address reloaded: one naming the work item and no tab, or none, where the hello's scope opens the work item.
+    const reload = async (route: string, sessions: unknown[], extensionFirst: boolean) => {
       window.innerWidth = 1000;
-      history.replaceState(null, '', '#w=1');
+      history.replaceState(null, '', route);
       localStorage.clear();
       localStorage.setItem('volant.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', parts: { documents: { artifact: null, files: [], file: null }, repository: { changes: false, changesFile: null, filesTab: false, filesFile: null }, history: { history: true } } } }));
+      let answer = (): void => {};
+      const answered = new Promise<void>((done) => (answer = done));
+      let asked = 0;
       const page = startPage(root, {
         linkKinds: LINK_KINDS,
         fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
         EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false, standalone: () => false,
-        extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
+        extensionInstallable: () => true, toExtension: async () => { asked++; await answered; return { ok: true }; },
       });
 
-      // The tab last chosen of History and Browser, which an earlier build's server sent, chooses nothing.
-      await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, sessions, tabs: null, openOn: sessions.length === 0 ? 'history' : 'browser' }); await flush();
+      // The page asks the extension once a hello enables the link tabs; the work item's own hello comes after it, as after a select.
+      await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: null, sessions: [], items: [], state: null, artifacts: [] }); await flush();
+
+      if (extensionFirst) {
+        expect(asked).toBeGreaterThan(0);
+        answer();
+        await flush();
+        await flush();
+      }
+
+      await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, sessions, tabs: null }); await flush();
+      answer();
+      await flush();
+      await flush();
       const tab = root.querySelector<HTMLElement>('.bar-frame + .tabs [role="tab"][aria-selected="true"]');
       const folded = tab?.dataset['url'] ?? tab?.dataset['tab'];
 
@@ -913,9 +929,15 @@ describe('the page in use', () => {
       return { folded, column };
     };
 
-    expect(await reload([session()])).toEqual({ folded: 'conversation', column: 'History' });
-    // One with no session yet opens on its ticket where the column folds (PRD R109), and in the column too.
-    expect(await reload([])).toEqual({ folded: 'https://github.com/o/r/issues/1', column: '#1' });
+    for (const route of ['#w=1', '#']) {
+      for (const extensionFirst of [true, false]) {
+        const order = `${route} ${extensionFirst ? 'extension first' : 'hello first'}`;
+
+        expect.soft(await reload(route, [session()], extensionFirst), order).toEqual({ folded: 'conversation', column: 'History' });
+        // One with no session yet opens on its ticket where the column folds (PRD R109); the column keeps the tab this device left it on.
+        expect.soft(await reload(route, [], extensionFirst), order).toEqual({ folded: 'https://github.com/o/r/issues/1', column: 'History' });
+      }
+    }
   });
 
   it('shows a pool ticket clicked in the host in the browser pane until a work item is chosen', async () => {
@@ -1026,7 +1048,7 @@ describe('the page in use', () => {
     const kept = () => JSON.parse(localStorage.getItem('volant.tabs') ?? '{}').w1?.side;
 
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 1 } }); await flush();
-    expect(kept()).toBe('diff');
+    expect(kept()).toBe('browser');
     // Files chosen in the column, and the pool ticket clicked, in one task.
     root.querySelector<HTMLElement>('#detail [data-side="files"]')!.click();
     root.querySelector<HTMLElement>('#list .row[data-row="ticket:9"]')!.click();

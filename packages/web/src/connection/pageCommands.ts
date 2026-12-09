@@ -17,7 +17,10 @@ export interface CommandOptions {
 export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'state' | 'key' | 'whenLive' | 'check'>, now: () => number) {
   let opId = 0;
   const newOp = (): string => `${now().toString(36)}-${(++opId).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  /** Posts a page command. Each try is built afresh, so a retry names the page key and scope generation the page has then. */
+  /**
+   * Posts a page command. Each try is built afresh, so a retry names the page key and scope generation the page has then; a body that names
+   * `pageKey` posts with that key instead.
+   */
   const post = async (name: string, body: Record<string, unknown> | (() => Record<string, unknown>), options: CommandOptions = {}): Promise<Answer> => {
     const offline = link.state();
 
