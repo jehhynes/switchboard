@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from '../../../tools/verified.mjs';
-import { ciTimeouts } from '../../../tools/vitest-timeouts.js';
+import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from '../verified.mjs';
+import { ciTimeouts } from '../vitest-timeouts.js';
 
 // Each test runs git, and the hook's tests a node process that runs git, several times one after another at the below-normal priority checks
 // run at (tools/low-priority.mjs); Windows process startup on a busy machine can exceed Vitest's five-second default. CI keeps its own limit.

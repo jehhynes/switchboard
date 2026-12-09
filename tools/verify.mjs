@@ -6,7 +6,8 @@
 // dependents, unless a file outside every workspace changed. `--force` checks
 // everything. `--full`, which GitHub Actions runs, builds, typechecks and runs
 // every workspace's tests, integration tests included, with coverage thresholds by
-// default. `--without-coverage=server|rest` selects a Windows test group without coverage.
+// default, and the tools' tests (tools/test) without. `--without-coverage=server|rest` selects a Windows test group without
+// coverage; `rest` includes the tools' tests.
 //
 // Checks run without the caller's GIT_* variables and fail if they changed the
 // repository's shared git config (tools/git-guard.mjs). It first fails on a name
@@ -17,7 +18,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
-import { checkCoreTestDependencies } from './test-dependencies.mjs';
+import { checkTestDependencies } from './test-dependencies.mjs';
 import { checkBoundaries } from './boundaries.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
@@ -56,14 +57,14 @@ if (blocked.length > 0) {
   process.exit(1);
 }
 
-const testDependencies = checkCoreTestDependencies(root);
+const testDependencies = checkTestDependencies(root);
 const boundaries = checkBoundaries(root);
 if (boundaries.length > 0) {
   console.error(`verify: code that breaks the boundary rule (docs/architecture.md § Boundaries, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
   process.exit(1);
 }
 if (testDependencies.length > 0) {
-  console.error(`verify: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
+  console.error(`verify: undeclared test dependencies:\n${testDependencies.join('\n')}`);
   process.exit(1);
 }
 
@@ -122,10 +123,12 @@ lowPriority();
 takeSlot();
 
 const workspaces = loadWorkspaces(root);
+// The tools' tests are in no workspace, so they are checked only when everything is.
+const toolsTypecheck = { label: 'tools typecheck', command: 'npx', args: ['tsc', '-p', 'tools/tsconfig.json'] };
 
 if (full) {
   npm('build');
-  const failed = await runChecks(workspaceJobs('typecheck', workspaces, root), { cwd: root, env: cleanGitEnv() });
+  const failed = await runChecks([...workspaceJobs('typecheck', workspaces, root), toolsTypecheck], { cwd: root, env: cleanGitEnv() });
   stop(failed.length > 0 ? failed.join(', ') : 'typecheck', failed.length > 0);
   if (withoutCoverage === undefined) {
     npm('test');
@@ -138,6 +141,7 @@ if (full) {
     }
     npm('test', [...testing.flatMap((w) => ['--workspace', w.dir]), '--', '--coverage.enabled=false']);
   }
+  if (withoutCoverage !== '--without-coverage=server') npm('test:tools');
   process.exit(0);
 }
 
@@ -148,7 +152,7 @@ let tests;
 
 if (plan === null) {
   build = workspaces.filter((w) => w.scripts.build).map((w) => w.name);
-  typecheck = workspaceJobs('typecheck', workspaces, root);
+  typecheck = [...workspaceJobs('typecheck', workspaces, root), toolsTypecheck];
   tests = [unitTests()];
 } else {
   const testing = workspaces.filter((w) => plan.affected.has(w.name) && w.scripts.test).map((w) => w.name);

@@ -4,16 +4,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { HELD } from '../../../tools/check-lock.mjs';
-import { cleanGitEnv } from '../../../tools/git-guard.mjs';
-import { ciTimeouts } from '../../../tools/vitest-timeouts.js';
+import { HELD } from '../check-lock.mjs';
+import { cleanGitEnv } from '../git-guard.mjs';
+import { ciTimeouts } from '../vitest-timeouts.js';
 
 // Each test runs git, and the hook's tests a node process that runs git, several times one after another at the below-normal priority checks
 // run at (tools/low-priority.mjs); Windows process startup on a busy machine can exceed Vitest's five-second default. CI keeps its own limit.
 const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'win32' ? 15_000 : 5_000) };
 
 describe('the pre-commit hook with only workspace files staged', gitTimeout, () => {
-  const PRECOMMIT = fileURLToPath(new URL('../../../tools/precommit.mjs', import.meta.url));
+  const PRECOMMIT = fileURLToPath(new URL('../precommit.mjs', import.meta.url));
   // The hook's `narrow` list names web and server.
   const WORKSPACES = { 'packages/core': '@volant/core', 'packages/web': '@volant/web', 'packages/server': '@volant/server', 'packages/claude': '@volant/claude' };
 
@@ -78,11 +78,11 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
     expect(status).toBe(0);
   });
 
-  it('refuses a core test importing a workspace outside its declared dependencies', () => {
+  it('refuses a workspace test importing a workspace outside its declared dependencies', () => {
     const { status, output } = commitHook({ 'packages/core/test/new.test.ts': "import '@volant/web';\n" });
 
     expect(status).toBe(1);
-    expect(output).toContain('pre-commit: undeclared core test dependencies');
+    expect(output).toContain('pre-commit: undeclared test dependencies');
     expect(output).toContain('packages/core/test/new.test.ts imports @volant/web, absent from packages/core/package.json dependencies and volant.testDependencies');
   });
 });

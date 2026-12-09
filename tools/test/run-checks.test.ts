@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unitTests } from '../../../tools/run-checks.mjs';
+import { unitTests } from '../run-checks.mjs';
 
 describe('unitTests', () => {
   it('allows no tests only when projects are named', () => {

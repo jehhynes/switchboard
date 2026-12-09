@@ -28,6 +28,7 @@
     "install-local": "npm run build && node apps/server/dist/install/server.js install --wait",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
+    "test:tools": "vitest run --project tools",
     "verify": "node tools/verify.mjs",
     "verify:staged": "node tools/precommit.mjs",
     "prepare": "node -e \"try { require('node:child_process').execSync('git config core.hooksPath .githooks', { stdio: 'ignore' }) } catch {}\"",

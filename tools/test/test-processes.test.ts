@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { processesUnder } from '../../../tools/test-processes.mjs';
-import type { TestProcess } from '../../../tools/test-processes.mjs';
+import { processesUnder } from '../test-processes.mjs';
+import type { TestProcess } from '../test-processes.mjs';
 
 const RUN = 'C:\\Users\\ada\\AppData\\Local\\Temp\\volant-tests\\run-1-abc';
 

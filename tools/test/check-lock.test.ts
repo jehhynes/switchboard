@@ -2,7 +2,7 @@ import { readdirSync, existsSync, mkdtempSync, utimesSync, readFileSync, writeFi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { HELD, takeSlot } from '../../../tools/check-lock.mjs';
+import { HELD, takeSlot } from '../check-lock.mjs';
 
 describe('takeSlot', () => {
   const sleepless = (calls: number[]) => (ms: number) => { calls.push(ms); };

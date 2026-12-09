@@ -43,7 +43,7 @@ function startRun(base: string, ci?: string, setup = '') {
   return startFixture(join(base, 'run.mjs'), `
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { testTemp } from ${JSON.stringify(new URL('../../../tools/vitest-temp.ts', import.meta.url).href)};
+import { testTemp } from ${JSON.stringify(new URL('../vitest-temp.ts', import.meta.url).href)};
 const runFolder = testTemp(${JSON.stringify(base)}).TEMP;
 ${setup}
 process.send(runFolder);

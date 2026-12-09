@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInOrder } from '../../../tools/build.mjs';
+import { buildInOrder } from '../build.mjs';
 
 // The workspace graph in dependency order, cut down: server takes web, the app takes server and chrome.
 const WORKSPACES = [

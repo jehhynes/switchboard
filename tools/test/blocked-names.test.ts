@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { findBlocked, LIST, parseBatch, parseIndex, parseNames } from '../../../tools/blocked-names.mjs';
+import { findBlocked, LIST, parseBatch, parseIndex, parseNames } from '../blocked-names.mjs';
 
 describe('findBlocked', () => {
   it('reports each file, line and match for a blocked name in any case', () => {
@@ -27,7 +27,7 @@ describe('findBlocked', () => {
   });
 
   it('reads at least two names from this repository\'s list', () => {
-    expect(parseNames(readFileSync(fileURLToPath(new URL(`../../../${LIST}`, import.meta.url)), 'utf8')).length).toBeGreaterThanOrEqual(2);
+    expect(parseNames(readFileSync(fileURLToPath(new URL(`../../${LIST}`, import.meta.url)), 'utf8')).length).toBeGreaterThanOrEqual(2);
   });
 });
 

@@ -1,4 +1,4 @@
-# Every workspace's unit and integration tests run on Linux and Windows.
+# Every workspace's unit and integration tests, and the tools' tests, run on Linux and Windows.
 # Coverage and thresholds run on Linux only. Windows-only lines are uncounted.
 # The packaged extension check runs on Linux.
 # It never gates a commit or a push; docs/testing.md says when each check runs.

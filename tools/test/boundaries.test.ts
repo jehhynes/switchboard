@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkBoundaries, namePlaces, parse, specifiers } from '../../../tools/boundaries.mjs';
+import { checkBoundaries, namePlaces, parse, specifiers } from '../boundaries.mjs';
 
 /** A workspace of each layer of architecture.md § Boundaries, two of them modules and two the extension. */
 const WORKSPACES: Record<string, string> = {

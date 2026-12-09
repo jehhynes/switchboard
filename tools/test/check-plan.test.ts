@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked, workspaceGraph } from '../../../tools/check-plan.mjs';
+import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked, workspaceGraph } from '../check-plan.mjs';
 
-const REPO = fileURLToPath(new URL('../../..', import.meta.url));
+const REPO = fileURLToPath(new URL('../..', import.meta.url));
 
 // The workspace graph in dependency order, cut down: server takes web, the app takes server and chrome.
 const WORKSPACES = [

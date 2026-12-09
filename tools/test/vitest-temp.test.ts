@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, symlinkS
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { removeStale, testTemp } from '../../../tools/vitest-temp.js';
+import { removeStale, testTemp } from '../vitest-temp.js';
 
 const DAY_S = 24 * 60 * 60;
 

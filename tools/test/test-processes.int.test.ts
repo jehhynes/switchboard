@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { alive, endTestProcesses, listening } from '../../../tools/test-processes.mjs';
+import { alive, endTestProcesses, listening } from '../test-processes.mjs';
 
-const TOOLS = join(import.meta.dirname, '..', '..', '..', 'tools');
+const TOOLS = join(import.meta.dirname, '..');
 const localEnv = { ...process.env, CI: undefined };
 const folders: string[] = [];
 /** The files that end the stand-in holders the tests started, and the processes each one ends. */

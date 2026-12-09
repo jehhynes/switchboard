@@ -15,7 +15,7 @@ import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
-import { checkCoreTestDependencies } from './test-dependencies.mjs';
+import { checkTestDependencies } from './test-dependencies.mjs';
 import { checkBoundaries } from './boundaries.mjs';
 import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
@@ -70,14 +70,14 @@ if (full || outside.length > 0) {
 }
 
 // The full verify above checks the boundary rule itself.
-const testDependencies = checkCoreTestDependencies(root);
+const testDependencies = checkTestDependencies(root);
 const boundaries = checkBoundaries(root);
 if (boundaries.length > 0) {
   console.error(`pre-commit: code that breaks the boundary rule (docs/architecture.md § Boundaries, tools/boundaries.mjs):\n${boundaries.join('\n')}`);
   process.exit(1);
 }
 if (testDependencies.length > 0) {
-  console.error(`pre-commit: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
+  console.error(`pre-commit: undeclared test dependencies:\n${testDependencies.join('\n')}`);
   process.exit(1);
 }
 
