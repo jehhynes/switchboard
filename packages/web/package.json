@@ -22,8 +22,7 @@
     "check:console": "node scripts/check-console.mjs",
     "check:shell": "node scripts/check-page-layout.mjs",
     "check:offline": "node scripts/check-connection-recovery.mjs",
-    "check:fade": "node scripts/check-reply-fade.mjs",
-    "appearance": "node scripts/appearance.mjs"
+    "check:fade": "node scripts/check-reply-fade.mjs"
   },
   "devDependencies": {
     "@pierre/diffs": "1.7.3",

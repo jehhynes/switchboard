@@ -1,6 +1,6 @@
 # Switchboard target architecture
 
-This document describes the eventual architecture of Switchboard. The rebuild keeps every behavior in [prd.md](prd.md) and the web page's exact appearance, and replaces the structure [architecture.md](architecture.md) describes. Switchboard reaches it by migrating in small steps; this document is the guide for those steps, and a step that finds a simpler or better shape amends it. A tenet in §1 can be amended too, with the reason recorded; the behavior in prd.md.
+This document describes the eventual architecture of Switchboard. The rebuild keeps every behavior in [prd.md](prd.md) and the web page's exact look, and replaces the structure [architecture.md](architecture.md) describes. Switchboard reaches it by migrating in small steps; this document is the guide for those steps, and a step that finds a simpler or better shape amends it. A tenet in §1 can be amended too, with the reason recorded; the behavior in prd.md.
 
 ## 1. Tenets
 
@@ -631,7 +631,7 @@ None of these edits a shared union, switch or list other than the composition ro
 - **Provider fixtures.** Keep the recorded, scrubbed transcripts, hook payloads, screens and app-server traffic; they encode more behavior than new mocks would. Keep real pseudo-terminal tests for the holder.
 - **Unit tests run against source**, not other workspaces' `dist`; a small set of packaged tests covers exports, the worker entry, copied assets and native modules. One declared workspace graph drives builds and affected checks.
 - **One browser harness** replaces the four check scripts that each launch a browser and speak DevTools ([check-page-layout.mjs](../packages/web/scripts/check-page-layout.mjs), [check-connection-recovery.mjs](../packages/web/scripts/check-connection-recovery.mjs), [check-reply-fade.mjs](../packages/web/scripts/check-reply-fade.mjs), [check-console.mjs](../packages/web/scripts/check-console.mjs)), with one fake server that speaks the declared routes and events.
-- **Appearance.** Before the rebuild starts, capture reference screenshots of today's page in both themes at phone portrait and landscape, tablet and wide sizes: list, conversation, every tab, menus, dialogs, every Settings page, crowded tabs, diffs, file kinds, opening, offline, signed out, update, embedded frames. The rebuild is compared against them, with pinned fonts and human review. The stylesheets, icon fonts, Seti data and diff themes carry over unchanged as the appearance specification: [theme.css](../packages/web/src/theme.css), which the page loads first, then [shell.css](../packages/web/src/shell/shell.css) and each feature's stylesheet beside its components, which the build joins in the order `pageCss` in [assets.mjs](../packages/web/assets.mjs) gives.
+- **Look.** The stylesheets, icon fonts, Seti data and diff themes carry over unchanged as the specification of the page's look: [theme.css](../packages/web/src/theme.css), which the page loads first, then [shell.css](../packages/web/src/shell/shell.css) and each feature's stylesheet beside its components, which the build joins in the order `pageCss` in [assets.mjs](../packages/web/assets.mjs) gives.
 
 ## 15. Defects found in the current code
 

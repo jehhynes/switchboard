@@ -29,7 +29,7 @@
 // composer has the focus. Chrome has no display-mode emulation, so the page's standalone rules are
 // applied to every width here, and safe-area insets come from the DevTools protocol.
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install. --report prints the measurements;
-// --schemes and --sizes check only some schemes and sizes, so appearance.mjs can run them at once. A run given neither, nor --views, runs each
+// --schemes and --sizes check only some schemes and sizes. A run given neither, nor --views, runs each
 // scheme at each size in a process of its own with its own browser, all at once (--jobs <n> at most at a time), and prints each one's output once it ends.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';

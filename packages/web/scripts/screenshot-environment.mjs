@@ -1,4 +1,4 @@
-// Pins what would make a check's screenshots differ between runs on one machine (testing.md § Appearance baseline): the clock, time zone,
+// Pins what would make a check's screenshots differ between runs on one machine: the clock, time zone,
 // random numbers, locale, the page's text fonts, text antialiasing and the caret's blink. It applies only to a run given --shots, so the checks' measurements
 // stay as they are otherwise. Importing this module shifts Node's clock to CLOCK and its time zone to ZONE, so the fake servers' times are pinned too.
 
