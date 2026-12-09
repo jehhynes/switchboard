@@ -6,6 +6,7 @@ import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { HolderError, recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
 import { describe, expect, it, vi } from 'vitest';
+import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { useTempDir, RULE } from '../conversation/test/conversationFixtures.js';
@@ -94,7 +95,7 @@ describe('a message sent after the held process exited, through the page with th
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select', workItemId: 1 })).body as { scopeGen: number };
     const sessionFrames = () => frames.filter((frame) => frame.event === 'session').map((frame) => frame.data['session'] as { id: string; state: string; conversation: string; reason: string | null });
 
-    await vi.waitFor(() => expect(sessionFrames().at(-1)).toMatchObject({ id: 's1', state: 'idle', conversation: 'full' }));
+    await vi.waitFor(() => expect(sessionFrames().at(-1)).toMatchObject({ id: 's1', state: 'idle', conversation: 'full' }), withinTest());
 
     // `/exit` typed in the Console: the process exits, and nothing resumes it. The page's send comes about 150 ms later.
     exitedAt = Date.now();

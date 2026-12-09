@@ -468,7 +468,8 @@ describe('SessionInput', () => {
     expect(session.writes).toEqual(['\u001b[200~\\/compact please\u001b[201~', '\r', '\r']);
   });
 
-  it('settles a message the transcript never shows from the input box: sent once the box no longer holds it, cleared and not sent while it does', async () => {
+  // Each case replays screens through xterm's real write timers, so each send is a test of its own, as below.
+  it('counts a message the transcript never shows as sent once the input box no longer holds it', async () => {
     const session = new FakeSession();
     const { deps, reservations, logs } = session.deps();
     const outcomes: InputOutcome[] = [];
@@ -480,7 +481,9 @@ describe('SessionInput', () => {
     expect(session.writes).toEqual(['\u001b[200~Hello\u001b[201~', '\r']);
     expect(reservations).toEqual({ taken: 1, released: 1 });
     expect(logs.at(-1)).toBe("session s1: message counted as sent, but Claude Code's transcript does not show it yet");
+  });
 
+  it('clears a message whose Enters never take from the input box under the reservation, and does not send it', async () => {
     // Enters that never take leave the text in the box, which is cleared one Ctrl+U at a time, three for two lines, under the reservation.
     const stuck = new FakeSession();
     const stuckDeps = stuck.deps();
@@ -492,8 +495,9 @@ describe('SessionInput', () => {
     expect(stuck.writes).toEqual(['\u001b[200~Hello\nthere\u001b[201~', '\r', '\r', '\r', '\r', CLEAR_LINE, CLEAR_LINE, CLEAR_LINE]);
     expect(stuck.box).toBe('');
     expect(stuckDeps.reservations).toEqual({ taken: 1, released: 1 });
+  });
 
-    // A box that does not clear is left as it is after a bounded number of keys, and the message is not sent.
+  it('leaves a box that does not clear as it is after a bounded number of keys, and does not send the message', async () => {
     const fixed = new FakeSession();
     const fixedOutcomes: InputOutcome[] = [];
 
@@ -502,8 +506,9 @@ describe('SessionInput', () => {
     await new SessionInput('s1', fixed.deps().deps).send('Hello', (outcome) => fixedOutcomes.push(outcome));
     expect(fixedOutcomes).toEqual([{ delivery: 'not-sent', error: NOT_CLEARED }]);
     expect(fixed.writes.filter((data) => data === CLEAR_LINE)).toHaveLength(4);
+  });
 
-    // Never a paste again, and nothing cleared that is not the message, such as text typed in the terminal after it went.
+  it('never pastes a message again, and clears nothing that is not the message, such as text typed in the terminal after it went', async () => {
     const other = new FakeSession();
     const otherOutcomes: InputOutcome[] = [];
     const otherDeps = other.deps({

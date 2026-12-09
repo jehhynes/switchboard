@@ -9,6 +9,7 @@ import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { describe, expect, it, vi } from 'vitest';
+import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import { appServerRunner } from './helpers.js';
 import { useAppHome, closers, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
@@ -117,18 +118,18 @@ describe('Stop while a New session start runs, through the page with the snapsho
       await h.reached.promise;
       expect(h.spawned).toEqual(phase === 'spawn' ? ['s1'] : []);
       // The page's list, which the snapshot worker builds, offers Stop while the start runs.
-      await vi.waitFor(async () => expect(await h.offers()).toContain('stop'), { timeout: 5_000 });
+      await vi.waitFor(async () => expect(await h.offers()).toContain('stop'), withinTest());
       expect(await h.pressStop()).toEqual({ status: 200, body: { done: true } });
       h.hold.resolve();
 
       // The start goes on and spawns; what it spawned is stopped by the launch it started under, and the work item settles as stopped.
-      await vi.waitFor(() => expect(h.store.work.workItem(h.workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
+      await vi.waitFor(() => expect(h.store.work.workItem(h.workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }), withinTest());
       await h.app.activity.settled();
       expect(h.spawned).toEqual(['s1']);
       expect(h.stops.map((target) => target.sessionId)).toEqual(['s1']);
       expect(h.live.size).toBe(0);
       expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped' });
-      await vi.waitFor(async () => expect(await h.offers()).not.toContain('stop'), { timeout: 5_000 });
+      await vi.waitFor(async () => expect(await h.offers()).not.toContain('stop'), withinTest());
     });
 
     it('accepts every Stop pressed every 10 ms from the start until it answers, as the live check pressed them', async () => {
@@ -144,7 +145,7 @@ describe('Stop while a New session start runs, through the page with the snapsho
 
       expect(answers).toEqual(Array.from({ length: 5 }, () => ({ status: 200, body: { done: true } })));
       h.hold.resolve();
-      await vi.waitFor(() => expect(h.store.work.workItem(h.workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
+      await vi.waitFor(() => expect(h.store.work.workItem(h.workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }), withinTest());
       await h.app.activity.settled();
       expect(h.stops.map((target) => target.sessionId)).toContain('s1');
       expect(h.spawned).toEqual(['s1']);
@@ -252,7 +253,7 @@ describe('Stop right after a Codex start, through the page', () => {
     const h = await codexStartStopped(daemon);
 
     expect(h.stopped).toEqual({ status: 200, body: { done: true } });
-    await vi.waitFor(() => expect(h.store.work.workItem(h.workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }), { timeout: 5_000 });
+    await vi.waitFor(() => expect(h.store.work.workItem(h.workItemId)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }), withinTest());
     await h.app.activity.settled();
     expect(daemon.refused()).toBe(3);
     expect(daemon.sent.filter((m) => m['method'] === 'turn/interrupt').map((m) => m['params'])).toEqual([{ threadId: 'thread-1', turnId: 'turn-1' }]);

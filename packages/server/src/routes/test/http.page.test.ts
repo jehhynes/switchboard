@@ -1038,7 +1038,8 @@ describe('the web page routes', () => {
     const generic = slowly('/v1/conversation/page-session');
     const declared = slowly(SOURCE_SET.path);
 
-    await new Promise((done) => setTimeout(done, 50));
+    // Both requests' headers were read under the access that allowed them.
+    await until(() => (http.inFlight() === 2 ? true : null));
 
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: [] };
     http.remoteChanged();

@@ -6,6 +6,7 @@ import { HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
 import { describe, expect, it, vi } from 'vitest';
+import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PAGE_FOCUS } from '@volant/shared/routes/selectionRoutes';
@@ -73,7 +74,7 @@ describe('Restart and resume, through the page with the snapshot worker (archite
         .at(-1);
 
     // While the session is idle, the confirmation names no turn it interrupts.
-    await vi.waitFor(() => expect(asked()).toEqual(expect.any(String)));
+    await vi.waitFor(() => expect(asked()).toEqual(expect.any(String)), withinTest());
     expect(asked()).not.toContain('Held work');
 
     const idle = asked()!;
@@ -83,7 +84,7 @@ describe('Restart and resume, through the page with the snapshot worker (archite
     expect(await routeOf(app, HOLDER_RESTART.path)({ pageKey: page, detail: idle })).toEqual({ status: 409, body: { error: CHANGED } });
 
     // The page is sent the confirmation that names the turn, which the restart then accepts.
-    await vi.waitFor(() => expect(asked()).toContain('Held work'));
+    await vi.waitFor(() => expect(asked()).toContain('Held work'), withinTest());
     expect(await routeOf(app, HOLDER_RESTART.path)({ pageKey: page, detail: asked() })).toEqual({ status: 200, body: { started: true } });
   });
 });
@@ -122,7 +123,7 @@ describe('Restart and resume, through the page (architecture.md § Restarting th
     app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: temp.home, start: false });
     await app.services.held.list();
     expect(app.services.held.restart()).toBeNull();
-    await vi.waitFor(() => expect(app.services.snapshotInputs().holder?.restart?.state).toBe('running'));
+    await vi.waitFor(() => expect(app.services.snapshotInputs().holder?.restart?.state).toBe('running'), withinTest());
     await new Promise((done) => setImmediate(done));
 
     // The work item turns to the operator, and the restart ends, with nothing built between, so one build carries both.
@@ -134,7 +135,7 @@ describe('Restart and resume, through the page (architecture.md § Restarting th
 
     const events = () => frames.flatMap((frame) => (/^event: (notice|needs)$/m.exec(frame)?.slice(1, 2) ?? []));
 
-    await vi.waitFor(() => expect(events()).toHaveLength(2));
+    await vi.waitFor(() => expect(events()).toHaveLength(2), withinTest());
     expect(events()).toEqual(['notice', 'needs']);
   });
 });

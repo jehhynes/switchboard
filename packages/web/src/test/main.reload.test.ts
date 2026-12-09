@@ -290,62 +290,58 @@ describe('the page in use', () => {
     window.innerWidth = 1024;
   });
 
-  it('restores the tab each saved address names in either layout, reads no name an earlier page wrote, and keeps the address it shows', async () => {
-    answers['/v1/conversation/changes'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
-    answers['/page-history'] = { status: 409, body: { error: 'No such ticket.' } };
-    answers['/local-file'] = { status: 404, body: { error: 'not found' } };
-    // Each address, the column's tab it shows and the address the page keeps. Without the extension a link tab gives way to Changes, as an
-    // artifact gone, a file tab with no file and a tab no kind knows do, an earlier page's `status`, `browser` and `h` among them.
-    const addresses: Array<[string, string, string]> = [
-      ['#w=1', 'changes', '#w=1&t=changes'],
-      ['#w=1&t=artifact%3Achat%2Fplan.md', 'artifact:chat/plan.md', '#w=1&t=artifact%3Achat%2Fplan.md'],
-      ['#w=1&t=artifact%3Achat%2Fgone.md', 'changes', '#w=1&t=changes'],
-      ['#w=1&t=history', 'history', '#w=1&t=history'],
-      ['#w=1&t=status', 'changes', '#w=1&t=changes'],
-      ['#w=1&h=7&hk=gh%207', 'changes', '#w=1&t=changes'],
-      ['#w=1&t=console', 'console', '#w=1&t=console'],
-      ['#w=1&t=browser', 'changes', '#w=1&t=changes'],
-      ['#w=1&t=link&u=https%3A%2F%2Fexample.com%2Fa', 'changes', '#w=1&t=changes'],
-      ['#w=1&t=changes&f=src%2Fa.ts', 'changes', '#w=1&t=changes&f=src%2Fa.ts'],
-      ['#w=1&t=files', 'files', '#w=1&t=files'],
-      ['#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4', 'file:D:/w/README.md', '#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4'],
-      ['#w=1&t=file', 'changes', '#w=1&t=changes'],
-      ['#w=1&t=other', 'changes', '#w=1&t=changes'],
-      ['#w=1&t=constructor', 'changes', '#w=1&t=changes'],
-      ['#w=1&t=files&p=&p=src%2Fa.ts', 'files', '#w=1&t=files'],
-    ];
-    const shown: string[] = [];
+  // Each address, the column's tab it shows and the address the page keeps. Without the extension a link tab gives way to Changes, as an
+  // artifact gone, a file tab with no file and a tab no kind knows do, an earlier page's `status`, `browser` and `h` among them.
+  const addresses: Array<[string, string, string]> = [
+    ['#w=1', 'changes', '#w=1&t=changes'],
+    ['#w=1&t=artifact%3Achat%2Fplan.md', 'artifact:chat/plan.md', '#w=1&t=artifact%3Achat%2Fplan.md'],
+    ['#w=1&t=artifact%3Achat%2Fgone.md', 'changes', '#w=1&t=changes'],
+    ['#w=1&t=history', 'history', '#w=1&t=history'],
+    ['#w=1&t=status', 'changes', '#w=1&t=changes'],
+    ['#w=1&h=7&hk=gh%207', 'changes', '#w=1&t=changes'],
+    ['#w=1&t=console', 'console', '#w=1&t=console'],
+    ['#w=1&t=browser', 'changes', '#w=1&t=changes'],
+    ['#w=1&t=link&u=https%3A%2F%2Fexample.com%2Fa', 'changes', '#w=1&t=changes'],
+    ['#w=1&t=changes&f=src%2Fa.ts', 'changes', '#w=1&t=changes&f=src%2Fa.ts'],
+    ['#w=1&t=files', 'files', '#w=1&t=files'],
+    ['#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4', 'file:D:/w/README.md', '#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4'],
+    ['#w=1&t=file', 'changes', '#w=1&t=changes'],
+    ['#w=1&t=other', 'changes', '#w=1&t=changes'],
+    ['#w=1&t=constructor', 'changes', '#w=1&t=changes'],
+    ['#w=1&t=files&p=&p=src%2Fa.ts', 'files', '#w=1&t=files'],
+  ];
 
-    for (const width of [1440, 375]) {
-      for (const [address] of addresses) {
-        window.innerWidth = width;
-        history.replaceState(null, '', address);
-        localStorage.clear();
+  // One page start per case, so a loaded machine slows each case alone.
+  it.each([1440, 375].flatMap((width) => addresses.map(([address, tab, kept]) => [width, address, tab, kept] as const)))(
+    'restores the tab a saved address names, reads no name an earlier page wrote, and keeps the address it shows: %i wide, %s',
+    async (width, address, tab, kept) => {
+      answers['/v1/conversation/changes'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
+      answers['/page-history'] = { status: 409, body: { error: 'No such ticket.' } };
+      answers['/local-file'] = { status: 404, body: { error: 'not found' } };
+      window.innerWidth = width;
+      history.replaceState(null, '', address);
 
-        const { page, source } = start();
+      const { page, source } = start();
 
-        await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] });
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 7, key: 'gh 7' } })])] });
+      await flush();
+
+      // Where the column folds into the conversation's strip, the opening shows Chat (PRD R109) and the route's tab waits for the column.
+      if (width < 1000) {
+        expect(root.querySelector<HTMLElement>('#head .tabs [role="tab"][aria-selected="true"]')?.dataset['tab']).toBe('conversation');
+        expect(location.hash).toBe('#w=1');
+        resizeTo(1440);
+        await rendered();
         await flush();
-
-        // Where the column folds into the conversation's strip, the opening shows Chat (PRD R109) and the route's tab waits for the column.
-        if (width < 1000) {
-          expect(root.querySelector<HTMLElement>('#head .tabs [role="tab"][aria-selected="true"]')?.dataset['tab']).toBe('conversation');
-          expect(location.hash).toBe('#w=1');
-          resizeTo(1440);
-          await rendered();
-          await flush();
-        }
-
-        const tab = root.querySelector<HTMLElement>('#detail .tabs [role="tab"][aria-selected="true"]');
-
-        shown.push(`${width} ${address} ${tab?.dataset['side'] ?? tab?.closest<HTMLElement>('[data-id]')?.dataset['id'] ?? 'none'} ${location.hash}`);
-        page.close();
       }
-    }
 
-    expect(shown).toEqual([1440, 375].flatMap((width) => addresses.map(([address, tab, kept]) => `${width} ${address} ${tab} ${kept}`)));
-    window.innerWidth = 1024;
-  });
+      const shown = root.querySelector<HTMLElement>('#detail .tabs [role="tab"][aria-selected="true"]');
+
+      expect([shown?.dataset['side'] ?? shown?.closest<HTMLElement>('[data-id]')?.dataset['id'] ?? 'none', location.hash]).toEqual([tab, kept]);
+      page.close();
+      window.innerWidth = 1024;
+    },
+  );
 
   it('restores the Changes tab at its file, a local file tab at its line, and the History tab, from the route after a reload, and keeps them in it', async () => {
     window.innerWidth = 1440;

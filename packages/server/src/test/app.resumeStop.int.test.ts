@@ -10,6 +10,7 @@ import { RESUME } from '@volant/shared/routes/sessionInputRoutes';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
 import { describe, expect, it, vi } from 'vitest';
+import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { useAppHome, closers, fakeProviders, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
@@ -80,7 +81,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker (a
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select', workItemId: 1 })).body as { scopeGen: number };
     const offers = async () => ((await routeOf(app, PAGE_LIST.path)({ pageKey: page })).body as { groups: { rows: { workItemId: number | null; actions: { id: string }[] }[] }[] }).groups.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!.actions.map((action) => action.id);
 
-    await vi.waitFor(async () => expect(await offers()).not.toContain('stop'));
+    await vi.waitFor(async () => expect(await offers()).not.toContain('stop'), withinTest());
 
     const resumed = routeOf(app, RESUME.path)({ pageKey: page, opId: 'resume', scopeGen, sessionId: 's1' });
 
@@ -90,10 +91,10 @@ describe('Stop while a resume runs, through the page with the snapshot worker (a
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: 'stop', workItemId: 1, id: 'stop' })).toEqual({ status: 200, body: { done: true } });
     expect(await resumed).toEqual({ status: 409, body: { error: 'Session s1-short was stopped while it resumed.' } });
     expect(await offers()).not.toContain('stop');
-    await vi.waitFor(() => expect(runner.stops).toEqual(['s1']));
-    await vi.waitFor(() => expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
+    await vi.waitFor(() => expect(runner.stops).toEqual(['s1']), withinTest());
+    await vi.waitFor(() => expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }), withinTest());
     spawn.resolve();
-    await vi.waitFor(() => expect(runner.stops).toEqual(['s1', 's1']));
+    await vi.waitFor(() => expect(runner.stops).toEqual(['s1', 's1']), withinTest());
   });
 });
 
@@ -182,11 +183,11 @@ describe('Stop while a resume checks the session before its spawn, through the p
     const resume = () => routeOf(app, RESUME.path)({ pageKey: page, opId: `resume-${++ops}`, scopeGen, sessionId: 's1' });
     const pressStop = () => routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: `stop-${++ops}`, workItemId: 1, id: 'stop' });
 
-    await vi.waitFor(async () => expect(await offers()).not.toContain('stop'));
+    await vi.waitFor(async () => expect(await offers()).not.toContain('stop'), withinTest());
 
     if (phase === 'an end in progress') {
       expect(await resume()).toEqual({ status: 409, body: { error: 'Session s1-short still has 1 process from its previous run (pid 77). Stop them or wait for them to end.' } });
-      await vi.waitFor(async () => expect(await offers()).toContain('stop'));
+      await vi.waitFor(async () => expect(await offers()).toContain('stop'), withinTest());
       expect(await pressStop()).toEqual({ status: 200, body: { done: true } });
     } else {
       holding = phase;
@@ -200,10 +201,10 @@ describe('Stop while a resume checks the session before its spawn, through the p
     expect(await pressStop()).toEqual({ status: 200, body: { done: true } });
     hold.resolve();
     expect(await resumed).toEqual({ status: 409, body: { error: 'Session s1-short was stopped while it resumed.' } });
-    await vi.waitFor(() => expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }));
+    await vi.waitFor(() => expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' }), withinTest());
     await app.activity.settled();
     expect(runner.resumeHeld).not.toHaveBeenCalled();
     expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', launchId: 'launch-1' });
-    await vi.waitFor(async () => expect(await offers()).not.toContain('stop'));
+    await vi.waitFor(async () => expect(await offers()).not.toContain('stop'), withinTest());
   });
 });
