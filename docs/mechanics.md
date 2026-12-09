@@ -1364,7 +1364,7 @@ Source inspection of @xterm/xterm 6.0.0 (`src/browser/Viewport.ts`, `CoreBrowser
 - The same-size `resize` returns early and fires nothing, so no public call syncs them; the console calls the private `_core._viewport.queueSync()` and, after the next frame, `_core._syncTextArea()`.
 - Output that scrolls the buffer or moves the cursor syncs them, so the fault showed only on a session idle after a refit.
 
-Current use: the console's resync after each fit ([architecture.md](architecture.md) § Web page); `packages/web/scripts/check-console.mjs` checks the console's layout after its pane shrinks.
+Current use: the console's resync after each fit ([architecture.md](architecture.md) § Web page).
 
 ## M108. Codex's terminal app on a thread the hub drives, 2026-11-21
 
@@ -1547,7 +1547,7 @@ Current use: the console's resync after each fit ([architecture.md](architecture
   - With `* { overscroll-behavior: contain; }`, a vertical drag that started on plain text or the question card's options scrolled its pane by about 210 px, but one that started on any box with `overflow` other than `visible` scrolled nothing: tables and code blocks with `overflow-x: auto`, whether or not they were wider than their box, and boxes that clip text with `overflow: hidden` (an artifact's title, an answer reference's question and answer, a menu row's title, which kept a long menu from scrolling), whether or not the text was cut. Chrome gave the pan to that innermost scroll container, which could not scroll vertically and, with `contain`, passed nothing on. The same at both widths.
   - With `overscroll-behavior: contain` only on the panes, popups and dialogs that scroll, and `auto` on everything inside them, every drag scrolled its pane by 165 to 212 px (the spread is the fling after release), and the horizontal drag still scrolled the wide table by about 208 px.
 - **Not verified:** a real touch screen (the operator's Surface), Edge, WebKit on an iPhone; an HTML artifact's sandboxed frame, whose document scrolls itself.
-- **Current use:** the web page's scrollers (`page.css`, architecture.md § Web page); `check-page-layout.mjs` accepts a scroller without `contain` only inside one that has it, and drags the conversation from a table in a reply.
+- **Current use:** the web page's scrollers (`page.css`, architecture.md § Web page).
 
 ## M126. A light console for Claude Code's dark theme, 2026-11-22
 
@@ -2136,7 +2136,7 @@ The offline startup limitation below is superseded by M145's verified-origin she
   - What a notice did change was the sticky bar's room to move. The list header shared `.side-head` with the notes, the holder's notice and the search box: 0 px of room without them, 52 px with the holder's notice, 102 px with three notes or the search box open. The conversation's header shared `#head` with the tabs, 44 px of room with or without a notice. `check-shell.mjs`'s new check of that room failed in each of these cases before the fix and passed after it. Settings' and the persona dialog's bars share their dialog's box, with 234 to 764 px of room by view and screen; no tap there was reported astray, and they were left as they were.
 - **Inference, not verified:** the page has no scroll range, but in the installed app `visualViewport.height` was 694 under an `innerHeight` of 762 with the keyboard closed (M155), so iOS can pan the visual viewport inside the layout viewport. A sticky bar with room to move can then be drawn at the top while WebKit's hit test places it, and the content under it, elsewhere ([WebKit bug 297779](https://bugs.webkit.org/show_bug.cgi?id=297779) reports sticky and fixed bars out of line after a viewport shift); a bar with no room cannot move. The fault reported only where a bar had room: the list with a notice, and every conversation.
 - **Not verified:** anything on an iPhone: whether the visual viewport is panned when a tap goes astray, and whether the bars' own boxes end the fault. A temporary trace on `fix/banner-touch`, dropped before merge, sends each tap in the top 200 px to the hub's log as a `page trace:` line, with the touch point, the element there, the clicked element, `visualViewport` offsets and height, `innerHeight`, `scrollY` and the bars' and their boxes' positions.
-- **Current use:** each of the list's and the conversation's top bars sits alone in its own box (architecture.md § Web page, iPhone and iPad), and `check-page-layout.mjs` checks the room each has in every view. The list's notes and the holder's notice have since moved into the header's bell, so only the search box and the offline banner show under the list's bar.
+- **Current use:** each of the list's and the conversation's top bars sits alone in its own box (architecture.md § Web page, iPhone and iPad). The list's notes and the holder's notice have since moved into the header's bell, so only the search box and the offline banner show under the list's bar.
 
 ## M177. A page left scrolled after the keyboard on an iPhone, 2026-11-26 and 2026-11-27
 

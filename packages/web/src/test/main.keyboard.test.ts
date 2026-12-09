@@ -244,6 +244,26 @@ it("keeps the link pills that fit out of Tab order on rows that are not the list
   expect(document.activeElement).toBe(el('.row[data-row="item:1"]'));
 });
 
+it("fits the link pills to the layout the same draw's root classes set, as when opening a work item narrows the list", async () => {
+  const links = [{ label: 'Spec', url: 'https://example.test/spec', kind: 'url' as const, badge: 'Spec', glyph: '\u{eb15}', color: null, mentioned: false }];
+  await start([group('review', [row(1, { links })])]);
+  vi.spyOn(el('.row-links'), 'getBoundingClientRect').mockImplementation(() => ({ top: 10, bottom: 28, left: 0, right: 100, height: 18 }) as DOMRect);
+  // The pill fits on line 2 while the list is the page's view, and wraps below it once the list is a column beside the work item.
+  vi.spyOn(el('.pill.link'), 'getBoundingClientRect').mockImplementation(() => {
+    const top = root.classList.contains('listing') ? 10 : 30;
+    return { top, bottom: top + 18, left: 0, right: 50, height: 18 } as DOMRect;
+  });
+  el('.row[data-row="item:1"]').focus();
+  window.dispatchEvent(new Event('resize'));
+  await rendered();
+  expect(el('.pill.link').tabIndex).toBe(0);
+  // Opening the work item takes the list out of the page's view in one draw, with no resize, so only that draw's own fit sees the new layout.
+  el('.row[data-row="item:1"]').click();
+  await rendered();
+  expect(root.classList.contains('listing')).toBe(false);
+  expect(el('.pill.link').tabIndex).toBe(-1);
+});
+
 it('makes the list one Tab stop, the row or heading last focused, with only that row\'s pills as stops, kept over redraws', async () => {
   const links = [{ label: 'Notes', url: 'https://example.test/notes', kind: 'url' as const, badge: 'Notes', glyph: '\u{eb15}', color: null, mentioned: false }];
   const groups = [group('review', [row(1, { url: 'https://example.test/1', links }), row(2, { url: 'https://example.test/2', links })]), group('done', [row(3, { band: 'Today' })])];

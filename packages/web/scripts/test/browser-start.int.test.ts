@@ -1,14 +1,6 @@
 // @vitest-environment node
-import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { IncomingMessage, Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { Duplex } from 'node:stream';
-import { afterEach, describe, expect, it } from 'vitest';
-import { openChrome } from '../browser-process.mjs';
+import { existsSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
 import { withExtensionBrowser } from '../extension-browser.mjs';
 
 /** A stand-in browser: Node writing its pid as the DevTools port into the profile `--user-data-dir` names, then waiting to be ended. */
@@ -20,14 +12,6 @@ const BROWSER = `
   setInterval(() => {}, 1000);
 `;
 
-const dirs: string[] = [];
-const servers: Server[] = [];
-
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-  for (const server of servers.splice(0)) server.close();
-});
-
 /** Whether the process is still running. */
 function running(pid: number): boolean {
   try {
@@ -37,78 +21,6 @@ function running(pid: number): boolean {
     return false;
   }
 }
-
-/** The port a DevTools URL names: the stand-in's pid, which can pass the 65535 `URL` allows. */
-const portOf = (url: string) => Number(/:(\d+)\//.exec(url)![1]);
-
-/** A loopback WebSocket endpoint that completes the handshake on `/accept` and refuses any other path, as a DevTools page that does not answer. */
-async function endpoint() {
-  const server = createServer();
-
-  server.on('upgrade', (request: IncomingMessage, socket: Duplex) => {
-    if (request.url !== '/accept') {
-      socket.destroy();
-      return;
-    }
-
-    const accept = createHash('sha1').update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
-
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  servers.push(server);
-  return `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}
-
-/** A DevTools `/json` listing a page at `pageOf(n)` for the nth browser's port, recording the ports asked. */
-function devTools(pageOf: (start: number) => string) {
-  const asked: number[] = [];
-  const request = async (url: string) => {
-    const port = portOf(url);
-
-    if (!asked.includes(port)) asked.push(port);
-    return { json: async () => [{ type: 'page', webSocketDebuggerUrl: pageOf(asked.indexOf(port)) }] };
-  };
-
-  return { asked, request };
-}
-
-describe("starting a check's Chrome (CI runs 47659207546, 47663021367)", () => {
-  it('ends a first start whose DevTools connection failed, logs why, and starts the browser once more', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'sb-start-check-'));
-    const ws = await endpoint();
-    const { asked, request } = devTools((start) => (start === 0 ? `${ws}/refuse` : `${ws}/accept`));
-    const logs: string[] = [];
-
-    dirs.push(dir);
-
-    const started = await openChrome(process.execPath, ['-e', BROWSER, '--'], dir, { log: (line: string) => logs.push(line), fetch: request });
-
-    try {
-      expect(asked).toHaveLength(2);
-      expect(running(asked[0]!)).toBe(false);
-      expect(logs).toEqual([`${process.execPath} did not start (DevTools refused the connection); starting it once more.`]);
-      expect(started.socket.readyState).toBe(WebSocket.OPEN);
-      expect(started.launch.ended).toBeNull();
-    } finally {
-      started.socket.close();
-      started.launch.browser?.kill();
-      await started.launch.exited;
-    }
-  });
-
-  it("fails with the second start's reason when it fails too, starting no third and leaving neither running", async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'sb-start-check-'));
-    const ws = await endpoint();
-    const { asked, request } = devTools(() => `${ws}/refuse`);
-
-    dirs.push(dir);
-
-    await expect(openChrome(process.execPath, ['-e', BROWSER, '--'], dir, { log: () => {}, fetch: request })).rejects.toThrow('DevTools refused the connection');
-    expect(asked).toHaveLength(2);
-    expect(asked.filter(running)).toEqual([]);
-  });
-});
 
 describe("starting an extension check's browser", () => {
   /**

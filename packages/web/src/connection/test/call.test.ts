@@ -143,7 +143,7 @@ describe("the typed client's reads", () => {
     warn.mockRestore();
   });
 
-  it("warns of an answer the declaration does not read in the form the web tests' setup and the browser checks watch for", async () => {
+  it("warns of an answer the declaration does not read in the form the web tests' setup watches for", async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     await call(posting({ status: 200, body: {} }).post, SETTINGS_READ, {});

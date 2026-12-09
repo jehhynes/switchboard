@@ -666,7 +666,7 @@ describe('createServerApp', () => {
 
     expect(read.sourceKinds).toEqual(['github', 'zoho', 'forum']);
     expect(read.sourceLabels['forum']).toBe('Forum forum');
-    // GitHub's and Zoho's declarations are the ones the page's tests and its browser checks draw.
+    // GitHub's and Zoho's declarations are the ones the page's tests draw.
     const declared = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/src/settings/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown>;
     expect(read.sourceFields).toEqual({ ...declared, forum: [{ key: 'userId', label: 'User ID', type: 'text' }] });
     expect(Object.keys(declared)).toEqual(['github', 'zoho']);

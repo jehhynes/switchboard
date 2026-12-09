@@ -371,7 +371,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
    * Has xterm.js fit its scrollbar and its input textarea to the screen again after a font change. xterm.js 6.0 sizes the scrollbar only when
    * its buffer resizes or scrolls, and places the textarea only when the cursor moves, so a smaller font left the old, taller scrollbar and the
    * textarea past the screen, where the pane scrolled to show them (mechanics M107). Both are xterm.js's private parts, so this does nothing if
-   * an upgrade removes them, and `check-console.mjs` then fails.
+   * an upgrade removes them.
    */
   const resync = (): void => {
     const core = (term as unknown as { _core?: { _viewport?: { queueSync?(): void }; _syncTextArea?(): void } })._core;

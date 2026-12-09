@@ -89,7 +89,7 @@ describe('the page stream events', () => {
       source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 7 as unknown as string })])] });
       await rendered();
       expect(warn.mock.calls).toEqual([['Switchboard: the server sent an event in another form: message: message: ord: Expected a number.'], ['Switchboard: the server sent an event in another form: list: groups: [0] rows: [0] title: Expected text.']]);
-      // The form the web tests' setup and the browser checks watch for.
+      // The form the web tests' setup watches for.
       expect(warn.mock.calls.filter(([text]) => UNDECLARED.test(String(text)))).toHaveLength(2);
       expect(shown()).toEqual(['m1']);
       expect(root.querySelector('#list')!.textContent).toContain('Fix it');

@@ -9,7 +9,7 @@
 //   implementation's name passed as an argument is code choosing an implementation by name.
 //
 // The layer edges and the names rule bind production code under each workspace's src/. Tests, and a workspace's tooling outside src/ (build
-// scripts, configuration, browser checks), are held to the module edge alone: they run in Node and are in no bundle, so the other edges, which
+// scripts, configuration, the extension check), are held to the module edge alone: they run in Node and are in no bundle, so the other edges, which
 // keep runtime code browser-safe and pure, do not bind them, and they may name the implementations they set up or check; a test assembles its
 // subject with real collaborators and recorded fixtures, and `testMayImportModule` gives its exceptions.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
